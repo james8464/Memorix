@@ -7,15 +7,29 @@
 
 import SwiftUI
 
+enum AppScreen {
+    case welcome
+    case login
+    case createAccount
+    case home
+}
+
 struct ContentView: View {
+    @State private var currentScreen: AppScreen = .welcome
+
     var body: some View {
-        VStack {
-            Image(systemName: "globe")
-                .imageScale(.large)
-                .foregroundStyle(.tint)
-            Text("Hello, world!")
+        Group {
+            switch currentScreen {
+            case .welcome:
+                WelcomeView(currentScreen: $currentScreen)
+            case .login:
+                LoginView(currentScreen: $currentScreen)
+            case .createAccount:
+                CreateAccountView(currentScreen: $currentScreen)
+            case .home:
+                HomeView()
+            }
         }
-        .padding()
     }
 }
 

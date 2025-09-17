@@ -32,20 +32,33 @@ public struct CredentialsStore {
     /// Serial queue to ensure thread-safe file access.
     private let queue = DispatchQueue(label: "CredentialsStore.queue")
     
-    /// URL to the app's documents directory.
-    private var documentsURL: URL {
-        FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first!
+    /// URL to the app's Application Support/Memorix directory.
+    private var applicationSupportURL: URL {
+        // Build explicit path: ~/Library/Application Support/Memorix
+        let home = FileManager.default.homeDirectoryForCurrentUser
+        let appSupport = home.appendingPathComponent("Library/Application Support", isDirectory: true)
+        let appDir = appSupport.appendingPathComponent("Memorix", isDirectory: true)
+        if !FileManager.default.fileExists(atPath: appDir.path) {
+            do {
+                try FileManager.default.createDirectory(at: appDir, withIntermediateDirectories: true, attributes: nil)
+            } catch {
+                // Directory creation errors will surface on use
+            }
+        }
+        return appDir
     }
     
-    /// URL to the Credentials.txt file in the documents directory.
+    /// URL to the Credentials.txt file in the Application Support/Memorix directory.
     private var credentialsFileURL: URL {
-        documentsURL.appendingPathComponent("Credentials.txt")
+        applicationSupportURL.appendingPathComponent("Credentials.txt")
     }
     
-    /// Ensures that the Credentials.txt file exists in the documents directory.
+    /// Ensures that the Credentials.txt file exists in the Application Support directory.
     /// If it does not exist, attempts to copy from the bundled resource.
     /// If no bundled resource exists, creates a new file with header comments.
     private func ensureCredentialsFileExists() throws {
+        // Ensure Application Support directory exists
+        _ = applicationSupportURL
         if FileManager.default.fileExists(atPath: credentialsFileURL.path) {
             return
         }
@@ -54,19 +67,20 @@ public struct CredentialsStore {
         if let bundledURL = Bundle.main.url(forResource: "Credentials", withExtension: "txt") {
             do {
                 try FileManager.default.copyItem(at: bundledURL, to: credentialsFileURL)
+                print("[CredentialsStore] Using credentials file at: \(credentialsFileURL.path)")
             } catch {
                 throw CredentialsError.ioError("Failed to copy bundled Credentials.txt: \(error.localizedDescription)")
             }
         } else {
             // Create an empty file with header comments
             let header = """
-            # Credentials.txt
-            # Store of username:password pairs.
-            # WARNING: Passwords are stored in plaintext.
-            
-            """
+# Credentials.txt
+# Store of username:password pairs.
+# WARNING: Passwords are stored in plaintext.
+""" + "\n"
             do {
                 try header.write(to: credentialsFileURL, atomically: true, encoding: .utf8)
+                print("[CredentialsStore] Using credentials file at: \(credentialsFileURL.path)")
             } catch {
                 throw CredentialsError.ioError("Failed to create Credentials.txt: \(error.localizedDescription)")
             }
@@ -120,23 +134,32 @@ public struct CredentialsStore {
                 throw CredentialsError.userAlreadyExists
             }
             
-            // Append new line to the file
-            guard let fileHandle = try? FileHandle(forWritingTo: credentialsFileURL) else {
-                throw CredentialsError.ioError("Unable to open credentials file for writing.")
-            }
+            print("[CredentialsStore] Appending credentials to: \(credentialsFileURL.path)")
             
-            defer {
-                try? fileHandle.close()
-            }
-            
-            try fileHandle.seekToEnd()
-            
-            let newEntry = "\n\(trimmedUsername):\(password)"
-            guard let data = newEntry.data(using: .utf8) else {
-                throw CredentialsError.ioError("Unable to encode new credentials.")
-            }
-            
-            try fileHandle.write(contentsOf: data)
+            // Open for append and ensure newline separation
+            let fileHandle: FileHandle
+             do {
+                 fileHandle = try FileHandle(forWritingTo: credentialsFileURL)
+             } catch {
+                 throw CredentialsError.ioError("Unable to open credentials file for writing: \(error.localizedDescription)")
+             }
+             defer {
+                 try? fileHandle.close()
+             }
+             // Move to end for appending
+             try fileHandle.seekToEnd()
+             // Ensure file ends with a single newline before appending
+             let fileData = try Data(contentsOf: credentialsFileURL)
+             let needsLeadingNewline: Bool = {
+                 guard let lastByte = fileData.last else { return false }
+                 return lastByte != 0x0A // '\n'
+             }()
+             let prefix = needsLeadingNewline ? "\n" : ""
+             let newEntry = "\(prefix)\(trimmedUsername):\(password)\n"
+             guard let data = newEntry.data(using: .utf8) else {
+                 throw CredentialsError.ioError("Unable to encode new credentials.")
+             }
+             try fileHandle.write(contentsOf: data)
         }
     }
     
@@ -151,6 +174,8 @@ public struct CredentialsStore {
         
         return try queue.sync {
             try ensureCredentialsFileExists()
+            
+            print("[CredentialsStore] Validating against credentials file: \(credentialsFileURL.path)")
             
             let contents = try String(contentsOf: credentialsFileURL, encoding: .utf8)
             let lines = contents.components(separatedBy: .newlines)
@@ -192,22 +217,3 @@ public struct CredentialsStore {
     }
 }
 
-private extension FileHandle {
-    /// Seek to the end of file for writing.
-    func seekToEnd() throws {
-        if #available(iOS 13.4, macOS 10.15.4, *) {
-            try self.seekToEnd()
-        } else {
-            self.seekToEndOfFile()
-        }
-    }
-    
-    /// Write data to file handle.
-    func write(contentsOf data: Data) throws {
-        if #available(iOS 13.4, macOS 10.15.4, *) {
-            try self.write(contentsOf: data)
-        } else {
-            self.write(data)
-        }
-    }
-}
