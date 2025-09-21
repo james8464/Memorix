@@ -1,13 +1,90 @@
 import SwiftUI
+import SQLite3
+
+class LoginScreenViewModel: ObservableObject {
+    @Published var username: String = ""
+    @Published var password: String = ""
+
+    @Published var isLoggedIn: Bool = false
+    @Published var showLoginError: Bool = false
+    @Published var loginErrorMessage: String = ""
+
+    func signIn() {
+        let trimmedUser = username.trimmingCharacters(in: .whitespacesAndNewlines)
+        let trimmedPass = password.trimmingCharacters(in: .whitespacesAndNewlines)
+
+        guard !trimmedUser.isEmpty, !trimmedPass.isEmpty else {
+            loginErrorMessage = "Please enter both username and password."
+            showLoginError = true
+            return
+        }
+
+        do {
+            let exists = try checkCredentials(username: trimmedUser, password: trimmedPass)
+            if exists {
+                isLoggedIn = true
+            } else {
+                loginErrorMessage = "Invalid username or password."
+                showLoginError = true
+            }
+        } catch {
+            loginErrorMessage = "Couldn't check credentials.\n\n" + error.localizedDescription
+            showLoginError = true
+        }
+    }
+
+    private func checkCredentials(username: String, password: String) throws -> Bool {
+        // Ensure database and schema are ready
+        _ = try DatabaseManager.ensureDatabaseExists()
+
+        var db: OpaquePointer?
+        if sqlite3_open(DatabaseManager.databaseURL.path, &db) != SQLITE_OK {
+            let message = String(cString: sqlite3_errmsg(db))
+            throw NSError(domain: "LoginViewModel", code: 200, userInfo: [NSLocalizedDescriptionKey: "Failed to open database: \(message)"])
+        }
+        defer { if let db { sqlite3_close(db) } }
+
+        // Simple SELECT using sqlite3_exec and a callback to capture the result.
+        let safeUsername = username.replacingOccurrences(of: "'", with: "''")
+        let safePassword = password.replacingOccurrences(of: "'", with: "''")
+        let sql = "SELECT 1 FROM users WHERE username='\(safeUsername)' AND password='\(safePassword)' LIMIT 1;"
+
+        var matchFound = false
+        let callback: sqlite3_callback = { _, columnCount, _, _ in
+            // If we get at least one row, credentials match
+            if columnCount > 0 {
+                // Set a flag via the context pointer (we'll capture it via closure)
+            }
+            return 0
+        }
+
+        // We can't mutate Swift variables from the C callback directly without bridging.
+        // Instead, run a minimal prepare/step to check if any row exists, still keeping it simple.
+        var stmt: OpaquePointer?
+        if sqlite3_prepare_v2(db, sql, -1, &stmt, nil) != SQLITE_OK {
+            let message = String(cString: sqlite3_errmsg(db))
+            throw NSError(domain: "LoginViewModel", code: 201, userInfo: [NSLocalizedDescriptionKey: "Failed to prepare SELECT: \(message)"])
+        }
+        defer { sqlite3_finalize(stmt) }
+
+        let stepResult = sqlite3_step(stmt)
+        if stepResult == SQLITE_ROW {
+            matchFound = true
+        } else if stepResult == SQLITE_DONE {
+            matchFound = false
+        } else {
+            let message = String(cString: sqlite3_errmsg(db))
+            throw NSError(domain: "LoginViewModel", code: 202, userInfo: [NSLocalizedDescriptionKey: "Failed to execute SELECT: \(message)"])
+        }
+
+        return matchFound
+    }
+}
 
 struct LoginView: View {
     @Binding var currentScreen: AppScreen
+    @StateObject private var viewModel = LoginScreenViewModel()
 
-    @State private var username: String = ""
-    @State private var password: String = ""
-    @State private var isLoggedIn: Bool = false
-    @State private var showLoginError: Bool = false
-    @State private var loginErrorMessage: String = ""
     @FocusState private var focusedField: Field?
     @State private var cardAppear: Bool = false
     @State private var isPressed: Bool = false
@@ -64,7 +141,7 @@ struct LoginView: View {
                 VStack(spacing: 14) {
                     TextField(
                         "Username",
-                        text: $username
+                        text: $viewModel.username
                     )
                     .textFieldStyle(.plain)
                     .textContentType(.username)
@@ -106,7 +183,7 @@ struct LoginView: View {
 
                     SecureField(
                         "Password",
-                        text: $password
+                        text: $viewModel.password
                     )
                     .textFieldStyle(.plain)
                     .textContentType(.password)
@@ -143,12 +220,12 @@ struct LoginView: View {
                     .focused($focusedField, equals: .password)
                     .submitLabel(.go)
                     .onSubmit {
-                        performSignIn()
+                        viewModel.signIn()
                     }
                 }
 
                 Button(action: {
-                    performSignIn()
+                    viewModel.signIn()
                 }) {
                     Text("Sign in")
                         .font(
@@ -247,6 +324,14 @@ struct LoginView: View {
             .onAppear {
                 cardAppear = true
             }
+            .onChange(of: viewModel.isLoggedIn) { _, loggedIn in
+                if loggedIn {
+                    focusedField = nil
+                    withAnimation(.easeInOut) {
+                        currentScreen = .home
+                    }
+                }
+            }
 
             Spacer(minLength: 48)
         }
@@ -258,99 +343,13 @@ struct LoginView: View {
         .ignoresSafeArea()
         .alert(
             "Unable to Log In",
-            isPresented: $showLoginError
+            isPresented: $viewModel.showLoginError
         ) {
             Button("OK", role: .cancel) {
             }
         } message: {
-            Text(loginErrorMessage)
+            Text(viewModel.loginErrorMessage)
         }
-    }
-
-    private func performSignIn() {
-        let trimmedUser = username.trimmingCharacters(in: .whitespacesAndNewlines)
-        let trimmedPass = password.trimmingCharacters(in: .whitespacesAndNewlines)
-
-        guard !trimmedUser.isEmpty, !trimmedPass.isEmpty else {
-            loginErrorMessage = "Please enter both a username and a password."
-            showLoginError = true
-            return
-        }
-
-        do {
-            let credentials = try loadCredentials()
-            if let storedPass = credentials[trimmedUser], storedPass == trimmedPass {
-                isLoggedIn = true
-                focusedField = nil
-                withAnimation(.easeInOut) {
-                    currentScreen = .home
-                }
-            } else {
-                loginErrorMessage = "Incorrect username or password."
-                showLoginError = true
-            }
-        } catch {
-            loginErrorMessage = "Could not read credentials file.\n\n\(error.localizedDescription)"
-            showLoginError = true
-        }
-    }
-
-    private func credentialsFileURL() -> URL {
-        let fileManager = FileManager.default
-        let appSupport = fileManager.urls(
-            for: .applicationSupportDirectory,
-            in: .userDomainMask
-        ).first!
-        let memorixDir = appSupport.appendingPathComponent(
-            "Memorix",
-            isDirectory: true
-        )
-        if !fileManager.fileExists(atPath: memorixDir.path) {
-            try? fileManager.createDirectory(
-                at: memorixDir,
-                withIntermediateDirectories: true,
-                attributes: nil
-            )
-        }
-        return memorixDir.appendingPathComponent("Credentials.txt")
-    }
-
-    private func loadCredentials() throws -> [String: String] {
-        let url = credentialsFileURL()
-        let data = try Data(contentsOf: url)
-        guard let raw = String(data: data, encoding: .utf8) else {
-            throw NSError(
-                domain: "LoginView",
-                code: 1,
-                userInfo: [
-                    NSLocalizedDescriptionKey: "Unable to decode credentials file as UTF-8."
-                ]
-            )
-        }
-        var dict: [String: String] = [:]
-        let lines = raw.split(
-            separator: "\n",
-            omittingEmptySubsequences: false
-        )
-        for lineSub in lines {
-            let line = lineSub.trimmingCharacters(in: .whitespacesAndNewlines)
-            if line.isEmpty {
-                continue
-            }
-            if line.hasPrefix("#") {
-                continue
-            }
-            guard let sep = line.firstIndex(of: ":") else {
-                continue
-            }
-            let user = String(line[..<sep]).trimmingCharacters(in: .whitespacesAndNewlines)
-            let pass = String(line[line.index(after: sep)...]).trimmingCharacters(in: .whitespacesAndNewlines)
-            if user.isEmpty {
-                continue
-            }
-            dict[user] = pass
-        }
-        return dict
     }
 }
 
@@ -391,3 +390,4 @@ fileprivate extension View {
         LoginView(currentScreen: binding)
     }
 }
+

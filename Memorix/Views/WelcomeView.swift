@@ -14,6 +14,7 @@ fileprivate let darkText = Color(
 
 struct WelcomeView: View {
     @Binding var currentScreen: AppScreen
+    @StateObject private var viewModel = WelcomeViewModel()
 
     var body: some View {
         ZStack {
@@ -22,16 +23,54 @@ struct WelcomeView: View {
                 .ignoresSafeArea()
 
             VStack(spacing: 40) { // spacing controls gap between title and button
+                // App icon with subtle glow (HIG-friendly)
+                ZStack {
+                    // Soft radial glow behind the icon
+                    Circle()
+                        .fill(
+                            RadialGradient(
+                                gradient: Gradient(colors: [Color.accentColor.opacity(0.35), Color.clear]),
+                                center: .center,
+                                startRadius: 4,
+                                endRadius: 120
+                            )
+                        )
+                        .frame(width: 180, height: 180)
+                        .blur(radius: 18)
+                        .opacity(0.9)
+
+                    // Outer ambient glow ellipse for depth
+                    Ellipse()
+                        .fill(Color.accentColor.opacity(0.18))
+                        .frame(width: 220, height: 60)
+                        .blur(radius: 22)
+                        .offset(y: 78)
+                        .opacity(0.8)
+
+                    // App icon from the asset catalog
+                    Image("AppIcon")
+                        .resizable()
+                        .scaledToFit()
+                        .frame(width: 140, height: 140)
+                        .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
+                        .shadow(color: Color.black.opacity(0.35), radius: 30, x: 0, y: 18)
+                        .accessibilityHidden(true)
+                }
+                .frame(maxWidth: .infinity)
+                .accessibilityElement(children: .ignore)
+                .padding(.top, 16)
+
                 // Title
                 Text("Memorix")
-                    .font(.system(size: 140, weight: .medium, design: .default))
+                    .font(.system(size: 120, weight: .bold, design: .default))
                     .foregroundStyle(.white)
                     .multilineTextAlignment(.center)
                     .minimumScaleFactor(0.5) // scales down on smaller screens
+                    .accessibilityAddTraits(.isHeader)
 
                 // Sign in button
                 Button {
-                    currentScreen = .login
+                    viewModel.goToLogin()
                 } label: {
                     Text("Sign in")
                         .fontWeight(.semibold)
@@ -51,6 +90,11 @@ struct WelcomeView: View {
                     .padding(.horizontal, 40)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .onChange(of: viewModel.shouldNavigateToLogin) { _, shouldNav in
+                if shouldNav {
+                    currentScreen = .login
+                }
+            }
         }
     }
 }

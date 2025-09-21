@@ -1,17 +1,101 @@
 import SwiftUI
+import SQLite3
+
+class CreateAccountVM: ObservableObject {
+    @Published var username: String = ""
+    @Published var password: String = ""
+    @Published var confirmPassword: String = ""
+
+    @Published var showError: Bool = false
+    @Published var errorMessage: String = ""
+    @Published var didCreate: Bool = false
+    @Published var showSuccess: Bool = false
+    @Published var successMessage: String = ""
+
+    var passwordsMatch: Bool {
+        return !password.isEmpty && confirmPassword == password
+    }
+
+    func createAccount() {
+        let trimmedUser = username.trimmingCharacters(in: .whitespacesAndNewlines)
+        let trimmedPass = password.trimmingCharacters(in: .whitespacesAndNewlines)
+        let trimmedConfirm = confirmPassword.trimmingCharacters(in: .whitespacesAndNewlines)
+
+        if trimmedUser.isEmpty || trimmedPass.isEmpty || trimmedConfirm.isEmpty {
+            errorMessage = "Please fill in all fields."
+            showError = true
+            return
+        }
+
+        if trimmedPass != trimmedConfirm {
+            errorMessage = "Passwords do not match."
+            showError = true
+            return
+        }
+
+        if trimmedUser.contains(":") || trimmedUser.contains("\n") || trimmedUser.contains("\r") {
+            errorMessage = "Username cannot contain ':' or newlines."
+            showError = true
+            return
+        }
+
+        do
+        {
+            try insertUser(username: trimmedUser, password: trimmedPass)
+        }
+        catch {
+            errorMessage = "Couldn't save credentials to database.\n\n" + error.localizedDescription
+            showError = true
+            return
+        }
+        // Create the user's folder inside appData
+        do {
+            try DatabaseManager.ensureUserFolderExists(username: trimmedUser)
+        } catch {
+            errorMessage = "Account created, but failed to create user folder: \(error.localizedDescription)"
+            showError = true
+            return
+        }
+
+        didCreate = true
+        successMessage = "Your account for " + trimmedUser + " has been created successfully."
+        showSuccess = true
+
+        username = ""
+        password = ""
+        confirmPassword = ""
+    }
+
+    private func insertUser(username: String, password: String) throws {
+        // Ensure the database file and schema exist (in case this is the first entry point)
+        _ = try DatabaseManager.ensureDatabaseExists()
+
+        var db: OpaquePointer?
+        if sqlite3_open(DatabaseManager.databaseURL.path, &db) != SQLITE_OK {
+            let message = String(cString: sqlite3_errmsg(db))
+            throw NSError(domain: "CreateAccountVM", code: 100, userInfo: [NSLocalizedDescriptionKey: "Failed to open database: \(message)"])
+        }
+        defer { if let db { sqlite3_close(db) } }
+
+        // Very simple insert using sqlite3_exec. Escape single quotes to avoid breaking the SQL string.
+        let safeUsername = username.replacingOccurrences(of: "'", with: "''")
+        let safePassword = password.replacingOccurrences(of: "'", with: "''")
+        let sql = "INSERT INTO users (username, password) VALUES ('\(safeUsername)', '\(safePassword)');"
+
+        var errMsg: UnsafeMutablePointer<Int8>? = nil
+        let rc = sqlite3_exec(db, sql, nil, nil, &errMsg)
+        if rc != SQLITE_OK {
+            let message = errMsg.flatMap { String(cString: $0) } ?? String(cString: sqlite3_errmsg(db))
+            sqlite3_free(errMsg)
+            throw NSError(domain: "CreateAccountVM", code: Int(rc), userInfo: [NSLocalizedDescriptionKey: "Failed to insert user: \(message)"])
+        }
+    }
+}
 
 struct CreateAccountView: View {
     @Binding var currentScreen: AppScreen
 
-    @State private var username: String = ""
-    @State private var password: String = ""
-    @State private var confirmPassword: String = ""
-
-    @State private var showError: Bool = false
-    @State private var errorMessage: String = ""
-    @State private var didCreate: Bool = false
-    @State private var showSuccess: Bool = false
-    @State private var successMessage: String = ""
+    @StateObject private var viewModel = CreateAccountVM()
 
     @FocusState private var focusedField: Field?
     @State private var cardAppear: Bool = false
@@ -23,12 +107,8 @@ struct CreateAccountView: View {
         case confirm
     }
 
-    private var passwordsMatch: Bool {
-        return !password.isEmpty && confirmPassword == password
-    }
-
     private var confirmBorderColor: Color {
-        if passwordsMatch {
+        if viewModel.passwordsMatch {
             return Color.green.opacity(0.7)
         }
         if focusedField == .confirm {
@@ -84,7 +164,7 @@ struct CreateAccountView: View {
                 }
 
                 VStack(spacing: 14) {
-                    TextField("Username", text: $username)
+                    TextField("Username", text: $viewModel.username)
                         .textFieldStyle(.plain)
                         .textContentType(.username)
                         .autocorrectionDisabled(true)
@@ -117,7 +197,7 @@ struct CreateAccountView: View {
                             focusedField = .password
                         }
 
-                    SecureField("Password", text: $password)
+                    SecureField("Password", text: $viewModel.password)
                         .textFieldStyle(.plain)
                         .textContentType(.newPassword)
                         .autocorrectionDisabled(true)
@@ -150,7 +230,7 @@ struct CreateAccountView: View {
                             focusedField = .confirm
                         }
 
-                    SecureField("Confirm Password", text: $confirmPassword)
+                    SecureField("Confirm Password", text: $viewModel.confirmPassword)
                         .textFieldStyle(.plain)
                         .textContentType(.newPassword)
                         .autocorrectionDisabled(true)
@@ -178,12 +258,12 @@ struct CreateAccountView: View {
                         .focused($focusedField, equals: .confirm)
                         .submitLabel(.go)
                         .onSubmit {
-                            createAccount()
+                            viewModel.createAccount()
                         }
                 }
 
                 Button(action: {
-                    createAccount()
+                    viewModel.createAccount()
                 }) {
                     Text("Create account")
                         .font(
@@ -271,155 +351,39 @@ struct CreateAccountView: View {
             .onAppear {
                 cardAppear = true
             }
+            .onChange(of: viewModel.showSuccess) { _, shown in
+                // When the success alert is dismissed, return to login
+                if !shown {
+                    withAnimation(.easeInOut) {
+                        currentScreen = .login
+                    }
+                }
+            }
 
             Spacer(minLength: 48)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(AppColors.background)
         .ignoresSafeArea()
-        .alert("Unable to Create Account", isPresented: $showError) {
+        .alert("Unable to Create Account", isPresented: $viewModel.showError) {
             Button("OK", role: .cancel) {
             }
         } message: {
-            Text(errorMessage)
+            Text(viewModel.errorMessage)
         }
-        .alert("Account Created", isPresented: $showSuccess) {
+        .alert("Account Created", isPresented: $viewModel.showSuccess) {
             Button("OK") {
                 withAnimation(.easeInOut) {
                     currentScreen = .login
                 }
             }
         } message: {
-            if successMessage.isEmpty {
+            if viewModel.successMessage.isEmpty {
                 Text("Your account has been created successfully.")
             } else {
-                Text(successMessage)
+                Text(viewModel.successMessage)
             }
         }
-    }
-
-    private func createAccount() {
-        let trimmedUser = username.trimmingCharacters(in: .whitespacesAndNewlines)
-        let trimmedPass = password.trimmingCharacters(in: .whitespacesAndNewlines)
-        let trimmedConfirm = confirmPassword.trimmingCharacters(in: .whitespacesAndNewlines)
-
-        if trimmedUser.isEmpty || trimmedPass.isEmpty || trimmedConfirm.isEmpty {
-            errorMessage = "Please fill in all fields."
-            showError = true
-            return
-        }
-
-        if trimmedPass != trimmedConfirm {
-            errorMessage = "Passwords do not match."
-            showError = true
-            return
-        }
-
-        if trimmedUser.contains(":") || trimmedUser.contains("\n") || trimmedUser.contains("\r") {
-            errorMessage = "Username cannot contain ':' or newlines."
-            showError = true
-            return
-        }
-
-        do {
-            try ensureCredentialsFileExists()
-        } catch {
-            errorMessage = "Couldn't prepare credentials file.\n\n" + error.localizedDescription
-            showError = true
-            return
-        }
-
-        do {
-            let exists = try usernameExists(trimmedUser)
-            if exists {
-                errorMessage = "That username already exists."
-                showError = true
-                return
-            }
-        } catch {
-            errorMessage = "Couldn't read credentials file.\n\n" + error.localizedDescription
-            showError = true
-            return
-        }
-
-        let url = credentialsFileURL()
-        let newLine = trimmedUser + ":" + trimmedPass + "\n"
-        do {
-            let existingData = try Data(contentsOf: url)
-            var dataToWrite = Data()
-            if let last = existingData.last {
-                if last != 0x0A {
-                    if let newlineData = "\n".data(using: .utf8) {
-                        dataToWrite.append(newlineData)
-                    }
-                }
-            }
-            if let newLineData = newLine.data(using: .utf8) {
-                dataToWrite.append(newLineData)
-            }
-
-            let handle = try FileHandle(forWritingTo: url)
-            try handle.seekToEnd()
-            try handle.write(contentsOf: dataToWrite)
-            try handle.close()
-        } catch {
-            errorMessage = "Couldn't save credentials.\n\n" + error.localizedDescription
-            showError = true
-            return
-        }
-
-        didCreate = true
-        successMessage = "Your account for " + trimmedUser + " has been created successfully."
-        showSuccess = true
-
-        username = ""
-        password = ""
-        confirmPassword = ""
-    }
-
-    private func credentialsFileURL() -> URL {
-        let fm = FileManager.default
-        let appSupport = fm.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!
-        let memorixDir = appSupport.appendingPathComponent("Memorix", isDirectory: true)
-        if !fm.fileExists(atPath: memorixDir.path) {
-            try? fm.createDirectory(at: memorixDir, withIntermediateDirectories: true, attributes: nil)
-        }
-        return memorixDir.appendingPathComponent("Credentials.txt")
-    }
-
-    private func ensureCredentialsFileExists() throws {
-        let url = credentialsFileURL()
-        let dirURL = url.deletingLastPathComponent()
-        let fm = FileManager.default
-        if !fm.fileExists(atPath: dirURL.path) {
-            try fm.createDirectory(at: dirURL, withIntermediateDirectories: true, attributes: nil)
-        }
-        if !fm.fileExists(atPath: url.path) {
-            let header =
-                "# Credentials.txt\n" +
-                "# This file contains username:password pairs, one per line.\n" +
-                "# WARNING: Passwords are stored in plaintext. Demo only.\n"
-            try header.write(to: url, atomically: true, encoding: .utf8)
-        }
-    }
-
-    private func usernameExists(_ username: String) throws -> Bool {
-        let url = credentialsFileURL()
-        let contents = try String(contentsOf: url, encoding: .utf8)
-        let lines = contents.components(separatedBy: .newlines)
-        for line in lines {
-            let trimmed = line.trimmingCharacters(in: .whitespacesAndNewlines)
-            if trimmed.isEmpty {
-                continue
-            }
-            if trimmed.hasPrefix("#") {
-                continue
-            }
-            if trimmed.hasPrefix(username + ":") {
-                return true
-            }
-        }
-        return false
     }
 }
 

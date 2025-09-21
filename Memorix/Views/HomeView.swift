@@ -1,69 +1,295 @@
 import SwiftUI
 
 struct HomeView: View {
+    @StateObject private var viewModel = HomeViewModel()
     var body: some View {
-        HStack(spacing: 16) {
-            // Sidebar
-            VStack(alignment: .leading, spacing: 12) {
-                // Placeholder header/icon
-                HStack(spacing: 10) {
-                    Image(systemName: "square.grid.2x2")
-                        .imageScale(.large)
-                        .foregroundStyle(Color.white.opacity(0.9))
-                    Text("Overview")
+        ZStack {
+            AppColors.background
+                .ignoresSafeArea()
+
+            HStack(spacing: 16) {
+                // Sidebar
+                VStack(alignment: .leading, spacing: 12) {
+                    // Header/icon
+                    HStack(spacing: 10) {
+                        Image(systemName: "square.grid.2x2")
+                            .imageScale(.large)
+                            .foregroundStyle(Color.white.opacity(0.9))
+                        Text("Overview")
+                            .font(.headline)
+                            .foregroundStyle(Color.white)
+                    }
+                    .padding(.bottom, 8)
+                    Divider().overlay(Color.white.opacity(0.15))
+
+                    // Nav items
+                    VStack(alignment: .leading, spacing: 10) {
+                        sidebarItem(title: "All Decks", systemImage: "tray.full")
+                        sidebarItem(title: "Due Today", systemImage: "calendar")
+                        sidebarItem(title: "New Cards", systemImage: "sparkles")
+                        sidebarItem(title: "Stats", systemImage: "chart.bar")
+                        sidebarItem(title: "Settings", systemImage: "gearshape")
+                    }
+                    .font(.subheadline)
+
+                    Spacer()
+                }
+                .padding(16)
+                .frame(maxHeight: .infinity, alignment: .top)
+                .frame(width: 200, alignment: .top)
+                .background(
+                    RoundedRectangle(cornerRadius: 20, style: .continuous)
+                        .fill(Color.clear)
+                        .glassEffect(.regular, in: .rect(cornerRadius: 20))
+                        .shadow(color: Color.black.opacity(0.25), radius: 20, x: 0, y: 12)
+                )
+                .padding(.vertical, 20)
+                .padding(.leading, 10)
+
+                // Main content
+                VStack(alignment: .leading, spacing: 18) {
+                    // Top bar
+                    HStack(spacing: 12) {
+                        Text("Dashboard")
+                            .font(.system(size: 32, weight: .bold))
+                            .foregroundStyle(.white)
+                            .accessibilityAddTraits(.isHeader)
+                        Spacer()
+                        SearchField()
+                            .frame(maxWidth: 300)
+                        ProfilePill(username: viewModel.username)
+                    }
+                    .padding(.top, 8)
+
+                    // Greeting + quick stats
+                    greetingCard
+
+                    // Quick actions
+                    quickActions
+
+                    // Recent decks/cards
+                    Text("Recent")
                         .font(.headline)
-                        .foregroundStyle(Color.white)
+                        .foregroundStyle(.white.opacity(0.9))
+                        .padding(.top, 4)
+
+                    recentGrid
+
+                    Spacer(minLength: 10)
                 }
-                .padding(.bottom, 8)
-                Divider().overlay(Color.white.opacity(0.15))
-
-                // Placeholder nav items
-                VStack(alignment: .leading, spacing: 8) {
-                    Label("All Decks", systemImage: "tray.full")
-                        .foregroundStyle(Color.white.opacity(0.9))
-                    Label("Due Today", systemImage: "calendar")
-                        .foregroundStyle(Color.white.opacity(0.9))
-                    Label("New Cards", systemImage: "sparkles")
-                        .foregroundStyle(Color.white.opacity(0.9))
-                    Label("Stats", systemImage: "chart.bar")
-                        .foregroundStyle(Color.white.opacity(0.9))
-                }
-                .font(.subheadline)
-
-                Spacer()
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                .padding(.trailing, 16)
             }
-            .padding(16)
-            .frame(maxHeight: .infinity, alignment: .top)
-            .frame(width: 170, alignment: .top)
-            .background(
-                RoundedRectangle(cornerRadius: 20, style: .continuous)
-                    .fill(Color.clear)
-                    .glassEffect(.regular, in: .rect(cornerRadius: 20))
-                    .shadow(color: Color.black.opacity(0.25), radius: 20, x: 0, y: 12)
-            )
-            .padding(.top, 40)
-            .padding(.bottom, 10)
-            .padding(.leading, 10)
-
-            // Main content placeholder for dashboard
-            VStack(alignment: .leading, spacing: 16) {
-                Text("Dashboard")
-                    .font(.system(size: 34, weight: .bold))
-                    .foregroundStyle(Color.white)
-                Text("Your study hub will appear here.")
-                    .foregroundStyle(Color.white.opacity(0.8))
-                Spacer()
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            .padding(.top, 12)
-            .padding(24)
+            .padding(.horizontal, 8)
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(AppColors.background)
-        .ignoresSafeArea()
+    }
+
+    // MARK: - Components
+
+    @ViewBuilder
+    private func sidebarItem(title: String, systemImage: String) -> some View {
+        HStack(spacing: 10) {
+            Image(systemName: systemImage)
+                .foregroundStyle(Color.white.opacity(0.9))
+            Text(title)
+                .foregroundStyle(Color.white.opacity(0.95))
+        }
+        .padding(.vertical, 8)
+        .padding(.horizontal, 10)
+        .background(
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .fill(Color.white.opacity(0.04))
+                .background(.ultraThinMaterial.opacity(0.08))
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .stroke(Color.white.opacity(0.10), lineWidth: 1)
+        )
+    }
+
+    private var greetingCard: some View {
+        HStack(alignment: .center, spacing: 16) {
+            ZStack {
+                Circle()
+                    .frame(width: 58, height: 58)
+                    .glassEffect(.regular.interactive(), in: .circle)
+                Image(systemName: "bolt.fill")
+                    .font(.system(size: 22, weight: .bold))
+                    .foregroundStyle(Color.white.opacity(0.9))
+            }
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Welcome back")
+                    .font(.headline)
+                    .foregroundStyle(.white)
+                Text("Let’s pick up where you left off.")
+                    .foregroundStyle(.white.opacity(0.75))
+            }
+            Spacer()
+            HStack(spacing: 16) {
+                statPill(title: "Due Today", value: "12")
+                statPill(title: "New", value: "5")
+                statPill(title: "Streak", value: "7d")
+            }
+        }
+        .padding(16)
+        .background(
+            RoundedRectangle(cornerRadius: 20, style: .continuous)
+                .fill(Color.clear)
+                .glassEffect(.regular, in: .rect(cornerRadius: 20))
+                .shadow(color: Color.black.opacity(0.25), radius: 20, x: 0, y: 12)
+        )
+    }
+
+    @ViewBuilder
+    private func statPill(title: String, value: String) -> some View {
+        VStack(spacing: 2) {
+            Text(value)
+                .font(.system(size: 18, weight: .semibold))
+                .foregroundStyle(.white)
+            Text(title)
+                .font(.caption)
+                .foregroundStyle(.white.opacity(0.8))
+        }
+        .padding(.vertical, 8)
+        .padding(.horizontal, 12)
+        .background(
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .fill(Color.white.opacity(0.06))
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .stroke(Color.white.opacity(0.12), lineWidth: 1)
+        )
+    }
+
+    private var quickActions: some View {
+        HStack(spacing: 12) {
+            quickActionButton(title: "Review Now", systemImage: "play.fill", tint: Color.accentColor)
+            quickActionButton(title: "New Deck", systemImage: "plus", tint: .blue)
+            quickActionButton(title: "Import", systemImage: "square.and.arrow.down", tint: .purple)
+            Spacer()
+        }
+    }
+
+    @ViewBuilder
+    private func quickActionButton(title: String, systemImage: String, tint: Color) -> some View {
+        Button(action: {}) {
+            HStack(spacing: 10) {
+                Image(systemName: systemImage)
+                Text(title)
+            }
+            .font(.system(size: 15, weight: .semibold))
+            .foregroundStyle(Color.white)
+            .padding(.vertical, 10)
+            .padding(.horizontal, 14)
+            .glassEffect(.regular.tint(tint), in: .rect(cornerRadius: 14))
+        }
+        .buttonStyle(.plain)
+    }
+
+    private var recentGrid: some View {
+        LazyVGrid(columns: [
+            GridItem(.flexible(), spacing: 12),
+            GridItem(.flexible(), spacing: 12),
+            GridItem(.flexible(), spacing: 12)
+        ], spacing: 12) {
+            ForEach(sampleDecks) { deck in
+                VStack(alignment: .leading, spacing: 10) {
+                    HStack {
+                        Text(deck.name)
+                            .font(.system(size: 16, weight: .semibold))
+                            .foregroundStyle(.white)
+                        Spacer()
+                        Image(systemName: deck.icon)
+                            .foregroundStyle(.white.opacity(0.9))
+                    }
+                    Text("Due: \(deck.due) • New: \(deck.new)")
+                        .font(.caption)
+                        .foregroundStyle(.white.opacity(0.8))
+                    ProgressView(value: deck.progress)
+                        .tint(Color.accentColor)
+                }
+                .padding(14)
+                .background(
+                    RoundedRectangle(cornerRadius: 18, style: .continuous)
+                        .fill(Color.clear)
+                        .glassEffect(.regular, in: .rect(cornerRadius: 18))
+                )
+            }
+        }
+    }
+
+    // MARK: - Mock Data
+    private struct Deck: Identifiable {
+        let id = UUID()
+        let name: String
+        let due: Int
+        let new: Int
+        let progress: Double
+        let icon: String
+    }
+
+    private var sampleDecks: [Deck] {
+        [
+            Deck(name: "Spanish Basics", due: 6, new: 2, progress: 0.45, icon: "globe.europe.africa.fill"),
+            Deck(name: "Biology Terms", due: 3, new: 1, progress: 0.70, icon: "leaf.fill"),
+            Deck(name: "Algorithms", due: 2, new: 0, progress: 0.20, icon: "gearshape.2.fill"),
+            Deck(name: "History Dates", due: 1, new: 4, progress: 0.85, icon: "book.fill"),
+            Deck(name: "French Phrases", due: 8, new: 3, progress: 0.33, icon: "bonjour"),
+            Deck(name: "Chemistry", due: 5, new: 2, progress: 0.56, icon: "atom"),
+        ]
+    }
+
+    // MARK: - Top bar helpers
+    private struct ProfilePill: View {
+        let username: String
+        var body: some View {
+            HStack(spacing: 10) {
+                Image(systemName: "person.crop.circle")
+                    .font(.system(size: 20))
+                    .foregroundStyle(.white)
+                Text(username)
+                    .foregroundStyle(.white.opacity(0.9))
+            }
+            .padding(.vertical, 8)
+            .padding(.horizontal, 12)
+            .background(
+                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    .fill(Color.white.opacity(0.06))
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    .stroke(Color.white.opacity(0.12), lineWidth: 1)
+            )
+        }
+    }
+
+    private struct SearchField: View {
+        @State private var query: String = ""
+        var body: some View {
+            HStack(spacing: 8) {
+                Image(systemName: "magnifyingglass")
+                    .foregroundStyle(.white.opacity(0.8))
+                TextField("Search decks, cards…", text: $query)
+                    .textFieldStyle(.plain)
+                    .foregroundStyle(.white)
+            }
+            .padding(.vertical, 8)
+            .padding(.horizontal, 12)
+            .background(
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .fill(Color.white.opacity(0.04))
+                    .background(.ultraThinMaterial.opacity(0.12))
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .stroke(Color.white.opacity(0.10), lineWidth: 1)
+            )
+        }
     }
 }
 
 #Preview {
     HomeView()
 }
+
