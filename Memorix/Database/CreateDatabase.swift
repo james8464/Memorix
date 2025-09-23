@@ -68,6 +68,25 @@ public enum DatabaseManager {
         return url
     }
 
+    /// Ensures a nested folder path exists under a user's Application Support folder.
+    /// Example: relativePath ["Decks", "Spanish"] will create .../appData/<username>/Decks/Spanish
+    @discardableResult
+    public static func ensureFolderPathExists(username: String, relativePath: [String]) throws -> URL {
+        var url = try ensureUserFolderExists(username: username)
+        for component in relativePath {
+            url.appendPathComponent(component, isDirectory: true)
+            try createDirectoryIfNeeded(at: url)
+        }
+        return url
+    }
+
+    /// Returns a file URL for a flashcard set stored within the user's Application Support area.
+    /// The folders in `relativePath` are created if missing.
+    public static func flashcardSetFileURL(username: String, relativePath: [String] = [], setName: String, fileExtension: String = "json") throws -> URL {
+        let folderURL = try ensureFolderPathExists(username: username, relativePath: relativePath)
+        return folderURL.appendingPathComponent(setName).appendingPathExtension(fileExtension)
+    }
+
     private static func createDirectoryIfNeeded(at url: URL) throws {
         var isDir: ObjCBool = false
         let exists = FileManager.default.fileExists(atPath: url.path, isDirectory: &isDir)
@@ -110,6 +129,38 @@ public enum DatabaseManager {
         );
         """
         try exec(db: db, sql: createUsersSQL)
+
+        // New schema: folders and flashcard_sets tables
+        let createFoldersSQL = """
+        CREATE TABLE IF NOT EXISTS folders (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            name TEXT NOT NULL,
+            parent_id INTEGER REFERENCES folders(id) ON DELETE CASCADE,
+            created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+            updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+            UNIQUE(user_id, parent_id, name)
+        );
+        """
+        try exec(db: db, sql: createFoldersSQL)
+
+        let createFlashcardSetsSQL = """
+        CREATE TABLE IF NOT EXISTS flashcard_sets (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            folder_id INTEGER REFERENCES folders(id) ON DELETE SET NULL,
+            name TEXT NOT NULL,
+            file_path TEXT NOT NULL UNIQUE,
+            created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+            updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+        );
+        """
+        try exec(db: db, sql: createFlashcardSetsSQL)
+
+        // Helpful indexes for lookups
+        try exec(db: db, sql: "CREATE INDEX IF NOT EXISTS idx_folders_user_parent ON folders(user_id, parent_id);")
+        try exec(db: db, sql: "CREATE INDEX IF NOT EXISTS idx_sets_user_folder ON flashcard_sets(user_id, folder_id);")
+
         try seedInitialData(db: db)
         try syncUserFoldersWithDatabase(db: db)
     }
@@ -151,4 +202,3 @@ public enum DatabaseManager {
         try ensureUserFolderExists(username: "u1")
     }
 }
-
