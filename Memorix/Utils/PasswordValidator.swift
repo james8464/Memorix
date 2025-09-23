@@ -273,6 +273,19 @@ public final class PasswordValidator {
     /// Runs validation across all rules and returns a score and feedback.
     @discardableResult
     public func validate(password: String) -> PasswordValidationResult {
+        let trimmed = password.trimmingCharacters(in: .whitespacesAndNewlines)
+        if trimmed.isEmpty {
+            let maxScore = rules.reduce(0) { $0 + $1.weight }
+            let aggregate = PasswordValidationResult(
+                score: 0,
+                maxScore: maxScore,
+                passed: false,
+                failedMessages: [],
+                details: [:]
+            )
+            self.lastResult = aggregate
+            return aggregate
+        }
         let results = rules.map { $0.validate(password) }
         let score = results.filter { $0.passed }.reduce(0) { $0 + $1.weight }
         let maxScore = rules.reduce(0) { $0 + $1.weight }

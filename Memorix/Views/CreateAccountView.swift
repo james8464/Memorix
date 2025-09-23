@@ -14,12 +14,25 @@ class CreateAccountVM: ObservableObject {
     @Published var showSuccess: Bool = false
     @Published var successMessage: String = ""
 
+    // Password strength validation
+    private let passwordValidator = PasswordValidator()
+    @Published var passwordValidation: PasswordValidationResult? = nil
+
     var passwordsMatch: Bool {
         if password.isEmpty {
             return false
         } else {
             return confirmPassword == password
         }
+    }
+
+    var isPasswordStrongEnough: Bool {
+        guard let result = passwordValidation else { return false }
+        return result.passed
+    }
+
+    func updatePasswordValidation() {
+        passwordValidation = passwordValidator.validate(password: password)
     }
 
     // Main logic
@@ -42,6 +55,16 @@ class CreateAccountVM: ObservableObject {
 
         if trimmedUser.contains(":" ) || trimmedUser.contains("\n") || trimmedUser.contains("\r") {
             errorMessage = "Username cannot contain ':' or newlines."
+            showError = true
+            return
+        }
+
+        // Validate password strength using PasswordValidator
+        let validation = passwordValidator.validate(password: trimmedPass)
+        passwordValidation = validation
+        if !validation.passed {
+            let bullets = validation.failedMessages.map { "• \($0)" }.joined(separator: "\n")
+            errorMessage = "Password is not strong enough.\n\n\(bullets)"
             showError = true
             return
         }
@@ -69,6 +92,7 @@ class CreateAccountVM: ObservableObject {
         username = ""
         password = ""
         confirmPassword = ""
+        passwordValidation = nil
     }
 
     private func insertUser(username: String, password: String) throws {
@@ -141,6 +165,20 @@ struct CreateAccountView: View {
             return Color.red.opacity(0.7)
         }
         return Color.white.opacity(0.12)
+    }
+
+    private func passwordStrengthColor(result: PasswordValidationResult) -> Color {
+        let ratio = Double(result.score) / Double(result.maxScore)
+        if result.passed { return Color.green }
+        if ratio >= 0.6 { return Color.yellow }
+        return Color.red
+    }
+    
+    private var passwordIssuesCount: Int {
+        if let result = viewModel.passwordValidation, !viewModel.password.isEmpty {
+            return result.passed ? 0 : result.failedMessages.count
+        }
+        return 0
     }
 
     var body: some View {
@@ -246,6 +284,37 @@ struct CreateAccountView: View {
                         .onSubmit {
                             focusedField = .confirm
                         }
+                        .onChange(of: viewModel.password) { _, _ in
+                            viewModel.updatePasswordValidation()
+                        }
+
+                    if let result = viewModel.passwordValidation, !viewModel.password.isEmpty {
+                        VStack(alignment: .leading, spacing: 8) {
+                            HStack(spacing: 8) {
+                                ProgressView(value: Double(result.score), total: Double(result.maxScore))
+                                    .tint(passwordStrengthColor(result: result))
+                                Text("Strength: \(result.score)/\(result.maxScore)")
+                                    .font(.caption)
+                                    .foregroundStyle(Color.white.opacity(0.85))
+                            }
+                            if !result.passed {
+                                VStack(alignment: .leading, spacing: 4) {
+                                    ForEach(result.failedMessages, id: \.self) { msg in
+                                        HStack(alignment: .top, spacing: 6) {
+                                            Image(systemName: "exclamationmark.circle")
+                                                .foregroundStyle(Color.yellow)
+                                            Text(msg)
+                                                .font(.caption)
+                                                .foregroundStyle(Color.white.opacity(0.9))
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        .padding(.horizontal, 4)
+                        .transition(.opacity.combined(with: .move(edge: .top)))
+                        .animation(.easeInOut(duration: 0.35), value: passwordIssuesCount)
+                    }
 
                     SecureField("Confirm Password", text: $viewModel.confirmPassword)
                         .textFieldStyle(.plain)
@@ -307,6 +376,8 @@ struct CreateAccountView: View {
                             isPressed = false
                         }
                 )
+                .disabled(!(viewModel.passwordsMatch && viewModel.isPasswordStrongEnough))
+                .opacity((viewModel.passwordsMatch && viewModel.isPasswordStrongEnough) ? 1.0 : 0.6)
 
                 Button(action: {
                     withAnimation(.easeInOut(duration: 0.2)) {
@@ -355,6 +426,10 @@ struct CreateAccountView: View {
                 .easeOut(duration: 0.25),
                 value: cardAppear
             )
+            .animation(
+                .easeInOut(duration: 0.35),
+                value: passwordIssuesCount
+            )
             .onAppear {
                 cardAppear = true
             }
@@ -398,3 +473,4 @@ struct CreateAccountView: View {
         CreateAccountView(currentScreen: binding)
     }
 }
+

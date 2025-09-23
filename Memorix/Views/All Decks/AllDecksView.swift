@@ -3,7 +3,7 @@ import SwiftUI
 // MARK: - Models
 
 /// A node represents either a folder (with children) or a flashcard set (leaf).
-fileprivate enum Node: Identifiable, Hashable {
+enum Node: Identifiable, Hashable {
     case folder(Folder)
     case set(FlashcardSet)
 
@@ -33,7 +33,7 @@ fileprivate enum Node: Identifiable, Hashable {
     }
 }
 
-fileprivate struct Folder: Identifiable, Hashable {
+struct Folder: Identifiable, Hashable {
     let id: UUID
     var name: String
     var children: [Node]
@@ -45,7 +45,7 @@ fileprivate struct Folder: Identifiable, Hashable {
     }
 }
 
-fileprivate struct FlashcardSet: Identifiable, Hashable {
+struct FlashcardSet: Identifiable, Hashable {
     let id: UUID
     var name: String
 
@@ -313,24 +313,61 @@ fileprivate struct ColumnList: View {
             List(selection: $selection) {
                 ForEach(nodes) { node in
                     let isFolder = node.isFolder
+                    let isSelected = (selection == node)
                     HStack {
                         Image(systemName: isFolder ? "folder" : "rectangle.stack")
-                            .foregroundStyle(Color.white.opacity(0.9))
+                            .foregroundStyle(Color.white.opacity(isSelected ? 1.0 : 0.9))
                         Text(node.name)
                             .font(.system(size: 15, weight: .medium))
-                            .foregroundStyle(Color.white)
+                            .foregroundStyle(Color.white.opacity(isSelected ? 1.0 : 0.95))
                             .lineLimit(1)
                         Spacer()
                         if isFolder {
                             Image(systemName: "chevron.right")
-                                .foregroundStyle(Color.white.opacity(0.6))
+                                .foregroundStyle(Color.white.opacity(isSelected ? 0.9 : 0.6))
                         }
                     }
                     .contentShape(Rectangle())
                     .onTapGesture {
                         selection = node
                     }
+                    .contextMenu {
+                        Button(action: { AllDecksActions.open(node, selection: $selection) }) {
+                            Label("Open", systemImage: "arrow.right.circle")
+                        }
+                        if isFolder {
+                            Divider()
+                            Button(action: { AllDecksActions.newFolder(in: node) }) {
+                                Label("New Folder", systemImage: "folder.badge.plus")
+                            }
+                            Button(action: { AllDecksActions.newFlashcardSet(in: node) }) {
+                                Label("New Flashcard Set", systemImage: "doc.text.fill")
+                            }
+                        }
+                        Divider()
+                        Button(action: { AllDecksActions.rename(node) }) {
+                            Label("Rename…", systemImage: "pencil")
+                        }
+                        Button(action: { AllDecksActions.duplicate(node) }) {
+                            Label("Duplicate", systemImage: "plus.square.on.square")
+                        }
+                        Divider()
+                        Button(role: .destructive, action: { AllDecksActions.delete(node) }) {
+                            Label("Delete", systemImage: "trash")
+                        }
+                    }
                     .padding(.vertical, 6)
+                    .padding(.horizontal, 6)
+                    .background(
+                        RoundedRectangle(cornerRadius: 10, style: .continuous)
+                            .fill(Color.white.opacity(isSelected ? 0.12 : 0.0))
+                    )
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 10, style: .continuous)
+                            .stroke(Color.white.opacity(isSelected ? 0.20 : 0.0), lineWidth: 1)
+                    )
+                    .animation(.easeOut(duration: 0.15), value: isSelected)
+                    .accessibilityAddTraits(isSelected ? .isSelected : [])
                 }
             }
             .scrollContentBackground(.hidden)
