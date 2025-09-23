@@ -1,7 +1,9 @@
+// Initialization & properties
 import SwiftUI
 import SQLite3
 
 class CreateAccountVM: ObservableObject {
+    // Getters/Setters (Published properties)
     @Published var username: String = ""
     @Published var password: String = ""
     @Published var confirmPassword: String = ""
@@ -13,9 +15,14 @@ class CreateAccountVM: ObservableObject {
     @Published var successMessage: String = ""
 
     var passwordsMatch: Bool {
-        return !password.isEmpty && confirmPassword == password
+        if password.isEmpty {
+            return false
+        } else {
+            return confirmPassword == password
+        }
     }
 
+    // Main logic
     func createAccount() {
         let trimmedUser = username.trimmingCharacters(in: .whitespacesAndNewlines)
         let trimmedPass = password.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -33,22 +40,20 @@ class CreateAccountVM: ObservableObject {
             return
         }
 
-        if trimmedUser.contains(":") || trimmedUser.contains("\n") || trimmedUser.contains("\r") {
+        if trimmedUser.contains(":" ) || trimmedUser.contains("\n") || trimmedUser.contains("\r") {
             errorMessage = "Username cannot contain ':' or newlines."
             showError = true
             return
         }
 
-        do
-        {
+        do {
             try insertUser(username: trimmedUser, password: trimmedPass)
-        }
-        catch {
+        } catch {
             errorMessage = "Couldn't save credentials to database.\n\n" + error.localizedDescription
             showError = true
             return
         }
-        // Create the user's folder inside appData
+
         do {
             try DatabaseManager.ensureUserFolderExists(username: trimmedUser)
         } catch {
@@ -67,17 +72,26 @@ class CreateAccountVM: ObservableObject {
     }
 
     private func insertUser(username: String, password: String) throws {
-        // Ensure the database file and schema exist (in case this is the first entry point)
         _ = try DatabaseManager.ensureDatabaseExists()
 
         var db: OpaquePointer?
         if sqlite3_open(DatabaseManager.databaseURL.path, &db) != SQLITE_OK {
-            let message = String(cString: sqlite3_errmsg(db))
+            let cmsg = sqlite3_errmsg(db)
+            let message: String
+            if let cmsg = cmsg {
+                message = String(cString: cmsg)
+            } else {
+                message = "Unknown database open error"
+            }
             throw NSError(domain: "CreateAccountVM", code: 100, userInfo: [NSLocalizedDescriptionKey: "Failed to open database: \(message)"])
         }
-        defer { if let db { sqlite3_close(db) } }
 
-        // Very simple insert using sqlite3_exec. Escape single quotes to avoid breaking the SQL string.
+        defer {
+            if let dbPointer = db {
+                sqlite3_close(dbPointer)
+            }
+        }
+
         let safeUsername = username.replacingOccurrences(of: "'", with: "''")
         let safePassword = password.replacingOccurrences(of: "'", with: "''")
         let sql = "INSERT INTO users (username, password) VALUES ('\(safeUsername)', '\(safePassword)');"
@@ -85,13 +99,25 @@ class CreateAccountVM: ObservableObject {
         var errMsg: UnsafeMutablePointer<Int8>? = nil
         let rc = sqlite3_exec(db, sql, nil, nil, &errMsg)
         if rc != SQLITE_OK {
-            let message = errMsg.flatMap { String(cString: $0) } ?? String(cString: sqlite3_errmsg(db))
-            sqlite3_free(errMsg)
+            let message: String
+            if let err = errMsg {
+                message = String(cString: err)
+                sqlite3_free(errMsg)
+            } else if let dbPointer = db {
+                if let dbErr = sqlite3_errmsg(dbPointer) {
+                    message = String(cString: dbErr)
+                } else {
+                    message = "Unknown SQLite error"
+                }
+            } else {
+                message = "Unknown SQLite error"
+            }
             throw NSError(domain: "CreateAccountVM", code: Int(rc), userInfo: [NSLocalizedDescriptionKey: "Failed to insert user: \(message)"])
         }
     }
 }
 
+// Main body
 struct CreateAccountView: View {
     @Binding var currentScreen: AppScreen
 
@@ -147,19 +173,10 @@ struct CreateAccountView: View {
                             .frame(width: 52, height: 52)
                             .foregroundStyle(Color.white.opacity(0.9))
                     }
-                    .transition(
-                        .scale
-                        .combined(with: .opacity)
-                    )
+                    .transition(.scale.combined(with: .opacity))
 
                     Text("Create account")
-                        .font(
-                            .system(
-                                size: 38,
-                                weight: .bold,
-                                design: .default
-                            )
-                        )
+                        .font(.system(size: 38, weight: .bold, design: .default))
                         .foregroundStyle(Color.white)
                 }
 
@@ -266,12 +283,7 @@ struct CreateAccountView: View {
                     viewModel.createAccount()
                 }) {
                     Text("Create account")
-                        .font(
-                            .system(
-                                size: 18,
-                                weight: .semibold
-                            )
-                        )
+                        .font(.system(size: 18, weight: .semibold))
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 14)
                         .glassEffect(
@@ -302,12 +314,7 @@ struct CreateAccountView: View {
                     }
                 }) {
                     Text("Back to sign in")
-                        .font(
-                            .system(
-                                size: 16,
-                                weight: .semibold
-                            )
-                        )
+                        .font(.system(size: 16, weight: .semibold))
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 12)
                         .background(
@@ -352,7 +359,6 @@ struct CreateAccountView: View {
                 cardAppear = true
             }
             .onChange(of: viewModel.showSuccess) { _, shown in
-                // When the success alert is dismissed, return to login
                 if !shown {
                     withAnimation(.easeInOut) {
                         currentScreen = .login

@@ -2,6 +2,16 @@ import SwiftUI
 
 struct HomeView: View {
     @StateObject private var viewModel = HomeViewModel()
+    @State private var selectedSection: HomeSection = .overview
+
+    private enum HomeSection {
+        case overview
+        case allDecks
+        case newCards
+        case stats
+        case settings
+        case account
+    }
     var body: some View {
         ZStack {
             AppColors.background
@@ -15,20 +25,25 @@ struct HomeView: View {
                         Image(systemName: "square.grid.2x2")
                             .imageScale(.large)
                             .foregroundStyle(Color.white.opacity(0.9))
-                        Text("Overview")
-                            .font(.headline)
-                            .foregroundStyle(Color.white)
+                        Button(action: {
+                            selectedSection = .overview
+                        }) {
+                            Text("Home")
+                                .font(.headline)
+                                .foregroundStyle(Color.white)
+                        }
+                        .buttonStyle(.plain)
                     }
                     .padding(.bottom, 8)
                     Divider().overlay(Color.white.opacity(0.15))
 
                     // Nav items
                     VStack(alignment: .leading, spacing: 10) {
-                        sidebarItem(title: "All Decks", systemImage: "tray.full")
-                        sidebarItem(title: "Due Today", systemImage: "calendar")
-                        sidebarItem(title: "New Cards", systemImage: "sparkles")
-                        sidebarItem(title: "Stats", systemImage: "chart.bar")
-                        sidebarItem(title: "Settings", systemImage: "gearshape")
+                        sidebarItem(title: "All Decks", systemImage: "tray.full", target: .allDecks)
+                        sidebarItem(title: "New Cards", systemImage: "sparkles", target: .newCards)
+                        sidebarItem(title: "Stats", systemImage: "chart.bar", target: .stats)
+                        sidebarItem(title: "Settings", systemImage: "gearshape", target: .settings)
+                        sidebarItem(title: "Account", systemImage: "person.crop.circle", target: .account)
                     }
                     .font(.subheadline)
 
@@ -46,39 +61,10 @@ struct HomeView: View {
                 .padding(.vertical, 20)
                 .padding(.leading, 10)
 
-                // Main content
-                VStack(alignment: .leading, spacing: 18) {
-                    // Top bar
-                    HStack(spacing: 12) {
-                        Text("Dashboard")
-                            .font(.system(size: 32, weight: .bold))
-                            .foregroundStyle(.white)
-                            .accessibilityAddTraits(.isHeader)
-                        Spacer()
-                        SearchField()
-                            .frame(maxWidth: 300)
-                        ProfilePill(username: viewModel.username)
-                    }
-                    .padding(.top, 8)
-
-                    // Greeting + quick stats
-                    greetingCard
-
-                    // Quick actions
-                    quickActions
-
-                    // Recent decks/cards
-                    Text("Recent")
-                        .font(.headline)
-                        .foregroundStyle(.white.opacity(0.9))
-                        .padding(.top, 4)
-
-                    recentGrid
-
-                    Spacer(minLength: 10)
-                }
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                .padding(.trailing, 16)
+                // Main content (switches based on selected sidebar section)
+                mainContent()
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                    .padding(.trailing, 16)
             }
             .padding(.horizontal, 8)
         }
@@ -87,24 +73,89 @@ struct HomeView: View {
     // MARK: - Components
 
     @ViewBuilder
-    private func sidebarItem(title: String, systemImage: String) -> some View {
-        HStack(spacing: 10) {
-            Image(systemName: systemImage)
-                .foregroundStyle(Color.white.opacity(0.9))
-            Text(title)
-                .foregroundStyle(Color.white.opacity(0.95))
+    private func sidebarItem(title: String, systemImage: String, target: HomeSection) -> some View {
+        Button(action: {
+            selectedSection = target
+        }) {
+            HStack(spacing: 10) {
+                Image(systemName: systemImage)
+                    .foregroundStyle(Color.white.opacity(0.9))
+                Text(title)
+                    .foregroundStyle(Color.white.opacity(0.95))
+            }
+            .padding(.vertical, 8)
+            .padding(.horizontal, 10)
+            .background(
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .fill(Color.white.opacity(0.04))
+                    .background(.ultraThinMaterial.opacity(0.08))
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .stroke(Color.white.opacity(0.10), lineWidth: 1)
+            )
         }
-        .padding(.vertical, 8)
-        .padding(.horizontal, 10)
-        .background(
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .fill(Color.white.opacity(0.04))
-                .background(.ultraThinMaterial.opacity(0.08))
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .stroke(Color.white.opacity(0.10), lineWidth: 1)
-        )
+        .buttonStyle(.plain)
+    }
+
+    @ViewBuilder
+    private func mainContent() -> some View {
+        switch selectedSection {
+        case .overview:
+            VStack(alignment: .leading, spacing: 18) {
+                // Top bar
+                HStack(spacing: 12) {
+                    Text("Dashboard")
+                        .font(.system(size: 32, weight: .bold))
+                        .foregroundStyle(.white)
+                        .accessibilityAddTraits(.isHeader)
+                    Spacer()
+                    SearchField()
+                        .frame(maxWidth: 300)
+                    Button(action: {
+                        selectedSection = .account
+                    }) {
+                        ProfilePill(username: UserSession.currentUsername ?? "guest")
+                    }
+                    .buttonStyle(.plain)
+                }
+                .padding(.top, 8)
+
+                // Greeting + quick stats
+                greetingCard
+
+                // Quick actions
+                quickActions
+
+                // Recent decks/cards
+                Text("Recent")
+                    .font(.headline)
+                    .foregroundStyle(.white.opacity(0.9))
+                    .padding(.top, 4)
+
+                recentGrid
+
+                Spacer(minLength: 10)
+            }
+        case .allDecks:
+            AllDecksView()
+        case .newCards:
+            NewCardsView()
+        case .stats:
+            // Placeholder for Stats view
+            Text("Stats")
+                .font(.title)
+                .foregroundStyle(.white)
+                .padding()
+        case .settings:
+            // Placeholder for Settings view
+            Text("Settings")
+                .font(.title)
+                .foregroundStyle(.white)
+                .padding()
+        case .account:
+            AccountView()
+        }
     }
 
     private var greetingCard: some View {
@@ -292,4 +343,3 @@ struct HomeView: View {
 #Preview {
     HomeView()
 }
-

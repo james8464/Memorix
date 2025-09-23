@@ -1,25 +1,22 @@
 import SwiftUI
 
-fileprivate let appBackground = Color(
-    red: 28.0 / 255.0,
-    green: 28.0 / 255.0,
-    blue: 30.0 / 255.0
-)
-fileprivate let appForeground = Color.white
-fileprivate let darkText = Color(
-    red: 28.0 / 255.0,
-    green: 28.0 / 255.0,
-    blue: 30.0 / 255.0
-)
+final class WelcomeViewModel: ObservableObject {
+    @Published var shouldNavigateToLogin: Bool = false
+
+    func goToLogin() {
+        shouldNavigateToLogin = true
+    }
+}
 
 struct WelcomeView: View {
     @Binding var currentScreen: AppScreen
     @StateObject private var viewModel = WelcomeViewModel()
+    @State private var glowPhase: CGFloat = 0
 
     var body: some View {
         ZStack {
             // Background
-            appBackground
+            AppColors.background
                 .ignoresSafeArea()
 
             VStack(spacing: 40) { // spacing controls gap between title and button
@@ -36,6 +33,8 @@ struct WelcomeView: View {
                             )
                         )
                         .frame(width: 180, height: 180)
+                        .scaleEffect(1.0 + 0.02 * sin(glowPhase))
+                        .offset(x: 4 * cos(glowPhase * 0.8), y: 4 * sin(glowPhase * 0.6))
                         .blur(radius: 18)
                         .opacity(0.9)
 
@@ -45,16 +44,10 @@ struct WelcomeView: View {
                         .frame(width: 220, height: 60)
                         .blur(radius: 22)
                         .offset(y: 78)
+                        .scaleEffect(x: 1.0 + 0.03 * sin(glowPhase * 0.7), y: 1.0 + 0.02 * cos(glowPhase * 0.9))
+                        .offset(x: 6 * sin(glowPhase * 0.5))
                         .opacity(0.8)
 
-                    // App icon from the asset catalog
-                    Image("AppIcon")
-                        .resizable()
-                        .scaledToFit()
-                        .frame(width: 140, height: 140)
-                        .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
-                        .shadow(color: Color.black.opacity(0.35), radius: 30, x: 0, y: 18)
-                        .accessibilityHidden(true)
                 }
                 .frame(maxWidth: .infinity)
                 .accessibilityElement(children: .ignore)
@@ -74,10 +67,10 @@ struct WelcomeView: View {
                 } label: {
                     Text("Sign in")
                         .fontWeight(.semibold)
-                        .foregroundStyle(darkText)
+                        .foregroundStyle(AppColors.welcomeDarkText)
                         .padding(.horizontal, 40)
                         .padding(.vertical, 12)
-                        .background(appForeground)
+                        .background(AppColors.foreground)
                         .cornerRadius(100)
                 }
                 .buttonStyle(.plain)
@@ -94,6 +87,9 @@ struct WelcomeView: View {
                 if shouldNav {
                     currentScreen = .login
                 }
+            }
+            .onReceive(Timer.publish(every: 1.0/30.0, on: .main, in: .common).autoconnect()) { _ in
+                glowPhase += 0.04
             }
         }
     }

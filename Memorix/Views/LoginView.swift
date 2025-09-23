@@ -1,7 +1,9 @@
+// Initialization & properties
 import SwiftUI
 import SQLite3
 
 class LoginScreenViewModel: ObservableObject {
+    // Getters/Setters (Published properties)
     @Published var username: String = ""
     @Published var password: String = ""
 
@@ -9,6 +11,7 @@ class LoginScreenViewModel: ObservableObject {
     @Published var showLoginError: Bool = false
     @Published var loginErrorMessage: String = ""
 
+    // Main logic
     func signIn() {
         let trimmedUser = username.trimmingCharacters(in: .whitespacesAndNewlines)
         let trimmedPass = password.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -22,6 +25,7 @@ class LoginScreenViewModel: ObservableObject {
         do {
             let exists = try checkCredentials(username: trimmedUser, password: trimmedPass)
             if exists {
+                UserSession.setCurrentUsername(trimmedUser)
                 isLoggedIn = true
             } else {
                 loginErrorMessage = "Invalid username or password."
@@ -34,7 +38,7 @@ class LoginScreenViewModel: ObservableObject {
     }
 
     private func checkCredentials(username: String, password: String) throws -> Bool {
-        // Ensure database and schema are ready
+        
         _ = try DatabaseManager.ensureDatabaseExists()
 
         var db: OpaquePointer?
@@ -44,22 +48,12 @@ class LoginScreenViewModel: ObservableObject {
         }
         defer { if let db { sqlite3_close(db) } }
 
-        // Simple SELECT using sqlite3_exec and a callback to capture the result.
         let safeUsername = username.replacingOccurrences(of: "'", with: "''")
         let safePassword = password.replacingOccurrences(of: "'", with: "''")
         let sql = "SELECT 1 FROM users WHERE username='\(safeUsername)' AND password='\(safePassword)' LIMIT 1;"
 
         var matchFound = false
-        let callback: sqlite3_callback = { _, columnCount, _, _ in
-            // If we get at least one row, credentials match
-            if columnCount > 0 {
-                // Set a flag via the context pointer (we'll capture it via closure)
-            }
-            return 0
-        }
 
-        // We can't mutate Swift variables from the C callback directly without bridging.
-        // Instead, run a minimal prepare/step to check if any row exists, still keeping it simple.
         var stmt: OpaquePointer?
         if sqlite3_prepare_v2(db, sql, -1, &stmt, nil) != SQLITE_OK {
             let message = String(cString: sqlite3_errmsg(db))
@@ -81,6 +75,7 @@ class LoginScreenViewModel: ObservableObject {
     }
 }
 
+// Main body
 struct LoginView: View {
     @Binding var currentScreen: AppScreen
     @StateObject private var viewModel = LoginScreenViewModel()
@@ -96,18 +91,6 @@ struct LoginView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            HStack {
-                Button(action: {
-                    currentScreen = .welcome
-                }) {
-                    Label("Back", systemImage: "chevron.left")
-                }
-                .buttonStyle(.plain)
-                Spacer()
-            }
-            .padding(.top)
-            .padding(.horizontal)
-
             Spacer(minLength: 32)
 
             VStack(spacing: 28) {
@@ -353,6 +336,7 @@ struct LoginView: View {
     }
 }
 
+// Main body
 fileprivate struct PressEvents: ViewModifier {
     let onPress: () -> Void
     let onRelease: () -> Void
@@ -371,6 +355,7 @@ fileprivate struct PressEvents: ViewModifier {
     }
 }
 
+// Getters/Setters (helpers)
 fileprivate extension View {
     func pressEvents(
         onPress: @escaping () -> Void,

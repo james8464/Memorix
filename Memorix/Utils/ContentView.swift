@@ -1,10 +1,3 @@
-//
-//  ContentView.swift
-//  Memorix
-//
-//  Created by James Durup on 15/09/2025.
-//
-
 import SwiftUI
 
 enum AppScreen {
