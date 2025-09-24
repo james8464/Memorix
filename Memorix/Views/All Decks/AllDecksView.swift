@@ -331,6 +331,7 @@ fileprivate struct ColumnList: View {
 fileprivate struct ColumnRow: View {
     let node: Node
     @Binding var selection: Node?
+    @State private var showDeleteConfirm: Bool = false
 
     var body: some View {
         let isFolder = node.isFolder
@@ -374,6 +375,18 @@ fileprivate struct ColumnRow: View {
         )
         .animation(.easeOut(duration: 0.15), value: isSelected)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
+        .confirmationDialog(
+            nodeTitleForDelete(),
+            isPresented: $showDeleteConfirm,
+            titleVisibility: .visible
+        ) {
+            Button("Delete", role: .destructive) {
+                AllDecksActions.delete(node)
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("This action cannot be undone.")
+        }
     }
 
     @ViewBuilder
@@ -398,8 +411,17 @@ fileprivate struct ColumnRow: View {
             Label("Duplicate", systemImage: "plus.square.on.square")
         }
         Divider()
-        Button(role: .destructive, action: { AllDecksActions.delete(node) }) {
+        Button(role: .destructive, action: { showDeleteConfirm = true }) {
             Label("Delete", systemImage: "trash")
+        }
+    }
+
+    private func nodeTitleForDelete() -> String {
+        switch node {
+        case .folder(let f):
+            return "Delete folder ‘\(f.name)’?"
+        case .set(let s):
+            return "Delete set ‘\(s.name)’?"
         }
     }
 }
@@ -520,6 +542,9 @@ fileprivate struct PathBar: View {
 }
 
 fileprivate struct BottomToolbar: View {
+    @Namespace private var toolbarGlassNS
+    private let rightSymbols: [String] = ["square.and.arrow.up", "arrow.down.circle", "printer", "lock"]
+
     var body: some View {
         HStack(spacing: 12) {
             HStack(spacing: 12) {
@@ -527,12 +552,23 @@ fileprivate struct BottomToolbar: View {
                 toolbarTextButton(title: "New Flashcard Set", systemImage: "doc.text.fill")
             }
             Spacer()
-            HStack(spacing: 10) {
-                toolbarIconButton(systemImage: "square.and.arrow.up")
-                toolbarIconButton(systemImage: "arrow.down.circle")
-                toolbarIconButton(systemImage: "printer")
-                toolbarIconButton(systemImage: "lock")
+            GlassEffectContainer(spacing: 8) {
+                HStack(spacing: 8) {
+                    ForEach(rightSymbols, id: \.self) { symbol in
+                        Button(action: {}) {
+                            Image(systemName: symbol)
+                                .font(.system(size: 16, weight: .semibold))
+                                .foregroundStyle(Color.white)
+                                .frame(width: 34, height: 34)
+                                .glassEffect()
+                                .glassEffectUnion(id: "toolbarCapsule", namespace: toolbarGlassNS)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(Text(symbol))
+                    }
+                }
             }
+            .padding(.horizontal, 6)
         }
         .padding(.horizontal, 4)
         .padding(.vertical, 6)
@@ -586,3 +622,4 @@ struct AllDecksView_Previews: PreviewProvider {
             .padding()
     }
 }
+

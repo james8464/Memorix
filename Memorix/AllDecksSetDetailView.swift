@@ -5,6 +5,7 @@ import SQLite3
 struct SetDetailView: View {
     let set: FlashcardSet
     @StateObject private var model = SetDetailModel()
+    @State private var showDeleteConfirm: Bool = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
@@ -17,29 +18,44 @@ struct SetDetailView: View {
                     .font(.title3.weight(.semibold))
                     .foregroundStyle(Color.white)
                 Spacer()
-                HStack(spacing: 8) {
+                HStack(spacing: 10) {
                     Button(action: { AllDecksActions.rename(.set(set)) }) {
                         Label("Rename", systemImage: "pencil")
+                            .font(.system(size: 15, weight: .semibold))
+                            .foregroundStyle(Color.white)
+                            .padding(.vertical, 10)
+                            .padding(.horizontal, 12)
+                            .glassEffect(.regular, in: .rect(cornerRadius: 12))
                     }
-                    .buttonStyle(.borderedProminent)
-                    .tint(.blue)
+                    .buttonStyle(.plain)
 
                     Button(action: { AllDecksActions.duplicate(.set(set)) }) {
                         Label("Duplicate", systemImage: "plus.square.on.square")
+                            .font(.system(size: 15, weight: .semibold))
+                            .foregroundStyle(Color.white)
+                            .padding(.vertical, 10)
+                            .padding(.horizontal, 12)
+                            .glassEffect(.regular, in: .rect(cornerRadius: 12))
                     }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(.plain)
 
-                    Button(role: .destructive, action: { AllDecksActions.delete(.set(set)) }) {
+                    Button(action: { showDeleteConfirm = true }) {
                         Label("Delete", systemImage: "trash")
+                            .font(.system(size: 15, weight: .semibold))
+                            .foregroundStyle(Color.white)
+                            .padding(.vertical, 10)
+                            .padding(.horizontal, 12)
+                            .glassEffect(.regular.tint(Color.red.opacity(0.45)), in: .rect(cornerRadius: 12))
                     }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(.plain)
                 }
             }
 
             // Preview card
             ZStack {
                 RoundedRectangle(cornerRadius: 22, style: .continuous)
-                    .fill(Color.white.opacity(0.05))
+                    .fill(Color.clear)
+                    .glassEffect(.regular, in: .rect(cornerRadius: 22))
                     .overlay(
                         RoundedRectangle(cornerRadius: 22, style: .continuous)
                             .stroke(Color.white.opacity(0.10), lineWidth: 1)
@@ -74,7 +90,7 @@ struct SetDetailView: View {
             // Basic metadata under the preview
             VStack(alignment: .leading, spacing: 8) {
                 Text("Flashcard Set: \(set.name)")
-                    .font(.headline.weight(.semibold))
+                    .font(.title2.weight(.semibold))
                     .foregroundStyle(.white)
                 HStack(spacing: 18) {
                     if let created = model.createdAt {
@@ -109,14 +125,7 @@ struct SetDetailView: View {
                             .foregroundStyle(.white)
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 10)
-                            .background(
-                                RoundedRectangle(cornerRadius: 14, style: .continuous)
-                                    .fill(Color.white.opacity(0.06))
-                            )
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 14, style: .continuous)
-                                    .stroke(Color.white.opacity(0.12), lineWidth: 1)
-                            )
+                            .glassEffect(.regular, in: .rect(cornerRadius: 14))
                     }
                     .buttonStyle(.plain)
                 }
@@ -129,6 +138,14 @@ struct SetDetailView: View {
         .onChange(of: set.id) { _, _ in model.load(for: set) }
         .onReceive(NotificationCenter.default.publisher(for: .allDecksDataDidChange)) { _ in
             model.load(for: set)
+        }
+        .confirmationDialog("Delete this set?", isPresented: $showDeleteConfirm, titleVisibility: .visible) {
+            Button("Delete", role: .destructive) {
+                AllDecksActions.delete(.set(set))
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("This action cannot be undone.")
         }
     }
 
@@ -277,3 +294,4 @@ final class SetDetailModel: ObservableObject {
         return s
     }
 }
+
