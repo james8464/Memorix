@@ -1,13 +1,14 @@
 import SwiftUI
 import Foundation
 import SQLite3
+import AppKit
 
 fileprivate let SQLITE_TRANSIENT = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
 
 extension AllDecksActions {
-    /// Create a new flashcard set inside the provided folder node.
+    /// Create a new flashcard set inside the provided folder node, prompting for a name and validating it.
     static func newFlashcardSet(in node: Node) {
-        // Ensure work happens on the main thread for UI notifications and consistency
+        // Ensure work happens on the main thread for UI prompts and notifications
         if !Thread.isMainThread {
             DispatchQueue.main.async { AllDecksActions.newFlashcardSet(in: node) }
             return
@@ -34,12 +35,42 @@ extension AllDecksActions {
             return
         }
 
-        // Choose a unique filename like "New Set.json", "New Set 2.json", ...
-        let (destURL, chosenBase) = nsf_nextAvailableFile(inParent: parentURL, base: "New Set", ext: "json")
+        #if os(macOS)
+        // Prompt for a name
+        let alert = NSAlert()
+        alert.alertStyle = .informational
+        alert.messageText = "New Flashcard Set"
+        alert.informativeText = "Enter a name for the new set."
+        alert.addButton(withTitle: "Create")
+        alert.addButton(withTitle: "Cancel")
+
+        let textField = NSTextField(string: "New Set")
+        textField.frame = NSRect(x: 0, y: 0, width: 260, height: 24)
+        alert.accessoryView = textField
+
+        NSApp.activate(ignoringOtherApps: true)
+        let response = alert.runModal()
+        guard response == .alertFirstButtonReturn else { return }
+
+        let enteredName = textField.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
+
+        // Validate name (same rules as folder names)
+        guard nsf_isValidSetName(enteredName) else {
+            nsf_showInfo(title: "Invalid Name", message: "Please enter a valid name. Names cannot be empty, '.', '..', or contain '/' or ':'.")
+            return
+        }
+
+        // Prevent duplicates in the same parent folder
+        let destURL = parentURL.appendingPathComponent(enteredName).appendingPathExtension("json")
+        var isDir: ObjCBool = false
+        if FileManager.default.fileExists(atPath: destURL.path, isDirectory: &isDir) {
+            nsf_showInfo(title: "Name Taken", message: "A flashcard set named ‘\(enteredName)’ already exists in this folder.")
+            return
+        }
 
         // Create minimal JSON content
         let payload: [String: Any] = [
-            "name": chosenBase,
+            "name": enteredName,
             "cards": []
         ]
 
@@ -86,9 +117,7 @@ extension AllDecksActions {
         }
 
         // Compute folder_id by walking/ensuring folders for the parent directory
-        let rootPath = root.path.hasSuffix("/") ? root.path : root.path + "/"
-        let rel = parentURL.path.replacingOccurrences(of: rootPath, with: "")
-        let components = rel.split(separator: "/").map(String.init)
+        let components = nsf_relativeComponents(of: parentURL, under: root)
         var parentId: Int? = nil
         for name in components where !name.isEmpty {
             guard let id = nsf_dbFindOrCreateFolder(userId: userId, parentId: parentId, name: name, db: db) else {
@@ -100,16 +129,15 @@ extension AllDecksActions {
             }
             parentId = id
         }
-        let folderId = parentId // may be nil for root-level
 
         // Insert the set row
-        let setName = chosenBase
+        let setName = enteredName
         let filePath = destURL.path
         let insertSQL = "INSERT OR IGNORE INTO flashcard_sets (user_id, folder_id, name, file_path) VALUES (?,?,?,?);"
         var stmt: OpaquePointer?
         if sqlite3_prepare_v2(db, insertSQL, -1, &stmt, nil) == SQLITE_OK {
             sqlite3_bind_int64(stmt, 1, sqlite3_int64(userId))
-            if let fid = folderId {
+            if let fid = parentId {
                 sqlite3_bind_int64(stmt, 2, sqlite3_int64(fid))
             } else {
                 sqlite3_bind_null(stmt, 2)
@@ -126,6 +154,9 @@ extension AllDecksActions {
 
         // Notify UI to refresh
         AllDecksActions.notifyDataChanged()
+        #else
+        notImplemented("newFlashcardSet prompt UI not implemented on this platform")
+        #endif
     }
 }
 
@@ -216,5 +247,40 @@ fileprivate extension AllDecksActions {
 
         // Return last inserted id
         return Int(sqlite3_last_insert_rowid(db))
+    }
+
+    /// Validate a flashcard set name using the same rules as folder names.
+    static func nsf_isValidSetName(_ name: String) -> Bool {
+        let trimmed = name.trimmingCharacters(in: CharacterSet.whitespacesAndNewlines)
+        if trimmed.isEmpty { return false }
+        if trimmed.contains("/") || trimmed.contains(":") { return false }
+        if trimmed == "." || trimmed == ".." { return false }
+        return true
+    }
+
+    @discardableResult
+    static func nsf_showInfo(title: String, message: String) -> NSApplication.ModalResponse {
+        #if os(macOS)
+        let alert = NSAlert()
+        alert.alertStyle = .informational
+        alert.messageText = title
+        alert.informativeText = message
+        alert.addButton(withTitle: "OK")
+        NSApp.activate(ignoringOtherApps: true)
+        return alert.runModal()
+        #else
+        notImplemented("Info alert not implemented on this platform: \(title) - \(message)")
+        return .abort
+        #endif
+    }
+
+    /// Returns the path components of `url` relative to `root`. If `url` is not under `root`, returns an empty array.
+    static func nsf_relativeComponents(of url: URL, under root: URL) -> [String] {
+        let uComps = url.standardizedFileURL.pathComponents
+        let rComps = root.standardizedFileURL.pathComponents
+        if uComps.count >= rComps.count && uComps.prefix(rComps.count).elementsEqual(rComps) {
+            return Array(uComps.dropFirst(rComps.count))
+        }
+        return []
     }
 }
