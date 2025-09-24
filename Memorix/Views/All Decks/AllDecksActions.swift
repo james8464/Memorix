@@ -5,6 +5,10 @@ import SwiftUI
 /// Each action is split into its own extension file for organization.
 public enum AllDecksActions {}
 
+public extension Notification.Name {
+    static let allDecksDataDidChange = Notification.Name("AllDecksDataDidChange")
+}
+
 // MARK: - Shared helpers
 public extension AllDecksActions {
     /// Simple utility to present not-implemented alerts in development.
@@ -12,6 +16,11 @@ public extension AllDecksActions {
         #if DEBUG
         print("[AllDecksActions] Not implemented: \(message)")
         #endif
+    }
+
+    /// Post a change notification so views can refresh their data.
+    static func notifyDataChanged() {
+        NotificationCenter.default.post(name: .allDecksDataDidChange, object: nil)
     }
 }
 
@@ -35,3 +44,4 @@ public extension AllDecksActions {
         notImplemented("shareDeck action")
     }
 }
+

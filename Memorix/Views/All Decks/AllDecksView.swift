@@ -102,6 +102,9 @@ struct AllDecksView: View {
             .onAppear {
                 loadUserRoot()
             }
+            .onReceive(NotificationCenter.default.publisher(for: .allDecksDataDidChange)) { _ in
+                loadUserRoot()
+            }
         }
     }
 
@@ -310,64 +313,9 @@ fileprivate struct ColumnList: View {
                     .frame(maxHeight: .infinity, alignment: .bottom)
             )
 
-            List(selection: $selection) {
+            List {
                 ForEach(nodes) { node in
-                    let isFolder = node.isFolder
-                    let isSelected = (selection == node)
-                    HStack {
-                        Image(systemName: isFolder ? "folder" : "rectangle.stack")
-                            .foregroundStyle(Color.white.opacity(isSelected ? 1.0 : 0.9))
-                        Text(node.name)
-                            .font(.system(size: 15, weight: .medium))
-                            .foregroundStyle(Color.white.opacity(isSelected ? 1.0 : 0.95))
-                            .lineLimit(1)
-                        Spacer()
-                        if isFolder {
-                            Image(systemName: "chevron.right")
-                                .foregroundStyle(Color.white.opacity(isSelected ? 0.9 : 0.6))
-                        }
-                    }
-                    .contentShape(Rectangle())
-                    .onTapGesture {
-                        selection = node
-                    }
-                    .contextMenu {
-                        Button(action: { AllDecksActions.open(node, selection: $selection) }) {
-                            Label("Open", systemImage: "arrow.right.circle")
-                        }
-                        if isFolder {
-                            Divider()
-                            Button(action: { AllDecksActions.newFolder(in: node) }) {
-                                Label("New Folder", systemImage: "folder.badge.plus")
-                            }
-                            Button(action: { AllDecksActions.newFlashcardSet(in: node) }) {
-                                Label("New Flashcard Set", systemImage: "doc.text.fill")
-                            }
-                        }
-                        Divider()
-                        Button(action: { AllDecksActions.rename(node) }) {
-                            Label("Rename…", systemImage: "pencil")
-                        }
-                        Button(action: { AllDecksActions.duplicate(node) }) {
-                            Label("Duplicate", systemImage: "plus.square.on.square")
-                        }
-                        Divider()
-                        Button(role: .destructive, action: { AllDecksActions.delete(node) }) {
-                            Label("Delete", systemImage: "trash")
-                        }
-                    }
-                    .padding(.vertical, 6)
-                    .padding(.horizontal, 6)
-                    .background(
-                        RoundedRectangle(cornerRadius: 10, style: .continuous)
-                            .fill(Color.white.opacity(isSelected ? 0.12 : 0.0))
-                    )
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 10, style: .continuous)
-                            .stroke(Color.white.opacity(isSelected ? 0.20 : 0.0), lineWidth: 1)
-                    )
-                    .animation(.easeOut(duration: 0.15), value: isSelected)
-                    .accessibilityAddTraits(isSelected ? .isSelected : [])
+                    ColumnRow(node: node, selection: $selection)
                 }
             }
             .scrollContentBackground(.hidden)
@@ -376,6 +324,75 @@ fileprivate struct ColumnList: View {
             .listStyle(.plain)
         }
         .padding(.vertical, 8)
+    }
+}
+
+fileprivate struct ColumnRow: View {
+    let node: Node
+    @Binding var selection: Node?
+
+    var body: some View {
+        let isFolder = node.isFolder
+        let isSelected = (selection == node)
+        HStack {
+            Image(systemName: isFolder ? "folder" : "rectangle.stack")
+                .foregroundStyle(Color.white.opacity(isSelected ? 1.0 : 0.9))
+            Text(node.name)
+                .font(.system(size: 15, weight: .medium))
+                .foregroundStyle(Color.white.opacity(isSelected ? 1.0 : 0.95))
+                .lineLimit(1)
+            Spacer()
+            if isFolder {
+                Image(systemName: "chevron.right")
+                    .foregroundStyle(Color.white.opacity(isSelected ? 0.9 : 0.6))
+            }
+        }
+        .contentShape(Rectangle())
+        .onTapGesture {
+            selection = node
+        }
+        .contextMenu {
+            contextMenu(isFolder: isFolder)
+        }
+        .padding(.vertical, 6)
+        .padding(.horizontal, 6)
+        .background(
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .fill(Color.white.opacity(isSelected ? 0.12 : 0.0))
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .stroke(Color.white.opacity(isSelected ? 0.20 : 0.0), lineWidth: 1)
+        )
+        .animation(.easeOut(duration: 0.15), value: isSelected)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+
+    @ViewBuilder
+    private func contextMenu(isFolder: Bool) -> some View {
+        Button(action: { AllDecksActions.open(node, selection: $selection) }) {
+            Label("Open", systemImage: "arrow.right.circle")
+        }
+        if isFolder {
+            Divider()
+            Button(action: { AllDecksActions.newFolder(in: node) }) {
+                Label("New Folder", systemImage: "folder.badge.plus")
+            }
+            Button(action: { AllDecksActions.newFlashcardSet(in: node) }) {
+                Label("New Flashcard Set", systemImage: "doc.text.fill")
+            }
+        }
+        Divider()
+        Button(action: { AllDecksActions.rename(node) }) {
+            Label("Rename…", systemImage: "pencil")
+        }
+        Button(action: { AllDecksActions.duplicate(node) }) {
+            Label("Duplicate", systemImage: "plus.square.on.square")
+        }
+        Divider()
+        Button(role: .destructive, action: { AllDecksActions.delete(node) }) {
+            Label("Delete", systemImage: "trash")
+        }
     }
 }
 
