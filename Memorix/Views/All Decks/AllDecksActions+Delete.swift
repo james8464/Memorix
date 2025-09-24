@@ -2,7 +2,8 @@ import SwiftUI
 import SQLite3
 import Foundation
 
-fileprivate let SQLITE_TRANSIENT = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
+// Provide SQLITE_TRANSIENT for Swift SQLite3 bindings
+private let SQLITE_TRANSIENT = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
 
 extension AllDecksActions {
     /// Delete the provided node.
@@ -24,11 +25,13 @@ extension AllDecksActions {
                 #endif
                 return
             }
+
             // Prevent deleting the main user root folder
             if url.standardizedFileURL == root.standardizedFileURL {
                 rr_showInfo(title: "Not Allowed", message: "You can't delete your main user folder.")
                 return
             }
+
             do {
                 try fileManager.removeItem(at: url)
                 #if DEBUG
@@ -50,6 +53,7 @@ extension AllDecksActions {
                 #endif
                 return
             }
+
             do {
                 try fileManager.removeItem(at: url)
                 #if DEBUG
@@ -67,50 +71,6 @@ extension AllDecksActions {
 }
 
 extension AllDecksActions {
-    fileprivate static func resolveUserRoot() -> URL? {
-        guard let username = UserSession.currentUsername else {
-            return nil
-        }
-        return DatabaseManager.userFolderURL(username: username)
-    }
-
-    fileprivate static func findFolderURL(named name: String, under root: URL) -> URL? {
-        let fileManager = FileManager.default
-        if let items = try? fileManager.contentsOfDirectory(at: root, includingPropertiesForKeys: [.isDirectoryKey], options: [.skipsHiddenFiles]) {
-            for item in items {
-                let isDirectory = (try? item.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) ?? false
-                if isDirectory {
-                    if item.lastPathComponent == name {
-                        return item
-                    }
-                    if let found = findFolderURL(named: name, under: item) {
-                        return found
-                    }
-                }
-            }
-        }
-        return nil
-    }
-
-    fileprivate static func findSetFileURL(named name: String, under root: URL) -> URL? {
-        let fileManager = FileManager.default
-        if let items = try? fileManager.contentsOfDirectory(at: root, includingPropertiesForKeys: [.isDirectoryKey], options: [.skipsHiddenFiles]) {
-            for item in items {
-                let isDirectory = (try? item.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) ?? false
-                if isDirectory {
-                    if let found = findSetFileURL(named: name, under: item) {
-                        return found
-                    }
-                } else {
-                    if item.deletingPathExtension().lastPathComponent == name {
-                        return item
-                    }
-                }
-            }
-        }
-        return nil
-    }
-
     fileprivate static func deleteFlashcardSetRecord(filePath: String) {
         do {
             _ = try DatabaseManager.ensureDatabaseExists()
@@ -120,15 +80,19 @@ extension AllDecksActions {
             #endif
             return
         }
+
         var db: OpaquePointer? = nil
-        if sqlite3_open(DatabaseManager.databaseURL.path, &db) != SQLITE_OK {
+        let openResult = sqlite3_open(DatabaseManager.databaseURL.path, &db)
+        if openResult != SQLITE_OK {
             #if DEBUG
             if let db = db {
-                print("[AllDecksActions] DB open error: \(String(cString: sqlite3_errmsg(db)))")
+                let errorMessage = String(cString: sqlite3_errmsg(db))
+                print("[AllDecksActions] DB open error: \(errorMessage)")
             }
             #endif
             return
         }
+
         defer {
             if let db = db {
                 sqlite3_close(db)
@@ -142,7 +106,8 @@ extension AllDecksActions {
         if resultCode != SQLITE_OK {
             #if DEBUG
             if let err = errMsg {
-                print("[AllDecksActions] DELETE error: \(String(cString: err))")
+                let errorMessage = String(cString: err)
+                print("[AllDecksActions] DELETE error: \(errorMessage)")
             }
             #endif
             sqlite3_free(errMsg)
@@ -166,10 +131,14 @@ extension AllDecksActions {
         } catch {
             return
         }
-        if sqlite3_open(DatabaseManager.databaseURL.path, &db) != SQLITE_OK {
+
+        let openResult = sqlite3_open(DatabaseManager.databaseURL.path, &db)
+        if openResult != SQLITE_OK {
             return
         }
+
         _ = sqlite3_exec(db, "PRAGMA foreign_keys = ON;", nil, nil, nil)
+
         defer {
             if let db = db {
                 sqlite3_close(db)
@@ -179,7 +148,9 @@ extension AllDecksActions {
         guard let userId = dbUserId(for: username, db: db) else {
             return
         }
-        if let folderId = dbFindFolderId(userId: userId, components: components, db: db) {
+
+        let folderId = dbFindFolderId(userId: userId, components: components, db: db)
+        if let folderId = folderId {
             _ = sqlite3_exec(db, "PRAGMA foreign_keys = ON;", nil, nil, nil)
             dbDeleteSetsUnderPath(prefixPath: folderPath, db: db)
             dbDeleteSetsUnderFolderId(folderId, db: db)
@@ -190,15 +161,18 @@ extension AllDecksActions {
     fileprivate static func dbUserId(for username: String, db: OpaquePointer?) -> Int? {
         let sql = "SELECT id FROM users WHERE username=? LIMIT 1;"
         var stmt: OpaquePointer? = nil
-        guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else {
+        let prepareResult = sqlite3_prepare_v2(db, sql, -1, &stmt, nil)
+        if prepareResult != SQLITE_OK {
             return nil
         }
         defer {
             sqlite3_finalize(stmt)
         }
         sqlite3_bind_text(stmt, 1, (username as NSString).utf8String, -1, SQLITE_TRANSIENT)
-        if sqlite3_step(stmt) == SQLITE_ROW {
-            return Int(sqlite3_column_int64(stmt, 0))
+        let stepResult = sqlite3_step(stmt)
+        if stepResult == SQLITE_ROW {
+            let id = sqlite3_column_int64(stmt, 0)
+            return Int(id)
         }
         return nil
     }
@@ -216,7 +190,8 @@ extension AllDecksActions {
                 sql = "SELECT id FROM folders WHERE user_id=? AND parent_id=? AND name=? LIMIT 1;"
             }
             var stmt: OpaquePointer? = nil
-            guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else {
+            let prepareResult = sqlite3_prepare_v2(db, sql, -1, &stmt, nil)
+            if prepareResult != SQLITE_OK {
                 return nil
             }
             defer {
@@ -229,7 +204,8 @@ extension AllDecksActions {
             } else {
                 sqlite3_bind_text(stmt, 2, (name as NSString).utf8String, -1, SQLITE_TRANSIENT)
             }
-            if sqlite3_step(stmt) == SQLITE_ROW {
+            let stepResult = sqlite3_step(stmt)
+            if stepResult == SQLITE_ROW {
                 parent = sqlite3_column_int(stmt, 0)
             } else {
                 return nil
@@ -244,7 +220,8 @@ extension AllDecksActions {
     fileprivate static func dbDeleteFolderById(_ folderId: Int, db: OpaquePointer?) {
         let sql = "DELETE FROM folders WHERE id=?;"
         var stmt: OpaquePointer? = nil
-        guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else {
+        let prepareResult = sqlite3_prepare_v2(db, sql, -1, &stmt, nil)
+        if prepareResult != SQLITE_OK {
             return
         }
         defer {
@@ -263,7 +240,8 @@ extension AllDecksActions {
         }
         let sql = "DELETE FROM flashcard_sets WHERE file_path LIKE ?;"
         var stmt: OpaquePointer? = nil
-        guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else {
+        let prepareResult = sqlite3_prepare_v2(db, sql, -1, &stmt, nil)
+        if prepareResult != SQLITE_OK {
             return
         }
         defer {
@@ -283,7 +261,8 @@ extension AllDecksActions {
         DELETE FROM flashcard_sets WHERE folder_id IN (SELECT id FROM subfolders);
         """
         var stmt: OpaquePointer? = nil
-        guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else {
+        let prepareResult = sqlite3_prepare_v2(db, sql, -1, &stmt, nil)
+        if prepareResult != SQLITE_OK {
             return
         }
         defer {
@@ -293,3 +272,4 @@ extension AllDecksActions {
         _ = sqlite3_step(stmt)
     }
 }
+

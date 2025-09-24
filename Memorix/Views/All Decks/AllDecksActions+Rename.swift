@@ -7,9 +7,10 @@ fileprivate let SQLITE_TRANSIENT = unsafeBitCast(-1, to: sqlite3_destructor_type
 
 extension AllDecksActions {
     static func rename(_ node: Node) {
-        // Ensure main-thread for UI prompts and notifications
         if !Thread.isMainThread {
-            DispatchQueue.main.async { AllDecksActions.rename(node) }
+            DispatchQueue.main.async {
+                AllDecksActions.rename(node)
+            }
             return
         }
 
@@ -25,103 +26,141 @@ extension AllDecksActions {
                 return
             }
 
-            // prevents renaming the user's main root folder 
             if currentURL.standardizedFileURL == root.standardizedFileURL {
                 rr_showInfo(title: "Not Allowed", message: "You can't rename your main user folder.")
                 return
             }
 
             let parentURL = currentURL.deletingLastPathComponent()
-            let newName = rr_promptForName(title: "Rename Folder", informativeText: "Enter a new name for the folder.", defaultText: folder.name)
-            guard let entered = newName else { return }
+            let newName = rr_promptForName(
+                title: "Rename Folder",
+                informativeText: "Enter a new name for the folder.",
+                defaultText: folder.name
+            )
+            guard let entered = newName else {
+                return
+            }
             let trimmed = entered.trimmingCharacters(in: .whitespacesAndNewlines)
             guard rr_isValidFolderName(trimmed) else {
-                rr_showInfo(title: "Invalid Name", message: "Please enter a valid folder name. Names cannot be empty, '.', '..', or contain '/' or ':'.")
+                rr_showInfo(
+                    title: "Invalid Name",
+                    message: "Please enter a valid folder name. Names cannot be empty, '.', '..', or contain '/' or ':'."
+                )
                 return
             }
 
-            // Duplicate check in parent
             var isDir: ObjCBool = false
             let destURL = parentURL.appendingPathComponent(trimmed, isDirectory: true)
             if FileManager.default.fileExists(atPath: destURL.path, isDirectory: &isDir) {
-                rr_showInfo(title: "Name Taken", message: "A folder named ‘\(trimmed)’ already exists in this location.")
+                rr_showInfo(
+                    title: "Name Taken",
+                    message: "A folder named ‘\(trimmed)’ already exists in this location."
+                )
                 return
             }
 
-            // Perform filesystem rename
             do {
                 try FileManager.default.moveItem(at: currentURL, to: destURL)
             } catch {
-                rr_showInfo(title: "Rename Failed", message: "Could not rename the folder. \(error.localizedDescription)")
+                rr_showInfo(
+                    title: "Rename Failed",
+                    message: "Could not rename the folder. \(error.localizedDescription)"
+                )
                 return
             }
 
-            // Update database: folder name + any set file_path under this folder
-            do { _ = try DatabaseManager.ensureDatabaseExists() } catch { /* ignore, best-effort */ }
+            do {
+                _ = try DatabaseManager.ensureDatabaseExists()
+            } catch {
+            }
             var db: OpaquePointer?
             if sqlite3_open(DatabaseManager.databaseURL.path, &db) != SQLITE_OK {
                 notifyDataChanged()
                 return
             }
-            defer { if let db { sqlite3_close(db) } }
+            defer {
+                if let db = db {
+                    sqlite3_close(db)
+                }
+            }
             _ = sqlite3_exec(db, "PRAGMA foreign_keys = ON;", nil, nil, nil)
 
-            guard let username = UserSession.currentUsername, let userId = rr_dbUserId(for: username, db: db) else {
+            guard let username = UserSession.currentUsername,
+                  let userId = rr_dbUserId(for: username, db: db) else {
                 notifyDataChanged()
                 return
             }
 
-            // Locate the folder id by walking the relative components of the OLD path
             let oldComponents = rr_relativeComponents(of: currentURL, under: root)
             if let folderId = rr_dbFindFolderId(userId: userId, components: oldComponents, db: db) {
-                // Update folder name
                 rr_dbUpdateFolderName(folderId: folderId, newName: trimmed, db: db)
             }
 
-            // Update file_path for sets under this folder path
             rr_dbUpdateSetPaths(oldPrefix: currentURL.path, newPrefix: destURL.path, db: db)
 
             notifyDataChanged()
 
         case .set(let set):
             guard let currentURL = rr_findSetFileURL(named: set.name, under: root) else {
-                rr_showInfo(title: "Set Not Found", message: "Could not locate the flashcard set to rename.")
+                rr_showInfo(
+                    title: "Set Not Found",
+                    message: "Could not locate the flashcard set to rename."
+                )
                 return
             }
             let parentURL = currentURL.deletingLastPathComponent()
 
-            let newName = rr_promptForName(title: "Rename Flashcard Set", informativeText: "Enter a new name for the set.", defaultText: set.name)
-            guard let entered = newName else { return }
+            let newName = rr_promptForName(
+                title: "Rename Flashcard Set",
+                informativeText: "Enter a new name for the set.",
+                defaultText: set.name
+            )
+            guard let entered = newName else {
+                return
+            }
             let trimmed = entered.trimmingCharacters(in: .whitespacesAndNewlines)
             guard rr_isValidSetName(trimmed) else {
-                rr_showInfo(title: "Invalid Name", message: "Please enter a valid set name. Names cannot be empty, '.', '..', or contain '/' or ':'.")
+                rr_showInfo(
+                    title: "Invalid Name",
+                    message: "Please enter a valid set name. Names cannot be empty, '.', '..', or contain '/' or ':'."
+                )
                 return
             }
 
-            // Duplicate check in parent for file with .json extension
             var isDir: ObjCBool = false
             let destURL = parentURL.appendingPathComponent(trimmed).appendingPathExtension("json")
             if FileManager.default.fileExists(atPath: destURL.path, isDirectory: &isDir) {
-                rr_showInfo(title: "Name Taken", message: "A flashcard set named ‘\(trimmed)’ already exists in this folder.")
+                rr_showInfo(
+                    title: "Name Taken",
+                    message: "A flashcard set named ‘\(trimmed)’ already exists in this folder."
+                )
                 return
             }
 
-            // Filesystem rename
             do {
                 try FileManager.default.moveItem(at: currentURL, to: destURL)
             } catch {
-                rr_showInfo(title: "Rename Failed", message: "Could not rename the set. \(error.localizedDescription)")
+                rr_showInfo(
+                    title: "Rename Failed",
+                    message: "Could not rename the set. \(error.localizedDescription)"
+                )
                 return
             }
 
-            // Update DB row for this set (name + file_path)
-            do { _ = try DatabaseManager.ensureDatabaseExists() } catch { /* ignore */ }
+            do {
+                _ = try DatabaseManager.ensureDatabaseExists()
+            } catch {
+            }
             var db: OpaquePointer?
             if sqlite3_open(DatabaseManager.databaseURL.path, &db) != SQLITE_OK {
                 notifyDataChanged()
                 return
             }
-            defer { if let db { sqlite3_close(db) } }
+            defer {
+                if let db = db {
+                    sqlite3_close(db)
+                }
+            }
 
             let updateSQL = "UPDATE flashcard_sets SET name=?, file_path=?, updated_at=(strftime('%Y-%m-%dT%H:%M:%fZ','now')) WHERE file_path=?;"
             var stmt: OpaquePointer?
@@ -138,20 +177,31 @@ extension AllDecksActions {
     }
 }
 
-// MARK: - Private helpers
 extension AllDecksActions {
     static func rr_resolveUserRoot() -> URL? {
-        guard let username = UserSession.currentUsername else { return nil }
+        guard let username = UserSession.currentUsername else {
+            return nil
+        }
         return DatabaseManager.userFolderURL(username: username)
     }
 
     static func rr_findFolderURL(named name: String, under root: URL) -> URL? {
-        if root.lastPathComponent == name { return root }
+        if root.lastPathComponent == name {
+            return root
+        }
         let fm = FileManager.default
         let keys: Set<URLResourceKey> = [.isDirectoryKey]
-        guard let enumerator = fm.enumerator(at: root, includingPropertiesForKeys: Array(keys), options: [.skipsHiddenFiles, .skipsPackageDescendants]) else { return nil }
+        guard let enumerator = fm.enumerator(
+            at: root,
+            includingPropertiesForKeys: Array(keys),
+            options: [.skipsHiddenFiles, .skipsPackageDescendants]
+        ) else {
+            return nil
+        }
         for case let url as URL in enumerator {
-            if let values = try? url.resourceValues(forKeys: keys), values.isDirectory == true, url.lastPathComponent == name {
+            if let values = try? url.resourceValues(forKeys: keys),
+               values.isDirectory == true,
+               url.lastPathComponent == name {
                 return url
             }
         }
@@ -161,10 +211,19 @@ extension AllDecksActions {
     static func rr_findSetFileURL(named name: String, under root: URL) -> URL? {
         let fm = FileManager.default
         let keys: Set<URLResourceKey> = [.isRegularFileKey]
-        guard let enumerator = fm.enumerator(at: root, includingPropertiesForKeys: Array(keys), options: [.skipsHiddenFiles, .skipsPackageDescendants]) else { return nil }
+        guard let enumerator = fm.enumerator(
+            at: root,
+            includingPropertiesForKeys: Array(keys),
+            options: [.skipsHiddenFiles, .skipsPackageDescendants]
+        ) else {
+            return nil
+        }
         for case let url as URL in enumerator {
-            if let values = try? url.resourceValues(forKeys: keys), values.isRegularFile == true {
-                if url.deletingPathExtension().lastPathComponent == name { return url }
+            if let values = try? url.resourceValues(forKeys: keys),
+               values.isRegularFile == true {
+                if url.deletingPathExtension().lastPathComponent == name {
+                    return url
+                }
             }
         }
         return nil
@@ -172,14 +231,20 @@ extension AllDecksActions {
 
     static func rr_isValidFolderName(_ name: String) -> Bool {
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        if trimmed.isEmpty { return false }
-        if trimmed.contains("/") || trimmed.contains(":") { return false }
-        if trimmed == "." || trimmed == ".." { return false }
+        if trimmed.isEmpty {
+            return false
+        }
+        if trimmed.contains("/") || trimmed.contains(":") {
+            return false
+        }
+        if trimmed == "." || trimmed == ".." {
+            return false
+        }
         return true
     }
 
     static func rr_isValidSetName(_ name: String) -> Bool {
-        rr_isValidFolderName(name)
+        return rr_isValidFolderName(name)
     }
 
     static func rr_showInfo(title: String, message: String) {
@@ -209,7 +274,11 @@ extension AllDecksActions {
         alert.accessoryView = textField
         NSApp.activate(ignoringOtherApps: true)
         let response = alert.runModal()
-        return response == .alertFirstButtonReturn ? textField.stringValue : nil
+        if response == .alertFirstButtonReturn {
+            return textField.stringValue
+        } else {
+            return nil
+        }
         #else
         notImplemented("Prompt not implemented on this platform")
         return nil
@@ -219,8 +288,12 @@ extension AllDecksActions {
     static func rr_dbUserId(for username: String, db: OpaquePointer?) -> Int? {
         let sql = "SELECT id FROM users WHERE username=? LIMIT 1;"
         var stmt: OpaquePointer?
-        guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else { return nil }
-        defer { sqlite3_finalize(stmt) }
+        guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else {
+            return nil
+        }
+        defer {
+            sqlite3_finalize(stmt)
+        }
         sqlite3_bind_text(stmt, 1, (username as NSString).utf8String, -1, SQLITE_TRANSIENT)
         if sqlite3_step(stmt) == SQLITE_ROW {
             return Int(sqlite3_column_int64(stmt, 0))
@@ -239,12 +312,20 @@ extension AllDecksActions {
 
     static func rr_dbFindFolderId(userId: Int, components: [String], db: OpaquePointer?) -> Int? {
         var parent: Int32? = nil
-        for name in components where !name.isEmpty {
-            let sql = parent == nil ?
-            "SELECT id FROM folders WHERE user_id=? AND parent_id IS NULL AND name=? LIMIT 1;" :
-            "SELECT id FROM folders WHERE user_id=? AND parent_id=? AND name=? LIMIT 1;"
+        for name in components {
+            if name.isEmpty {
+                continue
+            }
+            let sql: String
+            if parent == nil {
+                sql = "SELECT id FROM folders WHERE user_id=? AND parent_id IS NULL AND name=? LIMIT 1;"
+            } else {
+                sql = "SELECT id FROM folders WHERE user_id=? AND parent_id=? AND name=? LIMIT 1;"
+            }
             var stmt: OpaquePointer?
-            guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else { return nil }
+            guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else {
+                return nil
+            }
             sqlite3_bind_int64(stmt, 1, sqlite3_int64(userId))
             if let p = parent {
                 sqlite3_bind_int64(stmt, 2, sqlite3_int64(p))
@@ -261,30 +342,45 @@ extension AllDecksActions {
             }
             sqlite3_finalize(stmt)
         }
-        return parent.flatMap { Int($0) }
+        if let parent = parent {
+            return Int(parent)
+        } else {
+            return nil
+        }
     }
 
     static func rr_dbUpdateFolderName(folderId: Int, newName: String, db: OpaquePointer?) {
         let sql = "UPDATE folders SET name=?, updated_at=(strftime('%Y-%m-%dT%H:%M:%fZ','now')) WHERE id=?;"
         var stmt: OpaquePointer?
-        guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else { return }
-        defer { sqlite3_finalize(stmt) }
+        guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else {
+            return
+        }
+        defer {
+            sqlite3_finalize(stmt)
+        }
         sqlite3_bind_text(stmt, 1, (newName as NSString).utf8String, -1, SQLITE_TRANSIENT)
         sqlite3_bind_int64(stmt, 2, sqlite3_int64(folderId))
         _ = sqlite3_step(stmt)
     }
 
     static func rr_dbUpdateSetPaths(oldPrefix: String, newPrefix: String, db: OpaquePointer?) {
-        // Ensure oldPrefix ends without trailing slash; we'll match with oldPrefix + "/%"
-        let likePrefix = oldPrefix.hasSuffix("/") ? oldPrefix + "%" : oldPrefix + "/%"
+        let likePrefix: String
+        if oldPrefix.hasSuffix("/") {
+            likePrefix = oldPrefix + "%"
+        } else {
+            likePrefix = oldPrefix + "/%"
+        }
         let sql = "UPDATE flashcard_sets SET file_path = REPLACE(file_path, ?, ?), updated_at=(strftime('%Y-%m-%dT%H:%M:%fZ','now')) WHERE file_path LIKE ?;"
         var stmt: OpaquePointer?
-        guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else { return }
-        defer { sqlite3_finalize(stmt) }
+        guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else {
+            return
+        }
+        defer {
+            sqlite3_finalize(stmt)
+        }
         sqlite3_bind_text(stmt, 1, (oldPrefix as NSString).utf8String, -1, SQLITE_TRANSIENT)
         sqlite3_bind_text(stmt, 2, (newPrefix as NSString).utf8String, -1, SQLITE_TRANSIENT)
         sqlite3_bind_text(stmt, 3, (likePrefix as NSString).utf8String, -1, SQLITE_TRANSIENT)
         _ = sqlite3_step(stmt)
     }
 }
-

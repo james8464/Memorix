@@ -22,26 +22,54 @@ public extension AllDecksActions {
     static func notifyDataChanged() {
         NotificationCenter.default.post(name: .allDecksDataDidChange, object: nil)
     }
+
+    /// Resolve the current user's root folder inside Application Support/appData
+    static func resolveUserRoot() -> URL? {
+        guard let username = UserSession.currentUsername else { return nil }
+        return DatabaseManager.userFolderURL(username: username)
+    }
+
+    /// Recursively find a folder URL by name under the given root.
+    static func findFolderURL(named name: String, under root: URL) -> URL? {
+        if root.lastPathComponent == name { return root }
+        let fm = FileManager.default
+        let keys: Set<URLResourceKey> = [.isDirectoryKey]
+        guard let enumerator = fm.enumerator(
+            at: root,
+            includingPropertiesForKeys: Array(keys),
+            options: [.skipsHiddenFiles, .skipsPackageDescendants]
+        ) else {
+            return nil
+        }
+        for case let url as URL in enumerator {
+            if let values = try? url.resourceValues(forKeys: keys),
+               values.isDirectory == true,
+               url.lastPathComponent == name {
+                return url
+            }
+        }
+        return nil
+    }
+
+    /// Recursively find a set file URL by matching the filename without its extension.
+    static func findSetFileURL(named name: String, under root: URL) -> URL? {
+        let fm = FileManager.default
+        let keys: Set<URLResourceKey> = [.isRegularFileKey]
+        guard let enumerator = fm.enumerator(
+            at: root,
+            includingPropertiesForKeys: Array(keys),
+            options: [.skipsHiddenFiles, .skipsPackageDescendants]
+        ) else {
+            return nil
+        }
+        for case let url as URL in enumerator {
+            if let values = try? url.resourceValues(forKeys: keys),
+               values.isRegularFile == true {
+                if url.deletingPathExtension().lastPathComponent == name {
+                    return url
+                }
+            }
+        }
+        return nil
+    }
 }
-
-// MARK: - Example action stubs
-public extension AllDecksActions {
-    /// Stub for a context menu action to rename a deck.
-    static func renameDeck() {
-        // Implement rename deck logic here
-        notImplemented("renameDeck action")
-    }
-
-    /// Stub for a context menu action to delete a deck.
-    static func deleteDeck() {
-        // Implement delete deck logic here
-        notImplemented("deleteDeck action")
-    }
-
-    /// Stub for a context menu action to share a deck.
-    static func shareDeck() {
-        // Implement share deck logic here
-        notImplemented("shareDeck action")
-    }
-}
-

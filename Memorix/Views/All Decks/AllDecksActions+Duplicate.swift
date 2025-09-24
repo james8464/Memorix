@@ -79,43 +79,6 @@ extension AllDecksActions {
 }
 
 extension AllDecksActions {
-    /// Resolve the current user's root folder inside Application Support/appData
-    fileprivate static func resolveUserRoot() -> URL? {
-        guard let username = UserSession.currentUsername else { return nil }
-        return DatabaseManager.userFolderURL(username: username)
-    }
-
-    /// Recursively find a folder URL by name.
-    fileprivate static func findFolderURL(named name: String, under root: URL) -> URL? {
-        let fm = FileManager.default
-        if let items = try? fm.contentsOfDirectory(at: root, includingPropertiesForKeys: [.isDirectoryKey], options: [.skipsHiddenFiles]) {
-            for item in items {
-                let isDir = (try? item.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) ?? false
-                if isDir {
-                    if item.lastPathComponent == name { return item }
-                    if let found = findFolderURL(named: name, under: item) { return found }
-                }
-            }
-        }
-        return nil
-    }
-
-    /// Recursively find a set file URL by matching the filename without extension.
-    fileprivate static func findSetFileURL(named name: String, under root: URL) -> URL? {
-        let fm = FileManager.default
-        if let items = try? fm.contentsOfDirectory(at: root, includingPropertiesForKeys: [.isDirectoryKey], options: [.skipsHiddenFiles]) {
-            for item in items {
-                let isDir = (try? item.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) ?? false
-                if isDir {
-                    if let found = findSetFileURL(named: name, under: item) { return found }
-                } else {
-                    if item.deletingPathExtension().lastPathComponent == name { return item }
-                }
-            }
-        }
-        return nil
-    }
-
     /// Choose a non-colliding name like "Name copy", "Name copy2", "Name copy3", ... in a directory.
     fileprivate static func nextAvailableName(for base: String, in parent: URL, isDirectory: Bool, fileExtension: String?) -> String {
         // Determine the root name and starting index based on existing suffix
