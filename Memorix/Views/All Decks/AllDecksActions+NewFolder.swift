@@ -82,6 +82,7 @@ extension AllDecksActions {
             #if DEBUG
             print("[AllDecksActions] Invalid folder name: \(enteredName)")
             #endif
+            nf_showInfo(title: "Invalid Name", message: "Please enter a valid folder name. Names cannot be empty, '.', '..', or contain '/' or ':'.")
             return
         }
 
@@ -92,6 +93,7 @@ extension AllDecksActions {
             #if DEBUG
             print("[AllDecksActions] Name taken: A folder named ‘\(name)’ already exists at \(parentURL.path)")
             #endif
+            nf_showInfo(title: "Name Taken", message: "A folder named ‘\(name)’ already exists in this location.")
             return
         }
 
@@ -268,3 +270,4 @@ extension AllDecksActions {
         return Int(sqlite3_last_insert_rowid(db))
     }
 }
+

@@ -25,6 +25,11 @@ extension AllDecksActions {
                 #endif
                 return
             }
+            // Prevent duplicating the main user root folder
+            if sourceURL.standardizedFileURL == root.standardizedFileURL {
+                rr_showInfo(title: "Not Allowed", message: "You can't duplicate your main user folder.")
+                return
+            }
             let parentURL = sourceURL.deletingLastPathComponent()
             let newName = nextAvailableName(for: sourceURL.lastPathComponent, in: parentURL, isDirectory: true, fileExtension: nil)
             let destURL = parentURL.appendingPathComponent(newName, isDirectory: true)
@@ -285,4 +290,3 @@ extension AllDecksActions {
         return nil
     }
 }
-
