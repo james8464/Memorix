@@ -1,4 +1,5 @@
 import SwiftUI
+import UniformTypeIdentifiers
 
 // MARK: - Models
 
@@ -350,6 +351,13 @@ fileprivate struct ColumnRow: View {
         .contentShape(Rectangle())
         .onTapGesture {
             selection = node
+        }
+        .onDrag { DragDropSupport.itemProvider(for: node) }
+        .onDrop(of: [UTType.plainText], isTargeted: nil) { providers in
+            if case .folder(let f) = node {
+                return DragDropSupport.handleDrop(providers: providers, destinationFolderName: f.name)
+            }
+            return false
         }
         .contextMenu {
             contextMenu(isFolder: isFolder)
