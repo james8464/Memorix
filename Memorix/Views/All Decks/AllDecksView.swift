@@ -180,7 +180,7 @@ fileprivate struct ColumnBrowser: View {
             .background(
                 RoundedRectangle(cornerRadius: 20, style: .continuous)
                     .fill(Color.clear)
-                    .glassEffect(.regular, in: .rect(cornerRadius: 20))
+                    .glassEffect(.regular.interactive(), in: .rect(cornerRadius: 20))
                     .shadow(color: Color.black.opacity(0.25), radius: 20, x: 0, y: 12)
             )
             .overlay(
@@ -470,8 +470,8 @@ fileprivate struct AllDecksSearchField: View {
         .padding(.horizontal, 14)
         .background(
             RoundedRectangle(cornerRadius: 18, style: .continuous)
-                .fill(Color.white.opacity(0.04))
-                .background(.ultraThinMaterial.opacity(0.12))
+                .fill(Color.clear)
+                .glassEffect(.regular.interactive(), in: .rect(cornerRadius: 18))
         )
         .overlay(
             RoundedRectangle(cornerRadius: 18, style: .continuous)
@@ -509,7 +509,8 @@ fileprivate struct PathBar: View {
         }
         .background(
             RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .fill(Color.white.opacity(0.06))
+                .fill(Color.clear)
+                .glassEffect(.regular, in: .rect(cornerRadius: 14))
         )
         .overlay(
             RoundedRectangle(cornerRadius: 14, style: .continuous)
@@ -535,6 +536,11 @@ fileprivate struct BottomToolbar: View {
         }
         .padding(.horizontal, 4)
         .padding(.vertical, 6)
+        .background(
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .fill(Color.clear)
+                .glassEffect(.regular, in: .rect(cornerRadius: 14))
+        )
         .overlay(
             Rectangle()
                 .fill(Color.white.opacity(0.08))
