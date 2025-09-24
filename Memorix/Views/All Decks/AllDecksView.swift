@@ -425,22 +425,8 @@ fileprivate struct DetailPane: View {
                     }
                     .padding()
                 case .set(let set):
-                    VStack(alignment: .leading, spacing: 12) {
-                        Label(set.name, systemImage: "rectangle.stack")
-                            .font(.title3.weight(.semibold))
-                            .foregroundStyle(Color.white)
-                        // Placeholder metadata to follow HIG guidance
-                        VStack(alignment: .leading, spacing: 6) {
-                            HStack { Text("Type").foregroundStyle(Color.white); Spacer(); Text("Flashcard Set").foregroundStyle(Color.white.opacity(0.75)) }
-                            HStack { Text("Created").foregroundStyle(Color.white); Spacer(); Text("–").foregroundStyle(Color.white.opacity(0.75)) }
-                            HStack { Text("Modified").foregroundStyle(Color.white); Spacer(); Text("–").foregroundStyle(Color.white.opacity(0.75)) }
-                            HStack { Text("Size").foregroundStyle(Color.white); Spacer(); Text("–").foregroundStyle(Color.white.opacity(0.75)) }
-                        }
-                        .font(.subheadline)
-                        .padding(.top, 4)
-                        Spacer()
-                    }
-                    .padding()
+                    SetDetailView(set: set)
+                        .padding()
                 }
             } else {
                 VStack(spacing: 8) {

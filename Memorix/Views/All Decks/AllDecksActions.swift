@@ -20,7 +20,9 @@ public extension AllDecksActions {
 
     /// Post a change notification so views can refresh their data.
     static func notifyDataChanged() {
-        NotificationCenter.default.post(name: .allDecksDataDidChange, object: nil)
+        Task { @MainActor in
+            NotificationCenter.default.post(name: .allDecksDataDidChange, object: nil)
+        }
     }
 
     /// Resolve the current user's root folder inside Application Support/appData
