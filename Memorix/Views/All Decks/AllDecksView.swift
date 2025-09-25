@@ -394,6 +394,12 @@ fileprivate struct ColumnRow: View {
         Button(action: { AllDecksActions.open(node, selection: $selection) }) {
             Label("Open", systemImage: "arrow.right.circle")
         }
+        Button(action: { AllDecksActions.copy(node) }) {
+            Label("Copy", systemImage: "doc.on.doc")
+        }
+        Button(action: { AllDecksActions.paste(into: node) }) {
+            Label("Paste", systemImage: "doc.on.clipboard")
+        }
         if isFolder {
             Divider()
             Button(action: { AllDecksActions.newFolder(in: node) }) {

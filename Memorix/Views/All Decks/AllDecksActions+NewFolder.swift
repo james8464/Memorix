@@ -9,7 +9,6 @@ extension AllDecksActions {
 
     static func newFolder(in node: Node) {
         let presentPrompt: () -> Void = {
-            #if os(macOS)
             let alert = NSAlert()
             alert.alertStyle = .informational
             alert.messageText = "New Folder"
@@ -27,9 +26,6 @@ extension AllDecksActions {
                 let name = textField.stringValue
                 createFolder(named: name, in: node)
             }
-            #else
-            notImplemented("newFolder prompt UI not implemented on this platform")
-            #endif
         }
 
         if Thread.isMainThread {

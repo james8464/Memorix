@@ -80,7 +80,7 @@ extension AllDecksActions {
 
 extension AllDecksActions {
     /// Choose a non-colliding name like "Name copy", "Name copy2", "Name copy3", ... in a directory.
-    fileprivate static func nextAvailableName(for base: String, in parent: URL, isDirectory: Bool, fileExtension: String?) -> String {
+    static func nextAvailableName(for base: String, in parent: URL, isDirectory: Bool, fileExtension: String?) -> String {
         // Determine the root name and starting index based on existing suffix
         let copyToken = " copy"
         let rootBase: String
@@ -253,3 +253,4 @@ extension AllDecksActions {
         return nil
     }
 }
+
