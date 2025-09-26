@@ -71,7 +71,7 @@ struct NewCardsView: View {
 
     private var headerRow: some View {
         HStack(alignment: .top, spacing: 16) {
-            // Deck info card
+            // Deck info card (more compact height, attachment inside)
             VStack(alignment: .leading, spacing: 12) {
                 Text("Flashcard Mastery")
                     .font(.system(size: 28, weight: .bold))
@@ -83,10 +83,13 @@ struct NewCardsView: View {
                     infoRow(label: "Difficulty Level", value: "Easy")
                 }
 
-                Spacer(minLength: 0)
+                // Attachment area now lives inside this card
+                DashedAttachmentBox()
+                    .frame(height: 110)
+                    .padding(.top, 6)
             }
             .padding(16)
-            .frame(minHeight: 160)
+            .frame(width: 520, alignment: .topLeading)
             .background(
                 RoundedRectangle(cornerRadius: 20, style: .continuous)
                     .fill(Color.clear)
@@ -94,33 +97,55 @@ struct NewCardsView: View {
                     .shadow(color: Color.black.opacity(0.25), radius: 20, x: 0, y: 12)
             )
 
-            // Attachment preview placeholder
-            DashedAttachmentBox()
-                .frame(width: 260, height: 160)
+            // tiles at the top-right of the screen
+            VStack(spacing: 16) {
+                // game modes tile
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("Game modes")
+                        .font(.title3.weight(.semibold))
+                        .foregroundStyle(.white)
 
-            // Game modes
-            VStack(alignment: .leading, spacing: 14) {
-                Text("Game modes")
-                    .font(.title3.weight(.semibold))
-                    .foregroundStyle(.white)
-
-                WrapHStack(spacing: 10, lineSpacing: 10) {
-                    GlassPillButton(title: "Flashcard", systemImage: "square.on.square") {}
-                    GlassPillButton(title: "Quiz", systemImage: "questionmark.circle") {}
-                    GlassPillButton(title: "Blocks", systemImage: "cube") {}
-                    GlassPillButton(title: "Memory Maze", systemImage: "brain.head.profile") {}
-                    GlassPillButton(title: "Host", systemImage: "person.wave.2") {}
+                    WrapHStack(spacing: 10, lineSpacing: 10) {
+                        GlassPillButton(title: "Flashcard", systemImage: "square.on.square") {}
+                        GlassPillButton(title: "Quiz", systemImage: "questionmark.circle") {}
+                        GlassPillButton(title: "Blocks", systemImage: "cube") {}
+                        GlassPillButton(title: "Memory Maze", systemImage: "brain.head.profile") {}
+                        GlassPillButton(title: "Host", systemImage: "person.wave.2") {}
+                    }
                 }
-                Spacer(minLength: 0)
+                .padding(16)
+                .frame(maxWidth: .infinity, alignment: .topLeading)
+                .background(
+                    RoundedRectangle(cornerRadius: 20, style: .continuous)
+                        .fill(Color.clear)
+                        .glassEffect(.regular, in: .rect(cornerRadius: 20))
+                        .shadow(color: Color.black.opacity(0.25), radius: 20, x: 0, y: 12)
+                )
+
+                // actions tile
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("Actions")
+                        .font(.title3.weight(.semibold))
+                        .foregroundStyle(.white)
+
+                    WrapHStack(spacing: 10, lineSpacing: 10) {
+                        GlassPillButton(title: "Save", systemImage: "square.and.arrow.down") {}
+                        GlassPillButton(title: "Share", systemImage: "square.and.arrow.up") {}
+                        GlassPillButton(title: "Print", systemImage: "printer") {}
+                        GlassPillButton(title: "Export", systemImage: "arrow.up.doc") {}
+                        GlassPillButton(title: "Combine", systemImage: "square.stack.3d.up") {}
+                    }
+                }
+                .padding(16)
+                .frame(maxWidth: .infinity, alignment: .topLeading)
+                .background(
+                    RoundedRectangle(cornerRadius: 20, style: .continuous)
+                        .fill(Color.clear)
+                        .glassEffect(.regular, in: .rect(cornerRadius: 20))
+                        .shadow(color: Color.black.opacity(0.25), radius: 20, x: 0, y: 12)
+                )
             }
-            .padding(16)
-            .frame(minWidth: 280, maxWidth: 340, minHeight: 160)
-            .background(
-                RoundedRectangle(cornerRadius: 20, style: .continuous)
-                    .fill(Color.clear)
-                    .glassEffect(.regular, in: .rect(cornerRadius: 20))
-                    .shadow(color: Color.black.opacity(0.25), radius: 20, x: 0, y: 12)
-            )
+            .frame(maxWidth: .infinity, alignment: .topLeading)
         }
     }
 
@@ -348,51 +373,63 @@ private struct WrapHStack<Content: View>: View {
     }
 
     var body: some View {
-        _Wrap(spacing: spacing, lineSpacing: lineSpacing, content: content)
+        FlowLayout(spacing: spacing, lineSpacing: lineSpacing) {
+            content
+        }
+    }
+}
+
+// A robust flow layout that wraps items to the next line and reports the correct height
+private struct FlowLayout: Layout {
+    var spacing: CGFloat = 8
+    var lineSpacing: CGFloat = 8
+
+    init(spacing: CGFloat = 8, lineSpacing: CGFloat = 8) {
+        self.spacing = spacing
+        self.lineSpacing = lineSpacing
     }
 
-    private struct _Wrap<Content: View>: View {
-        let spacing: CGFloat
-        let lineSpacing: CGFloat
-        let content: Content
-        @State private var totalHeight: CGFloat = .zero
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let maxWidth = proposal.width ?? .infinity
+        var x: CGFloat = 0
+        var y: CGFloat = 0
+        var lineHeight: CGFloat = 0
 
-        var body: some View {
-            GeometryReader { geo in
-                self.generateContent(in: geo)
+        for subview in subviews {
+            let size = subview.sizeThatFits(.unspecified)
+            if x > 0 && x + size.width > maxWidth {
+                // wrap
+                x = 0
+                y += lineHeight + lineSpacing
+                lineHeight = 0
             }
-            .frame(height: totalHeight)
+            x += size.width + (x > 0 ? spacing : 0)
+            lineHeight = max(lineHeight, size.height)
         }
 
-        private func generateContent(in g: GeometryProxy) -> some View {
-            var width: CGFloat = 0
-            var height: CGFloat = 0
+        y += lineHeight
+        return CGSize(width: maxWidth.isFinite ? maxWidth : x, height: y)
+    }
 
-            return ZStack(alignment: .topLeading) {
-                content
-                    .alignmentGuide(.leading, computeValue: { d in
-                        if abs(width - d.width) > g.size.width {
-                            width = 0
-                            height -= d.height + lineSpacing
-                        }
-                        let result = width
-                        if content is EmptyView == false { width -= d.width + spacing }
-                        return result
-                    })
-                    .alignmentGuide(.top, computeValue: { _ in
-                        let result = height
-                        if content is EmptyView == false { return result }
-                        return result
-                    })
-            }
-            .background(viewHeightReader($totalHeight))
-        }
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        var x = bounds.minX
+        var y = bounds.minY
+        var lineHeight: CGFloat = 0
 
-        private func viewHeightReader(_ binding: Binding<CGFloat>) -> some View {
-            GeometryReader { geo -> Color in
-                DispatchQueue.main.async { binding.wrappedValue = geo.size.height }
-                return .clear
+        for subview in subviews {
+            let size = subview.sizeThatFits(.unspecified)
+            if x > bounds.minX && x + size.width > bounds.maxX {
+                // wrap
+                x = bounds.minX
+                y += lineHeight + lineSpacing
+                lineHeight = 0
             }
+
+            let proposed = ProposedViewSize(width: size.width, height: size.height)
+            subview.place(at: CGPoint(x: x, y: y), proposal: proposed)
+
+            x += size.width + spacing
+            lineHeight = max(lineHeight, size.height)
         }
     }
 }
@@ -400,3 +437,4 @@ private struct WrapHStack<Content: View>: View {
 #Preview {
     NewCardsView()
 }
+
