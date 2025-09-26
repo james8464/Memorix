@@ -1,5 +1,6 @@
 import SwiftUI
 import SQLite3
+import UniformTypeIdentifiers
 
 struct NewCardsView: View {
     // MARK: - Draft State (UI only)
@@ -41,36 +42,46 @@ struct NewCardsView: View {
 
                     headerRow
 
-                    // Draft rows
-                    VStack(spacing: 12) {
-                        ForEach(drafts.indices, id: \.self) { index in
-                            CardDraftRow(
-                                term: $drafts[index].term,
-                                definition: $drafts[index].definition
+                    // Draft rows (scrollable area)
+                    ScrollView(.vertical) {
+                        VStack(spacing: 12) {
+                            ForEach(drafts.indices, id: \.self) { index in
+                                CardDraftRow(
+                                    term: $drafts[index].term,
+                                    definition: $drafts[index].definition,
+                                    onDelete: { deleteDraft(at: index) },
+                                    canDelete: drafts.count > 3,
+                                    dragID: drafts[index].id
+                                )
+                                .onDrop(of: [UTType.plainText], isTargeted: nil) { providers in
+                                    handleDrop(providers: providers, targetIndex: index)
+                                }
+                            }
+
+                            Button(action: { addDraft() }) {
+                                Image(systemName: "plus")
+                                    .font(.system(size: 18, weight: .bold))
+                                    .foregroundStyle(Color.white)
+                                    .frame(width: 44, height: 44)
+                            }
+                            .buttonStyle(.plain)
+                            .background(
+                                Circle()
+                                    .fill(Color.clear)
+                                    .glassEffect(.regular, in: .circle)
                             )
+                            .overlay(
+                                Circle()
+                                    .stroke(Color.white.opacity(0.12), lineWidth: 1)
+                            )
+                            .accessibilityLabel("Add flashcard")
+
+                            Spacer(minLength: 8)
                         }
+                        .padding(.top, 4)
+                        .frame(maxWidth: .infinity, alignment: .top)
                     }
-                    .padding(.top, 4)
-
-                    Button(action: { addDraft() }) {
-                        Image(systemName: "plus")
-                            .font(.system(size: 18, weight: .bold))
-                            .foregroundStyle(Color.white)
-                            .frame(width: 44, height: 44)
-                    }
-                    .buttonStyle(.plain)
-                    .background(
-                        Circle()
-                            .fill(Color.clear)
-                            .glassEffect(.regular, in: .circle)
-                    )
-                    .overlay(
-                        Circle()
-                            .stroke(Color.white.opacity(0.12), lineWidth: 1)
-                    )
-                    .accessibilityLabel("Add flashcard")
-
-                    Spacer(minLength: 8)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                 }
                 .frame(maxWidth: .infinity, alignment: .top)
             }
@@ -372,6 +383,42 @@ struct NewCardsView: View {
         try copyFile(from: src, to: dst)
     }
 
+    // MARK: - Reordering (Drag & Drop)
+    @discardableResult
+    private func handleDrop(providers: [NSItemProvider], targetIndex: Int) -> Bool {
+        let typeId = UTType.plainText.identifier
+        guard let provider = providers.first(where: { $0.hasItemConformingToTypeIdentifier(typeId) }) else {
+            return false
+        }
+        provider.loadItem(forTypeIdentifier: typeId, options: nil) { item, _ in
+            let text: String?
+            if let data = item as? Data {
+                text = String(data: data, encoding: .utf8)
+            } else if let str = item as? String {
+                text = str
+            } else if let ns = item as? NSString {
+                text = ns as String
+            } else {
+                text = nil
+            }
+            guard let text, let uuid = UUID(uuidString: text) else { return }
+            DispatchQueue.main.async {
+                moveDraft(withID: uuid, to: targetIndex)
+            }
+        }
+        return true
+    }
+
+    private func moveDraft(withID id: UUID, to targetIndex: Int) {
+        guard let fromIndex = drafts.firstIndex(where: { $0.id == id }) else { return }
+        if fromIndex == targetIndex { return }
+        var to = targetIndex
+        let item = drafts.remove(at: fromIndex)
+        if fromIndex < to { to -= 1 }
+        to = max(0, min(drafts.count, to))
+        drafts.insert(item, at: to)
+    }
+
     private func sanitizedSetName(_ input: String) -> String {
         var s = input.trimmingCharacters(in: .whitespacesAndNewlines)
         if s.isEmpty || s == "." || s == ".." { s = "Untitled Set" }
@@ -510,6 +557,12 @@ struct NewCardsView: View {
         drafts.append(.init(term: "", definition: ""))
     }
 
+    private func deleteDraft(at index: Int) {
+        guard drafts.indices.contains(index) else { return }
+        guard drafts.count > 3 else { return }
+        drafts.remove(at: index)
+    }
+
     private func newSet() {
         // Remove previous draft file if any
         if let url = draftFileURL {
@@ -546,6 +599,9 @@ private struct CardDraft: Identifiable, Hashable {
 private struct CardDraftRow: View {
     @Binding var term: String
     @Binding var definition: String
+    let onDelete: () -> Void
+    let canDelete: Bool
+    let dragID: UUID
 
     @FocusState private var focused: Field?
     private enum Field { case term, def }
@@ -595,19 +651,22 @@ private struct CardDraftRow: View {
                     .frame(width: 96, height: 64)
 
                 VStack(spacing: 10) {
-                    Button(action: {}) {
+                    Button(action: onDelete) {
                         Image(systemName: "trash")
                             .foregroundStyle(.white.opacity(0.85))
                             .frame(width: 36, height: 36)
                     }
                     .buttonStyle(.plain)
+                    .disabled(!canDelete)
 
                     Button(action: {}) {
                         Image(systemName: "line.3.horizontal")
                             .foregroundStyle(.white.opacity(0.85))
                             .frame(width: 36, height: 36)
+                            .accessibilityLabel("Reorder")
                     }
                     .buttonStyle(.plain)
+                    .onDrag { NSItemProvider(object: NSString(string: dragID.uuidString)) }
                 }
             }
             .padding(.trailing, 12)
