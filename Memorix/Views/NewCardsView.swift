@@ -1,4 +1,5 @@
 import SwiftUI
+import SQLite3
 
 struct NewCardsView: View {
     // MARK: - Draft State (UI only)
@@ -8,6 +9,19 @@ struct NewCardsView: View {
         .init(term: "", definition: ""),
         .init(term: "", definition: "")
     ]
+
+    @State private var setTitle: String = "Untitled Set"
+    @State private var showSaveSuccess: Bool = false
+    @State private var showSaveError: Bool = false
+    @State private var saveMessage: String = ""
+    @State private var draftFileURL: URL? = nil
+    @State private var savedFileURL: URL? = nil
+
+    private var validCards: [CardDraft] {
+        drafts.filter { !$0.term.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !$0.definition.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+    }
+
+    private var cardCount: Int { validCards.count }
 
     var body: some View {
         ZStack {
@@ -38,11 +52,42 @@ struct NewCardsView: View {
                     }
                     .padding(.top, 4)
 
+                    Button(action: { addDraft() }) {
+                        Image(systemName: "plus")
+                            .font(.system(size: 18, weight: .bold))
+                            .foregroundStyle(Color.white)
+                            .frame(width: 44, height: 44)
+                    }
+                    .buttonStyle(.plain)
+                    .background(
+                        Circle()
+                            .fill(Color.clear)
+                            .glassEffect(.regular, in: .circle)
+                    )
+                    .overlay(
+                        Circle()
+                            .stroke(Color.white.opacity(0.12), lineWidth: 1)
+                    )
+                    .accessibilityLabel("Add flashcard")
+
                     Spacer(minLength: 8)
                 }
                 .frame(maxWidth: .infinity, alignment: .top)
             }
             .padding(.horizontal, 8)
+            .alert("Saved", isPresented: $showSaveSuccess) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text(saveMessage.isEmpty ? "Your flashcard set has been saved." : saveMessage)
+            }
+            .alert("Save Failed", isPresented: $showSaveError) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text(saveMessage.isEmpty ? "An unknown error occurred while saving." : saveMessage)
+            }
+            .onAppear {
+                initializeDraftIfNeeded()
+            }
         }
     }
 
@@ -65,7 +110,9 @@ struct NewCardsView: View {
 
             Spacer()
 
-            GlassPillButton(title: "Collaborate", systemImage: "person.2.fill") {}
+            GlassPillButton(title: "New set", systemImage: "plus") {
+                newSet()
+            }
         }
     }
 
@@ -73,13 +120,15 @@ struct NewCardsView: View {
         HStack(alignment: .top, spacing: 16) {
             // Deck info card (more compact height, attachment inside)
             VStack(alignment: .leading, spacing: 12) {
-                Text("Flashcard Mastery")
+                TextField("Untitled Set", text: $setTitle)
+                    .textFieldStyle(.plain)
                     .font(.system(size: 28, weight: .bold))
                     .foregroundStyle(.white)
+                    .autocorrectionDisabled(true)
 
                 VStack(alignment: .leading, spacing: 6) {
                     infoRow(label: "Created on", value: "February 06, 2025")
-                    infoRow(label: "Number of Flashcards", value: "23")
+                    infoRow(label: "Number of Flashcards", value: "\(cardCount)")
                     infoRow(label: "Difficulty Level", value: "Easy")
                 }
 
@@ -129,7 +178,10 @@ struct NewCardsView: View {
                         .foregroundStyle(.white)
 
                     WrapHStack(spacing: 10, lineSpacing: 10) {
-                        GlassPillButton(title: "Save", systemImage: "square.and.arrow.down") {}
+                        GlassPillButton(title: "Save", systemImage: "square.and.arrow.down") {
+                            saveSet()
+                        }
+                        .disabled(validCards.isEmpty)
                         GlassPillButton(title: "Share", systemImage: "square.and.arrow.up") {}
                         GlassPillButton(title: "Print", systemImage: "printer") {}
                         GlassPillButton(title: "Export", systemImage: "arrow.up.doc") {}
@@ -202,6 +254,282 @@ struct NewCardsView: View {
                 .stroke(Color.white.opacity(0.10), lineWidth: 1)
         )
         .accessibilityLabel(Text(systemName.replacingOccurrences(of: ".", with: " ")))
+    }
+
+    // MARK: - Saving
+    private func saveSet() {
+        guard let username = UserSession.currentUsername else {
+            saveMessage = "You must be signed in to save a flashcard set."
+            showSaveError = true
+            return
+        }
+
+        do {
+            // Ensure a draft file exists and write current payload into it
+            initializeDraftIfNeeded()
+            guard let draftURL = draftFileURL else { throw NSError(domain: "NewCardsView", code: 1, userInfo: [NSLocalizedDescriptionKey: "Unable to create draft file"]) }
+
+            let desiredName = sanitizedSetName(setTitle)
+            let draftData = try buildPayloadData(name: desiredName, cards: validCards)
+            try draftData.write(to: draftURL, options: [.atomic])
+
+            // Resolve user's top-level folder
+            let userRoot = try DatabaseManager.ensureUserFolderExists(username: username)
+
+            if let existingURL = savedFileURL {
+                // Overwrite existing saved file with draft contents
+                try overwriteFile(at: existingURL, withContentsOf: draftURL)
+
+                // If the title changed, try to rename the saved file to match (if no conflict)
+                var finalURL = existingURL
+                var finalBase = existingURL.deletingPathExtension().lastPathComponent
+                if desiredName != finalBase {
+                    let candidate = userRoot.appendingPathComponent(desiredName).appendingPathExtension("json")
+                    if candidate.standardizedFileURL != existingURL.standardizedFileURL {
+                        if FileManager.default.fileExists(atPath: candidate.path) == false {
+                            // Rename on disk
+                            try FileManager.default.moveItem(at: existingURL, to: candidate)
+                            // Update DB path/name
+                            dbUpdateSetPath(oldPath: existingURL.path, newPath: candidate.path, newName: desiredName)
+                            finalURL = candidate
+                            finalBase = desiredName
+                            savedFileURL = candidate
+                        }
+                    }
+                }
+
+                // Upsert/refresh DB row for the (possibly renamed) file
+                dbInsertSetRecord(fileURL: finalURL, setName: finalBase, username: username)
+
+                // Reflect any canonicalized name back into the UI
+                setTitle = finalBase
+                saveMessage = "Saved ‘\(finalBase).json’."
+                showSaveSuccess = true
+            } else {
+                // First save: choose a destination path; if name is taken, pick next available
+                let (destURL, finalBase) = nextAvailableSetURL(in: userRoot, base: desiredName, ext: "json")
+                // Copy draft to destination (keep draft for continued editing)
+                try copyFile(from: draftURL, to: destURL)
+                savedFileURL = destURL
+
+                // Insert/refresh DB row
+                dbInsertSetRecord(fileURL: destURL, setName: finalBase, username: username)
+
+                // Update title if it was adjusted to avoid collision
+                setTitle = finalBase
+                saveMessage = "Saved as ‘\(finalBase).json’."
+                showSaveSuccess = true
+            }
+
+            // Notify the rest of the app that data changed
+            AllDecksActions.notifyDataChanged()
+        } catch {
+            saveMessage = error.localizedDescription
+            showSaveError = true
+        }
+    }
+
+    private func initializeDraftIfNeeded() {
+        if draftFileURL != nil { return }
+        do {
+            let draftsFolder = try ensureDraftsFolder()
+            let newURL = draftsFolder.appendingPathComponent(UUID().uuidString).appendingPathExtension("json")
+            let data = try buildPayloadData(name: sanitizedSetName(setTitle), cards: validCards)
+            try data.write(to: newURL, options: [.atomic])
+            draftFileURL = newURL
+        } catch {
+            // Swallow draft init errors; saving will surface errors if needed
+        }
+    }
+
+    private func ensureDraftsFolder() throws -> URL {
+        _ = try DatabaseManager.ensureBaseFolderExists()
+        let draftsFolder = DatabaseManager.baseAppSupportURL.appendingPathComponent("Drafts", isDirectory: true)
+        var isDir: ObjCBool = false
+        if !FileManager.default.fileExists(atPath: draftsFolder.path, isDirectory: &isDir) {
+            try FileManager.default.createDirectory(at: draftsFolder, withIntermediateDirectories: true)
+        }
+        return draftsFolder
+    }
+
+    private func buildPayloadData(name: String, cards: [CardDraft]) throws -> Data {
+        let payload: [String: Any] = [
+            "name": name,
+            "cards": cards.map { ["term": $0.term, "definition": $0.definition] }
+        ]
+        return try JSONSerialization.data(withJSONObject: payload, options: [.prettyPrinted])
+    }
+
+    private func copyFile(from src: URL, to dst: URL) throws {
+        let fm = FileManager.default
+        if fm.fileExists(atPath: dst.path) {
+            try fm.removeItem(at: dst)
+        }
+        try fm.copyItem(at: src, to: dst)
+    }
+
+    private func overwriteFile(at dst: URL, withContentsOf src: URL) throws {
+        try copyFile(from: src, to: dst)
+    }
+
+    private func sanitizedSetName(_ input: String) -> String {
+        var s = input.trimmingCharacters(in: .whitespacesAndNewlines)
+        if s.isEmpty || s == "." || s == ".." { s = "Untitled Set" }
+        s = s.replacingOccurrences(of: "/", with: "-")
+        s = s.replacingOccurrences(of: ":", with: "-")
+        return s
+    }
+
+    private func nextAvailableSetURL(in parent: URL, base: String, ext: String) -> (URL, String) {
+        let fm = FileManager.default
+        var candidateBase = base
+        var candidateURL = parent.appendingPathComponent(candidateBase).appendingPathExtension(ext)
+        var counter = 2
+        while fm.fileExists(atPath: candidateURL.path) {
+            candidateBase = "\(base) \(counter)"
+            candidateURL = parent.appendingPathComponent(candidateBase).appendingPathExtension(ext)
+            counter += 1
+        }
+        return (candidateURL, candidateBase)
+    }
+
+    // MARK: - Database Insert Helpers
+    private func dbInsertSetRecord(fileURL: URL, setName: String, username: String) {
+        do { _ = try DatabaseManager.ensureDatabaseExists() } catch { return }
+        var db: OpaquePointer?
+        guard sqlite3_open(DatabaseManager.databaseURL.path, &db) == SQLITE_OK else { return }
+        defer { if let db { sqlite3_close(db) } }
+
+        guard let userId = dbUserId(for: username, db: db) else { return }
+
+        // Resolve folder chain for parent folder relative to user's root
+        let parentFolderURL = fileURL.deletingLastPathComponent()
+        let root = DatabaseManager.userFolderURL(username: username)
+        let rootPath = root.path.hasSuffix("/") ? root.path : root.path + "/"
+        let rel = parentFolderURL.path.replacingOccurrences(of: rootPath, with: "")
+        let components = rel.split(separator: "/").map(String.init)
+        var parentId: Int? = nil
+        for name in components where !name.isEmpty {
+            parentId = dbFindOrCreateFolder(userId: userId, parentId: parentId, name: name, db: db)
+        }
+
+        // Insert set row (ignore if already present)
+        let insertSQL = "INSERT OR IGNORE INTO flashcard_sets (user_id, folder_id, name, file_path) VALUES (?,?,?,?);"
+        var stmt: OpaquePointer?
+        let SQLITE_TRANSIENT = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
+        guard sqlite3_prepare_v2(db, insertSQL, -1, &stmt, nil) == SQLITE_OK else { return }
+        defer { sqlite3_finalize(stmt) }
+        sqlite3_bind_int64(stmt, 1, sqlite3_int64(userId))
+        if let pid = parentId {
+            sqlite3_bind_int64(stmt, 2, sqlite3_int64(pid))
+        } else {
+            sqlite3_bind_null(stmt, 2)
+        }
+        sqlite3_bind_text(stmt, 3, (setName as NSString).utf8String, -1, SQLITE_TRANSIENT)
+        sqlite3_bind_text(stmt, 4, (fileURL.path as NSString).utf8String, -1, SQLITE_TRANSIENT)
+        _ = sqlite3_step(stmt)
+
+        // Also refresh name and updated_at for this file path in case it already existed
+        let updateSQL = "UPDATE flashcard_sets SET name=?, updated_at=(strftime('%Y-%m-%dT%H:%M:%fZ','now')) WHERE file_path=?;"
+        var stmt2: OpaquePointer?
+        if sqlite3_prepare_v2(db, updateSQL, -1, &stmt2, nil) == SQLITE_OK {
+            sqlite3_bind_text(stmt2, 1, (setName as NSString).utf8String, -1, SQLITE_TRANSIENT)
+            sqlite3_bind_text(stmt2, 2, (fileURL.path as NSString).utf8String, -1, SQLITE_TRANSIENT)
+            _ = sqlite3_step(stmt2)
+            sqlite3_finalize(stmt2)
+        }
+    }
+
+    private func dbUpdateSetPath(oldPath: String, newPath: String, newName: String) {
+        do { _ = try DatabaseManager.ensureDatabaseExists() } catch { return }
+        var db: OpaquePointer?
+        guard sqlite3_open(DatabaseManager.databaseURL.path, &db) == SQLITE_OK else { return }
+        defer { if let db { sqlite3_close(db) } }
+        let SQLITE_TRANSIENT = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
+        let sql = "UPDATE flashcard_sets SET name=?, file_path=?, updated_at=(strftime('%Y-%m-%dT%H:%M:%fZ','now')) WHERE file_path=?;"
+        var stmt: OpaquePointer?
+        if sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK {
+            sqlite3_bind_text(stmt, 1, (newName as NSString).utf8String, -1, SQLITE_TRANSIENT)
+            sqlite3_bind_text(stmt, 2, (newPath as NSString).utf8String, -1, SQLITE_TRANSIENT)
+            sqlite3_bind_text(stmt, 3, (oldPath as NSString).utf8String, -1, SQLITE_TRANSIENT)
+            _ = sqlite3_step(stmt)
+            sqlite3_finalize(stmt)
+        }
+    }
+
+    private func dbUserId(for username: String, db: OpaquePointer?) -> Int? {
+        let sql = "SELECT id FROM users WHERE username=? LIMIT 1;"
+        var stmt: OpaquePointer?
+        let SQLITE_TRANSIENT = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
+        guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else { return nil }
+        defer { sqlite3_finalize(stmt) }
+        sqlite3_bind_text(stmt, 1, (username as NSString).utf8String, -1, SQLITE_TRANSIENT)
+        if sqlite3_step(stmt) == SQLITE_ROW {
+            return Int(sqlite3_column_int64(stmt, 0))
+        }
+        return nil
+    }
+
+    private func dbFindOrCreateFolder(userId: Int, parentId: Int?, name: String, db: OpaquePointer?) -> Int? {
+        // Try find existing
+        let selectSQL = parentId == nil ?
+        "SELECT id FROM folders WHERE user_id=? AND parent_id IS NULL AND name=? LIMIT 1;" :
+        "SELECT id FROM folders WHERE user_id=? AND parent_id=? AND name=? LIMIT 1;"
+        var stmt: OpaquePointer?
+        let SQLITE_TRANSIENT = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
+        guard sqlite3_prepare_v2(db, selectSQL, -1, &stmt, nil) == SQLITE_OK else { return nil }
+        sqlite3_bind_int64(stmt, 1, sqlite3_int64(userId))
+        if let pid = parentId {
+            sqlite3_bind_int64(stmt, 2, sqlite3_int64(pid))
+            sqlite3_bind_text(stmt, 3, (name as NSString).utf8String, -1, SQLITE_TRANSIENT)
+        } else {
+            sqlite3_bind_text(stmt, 2, (name as NSString).utf8String, -1, SQLITE_TRANSIENT)
+        }
+        var foundId: Int? = nil
+        if sqlite3_step(stmt) == SQLITE_ROW {
+            foundId = Int(sqlite3_column_int64(stmt, 0))
+        }
+        sqlite3_finalize(stmt)
+        if let id = foundId { return id }
+
+        // Create new folder row
+        let insertSQL = parentId == nil ?
+        "INSERT INTO folders (user_id, name, parent_id) VALUES (?,?,NULL);" :
+        "INSERT INTO folders (user_id, name, parent_id) VALUES (?,?,?);"
+        guard sqlite3_prepare_v2(db, insertSQL, -1, &stmt, nil) == SQLITE_OK else { return nil }
+        sqlite3_bind_int64(stmt, 1, sqlite3_int64(userId))
+        sqlite3_bind_text(stmt, 2, (name as NSString).utf8String, -1, SQLITE_TRANSIENT)
+        if let pid = parentId { sqlite3_bind_int64(stmt, 3, sqlite3_int64(pid)) }
+        guard sqlite3_step(stmt) == SQLITE_DONE else { sqlite3_finalize(stmt); return nil }
+        sqlite3_finalize(stmt)
+        return Int(sqlite3_last_insert_rowid(db))
+    }
+
+    // MARK: - Actions
+    private func addDraft() {
+        drafts.append(.init(term: "", definition: ""))
+    }
+
+    private func newSet() {
+        // Remove previous draft file if any
+        if let url = draftFileURL {
+            try? FileManager.default.removeItem(at: url)
+        }
+        // Reset UI state
+        query = ""
+        setTitle = "Untitled Set"
+        drafts = [
+            .init(term: "", definition: ""),
+            .init(term: "", definition: ""),
+            .init(term: "", definition: "")
+        ]
+        saveMessage = ""
+        showSaveSuccess = false
+        showSaveError = false
+        savedFileURL = nil
+        draftFileURL = nil
+        // Create a fresh draft file
+        initializeDraftIfNeeded()
     }
 }
 
@@ -437,4 +765,3 @@ private struct FlowLayout: Layout {
 #Preview {
     NewCardsView()
 }
-
