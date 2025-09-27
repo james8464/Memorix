@@ -4,6 +4,9 @@ import SQLite3
 import UniformTypeIdentifiers
 
 struct NewCardsView: View {
+    /// Optional back action; when provided the view will call this instead of dismissing the window.
+    var onBack: (() -> Void)? = nil
+    @Environment(\.dismiss) private var dismiss
     // MARK: - Draft State (UI only)
     @State private var query: String = ""
     @State private var drafts: [CardDraft] = [
@@ -21,6 +24,14 @@ struct NewCardsView: View {
     @State private var boldActionTick: Int = 0
     @State private var italicActionTick: Int = 0
     @State private var underlineActionTick: Int = 0
+    @State private var strikeActionTick: Int = 0
+    @State private var highlightActionTick: Int = 0
+    @State private var selectedHighlightColor: Color = .yellow
+    @State private var textColorActionTick: Int = 0
+    @State private var selectedTextColor: Color = .red
+
+    @State private var subscriptActionTick: Int = 0
+    @State private var superscriptActionTick: Int = 0
 
     private var validCards: [CardDraft] {
         drafts.filter { !isBlank($0.term) && !isBlank($0.definition) }
@@ -35,9 +46,20 @@ struct NewCardsView: View {
 
             HStack(alignment: .top, spacing: 16) {
                 // Formatting toolbar (UI only)
-                formattingToolbar
-                    .frame(width: 56)
-                    .padding(.top, 12)
+                FormattingToolbar(
+                    boldActionTick: $boldActionTick,
+                    italicActionTick: $italicActionTick,
+                    underlineActionTick: $underlineActionTick,
+                    strikeActionTick: $strikeActionTick,
+                    highlightActionTick: $highlightActionTick,
+                    selectedHighlightColor: $selectedHighlightColor,
+                    textColorActionTick: $textColorActionTick,
+                    selectedTextColor: $selectedTextColor,
+                    subscriptActionTick: $subscriptActionTick,
+                    superscriptActionTick: $superscriptActionTick
+                )
+                .frame(width: 56)
+                .padding(.top, 12)
 
                 // Main content
                 VStack(alignment: .leading, spacing: 18) {
@@ -58,7 +80,16 @@ struct NewCardsView: View {
                                     dragID: drafts[index].id,
                                     boldActionTrigger: boldActionTick,
                                     italicActionTrigger: italicActionTick,
-                                    underlineActionTrigger: underlineActionTick
+                                    underlineActionTrigger: underlineActionTick,
+                                    strikethroughActionTrigger: strikeActionTick,
+                                    highlightActionTrigger: highlightActionTick,
+                                    highlightColor: selectedHighlightColor
+                                    ,
+                                    textColorActionTrigger: textColorActionTick,
+                                    textColor: selectedTextColor
+                                    ,
+                                    subscriptActionTrigger: subscriptActionTick,
+                                    superscriptActionTrigger: superscriptActionTick
                                 )
                                 .onDrop(of: [UTType.plainText], isTargeted: nil) { providers in
                                     handleDrop(providers: providers, targetIndex: index)
@@ -113,8 +144,14 @@ struct NewCardsView: View {
 
     private var topBar: some View {
         HStack(spacing: 12) {
-            // Back chevron (no action; UI only)
-            Button(action: {}) {
+            // Back chevron (navigates back to All Decks when provided, otherwise dismisses)
+            Button(action: {
+                if let onBack = onBack {
+                    onBack()
+                } else {
+                    dismiss()
+                }
+            }) {
                 Image(systemName: "chevron.left")
                     .font(.system(size: 18, weight: .semibold))
                     .foregroundStyle(Color.white)
@@ -136,7 +173,7 @@ struct NewCardsView: View {
 
     private var headerRow: some View {
         HStack(alignment: .top, spacing: 16) {
-            // Deck info card (more compact height, attachment inside)
+            // Deck info card
             VStack(alignment: .leading, spacing: 12) {
                 TextField("Untitled Set", text: $setTitle)
                     .textFieldStyle(.plain)
@@ -150,7 +187,6 @@ struct NewCardsView: View {
                     infoRow(label: "Difficulty Level", value: "Easy")
                 }
 
-                // Attachment area now lives inside this card
                 DashedAttachmentBox()
                     .frame(height: 110)
                     .padding(.top, 6)
@@ -200,10 +236,10 @@ struct NewCardsView: View {
                             saveSet()
                         }
                         .disabled(validCards.isEmpty)
-                        GlassPillButton(title: "Share", systemImage: "square.and.arrow.up") {}
-                        GlassPillButton(title: "Print", systemImage: "printer") {}
-                        GlassPillButton(title: "Export", systemImage: "arrow.up.doc") {}
-                        GlassPillButton(title: "Combine", systemImage: "square.stack.3d.up") {}
+                        GlassPillButton(title: "Share", systemImage: "square.and.arrow.up") { NewCardsActions.shareSet() }
+                        GlassPillButton(title: "Print", systemImage: "printer") { NewCardsActions.printSet() }
+                        GlassPillButton(title: "Export", systemImage: "arrow.up.doc") { NewCardsActions.exportSet() }
+                        GlassPillButton(title: "Combine", systemImage: "square.stack.3d.up") { NewCardsActions.combineSets() }
                     }
                 }
                 .padding(16)
@@ -231,69 +267,6 @@ struct NewCardsView: View {
         .accessibilityElement(children: .combine)
     }
 
-    private var formattingToolbar: some View {
-        VStack(spacing: 12) {
-            formatButton("bold") { boldActionTick += 1 }
-            formatButton("italic") { italicActionTick += 1 }
-            formatButton("underline") { underlineActionTick += 1 }
-            formatButton("strikethrough")
-            Divider().overlay(Color.white.opacity(0.15))
-            formatButton("paintbrush")
-            formatButton("textformat.size")
-            formatButton("textformat.subscript")
-            formatButton("textformat.superscript")
-            Spacer(minLength: 0)
-        }
-        .padding(10)
-        .frame(maxHeight: .infinity, alignment: .top)
-        .background(
-            RoundedRectangle(cornerRadius: 18, style: .continuous)
-                .fill(Color.clear)
-                .glassEffect(.regular, in: .rect(cornerRadius: 18))
-                .shadow(color: Color.black.opacity(0.25), radius: 20, x: 0, y: 12)
-        )
-    }
-
-    private func formatButton(_ systemName: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Image(systemName: systemName)
-                .font(.system(size: 16, weight: .semibold))
-                .foregroundStyle(.white.opacity(0.9))
-                .frame(width: 36, height: 36)
-                .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-        }
-        .buttonStyle(.plain)
-        .background(
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .fill(Color.white.opacity(0.04))
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .stroke(Color.white.opacity(0.10), lineWidth: 1)
-        )
-        .accessibilityLabel(Text(systemName.replacingOccurrences(of: ".", with: " ")))
-    }
-
-    private func formatButton(_ systemName: String) -> some View {
-        Button(action: {}) {
-            Image(systemName: systemName)
-                .font(.system(size: 16, weight: .semibold))
-                .foregroundStyle(.white.opacity(0.9))
-                .frame(width: 36, height: 36)
-                .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-        }
-        .buttonStyle(.plain)
-        .background(
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .fill(Color.white.opacity(0.04))
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .stroke(Color.white.opacity(0.10), lineWidth: 1)
-        )
-        .accessibilityLabel(Text(systemName.replacingOccurrences(of: ".", with: " ")))
-    }
-
     // MARK: - Saving
     private func saveSet() {
         guard let username = UserSession.currentUsername else {
@@ -311,56 +284,16 @@ struct NewCardsView: View {
             let draftData = try buildPayloadData(name: desiredName, cards: validCards)
             try draftData.write(to: draftURL, options: [.atomic])
 
-            // Resolve user's top-level folder
-            let userRoot = try DatabaseManager.ensureUserFolderExists(username: username)
-
-            if let existingURL = savedFileURL {
-                // Overwrite existing saved file with draft contents
-                try overwriteFile(at: existingURL, withContentsOf: draftURL)
-
-                // If the title changed, try to rename the saved file to match (if no conflict)
-                var finalURL = existingURL
-                var finalBase = existingURL.deletingPathExtension().lastPathComponent
-                if desiredName != finalBase {
-                    let candidate = userRoot.appendingPathComponent(desiredName).appendingPathExtension("json")
-                    if candidate.standardizedFileURL != existingURL.standardizedFileURL {
-                        if FileManager.default.fileExists(atPath: candidate.path) == false {
-                            // Rename on disk
-                            try FileManager.default.moveItem(at: existingURL, to: candidate)
-                            // Update DB path/name
-                            dbUpdateSetPath(oldPath: existingURL.path, newPath: candidate.path, newName: desiredName)
-                            finalURL = candidate
-                            finalBase = desiredName
-                            savedFileURL = candidate
-                        }
-                    }
-                }
-
-                // Upsert/refresh DB row for the (possibly renamed) file
-                dbInsertSetRecord(fileURL: finalURL, setName: finalBase, username: username)
-
-                // Reflect any canonicalized name back into the UI
-                setTitle = finalBase
-                saveMessage = "Saved ‘\(finalBase).json’."
-                showSaveSuccess = true
-            } else {
-                // First save: choose a destination path; if name is taken, pick next available
-                let (destURL, finalBase) = nextAvailableSetURL(in: userRoot, base: desiredName, ext: "json")
-                // Copy draft to destination (keep draft for continued editing)
-                try copyFile(from: draftURL, to: destURL)
-                savedFileURL = destURL
-
-                // Insert/refresh DB row
-                dbInsertSetRecord(fileURL: destURL, setName: finalBase, username: username)
-
-                // Update title if it was adjusted to avoid collision
-                setTitle = finalBase
-                saveMessage = "Saved as ‘\(finalBase).json’."
-                showSaveSuccess = true
-            }
-
-            // Notify the rest of the app that data changed
-            AllDecksActions.notifyDataChanged()
+            // Delegate the rest to the actions helper
+            let message = try NewCardsActions.saveSet(
+                draftURL: draftURL,
+                desiredName: desiredName,
+                username: username,
+                savedFileURL: &savedFileURL,
+                setTitle: &setTitle
+            )
+            saveMessage = message
+            showSaveSuccess = true
         } catch {
             saveMessage = error.localizedDescription
             showSaveError = true
@@ -391,7 +324,10 @@ struct NewCardsView: View {
     }
 
     private func buildPayloadData(name: String, cards: [CardDraft]) throws -> Data {
-        // Convert attributed runs to a simple Markdown string that preserves bold (** **), italics (* *), and underline (<u></u>)
+        // Convert attributed runs to a simple Markdown string that preserves
+        // bold (** **), italics (* *), underline (<u></u>), strikethrough (~~ ~~),
+        // highlight (<mark></mark>), text color (<span style="color: ..."></span>),
+        // subscript (<sub></sub>) and superscript (<sup></sup>).
         var payload: [String: Any] = [
             "name": name,
             "cards": cards.map { [
@@ -402,17 +338,12 @@ struct NewCardsView: View {
         return try JSONSerialization.data(withJSONObject: payload, options: [.prettyPrinted])
     }
 
-    private func copyFile(from src: URL, to dst: URL) throws {
-        let fm = FileManager.default
-        if fm.fileExists(atPath: dst.path) {
-            try fm.removeItem(at: dst)
-        }
-        try fm.copyItem(at: src, to: dst)
-    }
-
-    private func overwriteFile(at dst: URL, withContentsOf src: URL) throws {
-        try copyFile(from: src, to: dst)
-    }
+    // Removed:
+    // private func copyFile(from src: URL, to dst: URL) throws
+    // private func overwriteFile(at dst: URL, withContentsOf src: URL) throws
+    // private func nextAvailableSetURL(in parent: URL, base: String, ext: String) -> (URL, String)
+    // private func dbInsertSetRecord(fileURL: URL, setName: String, username: String)
+    // private func dbUpdateSetPath(oldPath: String, newPath: String, newName: String)
 
     // MARK: - Reordering (Drag & Drop)
     @discardableResult
@@ -458,68 +389,84 @@ struct NewCardsView: View {
         return s
     }
 
-    private func nextAvailableSetURL(in parent: URL, base: String, ext: String) -> (URL, String) {
-        let fm = FileManager.default
-        var candidateBase = base
-        var candidateURL = parent.appendingPathComponent(candidateBase).appendingPathExtension(ext)
-        var counter = 2
-        while fm.fileExists(atPath: candidateURL.path) {
-            candidateBase = "\(base) \(counter)"
-            candidateURL = parent.appendingPathComponent(candidateBase).appendingPathExtension(ext)
-            counter += 1
-        }
-        return (candidateURL, candidateBase)
-    }
-
     private func isBlank(_ a: AttributedString) -> Bool {
         String(a.characters).trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
     private func attributedStringToMarkdown(_ a: AttributedString) -> String {
-        // Convert attributed runs to a simple Markdown string that preserves bold (** **), italics (* *), and underline (<u></u>)
+        // Convert attributed runs to a simple Markdown string that preserves
+        // bold (** **), italics (* *), underline (<u></u>), strikethrough (~~ ~~),
+        // highlight (<mark></mark>), text color (<span style="color: ..."></span>),
+        // subscript (<sub></sub>) and superscript (<sup></sup>).
         var result = ""
         var openBold = false
         var openItalic = false
         var openUnderline = false
+        var openStrike = false
+        var openHighlight = false
+        var openTextColorName: String? = nil
+        var openSub = false
+        var openSup = false
 
         for run in a.runs {
             let isBold = isBoldAttributes(run)
             let isItalic = isItalicAttributes(run)
             let isUnderline = isUnderlineAttributes(run)
+            let isStrike = isStrikethroughAttributes(run)
+            let isHighlight = isHighlightAttributes(run)
+            let currentColorName = textColorName(run)
+            let isSub = isSubscriptAttributes(run)
+            let isSup = isSuperscriptAttributes(run)
 
-            // Close markers that are no longer active (close in reverse nesting order)
+            // Close markers that are no longer active (ensure nesting correctness)
             if openItalic && !isItalic { result += "*"; openItalic = false }
             if openBold && !isBold { result += "**"; openBold = false }
+            // Close sub/sup before underline to maintain proper nesting
+            if openSup && !isSup { result += "</sup>"; openSup = false }
+            if openSub && !isSub { result += "</sub>"; openSub = false }
             if openUnderline && !isUnderline { result += "</u>"; openUnderline = false }
+            if openStrike && !isStrike { result += "~~"; openStrike = false }
+            if openHighlight && !isHighlight { result += "</mark>"; openHighlight = false }
+            if let openName = openTextColorName, openName != currentColorName || currentColorName == nil {
+                result += "</span>"; openTextColorName = nil
+            }
 
-            // Open markers that became active (open in a stable nesting order)
+            // Open markers that became active (stable nesting order)
+            if openTextColorName == nil, let name = currentColorName { result += "<span style=\"color: \(name)\">"; openTextColorName = name }
+            if !openHighlight && isHighlight { result += "<mark>"; openHighlight = true }
             if !openUnderline && isUnderline { result += "<u>"; openUnderline = true }
+            if !openSub && isSub { result += "<sub>"; openSub = true }
+            if !openSup && isSup { result += "<sup>"; openSup = true }
             if !openBold && isBold { result += "**"; openBold = true }
             if !openItalic && isItalic { result += "*"; openItalic = true }
+            if !openStrike && isStrike { result += "~~"; openStrike = true }
 
             var chunk = String(a[run.range].characters)
             // Escape asterisks so content doesn't interfere with markdown markers
             chunk = chunk.replacingOccurrences(of: "*", with: "\\*")
-            // Escape angle brackets to avoid interfering with <u> tags
+            // Escape angle brackets to avoid interfering with HTML tags
             chunk = chunk.replacingOccurrences(of: "<", with: "&lt;")
             chunk = chunk.replacingOccurrences(of: ">", with: "&gt;")
+            chunk = chunk.replacingOccurrences(of: "~", with: "\\~")
             result += chunk
         }
 
-        // Close any remaining open markers (reverse order)
+        // Close any remaining open markers (reverse order of opening above)
         if openItalic { result += "*" }
         if openBold { result += "**" }
+        if openStrike { result += "~~" }
+        if openSup { result += "</sup>" }
+        if openSub { result += "</sub>" }
         if openUnderline { result += "</u>" }
+        if openHighlight { result += "</mark>" }
+        if openTextColorName != nil { result += "</span>" }
         return result
     }
 
     private func isBoldAttributes(_ run: AttributedString.Runs.Run) -> Bool {
-        // Consider both font-weight and inline presentation intent
-        if #available(macOS 15.0, *) {
-            if let font = run.attributes.font {
-                let resolved = font.resolve(in: EnvironmentValues().fontResolutionContext)
-                if resolved.isBold { return true }
-            }
+        if let font = run.attributes.font {
+            let resolved = font.resolve(in: EnvironmentValues().fontResolutionContext)
+            if resolved.isBold { return true }
         }
         if let intent = run.attributes.inlinePresentationIntent, intent.contains(.stronglyEmphasized) {
             return true
@@ -528,11 +475,9 @@ struct NewCardsView: View {
     }
 
     private func isItalicAttributes(_ run: AttributedString.Runs.Run) -> Bool {
-        if #available(macOS 15.0, *) {
-            if let font = run.attributes.font {
-                let resolved = font.resolve(in: EnvironmentValues().fontResolutionContext)
-                if resolved.isItalic { return true }
-            }
+        if let font = run.attributes.font {
+            let resolved = font.resolve(in: EnvironmentValues().fontResolutionContext)
+            if resolved.isItalic { return true }
         }
         if let intent = run.attributes.inlinePresentationIntent, intent.contains(.emphasized) {
             return true
@@ -541,124 +486,46 @@ struct NewCardsView: View {
     }
 
     private func isUnderlineAttributes(_ run: AttributedString.Runs.Run) -> Bool {
-        if #available(macOS 15.0, *) {
-            if run.attributes.underlineStyle != nil {
-                return true
-            }
+        return run.attributes.underlineStyle != nil
+    }
+
+    private func isStrikethroughAttributes(_ run: AttributedString.Runs.Run) -> Bool {
+        return run.attributes.strikethroughStyle != nil
+    }
+
+    private func isHighlightAttributes(_ run: AttributedString.Runs.Run) -> Bool {
+        return run.attributes.backgroundColor != nil
+    }
+
+    private func isSubscriptAttributes(_ run: AttributedString.Runs.Run) -> Bool {
+        if let offset = run.attributes.baselineOffset {
+            return offset < 0
         }
         return false
     }
 
-    // MARK: - Database Insert Helpers
-    private func dbInsertSetRecord(fileURL: URL, setName: String, username: String) {
-        do { _ = try DatabaseManager.ensureDatabaseExists() } catch { return }
-        var db: OpaquePointer?
-        guard sqlite3_open(DatabaseManager.databaseURL.path, &db) == SQLITE_OK else { return }
-        defer { if let db { sqlite3_close(db) } }
-
-        guard let userId = dbUserId(for: username, db: db) else { return }
-
-        // Resolve folder chain for parent folder relative to user's root
-        let parentFolderURL = fileURL.deletingLastPathComponent()
-        let root = DatabaseManager.userFolderURL(username: username)
-        let rootPath = root.path.hasSuffix("/") ? root.path : root.path + "/"
-        let rel = parentFolderURL.path.replacingOccurrences(of: rootPath, with: "")
-        let components = rel.split(separator: "/").map(String.init)
-        var parentId: Int? = nil
-        for name in components where !name.isEmpty {
-            parentId = dbFindOrCreateFolder(userId: userId, parentId: parentId, name: name, db: db)
+    private func isSuperscriptAttributes(_ run: AttributedString.Runs.Run) -> Bool {
+        if let offset = run.attributes.baselineOffset {
+            return offset > 0
         }
-
-        // Insert set row (ignore if already present)
-        let insertSQL = "INSERT OR IGNORE INTO flashcard_sets (user_id, folder_id, name, file_path) VALUES (?,?,?,?);"
-        var stmt: OpaquePointer?
-        let SQLITE_TRANSIENT = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
-        guard sqlite3_prepare_v2(db, insertSQL, -1, &stmt, nil) == SQLITE_OK else { return }
-        defer { sqlite3_finalize(stmt) }
-        sqlite3_bind_int64(stmt, 1, sqlite3_int64(userId))
-        if let pid = parentId {
-            sqlite3_bind_int64(stmt, 2, sqlite3_int64(pid))
-        } else {
-            sqlite3_bind_null(stmt, 2)
-        }
-        sqlite3_bind_text(stmt, 3, (setName as NSString).utf8String, -1, SQLITE_TRANSIENT)
-        sqlite3_bind_text(stmt, 4, (fileURL.path as NSString).utf8String, -1, SQLITE_TRANSIENT)
-        _ = sqlite3_step(stmt)
-
-        // Also refresh name and updated_at for this file path in case it already existed
-        let updateSQL = "UPDATE flashcard_sets SET name=?, updated_at=(strftime('%Y-%m-%dT%H:%M:%fZ','now')) WHERE file_path=?;"
-        var stmt2: OpaquePointer?
-        if sqlite3_prepare_v2(db, updateSQL, -1, &stmt2, nil) == SQLITE_OK {
-            sqlite3_bind_text(stmt2, 1, (setName as NSString).utf8String, -1, SQLITE_TRANSIENT)
-            sqlite3_bind_text(stmt2, 2, (fileURL.path as NSString).utf8String, -1, SQLITE_TRANSIENT)
-            _ = sqlite3_step(stmt2)
-            sqlite3_finalize(stmt2)
-        }
+        return false
     }
 
-    private func dbUpdateSetPath(oldPath: String, newPath: String, newName: String) {
-        do { _ = try DatabaseManager.ensureDatabaseExists() } catch { return }
-        var db: OpaquePointer?
-        guard sqlite3_open(DatabaseManager.databaseURL.path, &db) == SQLITE_OK else { return }
-        defer { if let db { sqlite3_close(db) } }
-        let SQLITE_TRANSIENT = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
-        let sql = "UPDATE flashcard_sets SET name=?, file_path=?, updated_at=(strftime('%Y-%m-%dT%H:%M:%fZ','now')) WHERE file_path=?;"
-        var stmt: OpaquePointer?
-        if sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK {
-            sqlite3_bind_text(stmt, 1, (newName as NSString).utf8String, -1, SQLITE_TRANSIENT)
-            sqlite3_bind_text(stmt, 2, (newPath as NSString).utf8String, -1, SQLITE_TRANSIENT)
-            sqlite3_bind_text(stmt, 3, (oldPath as NSString).utf8String, -1, SQLITE_TRANSIENT)
-            _ = sqlite3_step(stmt)
-            sqlite3_finalize(stmt)
-        }
-    }
-
-    private func dbUserId(for username: String, db: OpaquePointer?) -> Int? {
-        let sql = "SELECT id FROM users WHERE username=? LIMIT 1;"
-        var stmt: OpaquePointer?
-        let SQLITE_TRANSIENT = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
-        guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else { return nil }
-        defer { sqlite3_finalize(stmt) }
-        sqlite3_bind_text(stmt, 1, (username as NSString).utf8String, -1, SQLITE_TRANSIENT)
-        if sqlite3_step(stmt) == SQLITE_ROW {
-            return Int(sqlite3_column_int64(stmt, 0))
+    private func textColorName(_ run: AttributedString.Runs.Run) -> String? {
+        if let c = run.attributes.foregroundColor {
+            return cssColorName(for: c)
         }
         return nil
     }
 
-    private func dbFindOrCreateFolder(userId: Int, parentId: Int?, name: String, db: OpaquePointer?) -> Int? {
-        // Try find existing
-        let selectSQL = parentId == nil ?
-        "SELECT id FROM folders WHERE user_id=? AND parent_id IS NULL AND name=? LIMIT 1;" :
-        "SELECT id FROM folders WHERE user_id=? AND parent_id=? AND name=? LIMIT 1;"
-        var stmt: OpaquePointer?
-        let SQLITE_TRANSIENT = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
-        guard sqlite3_prepare_v2(db, selectSQL, -1, &stmt, nil) == SQLITE_OK else { return nil }
-        sqlite3_bind_int64(stmt, 1, sqlite3_int64(userId))
-        if let pid = parentId {
-            sqlite3_bind_int64(stmt, 2, sqlite3_int64(pid))
-            sqlite3_bind_text(stmt, 3, (name as NSString).utf8String, -1, SQLITE_TRANSIENT)
-        } else {
-            sqlite3_bind_text(stmt, 2, (name as NSString).utf8String, -1, SQLITE_TRANSIENT)
-        }
-        var foundId: Int? = nil
-        if sqlite3_step(stmt) == SQLITE_ROW {
-            foundId = Int(sqlite3_column_int64(stmt, 0))
-        }
-        sqlite3_finalize(stmt)
-        if let id = foundId { return id }
-
-        // Create new folder row
-        let insertSQL = parentId == nil ?
-        "INSERT INTO folders (user_id, name, parent_id) VALUES (?,?,NULL);" :
-        "INSERT INTO folders (user_id, name, parent_id) VALUES (?,?,?);"
-        guard sqlite3_prepare_v2(db, insertSQL, -1, &stmt, nil) == SQLITE_OK else { return nil }
-        sqlite3_bind_int64(stmt, 1, sqlite3_int64(userId))
-        sqlite3_bind_text(stmt, 2, (name as NSString).utf8String, -1, SQLITE_TRANSIENT)
-        if let pid = parentId { sqlite3_bind_int64(stmt, 3, sqlite3_int64(pid)) }
-        guard sqlite3_step(stmt) == SQLITE_DONE else { sqlite3_finalize(stmt); return nil }
-        sqlite3_finalize(stmt)
-        return Int(sqlite3_last_insert_rowid(db))
+    private func cssColorName(for color: Color) -> String? {
+        // Map known colors to CSS color names; extend as needed
+        if color == .red { return "red" }
+        if color == .green { return "green" }
+        if color == .blue { return "blue" }
+        if color == .orange { return "orange" }
+        // Fallback: nil means no color span will be emitted
+        return nil
     }
 
     // MARK: - Actions
@@ -714,6 +581,14 @@ private struct CardDraftRow: View {
     let boldActionTrigger: Int
     let italicActionTrigger: Int
     let underlineActionTrigger: Int
+    let strikethroughActionTrigger: Int
+    let highlightActionTrigger: Int
+    let highlightColor: Color
+    let textColorActionTrigger: Int
+    let textColor: Color
+
+    let subscriptActionTrigger: Int
+    let superscriptActionTrigger: Int
 
     @FocusState private var focused: Field?
     private enum Field { case term, def }
@@ -728,24 +603,11 @@ private struct CardDraftRow: View {
                 Text("enter term here")
                     .font(.caption)
                     .foregroundStyle(.white.opacity(0.6))
-                if #available(macOS 15.0, *) {
-                    TextEditor(text: $term, selection: $termSelection)
-                        .frame(minHeight: 28)
-                        .font(.system(size: 18))
-                        .foregroundStyle(.white)
-                        .focused($focused, equals: .term)
-                } else {
-                    TextEditor(
-                        text: Binding(
-                            get: { String(term.characters) },
-                            set: { term = AttributedString($0) }
-                        )
-                    )
+                TextEditor(text: $term, selection: $termSelection)
                     .frame(minHeight: 28)
                     .font(.system(size: 18))
                     .foregroundStyle(.white)
                     .focused($focused, equals: .term)
-                }
             }
             .padding(16)
 
@@ -763,34 +625,92 @@ private struct CardDraftRow: View {
                 Text("enter definition here")
                     .font(.caption)
                     .foregroundStyle(.white.opacity(0.6))
-                if #available(macOS 15.0, *) {
-                    TextEditor(text: $definition, selection: $defSelection)
-                        .frame(minHeight: 28)
-                        .font(.system(size: 18))
-                        .foregroundStyle(.white)
-                        .focused($focused, equals: .def)
-                } else {
-                    TextEditor(
-                        text: Binding(
-                            get: { String(definition.characters) },
-                            set: { definition = AttributedString($0) }
-                        )
-                    )
+                TextEditor(text: $definition, selection: $defSelection)
                     .frame(minHeight: 28)
                     .font(.system(size: 18))
                     .foregroundStyle(.white)
                     .focused($focused, equals: .def)
-                }
             }
             .padding(16)
-            .onChange(of: boldActionTrigger) { _ in
-                applyBoldToFocusedField()
+            .onChange(of: boldActionTrigger) {
+                switch focused {
+                case .term:
+                    FormattingToolbar.toggleBold(text: &term, selection: &termSelection)
+                case .def:
+                    FormattingToolbar.toggleBold(text: &definition, selection: &defSelection)
+                default:
+                    break
+                }
             }
-            .onChange(of: italicActionTrigger) { _ in
-                applyItalicToFocusedField()
+            .onChange(of: italicActionTrigger) {
+                switch focused {
+                case .term:
+                    FormattingToolbar.toggleItalic(text: &term, selection: &termSelection)
+                case .def:
+                    FormattingToolbar.toggleItalic(text: &definition, selection: &defSelection)
+                default:
+                    break
+                }
             }
-            .onChange(of: underlineActionTrigger) { _ in
-                applyUnderlineToFocusedField()
+            .onChange(of: underlineActionTrigger) {
+                switch focused {
+                case .term:
+                    FormattingToolbar.toggleUnderline(text: &term, selection: &termSelection)
+                case .def:
+                    FormattingToolbar.toggleUnderline(text: &definition, selection: &defSelection)
+                default:
+                    break
+                }
+            }
+            .onChange(of: strikethroughActionTrigger) {
+                switch focused {
+                case .term:
+                    FormattingToolbar.toggleStrikethrough(text: &term, selection: &termSelection)
+                case .def:
+                    FormattingToolbar.toggleStrikethrough(text: &definition, selection: &defSelection)
+                default:
+                    break
+                }
+            }
+            .onChange(of: highlightActionTrigger) {
+                switch focused {
+                case .term:
+                    FormattingToolbar.applyHighlight(text: &term, selection: &termSelection, color: highlightColor)
+                case .def:
+                    FormattingToolbar.applyHighlight(text: &definition, selection: &defSelection, color: highlightColor)
+                default:
+                    break
+                }
+            }
+            .onChange(of: textColorActionTrigger) {
+                switch focused {
+                case .term:
+                    FormattingToolbar.applyTextColor(text: &term, selection: &termSelection, color: textColor)
+                case .def:
+                    FormattingToolbar.applyTextColor(text: &definition, selection: &defSelection, color: textColor)
+                default:
+                    break
+                }
+            }
+            .onChange(of: subscriptActionTrigger) {
+                switch focused {
+                case .term:
+                    FormattingToolbar.toggleSubscript(text: &term, selection: &termSelection)
+                case .def:
+                    FormattingToolbar.toggleSubscript(text: &definition, selection: &defSelection)
+                default:
+                    break
+                }
+            }
+            .onChange(of: superscriptActionTrigger) {
+                switch focused {
+                case .term:
+                    FormattingToolbar.toggleSuperscript(text: &term, selection: &termSelection)
+                case .def:
+                    FormattingToolbar.toggleSuperscript(text: &definition, selection: &defSelection)
+                default:
+                    break
+                }
             }
 
             Spacer(minLength: 8)
@@ -831,84 +751,6 @@ private struct CardDraftRow: View {
             RoundedRectangle(cornerRadius: 20, style: .continuous)
                 .stroke(Color.white.opacity(0.08), lineWidth: 1)
         )
-    }
-
-    private func applyBoldToFocusedField() {
-        guard #available(macOS 15.0, *) else { return }
-        let fontContext = EnvironmentValues().fontResolutionContext
-        switch focused {
-        case .term:
-            var t = term
-            t.transformAttributes(in: &termSelection) { attrs in
-                let base = attrs.font ?? .default
-                let resolved = base.resolve(in: fontContext)
-                attrs.font = base.bold(!resolved.isBold)
-            }
-            term = t
-        case .def:
-            var d = definition
-            d.transformAttributes(in: &defSelection) { attrs in
-                let base = attrs.font ?? .default
-                let resolved = base.resolve(in: fontContext)
-                attrs.font = base.bold(!resolved.isBold)
-            }
-            definition = d
-        default:
-            break
-        }
-    }
-
-    private func applyItalicToFocusedField() {
-        guard #available(macOS 15.0, *) else { return }
-        let fontContext = EnvironmentValues().fontResolutionContext
-        switch focused {
-        case .term:
-            var t = term
-            t.transformAttributes(in: &termSelection) { attrs in
-                let base = attrs.font ?? .default
-                let resolved = base.resolve(in: fontContext)
-                attrs.font = base.italic(!resolved.isItalic)
-            }
-            term = t
-        case .def:
-            var d = definition
-            d.transformAttributes(in: &defSelection) { attrs in
-                let base = attrs.font ?? .default
-                let resolved = base.resolve(in: fontContext)
-                attrs.font = base.italic(!resolved.isItalic)
-            }
-            definition = d
-        default:
-            break
-        }
-    }
-
-    private func applyUnderlineToFocusedField() {
-        guard #available(macOS 15.0, *) else { return }
-        switch focused {
-        case .term:
-            var t = term
-            t.transformAttributes(in: &termSelection) { attrs in
-                if attrs.underlineStyle == nil {
-                    attrs.underlineStyle = Text.LineStyle.single
-                } else {
-                    attrs.underlineStyle = nil
-                }
-            }
-            term = t
-        case .def:
-            var d = definition
-            d.transformAttributes(in: &defSelection) { attrs in
-                if attrs.underlineStyle == nil {
-                    attrs.underlineStyle = Text.LineStyle.single
-                } else {
-                    attrs.underlineStyle = nil
-                }
-            }
-            definition = d
-        default:
-            break
-        }
     }
 }
 

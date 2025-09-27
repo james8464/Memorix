@@ -80,7 +80,7 @@ fileprivate extension AllDecksActions {
         let destURL = destinationFolder.appendingPathComponent(newBase).appendingPathExtension(ext)
         try fm.copyItem(at: sourceURL, to: destURL)
         // DB insert for the new set
-        cp_dbInsertSet(fileURL: destURL, underRoot: root, username: username)
+        SetPersistence.dbInsertSetRecord(fileURL: destURL, setName: destURL.deletingPathExtension().lastPathComponent, username: username)
     }
 
     static func cp_pasteFolder(named folderName: String, to destinationFolder: URL, underRoot root: URL, username: String) throws {
@@ -103,7 +103,7 @@ fileprivate extension AllDecksActions {
                 // ensure folder exists in DB too
                 cp_dbInsertFolder(at: url, underRoot: root, username: username)
             } else {
-                cp_dbInsertSet(fileURL: url, underRoot: root, username: username)
+                SetPersistence.dbInsertSetRecord(fileURL: url, setName: url.deletingPathExtension().lastPathComponent, username: username)
             }
         }
     }
@@ -112,38 +112,7 @@ fileprivate extension AllDecksActions {
 // MARK: - DB helpers
 fileprivate extension AllDecksActions {
     static func cp_dbInsertSet(fileURL: URL, underRoot root: URL, username: String) {
-        do { _ = try DatabaseManager.ensureDatabaseExists() } catch { return }
-        var db: OpaquePointer?
-        guard sqlite3_open(DatabaseManager.databaseURL.path, &db) == SQLITE_OK else { return }
-        defer { if let db { sqlite3_close(db) } }
-
-        guard let userId = cp_dbUserId(for: username, db: db) else { return }
-
-        // Resolve folder id chain for parent folder
-        let parentFolderURL = fileURL.deletingLastPathComponent()
-        let rootPath = root.path.hasSuffix("/") ? root.path : root.path + "/"
-        let rel = parentFolderURL.path.replacingOccurrences(of: rootPath, with: "")
-        let components = rel.split(separator: "/").map(String.init)
-        var parentId: Int? = nil
-        for name in components where !name.isEmpty {
-            parentId = cp_dbFindOrCreateFolder(userId: userId, parentId: parentId, name: name, db: db)
-        }
-
-        // Insert set row
-        let insertSQL = "INSERT OR IGNORE INTO flashcard_sets (user_id, folder_id, name, file_path) VALUES (?,?,?,?);"
-        var stmt: OpaquePointer?
-        guard sqlite3_prepare_v2(db, insertSQL, -1, &stmt, nil) == SQLITE_OK else { return }
-        let setName = fileURL.deletingPathExtension().lastPathComponent
-        sqlite3_bind_int64(stmt, 1, sqlite3_int64(userId))
-        if let pid = parentId {
-            sqlite3_bind_int64(stmt, 2, sqlite3_int64(pid))
-        } else {
-            sqlite3_bind_null(stmt, 2)
-        }
-        sqlite3_bind_text(stmt, 3, (setName as NSString).utf8String, -1, SQLITE_TRANSIENT)
-        sqlite3_bind_text(stmt, 4, (fileURL.path as NSString).utf8String, -1, SQLITE_TRANSIENT)
-        _ = sqlite3_step(stmt)
-        sqlite3_finalize(stmt)
+        SetPersistence.dbInsertSetRecord(fileURL: fileURL, setName: fileURL.deletingPathExtension().lastPathComponent, username: username)
     }
 
     static func cp_dbInsertFolder(at url: URL, underRoot root: URL, username: String) {
@@ -152,7 +121,7 @@ fileprivate extension AllDecksActions {
         guard sqlite3_open(DatabaseManager.databaseURL.path, &db) == SQLITE_OK else { return }
         defer { if let db { sqlite3_close(db) } }
 
-        guard let userId = cp_dbUserId(for: username, db: db) else { return }
+        guard let userId = SetPersistence.dbUserId(for: username, db: db) else { return }
 
         let rootPath = root.path.hasSuffix("/") ? root.path : root.path + "/"
         let rel = url.path.replacingOccurrences(of: rootPath, with: "")
@@ -161,57 +130,11 @@ fileprivate extension AllDecksActions {
 
         var parentId: Int? = nil
         for name in components where !name.isEmpty {
-            if let id = cp_dbFindOrCreateFolder(userId: userId, parentId: parentId, name: name, db: db) {
+            if let id = SetPersistence.dbFindOrCreateFolder(userId: userId, parentId: parentId, name: name, db: db) {
                 parentId = id
             } else {
                 return
             }
         }
-    }
-
-    static func cp_dbUserId(for username: String, db: OpaquePointer?) -> Int? {
-        let sql = "SELECT id FROM users WHERE username=? LIMIT 1;"
-        var stmt: OpaquePointer?
-        guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else { return nil }
-        defer { sqlite3_finalize(stmt) }
-        sqlite3_bind_text(stmt, 1, (username as NSString).utf8String, -1, SQLITE_TRANSIENT)
-        if sqlite3_step(stmt) == SQLITE_ROW {
-            return Int(sqlite3_column_int64(stmt, 0))
-        }
-        return nil
-    }
-
-    static func cp_dbFindOrCreateFolder(userId: Int, parentId: Int?, name: String, db: OpaquePointer?) -> Int? {
-        let selectSQL: String = parentId == nil ?
-        "SELECT id FROM folders WHERE user_id=? AND parent_id IS NULL AND name=? LIMIT 1;" :
-        "SELECT id FROM folders WHERE user_id=? AND parent_id=? AND name=? LIMIT 1;"
-        var stmt: OpaquePointer?
-        guard sqlite3_prepare_v2(db, selectSQL, -1, &stmt, nil) == SQLITE_OK else { return nil }
-        sqlite3_bind_int64(stmt, 1, sqlite3_int64(userId))
-        if let pid = parentId {
-            sqlite3_bind_int64(stmt, 2, sqlite3_int64(pid))
-            sqlite3_bind_text(stmt, 3, (name as NSString).utf8String, -1, SQLITE_TRANSIENT)
-        } else {
-            sqlite3_bind_text(stmt, 2, (name as NSString).utf8String, -1, SQLITE_TRANSIENT)
-        }
-        var foundId: Int? = nil
-        if sqlite3_step(stmt) == SQLITE_ROW {
-            foundId = Int(sqlite3_column_int64(stmt, 0))
-        }
-        sqlite3_finalize(stmt)
-        if let id = foundId { return id }
-
-        let insertSQL: String = parentId == nil ?
-        "INSERT INTO folders (user_id, name, parent_id) VALUES (?,?,NULL);" :
-        "INSERT INTO folders (user_id, name, parent_id) VALUES (?,?,?);"
-        guard sqlite3_prepare_v2(db, insertSQL, -1, &stmt, nil) == SQLITE_OK else { return nil }
-        sqlite3_bind_int64(stmt, 1, sqlite3_int64(userId))
-        sqlite3_bind_text(stmt, 2, (name as NSString).utf8String, -1, SQLITE_TRANSIENT)
-        if let pid = parentId {
-            sqlite3_bind_int64(stmt, 3, sqlite3_int64(pid))
-        }
-        guard sqlite3_step(stmt) == SQLITE_DONE else { sqlite3_finalize(stmt); return nil }
-        sqlite3_finalize(stmt)
-        return Int(sqlite3_last_insert_rowid(db))
     }
 }

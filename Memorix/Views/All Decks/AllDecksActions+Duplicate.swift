@@ -141,7 +141,7 @@ extension AllDecksActions {
         if sqlite3_open(DatabaseManager.databaseURL.path, &db) != SQLITE_OK { return }
         defer { if let db { sqlite3_close(db) } }
 
-        guard let userId = dbUserId(for: username, db: db) else { return }
+        guard let userId = SetPersistence.dbUserId(for: username, db: db) else { return }
         // Build components from root for both source and dest
         let root = DatabaseManager.userFolderURL(username: username)
         let destRel = destURL.path.replacingOccurrences(of: root.path + "/", with: "")
@@ -149,7 +149,7 @@ extension AllDecksActions {
         // Create the chain of folders; parent_id is nil at root level
         var parentId: Int? = nil
         for name in destComponents where !name.isEmpty {
-            if let existingId = dbFindOrCreateFolder(userId: userId, parentId: parentId, name: name, db: db) {
+            if let existingId = SetPersistence.dbFindOrCreateFolder(userId: userId, parentId: parentId, name: name, db: db) {
                 parentId = existingId
             } else {
                 return
@@ -161,96 +161,7 @@ extension AllDecksActions {
     /// Insert a flashcard_sets row for the duplicated set file, assigning it to the proper folder_id.
     fileprivate static func dbInsertDuplicatedSet(sourceURL: URL, destURL: URL) {
         guard let username = UserSession.currentUsername else { return }
-        var db: OpaquePointer?
-        do { _ = try DatabaseManager.ensureDatabaseExists() } catch { return }
-        if sqlite3_open(DatabaseManager.databaseURL.path, &db) != SQLITE_OK { return }
-        defer { if let db { sqlite3_close(db) } }
-
-        guard let userId = dbUserId(for: username, db: db) else { return }
-
-        // Determine folder components for destination
-        let root = DatabaseManager.userFolderURL(username: username)
-        let folderPath = destURL.deletingLastPathComponent()
-        let rel = folderPath.path.replacingOccurrences(of: root.path + "/", with: "")
-        let components = rel.split(separator: "/").map(String.init)
-
-        // Ensure folder chain exists and get folder_id
-        var parentId: Int? = nil
-        for name in components where !name.isEmpty {
-            parentId = dbFindOrCreateFolder(userId: userId, parentId: parentId, name: name, db: db)
-        }
-        let folderId = parentId
-
-        // Insert set row
-        let name = destURL.deletingPathExtension().lastPathComponent
-        let filePath = destURL.path
-        let insertSQL = "INSERT OR IGNORE INTO flashcard_sets (user_id, folder_id, name, file_path) VALUES (?,?,?,?);"
-        var stmt: OpaquePointer?
-        guard sqlite3_prepare_v2(db, insertSQL, -1, &stmt, nil) == SQLITE_OK else { return }
-        defer { sqlite3_finalize(stmt) }
-        sqlite3_bind_int64(stmt, 1, sqlite3_int64(userId))
-        if let fid = folderId {
-            sqlite3_bind_int64(stmt, 2, sqlite3_int64(fid))
-        } else {
-            sqlite3_bind_null(stmt, 2)
-        }
-        sqlite3_bind_text(stmt, 3, (name as NSString).utf8String, -1, SQLITE_TRANSIENT)
-        sqlite3_bind_text(stmt, 4, (filePath as NSString).utf8String, -1, SQLITE_TRANSIENT)
-        _ = sqlite3_step(stmt)
-    }
-
-    /// Find an existing folder row or create it; returns folder id.
-    fileprivate static func dbFindOrCreateFolder(userId: Int, parentId: Int?, name: String, db: OpaquePointer?) -> Int? {
-        // Try find
-        let selectSQL = parentId == nil ?
-            "SELECT id FROM folders WHERE user_id=? AND parent_id IS NULL AND name=? LIMIT 1;" :
-            "SELECT id FROM folders WHERE user_id=? AND parent_id=? AND name=? LIMIT 1;"
-        var stmt: OpaquePointer?
-        guard sqlite3_prepare_v2(db, selectSQL, -1, &stmt, nil) == SQLITE_OK else { return nil }
-        sqlite3_bind_int64(stmt, 1, sqlite3_int64(userId))
-        if let pid = parentId {
-            sqlite3_bind_int64(stmt, 2, sqlite3_int64(pid))
-            sqlite3_bind_text(stmt, 3, (name as NSString).utf8String, -1, SQLITE_TRANSIENT)
-        } else {
-            sqlite3_bind_text(stmt, 2, (name as NSString).utf8String, -1, SQLITE_TRANSIENT)
-        }
-        var foundId: Int? = nil
-        if sqlite3_step(stmt) == SQLITE_ROW {
-            foundId = Int(sqlite3_column_int64(stmt, 0))
-        }
-        sqlite3_finalize(stmt)
-        if let id = foundId { return id }
-
-        // Create
-        let insertSQL = parentId == nil ?
-            "INSERT INTO folders (user_id, name, parent_id) VALUES (?,?,NULL);" :
-            "INSERT INTO folders (user_id, name, parent_id) VALUES (?,?,?);"
-        guard sqlite3_prepare_v2(db, insertSQL, -1, &stmt, nil) == SQLITE_OK else { return nil }
-        sqlite3_bind_int64(stmt, 1, sqlite3_int64(userId))
-        sqlite3_bind_text(stmt, 2, (name as NSString).utf8String, -1, SQLITE_TRANSIENT)
-        if let pid = parentId { sqlite3_bind_int64(stmt, 3, sqlite3_int64(pid)) }
-        if sqlite3_step(stmt) != SQLITE_DONE {
-            sqlite3_finalize(stmt)
-            return nil
-        }
-        sqlite3_finalize(stmt)
-
-        // Return last inserted id
-        let id = Int(sqlite3_last_insert_rowid(db))
-        return id
-    }
-
-    /// Reuse from delete helpers to get user id
-    fileprivate static func dbUserId(for username: String, db: OpaquePointer?) -> Int? {
-        let sql = "SELECT id FROM users WHERE username=? LIMIT 1;"
-        var stmt: OpaquePointer?
-        guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else { return nil }
-        defer { sqlite3_finalize(stmt) }
-        sqlite3_bind_text(stmt, 1, (username as NSString).utf8String, -1, SQLITE_TRANSIENT)
-        if sqlite3_step(stmt) == SQLITE_ROW {
-            return Int(sqlite3_column_int64(stmt, 0))
-        }
-        return nil
+        SetPersistence.dbInsertSetRecord(fileURL: destURL, setName: destURL.deletingPathExtension().lastPathComponent, username: username)
     }
 }
 

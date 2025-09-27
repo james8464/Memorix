@@ -302,12 +302,7 @@ extension AllDecksActions {
     }
 
     static func rr_relativeComponents(of url: URL, under root: URL) -> [String] {
-        let uComps = url.standardizedFileURL.pathComponents
-        let rComps = root.standardizedFileURL.pathComponents
-        if uComps.count >= rComps.count && uComps.prefix(rComps.count).elementsEqual(rComps) {
-            return Array(uComps.dropFirst(rComps.count))
-        }
-        return []
+        return SetPersistence.relativeComponents(of: url, under: root)
     }
 
     static func rr_dbFindFolderId(userId: Int, components: [String], db: OpaquePointer?) -> Int? {

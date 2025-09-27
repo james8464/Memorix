@@ -139,7 +139,7 @@ struct HomeView: View {
         case .allDecks:
             AllDecksView()
         case .newCards:
-            NewCardsView()
+            NewCardsView(onBack: { selectedSection = .allDecks })
         case .stats:
             // Placeholder for Stats view
             Text("Stats")
