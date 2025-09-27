@@ -1,4 +1,5 @@
 import SwiftUI
+import Foundation
 import SQLite3
 import UniformTypeIdentifiers
 
@@ -18,6 +19,8 @@ struct NewCardsView: View {
     @State private var draftFileURL: URL? = nil
     @State private var savedFileURL: URL? = nil
     @State private var boldActionTick: Int = 0
+    @State private var italicActionTick: Int = 0
+    @State private var underlineActionTick: Int = 0
 
     private var validCards: [CardDraft] {
         drafts.filter { !isBlank($0.term) && !isBlank($0.definition) }
@@ -53,7 +56,9 @@ struct NewCardsView: View {
                                     onDelete: { deleteDraft(at: index) },
                                     canDelete: drafts.count > 3,
                                     dragID: drafts[index].id,
-                                    boldActionTrigger: boldActionTick
+                                    boldActionTrigger: boldActionTick,
+                                    italicActionTrigger: italicActionTick,
+                                    underlineActionTrigger: underlineActionTick
                                 )
                                 .onDrop(of: [UTType.plainText], isTargeted: nil) { providers in
                                     handleDrop(providers: providers, targetIndex: index)
@@ -229,8 +234,8 @@ struct NewCardsView: View {
     private var formattingToolbar: some View {
         VStack(spacing: 12) {
             formatButton("bold") { boldActionTick += 1 }
-            formatButton("italic")
-            formatButton("underline")
+            formatButton("italic") { italicActionTick += 1 }
+            formatButton("underline") { underlineActionTick += 1 }
             formatButton("strikethrough")
             Divider().overlay(Color.white.opacity(0.15))
             formatButton("paintbrush")
@@ -386,7 +391,8 @@ struct NewCardsView: View {
     }
 
     private func buildPayloadData(name: String, cards: [CardDraft]) throws -> Data {
-        let payload: [String: Any] = [
+        // Convert attributed runs to a simple Markdown string that preserves bold (** **), italics (* *), and underline (<u></u>)
+        var payload: [String: Any] = [
             "name": name,
             "cards": cards.map { [
                 "term": attributedStringToMarkdown($0.term),
@@ -470,21 +476,40 @@ struct NewCardsView: View {
     }
 
     private func attributedStringToMarkdown(_ a: AttributedString) -> String {
-        // Convert attributed runs to a simple Markdown string that preserves bold using ** **
+        // Convert attributed runs to a simple Markdown string that preserves bold (** **), italics (* *), and underline (<u></u>)
         var result = ""
         var openBold = false
+        var openItalic = false
+        var openUnderline = false
+
         for run in a.runs {
             let isBold = isBoldAttributes(run)
-            if isBold != openBold {
-                result += "**"
-                openBold = isBold
-            }
+            let isItalic = isItalicAttributes(run)
+            let isUnderline = isUnderlineAttributes(run)
+
+            // Close markers that are no longer active (close in reverse nesting order)
+            if openItalic && !isItalic { result += "*"; openItalic = false }
+            if openBold && !isBold { result += "**"; openBold = false }
+            if openUnderline && !isUnderline { result += "</u>"; openUnderline = false }
+
+            // Open markers that became active (open in a stable nesting order)
+            if !openUnderline && isUnderline { result += "<u>"; openUnderline = true }
+            if !openBold && isBold { result += "**"; openBold = true }
+            if !openItalic && isItalic { result += "*"; openItalic = true }
+
             var chunk = String(a[run.range].characters)
             // Escape asterisks so content doesn't interfere with markdown markers
             chunk = chunk.replacingOccurrences(of: "*", with: "\\*")
+            // Escape angle brackets to avoid interfering with <u> tags
+            chunk = chunk.replacingOccurrences(of: "<", with: "&lt;")
+            chunk = chunk.replacingOccurrences(of: ">", with: "&gt;")
             result += chunk
         }
+
+        // Close any remaining open markers (reverse order)
+        if openItalic { result += "*" }
         if openBold { result += "**" }
+        if openUnderline { result += "</u>" }
         return result
     }
 
@@ -498,6 +523,28 @@ struct NewCardsView: View {
         }
         if let intent = run.attributes.inlinePresentationIntent, intent.contains(.stronglyEmphasized) {
             return true
+        }
+        return false
+    }
+
+    private func isItalicAttributes(_ run: AttributedString.Runs.Run) -> Bool {
+        if #available(macOS 15.0, *) {
+            if let font = run.attributes.font {
+                let resolved = font.resolve(in: EnvironmentValues().fontResolutionContext)
+                if resolved.isItalic { return true }
+            }
+        }
+        if let intent = run.attributes.inlinePresentationIntent, intent.contains(.emphasized) {
+            return true
+        }
+        return false
+    }
+
+    private func isUnderlineAttributes(_ run: AttributedString.Runs.Run) -> Bool {
+        if #available(macOS 15.0, *) {
+            if run.attributes.underlineStyle != nil {
+                return true
+            }
         }
         return false
     }
@@ -665,6 +712,8 @@ private struct CardDraftRow: View {
     let canDelete: Bool
     let dragID: UUID
     let boldActionTrigger: Int
+    let italicActionTrigger: Int
+    let underlineActionTrigger: Int
 
     @FocusState private var focused: Field?
     private enum Field { case term, def }
@@ -737,6 +786,12 @@ private struct CardDraftRow: View {
             .onChange(of: boldActionTrigger) { _ in
                 applyBoldToFocusedField()
             }
+            .onChange(of: italicActionTrigger) { _ in
+                applyItalicToFocusedField()
+            }
+            .onChange(of: underlineActionTrigger) { _ in
+                applyUnderlineToFocusedField()
+            }
 
             Spacer(minLength: 8)
 
@@ -796,6 +851,59 @@ private struct CardDraftRow: View {
                 let base = attrs.font ?? .default
                 let resolved = base.resolve(in: fontContext)
                 attrs.font = base.bold(!resolved.isBold)
+            }
+            definition = d
+        default:
+            break
+        }
+    }
+
+    private func applyItalicToFocusedField() {
+        guard #available(macOS 15.0, *) else { return }
+        let fontContext = EnvironmentValues().fontResolutionContext
+        switch focused {
+        case .term:
+            var t = term
+            t.transformAttributes(in: &termSelection) { attrs in
+                let base = attrs.font ?? .default
+                let resolved = base.resolve(in: fontContext)
+                attrs.font = base.italic(!resolved.isItalic)
+            }
+            term = t
+        case .def:
+            var d = definition
+            d.transformAttributes(in: &defSelection) { attrs in
+                let base = attrs.font ?? .default
+                let resolved = base.resolve(in: fontContext)
+                attrs.font = base.italic(!resolved.isItalic)
+            }
+            definition = d
+        default:
+            break
+        }
+    }
+
+    private func applyUnderlineToFocusedField() {
+        guard #available(macOS 15.0, *) else { return }
+        switch focused {
+        case .term:
+            var t = term
+            t.transformAttributes(in: &termSelection) { attrs in
+                if attrs.underlineStyle == nil {
+                    attrs.underlineStyle = Text.LineStyle.single
+                } else {
+                    attrs.underlineStyle = nil
+                }
+            }
+            term = t
+        case .def:
+            var d = definition
+            d.transformAttributes(in: &defSelection) { attrs in
+                if attrs.underlineStyle == nil {
+                    attrs.underlineStyle = Text.LineStyle.single
+                } else {
+                    attrs.underlineStyle = nil
+                }
             }
             definition = d
         default:
@@ -944,3 +1052,4 @@ private struct FlowLayout: Layout {
 #Preview {
     NewCardsView()
 }
+
