@@ -6,9 +6,9 @@ struct NewCardsView: View {
     // MARK: - Draft State (UI only)
     @State private var query: String = ""
     @State private var drafts: [CardDraft] = [
-        .init(term: "", definition: ""),
-        .init(term: "", definition: ""),
-        .init(term: "", definition: "")
+        .init(term: AttributedString(""), definition: AttributedString("")),
+        .init(term: AttributedString(""), definition: AttributedString("")),
+        .init(term: AttributedString(""), definition: AttributedString(""))
     ]
 
     @State private var setTitle: String = "Untitled Set"
@@ -17,9 +17,10 @@ struct NewCardsView: View {
     @State private var saveMessage: String = ""
     @State private var draftFileURL: URL? = nil
     @State private var savedFileURL: URL? = nil
+    @State private var boldActionTick: Int = 0
 
     private var validCards: [CardDraft] {
-        drafts.filter { !$0.term.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !$0.definition.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+        drafts.filter { !isBlank($0.term) && !isBlank($0.definition) }
     }
 
     private var cardCount: Int { validCards.count }
@@ -51,7 +52,8 @@ struct NewCardsView: View {
                                     definition: $drafts[index].definition,
                                     onDelete: { deleteDraft(at: index) },
                                     canDelete: drafts.count > 3,
-                                    dragID: drafts[index].id
+                                    dragID: drafts[index].id,
+                                    boldActionTrigger: boldActionTick
                                 )
                                 .onDrop(of: [UTType.plainText], isTargeted: nil) { providers in
                                     handleDrop(providers: providers, targetIndex: index)
@@ -226,7 +228,7 @@ struct NewCardsView: View {
 
     private var formattingToolbar: some View {
         VStack(spacing: 12) {
-            formatButton("bold")
+            formatButton("bold") { boldActionTick += 1 }
             formatButton("italic")
             formatButton("underline")
             formatButton("strikethrough")
@@ -245,6 +247,26 @@ struct NewCardsView: View {
                 .glassEffect(.regular, in: .rect(cornerRadius: 18))
                 .shadow(color: Color.black.opacity(0.25), radius: 20, x: 0, y: 12)
         )
+    }
+
+    private func formatButton(_ systemName: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: systemName)
+                .font(.system(size: 16, weight: .semibold))
+                .foregroundStyle(.white.opacity(0.9))
+                .frame(width: 36, height: 36)
+                .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .background(
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .fill(Color.white.opacity(0.04))
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .stroke(Color.white.opacity(0.10), lineWidth: 1)
+        )
+        .accessibilityLabel(Text(systemName.replacingOccurrences(of: ".", with: " ")))
     }
 
     private func formatButton(_ systemName: String) -> some View {
@@ -366,7 +388,10 @@ struct NewCardsView: View {
     private func buildPayloadData(name: String, cards: [CardDraft]) throws -> Data {
         let payload: [String: Any] = [
             "name": name,
-            "cards": cards.map { ["term": $0.term, "definition": $0.definition] }
+            "cards": cards.map { [
+                "term": attributedStringToMarkdown($0.term),
+                "definition": attributedStringToMarkdown($0.definition)
+            ] }
         ]
         return try JSONSerialization.data(withJSONObject: payload, options: [.prettyPrinted])
     }
@@ -438,6 +463,43 @@ struct NewCardsView: View {
             counter += 1
         }
         return (candidateURL, candidateBase)
+    }
+
+    private func isBlank(_ a: AttributedString) -> Bool {
+        String(a.characters).trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    private func attributedStringToMarkdown(_ a: AttributedString) -> String {
+        // Convert attributed runs to a simple Markdown string that preserves bold using ** **
+        var result = ""
+        var openBold = false
+        for run in a.runs {
+            let isBold = isBoldAttributes(run)
+            if isBold != openBold {
+                result += "**"
+                openBold = isBold
+            }
+            var chunk = String(a[run.range].characters)
+            // Escape asterisks so content doesn't interfere with markdown markers
+            chunk = chunk.replacingOccurrences(of: "*", with: "\\*")
+            result += chunk
+        }
+        if openBold { result += "**" }
+        return result
+    }
+
+    private func isBoldAttributes(_ run: AttributedString.Runs.Run) -> Bool {
+        // Consider both font-weight and inline presentation intent
+        if #available(macOS 15.0, *) {
+            if let font = run.attributes.font {
+                let resolved = font.resolve(in: EnvironmentValues().fontResolutionContext)
+                if resolved.isBold { return true }
+            }
+        }
+        if let intent = run.attributes.inlinePresentationIntent, intent.contains(.stronglyEmphasized) {
+            return true
+        }
+        return false
     }
 
     // MARK: - Database Insert Helpers
@@ -554,7 +616,7 @@ struct NewCardsView: View {
 
     // MARK: - Actions
     private func addDraft() {
-        drafts.append(.init(term: "", definition: ""))
+        drafts.append(.init(term: AttributedString(""), definition: AttributedString("")))
     }
 
     private func deleteDraft(at index: Int) {
@@ -572,9 +634,9 @@ struct NewCardsView: View {
         query = ""
         setTitle = "Untitled Set"
         drafts = [
-            .init(term: "", definition: ""),
-            .init(term: "", definition: ""),
-            .init(term: "", definition: "")
+            .init(term: AttributedString(""), definition: AttributedString("")),
+            .init(term: AttributedString(""), definition: AttributedString("")),
+            .init(term: AttributedString(""), definition: AttributedString(""))
         ]
         saveMessage = ""
         showSaveSuccess = false
@@ -590,21 +652,25 @@ struct NewCardsView: View {
 
 private struct CardDraft: Identifiable, Hashable {
     let id = UUID()
-    var term: String
-    var definition: String
+    var term: AttributedString
+    var definition: AttributedString
 }
 
 // MARK: - Subviews
 
 private struct CardDraftRow: View {
-    @Binding var term: String
-    @Binding var definition: String
+    @Binding var term: AttributedString
+    @Binding var definition: AttributedString
     let onDelete: () -> Void
     let canDelete: Bool
     let dragID: UUID
+    let boldActionTrigger: Int
 
     @FocusState private var focused: Field?
     private enum Field { case term, def }
+
+    @State private var termSelection = AttributedTextSelection()
+    @State private var defSelection = AttributedTextSelection()
 
     var body: some View {
         HStack(spacing: 0) {
@@ -613,11 +679,24 @@ private struct CardDraftRow: View {
                 Text("enter term here")
                     .font(.caption)
                     .foregroundStyle(.white.opacity(0.6))
-                TextField("Term", text: $term)
-                    .textFieldStyle(.plain)
-                    .font(.system(size: 18, weight: .semibold))
+                if #available(macOS 15.0, *) {
+                    TextEditor(text: $term, selection: $termSelection)
+                        .frame(minHeight: 28)
+                        .font(.system(size: 18))
+                        .foregroundStyle(.white)
+                        .focused($focused, equals: .term)
+                } else {
+                    TextEditor(
+                        text: Binding(
+                            get: { String(term.characters) },
+                            set: { term = AttributedString($0) }
+                        )
+                    )
+                    .frame(minHeight: 28)
+                    .font(.system(size: 18))
                     .foregroundStyle(.white)
                     .focused($focused, equals: .term)
+                }
             }
             .padding(16)
 
@@ -635,13 +714,29 @@ private struct CardDraftRow: View {
                 Text("enter definition here")
                     .font(.caption)
                     .foregroundStyle(.white.opacity(0.6))
-                TextField("Definition", text: $definition, axis: .vertical)
-                    .textFieldStyle(.plain)
-                    .font(.system(size: 18, weight: .semibold))
+                if #available(macOS 15.0, *) {
+                    TextEditor(text: $definition, selection: $defSelection)
+                        .frame(minHeight: 28)
+                        .font(.system(size: 18))
+                        .foregroundStyle(.white)
+                        .focused($focused, equals: .def)
+                } else {
+                    TextEditor(
+                        text: Binding(
+                            get: { String(definition.characters) },
+                            set: { definition = AttributedString($0) }
+                        )
+                    )
+                    .frame(minHeight: 28)
+                    .font(.system(size: 18))
                     .foregroundStyle(.white)
                     .focused($focused, equals: .def)
+                }
             }
             .padding(16)
+            .onChange(of: boldActionTrigger) { _ in
+                applyBoldToFocusedField()
+            }
 
             Spacer(minLength: 8)
 
@@ -681,6 +776,31 @@ private struct CardDraftRow: View {
             RoundedRectangle(cornerRadius: 20, style: .continuous)
                 .stroke(Color.white.opacity(0.08), lineWidth: 1)
         )
+    }
+
+    private func applyBoldToFocusedField() {
+        guard #available(macOS 15.0, *) else { return }
+        let fontContext = EnvironmentValues().fontResolutionContext
+        switch focused {
+        case .term:
+            var t = term
+            t.transformAttributes(in: &termSelection) { attrs in
+                let base = attrs.font ?? .default
+                let resolved = base.resolve(in: fontContext)
+                attrs.font = base.bold(!resolved.isBold)
+            }
+            term = t
+        case .def:
+            var d = definition
+            d.transformAttributes(in: &defSelection) { attrs in
+                let base = attrs.font ?? .default
+                let resolved = base.resolve(in: fontContext)
+                attrs.font = base.bold(!resolved.isBold)
+            }
+            definition = d
+        default:
+            break
+        }
     }
 }
 
