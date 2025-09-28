@@ -729,6 +729,18 @@ private struct CardDraftRow: View {
                     .buttonStyle(.plain)
                     .disabled(!canDelete)
 
+                    Button(action: {
+                        let tmp = term
+                        term = definition
+                        definition = tmp
+                    }) {
+                        Image(systemName: "arrow.left.arrow.right")
+                            .foregroundStyle(.white.opacity(0.85))
+                            .frame(width: 36, height: 36)
+                            .accessibilityLabel("Swap term and definition")
+                    }
+                    .buttonStyle(.plain)
+
                     Button(action: {}) {
                         Image(systemName: "line.3.horizontal")
                             .foregroundStyle(.white.opacity(0.85))
