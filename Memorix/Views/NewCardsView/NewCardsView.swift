@@ -36,6 +36,11 @@ struct NewCardsView: View {
     private var validCards: [CardDraft] {
         drafts.filter { !isBlank($0.term) && !isBlank($0.definition) }
     }
+    
+    private var cardsToPersist: [CardDraft] {
+        // Persist any card that has content on at least one side
+        drafts.filter { !(isBlank($0.term) && isBlank($0.definition)) }
+    }
 
     private var cardCount: Int { validCards.count }
 
@@ -281,7 +286,7 @@ struct NewCardsView: View {
             guard let draftURL = draftFileURL else { throw NSError(domain: "NewCardsView", code: 1, userInfo: [NSLocalizedDescriptionKey: "Unable to create draft file"]) }
 
             let desiredName = sanitizedSetName(setTitle)
-            let draftData = try buildPayloadData(name: desiredName, cards: validCards)
+            let draftData = try buildPayloadData(name: desiredName, cards: cardsToPersist)
             try draftData.write(to: draftURL, options: [.atomic])
 
             // Delegate the rest to the actions helper
@@ -305,7 +310,7 @@ struct NewCardsView: View {
         do {
             let draftsFolder = try ensureDraftsFolder()
             let newURL = draftsFolder.appendingPathComponent(UUID().uuidString).appendingPathExtension("json")
-            let data = try buildPayloadData(name: sanitizedSetName(setTitle), cards: validCards)
+            let data = try buildPayloadData(name: sanitizedSetName(setTitle), cards: cardsToPersist)
             try data.write(to: newURL, options: [.atomic])
             draftFileURL = newURL
         } catch {
