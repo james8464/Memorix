@@ -1,5 +1,6 @@
 import SwiftUI
 import UniformTypeIdentifiers
+import AppKit
 
 // MARK: - Models
 
@@ -76,13 +77,15 @@ struct AllDecksView: View {
     var body: some View {
         NavigationStack {
             VStack(spacing: 12) {
-                // Top search bar
-                AllDecksSearchField()
-                    .frame(maxWidth: .infinity)
-                    .padding(.top, 4)
-                    .padding(.horizontal, 8)
+                // Top search bar (reusable, liquid glass)
+                GlassSearchBar(username: sessionUsername, placeholder: "Search flashcards, notes, and study materials") { hit in
+                    selectSearchHit(hit)
+                }
+                .frame(maxWidth: .infinity)
+                .padding(.top, 4)
+                .padding(.horizontal, 8)
 
-                // Middle: columns + detail (takes remaining space, not full screen height)
+                // Middle: columns + detail
                 HStack(spacing: 12) {
                     ColumnBrowser(roots: $roots,
                                   selectionPath: $selectionPath,
@@ -95,7 +98,7 @@ struct AllDecksView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
 
                 // Bottom toolbar row for actions
-                BottomToolbar()
+                BottomToolbar(sessionUsername: sessionUsername)
                     .padding(.horizontal, 8)
                     .padding(.bottom, 8)
             }
@@ -146,6 +149,55 @@ struct AllDecksView: View {
             }
         }
         return .folder(Folder(name: name, children: children.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }))
+    }
+    
+    private func selectSearchHit(_ hit: SearchHit) {
+        guard let username = sessionUsername else { return }
+        DispatchQueue.global(qos: .userInitiated).async {
+            do {
+                let idx = try SearchIndex(username: username)
+                let segments = try idx.pathForNode(id: hit.id)
+                #if DEBUG
+                print("[AllDecksView] Navigating to path: \(segments.map { $0.name }.joined(separator: "/"))")
+                #endif
+                DispatchQueue.main.async {
+                    navigateToPath(segments)
+                }
+            } catch {
+                // Optionally handle error
+            }
+        }
+    }
+
+    private func navigateToPath(_ segments: [(type: String, name: String)]) {
+        guard !roots.isEmpty else { return }
+        var newPath: [Node] = []
+        let rootNode = roots[0]
+        if let first = segments.first, rootNode.name == first.name {
+            newPath.append(rootNode)
+        } else {
+            newPath.append(rootNode)
+        }
+        var currentNode = newPath[0]
+        for seg in segments.dropFirst() {
+            let children = currentNode.children
+            if seg.type == "folder" {
+                if let next = children.first(where: { node in
+                    if case .folder(let f) = node { return f.name == seg.name } else { return false }
+                }) {
+                    newPath.append(next)
+                    currentNode = next
+                } else { break }
+            } else {
+                if let next = children.first(where: { node in
+                    if case .set(let s) = node { return s.name == seg.name } else { return false }
+                }) {
+                    newPath.append(next)
+                    currentNode = next
+                } else { break }
+            }
+        }
+        selectionPath = newPath
     }
 }
 
@@ -484,30 +536,6 @@ fileprivate struct DetailPane: View {
     }
 }
 
-fileprivate struct AllDecksSearchField: View {
-    @State private var query: String = ""
-    var body: some View {
-        HStack(spacing: 8) {
-            Image(systemName: "magnifyingglass")
-                .foregroundStyle(Color.white.opacity(0.8))
-            TextField("Search flashcards, notes, and study materials", text: $query)
-                .textFieldStyle(.plain)
-                .foregroundStyle(Color.white)
-        }
-        .padding(.vertical, 10)
-        .padding(.horizontal, 14)
-        .background(
-            RoundedRectangle(cornerRadius: 18, style: .continuous)
-                .fill(Color.clear)
-                .glassEffect(.regular.interactive(), in: .rect(cornerRadius: 18))
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: 18, style: .continuous)
-                .stroke(Color.white.opacity(0.10), lineWidth: 1)
-        )
-    }
-}
-
 fileprivate struct PathBar: View {
     let selectionPath: [Node]
 
@@ -548,14 +576,18 @@ fileprivate struct PathBar: View {
 }
 
 fileprivate struct BottomToolbar: View {
+    let sessionUsername: String?
     @Namespace private var toolbarGlassNS
     private let rightSymbols: [String] = ["square.and.arrow.up", "arrow.down.circle", "printer", "lock"]
 
     var body: some View {
         HStack(spacing: 12) {
             HStack(spacing: 12) {
-                toolbarTextButton(title: "New Folder", systemImage: "folder.badge.plus")
-                toolbarTextButton(title: "New Flashcard Set", systemImage: "doc.text.fill")
+                toolbarTextButton(title: "New Folder", systemImage: "folder.badge.plus") { }
+                toolbarTextButton(title: "New Flashcard Set", systemImage: "doc.text.fill") { }
+                toolbarTextButton(title: "Test Search", systemImage: "magnifyingglass") {
+                    runTestSearch()
+                }
             }
             Spacer()
             GlassEffectContainer(spacing: 8) {
@@ -592,8 +624,8 @@ fileprivate struct BottomToolbar: View {
     }
 
     @ViewBuilder
-    private func toolbarTextButton(title: String, systemImage: String) -> some View {
-        Button(action: {}) {
+    private func toolbarTextButton(title: String, systemImage: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
             HStack(spacing: 8) {
                 Image(systemName: systemImage)
                 Text(title)
@@ -607,16 +639,33 @@ fileprivate struct BottomToolbar: View {
         .buttonStyle(.plain)
     }
 
-    @ViewBuilder
-    private func toolbarIconButton(systemImage: String) -> some View {
-        Button(action: {}) {
-            Image(systemName: systemImage)
-                .font(.system(size: 16, weight: .semibold))
-                .foregroundStyle(Color.white)
-                .padding(8)
-                .glassEffect(.regular, in: .rect(cornerRadius: 12))
+    private func runTestSearch() {
+        guard let username = sessionUsername else {
+            print("[SearchIndex] No current user; cannot run test search.")
+            return
         }
-        .buttonStyle(.plain)
+        let alert = NSAlert()
+        alert.alertStyle = .informational
+        alert.messageText = "Test Search"
+        alert.informativeText = "Enter a search query:"
+        alert.addButton(withTitle: "Search")
+        alert.addButton(withTitle: "Cancel")
+        let textField = NSTextField(string: "")
+        textField.frame = NSRect(x: 0, y: 0, width: 260, height: 24)
+        alert.accessoryView = textField
+        NSApp.activate(ignoringOtherApps: true)
+        let response = alert.runModal()
+        guard response == .alertFirstButtonReturn else { return }
+        let query = textField.stringValue
+        DispatchQueue.global(qos: .userInitiated).async {
+            do {
+                let idx = try SearchIndex(username: username)
+                try idx.build()
+                _ = try idx.search(query: query)
+            } catch {
+                print("[SearchIndex] Failed: \(error.localizedDescription)")
+            }
+        }
     }
 }
 
@@ -628,4 +677,3 @@ struct AllDecksView_Previews: PreviewProvider {
             .padding()
     }
 }
-

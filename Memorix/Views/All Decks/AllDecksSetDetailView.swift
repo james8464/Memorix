@@ -17,6 +17,9 @@ struct SetDetailView: View {
                 Text(set.name)
                     .font(.title3.weight(.semibold))
                     .foregroundStyle(Color.white)
+                    .lineLimit(2)
+                    .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
                 Spacer()
                 HStack(spacing: 10) {
                     Button(action: { AllDecksActions.rename(.set(set)) }) {
@@ -49,6 +52,7 @@ struct SetDetailView: View {
                     }
                     .buttonStyle(.plain)
                 }
+                .fixedSize(horizontal: true, vertical: true)
             }
 
             // Preview card

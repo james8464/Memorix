@@ -2,6 +2,9 @@
 import Foundation
 import SQLite3
 
+// Provide SQLITE_TRANSIENT for Swift SQLite3 bindings
+fileprivate let SQLITE_TRANSIENT = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
+
 // Main body
 public enum DatabaseManager {
     private static let requiredDirectoryPath = "/Users/james/Library/Containers/James.Memorix/Data/Library/Application Support/Memorix"
@@ -161,7 +164,31 @@ public enum DatabaseManager {
         try exec(db: db, sql: "CREATE INDEX IF NOT EXISTS idx_folders_user_parent ON folders(user_id, parent_id);")
         try exec(db: db, sql: "CREATE INDEX IF NOT EXISTS idx_sets_user_folder ON flashcard_sets(user_id, folder_id);")
 
+        // New schema: persistent graph-based search index
+        let createSearchNodesSQL = """
+        CREATE TABLE IF NOT EXISTS search_nodes (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            type TEXT NOT NULL CHECK (type IN ('folder','set')),
+            name TEXT NOT NULL,
+            keywords TEXT,
+            created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+            updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+        );
+        """
+        try exec(db: db, sql: createSearchNodesSQL)
+
+        let createSearchEdgesSQL = """
+        CREATE TABLE IF NOT EXISTS search_edges (
+            parent_id INTEGER NOT NULL REFERENCES search_nodes(id) ON DELETE CASCADE,
+            child_id INTEGER NOT NULL REFERENCES search_nodes(id) ON DELETE CASCADE,
+            PRIMARY KEY (parent_id, child_id)
+        );
+        """
+        try exec(db: db, sql: createSearchEdgesSQL)
+
         try seedInitialData(db: db)
+        try runSearchIndexSmokeTest(db: db)
         try syncUserFoldersWithDatabase(db: db)
     }
 
@@ -200,5 +227,98 @@ public enum DatabaseManager {
         try exec(db: db, sql: seedUserSQL)
 
         try ensureUserFolderExists(username: "u1")
+    }
+
+    /// Inserts a dummy folder node and a dummy set node and links them with an edge.
+    /// This provides a simple smoke test that the search index schema is functional.
+    private static func runSearchIndexSmokeTest(db: OpaquePointer?) throws {
+        // Resolve a user to attach nodes to (we seed 'u1' during initialization)
+        var userId: Int32? = nil
+        do {
+            let sql = "SELECT id FROM users WHERE username=? LIMIT 1;"
+            var stmt: OpaquePointer?
+            guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else {
+                let message = String(cString: sqlite3_errmsg(db))
+                throw NSError(domain: "DatabaseManager", code: 4, userInfo: [NSLocalizedDescriptionKey: "Failed to prepare user id query: \(message)"])
+            }
+            defer { sqlite3_finalize(stmt) }
+            sqlite3_bind_text(stmt, 1, ("u1" as NSString).utf8String, -1, SQLITE_TRANSIENT)
+            if sqlite3_step(stmt) == SQLITE_ROW {
+                userId = sqlite3_column_int(stmt, 0)
+            }
+        }
+        guard let uid = userId else {
+            #if DEBUG
+            print("[DatabaseManager] Search index smoke test skipped: no user found.")
+            #endif
+            return
+        }
+
+        // Helper to fetch an existing node id or insert a new one
+        func ensureNodeId(userId: Int32, type: String, name: String, keywords: String?) throws -> Int64 {
+            // Try select existing
+            do {
+                let sel = "SELECT id FROM search_nodes WHERE user_id=? AND type=? AND name=? LIMIT 1;"
+                var stmt: OpaquePointer?
+                guard sqlite3_prepare_v2(db, sel, -1, &stmt, nil) == SQLITE_OK else {
+                    let message = String(cString: sqlite3_errmsg(db))
+                    throw NSError(domain: "DatabaseManager", code: 5, userInfo: [NSLocalizedDescriptionKey: "Failed to prepare node select: \(message)"])
+                }
+                sqlite3_bind_int(stmt, 1, userId)
+                sqlite3_bind_text(stmt, 2, (type as NSString).utf8String, -1, SQLITE_TRANSIENT)
+                sqlite3_bind_text(stmt, 3, (name as NSString).utf8String, -1, SQLITE_TRANSIENT)
+                var found: Int64? = nil
+                if sqlite3_step(stmt) == SQLITE_ROW {
+                    found = sqlite3_column_int64(stmt, 0)
+                }
+                sqlite3_finalize(stmt)
+                if let id = found { return id }
+            }
+            // Insert new
+            do {
+                let ins = "INSERT INTO search_nodes (user_id, type, name, keywords) VALUES (?,?,?,?);"
+                var stmt: OpaquePointer?
+                guard sqlite3_prepare_v2(db, ins, -1, &stmt, nil) == SQLITE_OK else {
+                    let message = String(cString: sqlite3_errmsg(db))
+                    throw NSError(domain: "DatabaseManager", code: 6, userInfo: [NSLocalizedDescriptionKey: "Failed to prepare node insert: \(message)"])
+                }
+                sqlite3_bind_int(stmt, 1, userId)
+                sqlite3_bind_text(stmt, 2, (type as NSString).utf8String, -1, SQLITE_TRANSIENT)
+                sqlite3_bind_text(stmt, 3, (name as NSString).utf8String, -1, SQLITE_TRANSIENT)
+                if let kw = keywords {
+                    sqlite3_bind_text(stmt, 4, (kw as NSString).utf8String, -1, SQLITE_TRANSIENT)
+                } else {
+                    sqlite3_bind_null(stmt, 4)
+                }
+                guard sqlite3_step(stmt) == SQLITE_DONE else {
+                    let message = String(cString: sqlite3_errmsg(db))
+                    sqlite3_finalize(stmt)
+                    throw NSError(domain: "DatabaseManager", code: 7, userInfo: [NSLocalizedDescriptionKey: "Failed to insert node: \(message)"])
+                }
+                sqlite3_finalize(stmt)
+                return sqlite3_last_insert_rowid(db)
+            }
+        }
+
+        let folderId = try ensureNodeId(userId: uid, type: "folder", name: "Dummy Folder", keywords: "dummy test folder")
+        let setId = try ensureNodeId(userId: uid, type: "set", name: "Dummy Set", keywords: "dummy test set")
+
+        // Link edge (folder -> set)
+        do {
+            let edgeSQL = "INSERT OR IGNORE INTO search_edges (parent_id, child_id) VALUES (?,?);"
+            var stmt: OpaquePointer?
+            guard sqlite3_prepare_v2(db, edgeSQL, -1, &stmt, nil) == SQLITE_OK else {
+                let message = String(cString: sqlite3_errmsg(db))
+                throw NSError(domain: "DatabaseManager", code: 8, userInfo: [NSLocalizedDescriptionKey: "Failed to prepare edge insert: \(message)"])
+            }
+            sqlite3_bind_int64(stmt, 1, folderId)
+            sqlite3_bind_int64(stmt, 2, setId)
+            _ = sqlite3_step(stmt)
+            sqlite3_finalize(stmt)
+        }
+
+        #if DEBUG
+        print("[DatabaseManager] Search index smoke test OK — folder node id=\(folderId), set node id=\(setId) linked.")
+        #endif
     }
 }

@@ -165,8 +165,13 @@ struct NewCardsView: View {
             }
             .buttonStyle(.plain)
 
-            SearchField(query: $query, placeholder: "Search flashcards, notes, and study materials")
-                .frame(maxWidth: 480)
+            GlassSearchBar(username: UserSession.currentUsername, placeholder: "Search flashcards, notes, and study materials") { hit in
+                // For now, just print in debug; NewCards can later navigate or filter
+                #if DEBUG
+                print("[NewCardsView] Selected search hit: \(hit.name) [\(hit.type)] score=\(hit.score)")
+                #endif
+            }
+            .frame(maxWidth: 480)
 
             Spacer()
 
@@ -787,32 +792,6 @@ private struct DashedAttachmentBox: View {
     }
 }
 
-private struct SearchField: View {
-    @Binding var query: String
-    var placeholder: String
-
-    var body: some View {
-        HStack(spacing: 8) {
-            TextField(placeholder, text: $query)
-                .textFieldStyle(.plain)
-                .foregroundStyle(.white)
-            Image(systemName: "magnifyingglass")
-                .foregroundStyle(.white.opacity(0.85))
-        }
-        .padding(.vertical, 10)
-        .padding(.horizontal, 12)
-        .background(
-            RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .fill(Color.white.opacity(0.04))
-                .background(.ultraThinMaterial.opacity(0.12))
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .stroke(Color.white.opacity(0.10), lineWidth: 1)
-        )
-    }
-}
-
 private struct GlassPillButton: View {
     var title: String
     var systemImage: String
@@ -911,4 +890,3 @@ private struct FlowLayout: Layout {
 #Preview {
     NewCardsView()
 }
-

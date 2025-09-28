@@ -1,3 +1,4 @@
+import Foundation
 import SwiftUI
 
 struct HomeView: View {
@@ -109,8 +110,14 @@ struct HomeView: View {
                         .foregroundStyle(.white)
                         .accessibilityAddTraits(.isHeader)
                     Spacer()
-                    SearchField()
-                        .frame(maxWidth: 300)
+                    GlassSearchBar(username: UserSession.currentUsername, placeholder: "Search decks, cards…") { hit in
+                        // For Home, simply print and navigate to All Decks if desired
+                        #if DEBUG
+                        print("[HomeView] Selected search hit: \(hit.name) [\(hit.type)] score=\(hit.score)")
+                        #endif
+                        // Optionally, switch to All Decks and navigate; here we just print
+                    }
+                    .frame(maxWidth: 360)
                     Button(action: {
                         selectedSection = .account
                     }) {
@@ -310,30 +317,6 @@ struct HomeView: View {
             .overlay(
                 RoundedRectangle(cornerRadius: 16, style: .continuous)
                     .stroke(Color.white.opacity(0.12), lineWidth: 1)
-            )
-        }
-    }
-
-    private struct SearchField: View {
-        @State private var query: String = ""
-        var body: some View {
-            HStack(spacing: 8) {
-                Image(systemName: "magnifyingglass")
-                    .foregroundStyle(.white.opacity(0.8))
-                TextField("Search decks, cards…", text: $query)
-                    .textFieldStyle(.plain)
-                    .foregroundStyle(.white)
-            }
-            .padding(.vertical, 8)
-            .padding(.horizontal, 12)
-            .background(
-                RoundedRectangle(cornerRadius: 14, style: .continuous)
-                    .fill(Color.white.opacity(0.04))
-                    .background(.ultraThinMaterial.opacity(0.12))
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: 14, style: .continuous)
-                    .stroke(Color.white.opacity(0.10), lineWidth: 1)
             )
         }
     }

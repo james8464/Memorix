@@ -38,6 +38,7 @@ extension AllDecksActions {
                 print("[AllDecksActions] Deleted folder at: \(url.path)")
                 #endif
                 dbDeleteFolderHierarchy(at: url)
+                si_deleteFolderSubtree(folderURL: url)
                 AllDecksActions.notifyDataChanged()
             } catch {
                 #if DEBUG
@@ -60,6 +61,7 @@ extension AllDecksActions {
                 print("[AllDecksActions] Deleted set file at: \(url.path)")
                 #endif
                 deleteFlashcardSetRecord(filePath: url.path)
+                si_deleteSetNode(fileURL: url)
                 AllDecksActions.notifyDataChanged()
             } catch {
                 #if DEBUG
@@ -273,3 +275,159 @@ extension AllDecksActions {
     }
 }
 
+extension AllDecksActions {
+    /// Delete a specific set node from the search index by resolving its path in the graph.
+    fileprivate static func si_deleteSetNode(fileURL: URL) {
+        guard let username = UserSession.currentUsername else { return }
+        do { _ = try DatabaseManager.ensureDatabaseExists() } catch { return }
+        var db: OpaquePointer?
+        guard sqlite3_open(DatabaseManager.databaseURL.path, &db) == SQLITE_OK else { return }
+        defer { if let db { sqlite3_close(db) } }
+        _ = sqlite3_exec(db, "PRAGMA foreign_keys = ON;", nil, nil, nil)
+
+        // Compute relative components (folders + filename without extension)
+        let root = DatabaseManager.userFolderURL(username: username)
+        let rootPath = root.path.hasSuffix("/") ? root.path : root.path + "/"
+        let rel = fileURL.path.replacingOccurrences(of: rootPath, with: "")
+        var parts = rel.split(separator: "/").map(String.init)
+        guard !parts.isEmpty else { return }
+        let setName = URL(fileURLWithPath: parts.removeLast()).deletingPathExtension().lastPathComponent
+
+        // Resolve user id
+        let uid = SetPersistence.dbUserId(for: username, db: db)
+        guard let userId = uid else { return }
+
+        // Find root node id (folder with name=username and no incoming edge)
+        let rootId = si_findRootNodeId(userId: userId, rootName: root.lastPathComponent, db: db)
+        guard let rid = rootId else { return }
+
+        // Walk folder components to the parent folder node
+        var parentId: Int64 = rid
+        for comp in parts where !comp.isEmpty {
+            if let nextId = si_findChildNodeId(parentId: parentId, userId: userId, type: "folder", name: comp, db: db) {
+                parentId = nextId
+            } else {
+                // If we cannot resolve the exact path, fall back to deleting by name (best effort)
+                si_deleteNodesBy(userId: userId, type: "set", name: setName, db: db)
+                return
+            }
+        }
+
+        // Resolve the set node under the parent and delete it
+        if let setNodeId = si_findChildNodeId(parentId: parentId, userId: userId, type: "set", name: setName, db: db) {
+            si_deleteNodeById(setNodeId, db: db)
+        } else {
+            // Fallback: delete any set nodes with this name for the user
+            si_deleteNodesBy(userId: userId, type: "set", name: setName, db: db)
+        }
+    }
+
+    /// Delete a folder subtree (the folder node and all descendants) from the search index by resolving its path in the graph.
+    fileprivate static func si_deleteFolderSubtree(folderURL: URL) {
+        guard let username = UserSession.currentUsername else { return }
+        do { _ = try DatabaseManager.ensureDatabaseExists() } catch { return }
+        var db: OpaquePointer?
+        guard sqlite3_open(DatabaseManager.databaseURL.path, &db) == SQLITE_OK else { return }
+        defer { if let db { sqlite3_close(db) } }
+        _ = sqlite3_exec(db, "PRAGMA foreign_keys = ON;", nil, nil, nil)
+
+        let root = DatabaseManager.userFolderURL(username: username)
+        let rootPath = root.path.hasSuffix("/") ? root.path : root.path + "/"
+        let rel = folderURL.path.replacingOccurrences(of: rootPath, with: "")
+        let parts = rel.split(separator: "/").map(String.init)
+
+        guard let userId = SetPersistence.dbUserId(for: username, db: db) else { return }
+        guard let rid = si_findRootNodeId(userId: userId, rootName: root.lastPathComponent, db: db) else { return }
+
+        var currentId: Int64 = rid
+        for comp in parts where !comp.isEmpty {
+            if let nextId = si_findChildNodeId(parentId: currentId, userId: userId, type: "folder", name: comp, db: db) {
+                currentId = nextId
+            } else {
+                // Could not resolve exact path; nothing to delete in index
+                return
+            }
+        }
+
+        // Delete the folder node and all descendants via recursive CTE
+        let cte = """
+        WITH RECURSIVE sub(nid) AS (
+          SELECT ?
+          UNION ALL
+          SELECT n.id FROM search_edges e
+          JOIN search_nodes n ON n.id = e.child_id
+          JOIN sub s ON e.parent_id = s.nid
+        )
+        DELETE FROM search_nodes WHERE id IN (SELECT nid FROM sub);
+        """
+        var stmt: OpaquePointer?
+        if sqlite3_prepare_v2(db, cte, -1, &stmt, nil) == SQLITE_OK {
+            sqlite3_bind_int64(stmt, 1, currentId)
+            _ = sqlite3_step(stmt)
+            sqlite3_finalize(stmt)
+        }
+    }
+
+    // MARK: - Search index helpers (DB)
+    fileprivate static func si_findRootNodeId(userId: Int, rootName: String, db: OpaquePointer?) -> Int64? {
+        let sql = """
+        SELECT n.id
+        FROM search_nodes n
+        LEFT JOIN search_edges e ON e.child_id = n.id
+        WHERE n.user_id=? AND n.type='folder' AND n.name=? AND e.child_id IS NULL
+        LIMIT 1;
+        """
+        var stmt: OpaquePointer?
+        guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else { return nil }
+        defer { sqlite3_finalize(stmt) }
+        sqlite3_bind_int64(stmt, 1, sqlite3_int64(userId))
+        sqlite3_bind_text(stmt, 2, (rootName as NSString).utf8String, -1, SQLITE_TRANSIENT)
+        if sqlite3_step(stmt) == SQLITE_ROW {
+            return sqlite3_column_int64(stmt, 0)
+        }
+        return nil
+    }
+
+    fileprivate static func si_findChildNodeId(parentId: Int64, userId: Int, type: String, name: String, db: OpaquePointer?) -> Int64? {
+        let sql = """
+        SELECT n.id
+        FROM search_edges e
+        JOIN search_nodes n ON n.id = e.child_id
+        WHERE e.parent_id=? AND n.user_id=? AND n.type=? AND n.name=?
+        LIMIT 1;
+        """
+        var stmt: OpaquePointer?
+        guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else { return nil }
+        defer { sqlite3_finalize(stmt) }
+        sqlite3_bind_int64(stmt, 1, parentId)
+        sqlite3_bind_int64(stmt, 2, sqlite3_int64(userId))
+        sqlite3_bind_text(stmt, 3, (type as NSString).utf8String, -1, SQLITE_TRANSIENT)
+        sqlite3_bind_text(stmt, 4, (name as NSString).utf8String, -1, SQLITE_TRANSIENT)
+        if sqlite3_step(stmt) == SQLITE_ROW {
+            return sqlite3_column_int64(stmt, 0)
+        }
+        return nil
+    }
+
+    fileprivate static func si_deleteNodeById(_ nodeId: Int64, db: OpaquePointer?) {
+        let sql = "DELETE FROM search_nodes WHERE id=?;"
+        var stmt: OpaquePointer?
+        if sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK {
+            sqlite3_bind_int64(stmt, 1, nodeId)
+            _ = sqlite3_step(stmt)
+            sqlite3_finalize(stmt)
+        }
+    }
+
+    fileprivate static func si_deleteNodesBy(userId: Int, type: String, name: String, db: OpaquePointer?) {
+        let sql = "DELETE FROM search_nodes WHERE user_id=? AND type=? AND name=?;"
+        var stmt: OpaquePointer?
+        if sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK {
+            sqlite3_bind_int64(stmt, 1, sqlite3_int64(userId))
+            sqlite3_bind_text(stmt, 2, (type as NSString).utf8String, -1, SQLITE_TRANSIENT)
+            sqlite3_bind_text(stmt, 3, (name as NSString).utf8String, -1, SQLITE_TRANSIENT)
+            _ = sqlite3_step(stmt)
+            sqlite3_finalize(stmt)
+        }
+    }
+}
