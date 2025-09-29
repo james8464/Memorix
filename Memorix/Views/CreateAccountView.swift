@@ -473,4 +473,3 @@ struct CreateAccountView: View {
         CreateAccountView(currentScreen: binding)
     }
 }
-

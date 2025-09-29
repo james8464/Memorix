@@ -128,20 +128,19 @@ struct NewCardsView: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .top)
             }
-            .padding(.horizontal, 8)
-            .alert("Saved", isPresented: $showSaveSuccess) {
-                Button("OK", role: .cancel) {}
-            } message: {
-                Text(saveMessage.isEmpty ? "Your flashcard set has been saved." : saveMessage)
-            }
-            .alert("Save Failed", isPresented: $showSaveError) {
-                Button("OK", role: .cancel) {}
-            } message: {
-                Text(saveMessage.isEmpty ? "An unknown error occurred while saving." : saveMessage)
-            }
-            .onAppear {
-                initializeDraftIfNeeded()
-            }
+        }
+        .alert("Saved", isPresented: $showSaveSuccess) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(saveMessage.isEmpty ? "Your flashcard set has been saved." : saveMessage)
+        }
+        .alert("Save Failed", isPresented: $showSaveError) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(saveMessage.isEmpty ? "An unknown error occurred while saving." : saveMessage)
+        }
+        .onAppear {
+            initializeDraftIfNeeded()
         }
     }
 
@@ -165,13 +164,13 @@ struct NewCardsView: View {
             }
             .buttonStyle(.plain)
 
-            GlassSearchBar(username: UserSession.currentUsername, placeholder: "Search flashcards, notes, and study materials") { hit in
-                // For now, just print in debug; NewCards can later navigate or filter
+            AppSearchBar { hit in
                 #if DEBUG
                 print("[NewCardsView] Selected search hit: \(hit.name) [\(hit.type)] score=\(hit.score)")
                 #endif
             }
             .frame(maxWidth: 480)
+            .zIndex(1000)
 
             Spacer()
 
@@ -179,6 +178,7 @@ struct NewCardsView: View {
                 newSet()
             }
         }
+        .zIndex(10)
     }
 
     private var headerRow: some View {
@@ -347,13 +347,6 @@ struct NewCardsView: View {
         ]
         return try JSONSerialization.data(withJSONObject: payload, options: [.prettyPrinted])
     }
-
-    // Removed:
-    // private func copyFile(from src: URL, to dst: URL) throws
-    // private func overwriteFile(at dst: URL, withContentsOf src: URL) throws
-    // private func nextAvailableSetURL(in parent: URL, base: String, ext: String) -> (URL, String)
-    // private func dbInsertSetRecord(fileURL: URL, setName: String, username: String)
-    // private func dbUpdateSetPath(oldPath: String, newPath: String, newName: String)
 
     // MARK: - Reordering (Drag & Drop)
     @discardableResult

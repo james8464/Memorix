@@ -5,53 +5,65 @@ import AppKit
 // MARK: - Models
 
 /// A node represents either a folder (with children) or a flashcard set (leaf).
-enum Node: Identifiable, Hashable {
+enum Node: Identifiable, Hashable
+{
     case folder(Folder)
     case set(FlashcardSet)
 
-    var id: UUID {
-        switch self {
+    var id: UUID
+    {
+        switch self
+        {
         case .folder(let f): return f.id
         case .set(let s): return s.id
         }
     }
 
-    var name: String {
-        switch self {
+    var name: String
+    {
+        switch self
+        {
         case .folder(let f): return f.name
         case .set(let s): return s.name
         }
     }
 
-    var children: [Node] {
-        switch self {
+    var children: [Node]
+    {
+        switch self
+        {
         case .folder(let f): return f.children
         case .set: return []
         }
     }
 
-    var isFolder: Bool {
+    var isFolder: Bool
+    {
         if case .folder = self { return true } else { return false }
     }
 }
 
-struct Folder: Identifiable, Hashable {
+struct Folder: Identifiable, Hashable
+{
     let id: UUID
     var name: String
     var children: [Node]
 
-    init(id: UUID = UUID(), name: String, children: [Node] = []) {
+    init(id: UUID = UUID(), name: String, children: [Node] = [])
+    {
         self.id = id
         self.name = name
         self.children = children
     }
 }
 
-struct FlashcardSet: Identifiable, Hashable {
+struct FlashcardSet: Identifiable, Hashable
+{
     let id: UUID
     var name: String
 
-    init(id: UUID = UUID(), name: String) {
+    init(id: UUID = UUID(), name: String)
+    {
         self.id = id
         self.name = name
     }
@@ -59,7 +71,8 @@ struct FlashcardSet: Identifiable, Hashable {
 
 // MARK: - Column Browser View
 
-struct AllDecksView: View {
+struct AllDecksView: View
+{
     @State private var roots: [Node] = []
 
     // Tracks a path of selected nodes for each column
@@ -68,58 +81,89 @@ struct AllDecksView: View {
     // Width of each column, adjustable by user
     @State private var columnWidth: CGFloat = 260
 
+    @State private var navObserver: Any? = nil
+
     private var sessionUsername: String? { UserSession.currentUsername }
 
-    private var usernameForTitle: String {
+    private var usernameForTitle: String
+    {
         sessionUsername ?? ""
     }
 
-    var body: some View {
-        NavigationStack {
-            VStack(spacing: 12) {
-                // Top search bar (reusable, liquid glass)
-                GlassSearchBar(username: sessionUsername, placeholder: "Search flashcards, notes, and study materials") { hit in
-                    selectSearchHit(hit)
-                }
-                .frame(maxWidth: .infinity)
-                .padding(.top, 4)
-                .padding(.horizontal, 8)
-
-                // Middle: columns + detail
-                HStack(spacing: 12) {
-                    ColumnBrowser(roots: $roots,
-                                  selectionPath: $selectionPath,
-                                  columnWidth: $columnWidth,
-                                  sessionUsername: usernameForTitle)
-                    DetailPane(selectionPath: selectionPath)
-                        .frame(minWidth: 260)
-                }
-                .padding(.horizontal, 8)
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-
-                // Bottom toolbar row for actions
-                BottomToolbar(sessionUsername: sessionUsername)
+    var body: some View
+    {
+        NavigationStack
+        {
+            ZStack(alignment: .topLeading)
+            {
+                VStack(spacing: 12)
+                {
+                    AppSearchBar(username: sessionUsername)
+                    { hit in
+                        selectSearchHit(hit)
+                    }
+                    .frame(maxWidth: .infinity)
+                    .padding(.top, 4)
                     .padding(.horizontal, 8)
-                    .padding(.bottom, 8)
+                    .zIndex(1000)
+
+                    // Middle: columns + detail
+                    HStack(spacing: 12)
+                    {
+                        ColumnBrowser(roots: $roots,
+                                      selectionPath: $selectionPath,
+                                      columnWidth: $columnWidth,
+                                      sessionUsername: usernameForTitle)
+                        DetailPane(selectionPath: selectionPath)
+                            .frame(minWidth: 260)
+                    }
+                    .padding(.horizontal, 8)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+
+                    // Bottom toolbar row for actions
+                    BottomToolbar(sessionUsername: sessionUsername)
+                        .padding(.horizontal, 8)
+                        .padding(.bottom, 8)
+                }
             }
             .navigationTitle("All Decks")
-            .onAppear {
+            .onAppear
+            {
+                loadUserRoot()
+                if let hit = SearchNavigationCoordinator.shared.pendingHit
+                {
+                    selectSearchHit(hit)
+                    SearchNavigationCoordinator.shared.pendingHit = nil
+                }
+            }
+            .onReceive(NotificationCenter.default.publisher(for: .allDecksDataDidChange))
+            { _ in
                 loadUserRoot()
             }
-            .onReceive(NotificationCenter.default.publisher(for: .allDecksDataDidChange)) { _ in
-                loadUserRoot()
+            .onReceive(NotificationCenter.default.publisher(for: .navigateToAllDecksRequested))
+            { notification in
+                if let hit = notification.object as? SearchHit
+                {
+                    selectSearchHit(hit)
+                }
             }
         }
     }
 
-    private func loadUserRoot() {
-        guard let username = sessionUsername else {
+    // load the current user's root folder into the view model
+    private func loadUserRoot()
+    {
+        guard let username = sessionUsername
+        else
+        {
             roots = []
             return
         }
         let fm = FileManager.default
         // Resolve Application Support directory for the app
-        guard let appSupport = try? fm.url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true) else {
+        guard let appSupport = try? fm.url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
+        else
+        {
             roots = []
             return
         }
@@ -129,21 +173,29 @@ struct AllDecksView: View {
         _ = try? fm.createDirectory(at: base, withIntermediateDirectories: true)
         // Load directory contents recursively into Node models
         roots = [loadFolder(at: base)]
-        if let root = roots.first {
+        if let root = roots.first
+        {
             selectionPath = [root]
         }
     }
 
-    private func loadFolder(at url: URL) -> Node {
+    // load a folder url recursively into a node tree
+    private func loadFolder(at url: URL) -> Node
+    {
         let fm = FileManager.default
         let name = url.lastPathComponent
         var children: [Node] = []
-        if let items = try? fm.contentsOfDirectory(at: url, includingPropertiesForKeys: [.isDirectoryKey], options: [.skipsHiddenFiles]) {
-            for item in items {
+        if let items = try? fm.contentsOfDirectory(at: url, includingPropertiesForKeys: [.isDirectoryKey], options: [.skipsHiddenFiles])
+        {
+            for item in items
+            {
                 let isDir = (try? item.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) ?? false
-                if isDir {
+                if isDir
+                {
                     children.append(loadFolder(at: item))
-                } else {
+                }
+                else
+                {
                     children.append(.set(FlashcardSet(name: item.deletingPathExtension().lastPathComponent)))
                 }
             }
@@ -151,50 +203,70 @@ struct AllDecksView: View {
         return .folder(Folder(name: name, children: children.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }))
     }
     
-    private func selectSearchHit(_ hit: SearchHit) {
+    // select a search hit and navigate to it
+    private func selectSearchHit(_ hit: SearchHit)
+    {
         guard let username = sessionUsername else { return }
-        DispatchQueue.global(qos: .userInitiated).async {
-            do {
+        DispatchQueue.global(qos: .userInitiated).async
+        {
+            do
+            {
                 let idx = try SearchIndex(username: username)
                 let segments = try idx.pathForNode(id: hit.id)
                 #if DEBUG
                 print("[AllDecksView] Navigating to path: \(segments.map { $0.name }.joined(separator: "/"))")
                 #endif
-                DispatchQueue.main.async {
+                DispatchQueue.main.async
+                {
                     navigateToPath(segments)
                 }
-            } catch {
+            }
+            catch
+            {
                 // Optionally handle error
             }
         }
     }
 
-    private func navigateToPath(_ segments: [(type: String, name: String)]) {
+    // navigate to a path of segments in the column browser
+    private func navigateToPath(_ segments: [(type: String, name: String)])
+    {
         guard !roots.isEmpty else { return }
         var newPath: [Node] = []
         let rootNode = roots[0]
-        if let first = segments.first, rootNode.name == first.name {
+        if let first = segments.first, rootNode.name == first.name
+        {
             newPath.append(rootNode)
-        } else {
+        }
+        else
+        {
             newPath.append(rootNode)
         }
         var currentNode = newPath[0]
-        for seg in segments.dropFirst() {
+        for seg in segments.dropFirst()
+        {
             let children = currentNode.children
-            if seg.type == "folder" {
+            if seg.type == "folder"
+            {
                 if let next = children.first(where: { node in
                     if case .folder(let f) = node { return f.name == seg.name } else { return false }
-                }) {
+                })
+                {
                     newPath.append(next)
                     currentNode = next
-                } else { break }
-            } else {
+                }
+                else { break }
+            }
+            else
+            {
                 if let next = children.first(where: { node in
                     if case .set(let s) = node { return s.name == seg.name } else { return false }
-                }) {
+                })
+                {
                     newPath.append(next)
                     currentNode = next
-                } else { break }
+                }
+                else { break }
             }
         }
         selectionPath = newPath
@@ -203,7 +275,8 @@ struct AllDecksView: View {
 
 // MARK: - Column Browser Implementation
 
-fileprivate struct ColumnBrowser: View {
+fileprivate struct ColumnBrowser: View
+{
     @Binding var roots: [Node]
     @Binding var selectionPath: [Node]
     @Binding var columnWidth: CGFloat
@@ -211,15 +284,20 @@ fileprivate struct ColumnBrowser: View {
 
     private var rootTitle: String { sessionUsername }
 
-    var body: some View {
-        ScrollViewReader { proxy in
-            ScrollView(.horizontal) {
-                HStack(spacing: 12) {
+    var body: some View
+    {
+        ScrollViewReader
+        { proxy in
+            ScrollView(.horizontal)
+            {
+                HStack(spacing: 12)
+                {
                     // Root column
                     ColumnWithResizer(title: rootTitle, nodes: roots, selection: bindingForIndex(0), columnWidth: $columnWidth)
                         .id("col-0")
                     // Child columns for each selection depth
-                    ForEach(Array(selectionPath.enumerated()), id: \.element.id) { index, node in
+                    ForEach(Array(selectionPath.enumerated()), id: \.element.id)
+                    { index, node in
                         let children = node.children
                         ColumnWithResizer(title: node.name, nodes: children, selection: bindingForIndex(index + 1), columnWidth: $columnWidth)
                             .id("col-\(index + 1)")
@@ -239,8 +317,10 @@ fileprivate struct ColumnBrowser: View {
                 RoundedRectangle(cornerRadius: 20, style: .continuous)
                     .stroke(Color.white.opacity(0.10), lineWidth: 1)
             )
-            .overlay(alignment: .bottom) {
-                VStack(spacing: 0) {
+            .overlay(alignment: .bottom)
+            {
+                VStack(spacing: 0)
+                {
                     Rectangle()
                         .fill(Color.white.opacity(0.08))
                         .frame(height: 1)
@@ -249,57 +329,78 @@ fileprivate struct ColumnBrowser: View {
                         .padding(.vertical, 6)
                 }
             }
-            .onChange(of: selectionPath) { _, path in
-                withAnimation(.easeOut(duration: 0.2)) {
+            .onChange(of: selectionPath)
+            { _, path in
+                withAnimation(.easeOut(duration: 0.2))
+                {
                     proxy.scrollTo("col-\(path.count)", anchor: .trailing)
                 }
             }
-            .onAppear {
-                withAnimation(.easeOut(duration: 0.2)) {
+            .onAppear
+            {
+                withAnimation(.easeOut(duration: 0.2))
+                {
                     proxy.scrollTo("col-\(selectionPath.count)", anchor: .trailing)
                 }
             }
         }
     }
 
-    private func bindingForIndex(_ index: Int) -> Binding<Node?> {
+    // build a selection binding for a specific column index
+    private func bindingForIndex(_ index: Int) -> Binding<Node?>
+    {
         Binding<Node?>(
-            get: {
+            get:
+            {
                 // Column 0 reflects the first selected item (if any)
-                if index == 0 {
+                if index == 0
+                {
                     return selectionPath.first
                 }
                 // For columns beyond 0, ensure the index exists in the path
                 let pathIndex = index
-                if pathIndex >= 0 && pathIndex < selectionPath.count {
+                if pathIndex >= 0 && pathIndex < selectionPath.count
+                {
                     return selectionPath[pathIndex]
                 }
                 return nil
             },
-            set: { newValue in
-                if index == 0 {
+            set:
+            { newValue in
+                if index == 0
+                {
                     // Reset path to just the new root selection or clear it
-                    if let newValue {
+                    if let newValue
+                    {
                         selectionPath = [newValue]
-                    } else {
+                    }
+                    else
+                    {
                         selectionPath = []
                     }
                     return
                 }
 
                 // Ensure we don't keep stale deeper selections
-                if selectionPath.count > index {
+                if selectionPath.count > index
+                {
                     selectionPath = Array(selectionPath.prefix(index))
-                } else if selectionPath.count < index {
+                }
+                else if selectionPath.count < index
+                {
                     // If somehow we're setting beyond current depth, align to current count (no-op for safety)
                     selectionPath = Array(selectionPath.prefix(selectionPath.count))
                 }
 
-                if let newValue {
+                if let newValue
+                {
                     // Append or replace at this depth
-                    if selectionPath.count == index {
+                    if selectionPath.count == index
+                    {
                         selectionPath.append(newValue)
-                    } else if index >= 0 && index < selectionPath.count {
+                    }
+                    else if index >= 0 && index < selectionPath.count
+                    {
                         selectionPath[index] = newValue
                     }
                 }
@@ -308,14 +409,17 @@ fileprivate struct ColumnBrowser: View {
     }
 }
 
-fileprivate struct ColumnWithResizer: View {
+fileprivate struct ColumnWithResizer: View
+{
     let title: String
     let nodes: [Node]
     @Binding var selection: Node?
     @Binding var columnWidth: CGFloat
 
-    var body: some View {
-        HStack(spacing: 0) {
+    var body: some View
+    {
+        HStack(spacing: 0)
+        {
             ColumnList(title: title, nodes: nodes, selection: $selection)
                 .frame(width: columnWidth)
             // Resizer grabber
@@ -323,7 +427,8 @@ fileprivate struct ColumnWithResizer: View {
                 .fill(.clear)
                 .frame(width: 8)
                 .overlay(
-                    ZStack {
+                    ZStack
+                    {
                         Rectangle()
                             .fill(Color.white.opacity(0.08))
                             .frame(width: 1)
@@ -334,7 +439,8 @@ fileprivate struct ColumnWithResizer: View {
                 )
                 .gesture(
                     DragGesture(minimumDistance: 0)
-                        .onChanged { value in
+                        .onChanged
+                        { value in
                             let newWidth = max(180, min(400, columnWidth + value.translation.width))
                             columnWidth = newWidth
                         }
@@ -344,14 +450,18 @@ fileprivate struct ColumnWithResizer: View {
     }
 }
 
-fileprivate struct ColumnList: View {
+fileprivate struct ColumnList: View
+{
     let title: String
     let nodes: [Node]
     @Binding var selection: Node?
 
-    var body: some View {
-        VStack(spacing: 0) {
-            HStack {
+    var body: some View
+    {
+        VStack(spacing: 0)
+        {
+            HStack
+            {
                 Text(title)
                     .font(.headline)
                     .foregroundStyle(Color.white)
@@ -366,8 +476,10 @@ fileprivate struct ColumnList: View {
                     .frame(maxHeight: .infinity, alignment: .bottom)
             )
 
-            List {
-                ForEach(nodes) { node in
+            List
+            {
+                ForEach(nodes)
+                { node in
                     ColumnRow(node: node, selection: $selection)
                 }
             }
@@ -380,15 +492,18 @@ fileprivate struct ColumnList: View {
     }
 }
 
-fileprivate struct ColumnRow: View {
+fileprivate struct ColumnRow: View
+{
     let node: Node
     @Binding var selection: Node?
     @State private var showDeleteConfirm: Bool = false
 
-    var body: some View {
+    var body: some View
+    {
         let isFolder = node.isFolder
         let isSelected = (selection == node)
-        HStack {
+        HStack
+        {
             Image(systemName: isFolder ? "folder" : "rectangle.stack")
                 .foregroundStyle(Color.white.opacity(isSelected ? 1.0 : 0.9))
             Text(node.name)
@@ -396,23 +511,28 @@ fileprivate struct ColumnRow: View {
                 .foregroundStyle(Color.white.opacity(isSelected ? 1.0 : 0.95))
                 .lineLimit(1)
             Spacer()
-            if isFolder {
+            if isFolder
+            {
                 Image(systemName: "chevron.right")
                     .foregroundStyle(Color.white.opacity(isSelected ? 0.9 : 0.6))
             }
         }
         .contentShape(Rectangle())
-        .onTapGesture {
+        .onTapGesture
+        {
             selection = node
         }
         .onDrag { DragDropSupport.itemProvider(for: node) }
-        .onDrop(of: [UTType.plainText], isTargeted: nil) { providers in
-            if case .folder(let f) = node {
+        .onDrop(of: [UTType.plainText], isTargeted: nil)
+        { providers in
+            if case .folder(let f) = node
+            {
                 return DragDropSupport.handleDrop(providers: providers, destinationFolderName: f.name)
             }
             return false
         }
-        .contextMenu {
+        .contextMenu
+        {
             contextMenu(isFolder: isFolder)
         }
         .padding(.vertical, 6)
@@ -431,51 +551,68 @@ fileprivate struct ColumnRow: View {
             nodeTitleForDelete(),
             isPresented: $showDeleteConfirm,
             titleVisibility: .visible
-        ) {
-            Button("Delete", role: .destructive) {
+        )
+        {
+            Button("Delete", role: .destructive)
+            {
                 AllDecksActions.delete(node)
             }
             Button("Cancel", role: .cancel) {}
-        } message: {
+        } message:
+        {
             Text("This action cannot be undone.")
         }
     }
 
+    // build the context menu for a row
     @ViewBuilder
-    private func contextMenu(isFolder: Bool) -> some View {
-        Button(action: { AllDecksActions.open(node, selection: $selection) }) {
+    private func contextMenu(isFolder: Bool) -> some View
+    {
+        Button(action: { AllDecksActions.open(node, selection: $selection) })
+        {
             Label("Open", systemImage: "arrow.right.circle")
         }
-        Button(action: { AllDecksActions.copy(node) }) {
+        Button(action: { AllDecksActions.copy(node) })
+        {
             Label("Copy", systemImage: "doc.on.doc")
         }
-        Button(action: { AllDecksActions.paste(into: node) }) {
+        Button(action: { AllDecksActions.paste(into: node) })
+        {
             Label("Paste", systemImage: "doc.on.clipboard")
         }
-        if isFolder {
+        if isFolder
+        {
             Divider()
-            Button(action: { AllDecksActions.newFolder(in: node) }) {
+            Button(action: { AllDecksActions.newFolder(in: node) })
+            {
                 Label("New Folder", systemImage: "folder.badge.plus")
             }
-            Button(action: { AllDecksActions.newFlashcardSet(in: node) }) {
+            Button(action: { AllDecksActions.newFlashcardSet(in: node) })
+            {
                 Label("New Flashcard Set", systemImage: "doc.text.fill")
             }
         }
         Divider()
-        Button(action: { AllDecksActions.rename(node) }) {
+        Button(action: { AllDecksActions.rename(node) })
+        {
             Label("Rename…", systemImage: "pencil")
         }
-        Button(action: { AllDecksActions.duplicate(node) }) {
+        Button(action: { AllDecksActions.duplicate(node) })
+        {
             Label("Duplicate", systemImage: "plus.square.on.square")
         }
         Divider()
-        Button(role: .destructive, action: { showDeleteConfirm = true }) {
+        Button(role: .destructive, action: { showDeleteConfirm = true })
+        {
             Label("Delete", systemImage: "trash")
         }
     }
 
-    private func nodeTitleForDelete() -> String {
-        switch node {
+    // return a title string for the delete confirmation
+    private func nodeTitleForDelete() -> String
+    {
+        switch node
+        {
         case .folder(let f):
             return "Delete folder ‘\(f.name)’?"
         case .set(let s):
@@ -486,16 +623,22 @@ fileprivate struct ColumnRow: View {
 
 // MARK: - Detail Pane
 
-fileprivate struct DetailPane: View {
+fileprivate struct DetailPane: View
+{
     let selectionPath: [Node]
 
-    var body: some View {
+    var body: some View
+    {
         let selected = selectionPath.last
-        Group {
-            if let selected {
-                switch selected {
+        Group
+        {
+            if let selected
+            {
+                switch selected
+                {
                 case .folder(let folder):
-                    VStack(alignment: .leading, spacing: 8) {
+                    VStack(alignment: .leading, spacing: 8)
+                    {
                         Label(folder.name, systemImage: "folder")
                             .font(.title3.weight(.semibold))
                             .foregroundStyle(Color.white)
@@ -508,8 +651,11 @@ fileprivate struct DetailPane: View {
                     SetDetailView(set: set)
                         .padding()
                 }
-            } else {
-                VStack(spacing: 8) {
+            }
+            else
+            {
+                VStack(spacing: 8)
+                {
                     Image(systemName: "rectangle.split.3x1")
                         .font(.system(size: 36))
                         .foregroundStyle(Color.white.opacity(0.75))
@@ -536,24 +682,34 @@ fileprivate struct DetailPane: View {
     }
 }
 
-fileprivate struct PathBar: View {
+fileprivate struct PathBar: View
+{
     let selectionPath: [Node]
 
-    var body: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) {
-                if selectionPath.isEmpty {
+    var body: some View
+    {
+        ScrollView(.horizontal, showsIndicators: false)
+        {
+            HStack(spacing: 8)
+            {
+                if selectionPath.isEmpty
+                {
                     Label("No selection", systemImage: "rectangle.split.3x1")
                         .foregroundStyle(Color.white.opacity(0.8))
-                } else {
-                    ForEach(Array(selectionPath.enumerated()), id: \.element.id) { index, node in
-                        HStack(spacing: 6) {
+                }
+                else
+                {
+                    ForEach(Array(selectionPath.enumerated()), id: \.element.id)
+                    { index, node in
+                        HStack(spacing: 6)
+                        {
                             Image(systemName: node.isFolder ? "folder" : "rectangle.stack")
                             Text(node.name)
                                 .font(.subheadline.weight(.semibold))
                         }
                         .foregroundStyle(Color.white.opacity(index == selectionPath.count - 1 ? 0.95 : 0.8))
-                        if index < selectionPath.count - 1 {
+                        if index < selectionPath.count - 1
+                        {
                             Image(systemName: "chevron.right")
                                 .foregroundStyle(Color.white.opacity(0.5))
                         }
@@ -575,25 +731,34 @@ fileprivate struct PathBar: View {
     }
 }
 
-fileprivate struct BottomToolbar: View {
+fileprivate struct BottomToolbar: View
+{
     let sessionUsername: String?
     @Namespace private var toolbarGlassNS
     private let rightSymbols: [String] = ["square.and.arrow.up", "arrow.down.circle", "printer", "lock"]
 
-    var body: some View {
-        HStack(spacing: 12) {
-            HStack(spacing: 12) {
+    var body: some View
+    {
+        HStack(spacing: 12)
+        {
+            HStack(spacing: 12)
+            {
                 toolbarTextButton(title: "New Folder", systemImage: "folder.badge.plus") { }
                 toolbarTextButton(title: "New Flashcard Set", systemImage: "doc.text.fill") { }
-                toolbarTextButton(title: "Test Search", systemImage: "magnifyingglass") {
+                toolbarTextButton(title: "Test Search", systemImage: "magnifyingglass")
+                {
                     runTestSearch()
                 }
             }
             Spacer()
-            GlassEffectContainer(spacing: 8) {
-                HStack(spacing: 8) {
-                    ForEach(rightSymbols, id: \.self) { symbol in
-                        Button(action: {}) {
+            GlassEffectContainer(spacing: 8)
+            {
+                HStack(spacing: 8)
+                {
+                    ForEach(rightSymbols, id: \.self)
+                    { symbol in
+                        Button(action: {})
+                        {
                             Image(systemName: symbol)
                                 .font(.system(size: 16, weight: .semibold))
                                 .foregroundStyle(Color.white)
@@ -623,10 +788,14 @@ fileprivate struct BottomToolbar: View {
         )
     }
 
+    // build a toolbar text button with an icon
     @ViewBuilder
-    private func toolbarTextButton(title: String, systemImage: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            HStack(spacing: 8) {
+    private func toolbarTextButton(title: String, systemImage: String, action: @escaping () -> Void) -> some View
+    {
+        Button(action: action)
+        {
+            HStack(spacing: 8)
+            {
                 Image(systemName: systemImage)
                 Text(title)
             }
@@ -639,8 +808,12 @@ fileprivate struct BottomToolbar: View {
         .buttonStyle(.plain)
     }
 
-    private func runTestSearch() {
-        guard let username = sessionUsername else {
+    // show a simple alert and run a test search
+    private func runTestSearch()
+    {
+        guard let username = sessionUsername
+        else
+        {
             print("[SearchIndex] No current user; cannot run test search.")
             return
         }
@@ -657,20 +830,26 @@ fileprivate struct BottomToolbar: View {
         let response = alert.runModal()
         guard response == .alertFirstButtonReturn else { return }
         let query = textField.stringValue
-        DispatchQueue.global(qos: .userInitiated).async {
-            do {
+        DispatchQueue.global(qos: .userInitiated).async
+        {
+            do
+            {
                 let idx = try SearchIndex(username: username)
                 try idx.build()
                 _ = try idx.search(query: query)
-            } catch {
+            }
+            catch
+            {
                 print("[SearchIndex] Failed: \(error.localizedDescription)")
             }
         }
     }
 }
 
-struct AllDecksView_Previews: PreviewProvider {
-    static var previews: some View {
+struct AllDecksView_Previews: PreviewProvider
+{
+    static var previews: some View
+    {
         AllDecksView()
             .previewLayout(.sizeThatFits)
             .frame(height: 400)

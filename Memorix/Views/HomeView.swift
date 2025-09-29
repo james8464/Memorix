@@ -3,6 +3,7 @@ import SwiftUI
 
 struct HomeView: View {
     @State private var selectedSection: HomeSection = .overview
+    @State private var navObserverAdded: Bool = false
 
     private enum HomeSection {
         case overview
@@ -26,7 +27,7 @@ struct HomeView: View {
                             .imageScale(.large)
                             .foregroundStyle(Color.white.opacity(0.9))
                         Button(action: {
-                            selectedSection = .overview
+                            withAnimation(.easeInOut(duration: 0.18)) { selectedSection = .overview }
                         }) {
                             Text("Home")
                                 .font(.headline)
@@ -63,10 +64,33 @@ struct HomeView: View {
 
                 // Main content (switches based on selected sidebar section)
                 mainContent()
+                    .id(selectedSection)
+                    .contentTransition(.opacity)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                     .padding(.trailing, 16)
+                    .animation(.easeInOut(duration: 0.18), value: selectedSection)
             }
             .padding(.horizontal, 8)
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .navigateToAllDecksRequested)) { notification in
+            withAnimation(.easeInOut(duration: 0.18)) { selectedSection = .allDecks }
+        }
+        .onChange(of: selectedSection) { newSection in
+            if newSection == .allDecks {
+                consumePendingSearchIfNeeded()
+            }
+        }
+        .onAppear {
+            if selectedSection == .allDecks {
+                consumePendingSearchIfNeeded()
+            }
+        }
+    }
+
+    private func consumePendingSearchIfNeeded() {
+        if let hit = SearchNavigationCoordinator.shared.pendingHit {
+            NotificationCenter.default.post(name: .navigateToAllDecksRequested, object: hit)
+            SearchNavigationCoordinator.shared.pendingHit = nil
         }
     }
 
@@ -75,7 +99,7 @@ struct HomeView: View {
     @ViewBuilder
     private func sidebarItem(title: String, systemImage: String, target: HomeSection) -> some View {
         Button(action: {
-            selectedSection = target
+            withAnimation(.easeInOut(duration: 0.18)) { selectedSection = target }
         }) {
             HStack(spacing: 10) {
                 Image(systemName: systemImage)
@@ -110,22 +134,21 @@ struct HomeView: View {
                         .foregroundStyle(.white)
                         .accessibilityAddTraits(.isHeader)
                     Spacer()
-                    GlassSearchBar(username: UserSession.currentUsername, placeholder: "Search decks, cards…") { hit in
-                        // For Home, simply print and navigate to All Decks if desired
+                    AppSearchBar { hit in
                         #if DEBUG
                         print("[HomeView] Selected search hit: \(hit.name) [\(hit.type)] score=\(hit.score)")
                         #endif
-                        // Optionally, switch to All Decks and navigate; here we just print
                     }
                     .frame(maxWidth: 360)
                     Button(action: {
-                        selectedSection = .account
+                        withAnimation(.easeInOut(duration: 0.18)) { selectedSection = .account }
                     }) {
                         ProfilePill(username: UserSession.currentUsername ?? "guest")
                     }
                     .buttonStyle(.plain)
                 }
                 .padding(.top, 8)
+                .zIndex(10)
 
                 // Greeting + quick stats
                 greetingCard
@@ -146,7 +169,7 @@ struct HomeView: View {
         case .allDecks:
             AllDecksView()
         case .newCards:
-            NewCardsView(onBack: { selectedSection = .allDecks })
+            NewCardsView(onBack: { withAnimation(.easeInOut(duration: 0.18)) { selectedSection = .allDecks } })
         case .stats:
             // Placeholder for Stats view
             Text("Stats")

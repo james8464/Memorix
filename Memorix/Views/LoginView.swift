@@ -375,4 +375,3 @@ fileprivate extension View {
         LoginView(currentScreen: binding)
     }
 }
-
