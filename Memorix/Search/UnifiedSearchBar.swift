@@ -28,7 +28,6 @@ public struct UnifiedSearchBar: View {
     @State private var errorMessage: String? = nil
     @State private var indexBuilt: Bool = false
     @State private var results: [SearchHit] = []
-    @State private var isFocused: Bool = false
     @State private var hoveredId: Int64? = nil
     @State private var debounceWorkItem: DispatchWorkItem? = nil
 
@@ -304,3 +303,4 @@ private struct UnifiedSearchRow: View {
         .accessibilityHint(Text(hit.type.capitalized))
     }
 }
+

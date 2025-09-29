@@ -68,8 +68,6 @@ struct AllDecksView: View {
     // Width of each column, adjustable by user
     @State private var columnWidth: CGFloat = 260
 
-    @State private var navObserver: Any? = nil
-
     private var sessionUsername: String? { UserSession.currentUsername }
 
     private var usernameForTitle: String {
@@ -86,7 +84,6 @@ struct AllDecksView: View {
                     .frame(maxWidth: .infinity)
                     .padding(.top, 4)
                     .padding(.horizontal, 8)
-                    .zIndex(1000)
 
                     // Middle: columns + detail
                     HStack(spacing: 12) {

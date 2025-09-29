@@ -3,7 +3,6 @@ import SwiftUI
 
 struct HomeView: View {
     @State private var selectedSection: HomeSection = .overview
-    @State private var navObserverAdded: Bool = false
 
     private enum HomeSection {
         case overview
@@ -71,23 +70,6 @@ struct HomeView: View {
         }
         .onReceive(NotificationCenter.default.publisher(for: .navigateToAllDecksRequested)) { notification in
             selectedSection = .allDecks
-        }
-        .onChange(of: selectedSection) { newSection in
-            if newSection == .allDecks {
-                consumePendingSearchIfNeeded()
-            }
-        }
-        .onAppear {
-            if selectedSection == .allDecks {
-                consumePendingSearchIfNeeded()
-            }
-        }
-    }
-
-    private func consumePendingSearchIfNeeded() {
-        if let hit = SearchNavigationCoordinator.shared.pendingHit {
-            NotificationCenter.default.post(name: .navigateToAllDecksRequested, object: hit)
-            SearchNavigationCoordinator.shared.pendingHit = nil
         }
     }
 
