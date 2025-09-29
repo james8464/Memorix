@@ -68,6 +68,8 @@ struct AllDecksView: View {
     // Width of each column, adjustable by user
     @State private var columnWidth: CGFloat = 260
 
+    @State private var navObserver: Any? = nil
+
     private var sessionUsername: String? { UserSession.currentUsername }
 
     private var usernameForTitle: String {
@@ -76,38 +78,49 @@ struct AllDecksView: View {
 
     var body: some View {
         NavigationStack {
-            VStack(spacing: 12) {
-                // Top search bar (reusable, liquid glass)
-                GlassSearchBar(username: sessionUsername, placeholder: "Search flashcards, notes, and study materials") { hit in
-                    selectSearchHit(hit)
-                }
-                .frame(maxWidth: .infinity)
-                .padding(.top, 4)
-                .padding(.horizontal, 8)
-
-                // Middle: columns + detail
-                HStack(spacing: 12) {
-                    ColumnBrowser(roots: $roots,
-                                  selectionPath: $selectionPath,
-                                  columnWidth: $columnWidth,
-                                  sessionUsername: usernameForTitle)
-                    DetailPane(selectionPath: selectionPath)
-                        .frame(minWidth: 260)
-                }
-                .padding(.horizontal, 8)
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-
-                // Bottom toolbar row for actions
-                BottomToolbar(sessionUsername: sessionUsername)
+            ZStack(alignment: .topLeading) {
+                VStack(spacing: 12) {
+                    AppSearchBar(username: sessionUsername) { hit in
+                        selectSearchHit(hit)
+                    }
+                    .frame(maxWidth: .infinity)
+                    .padding(.top, 4)
                     .padding(.horizontal, 8)
-                    .padding(.bottom, 8)
+                    .zIndex(1000)
+
+                    // Middle: columns + detail
+                    HStack(spacing: 12) {
+                        ColumnBrowser(roots: $roots,
+                                      selectionPath: $selectionPath,
+                                      columnWidth: $columnWidth,
+                                      sessionUsername: usernameForTitle)
+                        DetailPane(selectionPath: selectionPath)
+                            .frame(minWidth: 260)
+                    }
+                    .padding(.horizontal, 8)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+
+                    // Bottom toolbar row for actions
+                    BottomToolbar(sessionUsername: sessionUsername)
+                        .padding(.horizontal, 8)
+                        .padding(.bottom, 8)
+                }
             }
             .navigationTitle("All Decks")
             .onAppear {
                 loadUserRoot()
+                if let hit = SearchNavigationCoordinator.shared.pendingHit {
+                    selectSearchHit(hit)
+                    SearchNavigationCoordinator.shared.pendingHit = nil
+                }
             }
             .onReceive(NotificationCenter.default.publisher(for: .allDecksDataDidChange)) { _ in
                 loadUserRoot()
+            }
+            .onReceive(NotificationCenter.default.publisher(for: .navigateToAllDecksRequested)) { notification in
+                if let hit = notification.object as? SearchHit {
+                    selectSearchHit(hit)
+                }
             }
         }
     }
@@ -677,3 +690,4 @@ struct AllDecksView_Previews: PreviewProvider {
             .padding()
     }
 }
+

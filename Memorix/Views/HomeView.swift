@@ -3,6 +3,7 @@ import SwiftUI
 
 struct HomeView: View {
     @State private var selectedSection: HomeSection = .overview
+    @State private var navObserverAdded: Bool = false
 
     private enum HomeSection {
         case overview
@@ -68,6 +69,26 @@ struct HomeView: View {
             }
             .padding(.horizontal, 8)
         }
+        .onReceive(NotificationCenter.default.publisher(for: .navigateToAllDecksRequested)) { notification in
+            selectedSection = .allDecks
+        }
+        .onChange(of: selectedSection) { newSection in
+            if newSection == .allDecks {
+                consumePendingSearchIfNeeded()
+            }
+        }
+        .onAppear {
+            if selectedSection == .allDecks {
+                consumePendingSearchIfNeeded()
+            }
+        }
+    }
+
+    private func consumePendingSearchIfNeeded() {
+        if let hit = SearchNavigationCoordinator.shared.pendingHit {
+            NotificationCenter.default.post(name: .navigateToAllDecksRequested, object: hit)
+            SearchNavigationCoordinator.shared.pendingHit = nil
+        }
     }
 
     // MARK: - Components
@@ -110,12 +131,10 @@ struct HomeView: View {
                         .foregroundStyle(.white)
                         .accessibilityAddTraits(.isHeader)
                     Spacer()
-                    GlassSearchBar(username: UserSession.currentUsername, placeholder: "Search decks, cards…") { hit in
-                        // For Home, simply print and navigate to All Decks if desired
+                    AppSearchBar { hit in
                         #if DEBUG
                         print("[HomeView] Selected search hit: \(hit.name) [\(hit.type)] score=\(hit.score)")
                         #endif
-                        // Optionally, switch to All Decks and navigate; here we just print
                     }
                     .frame(maxWidth: 360)
                     Button(action: {
@@ -126,6 +145,7 @@ struct HomeView: View {
                     .buttonStyle(.plain)
                 }
                 .padding(.top, 8)
+                .zIndex(10)
 
                 // Greeting + quick stats
                 greetingCard
