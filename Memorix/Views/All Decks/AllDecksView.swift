@@ -601,6 +601,12 @@ fileprivate struct ColumnRow: View
         {
             Label("Duplicate", systemImage: "plus.square.on.square")
         }
+        if !isFolder {
+            Button(action: { AllDecksActions.combine(node) })
+            {
+                Label("Combine", systemImage: "square.stack.3d.up")
+            }
+        }
         Divider()
         Button(role: .destructive, action: { showDeleteConfirm = true })
         {
@@ -856,3 +862,4 @@ struct AllDecksView_Previews: PreviewProvider
             .padding()
     }
 }
+

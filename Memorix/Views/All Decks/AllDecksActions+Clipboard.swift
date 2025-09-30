@@ -28,7 +28,6 @@ extension AllDecksActions {
 
     static func canPaste(into node: Node) -> Bool {
         guard clipboard != nil else { return false }
-        // We allow pasting into any folder or into the parent of a set
         return true
     }
 
