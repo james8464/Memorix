@@ -2,138 +2,153 @@
 import SwiftUI
 import SQLite3
 
-class CreateAccountVM: ObservableObject {
-    // Getters/Setters (Published properties)
-    @Published var username: String = ""
-    @Published var password: String = ""
-    @Published var confirmPassword: String = ""
-
-    @Published var showError: Bool = false
-    @Published var errorMessage: String = ""
-    @Published var didCreate: Bool = false
-    @Published var showSuccess: Bool = false
-    @Published var successMessage: String = ""
-
-    // Password strength validation
+class CreateAccountVM: ObservableObject
+{
+    // stores and manages account creation state
+    @Published var username = ""
+    @Published var password = ""
+    @Published var confirmPassword = ""
+    @Published var showError = false
+    @Published var errorMessage = ""
+    @Published var didCreate = false
+    @Published var showSuccess = false
+    @Published var successMessage = ""
     private let passwordValidator = PasswordValidator()
     @Published var passwordValidation: PasswordValidationResult? = nil
 
-    var passwordsMatch: Bool {
-        if password.isEmpty {
-            return false
-        } else {
-            return confirmPassword == password
-        }
+    // checks if password and confirm password match
+    var passwordsMatch: Bool
+    {
+        !password.isEmpty && confirmPassword == password
     }
 
-    var isPasswordStrongEnough: Bool {
-        guard let result = passwordValidation else { return false }
-        return result.passed
+    // checks if password is strong enough
+    var isPasswordStrongEnough: Bool
+    {
+        passwordValidation?.passed ?? false
     }
 
-    func updatePasswordValidation() {
+    // updates password validation result
+    func updatePasswordValidation()
+    {
         passwordValidation = passwordValidator.validate(password: password)
     }
 
-    // Main logic
-    func createAccount() {
+    // creates a new user account
+    func createAccount()
+    {
         let trimmedUser = username.trimmingCharacters(in: .whitespacesAndNewlines)
         let trimmedPass = password.trimmingCharacters(in: .whitespacesAndNewlines)
         let trimmedConfirm = confirmPassword.trimmingCharacters(in: .whitespacesAndNewlines)
 
-        if trimmedUser.isEmpty || trimmedPass.isEmpty || trimmedConfirm.isEmpty {
-            errorMessage = "Please fill in all fields."
+        if trimmedUser.isEmpty || trimmedPass.isEmpty || trimmedConfirm.isEmpty
+        {
+            errorMessage = "Please fill in all fields"
             showError = true
             return
         }
-
-        if trimmedPass != trimmedConfirm {
-            errorMessage = "Passwords do not match."
+        if trimmedPass != trimmedConfirm
+        {
+            errorMessage = "Passwords do not match"
             showError = true
             return
         }
-
-        if trimmedUser.contains(":" ) || trimmedUser.contains("\n") || trimmedUser.contains("\r") {
-            errorMessage = "Username cannot contain ':' or newlines."
+        if trimmedUser.contains(":") || trimmedUser.contains("\n") || trimmedUser.contains("\r")
+        {
+            errorMessage = "Username cannot contain ':' or newlines"
             showError = true
             return
         }
-
-        // Validate password strength using PasswordValidator
         let validation = passwordValidator.validate(password: trimmedPass)
         passwordValidation = validation
-        if !validation.passed {
+        if !validation.passed
+        {
             let bullets = validation.failedMessages.map { "• \($0)" }.joined(separator: "\n")
-            errorMessage = "Password is not strong enough.\n\n\(bullets)"
+            errorMessage = "Password is not strong enough\n\n\(bullets)"
             showError = true
             return
         }
-
-        do {
+        do
+        {
             try insertUser(username: trimmedUser, password: trimmedPass)
-        } catch {
-            errorMessage = "Couldn't save credentials to database.\n\n" + error.localizedDescription
+        }
+        catch
+        {
+            errorMessage = "Couldn't save credentials to database\n\n" + error.localizedDescription
             showError = true
             return
         }
-
-        do {
+        do
+        {
             try DatabaseManager.ensureUserFolderExists(username: trimmedUser)
-        } catch {
+        }
+        catch
+        {
             errorMessage = "Account created, but failed to create user folder: \(error.localizedDescription)"
             showError = true
             return
         }
-
         didCreate = true
-        successMessage = "Your account for " + trimmedUser + " has been created successfully."
+        successMessage = "Your account for " + trimmedUser + " has been created successfully"
         showSuccess = true
-
         username = ""
         password = ""
         confirmPassword = ""
         passwordValidation = nil
     }
 
-    private func insertUser(username: String, password: String) throws {
+    // inserts a new user into the database
+    private func insertUser(username: String, password: String) throws
+    {
         _ = try DatabaseManager.ensureDatabaseExists()
-
         var db: OpaquePointer?
-        if sqlite3_open(DatabaseManager.databaseURL.path, &db) != SQLITE_OK {
+        if sqlite3_open(DatabaseManager.databaseURL.path, &db) != SQLITE_OK
+        {
             let cmsg = sqlite3_errmsg(db)
             let message: String
-            if let cmsg = cmsg {
+            if let cmsg = cmsg
+            {
                 message = String(cString: cmsg)
-            } else {
+            }
+            else
+            {
                 message = "Unknown database open error"
             }
             throw NSError(domain: "CreateAccountVM", code: 100, userInfo: [NSLocalizedDescriptionKey: "Failed to open database: \(message)"])
         }
-
-        defer {
-            if let dbPointer = db {
+        defer
+        {
+            if let dbPointer = db
+            {
                 sqlite3_close(dbPointer)
             }
         }
-
         let safeUsername = username.replacingOccurrences(of: "'", with: "''")
         let safePassword = password.replacingOccurrences(of: "'", with: "''")
         let sql = "INSERT INTO users (username, password) VALUES ('\(safeUsername)', '\(safePassword)');"
-
         var errMsg: UnsafeMutablePointer<Int8>? = nil
         let rc = sqlite3_exec(db, sql, nil, nil, &errMsg)
-        if rc != SQLITE_OK {
+        if rc != SQLITE_OK
+        {
             let message: String
-            if let err = errMsg {
+            if let err = errMsg
+            {
                 message = String(cString: err)
                 sqlite3_free(errMsg)
-            } else if let dbPointer = db {
-                if let dbErr = sqlite3_errmsg(dbPointer) {
+            }
+            else if let dbPointer = db
+            {
+                if let dbErr = sqlite3_errmsg(dbPointer)
+                {
                     message = String(cString: dbErr)
-                } else {
+                }
+                else
+                {
                     message = "Unknown SQLite error"
                 }
-            } else {
+            }
+            else
+            {
                 message = "Unknown SQLite error"
             }
             throw NSError(domain: "CreateAccountVM", code: Int(rc), userInfo: [NSLocalizedDescriptionKey: "Failed to insert user: \(message)"])

@@ -1,19 +1,22 @@
 import Foundation
 
-extension Notification.Name {
+// notification for navigating to AllDecks
+extension Notification.Name
+{
     static let navigateToAllDecksRequested = Notification.Name("SearchNavigation.NavigateToAllDecksRequested")
 }
 
-final class SearchNavigationCoordinator {
+// coordinates navigation for search hits
+final class SearchNavigationCoordinator
+{
     static let shared = SearchNavigationCoordinator()
-
-    // Holds a pending hit to be consumed by AllDecksView when it appears.
-    var pendingHit: SearchHit? = nil
+    var pendingHit: SearchHit?
 
     private init() {}
 
-    func handleSelected(_ hit: SearchHit) {
-        // Store the pending hit and notify listeners to switch to AllDecks.
+    // handles when a search hit is selected
+    func handleSelected(_ hit: SearchHit)
+    {
         pendingHit = hit
         NotificationCenter.default.post(name: .navigateToAllDecksRequested, object: hit)
     }

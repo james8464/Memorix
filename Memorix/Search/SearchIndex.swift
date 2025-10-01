@@ -4,7 +4,6 @@
 import Foundation
 import SQLite3
 
-// Provide SQLITE_TRANSIENT for Swift SQLite3 bindings
 fileprivate let SQLITE_TRANSIENT = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
 
 public final class SearchIndex
@@ -16,7 +15,6 @@ public final class SearchIndex
     public init(username: String) throws
     {
         self.username = username
-        // Ensure DB exists and open it
         _ = try DatabaseManager.ensureDatabaseExists()
         var handle: OpaquePointer?
         if sqlite3_open(DatabaseManager.databaseURL.path, &handle) != SQLITE_OK
@@ -25,7 +23,6 @@ public final class SearchIndex
             throw NSError(domain: "SearchIndex", code: 1, userInfo: [NSLocalizedDescriptionKey: "Failed to open DB: \(message)"])
         }
         self.db = handle
-        // Enable foreign keys
         _ = sqlite3_exec(self.db, "PRAGMA foreign_keys = ON;", nil, nil, nil)
     }
 
@@ -42,22 +39,11 @@ public final class SearchIndex
     {
         guard let db else { throw NSError(domain: "SearchIndex", code: 2, userInfo: [NSLocalizedDescriptionKey: "Database not open"]) }
         let uid = try userId(for: username, db: db)
-
         let root = DatabaseManager.userFolderURL(username: username)
-        // Ensure the user's folder exists on disk (create if missing)
         _ = try? DatabaseManager.ensureUserFolderExists(username: username)
-
-        // Wrap indexing in a transaction for speed
         try exec("BEGIN IMMEDIATE;", db: db)
         defer { _ = try? exec("COMMIT;", db: db) }
-
-        // Index root folder (treated as a folder node with no parent edge)
-        guard let rootId = try indexFolder(at: root, userId: uid, parentNodeId: nil)
-        else
-        {
-            return
-        }
-        // Recursively index children
+        guard let rootId = try indexFolder(at: root, userId: uid, parentNodeId: nil) else { return }
         try indexFolderContents(at: root, userId: uid, parentNodeId: rootId)
     }
 
@@ -73,8 +59,8 @@ public final class SearchIndex
     {
         guard let db else { return }
         let uid = try userId(for: username, db: db)
-        // Root folders: type=folder with no incoming edge
-        let sql = """
+        let sql =
+        """
         SELECT n.id, n.name
         FROM search_nodes n
         WHERE n.user_id=? AND n.type='folder' AND NOT EXISTS (
@@ -83,15 +69,13 @@ public final class SearchIndex
         ORDER BY n.name COLLATE NOCASE;
         """
         var stmt: OpaquePointer?
-        guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK
-        else
+        guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else
         {
             let message = String(cString: sqlite3_errmsg(db))
             throw NSError(domain: "SearchIndex", code: 3, userInfo: [NSLocalizedDescriptionKey: "Failed to prepare root nodes: \(message)"])
         }
         defer { sqlite3_finalize(stmt) }
         sqlite3_bind_int64(stmt, 1, sqlite3_int64(uid))
-
         var roots: [Int64] = []
         var rootNames: [Int64: String] = [:]
         while sqlite3_step(stmt) == SQLITE_ROW
@@ -101,7 +85,6 @@ public final class SearchIndex
             roots.append(nid)
             rootNames[nid] = name
         }
-
         var visited = Set<Int64>()
         for r in roots.sorted(by: { (rootNames[$0] ?? "") < (rootNames[$1] ?? "") })
         {
@@ -119,25 +102,17 @@ public final class SearchIndex
         let uid = try userId(for: username, db: db)
         let tokens = tokenize(query)
         if tokens.isEmpty { return [] }
-
-        // Precompute depths (shortest distance from any root for each node)
         let depths = try computeDepths(userId: uid)
-
-        // Build LIKE predicate for tokens (case-insensitive)
         let likeTokens = tokens.map { "%" + $0 + "%" }
-        let orClauses = Array(repeating: "(LOWER(n.name) LIKE ? OR LOWER(IFNULL(n.keywords,'')) LIKE ?)", count: likeTokens.count)
-            .joined(separator: " OR ")
+        let orClauses = Array(repeating: "(LOWER(n.name) LIKE ? OR LOWER(IFNULL(n.keywords,'')) LIKE ?)", count: likeTokens.count).joined(separator: " OR ")
         let sql = "SELECT n.id, n.type, n.name, LOWER(n.name), LOWER(IFNULL(n.keywords,'')) FROM search_nodes n WHERE n.user_id=? AND (" + orClauses + ");"
-
         var stmt: OpaquePointer?
-        guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK
-        else
+        guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else
         {
             let message = String(cString: sqlite3_errmsg(db))
             throw NSError(domain: "SearchIndex", code: 20, userInfo: [NSLocalizedDescriptionKey: "Failed to prepare search query: \(message)"])
         }
         defer { sqlite3_finalize(stmt) }
-
         var bindIndex: Int32 = 1
         sqlite3_bind_int64(stmt, bindIndex, sqlite3_int64(uid)); bindIndex += 1
         for t in likeTokens
@@ -146,13 +121,10 @@ public final class SearchIndex
             sqlite3_bind_text(stmt, bindIndex, (lower as NSString).utf8String, -1, SQLITE_TRANSIENT); bindIndex += 1
             sqlite3_bind_text(stmt, bindIndex, (lower as NSString).utf8String, -1, SQLITE_TRANSIENT); bindIndex += 1
         }
-
-        // Scoring weights
         let wExactName = 100.0
         let wPartialName = 50.0
         let wKeyword = 20.0
-        let depthPenalty = 5.0 // subtract per depth step from any root
-
+        let depthPenalty = 5.0
         var results: [(Int64, String, String, Double)] = []
         while sqlite3_step(stmt) == SQLITE_ROW
         {
@@ -161,7 +133,6 @@ public final class SearchIndex
             let nname = sqlite3_column_text(stmt, 2).flatMap { String(cString: $0) } ?? ""
             let lname = sqlite3_column_text(stmt, 3).flatMap { String(cString: $0) } ?? ""
             let lkeys = sqlite3_column_text(stmt, 4).flatMap { String(cString: $0) } ?? ""
-
             var score = 0.0
             for tok in tokens
             {
@@ -173,14 +144,10 @@ public final class SearchIndex
             score -= Double(d) * depthPenalty
             results.append((nid, ntype, nname, score))
         }
-
-        // Sort by score desc, then by name asc for stability
         results.sort { (a, b) in
             if a.3 == b.3 { return a.2.localizedCaseInsensitiveCompare(b.2) == .orderedAscending }
             return a.3 > b.3
         }
-
-        // Print results
         #if DEBUG
         print("[SearchIndex] Results for query: \(query)")
         for (id, type, name, s) in results
@@ -189,7 +156,6 @@ public final class SearchIndex
             print("  • [\(type)] \(name) — score: \(sStr) (id=\(id))")
         }
         #endif
-
         return results
     }
 
@@ -201,11 +167,9 @@ public final class SearchIndex
         var current: Int64? = id
         while let nid = current
         {
-            // Fetch node type and name
             var nodeStmt: OpaquePointer?
             let nodeSQL = "SELECT type, name FROM search_nodes WHERE id=? LIMIT 1;"
-            guard sqlite3_prepare_v2(db, nodeSQL, -1, &nodeStmt, nil) == SQLITE_OK
-            else
+            guard sqlite3_prepare_v2(db, nodeSQL, -1, &nodeStmt, nil) == SQLITE_OK else
             {
                 let message = String(cString: sqlite3_errmsg(db))
                 throw NSError(domain: "SearchIndex", code: 30, userInfo: [NSLocalizedDescriptionKey: "Failed to prepare node fetch: \(message)"])
@@ -225,8 +189,6 @@ public final class SearchIndex
             }
             sqlite3_finalize(nodeStmt)
             pathReversed.append((t, n))
-
-            // Fetch parent edge (if any)
             var parentStmt: OpaquePointer?
             let parentSQL = "SELECT parent_id FROM search_edges WHERE child_id=? LIMIT 1;"
             if sqlite3_prepare_v2(db, parentSQL, -1, &parentStmt, nil) == SQLITE_OK
@@ -254,8 +216,8 @@ public final class SearchIndex
     private func computeDepths(userId: Int32) throws -> [Int64: Int]
     {
         guard let db else { return [:] }
-        // Find root folders (folder nodes with no incoming edge)
-        let rootsSQL = """
+        let rootsSQL =
+        """
         SELECT n.id
         FROM search_nodes n
         WHERE n.user_id=? AND n.type='folder' AND NOT EXISTS (
@@ -263,15 +225,13 @@ public final class SearchIndex
         );
         """
         var stmt: OpaquePointer?
-        guard sqlite3_prepare_v2(db, rootsSQL, -1, &stmt, nil) == SQLITE_OK
-        else
+        guard sqlite3_prepare_v2(db, rootsSQL, -1, &stmt, nil) == SQLITE_OK else
         {
             let message = String(cString: sqlite3_errmsg(db))
             throw NSError(domain: "SearchIndex", code: 21, userInfo: [NSLocalizedDescriptionKey: "Failed to prepare roots for depth: \(message)"])
         }
         defer { sqlite3_finalize(stmt) }
         sqlite3_bind_int(stmt, 1, userId)
-
         var queue: [Int64] = []
         var depth: [Int64: Int] = [:]
         while sqlite3_step(stmt) == SQLITE_ROW
@@ -280,8 +240,6 @@ public final class SearchIndex
             queue.append(rid)
             depth[rid] = 0
         }
-
-        // BFS from all roots to compute shortest path depths
         while !queue.isEmpty
         {
             let current = queue.removeFirst()
@@ -318,11 +276,7 @@ public final class SearchIndex
     {
         let fm = FileManager.default
         let keys: [URLResourceKey] = [.isDirectoryKey, .isRegularFileKey]
-        guard let items = try? fm.contentsOfDirectory(at: folderURL, includingPropertiesForKeys: keys, options: [.skipsHiddenFiles])
-        else
-        {
-            return
-        }
+        guard let items = try? fm.contentsOfDirectory(at: folderURL, includingPropertiesForKeys: keys, options: [.skipsHiddenFiles]) else { return }
         for item in items
         {
             if (try? item.resourceValues(forKeys: Set(keys)).isDirectory) == true
@@ -338,10 +292,6 @@ public final class SearchIndex
                 let keywords = extractKeywords(fromSetAt: item, setName: setName)
                 _ = try findOrCreateNodeInParent(userId: userId, type: "set", name: setName, keywords: keywords, parentId: parentNodeId)
             }
-            else
-            {
-                // Ignore other files
-            }
         }
     }
 
@@ -349,11 +299,10 @@ public final class SearchIndex
     private func findOrCreateNodeInParent(userId: Int32, type: String, name: String, keywords: String?, parentId: Int64?) throws -> Int64
     {
         guard let db else { throw NSError(domain: "SearchIndex", code: 4, userInfo: [NSLocalizedDescriptionKey: "Database not open"]) }
-
         if let parentId
         {
-            // Try to find an existing child with this name and type under the parent
-            let selectSQL = """
+            let selectSQL =
+            """
             SELECT n.id
             FROM search_nodes n
             JOIN search_edges e ON e.child_id = n.id
@@ -361,8 +310,7 @@ public final class SearchIndex
             LIMIT 1;
             """
             var stmt: OpaquePointer?
-            guard sqlite3_prepare_v2(db, selectSQL, -1, &stmt, nil) == SQLITE_OK
-            else
+            guard sqlite3_prepare_v2(db, selectSQL, -1, &stmt, nil) == SQLITE_OK else
             {
                 let message = String(cString: sqlite3_errmsg(db))
                 throw NSError(domain: "SearchIndex", code: 5, userInfo: [NSLocalizedDescriptionKey: "Failed to prepare node lookup: \(message)"])
@@ -376,15 +324,14 @@ public final class SearchIndex
             sqlite3_finalize(stmt)
             if let id = found
             {
-                // Optionally update keywords
                 if let kw = keywords { try updateKeywordsIfNeeded(nodeId: id, keywords: kw) }
                 return id
             }
         }
         else
         {
-            // Root-level node with no incoming edge
-            let selectRoot = """
+            let selectRoot =
+            """
             SELECT n.id
             FROM search_nodes n
             LEFT JOIN search_edges e ON e.child_id = n.id
@@ -392,8 +339,7 @@ public final class SearchIndex
             LIMIT 1;
             """
             var stmt: OpaquePointer?
-            guard sqlite3_prepare_v2(db, selectRoot, -1, &stmt, nil) == SQLITE_OK
-            else
+            guard sqlite3_prepare_v2(db, selectRoot, -1, &stmt, nil) == SQLITE_OK else
             {
                 let message = String(cString: sqlite3_errmsg(db))
                 throw NSError(domain: "SearchIndex", code: 6, userInfo: [NSLocalizedDescriptionKey: "Failed to prepare root node lookup: \(message)"])
@@ -410,12 +356,9 @@ public final class SearchIndex
                 return id
             }
         }
-
-        // Insert node
         let insertNode = "INSERT INTO search_nodes (user_id, type, name, keywords) VALUES (?,?,?,?);"
         var insertStmt: OpaquePointer?
-        guard sqlite3_prepare_v2(db, insertNode, -1, &insertStmt, nil) == SQLITE_OK
-        else
+        guard sqlite3_prepare_v2(db, insertNode, -1, &insertStmt, nil) == SQLITE_OK else
         {
             let message = String(cString: sqlite3_errmsg(db))
             throw NSError(domain: "SearchIndex", code: 7, userInfo: [NSLocalizedDescriptionKey: "Failed to prepare node insert: \(message)"])
@@ -431,8 +374,7 @@ public final class SearchIndex
         {
             sqlite3_bind_null(insertStmt, 4)
         }
-        guard sqlite3_step(insertStmt) == SQLITE_DONE
-        else
+        guard sqlite3_step(insertStmt) == SQLITE_DONE else
         {
             let message = String(cString: sqlite3_errmsg(db))
             sqlite3_finalize(insertStmt)
@@ -440,8 +382,6 @@ public final class SearchIndex
         }
         sqlite3_finalize(insertStmt)
         let nodeId = sqlite3_last_insert_rowid(db)
-
-        // Insert edge if there is a parent
         if let parentId
         {
             let insertEdge = "INSERT OR IGNORE INTO search_edges (parent_id, child_id) VALUES (?,?);"
@@ -454,7 +394,6 @@ public final class SearchIndex
                 sqlite3_finalize(edgeStmt)
             }
         }
-
         return nodeId
     }
 
@@ -464,11 +403,7 @@ public final class SearchIndex
         guard let db else { return }
         let select = "SELECT keywords FROM search_nodes WHERE id=?;"
         var stmt: OpaquePointer?
-        guard sqlite3_prepare_v2(db, select, -1, &stmt, nil) == SQLITE_OK
-        else
-        {
-            return
-        }
+        guard sqlite3_prepare_v2(db, select, -1, &stmt, nil) == SQLITE_OK else { return }
         sqlite3_bind_int64(stmt, 1, nodeId)
         var current: String? = nil
         if sqlite3_step(stmt) == SQLITE_ROW
@@ -506,8 +441,7 @@ public final class SearchIndex
     {
         var stmt: OpaquePointer?
         let sql = "SELECT id FROM users WHERE username=? LIMIT 1;"
-        guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK
-        else
+        guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else
         {
             let message = String(cString: sqlite3_errmsg(db))
             throw NSError(domain: "SearchIndex", code: 9, userInfo: [NSLocalizedDescriptionKey: "Failed to prepare user id query: \(message)"])
@@ -527,8 +461,8 @@ public final class SearchIndex
         guard let db else { return }
         if visited.contains(nodeId) { return }
         visited.insert(nodeId)
-
-        let childrenSQL = """
+        let childrenSQL =
+        """
         SELECT n.id, n.type, n.name
         FROM search_edges e
         JOIN search_nodes n ON n.id = e.child_id
@@ -536,15 +470,13 @@ public final class SearchIndex
         ORDER BY n.type, n.name COLLATE NOCASE;
         """
         var stmt: OpaquePointer?
-        guard sqlite3_prepare_v2(db, childrenSQL, -1, &stmt, nil) == SQLITE_OK
-        else
+        guard sqlite3_prepare_v2(db, childrenSQL, -1, &stmt, nil) == SQLITE_OK else
         {
             let message = String(cString: sqlite3_errmsg(db))
             throw NSError(domain: "SearchIndex", code: 12, userInfo: [NSLocalizedDescriptionKey: "Failed to prepare children query: \(message)"])
         }
         defer { sqlite3_finalize(stmt) }
         sqlite3_bind_int64(stmt, 1, nodeId)
-
         while sqlite3_step(stmt) == SQLITE_ROW
         {
             let cid = sqlite3_column_int64(stmt, 0)
@@ -579,7 +511,6 @@ public final class SearchIndex
                 }
             }
         }
-        // Deduplicate while preserving order
         var seen = Set<String>()
         let deduped = tokens.filter { token in
             if token.isEmpty { return false }
@@ -610,10 +541,8 @@ public final class SearchIndex
         }
         let cleaned = String(String.UnicodeScalarView(scalars))
         let parts = cleaned.split(whereSeparator: { $0.isWhitespace })
-        // Optionally drop very short tokens (like single-letter) except numbers
         return parts.map { String($0) }.filter { tok in
             if tok.count >= 2 { return true }
-            // keep single-digit numbers
             return Int(tok) != nil
         }
     }

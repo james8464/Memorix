@@ -1,101 +1,113 @@
-// Initialization & properties
 import SwiftUI
 import SQLite3
 
-class LoginScreenViewModel: ObservableObject {
-    // Getters/Setters (Published properties)
+// view model for login screen logic
+class LoginScreenViewModel: ObservableObject
+{
     @Published var username: String = ""
     @Published var password: String = ""
-
     @Published var isLoggedIn: Bool = false
     @Published var showLoginError: Bool = false
     @Published var loginErrorMessage: String = ""
 
-    // Main logic
-    func signIn() {
+    // attempts to sign in with entered credentials
+    func signIn()
+    {
         let trimmedUser = username.trimmingCharacters(in: .whitespacesAndNewlines)
         let trimmedPass = password.trimmingCharacters(in: .whitespacesAndNewlines)
-
-        guard !trimmedUser.isEmpty, !trimmedPass.isEmpty else {
-            loginErrorMessage = "Please enter both username and password."
+        guard !trimmedUser.isEmpty, !trimmedPass.isEmpty else
+        {
+            loginErrorMessage = "Please enter both username and password"
             showLoginError = true
             return
         }
-
-        do {
+        do
+        {
             let exists = try checkCredentials(username: trimmedUser, password: trimmedPass)
-            if exists {
+            if exists
+            {
                 UserSession.setCurrentUsername(trimmedUser)
                 isLoggedIn = true
-            } else {
-                loginErrorMessage = "Invalid username or password."
+            }
+            else
+            {
+                loginErrorMessage = "Invalid username or password"
                 showLoginError = true
             }
-        } catch {
-            loginErrorMessage = "Couldn't check credentials.\n\n" + error.localizedDescription
+        }
+        catch
+        {
+            loginErrorMessage = "Couldn't check credentials\n\n" + error.localizedDescription
             showLoginError = true
         }
     }
 
-    private func checkCredentials(username: String, password: String) throws -> Bool {
-        
+    // checks credentials against database
+    private func checkCredentials(username: String, password: String) throws -> Bool
+    {
         _ = try DatabaseManager.ensureDatabaseExists()
-
         var db: OpaquePointer?
-        if sqlite3_open(DatabaseManager.databaseURL.path, &db) != SQLITE_OK {
+        if sqlite3_open(DatabaseManager.databaseURL.path, &db) != SQLITE_OK
+        {
             let message = String(cString: sqlite3_errmsg(db))
             throw NSError(domain: "LoginViewModel", code: 200, userInfo: [NSLocalizedDescriptionKey: "Failed to open database: \(message)"])
         }
         defer { if let db { sqlite3_close(db) } }
-
         let safeUsername = username.replacingOccurrences(of: "'", with: "''")
         let safePassword = password.replacingOccurrences(of: "'", with: "''")
         let sql = "SELECT 1 FROM users WHERE username='\(safeUsername)' AND password='\(safePassword)' LIMIT 1;"
-
         var matchFound = false
-
         var stmt: OpaquePointer?
-        if sqlite3_prepare_v2(db, sql, -1, &stmt, nil) != SQLITE_OK {
+        if sqlite3_prepare_v2(db, sql, -1, &stmt, nil) != SQLITE_OK
+        {
             let message = String(cString: sqlite3_errmsg(db))
             throw NSError(domain: "LoginViewModel", code: 201, userInfo: [NSLocalizedDescriptionKey: "Failed to prepare SELECT: \(message)"])
         }
         defer { sqlite3_finalize(stmt) }
-
         let stepResult = sqlite3_step(stmt)
-        if stepResult == SQLITE_ROW {
+        if stepResult == SQLITE_ROW
+        {
             matchFound = true
-        } else if stepResult == SQLITE_DONE {
+        }
+        else if stepResult == SQLITE_DONE
+        {
             matchFound = false
-        } else {
+        }
+        else
+        {
             let message = String(cString: sqlite3_errmsg(db))
             throw NSError(domain: "LoginViewModel", code: 202, userInfo: [NSLocalizedDescriptionKey: "Failed to execute SELECT: \(message)"])
         }
-
         return matchFound
     }
 }
 
-// Main body
-struct LoginView: View {
+// main login screen view
+struct LoginView: View
+{
     @Binding var currentScreen: AppScreen
     @StateObject private var viewModel = LoginScreenViewModel()
-
     @FocusState private var focusedField: Field?
     @State private var cardAppear: Bool = false
     @State private var isPressed: Bool = false
 
-    private enum Field {
+    private enum Field
+    {
         case username
         case password
     }
 
-    var body: some View {
-        VStack(spacing: 0) {
+    var body: some View
+    {
+        VStack(spacing: 0)
+        {
             Spacer(minLength: 32)
-
-            VStack(spacing: 28) {
-                VStack(spacing: 18) {
-                    ZStack {
+            VStack(spacing: 28)
+            {
+                VStack(spacing: 18)
+                {
+                    ZStack
+                    {
                         Circle()
                             .frame(width: 88, height: 88)
                             .glassEffect(.regular.interactive(), in: .circle)
@@ -109,7 +121,6 @@ struct LoginView: View {
                         .scale
                         .combined(with: .opacity)
                     )
-
                     Text("Sign in")
                         .font(
                             .system(
@@ -120,8 +131,8 @@ struct LoginView: View {
                         )
                         .foregroundStyle(Color.white)
                 }
-
-                VStack(spacing: 14) {
+                VStack(spacing: 14)
+                {
                     TextField(
                         "Username",
                         text: $viewModel.username
@@ -160,10 +171,10 @@ struct LoginView: View {
                     .foregroundStyle(Color.white)
                     .focused($focusedField, equals: .username)
                     .submitLabel(.next)
-                    .onSubmit {
+                    .onSubmit
+                    {
                         focusedField = .password
                     }
-
                     SecureField(
                         "Password",
                         text: $viewModel.password
@@ -202,14 +213,17 @@ struct LoginView: View {
                     .foregroundStyle(Color.white)
                     .focused($focusedField, equals: .password)
                     .submitLabel(.go)
-                    .onSubmit {
+                    .onSubmit
+                    {
                         viewModel.signIn()
                     }
                 }
-
-                Button(action: {
+                Button
+                {
                     viewModel.signIn()
-                }) {
+                }
+                label:
+                {
                     Text("Sign in")
                         .font(
                             .system(
@@ -235,19 +249,18 @@ struct LoginView: View {
                     value: isPressed
                 )
                 .pressEvents(
-                    onPress: {
-                        isPressed = true
-                    },
-                    onRelease: {
-                        isPressed = false
-                    }
+                    onPress: { isPressed = true },
+                    onRelease: { isPressed = false }
                 )
-
-                Button(action: {
-                    withAnimation(.easeInOut(duration: 0.2)) {
+                Button
+                {
+                    withAnimation(.easeInOut(duration: 0.2))
+                    {
                         currentScreen = .createAccount
                     }
-                }) {
+                }
+                label:
+                {
                     Text("Create account")
                         .font(
                             .system(
@@ -304,63 +317,67 @@ struct LoginView: View {
                 .easeOut(duration: 0.25),
                 value: cardAppear
             )
-            .onAppear {
+            .onAppear
+            {
                 cardAppear = true
             }
-            .onChange(of: viewModel.isLoggedIn) { _, loggedIn in
-                if loggedIn {
+            .onChange(of: viewModel.isLoggedIn)
+            { _, loggedIn in
+                if loggedIn
+                {
                     focusedField = nil
-                    withAnimation(.easeInOut) {
+                    withAnimation(.easeInOut)
+                    {
                         currentScreen = .home
                     }
                 }
             }
-
             Spacer(minLength: 48)
         }
-        .frame(
-            maxWidth: .infinity,
-            maxHeight: .infinity
-        )
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(AppColors.background)
         .ignoresSafeArea()
         .alert(
             "Unable to Log In",
             isPresented: $viewModel.showLoginError
-        ) {
-            Button("OK", role: .cancel) {
+        )
+        {
+            Button("OK", role: .cancel)
+            {
             }
-        } message: {
+        }
+        message:
+        {
             Text(viewModel.loginErrorMessage)
         }
     }
 }
 
-// Main body
-fileprivate struct PressEvents: ViewModifier {
+// view modifier for press events
+fileprivate struct PressEvents: ViewModifier
+{
     let onPress: () -> Void
     let onRelease: () -> Void
 
-    func body(content: Content) -> some View {
+    func body(content: Content) -> some View
+    {
         content
             .simultaneousGesture(
                 DragGesture(minimumDistance: 0)
-                    .onChanged { _ in
-                        onPress()
-                    }
-                    .onEnded { _ in
-                        onRelease()
-                    }
+                    .onChanged { _ in onPress() }
+                    .onEnded { _ in onRelease() }
             )
     }
 }
 
-// Getters/Setters (helpers)
-fileprivate extension View {
+// extension for adding press events to views
+fileprivate extension View
+{
     func pressEvents(
         onPress: @escaping () -> Void,
         onRelease: @escaping () -> Void
-    ) -> some View {
+    ) -> some View
+    {
         self.modifier(
             PressEvents(
                 onPress: onPress,
@@ -370,8 +387,11 @@ fileprivate extension View {
     }
 }
 
-#Preview {
-    StatefulPreviewWrapper(AppScreen.login) { binding in
+#Preview
+{
+    StatefulPreviewWrapper(AppScreen.login)
+    { binding in
         LoginView(currentScreen: binding)
     }
 }
+

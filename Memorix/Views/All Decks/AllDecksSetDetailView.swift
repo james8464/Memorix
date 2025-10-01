@@ -1,16 +1,21 @@
 import SwiftUI
 import Foundation
 import SQLite3
+import Combine
 
-struct SetDetailView: View {
+// displays the details for a flashcard set
+struct SetDetailView: View
+{
     let set: FlashcardSet
     @StateObject private var model = SetDetailModel()
-    @State private var showDeleteConfirm: Bool = false
+    @State private var showDeleteConfirm = false
 
-    var body: some View {
-        VStack(alignment: .leading, spacing: 18) {
-            // Header row with icon, name, and quick actions
-            HStack(spacing: 10) {
+    var body: some View
+    {
+        VStack(alignment: .leading, spacing: 18)
+        {
+            HStack(spacing: 10)
+            {
                 Image(systemName: "rectangle.stack")
                     .font(.title2.weight(.semibold))
                     .foregroundStyle(Color.white)
@@ -21,8 +26,10 @@ struct SetDetailView: View {
                     .multilineTextAlignment(.leading)
                     .fixedSize(horizontal: false, vertical: true)
                 Spacer()
-                HStack(spacing: 10) {
-                    Button(action: { AllDecksActions.rename(.set(set)) }) {
+                HStack(spacing: 10)
+                {
+                    Button(action: { AllDecksActions.rename(.set(set)) })
+                    {
                         Label("Rename", systemImage: "pencil")
                             .font(.system(size: 15, weight: .semibold))
                             .foregroundStyle(Color.white)
@@ -31,10 +38,11 @@ struct SetDetailView: View {
                             .glassEffect(.regular, in: .rect(cornerRadius: 12))
                     }
                     .buttonStyle(.plain)
-
-                    Button(action: {
+                    Button(action:
+                    {
                         NotificationCenter.default.post(name: .navigateToNewCardsRequested, object: set)
-                    }) {
+                    })
+                    {
                         Label("Edit", systemImage: "square.and.pencil")
                             .font(.system(size: 15, weight: .semibold))
                             .foregroundStyle(Color.white)
@@ -43,8 +51,8 @@ struct SetDetailView: View {
                             .glassEffect(.regular, in: .rect(cornerRadius: 12))
                     }
                     .buttonStyle(.plain)
-
-                    Button(action: { showDeleteConfirm = true }) {
+                    Button(action: { showDeleteConfirm = true })
+                    {
                         Image(systemName: "trash")
                             .font(.system(size: 15, weight: .semibold))
                             .foregroundStyle(Color.white)
@@ -56,9 +64,8 @@ struct SetDetailView: View {
                 }
                 .fixedSize(horizontal: true, vertical: true)
             }
-
-            // Preview card
-            ZStack {
+            ZStack
+            {
                 RoundedRectangle(cornerRadius: 22, style: .continuous)
                     .fill(Color.clear)
                     .glassEffect(.regular, in: .rect(cornerRadius: 22))
@@ -66,9 +73,10 @@ struct SetDetailView: View {
                         RoundedRectangle(cornerRadius: 22, style: .continuous)
                             .stroke(Color.white.opacity(0.10), lineWidth: 1)
                     )
-
-                VStack(spacing: 10) {
-                    if let term = model.firstTerm, let def = model.firstDefinition, (model.cardsCount ?? 0) > 0 {
+                VStack(spacing: 10)
+                {
+                    if let term = model.firstTerm, let def = model.firstDefinition, (model.cardsCount ?? 0) > 0
+                    {
                         Text(term)
                             .font(.title2.weight(.bold))
                             .foregroundStyle(.white)
@@ -77,12 +85,15 @@ struct SetDetailView: View {
                             .font(.body)
                             .foregroundStyle(Color.white.opacity(0.85))
                             .multilineTextAlignment(.center)
-                    } else if (model.cardsCount ?? 0) == 0 {
+                    }
+                    else if (model.cardsCount ?? 0) == 0
+                    {
                         Text("Empty set")
                             .font(.headline.weight(.semibold))
                             .foregroundStyle(Color.white.opacity(0.85))
-                    } else {
-                        // Fallback if we couldn't parse term/definition
+                    }
+                    else
+                    {
                         Text("Preview unavailable")
                             .font(.headline.weight(.semibold))
                             .foregroundStyle(Color.white.opacity(0.85))
@@ -92,22 +103,26 @@ struct SetDetailView: View {
             }
             .frame(maxWidth: .infinity)
             .frame(height: 260)
-
-            // Basic metadata under the preview
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: 8)
+            {
                 Text("Flashcard Set: \(set.name)")
                     .font(.title2.weight(.semibold))
                     .foregroundStyle(.white)
-                HStack(spacing: 18) {
-                    if let created = model.createdAt {
-                        HStack(spacing: 6) {
+                HStack(spacing: 18)
+                {
+                    if let created = model.createdAt
+                    {
+                        HStack(spacing: 6)
+                        {
                             Image(systemName: "calendar")
                             Text("Created: \(created)")
                         }
                         .foregroundStyle(Color.white.opacity(0.85))
                     }
-                    if let count = model.cardsCount {
-                        HStack(spacing: 6) {
+                    if let count = model.cardsCount
+                    {
+                        HStack(spacing: 6)
+                        {
                             Image(systemName: "square.grid.2x2")
                             Text("Cards: \(count)")
                         }
@@ -116,16 +131,20 @@ struct SetDetailView: View {
                 }
                 .font(.subheadline)
             }
-
-            // Game mode buttons (non-functional for now)
             let gameModes = ["Flashcard", "Quiz", "Blocks", "Memory Maze", "Host"]
-            LazyVGrid(columns: [
-                GridItem(.flexible(minimum: 120), spacing: 12),
-                GridItem(.flexible(minimum: 120), spacing: 12),
-                GridItem(.flexible(minimum: 120), spacing: 12)
-            ], spacing: 12) {
-                ForEach(gameModes, id: \.self) { title in
-                    Button(action: {}) {
+            LazyVGrid(
+                columns: [
+                    GridItem(.flexible(minimum: 120), spacing: 12),
+                    GridItem(.flexible(minimum: 120), spacing: 12),
+                    GridItem(.flexible(minimum: 120), spacing: 12)
+                ],
+                spacing: 12
+            )
+            {
+                ForEach(gameModes, id: \.self)
+                { title in
+                    Button(action: {})
+                    {
                         Text(title)
                             .font(.system(size: 15, weight: .semibold))
                             .foregroundStyle(.white)
@@ -136,28 +155,31 @@ struct SetDetailView: View {
                     .buttonStyle(.plain)
                 }
             }
-
             Spacer(minLength: 0)
         }
         .padding()
         .onAppear { model.load(for: set) }
         .onChange(of: set.id) { _, _ in model.load(for: set) }
-        .onReceive(NotificationCenter.default.publisher(for: .allDecksDataDidChange)) { _ in
-            model.load(for: set)
-        }
-        .confirmationDialog("Delete this set?", isPresented: $showDeleteConfirm, titleVisibility: .visible) {
-            Button("Delete", role: .destructive) {
+        .onReceive(NotificationCenter.default.publisher(for: .allDecksDataDidChange)) { _ in model.load(for: set) }
+        .confirmationDialog("Delete this set?", isPresented: $showDeleteConfirm, titleVisibility: .visible)
+        {
+            Button("Delete", role: .destructive)
+            {
                 AllDecksActions.delete(.set(set))
             }
             Button("Cancel", role: .cancel) {}
-        } message: {
+        } message:
+        {
             Text("This action cannot be undone.")
         }
     }
 
+    // displays a metadata row for the set
     @ViewBuilder
-    private func metaRow(label: String, value: String) -> some View {
-        HStack {
+    private func metaRow(label: String, value: String) -> some View
+    {
+        HStack
+        {
             Text(label)
                 .foregroundStyle(Color.white)
             Spacer()
@@ -168,7 +190,9 @@ struct SetDetailView: View {
     }
 }
 
-final class SetDetailModel: ObservableObject {
+// manages and loads set details
+final class SetDetailModel: ObservableObject
+{
     @Published var cardsCount: Int?
     @Published var fileSize: String?
     @Published var createdAt: String?
@@ -176,11 +200,12 @@ final class SetDetailModel: ObservableObject {
     @Published var folderName: String?
     @Published var filePath: String?
     @Published var relativePath: String?
-
     @Published var firstTerm: String?
     @Published var firstDefinition: String?
 
-    func load(for set: FlashcardSet) {
+    // loads set details from disk and database
+    func load(for set: FlashcardSet)
+    {
         cardsCount = nil
         fileSize = nil
         createdAt = nil
@@ -190,68 +215,62 @@ final class SetDetailModel: ObservableObject {
         relativePath = nil
         firstTerm = nil
         firstDefinition = nil
-
         guard let username = UserSession.currentUsername else { return }
         let root = DatabaseManager.userFolderURL(username: username)
         guard let setURL = AllDecksActions.findSetFileURL(named: set.name, under: root) else { return }
-
-        // File info
         filePath = setURL.path
         let relPrefix = root.path.hasSuffix("/") ? root.path : root.path + "/"
         relativePath = setURL.path.replacingOccurrences(of: relPrefix, with: "")
-        if let attrs = try? FileManager.default.attributesOfItem(atPath: setURL.path),
-           let size = attrs[.size] as? NSNumber {
+        if let attrs = try? FileManager.default.attributesOfItem(atPath: setURL.path), let size = attrs[.size] as? NSNumber
+        {
             fileSize = humanReadableByteCount(size.int64Value)
         }
-
-        // Parse JSON to count cards and extract the first card preview.
-        if let data = try? Data(contentsOf: setURL),
-           let json = try? JSONSerialization.jsonObject(with: data, options: []) as? [String: Any],
-           let cardsAny = json["cards"] as? [Any] {
+        if let data = try? Data(contentsOf: setURL), let json = try? JSONSerialization.jsonObject(with: data, options: []) as? [String: Any], let cardsAny = json["cards"] as? [Any]
+        {
             cardsCount = cardsAny.count
-            if let first = cardsAny.first as? [String: Any] {
-                // Prefer "term" / "definition"; fall back to common alternatives.
+            if let first = cardsAny.first as? [String: Any]
+            {
                 let termKeys = ["term", "front", "question", "prompt"]
                 let defKeys = ["definition", "back", "answer", "response"]
                 firstTerm = termKeys.compactMap { key in first[key] as? String }.first
                 firstDefinition = defKeys.compactMap { key in first[key] as? String }.first
             }
         }
-
-        // DB lookups
         do { _ = try DatabaseManager.ensureDatabaseExists() } catch { return }
         var db: OpaquePointer?
         guard sqlite3_open(DatabaseManager.databaseURL.path, &db) == SQLITE_OK else { return }
         defer { if let db { sqlite3_close(db) } }
-
         guard let userId = dbUserId(for: username, db: db) else { return }
-
-        // Query flashcard_sets by file_path
         let selectSetSQL = "SELECT id, folder_id, created_at, updated_at FROM flashcard_sets WHERE user_id=? AND file_path=? LIMIT 1;"
         var stmt: OpaquePointer?
-        if sqlite3_prepare_v2(db, selectSetSQL, -1, &stmt, nil) == SQLITE_OK {
+        if sqlite3_prepare_v2(db, selectSetSQL, -1, &stmt, nil) == SQLITE_OK
+        {
             sqlite3_bind_int64(stmt, 1, sqlite3_int64(userId))
             sqlite3_bind_text(stmt, 2, (setURL.path as NSString).utf8String, -1, nil)
-            if sqlite3_step(stmt) == SQLITE_ROW {
-                // let setId = sqlite3_column_int64(stmt, 0)
+            if sqlite3_step(stmt) == SQLITE_ROW
+            {
                 let folderIdValue = sqlite3_column_type(stmt, 1) == SQLITE_NULL ? nil : Int(sqlite3_column_int64(stmt, 1))
                 if let cStr = sqlite3_column_text(stmt, 2) { createdAt = parseISO8601(String(cString: cStr)) }
                 if let uStr = sqlite3_column_text(stmt, 3) { updatedAt = parseISO8601(String(cString: uStr)) }
-
-                // Resolve folder name
-                if let folderId = folderIdValue {
+                if let folderId = folderIdValue
+                {
                     let selectFolderSQL = "SELECT name FROM folders WHERE id=? LIMIT 1;"
                     var stmt2: OpaquePointer?
-                    if sqlite3_prepare_v2(db, selectFolderSQL, -1, &stmt2, nil) == SQLITE_OK {
+                    if sqlite3_prepare_v2(db, selectFolderSQL, -1, &stmt2, nil) == SQLITE_OK
+                    {
                         sqlite3_bind_int64(stmt2, 1, sqlite3_int64(folderId))
-                        if sqlite3_step(stmt2) == SQLITE_ROW {
-                            if let nameC = sqlite3_column_text(stmt2, 0) {
+                        if sqlite3_step(stmt2) == SQLITE_ROW
+                        {
+                            if let nameC = sqlite3_column_text(stmt2, 0)
+                            {
                                 folderName = String(cString: nameC)
                             }
                         }
                         sqlite3_finalize(stmt2)
                     }
-                } else {
+                }
+                else
+                {
                     folderName = "(None)"
                 }
             }
@@ -259,37 +278,44 @@ final class SetDetailModel: ObservableObject {
         }
     }
 
-    private func dbUserId(for username: String, db: OpaquePointer?) -> Int? {
+    // gets the user id from the database
+    private func dbUserId(for username: String, db: OpaquePointer?) -> Int?
+    {
         let sql = "SELECT id FROM users WHERE username=? LIMIT 1;"
         var stmt: OpaquePointer?
         guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else { return nil }
         defer { sqlite3_finalize(stmt) }
         sqlite3_bind_text(stmt, 1, (username as NSString).utf8String, -1, nil)
-        if sqlite3_step(stmt) == SQLITE_ROW {
+        if sqlite3_step(stmt) == SQLITE_ROW
+        {
             return Int(sqlite3_column_int64(stmt, 0))
         }
         return nil
     }
 
-    private func humanReadableByteCount(_ bytes: Int64) -> String {
+    // formats a byte count as a human readable string
+    private func humanReadableByteCount(_ bytes: Int64) -> String
+    {
         let units = ["B", "KB", "MB", "GB", "TB"]
         var b = Double(bytes)
         var i = 0
-        while b >= 1024 && i < units.count - 1 {
+        while b >= 1024 && i < units.count - 1
+        {
             b /= 1024
             i += 1
         }
         return String(format: i == 0 ? "%.0f %@" : "%.1f %@", b, units[i])
     }
 
-    private func parseISO8601(_ s: String) -> String {
-        // DB uses strftime('%Y-%m-%dT%H:%M:%fZ','now')
-        // Example: 2024-05-21T12:34:56.123Z
+    // parses an ISO8601 date string to a readable format
+    private func parseISO8601(_ s: String) -> String
+    {
         let fmt = DateFormatter()
         fmt.locale = Locale(identifier: "en_US_POSIX")
         fmt.timeZone = TimeZone(secondsFromGMT: 0)
         fmt.dateFormat = "yyyy-MM-dd'T'HH:mm:ss.SSS'Z'"
-        if let d = fmt.date(from: s) {
+        if let d = fmt.date(from: s)
+        {
             let out = DateFormatter()
             out.locale = Locale.current
             out.timeZone = TimeZone.current

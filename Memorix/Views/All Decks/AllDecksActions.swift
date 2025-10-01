@@ -1,75 +1,82 @@
 import SwiftUI
 
-/// Central namespace for context menu actions used by AllDecksView.
-///
-/// Each action is split into its own extension file for organization.
+/// Central namespace for context menu actions used by AllDecksView
 public enum AllDecksActions {}
 
-public extension Notification.Name {
+public extension Notification.Name 
+{
     static let allDecksDataDidChange = Notification.Name("AllDecksDataDidChange")
 }
 
-// MARK: - Shared helpers
-public extension AllDecksActions {
-    /// Simple utility to present not-implemented alerts in development.
-    static func notImplemented(_ message: String = "") {
+public extension AllDecksActions 
+{
+    // utility to print not implemented message in debug
+    static func notImplemented(_ message: String = "") 
+    {
         #if DEBUG
         print("[AllDecksActions] Not implemented: \(message)")
         #endif
     }
 
-    /// Post a change notification so views can refresh their data.
-    static func notifyDataChanged() {
-        Task { @MainActor in
-            NotificationCenter.default.post(name: .allDecksDataDidChange, object: nil)
-        }
+    // posts a notification to refresh deck data
+    static func notifyDataChanged() 
+    {
+        NotificationCenter.default.post(name: .allDecksDataDidChange, object: nil)
     }
 
-    /// Resolve the current user's root folder inside Application Support/appData
-    static func resolveUserRoot() -> URL? {
+    // gets the current user's root folder URL
+    static func resolveUserRoot() -> URL? 
+    {
         guard let username = UserSession.currentUsername else { return nil }
         return DatabaseManager.userFolderURL(username: username)
     }
 
-    /// Recursively find a folder URL by name under the given root.
-    static func findFolderURL(named name: String, under root: URL) -> URL? {
+    // finds a folder URL by name under the given root directory
+    static func findFolderURL(named name: String, under root: URL) -> URL? 
+    {
         if root.lastPathComponent == name { return root }
         let fm = FileManager.default
-        let keys: Set<URLResourceKey> = [.isDirectoryKey]
+        let keys: [URLResourceKey] = [.isDirectoryKey]
         guard let enumerator = fm.enumerator(
             at: root,
-            includingPropertiesForKeys: Array(keys),
+            includingPropertiesForKeys: keys,
             options: [.skipsHiddenFiles, .skipsPackageDescendants]
-        ) else {
+        ) else 
+        {
             return nil
         }
-        for case let url as URL in enumerator {
-            if let values = try? url.resourceValues(forKeys: keys),
+        for case let url as URL in enumerator 
+        {
+            if let values = try? url.resourceValues(forKeys: Set(keys)),
                values.isDirectory == true,
-               url.lastPathComponent == name {
+               url.lastPathComponent == name 
+            {
                 return url
             }
         }
         return nil
     }
 
-    /// Recursively find a set file URL by matching the filename without its extension.
-    static func findSetFileURL(named name: String, under root: URL) -> URL? {
+    // finds a set file URL by matching filename without extension
+    static func findSetFileURL(named name: String, under root: URL) -> URL? 
+    {
         let fm = FileManager.default
-        let keys: Set<URLResourceKey> = [.isRegularFileKey]
+        let keys: [URLResourceKey] = [.isRegularFileKey]
         guard let enumerator = fm.enumerator(
             at: root,
-            includingPropertiesForKeys: Array(keys),
+            includingPropertiesForKeys: keys,
             options: [.skipsHiddenFiles, .skipsPackageDescendants]
-        ) else {
+        ) else 
+        {
             return nil
         }
-        for case let url as URL in enumerator {
-            if let values = try? url.resourceValues(forKeys: keys),
-               values.isRegularFile == true {
-                if url.deletingPathExtension().lastPathComponent == name {
-                    return url
-                }
+        for case let url as URL in enumerator 
+        {
+            if let values = try? url.resourceValues(forKeys: Set(keys)),
+               values.isRegularFile == true,
+               url.deletingPathExtension().lastPathComponent == name 
+            {
+                return url
             }
         }
         return nil
