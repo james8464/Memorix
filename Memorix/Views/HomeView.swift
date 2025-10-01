@@ -4,6 +4,7 @@ import SwiftUI
 struct HomeView: View {
     @State private var selectedSection: HomeSection = .overview
     @State private var navObserverAdded: Bool = false
+    @State private var editingSetForNewCards: FlashcardSet? = nil
 
     private enum HomeSection {
         case overview
@@ -74,6 +75,14 @@ struct HomeView: View {
         }
         .onReceive(NotificationCenter.default.publisher(for: .navigateToAllDecksRequested)) { notification in
             withAnimation(.easeInOut(duration: 0.18)) { selectedSection = .allDecks }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .navigateToNewCardsRequested)) { notification in
+            if let set = notification.object as? FlashcardSet {
+                editingSetForNewCards = set
+            } else {
+                editingSetForNewCards = nil
+            }
+            withAnimation(.easeInOut(duration: 0.18)) { selectedSection = .newCards }
         }
         .onChange(of: selectedSection) { newSection in
             if newSection == .allDecks {
@@ -169,7 +178,7 @@ struct HomeView: View {
         case .allDecks:
             AllDecksView()
         case .newCards:
-            NewCardsView(onBack: { withAnimation(.easeInOut(duration: 0.18)) { selectedSection = .allDecks } })
+            NewCardsView(editingSet: editingSetForNewCards, onBack: { withAnimation(.easeInOut(duration: 0.18)) { selectedSection = .allDecks; editingSetForNewCards = nil } })
         case .stats:
             // Placeholder for Stats view
             Text("Stats")
@@ -343,6 +352,10 @@ struct HomeView: View {
             )
         }
     }
+}
+
+extension Notification.Name {
+    static let navigateToNewCardsRequested = Notification.Name("navigateToNewCardsRequested")
 }
 
 #Preview {

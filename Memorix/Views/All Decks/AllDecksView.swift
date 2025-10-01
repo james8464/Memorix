@@ -751,10 +751,6 @@ fileprivate struct BottomToolbar: View
             {
                 toolbarTextButton(title: "New Folder", systemImage: "folder.badge.plus") { }
                 toolbarTextButton(title: "New Flashcard Set", systemImage: "doc.text.fill") { }
-                toolbarTextButton(title: "Test Search", systemImage: "magnifyingglass")
-                {
-                    runTestSearch()
-                }
             }
             Spacer()
             GlassEffectContainer(spacing: 8)
@@ -812,43 +808,6 @@ fileprivate struct BottomToolbar: View
             .glassEffect(.regular, in: .rect(cornerRadius: 14))
         }
         .buttonStyle(.plain)
-    }
-
-    // show a simple alert and run a test search
-    private func runTestSearch()
-    {
-        guard let username = sessionUsername
-        else
-        {
-            print("[SearchIndex] No current user; cannot run test search.")
-            return
-        }
-        let alert = NSAlert()
-        alert.alertStyle = .informational
-        alert.messageText = "Test Search"
-        alert.informativeText = "Enter a search query:"
-        alert.addButton(withTitle: "Search")
-        alert.addButton(withTitle: "Cancel")
-        let textField = NSTextField(string: "")
-        textField.frame = NSRect(x: 0, y: 0, width: 260, height: 24)
-        alert.accessoryView = textField
-        NSApp.activate(ignoringOtherApps: true)
-        let response = alert.runModal()
-        guard response == .alertFirstButtonReturn else { return }
-        let query = textField.stringValue
-        DispatchQueue.global(qos: .userInitiated).async
-        {
-            do
-            {
-                let idx = try SearchIndex(username: username)
-                try idx.build()
-                _ = try idx.search(query: query)
-            }
-            catch
-            {
-                print("[SearchIndex] Failed: \(error.localizedDescription)")
-            }
-        }
     }
 }
 

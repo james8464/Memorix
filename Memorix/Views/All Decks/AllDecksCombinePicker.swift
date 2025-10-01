@@ -20,33 +20,25 @@ public struct AllDecksCombinePicker: View {
     }
 
     public var body: some View {
-        VStack(spacing: 12) {
+        VStack(alignment: .leading, spacing: 16) {
             header
             content
             footer
         }
-        .padding(12)
+        .padding(20)
         .frame(minWidth: 520, minHeight: 480)
-        .background(
-            RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .fill(Color.clear)
-                .glassEffect(.regular, in: .rect(cornerRadius: 16))
-        )
     }
 
     private var header: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 6) {
             Text("Combine into ‘\(targetName)’")
-                .font(.title3.weight(.semibold))
+                .font(.system(size: 20, weight: .semibold))
                 .foregroundStyle(.white)
+            Text("Select one or more sets from your library to merge.")
+                .font(.subheadline)
+                .foregroundStyle(.white.opacity(0.75))
             breadcrumb
         }
-        .padding(8)
-        .background(
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .fill(Color.clear)
-                .glassEffect(.regular, in: .rect(cornerRadius: 12))
-        )
     }
 
     private var breadcrumb: some View {
@@ -58,91 +50,75 @@ public struct AllDecksCombinePicker: View {
                         currentFolder = url
                         selections = selections.filter { $0.deletingLastPathComponent() == url }
                     }) {
-                        HStack(spacing: 6) {
-                            Image(systemName: "folder")
+                        HStack(spacing: 4) {
+                            if idx == 0 { Image(systemName: "house") }
                             Text(url.lastPathComponent)
-                                .font(.subheadline.weight(.semibold))
+                                .font(.footnote.weight(idx == comps.count - 1 ? .semibold : .regular))
                         }
-                        .foregroundStyle(Color.white.opacity(idx == comps.count - 1 ? 0.95 : 0.8))
                     }
                     .buttonStyle(.plain)
+                    .foregroundStyle(Color.white.opacity(idx == comps.count - 1 ? 0.95 : 0.8))
                     if idx < comps.count - 1 {
                         Image(systemName: "chevron.right")
                             .foregroundStyle(Color.white.opacity(0.5))
                     }
                 }
             }
-            .padding(.horizontal, 6)
-            .padding(.vertical, 8)
         }
-        .background(
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .fill(Color.clear)
-                .glassEffect(.regular, in: .rect(cornerRadius: 10))
-        )
     }
 
     private var content: some View {
-        VStack(spacing: 0) {
+        VStack(alignment: .leading, spacing: 8) {
             HStack {
                 Text(currentFolder.lastPathComponent)
                     .font(.headline)
                     .foregroundStyle(.white)
                 Spacer()
+                Button("Select All") {
+                    let (_, sets) = listItems(in: currentFolder)
+                    let sanitized = sets.filter { $0.standardizedFileURL != targetURL.standardizedFileURL }
+                    selections.formUnion(sanitized)
+                }
+                .help("Select all sets in this folder")
             }
-            .padding(.horizontal, 8)
-            .padding(.vertical, 10)
-            .overlay(
-                Rectangle()
-                    .fill(Color.white.opacity(0.08))
-                    .frame(height: 1)
-                    .frame(maxHeight: .infinity, alignment: .bottom)
-            )
-
             List {
                 let (folders, sets) = listItems(in: currentFolder)
-                ForEach(folders, id: \.self) { folder in
-                    row(folder: folder)
-                        .onTapGesture(count: 2) { currentFolder = folder }
+                if !folders.isEmpty {
+                    Section("Folders") {
+                        ForEach(folders, id: \.self) { folder in
+                            HStack {
+                                Label(folder.lastPathComponent, systemImage: "folder")
+                                Spacer()
+                            }
+                            .contentShape(Rectangle())
+                            .onTapGesture(count: 2) { currentFolder = folder }
+                        }
+                    }
                 }
-                ForEach(sets, id: \.self) { file in
-                    row(file: file)
+                if !sets.isEmpty {
+                    Section("Sets") {
+                        ForEach(sets, id: \.self) { file in
+                            setRow(file: file)
+                        }
+                    }
                 }
             }
-            .scrollContentBackground(.hidden)
-            .listStyle(.plain)
+            .listStyle(.inset)
         }
-        .padding(.vertical, 6)
-        .background(
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .fill(Color.clear)
-                .glassEffect(.regular, in: .rect(cornerRadius: 12))
-        )
     }
 
     private var footer: some View {
         HStack {
-            Button("Cancel") { onCancel() }
-                .buttonStyle(.plain)
-                .padding(.vertical, 8)
-                .padding(.horizontal, 12)
-                .glassEffect(.regular, in: .rect(cornerRadius: 12))
             Spacer()
-            Button(action: {
+            Button("Cancel") { onCancel() }
+                .keyboardShortcut(.cancelAction)
+            Button {
                 let sanitized = selections.filter { $0.standardizedFileURL != targetURL.standardizedFileURL }
                 onConfirm(Array(sanitized).sorted { $0.lastPathComponent.localizedCaseInsensitiveCompare($1.lastPathComponent) == .orderedAscending })
-            }) {
-                HStack(spacing: 8) {
-                    Image(systemName: "square.stack.3d.up")
-                    Text("Combine")
-                }
-                .font(.system(size: 15, weight: .semibold))
-                .foregroundStyle(.white)
-                .padding(.vertical, 8)
-                .padding(.horizontal, 12)
-                .glassEffect(.regular, in: .rect(cornerRadius: 12))
+            } label: {
+                Text("Combine")
             }
-            .buttonStyle(.plain)
+            .keyboardShortcut(.defaultAction)
             .disabled(selections.isEmpty)
         }
     }
@@ -152,60 +128,30 @@ public struct AllDecksCombinePicker: View {
     @ViewBuilder
     private func row(folder: URL) -> some View {
         HStack {
-            Image(systemName: "folder")
-                .foregroundStyle(.white.opacity(0.9))
-            Text(folder.lastPathComponent)
-                .font(.system(size: 15, weight: .medium))
-                .foregroundStyle(.white.opacity(0.95))
+            Label(folder.lastPathComponent, systemImage: "folder")
             Spacer()
-            Image(systemName: "chevron.right")
-                .foregroundStyle(Color.white.opacity(0.6))
+            Image(systemName: "chevron.right").foregroundStyle(Color.white.opacity(0.6))
         }
         .contentShape(Rectangle())
         .onTapGesture { currentFolder = folder }
-        .padding(.vertical, 6)
-        .padding(.horizontal, 6)
-        .background(
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .fill(Color.white.opacity(0.04))
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .stroke(Color.white.opacity(0.06), lineWidth: 1)
-        )
+        .onTapGesture(count: 2) { currentFolder = folder }
     }
 
     @ViewBuilder
-    private func row(file: URL) -> some View {
+    private func setRow(file: URL) -> some View {
         let disabled = file.standardizedFileURL == targetURL.standardizedFileURL
-        let isSelected = selections.contains(file)
-        HStack {
-            Image(systemName: "rectangle.stack")
-                .foregroundStyle(Color.white.opacity(disabled ? 0.5 : 0.9))
-            Text(file.deletingPathExtension().lastPathComponent)
-                .font(.system(size: 15, weight: .medium))
-                .foregroundStyle(Color.white.opacity(disabled ? 0.6 : 0.95))
-                .lineLimit(1)
-            Spacer()
-            if isSelected { Image(systemName: "checkmark.circle.fill").foregroundStyle(Color.accentColor) }
-        }
-        .contentShape(Rectangle())
-        .onTapGesture {
-            if disabled { return }
-            if isSelected { selections.remove(file) } else { selections.insert(file) }
-            // Always ensure targetURL is not in selections:
-            selections.remove(targetURL)
-        }
-        .padding(.vertical, 6)
-        .padding(.horizontal, 6)
-        .background(
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .fill(Color.white.opacity(isSelected ? 0.12 : 0.0))
+        let isOn = Binding<Bool>(
+            get: { selections.contains(file) },
+            set: { newValue in
+                if disabled { return }
+                if newValue { selections.insert(file) } else { selections.remove(file) }
+                selections.remove(targetURL)
+            }
         )
-        .overlay(
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .stroke(Color.white.opacity(isSelected ? 0.20 : 0.0), lineWidth: 1)
-        )
+        Toggle(isOn: isOn) {
+            Label(file.deletingPathExtension().lastPathComponent, systemImage: "rectangle.stack")
+        }
+        .disabled(disabled)
     }
 
     // MARK: - Helpers

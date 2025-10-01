@@ -32,8 +32,10 @@ struct SetDetailView: View {
                     }
                     .buttonStyle(.plain)
 
-                    Button(action: { AllDecksActions.duplicate(.set(set)) }) {
-                        Label("Duplicate", systemImage: "plus.square.on.square")
+                    Button(action: {
+                        NotificationCenter.default.post(name: .navigateToNewCardsRequested, object: set)
+                    }) {
+                        Label("Edit", systemImage: "square.and.pencil")
                             .font(.system(size: 15, weight: .semibold))
                             .foregroundStyle(Color.white)
                             .padding(.vertical, 10)
@@ -43,7 +45,7 @@ struct SetDetailView: View {
                     .buttonStyle(.plain)
 
                     Button(action: { showDeleteConfirm = true }) {
-                        Label("Delete", systemImage: "trash")
+                        Image(systemName: "trash")
                             .font(.system(size: 15, weight: .semibold))
                             .foregroundStyle(Color.white)
                             .padding(.vertical, 10)
