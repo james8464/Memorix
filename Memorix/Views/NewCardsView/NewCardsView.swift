@@ -302,6 +302,7 @@ struct NewCardsView: View
         guard let username = UserSession.currentUsername else
         {
             saveMessage = "You must be signed in to save a flashcard set."
+            Sound.error()
             showSaveError = true
             return
         }
@@ -335,6 +336,7 @@ struct NewCardsView: View
         catch
         {
             saveMessage = error.localizedDescription
+            Sound.error()
             showSaveError = true
         }
     }

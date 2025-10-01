@@ -18,6 +18,7 @@ class LoginScreenViewModel: ObservableObject
         guard !trimmedUser.isEmpty, !trimmedPass.isEmpty else
         {
             loginErrorMessage = "Please enter both username and password"
+            Sound.error()
             showLoginError = true
             return
         }
@@ -32,12 +33,14 @@ class LoginScreenViewModel: ObservableObject
             else
             {
                 loginErrorMessage = "Invalid username or password"
+                Sound.error()
                 showLoginError = true
             }
         }
         catch
         {
             loginErrorMessage = "Couldn't check credentials\n\n" + error.localizedDescription
+            Sound.error()
             showLoginError = true
         }
     }

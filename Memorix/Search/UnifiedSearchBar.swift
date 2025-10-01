@@ -263,6 +263,7 @@ private extension UnifiedSearchBar
             errorMessage = "You must be signed in to search."
             isSearching = false
             results = []
+            Sound.error()
             return
         }
         isSearching = true
@@ -292,6 +293,7 @@ private extension UnifiedSearchBar
                 {
                     self.errorMessage = error.localizedDescription
                     self.results = []
+                    Sound.error()
                     self.isSearching = false
                 }
             }

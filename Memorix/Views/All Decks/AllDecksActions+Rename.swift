@@ -251,6 +251,7 @@ extension AllDecksActions
     static func rr_showInfo(title: String, message: String)
     {
         #if os(macOS)
+        Sound.error()
         let alert = NSAlert()
         alert.alertStyle = .informational
         alert.messageText = title
@@ -397,3 +398,4 @@ extension AllDecksActions
         _ = sqlite3_step(stmt)
     }
 }
+

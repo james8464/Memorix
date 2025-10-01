@@ -44,18 +44,21 @@ class CreateAccountVM: ObservableObject
         if trimmedUser.isEmpty || trimmedPass.isEmpty || trimmedConfirm.isEmpty
         {
             errorMessage = "Please fill in all fields"
+            Sound.error()
             showError = true
             return
         }
         if trimmedPass != trimmedConfirm
         {
             errorMessage = "Passwords do not match"
+            Sound.error()
             showError = true
             return
         }
         if trimmedUser.contains(":") || trimmedUser.contains("\n") || trimmedUser.contains("\r")
         {
             errorMessage = "Username cannot contain ':' or newlines"
+            Sound.error()
             showError = true
             return
         }
@@ -65,6 +68,7 @@ class CreateAccountVM: ObservableObject
         {
             let bullets = validation.failedMessages.map { "• \($0)" }.joined(separator: "\n")
             errorMessage = "Password is not strong enough\n\n\(bullets)"
+            Sound.error()
             showError = true
             return
         }
@@ -75,6 +79,7 @@ class CreateAccountVM: ObservableObject
         catch
         {
             errorMessage = "Couldn't save credentials to database\n\n" + error.localizedDescription
+            Sound.error()
             showError = true
             return
         }
@@ -85,11 +90,13 @@ class CreateAccountVM: ObservableObject
         catch
         {
             errorMessage = "Account created, but failed to create user folder: \(error.localizedDescription)"
+            Sound.error()
             showError = true
             return
         }
         didCreate = true
         successMessage = "Your account for " + trimmedUser + " has been created successfully"
+        Sound.createAccount()
         showSuccess = true
         username = ""
         password = ""
@@ -488,3 +495,4 @@ struct CreateAccountView: View {
         CreateAccountView(currentScreen: binding)
     }
 }
+

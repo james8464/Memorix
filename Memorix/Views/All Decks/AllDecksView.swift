@@ -121,7 +121,7 @@ struct AllDecksView: View
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
 
                     // Bottom toolbar row for actions
-                    BottomToolbar(sessionUsername: sessionUsername)
+                    BottomToolbar(sessionUsername: sessionUsername, selectionPath: selectionPath)
                         .padding(.horizontal, 8)
                         .padding(.bottom, 8)
                 }
@@ -740,6 +740,7 @@ fileprivate struct PathBar: View
 fileprivate struct BottomToolbar: View
 {
     let sessionUsername: String?
+    let selectionPath: [Node]
     @Namespace private var toolbarGlassNS
     private let rightSymbols: [String] = ["square.and.arrow.up", "arrow.down.circle", "printer", "lock"]
 
@@ -749,8 +750,8 @@ fileprivate struct BottomToolbar: View
         {
             HStack(spacing: 12)
             {
-                toolbarTextButton(title: "New Folder", systemImage: "folder.badge.plus") { }
-                toolbarTextButton(title: "New Flashcard Set", systemImage: "doc.text.fill") { }
+                toolbarTextButton(title: "New Folder", systemImage: "folder.badge.plus") { if let folderNode = destinationFolderNode() { AllDecksActions.newFolder(in: folderNode) } }
+                toolbarTextButton(title: "New Flashcard Set", systemImage: "doc.text.fill") { if let folderNode = destinationFolderNode() { AllDecksActions.newFlashcardSet(in: folderNode) } }
             }
             Spacer()
             GlassEffectContainer(spacing: 8)
@@ -790,6 +791,27 @@ fileprivate struct BottomToolbar: View
         )
     }
 
+    private func destinationFolderNode() -> Node? {
+        // Prefer the last selected folder; if a set is selected, use its parent folder.
+        if let last = selectionPath.last {
+            switch last {
+            case .folder:
+                return last
+            case .set:
+                if let parent = selectionPath.dropLast().last {
+                    if case .folder = parent {
+                        return parent
+                    }
+                }
+            }
+        }
+        // Fall back to the user's root folder if available
+        if let username = sessionUsername {
+            return .folder(Folder(name: username))
+        }
+        return nil
+    }
+
     // build a toolbar text button with an icon
     @ViewBuilder
     private func toolbarTextButton(title: String, systemImage: String, action: @escaping () -> Void) -> some View
@@ -821,4 +843,3 @@ struct AllDecksView_Previews: PreviewProvider
             .padding()
     }
 }
-

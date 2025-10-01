@@ -44,6 +44,7 @@ extension AllDecksActions
                 #endif
                 dbEnsureFolderRowForDuplicatedFolder(sourceURL: sourceURL, destURL: destURL)
                 AllDecksActions.notifyDataChanged()
+                Sound.duplicate()
             }
             catch
             {
@@ -186,3 +187,4 @@ extension AllDecksActions
         SetPersistence.dbInsertSetRecord(fileURL: destURL, setName: destURL.deletingPathExtension().lastPathComponent, username: username)
     }
 }
+

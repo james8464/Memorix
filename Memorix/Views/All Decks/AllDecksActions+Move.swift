@@ -140,6 +140,7 @@ extension AllDecksActions
                 sqlite3_finalize(stmt)
             }
             md_dbUpdateSetPaths(oldPrefix: srcURL.path, newPrefix: finalURL.path, db: db)
+            Sound.move()
             notifyDataChanged()
         case .set:
             let baseName = srcURL.deletingPathExtension().lastPathComponent
@@ -179,6 +180,7 @@ extension AllDecksActions
                 _ = sqlite3_step(stmt)
                 sqlite3_finalize(stmt)
             }
+            Sound.move()
             notifyDataChanged()
         }
     }
@@ -305,3 +307,4 @@ fileprivate extension AllDecksActions
         _ = sqlite3_step(stmt)
     }
 }
+

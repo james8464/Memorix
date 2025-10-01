@@ -21,6 +21,7 @@ extension AllDecksActions
         }
         guard let targetURL = findSetFileURL(named: targetSet.name, under: root) else
         {
+            Sound.error()
             rr_showInfo(title: "Set Not Found", message: "Could not locate the target set to combine into.")
             return
         }
@@ -29,6 +30,7 @@ extension AllDecksActions
         { sourceURLs in
             if sourceURLs.isEmpty
             {
+                Sound.error()
                 rr_showInfo(title: "No Sets Selected", message: "Choose one or more sets to combine.")
                 return
             }
@@ -51,6 +53,7 @@ extension AllDecksActions
                 #if DEBUG
                 print("[AllDecksActions] Combine failed: \(error.localizedDescription)")
                 #endif
+                Sound.error()
                 rr_showInfo(title: "Combine Failed", message: error.localizedDescription)
             }
             notifyDataChanged()

@@ -68,6 +68,7 @@ extension AllDecksActions
         let name = enteredName.trimmingCharacters(in: CharacterSet.whitespacesAndNewlines)
         guard nf_isValidFolderName(name) else
         {
+            Sound.error()
             nf_showInfo(title: "Invalid Name", message: "Please enter a valid folder name Names cannot be empty, '.', '..', or contain '/' or ':'")
             return
         }
@@ -76,6 +77,7 @@ extension AllDecksActions
         var isDir: ObjCBool = false
         if fm.fileExists(atPath: newURL.path, isDirectory: &isDir)
         {
+            Sound.error()
             nf_showInfo(title: "Name Taken", message: "A folder named ‘\(name)’ already exists in this location")
             return
         }

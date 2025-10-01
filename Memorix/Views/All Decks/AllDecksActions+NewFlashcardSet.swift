@@ -53,6 +53,7 @@ extension AllDecksActions
         let enteredName = textField.stringValue.trimmingCharacters(in: CharacterSet.whitespacesAndNewlines)
         if AllDecksActions.nsf_isValidSetName(enteredName) == false
         {
+            Sound.error()
             AllDecksActions.nsf_showInfo(title: "Invalid Name", message: "Please enter a valid name Names cannot be empty, '.', '..', or contain '/' or ':'")
             return
         }
@@ -60,6 +61,7 @@ extension AllDecksActions
         var isDir: ObjCBool = false
         if FileManager.default.fileExists(atPath: destURL.path, isDirectory: &isDir)
         {
+            Sound.error()
             AllDecksActions.nsf_showInfo(title: "Name Taken", message: "A flashcard set named ‘\(enteredName)’ already exists in this folder")
             return
         }
@@ -177,3 +179,4 @@ fileprivate extension AllDecksActions
         return []
     }
 }
+

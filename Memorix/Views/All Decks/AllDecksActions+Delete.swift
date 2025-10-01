@@ -30,6 +30,7 @@ extension AllDecksActions
 
             if url.standardizedFileURL == root.standardizedFileURL
             {
+                Sound.error()
                 rr_showInfo(title: "Not Allowed", message: "You can't delete your main user folder.")
                 return
             }
@@ -43,6 +44,7 @@ extension AllDecksActions
                 dbDeleteFolderHierarchy(at: url)
                 si_deleteFolderSubtree(folderURL: url)
                 AllDecksActions.notifyDataChanged()
+                Sound.delete()
             }
             catch
             {
@@ -432,3 +434,4 @@ extension AllDecksActions
         }
     }
 }
+
