@@ -19,7 +19,7 @@ public extension AllDecksActions
     }
 
     // posts a notification to refresh deck data
-    static func notifyDataChanged() 
+    static func notifyDataChanged()
     {
         NotificationCenter.default.post(name: .allDecksDataDidChange, object: nil)
     }

@@ -29,6 +29,8 @@ struct NewCardsView: View
     @State private var subscriptActionTick = 0
     @State private var superscriptActionTick = 0
 
+    @State private var showImportSheet = false
+
     init(editingSet: FlashcardSet? = nil, onBack: (() -> Void)? = nil)
     {
         self.editingSet = editingSet
@@ -138,6 +140,15 @@ struct NewCardsView: View
         {
             Text(saveMessage.isEmpty ? "An unknown error occurred while saving." : saveMessage)
         }
+        .sheet(isPresented: $showImportSheet) {
+            ImportCardsSheet(isPresented: $showImportSheet, onImport: { pairs in
+                for p in pairs {
+                    let term = AttributedString(p.0)
+                    let def = AttributedString(p.1)
+                    drafts.append(CardDraft(term: applyEditorDefaults(term), definition: applyEditorDefaults(def)))
+                }
+            })
+        }
         .onAppear
         {
             if !didLoadEditing
@@ -241,7 +252,6 @@ struct NewCardsView: View
                         GlassPillButton(title: "Quiz", systemImage: "questionmark.circle") {}
                         GlassPillButton(title: "Blocks", systemImage: "cube") {}
                         GlassPillButton(title: "Memory Maze", systemImage: "brain.head.profile") {}
-                        GlassPillButton(title: "Host", systemImage: "person.wave.2") {}
                     }
                 }
                 .padding(16)
@@ -267,6 +277,7 @@ struct NewCardsView: View
                         GlassPillButton(title: "Share", systemImage: "square.and.arrow.up") { NewCardsActions.shareSet() }
                         GlassPillButton(title: "Print", systemImage: "printer") { NewCardsActions.printSet() }
                         GlassPillButton(title: "Export", systemImage: "arrow.up.doc") { NewCardsActions.exportSet() }
+                        GlassPillButton(title: "Import", systemImage: "square.and.arrow.down") { showImportSheet = true }
                         GlassPillButton(title: "Combine", systemImage: "square.stack.3d.up") { NewCardsActions.combineSets() }
                     }
                 }
@@ -1157,3 +1168,4 @@ private struct FlowLayout: Layout
 {
     NewCardsView()
 }
+
