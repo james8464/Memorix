@@ -87,8 +87,7 @@ private extension UnifiedSearchBar
                         select(first)
                     }
                 }
-                .onChange(of: query)
-                { newValue in
+                .onChange(of: query) { _, newValue in
                     debounceSearch(with: newValue)
                 }
                 .focused($fieldFocused)
@@ -384,3 +383,4 @@ private struct UnifiedSearchRow: View
         .accessibilityHint(Text(hit.type.capitalized))
     }
 }
+

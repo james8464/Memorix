@@ -5,9 +5,7 @@ import Foundation
 public protocol PasswordRule {
     /// Human-readable name of the rule
     var name: String { get }
-    /// Point value awarded when this rule passes
     var weight: Int { get }
-    /// Validates a password and returns a result
     func validate(_ password: String) -> PasswordRuleResult
 }
 
@@ -15,7 +13,6 @@ public struct PasswordRuleResult {
     public let ruleName: String
     public let passed: Bool
     public let weight: Int
-    /// Feedback shown if the rule fails (nil if passed)
     public let message: String?
 }
 
@@ -24,13 +21,12 @@ public struct PasswordValidationResult {
     public let maxScore: Int
     public let passed: Bool
     public let failedMessages: [String]
-    /// Optional per-rule details (rule name -> passed)
     public let details: [String: Bool]
 }
 
-// MARK: - Concrete Rules
 
-public struct LengthRule: PasswordRule {
+// main requirements
+public struct Length: PasswordRule {
     public let name = "Minimum Length"
     public let weight: Int
     private let minLength: Int
@@ -51,7 +47,7 @@ public struct LengthRule: PasswordRule {
     }
 }
 
-public struct UppercaseRule: PasswordRule {
+public struct Uppercase: PasswordRule {
     public let name = "Uppercase Letter"
     public let weight: Int
 
@@ -68,7 +64,7 @@ public struct UppercaseRule: PasswordRule {
     }
 }
 
-public struct LowercaseRule: PasswordRule {
+public struct Lowercase: PasswordRule {
     public let name = "Lowercase Letter"
     public let weight: Int
 
@@ -85,7 +81,7 @@ public struct LowercaseRule: PasswordRule {
     }
 }
 
-public struct DigitRule: PasswordRule {
+public struct Digits: PasswordRule {
     public let name = "Digit"
     public let weight: Int
 
@@ -102,7 +98,7 @@ public struct DigitRule: PasswordRule {
     }
 }
 
-public struct SpecialCharacterRule: PasswordRule {
+public struct SpecialCharacters: PasswordRule {
     public let name = "Special Character"
     public let weight: Int
 
@@ -123,7 +119,7 @@ public struct SpecialCharacterRule: PasswordRule {
     }
 }
 
-public struct DictionaryRule: PasswordRule {
+public struct IsCommon: PasswordRule {
     public let name = "Common Password Check"
     public let weight: Int
     private let weakPasswords: Set<String>
@@ -153,7 +149,7 @@ public struct DictionaryRule: PasswordRule {
     }
 }
 
-public struct EntropyRule: PasswordRule {
+public struct Entropy: PasswordRule {
     public let name = "Entropy Threshold"
     public let weight: Int
     private let minBits: Double
@@ -190,7 +186,7 @@ public struct EntropyRule: PasswordRule {
     }
 }
 
-public struct RepeatedSequenceRule: PasswordRule {
+public struct RepeatedSequences: PasswordRule {
     public let name = "Repeated Sequences"
     public let weight: Int
 
@@ -250,28 +246,25 @@ public final class PasswordValidator {
     private let rules: [PasswordRule]
     private(set) var lastResult: PasswordValidationResult?
 
-    /// Minimum score required to be considered a pass. If `requireAllRules` is true, this is ignored.
     public var minimumScore: Int
-    /// If true, all rules must pass to be considered valid.
     public var requireAllRules: Bool
 
     public init(rules: [PasswordRule]? = nil, minimumScore: Int = 10, requireAllRules: Bool = true) {
         self.rules = rules ?? [
-            LengthRule(minLength: 12, weight: 2),
-            UppercaseRule(weight: 1),
-            LowercaseRule(weight: 1),
-            DigitRule(weight: 1),
-            SpecialCharacterRule(weight: 1),
-            DictionaryRule(weight: 3),
-            EntropyRule(minBits: 28.0, weight: 3),
-            RepeatedSequenceRule(weight: 2)
+            Length(minLength: 12, weight: 2),
+            Uppercase(weight: 1),
+            Lowercase(weight: 1),
+            Digits(weight: 1),
+            SpecialCharacters(weight: 1),
+            IsCommon(weight: 3),
+            Entropy(minBits: 28.0, weight: 3),
+            RepeatedSequences(weight: 2)
         ]
         self.minimumScore = minimumScore
         self.requireAllRules = requireAllRules
     }
 
-    /// Runs validation across all rules and returns a score and feedback.
-    @discardableResult
+    @discardableResult // prevents compiler warning
     public func validate(password: String) -> PasswordValidationResult {
         let trimmed = password.trimmingCharacters(in: .whitespacesAndNewlines)
         if trimmed.isEmpty {
@@ -310,14 +303,15 @@ public final class PasswordValidator {
         return aggregate
     }
 
-    // MARK: - Getters (OOP-style accessors)
-
-    /// Returns the validator's last computed result (if any)
-    public func getLastResult() -> PasswordValidationResult? { lastResult }
-
-    /// Returns the maximum possible score across all rules
+    // MARK: - Getters
+    public func getLastResult() -> PasswordValidationResult?
+    {
+        lastResult
+    }
+    
     public func getMaxScore() -> Int { rules.reduce(0) { $0 + $1.weight } }
-
-    /// Returns the list of rules (read-only)
-    public func getRules() -> [PasswordRule] { rules }
+    public func getRules() -> [PasswordRule]
+    {
+        rules
+    }
 }

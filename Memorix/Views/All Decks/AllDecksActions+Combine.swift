@@ -116,7 +116,7 @@ fileprivate extension AllDecksActions
     }
 
     // present a picker to select sets to combine
-    fileprivate static func cb_presentCombinePicker(root: URL, targetURL: URL, targetName: String, onComplete: @escaping ([URL]) -> Void)
+    static func cb_presentCombinePicker(root: URL, targetURL: URL, targetName: String, onComplete: @escaping ([URL]) -> Void)
     {
         class WindowBox { var window: NSWindow? }
         let box = WindowBox()

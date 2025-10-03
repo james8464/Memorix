@@ -1,5 +1,6 @@
 import SwiftUI
 import UniformTypeIdentifiers
+import AppKit
 
 // main view for creating and editing flashcard sets
 struct NewCardsView: View
@@ -49,80 +50,84 @@ struct NewCardsView: View
 
     private var cardCount: Int { validCards.count }
 
+    // I split the main layout to make the compiler happier
+    private var contentColumns: some View {
+        HStack(alignment: .top, spacing: 16) {
+            FormattingToolbar(
+                boldActionTick: $boldActionTick,
+                italicActionTick: $italicActionTick,
+                underlineActionTick: $underlineActionTick,
+                strikeActionTick: $strikeActionTick,
+                highlightActionTick: $highlightActionTick,
+                selectedHighlightColor: $selectedHighlightColor,
+                textColorActionTick: $textColorActionTick,
+                selectedTextColor: $selectedTextColor,
+                subscriptActionTick: $subscriptActionTick,
+                superscriptActionTick: $superscriptActionTick
+            )
+            .frame(width: 56)
+            .padding(.top, 12)
+
+            VStack(alignment: .leading, spacing: 18) {
+                topBar.padding(.top, 4)
+                headerRow
+                draftsSection
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            }
+            .frame(maxWidth: .infinity, alignment: .top)
+        }
+    }
+
+
+    private var draftsSection: some View {
+        ScrollView(.vertical) {
+            VStack(spacing: 12) {
+                ForEach(drafts.indices, id: \.self) { index in
+                    CardDraftRow(
+                        term: $drafts[index].term,
+                        definition: $drafts[index].definition,
+                        termMediaPath: $drafts[index].termMediaPath,
+                        defMediaPath: $drafts[index].definitionMediaPath,
+                        onDelete: { deleteDraft(at: index) },
+                        canDelete: drafts.count > 3,
+                        dragID: drafts[index].id,
+                        boldActionTrigger: boldActionTick,
+                        italicActionTrigger: italicActionTick,
+                        underlineActionTrigger: underlineActionTick,
+                        strikethroughActionTrigger: strikeActionTick,
+                        highlightActionTrigger: highlightActionTick,
+                        highlightColor: selectedHighlightColor,
+                        textColorActionTrigger: textColorActionTick,
+                        textColor: selectedTextColor,
+                        subscriptActionTrigger: subscriptActionTick,
+                        superscriptActionTrigger: superscriptActionTick
+                    )
+                    .onDrop(of: [UTType.plainText], isTargeted: nil) { providers in
+                        handleDrop(providers: providers, targetIndex: index)
+                    }
+                }
+                Button(action: { addDraft() }) {
+                    Image(systemName: "plus")
+                        .font(.system(size: 18, weight: .bold))
+                        .foregroundStyle(Color.white)
+                        .frame(width: 44, height: 44)
+                }
+                .buttonStyle(.plain)
+                .background(Circle().fill(Color.clear).glassEffect(.regular, in: .circle))
+                .overlay(Circle().stroke(Color.white.opacity(0.12), lineWidth: 1))
+                .accessibilityLabel("Add flashcard")
+                Spacer(minLength: 8)
+            }
+            .padding(.top, 4)
+            .frame(maxWidth: .infinity, alignment: .top)
+        }
+    }
+
     var body: some View
     {
-        ZStack
-        {
+        ZStack {
             AppColors.background.ignoresSafeArea()
-            HStack(alignment: .top, spacing: 16)
-            {
-                FormattingToolbar(
-                    boldActionTick: $boldActionTick,
-                    italicActionTick: $italicActionTick,
-                    underlineActionTick: $underlineActionTick,
-                    strikeActionTick: $strikeActionTick,
-                    highlightActionTick: $highlightActionTick,
-                    selectedHighlightColor: $selectedHighlightColor,
-                    textColorActionTick: $textColorActionTick,
-                    selectedTextColor: $selectedTextColor,
-                    subscriptActionTick: $subscriptActionTick,
-                    superscriptActionTick: $superscriptActionTick
-                )
-                .frame(width: 56)
-                .padding(.top, 12)
-
-                VStack(alignment: .leading, spacing: 18)
-                {
-                    topBar.padding(.top, 4)
-                    headerRow
-                    ScrollView(.vertical)
-                    {
-                        VStack(spacing: 12)
-                        {
-                            ForEach(drafts.indices, id: \.self)
-                            { index in
-                                CardDraftRow(
-                                    term: $drafts[index].term,
-                                    definition: $drafts[index].definition,
-                                    onDelete: { deleteDraft(at: index) },
-                                    canDelete: drafts.count > 3,
-                                    dragID: drafts[index].id,
-                                    boldActionTrigger: boldActionTick,
-                                    italicActionTrigger: italicActionTick,
-                                    underlineActionTrigger: underlineActionTick,
-                                    strikethroughActionTrigger: strikeActionTick,
-                                    highlightActionTrigger: highlightActionTick,
-                                    highlightColor: selectedHighlightColor,
-                                    textColorActionTrigger: textColorActionTick,
-                                    textColor: selectedTextColor,
-                                    subscriptActionTrigger: subscriptActionTick,
-                                    superscriptActionTrigger: superscriptActionTick
-                                )
-                                .onDrop(of: [UTType.plainText], isTargeted: nil)
-                                { providers in
-                                    handleDrop(providers: providers, targetIndex: index)
-                                }
-                            }
-                            Button(action: { addDraft() })
-                            {
-                                Image(systemName: "plus")
-                                    .font(.system(size: 18, weight: .bold))
-                                    .foregroundStyle(Color.white)
-                                    .frame(width: 44, height: 44)
-                            }
-                            .buttonStyle(.plain)
-                            .background(Circle().fill(Color.clear).glassEffect(.regular, in: .circle))
-                            .overlay(Circle().stroke(Color.white.opacity(0.12), lineWidth: 1))
-                            .accessibilityLabel("Add flashcard")
-                            Spacer(minLength: 8)
-                        }
-                        .padding(.top, 4)
-                        .frame(maxWidth: .infinity, alignment: .top)
-                    }
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-                }
-                .frame(maxWidth: .infinity, alignment: .top)
-            }
+            contentColumns
         }
         .alert("Saved", isPresented: $showSaveSuccess)
         {
@@ -337,12 +342,14 @@ struct NewCardsView: View
             let desiredName = sanitizedSetName(setTitle)
             let payload: [String: Any] = [
                 "name": desiredName,
-                "cards": cardsToPersist.map
-                {
-                    [
-                        "term": attributedStringToMarkdown($0.term),
-                        "definition": attributedStringToMarkdown($0.definition)
+                "cards": cardsToPersist.map { draft in
+                    var d: [String: Any] = [
+                        "term": attributedStringToMarkdown(draft.term),
+                        "definition": attributedStringToMarkdown(draft.definition)
                     ]
+                    if let p = draft.termMediaPath { d["termMediaPath"] = p }
+                    if let p2 = draft.definitionMediaPath { d["definitionMediaPath"] = p2 }
+                    return d
                 }
             ]
             let draftData = try JSONSerialization.data(withJSONObject: payload, options: [.prettyPrinted])
@@ -381,12 +388,14 @@ struct NewCardsView: View
             let newURL = draftsFolder.appendingPathComponent(UUID().uuidString).appendingPathExtension("json")
             let payload: [String: Any] = [
                 "name": sanitizedSetName(setTitle),
-                "cards": cardsToPersist.map
-                {
-                    [
-                        "term": attributedStringToMarkdown($0.term),
-                        "definition": attributedStringToMarkdown($0.definition)
+                "cards": cardsToPersist.map { draft in
+                    var d: [String: Any] = [
+                        "term": attributedStringToMarkdown(draft.term),
+                        "definition": attributedStringToMarkdown(draft.definition)
                     ]
+                    if let p = draft.termMediaPath { d["termMediaPath"] = p }
+                    if let p2 = draft.definitionMediaPath { d["definitionMediaPath"] = p2 }
+                    return d
                 }
             ]
             let data = try JSONSerialization.data(withJSONObject: payload, options: [.prettyPrinted])
@@ -418,7 +427,9 @@ struct NewCardsView: View
                         let termAttr = parseSavedMarkup(termStr)
                         let defStr = (c["definition"] as? String) ?? ""
                         let defAttr = parseSavedMarkup(defStr)
-                        loaded.append(CardDraft(term: termAttr, definition: defAttr))
+                        let tMedia = c["termMediaPath"] as? String
+                        let dMedia = c["definitionMediaPath"] as? String
+                        loaded.append(CardDraft(term: termAttr, definition: defAttr, termMediaPath: tMedia, definitionMediaPath: dMedia))
                     }
                 }
                 if loaded.count < 3
@@ -602,7 +613,9 @@ struct NewCardsView: View
         { draft in
             CardDraft(
                 term: applyEditorDefaults(draft.term),
-                definition: applyEditorDefaults(draft.definition)
+                definition: applyEditorDefaults(draft.definition),
+                termMediaPath: draft.termMediaPath,
+                definitionMediaPath: draft.definitionMediaPath
             )
         }
     }
@@ -875,6 +888,9 @@ private struct CardDraft: Identifiable, Hashable
     let id = UUID()
     var term: AttributedString
     var definition: AttributedString
+    // paths to any media files (stored in Application Support)
+    var termMediaPath: String? = nil
+    var definitionMediaPath: String? = nil
 }
 
 // row for editing a card draft
@@ -882,6 +898,9 @@ private struct CardDraftRow: View
 {
     @Binding var term: AttributedString
     @Binding var definition: AttributedString
+    // where I keep the file paths for images etc
+    @Binding var termMediaPath: String?
+    @Binding var defMediaPath: String?
     let onDelete: () -> Void
     let canDelete: Bool
     let dragID: UUID
@@ -915,7 +934,7 @@ private struct CardDraftRow: View
                     .focused($focused, equals: .term)
             }
             .padding(16)
-            DashedAttachmentBox()
+            DashedAttachmentBox(onTap: { openMediaPicker(for: "term") }, imagePath: termMediaPath)
                 .frame(width: 92, height: 64)
                 .padding(.horizontal, 12)
             Divider()
@@ -1007,7 +1026,7 @@ private struct CardDraftRow: View
             Spacer(minLength: 8)
             HStack(spacing: 10)
             {
-                DashedAttachmentBox()
+                DashedAttachmentBox(onTap: { openMediaPicker(for: "definition") }, imagePath: defMediaPath)
                     .frame(width: 96, height: 64)
                 VStack(spacing: 10)
                 {
@@ -1056,25 +1075,168 @@ private struct CardDraftRow: View
                 .stroke(Color.white.opacity(0.08), lineWidth: 1)
         )
     }
+
+    // simple function to open a file chooser for media files (1 item only)
+    private func openMediaPicker(for whereToAttach: String) {
+        // I want to pick 1 file (image/audio/video)
+        let box = NSOpenPanel()
+        box.canChooseFiles = true
+        box.canChooseDirectories = false
+        box.allowsMultipleSelection = false
+        if #available(macOS 12.0, *) {
+            box.allowedContentTypes = [UTType.image, UTType.audio, UTType.movie]
+        } else {
+            // fallback for older macOS (just common types)
+            box.allowedFileTypes = ["png", "jpg", "jpeg", "gif", "heic", "mp3", "m4a", "wav", "aiff", "mp4", "mov", "m4v"]
+        }
+        box.title = "Choose a media file for the \(whereToAttach)"
+        // show the panel (non-blocking)
+        box.begin { response in
+            if response == .OK {
+                if let picked = box.url {
+                    if let savedPath = storePickedFile(from: picked) {
+                        DispatchQueue.main.async {
+                            if whereToAttach == "term" {
+                                termMediaPath = savedPath
+                            } else {
+                                defMediaPath = savedPath
+                            }
+                        }
+                    }
+                }
+            } else {
+                // user cancelled
+                // print so I can see it worked
+                print("[NewCardsView] user cancelled picking media for \(whereToAttach)")
+            }
+        }
+    }
+
+    // copy the selected file into Application Support/Media with a random name
+    private func storePickedFile(from url: URL) -> String? {
+        // figure out what kind of file (image/audio/video) by extension
+        let ext = url.pathExtension.lowercased()
+        let imageExts: Set<String> = ["png","jpg","jpeg","gif","heic","heif","tif","tiff","bmp","webp"]
+        let audioExts: Set<String> = ["mp3","m4a","wav","aiff","aac","flac","ogg"]
+        let videoExts: Set<String> = ["mp4","mov","m4v","avi","mkv","webm"]
+
+        let kind: String
+        if imageExts.contains(ext) {
+            kind = "image"
+        } else if audioExts.contains(ext) {
+            kind = "audio"
+        } else if videoExts.contains(ext) {
+            kind = "video"
+        } else {
+            kind = "unknown"
+        }
+
+        // size checks (very basic)
+        let maxImageBytes = 10 * 1024 * 1024 // 10 MB
+        let maxAudioBytes = 20 * 1024 * 1024 // 20 MB
+        let maxVideoBytes = 100 * 1024 * 1024 // 100 MB
+
+        let fileSize = (try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
+        if kind == "image" && fileSize > maxImageBytes {
+            showAlert("That image is too big (max 10 MB).")
+            return nil
+        }
+        if kind == "audio" && fileSize > maxAudioBytes {
+            showAlert("That audio file is too big (max 20 MB).")
+            return nil
+        }
+        if kind == "video" && fileSize > maxVideoBytes {
+            showAlert("That video is too big (max 100 MB).")
+            return nil
+        }
+
+        // where to put it: Application Support/Media
+        let base = DatabaseManager.baseAppSupportURL
+        let mediaFolder = base.appendingPathComponent("Media", isDirectory: true)
+        do {
+            var isDir: ObjCBool = false
+            if !FileManager.default.fileExists(atPath: mediaFolder.path, isDirectory: &isDir) {
+                try FileManager.default.createDirectory(at: mediaFolder, withIntermediateDirectories: true)
+            }
+            // random name + keep original extension
+            let newName = UUID().uuidString + (ext.isEmpty ? "" : ".\(ext)")
+            let dest = mediaFolder.appendingPathComponent(newName)
+            // copy it
+            if FileManager.default.fileExists(atPath: dest.path) {
+                try? FileManager.default.removeItem(at: dest)
+            }
+            try FileManager.default.copyItem(at: url, to: dest)
+            return dest.path
+        } catch {
+            print("copy failed: \(error)")
+            showAlert("Could not save the file.")
+            return nil
+        }
+    }
+
+    // very small helper to show a basic alert
+    private func showAlert(_ message: String) {
+        DispatchQueue.main.async {
+            let alert = NSAlert()
+            alert.messageText = message
+            alert.runModal()
+        }
+    }
 }
 
 // dashed box for attachments
 private struct DashedAttachmentBox: View
 {
+    var onTap: (() -> Void)? = nil
+    var imagePath: String? = nil
+
     var body: some View
     {
-        ZStack
-        {
-            RoundedRectangle(cornerRadius: 16)
-                .stroke(style: StrokeStyle(lineWidth: 2, dash: [6, 6]))
-                .foregroundStyle(Color.white.opacity(0.32))
-            Image(systemName: "paperclip")
-                .foregroundStyle(Color.white.opacity(0.6))
+        // if there is an image path and it loads, show the picture instead of the paperclip
+        if let path = imagePath, let img = NSImage(contentsOfFile: path) {
+            let imageView = Image(nsImage: img)
+                .resizable()
+                .scaledToFill()
+                .clipShape(RoundedRectangle(cornerRadius: 16))
+            if let onTap {
+                Button(action: onTap) {
+                    imageView
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Attachment")
+            } else {
+                imageView
+            }
+        } else {
+            // base look of the dashed box
+            let base = ZStack
+            {
+                RoundedRectangle(cornerRadius: 16)
+                    .stroke(style: StrokeStyle(lineWidth: 2, dash: [6, 6]))
+                    .foregroundStyle(Color.white.opacity(0.32))
+                Image(systemName: "paperclip")
+                    .foregroundStyle(Color.white.opacity(0.6))
+            }
+            .background(
+                RoundedRectangle(cornerRadius: 16)
+                    .fill(Color.white.opacity(0.04))
+            )
+
+            if let onTap
+            {
+                Button(action: onTap)
+                {
+                    base
+                }
+                .buttonStyle(.plain)
+                .help("Click to add media")
+                .accessibilityLabel("Add attachment")
+            }
+            else
+            {
+                base
+            }
         }
-        .background(
-            RoundedRectangle(cornerRadius: 16)
-                .fill(Color.white.opacity(0.04))
-        )
     }
 }
 

@@ -1,4 +1,3 @@
-
 import Foundation
 import SwiftUI
 
@@ -54,7 +53,7 @@ struct HomeView: View
             withAnimation(.easeInOut(duration: 0.18)) { selectedSection = .newCards }
         }
         .onChange(of: selectedSection)
-        { newSection in
+        { _, newSection in
             if newSection == .allDecks
             {
                 consumePendingSearchIfNeeded()
