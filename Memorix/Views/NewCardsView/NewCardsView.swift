@@ -142,10 +142,23 @@ struct NewCardsView: View
         }
         .sheet(isPresented: $showImportSheet) {
             ImportCardsSheet(isPresented: $showImportSheet, onImport: { pairs in
-                for p in pairs {
-                    let term = AttributedString(p.0)
-                    let def = AttributedString(p.1)
-                    drafts.append(CardDraft(term: applyEditorDefaults(term), definition: applyEditorDefaults(def)))
+                var i = 0
+                for idx in drafts.indices {
+                    let tBlank = String(drafts[idx].term.characters).trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                    let dBlank = String(drafts[idx].definition.characters).trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                    if tBlank && dBlank && i < pairs.count {
+                        let t = applyEditorDefaults(AttributedString(pairs[i].0))
+                        let d = applyEditorDefaults(AttributedString(pairs[i].1))
+                        drafts[idx].term = t
+                        drafts[idx].definition = d
+                        i += 1
+                    }
+                }
+                while i < pairs.count {
+                    let t = applyEditorDefaults(AttributedString(pairs[i].0))
+                    let d = applyEditorDefaults(AttributedString(pairs[i].1))
+                    drafts.append(CardDraft(term: t, definition: d))
+                    i += 1
                 }
             })
         }
