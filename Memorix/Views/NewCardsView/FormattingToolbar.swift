@@ -1,4 +1,3 @@
-
 import SwiftUI
 
 // toolbar for formatting text in the editor
@@ -39,16 +38,17 @@ struct FormattingToolbar: View
                 }
             formatButton("textformat.subscript") { subscriptActionTick += 1 }
             formatButton("textformat.superscript") { superscriptActionTick += 1 }
-            Spacer(minLength: 0)
         }
+        // size of the toolbar
         .padding(10)
-        .frame(maxHeight: .infinity, alignment: .top)
+        .frame(maxHeight: 560, alignment: .top)
         .background(
             RoundedRectangle(cornerRadius: 18, style: .continuous)
                 .fill(Color.clear)
                 .glassEffect(.regular, in: .rect(cornerRadius: 18))
                 .shadow(color: Color.black.opacity(0.25), radius: 20, x: 0, y: 12)
         )
+        .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
     }
 
     // menu for selecting highlight color

@@ -1,6 +1,7 @@
 import SwiftUI
 import UniformTypeIdentifiers
 import AppKit
+import Foundation
 
 // main view for creating and editing flashcard sets
 struct NewCardsView: View
@@ -88,6 +89,8 @@ struct NewCardsView: View
                         definition: $drafts[index].definition,
                         termMediaPath: $drafts[index].termMediaPath,
                         defMediaPath: $drafts[index].definitionMediaPath,
+                        termStagedURL: $drafts[index].stagedTermSourceURL,
+                        defStagedURL: $drafts[index].stagedDefSourceURL,
                         onDelete: { deleteDraft(at: index) },
                         canDelete: drafts.count > 3,
                         dragID: drafts[index].id,
@@ -282,9 +285,34 @@ struct NewCardsView: View
 
                 VStack(alignment: .leading, spacing: 8)
                 {
-                    Text("Actions")
-                        .font(.title3.weight(.semibold))
-                        .foregroundStyle(.white)
+                    HStack {
+                        Text("Actions")
+                            .font(.title3.weight(.semibold))
+                            .foregroundStyle(.white)
+                        Spacer()
+                        Menu {
+                            Button("Share", systemImage: "square.and.arrow.up") { NewCardsActions.shareSet() }
+                            Button("Print", systemImage: "printer") { NewCardsActions.printSet() }
+                            Button("Export", systemImage: "arrow.up.doc") { NewCardsActions.exportSet() }
+                            Button("Combine", systemImage: "square.stack.3d.up") { NewCardsActions.combineSets() }
+                        } label: {
+                            Image(systemName: "line.3.horizontal")
+                                .font(.system(size: 16, weight: .semibold))
+                                .foregroundStyle(Color.white)
+                                .frame(width: 30, height: 30)
+                                .padding(6)
+                                .background(
+                                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                        .fill(Color.white.opacity(0.06))
+                                )
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                        .stroke(Color.white.opacity(0.12), lineWidth: 1)
+                                )
+                                .accessibilityLabel("More actions")
+                        }
+                        .menuStyle(.borderlessButton)
+                    }
                     WrapHStack(spacing: 10, lineSpacing: 10)
                     {
                         GlassPillButton(title: "Save", systemImage: "square.and.arrow.down")
@@ -292,11 +320,8 @@ struct NewCardsView: View
                             saveSet()
                         }
                         .disabled(validCards.isEmpty)
-                        GlassPillButton(title: "Share", systemImage: "square.and.arrow.up") { NewCardsActions.shareSet() }
-                        GlassPillButton(title: "Print", systemImage: "printer") { NewCardsActions.printSet() }
-                        GlassPillButton(title: "Export", systemImage: "arrow.up.doc") { NewCardsActions.exportSet() }
                         GlassPillButton(title: "Import", systemImage: "square.and.arrow.down") { showImportSheet = true }
-                        GlassPillButton(title: "Combine", systemImage: "square.stack.3d.up") { NewCardsActions.combineSets() }
+                        GlowingPillButton(title: "Generate", systemImage: "sparkles") {}
                     }
                 }
                 .padding(16)
@@ -325,6 +350,22 @@ struct NewCardsView: View
         .accessibilityElement(children: .combine)
     }
 
+    // commit staged media files by copying them into app media folder and updating paths
+    private func commitStagedMediaForDrafts() {
+        for i in drafts.indices {
+            if let src = drafts[i].stagedTermSourceURL {
+                let newPath = MediaStore.commitIfStaged(path: src.path)
+                drafts[i].termMediaPath = newPath
+                drafts[i].stagedTermSourceURL = nil
+            }
+            if let src = drafts[i].stagedDefSourceURL {
+                let newPath = MediaStore.commitIfStaged(path: src.path)
+                drafts[i].definitionMediaPath = newPath
+                drafts[i].stagedDefSourceURL = nil
+            }
+        }
+    }
+
     // save the current set to disk
     private func saveSet()
     {
@@ -335,6 +376,7 @@ struct NewCardsView: View
             showSaveError = true
             return
         }
+        commitStagedMediaForDrafts()
         do
         {
             initializeDraftIfNeeded()
@@ -615,7 +657,9 @@ struct NewCardsView: View
                 term: applyEditorDefaults(draft.term),
                 definition: applyEditorDefaults(draft.definition),
                 termMediaPath: draft.termMediaPath,
-                definitionMediaPath: draft.definitionMediaPath
+                definitionMediaPath: draft.definitionMediaPath,
+                stagedTermSourceURL: draft.stagedTermSourceURL,
+                stagedDefSourceURL: draft.stagedDefSourceURL
             )
         }
     }
@@ -860,12 +904,27 @@ struct NewCardsView: View
     private func deleteDraft(at index: Int)
     {
         guard drafts.indices.contains(index), drafts.count > 3 else { return }
+        let removed = drafts[index]
+        if let p = removed.termMediaPath, MediaStore.isUnderAppMedia(p) {
+            MediaStore.deleteFileIfExists(atPath: p)
+        }
+        if let p2 = removed.definitionMediaPath, MediaStore.isUnderAppMedia(p2) {
+            MediaStore.deleteFileIfExists(atPath: p2)
+        }
         drafts.remove(at: index)
     }
 
     // reset UI for new set
     private func newSet()
     {
+        for d in drafts {
+            if let p = d.termMediaPath, MediaStore.isUnderAppMedia(p) {
+                MediaStore.deleteFileIfExists(atPath: p)
+            }
+            if let p2 = d.definitionMediaPath, MediaStore.isUnderAppMedia(p2) {
+                MediaStore.deleteFileIfExists(atPath: p2)
+            }
+        }
         if let url = draftFileURL
         {
             try? FileManager.default.removeItem(at: url)
@@ -891,6 +950,9 @@ private struct CardDraft: Identifiable, Hashable
     // paths to any media files (stored in Application Support)
     var termMediaPath: String? = nil
     var definitionMediaPath: String? = nil
+    // staged URLs before committing to media store
+    var stagedTermSourceURL: URL? = nil
+    var stagedDefSourceURL: URL? = nil
 }
 
 // row for editing a card draft
@@ -901,6 +963,8 @@ private struct CardDraftRow: View
     // where I keep the file paths for images etc
     @Binding var termMediaPath: String?
     @Binding var defMediaPath: String?
+    @Binding var termStagedURL: URL?
+    @Binding var defStagedURL: URL?
     let onDelete: () -> Void
     let canDelete: Bool
     let dragID: UUID
@@ -921,6 +985,9 @@ private struct CardDraftRow: View
 
     var body: some View
     {
+        let termPreviewPath: String? = termStagedURL?.path ?? termMediaPath
+        let defPreviewPath: String? = defStagedURL?.path ?? defMediaPath
+
         HStack(spacing: 0)
         {
             VStack(alignment: .leading, spacing: 6)
@@ -934,7 +1001,7 @@ private struct CardDraftRow: View
                     .focused($focused, equals: .term)
             }
             .padding(16)
-            DashedAttachmentBox(onTap: { openMediaPicker(for: "term") }, imagePath: termMediaPath)
+            DashedAttachmentBox(onTap: { openMediaPicker(for: "term") }, imagePath: termPreviewPath)
                 .frame(width: 92, height: 64)
                 .padding(.horizontal, 12)
             Divider()
@@ -1026,7 +1093,7 @@ private struct CardDraftRow: View
             Spacer(minLength: 8)
             HStack(spacing: 10)
             {
-                DashedAttachmentBox(onTap: { openMediaPicker(for: "definition") }, imagePath: defMediaPath)
+                DashedAttachmentBox(onTap: { openMediaPicker(for: "definition") }, imagePath: defPreviewPath)
                     .frame(width: 96, height: 64)
                 VStack(spacing: 10)
                 {
@@ -1077,8 +1144,8 @@ private struct CardDraftRow: View
     }
 
     // simple function to open a file chooser for media files (1 item only)
-    private func openMediaPicker(for whereToAttach: String) {
-        // I want to pick 1 file (image/audio/video)
+    private func openMediaPicker(for whereToAttach: String)
+    {
         let box = NSOpenPanel()
         box.canChooseFiles = true
         box.canChooseDirectories = false
@@ -1086,92 +1153,60 @@ private struct CardDraftRow: View
         if #available(macOS 12.0, *) {
             box.allowedContentTypes = [UTType.image, UTType.audio, UTType.movie]
         } else {
-            // fallback for older macOS (just common types)
             box.allowedFileTypes = ["png", "jpg", "jpeg", "gif", "heic", "mp3", "m4a", "wav", "aiff", "mp4", "mov", "m4v"]
         }
         box.title = "Choose a media file for the \(whereToAttach)"
-        // show the panel (non-blocking)
         box.begin { response in
-            if response == .OK {
-                if let picked = box.url {
-                    if let savedPath = storePickedFile(from: picked) {
-                        DispatchQueue.main.async {
-                            if whereToAttach == "term" {
-                                termMediaPath = savedPath
-                            } else {
-                                defMediaPath = savedPath
-                            }
+            if response == .OK, let picked = box.url {
+                if validatePickedFile(picked) {
+                    DispatchQueue.main.async {
+                        if whereToAttach == "term" {
+                            termStagedURL = picked
+                            termMediaPath = nil
+                        } else {
+                            defStagedURL = picked
+                            defMediaPath = nil
                         }
                     }
                 }
             } else {
-                // user cancelled
-                // print so I can see it worked
                 print("[NewCardsView] user cancelled picking media for \(whereToAttach)")
             }
         }
     }
 
-    // copy the selected file into Application Support/Media with a random name
-    private func storePickedFile(from url: URL) -> String? {
-        // figure out what kind of file (image/audio/video) by extension
+    // Validate picked file size and type, show alert if invalid
+    private func validatePickedFile(_ url: URL) -> Bool {
         let ext = url.pathExtension.lowercased()
         let imageExts: Set<String> = ["png","jpg","jpeg","gif","heic","heif","tif","tiff","bmp","webp"]
         let audioExts: Set<String> = ["mp3","m4a","wav","aiff","aac","flac","ogg"]
         let videoExts: Set<String> = ["mp4","mov","m4v","avi","mkv","webm"]
-
         let kind: String
-        if imageExts.contains(ext) {
-            kind = "image"
-        } else if audioExts.contains(ext) {
-            kind = "audio"
-        } else if videoExts.contains(ext) {
-            kind = "video"
-        } else {
-            kind = "unknown"
-        }
-
-        // size checks (very basic)
-        let maxImageBytes = 10 * 1024 * 1024 // 10 MB
-        let maxAudioBytes = 20 * 1024 * 1024 // 20 MB
-        let maxVideoBytes = 100 * 1024 * 1024 // 100 MB
-
+        if imageExts.contains(ext) { kind = "image" }
+        else if audioExts.contains(ext) { kind = "audio" }
+        else if videoExts.contains(ext) { kind = "video" }
+        else { kind = "unknown" }
+        let maxImageBytes = 10 * 1024 * 1024
+        let maxAudioBytes = 20 * 1024 * 1024
+        let maxVideoBytes = 100 * 1024 * 1024
         let fileSize = (try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
         if kind == "image" && fileSize > maxImageBytes {
             showAlert("That image is too big (max 10 MB).")
-            return nil
+            return false
         }
         if kind == "audio" && fileSize > maxAudioBytes {
             showAlert("That audio file is too big (max 20 MB).")
-            return nil
+            return false
         }
         if kind == "video" && fileSize > maxVideoBytes {
             showAlert("That video is too big (max 100 MB).")
-            return nil
+            return false
         }
-
-        // where to put it: Application Support/Media
-        let base = DatabaseManager.baseAppSupportURL
-        let mediaFolder = base.appendingPathComponent("Media", isDirectory: true)
-        do {
-            var isDir: ObjCBool = false
-            if !FileManager.default.fileExists(atPath: mediaFolder.path, isDirectory: &isDir) {
-                try FileManager.default.createDirectory(at: mediaFolder, withIntermediateDirectories: true)
-            }
-            // random name + keep original extension
-            let newName = UUID().uuidString + (ext.isEmpty ? "" : ".\(ext)")
-            let dest = mediaFolder.appendingPathComponent(newName)
-            // copy it
-            if FileManager.default.fileExists(atPath: dest.path) {
-                try? FileManager.default.removeItem(at: dest)
-            }
-            try FileManager.default.copyItem(at: url, to: dest)
-            return dest.path
-        } catch {
-            print("copy failed: \(error)")
-            showAlert("Could not save the file.")
-            return nil
+        if kind == "unknown" {
+            showAlert("Unsupported file type.")
+            return false
         }
+        return true
     }
 
     // very small helper to show a basic alert
@@ -1265,6 +1300,76 @@ private struct GlassPillButton: View
     }
 }
 
+private struct GlowingPillButton: View {
+    var title: String
+    var systemImage: String = "sparkles"
+    var action: () -> Void = {}
+    @State private var phase: Double = 0
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 8) {
+                Image(systemName: systemImage)
+                Text(title)
+            }
+            .font(.system(size: 15, weight: .semibold))
+            .foregroundStyle(Color.white)
+            .padding(.vertical, 8)
+            .padding(.horizontal, 12)
+            .background(
+                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    .fill(Color.white.opacity(0.06))
+                    .background(.ultraThinMaterial.opacity(0.08))
+            )
+            .overlay(
+                // Soft glow layer
+                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    .stroke(
+                        AngularGradient(
+                            gradient: Gradient(colors: [
+                                Color.accentColor,
+                                Color.blue,
+                                Color.purple,
+                                Color.pink,
+                                Color.accentColor
+                            ]),
+                            center: .center,
+                            angle: .degrees(phase)
+                        ),
+                        lineWidth: 2.5
+                    )
+                    .blur(radius: 6)
+                    .opacity(0.85)
+            )
+            .overlay(
+                // Crisp inner stroke
+                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    .stroke(
+                        AngularGradient(
+                            gradient: Gradient(colors: [
+                                Color.accentColor.opacity(0.95),
+                                Color.blue.opacity(0.95),
+                                Color.purple.opacity(0.95),
+                                Color.pink.opacity(0.95),
+                                Color.accentColor.opacity(0.95)
+                            ]),
+                            center: .center,
+                            angle: .degrees(phase)
+                        ),
+                        lineWidth: 1.2
+                    )
+            )
+            .shadow(color: Color.accentColor.opacity(0.35), radius: 10, x: 0, y: 4)
+        }
+        .buttonStyle(.plain)
+        .onAppear {
+            withAnimation(.linear(duration: 4).repeatForever(autoreverses: false)) {
+                phase = 360
+            }
+        }
+    }
+}
+
 // horizontal stack that wraps items
 private struct WrapHStack<Content: View>: View
 {
@@ -1337,10 +1442,5 @@ private struct FlowLayout: Layout
             lineHeight = max(lineHeight, size.height)
         }
     }
-}
-
-#Preview
-{
-    NewCardsView()
 }
 

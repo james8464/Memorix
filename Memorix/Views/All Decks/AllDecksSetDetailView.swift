@@ -143,7 +143,11 @@ struct SetDetailView: View
             {
                 ForEach(gameModes, id: \.self)
                 { title in
-                    Button(action: {})
+                    Button(action: {
+                        if title == "Flashcard" {
+                            NotificationCenter.default.post(name: .startFlashcardMode, object: set)
+                        }
+                    })
                     {
                         Text(title)
                             .font(.system(size: 15, weight: .semibold))
@@ -326,4 +330,3 @@ final class SetDetailModel: ObservableObject
         return s
     }
 }
-

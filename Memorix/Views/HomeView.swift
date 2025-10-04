@@ -7,6 +7,8 @@ struct HomeView: View
     @State private var selectedSection: HomeSection = .overview
     @State private var navObserverAdded: Bool = false
     @State private var editingSetForNewCards: FlashcardSet? = nil
+    @State private var flashcardSetToPresent: FlashcardSet? = nil
+    @State private var reviewingSet: FlashcardSet? = nil
 
     private enum HomeSection
     {
@@ -16,6 +18,7 @@ struct HomeView: View
         case stats
         case settings
         case account
+        case review
     }
 
     var body: some View
@@ -52,11 +55,22 @@ struct HomeView: View
             }
             withAnimation(.easeInOut(duration: 0.18)) { selectedSection = .newCards }
         }
+        .onReceive(NotificationCenter.default.publisher(for: .startFlashcardMode)) { notification in
+            if let set = notification.object as? FlashcardSet {
+                reviewingSet = set
+                withAnimation(.easeInOut(duration: 0.18)) { selectedSection = .review }
+            }
+        }
         .onChange(of: selectedSection)
         { _, newSection in
             if newSection == .allDecks
             {
                 consumePendingSearchIfNeeded()
+            }
+        }
+        .onChange(of: selectedSection) { _, newSection in
+            if newSection != .review {
+                reviewingSet = nil
             }
         }
         .onAppear
@@ -217,6 +231,15 @@ struct HomeView: View
                 .padding()
         case .account:
             AccountView()
+        case .review:
+            if let set = reviewingSet {
+                FlashcardReview(set: set, onBack: { withAnimation(.easeInOut(duration: 0.18)) { selectedSection = .allDecks; reviewingSet = nil } })
+            } else {
+                Text("No set selected")
+                    .font(.title)
+                    .foregroundStyle(.white)
+                    .padding()
+            }
         }
     }
 

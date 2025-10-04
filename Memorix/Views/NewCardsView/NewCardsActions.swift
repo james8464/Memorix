@@ -37,6 +37,7 @@ struct NewCardsActions {
             SetPersistence.dbInsertSetRecord(fileURL: finalURL, setName: finalBase, username: username)
             setTitle = finalBase
             AllDecksActions.notifyDataChanged()
+            MediaStore.cleanupUnusedMediaInBackground()
             return "Saved ‘\(finalBase).json’"
         }
         else
@@ -47,6 +48,7 @@ struct NewCardsActions {
             SetPersistence.dbInsertSetRecord(fileURL: destURL, setName: finalBase, username: username)
             setTitle = finalBase
             AllDecksActions.notifyDataChanged()
+            MediaStore.cleanupUnusedMediaInBackground()
             return "Saved as ‘\(finalBase).json’"
         }
     }

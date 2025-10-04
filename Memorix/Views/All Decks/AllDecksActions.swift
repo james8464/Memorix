@@ -8,6 +8,10 @@ public extension Notification.Name
     static let allDecksDataDidChange = Notification.Name("AllDecksDataDidChange")
 }
 
+public extension Notification.Name {
+    static let startFlashcardMode = Notification.Name("startFlashcardMode")
+}
+
 public extension AllDecksActions 
 {
     // utility to print not implemented message in debug
@@ -22,6 +26,8 @@ public extension AllDecksActions
     static func notifyDataChanged()
     {
         NotificationCenter.default.post(name: .allDecksDataDidChange, object: nil)
+        // Also clean up any unused media files after changes
+        MediaStore.cleanupUnusedMediaInBackground()
     }
 
     // gets the current user's root folder URL
