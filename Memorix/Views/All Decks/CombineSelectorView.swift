@@ -1,6 +1,13 @@
+//
+//  CombineSelectorView.swift
+//  Memorix
+//
+//  Created by James Durup on 05/10/2025.
+//
+
 import SwiftUI
 // picker for combining multiple decks into one
-public struct AllDecksCombinePicker: View
+public struct CombineSelectorView: View
 {
     let rootURL: URL
     let targetURL: URL

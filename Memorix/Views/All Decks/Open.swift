@@ -1,3 +1,11 @@
+//
+//  Open.swift
+//  Memorix
+//
+//  Created by James Durup on 05/10/2025.
+//
+
+import Foundation
 import SwiftUI
 
 extension AllDecksActions {
@@ -10,3 +18,4 @@ extension AllDecksActions {
         selection.wrappedValue = node
     }
 }
+

@@ -1,3 +1,10 @@
+//
+//  Combine.swift
+//  Memorix
+//
+//  Created by James Durup on 05/10/2025.
+//
+
 import SwiftUI
 import Foundation
 import AppKit
@@ -120,7 +127,7 @@ fileprivate extension AllDecksActions
     {
         class WindowBox { var window: NSWindow? }
         let box = WindowBox()
-        let content = AllDecksCombinePicker(rootURL: root, targetURL: targetURL, targetName: targetName)
+        let content = CombineSelectorView(rootURL: root, targetURL: targetURL, targetName: targetName)
         { selected in
             if let w = box.window { w.sheetParent?.endSheet(w); w.close() }
             onComplete(selected)
