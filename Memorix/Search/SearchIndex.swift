@@ -356,23 +356,25 @@ public final class SearchIndex
                 return id
             }
         }
-        let insertNode = "INSERT INTO search_nodes (user_id, type, name, keywords) VALUES (?,?,?,?);"
+        let nextNodeId = DatabaseManager.nextAvailableId(db: db, table: "search_nodes") ?? 1
+        let insertNode = "INSERT INTO search_nodes (id, user_id, type, name, keywords) VALUES (?,?,?,?,?);"
         var insertStmt: OpaquePointer?
         guard sqlite3_prepare_v2(db, insertNode, -1, &insertStmt, nil) == SQLITE_OK else
         {
             let message = String(cString: sqlite3_errmsg(db))
             throw NSError(domain: "SearchIndex", code: 7, userInfo: [NSLocalizedDescriptionKey: "Failed to prepare node insert: \(message)"])
         }
-        sqlite3_bind_int(insertStmt, 1, userId)
-        sqlite3_bind_text(insertStmt, 2, (type as NSString).utf8String, -1, SQLITE_TRANSIENT)
-        sqlite3_bind_text(insertStmt, 3, (name as NSString).utf8String, -1, SQLITE_TRANSIENT)
+        sqlite3_bind_int64(insertStmt, 1, nextNodeId)
+        sqlite3_bind_int(insertStmt, 2, userId)
+        sqlite3_bind_text(insertStmt, 3, (type as NSString).utf8String, -1, SQLITE_TRANSIENT)
+        sqlite3_bind_text(insertStmt, 4, (name as NSString).utf8String, -1, SQLITE_TRANSIENT)
         if let kw = keywords
         {
-            sqlite3_bind_text(insertStmt, 4, (kw as NSString).utf8String, -1, SQLITE_TRANSIENT)
+            sqlite3_bind_text(insertStmt, 5, (kw as NSString).utf8String, -1, SQLITE_TRANSIENT)
         }
         else
         {
-            sqlite3_bind_null(insertStmt, 4)
+            sqlite3_bind_null(insertStmt, 5)
         }
         guard sqlite3_step(insertStmt) == SQLITE_DONE else
         {
@@ -381,7 +383,7 @@ public final class SearchIndex
             throw NSError(domain: "SearchIndex", code: 8, userInfo: [NSLocalizedDescriptionKey: "Failed to insert node: \(message)"])
         }
         sqlite3_finalize(insertStmt)
-        let nodeId = sqlite3_last_insert_rowid(db)
+        let nodeId = nextNodeId
         if let parentId
         {
             let insertEdge = "INSERT OR IGNORE INTO search_edges (parent_id, child_id) VALUES (?,?);"
@@ -547,3 +549,4 @@ public final class SearchIndex
         }
     }
 }
+

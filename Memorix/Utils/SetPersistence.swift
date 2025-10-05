@@ -72,23 +72,26 @@ struct SetPersistence
             parentId = dbFindOrCreateFolder(userId: userId, parentId: parentId, name: name, db: db)
         }
 
+        let nextSetId = DatabaseManager.nextAvailableId(db: db, table: "flashcard_sets") ?? 1
+
         // Insert set row (ignore if already present)
-        let insertSQL = "INSERT OR IGNORE INTO flashcard_sets (user_id, folder_id, name, file_path) VALUES (?,?,?,?);"
+        let insertSQL = "INSERT OR IGNORE INTO flashcard_sets (id, user_id, folder_id, name, file_path) VALUES (?,?,?,?,?);"
         var stmt: OpaquePointer?
         let SQLITE_TRANSIENT = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
         guard sqlite3_prepare_v2(db, insertSQL, -1, &stmt, nil) == SQLITE_OK else { return }
         defer { sqlite3_finalize(stmt) }
-        sqlite3_bind_int64(stmt, 1, sqlite3_int64(userId))
+        sqlite3_bind_int64(stmt, 1, sqlite3_int64(nextSetId))
+        sqlite3_bind_int64(stmt, 2, sqlite3_int64(userId))
         if let pid = parentId
         {
-            sqlite3_bind_int64(stmt, 2, sqlite3_int64(pid))
+            sqlite3_bind_int64(stmt, 3, sqlite3_int64(pid))
         }
         else
         {
-            sqlite3_bind_null(stmt, 2)
+            sqlite3_bind_null(stmt, 3)
         }
-        sqlite3_bind_text(stmt, 3, (setName as NSString).utf8String, -1, SQLITE_TRANSIENT)
-        sqlite3_bind_text(stmt, 4, (fileURL.path as NSString).utf8String, -1, SQLITE_TRANSIENT)
+        sqlite3_bind_text(stmt, 4, (setName as NSString).utf8String, -1, SQLITE_TRANSIENT)
+        sqlite3_bind_text(stmt, 5, (fileURL.path as NSString).utf8String, -1, SQLITE_TRANSIENT)
         _ = sqlite3_step(stmt)
 
         // Also refresh name and updated_at for this file path in case it already existed
@@ -181,20 +184,23 @@ struct SetPersistence
             return id
         }
 
+        let nextFolderId = DatabaseManager.nextAvailableId(db: db, table: "folders") ?? 1
+
         // Create new folder row
         let insertSQL = parentId == nil ?
-        "INSERT INTO folders (user_id, name, parent_id) VALUES (?,?,NULL);" :
-        "INSERT INTO folders (user_id, name, parent_id) VALUES (?,?,?);"
+        "INSERT INTO folders (id, user_id, name, parent_id) VALUES (?,?,?,NULL);" :
+        "INSERT INTO folders (id, user_id, name, parent_id) VALUES (?,?,?,?);"
         guard sqlite3_prepare_v2(db, insertSQL, -1, &stmt, nil) == SQLITE_OK
         else
         {
             return nil
         }
-        sqlite3_bind_int64(stmt, 1, sqlite3_int64(userId))
-        sqlite3_bind_text(stmt, 2, (name as NSString).utf8String, -1, SQLITE_TRANSIENT)
+        sqlite3_bind_int64(stmt, 1, sqlite3_int64(nextFolderId))
+        sqlite3_bind_int64(stmt, 2, sqlite3_int64(userId))
+        sqlite3_bind_text(stmt, 3, (name as NSString).utf8String, -1, SQLITE_TRANSIENT)
         if let pid = parentId
         {
-            sqlite3_bind_int64(stmt, 3, sqlite3_int64(pid))
+            sqlite3_bind_int64(stmt, 4, sqlite3_int64(pid))
         }
         guard sqlite3_step(stmt) == SQLITE_DONE
         else
@@ -203,7 +209,7 @@ struct SetPersistence
             return nil
         }
         sqlite3_finalize(stmt)
-        return Int(sqlite3_last_insert_rowid(db))
+        return Int(nextFolderId)
     }
 
     // MARK: - Flashcards sync
@@ -300,7 +306,7 @@ struct SetPersistence
         // Insert or keep
         do {
             var insertStmt: OpaquePointer?
-            let insertSQL = "INSERT INTO flashcards (set_id, term, definition) VALUES (?,?,?);"
+            let insertSQL = "INSERT INTO flashcards (id, set_id, term, definition) VALUES (?,?,?,?);"
             if sqlite3_prepare_v2(db, insertSQL, -1, &insertStmt, nil) == SQLITE_OK {
                 for (t, d) in newPairs {
                     let key = t + "\u{1F}" + d
@@ -309,9 +315,11 @@ struct SetPersistence
                         existingMap[key] = ids
                         kept += 1
                     } else {
-                        sqlite3_bind_int64(insertStmt, 1, setId)
-                        sqlite3_bind_text(insertStmt, 2, (t as NSString).utf8String, -1, unsafeBitCast(-1, to: sqlite3_destructor_type.self))
-                        sqlite3_bind_text(insertStmt, 3, (d as NSString).utf8String, -1, unsafeBitCast(-1, to: sqlite3_destructor_type.self))
+                        let nextFlashId = DatabaseManager.nextAvailableId(db: db, table: "flashcards") ?? 1
+                        sqlite3_bind_int64(insertStmt, 1, sqlite3_int64(nextFlashId))
+                        sqlite3_bind_int64(insertStmt, 2, setId)
+                        sqlite3_bind_text(insertStmt, 3, (t as NSString).utf8String, -1, unsafeBitCast(-1, to: sqlite3_destructor_type.self))
+                        sqlite3_bind_text(insertStmt, 4, (d as NSString).utf8String, -1, unsafeBitCast(-1, to: sqlite3_destructor_type.self))
                         if sqlite3_step(insertStmt) == SQLITE_DONE {
                             inserted += 1
                         }
@@ -364,3 +372,4 @@ struct SetPersistence
         return nil
     }
 }
+

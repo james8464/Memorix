@@ -501,13 +501,15 @@ struct FlashcardReview: View {
                 sqlite3_finalize(stmt)
             }
             if flashcardId == 0 {
-                let insFlash = "INSERT INTO flashcards (set_id, term, definition) VALUES (?,?,?);"
+                let nextFlashId = DatabaseManager.nextAvailableId(db: db, table: "flashcards") ?? 1
+                let insFlash = "INSERT INTO flashcards (id, set_id, term, definition) VALUES (?,?,?,?);"
                 if sqlite3_prepare_v2(db, insFlash, -1, &stmt, nil) == SQLITE_OK {
-                    sqlite3_bind_int64(stmt, 1, setId)
-                    sqlite3_bind_text(stmt, 2, (plainTerm as NSString).utf8String, -1, SQLITE_TRANSIENT)
-                    sqlite3_bind_text(stmt, 3, (plainDef as NSString).utf8String, -1, SQLITE_TRANSIENT)
+                    sqlite3_bind_int64(stmt, 1, nextFlashId)
+                    sqlite3_bind_int64(stmt, 2, setId)
+                    sqlite3_bind_text(stmt, 3, (plainTerm as NSString).utf8String, -1, SQLITE_TRANSIENT)
+                    sqlite3_bind_text(stmt, 4, (plainDef as NSString).utf8String, -1, SQLITE_TRANSIENT)
                     if sqlite3_step(stmt) == SQLITE_DONE {
-                        flashcardId = sqlite3_last_insert_rowid(db)
+                        flashcardId = nextFlashId
                     }
                     sqlite3_finalize(stmt)
                 }
@@ -532,13 +534,15 @@ struct FlashcardReview: View {
                 sqlite3_finalize(stmt)
             }
             if progressId == 0 {
-                let insProg = "INSERT INTO user_flashcard_progress (user_id, flashcard_id, total_attempts, correct_attempts, streak, last_reviewed_at) VALUES (?,?,?,?,?, strftime('%Y-%m-%dT%H:%M:%fZ','now'));"
+                let nextProgId = DatabaseManager.nextAvailableId(db: db, table: "user_flashcard_progress") ?? 1
+                let insProg = "INSERT INTO user_flashcard_progress (id, user_id, flashcard_id, total_attempts, correct_attempts, streak, last_reviewed_at) VALUES (?,?,?,?,?,?, strftime('%Y-%m-%dT%H:%M:%fZ','now'));"
                 if sqlite3_prepare_v2(db, insProg, -1, &stmt, nil) == SQLITE_OK {
-                    sqlite3_bind_int64(stmt, 1, sqlite3_int64(userId))
-                    sqlite3_bind_int64(stmt, 2, flashcardId)
-                    sqlite3_bind_int64(stmt, 3, 0)
+                    sqlite3_bind_int64(stmt, 1, nextProgId)
+                    sqlite3_bind_int64(stmt, 2, sqlite3_int64(userId))
+                    sqlite3_bind_int64(stmt, 3, flashcardId)
                     sqlite3_bind_int64(stmt, 4, 0)
                     sqlite3_bind_int64(stmt, 5, 0)
+                    sqlite3_bind_int64(stmt, 6, 0)
                     _ = sqlite3_step(stmt)
                     sqlite3_finalize(stmt)
                     // Re-fetch to get current counters
@@ -662,12 +666,14 @@ struct FlashcardReview: View {
                     sqlite3_finalize(stmt)
                 }
                 if flashcardId == 0 {
-                    let insFlash = "INSERT INTO flashcards (set_id, term, definition) VALUES (?,?,?);"
+                    let nextFlashId = DatabaseManager.nextAvailableId(db: db, table: "flashcards") ?? 1
+                    let insFlash = "INSERT INTO flashcards (id, set_id, term, definition) VALUES (?,?,?,?);"
                     if sqlite3_prepare_v2(db, insFlash, -1, &stmt, nil) == SQLITE_OK {
-                        sqlite3_bind_int64(stmt, 1, setId)
-                        sqlite3_bind_text(stmt, 2, (plainTerm as NSString).utf8String, -1, SQLITE_TRANSIENT)
-                        sqlite3_bind_text(stmt, 3, (plainDef as NSString).utf8String, -1, SQLITE_TRANSIENT)
-                        if sqlite3_step(stmt) == SQLITE_DONE { flashcardId = sqlite3_last_insert_rowid(db) }
+                        sqlite3_bind_int64(stmt, 1, nextFlashId)
+                        sqlite3_bind_int64(stmt, 2, setId)
+                        sqlite3_bind_text(stmt, 3, (plainTerm as NSString).utf8String, -1, SQLITE_TRANSIENT)
+                        sqlite3_bind_text(stmt, 4, (plainDef as NSString).utf8String, -1, SQLITE_TRANSIENT)
+                        if sqlite3_step(stmt) == SQLITE_DONE { flashcardId = nextFlashId }
                         sqlite3_finalize(stmt)
                     }
                 }
@@ -1016,4 +1022,3 @@ struct FlashcardReview: View {
 #Preview {
     FlashcardReview(set: FlashcardSet(name: "Sample Set"))
 }
-

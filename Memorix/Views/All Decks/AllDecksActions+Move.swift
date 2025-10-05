@@ -256,6 +256,7 @@ fileprivate extension AllDecksActions
     // finds or creates a folder row in the database
     static func md_dbFindOrCreateFolder(userId: Int, parentId: Int?, name: String, db: OpaquePointer?) -> Int?
     {
+        let nextFolderId = DatabaseManager.nextAvailableId(db: db, table: "folders") ?? 1
         let selectSQL = parentId == nil ?
         "SELECT id FROM folders WHERE user_id=? AND parent_id IS NULL AND name=? LIMIT 1;" :
         "SELECT id FROM folders WHERE user_id=? AND parent_id=? AND name=? LIMIT 1;"
@@ -279,18 +280,19 @@ fileprivate extension AllDecksActions
         sqlite3_finalize(stmt)
         if let id = foundId { return id }
         let insertSQL = parentId == nil ?
-        "INSERT INTO folders (user_id, name, parent_id) VALUES (?,?,NULL);" :
-        "INSERT INTO folders (user_id, name, parent_id) VALUES (?,?,?);"
+        "INSERT INTO folders (id, user_id, name, parent_id) VALUES (?,?,?,NULL);" :
+        "INSERT INTO folders (id, user_id, name, parent_id) VALUES (?,?,?,?);"
         guard sqlite3_prepare_v2(db, insertSQL, -1, &stmt, nil) == SQLITE_OK else { return nil }
-        sqlite3_bind_int64(stmt, 1, sqlite3_int64(userId))
-        sqlite3_bind_text(stmt, 2, (name as NSString).utf8String, -1, SQLITE_TRANSIENT)
+        sqlite3_bind_int64(stmt, 1, sqlite3_int64(nextFolderId))
+        sqlite3_bind_int64(stmt, 2, sqlite3_int64(userId))
+        sqlite3_bind_text(stmt, 3, (name as NSString).utf8String, -1, SQLITE_TRANSIENT)
         if let pid = parentId
         {
-            sqlite3_bind_int64(stmt, 3, sqlite3_int64(pid))
+            sqlite3_bind_int64(stmt, 4, sqlite3_int64(pid))
         }
         guard sqlite3_step(stmt) == SQLITE_DONE else { sqlite3_finalize(stmt); return nil }
         sqlite3_finalize(stmt)
-        return Int(sqlite3_last_insert_rowid(db))
+        return Int(nextFolderId)
     }
 
     // updates set file paths in the database after a folder move
@@ -307,4 +309,3 @@ fileprivate extension AllDecksActions
         _ = sqlite3_step(stmt)
     }
 }
-

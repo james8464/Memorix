@@ -227,21 +227,25 @@ extension AllDecksActions
         }
         sqlite3_finalize(stmt)
         if let id = foundId { return id }
+
+        let nextFolderId = DatabaseManager.nextAvailableId(db: db, table: "folders") ?? 1
+
         let insertSQL: String
         if parentId == nil
         {
-            insertSQL = "INSERT INTO folders (user_id, name, parent_id) VALUES (?,?,NULL);"
+            insertSQL = "INSERT INTO folders (id, user_id, name, parent_id) VALUES (?,?,?,NULL);"
         }
         else
         {
-            insertSQL = "INSERT INTO folders (user_id, name, parent_id) VALUES (?,?,?);"
+            insertSQL = "INSERT INTO folders (id, user_id, name, parent_id) VALUES (?,?,?,?);"
         }
         guard sqlite3_prepare_v2(db, insertSQL, -1, &stmt, nil) == SQLITE_OK else { return nil }
-        sqlite3_bind_int64(stmt, 1, sqlite3_int64(userId))
-        sqlite3_bind_text(stmt, 2, (name as NSString).utf8String, -1, SQLITE_TRANSIENT)
+        sqlite3_bind_int64(stmt, 1, sqlite3_int64(nextFolderId))
+        sqlite3_bind_int64(stmt, 2, sqlite3_int64(userId))
+        sqlite3_bind_text(stmt, 3, (name as NSString).utf8String, -1, SQLITE_TRANSIENT)
         if let pid = parentId
         {
-            sqlite3_bind_int64(stmt, 3, sqlite3_int64(pid))
+            sqlite3_bind_int64(stmt, 4, sqlite3_int64(pid))
         }
         if sqlite3_step(stmt) != SQLITE_DONE
         {
@@ -249,6 +253,6 @@ extension AllDecksActions
             return nil
         }
         sqlite3_finalize(stmt)
-        return Int(sqlite3_last_insert_rowid(db))
+        return Int(nextFolderId)
     }
 }

@@ -53,13 +53,15 @@ public final class SM2Scheduler {
 
         if rowId == 0 {
             // Create a new row if missing
-            let insertSQL = "INSERT INTO user_flashcard_progress (user_id, flashcard_id, interval_days, ease_factor, streak, last_reviewed_at) VALUES (?,?,?,?,?, strftime('%Y-%m-%dT%H:%M:%fZ','now'));"
+            let nextProgId = DatabaseManager.nextAvailableId(db: db, table: "user_flashcard_progress") ?? 1
+            let insertSQL = "INSERT INTO user_flashcard_progress (id, user_id, flashcard_id, interval_days, ease_factor, streak, last_reviewed_at) VALUES (?,?,?,?,?,?, strftime('%Y-%m-%dT%H:%M:%fZ','now'));"
             if sqlite3_prepare_v2(db, insertSQL, -1, &stmt, nil) == SQLITE_OK {
-                sqlite3_bind_int64(stmt, 1, sqlite3_int64(userId))
-                sqlite3_bind_int64(stmt, 2, sqlite3_int64(flashcardId))
-                sqlite3_bind_int64(stmt, 3, 0)
-                sqlite3_bind_double(stmt, 4, 2.5)
-                sqlite3_bind_int64(stmt, 5, 0)
+                sqlite3_bind_int64(stmt, 1, nextProgId)
+                sqlite3_bind_int64(stmt, 2, sqlite3_int64(userId))
+                sqlite3_bind_int64(stmt, 3, sqlite3_int64(flashcardId))
+                sqlite3_bind_int64(stmt, 4, 0)
+                sqlite3_bind_double(stmt, 5, 2.5)
+                sqlite3_bind_int64(stmt, 6, 0)
                 _ = sqlite3_step(stmt)
                 sqlite3_finalize(stmt)
             }

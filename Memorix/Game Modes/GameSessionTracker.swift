@@ -104,16 +104,18 @@ public final class GameSessionTracker {
     }
 
     private func upsertUserSetProgressRow(db: OpaquePointer?, userId: Int, setId: Int) {
+        let nextId = DatabaseManager.nextAvailableId(db: db, table: "user_set_progress") ?? 1
         var stmt: OpaquePointer?
         let insertSQL = """
-        INSERT INTO user_set_progress (user_id, set_id, last_reviewed_at)
-        VALUES (?,?,?)
+        INSERT INTO user_set_progress (id, user_id, set_id, last_reviewed_at)
+        VALUES (?,?,?,?)
         ON CONFLICT(user_id, set_id) DO UPDATE SET last_reviewed_at=excluded.last_reviewed_at;
         """
         if sqlite3_prepare_v2(db, insertSQL, -1, &stmt, nil) == SQLITE_OK {
-            sqlite3_bind_int64(stmt, 1, sqlite3_int64(userId))
-            sqlite3_bind_int64(stmt, 2, sqlite3_int64(setId))
-            sqlite3_bind_text(stmt, 3, (isoNow() as NSString).utf8String, -1, unsafeBitCast(-1, to: sqlite3_destructor_type.self))
+            sqlite3_bind_int64(stmt, 1, sqlite3_int64(nextId))
+            sqlite3_bind_int64(stmt, 2, sqlite3_int64(userId))
+            sqlite3_bind_int64(stmt, 3, sqlite3_int64(setId))
+            sqlite3_bind_text(stmt, 4, (isoNow() as NSString).utf8String, -1, unsafeBitCast(-1, to: sqlite3_destructor_type.self))
             _ = sqlite3_step(stmt)
             sqlite3_finalize(stmt)
         }
