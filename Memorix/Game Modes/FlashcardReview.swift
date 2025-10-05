@@ -1,5 +1,7 @@
 import SwiftUI
 import Foundation
+import SQLite3
+fileprivate let SQLITE_TRANSIENT = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
 
 struct FlashcardReview: View {
     let set: FlashcardSet
@@ -10,11 +12,33 @@ struct FlashcardReview: View {
     @State private var currentIndex: Int = 0
     @State private var showingFront: Bool = true
     @State private var isLoading: Bool = true
+    @State private var hoveringCard: Bool = false
+    @GestureState private var dragOffset: CGFloat = 0
+    @State private var isReviewMode: Bool = true
+    @State private var sessionStarted: Bool = false
+
+    @State private var selections: [Score?] = []
+    @State private var sessionCommitted: Bool = false
+
+    @State private var sessionScores: [Score] = []
+    @State private var sessionReviewedFlashcardIds: [Int] = []
+    @State private var showSummary: Bool = false
+
+    private struct SessionSummary {
+        let totalReviewed: Int
+        let percentCorrect: Double
+        let averageDifficulty: Double
+        let scheduledTomorrow: Int
+    }
+    @State private var summaryData: SessionSummary? = nil
 
     private var hasCards: Bool { !cards.isEmpty }
     private var currentCard: (String, String)? {
         guard hasCards, cards.indices.contains(currentIndex) else { return nil }
         return cards[currentIndex]
+    }
+    private var isCurrentCardSelected: Bool {
+        selections.indices.contains(currentIndex) && selections[currentIndex] != nil
     }
 
     var body: some View {
@@ -22,14 +46,19 @@ struct FlashcardReview: View {
             (AppColors.background as Color? ?? Color.black.opacity(0.95)).ignoresSafeArea()
             VStack(spacing: 18) {
                 topBar
-                Spacer(minLength: 0)
+                Spacer(minLength: 8)
                 cardArea
                 controls
+                progressButtons
+                Spacer(minLength: 8)
             }
             .padding(20)
         }
         .onAppear { loadCards() }
         .onChange(of: set.id) { _, _ in loadCards() }
+        .sheet(isPresented: $showSummary) {
+            summarySheetView
+        }
     }
 
     // MARK: - Top Bar
@@ -43,7 +72,7 @@ struct FlashcardReview: View {
             }
             .buttonStyle(.plain)
             Text(set.name)
-                .font(.system(size: 20, weight: .semibold))
+                .font(.system(size: 24, weight: .semibold))
                 .foregroundStyle(.white)
             Spacer()
             if hasCards {
@@ -66,7 +95,7 @@ struct FlashcardReview: View {
         ZStack {
             RoundedRectangle(cornerRadius: 22, style: .continuous)
                 .fill(Color.clear)
-                .glassEffect(.regular, in: .rect(cornerRadius: 22))
+                .glassEffect(.regular.interactive(), in: .rect(cornerRadius: 22))
                 .overlay(
                     RoundedRectangle(cornerRadius: 22, style: .continuous)
                         .stroke(Color.white.opacity(0.10), lineWidth: 1)
@@ -80,7 +109,9 @@ struct FlashcardReview: View {
                     ZStack {
                         // Front side
                         Text(stripped(card.0))
-                            .font(.system(size: 24, weight: .semibold))
+                            .font(.system(size: 28, weight: .semibold))
+                            .lineLimit(6)
+                            .minimumScaleFactor(0.7)
                             .foregroundStyle(.white)
                             .multilineTextAlignment(.center)
                             .padding(.horizontal, 20)
@@ -92,7 +123,9 @@ struct FlashcardReview: View {
                             )
                         // Back side
                         Text(stripped(card.1))
-                            .font(.system(size: 24, weight: .semibold))
+                            .font(.system(size: 28, weight: .semibold))
+                            .lineLimit(6)
+                            .minimumScaleFactor(0.7)
                             .foregroundStyle(.white)
                             .multilineTextAlignment(.center)
                             .padding(.horizontal, 20)
@@ -103,7 +136,7 @@ struct FlashcardReview: View {
                                 axis: (x: 0, y: 1, z: 0)
                             )
                     }
-                    .padding(.vertical, 30)
+                    .padding(.vertical, 40)
                     .scaleEffect(showingFront ? 1.0 : 0.985)
                     .animation(.spring(response: 0.35, dampingFraction: 0.85), value: showingFront)
                 } else {
@@ -118,12 +151,56 @@ struct FlashcardReview: View {
                 }
             }
         }
-        .frame(maxWidth: 720)
-        .frame(height: 360)
+        .overlay(alignment: .topLeading) {
+            if hasCards {
+                Text(showingFront ? "Term" : "Definition")
+                    .font(.caption2.weight(.semibold))
+                    .foregroundStyle(Color.white.opacity(0.9))
+                    .padding(.vertical, 4)
+                    .padding(.horizontal, 8)
+                    .background(
+                        RoundedRectangle(cornerRadius: 8, style: .continuous)
+                            .fill(Color.white.opacity(0.08))
+                            .glassEffect(.regular, in: .rect(cornerRadius: 8))
+                    )
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 8, style: .continuous)
+                            .stroke(Color.white.opacity(0.15), lineWidth: 1)
+                    )
+                    .padding(12)
+                    .accessibilityLabel(showingFront ? "Term side" : "Definition side")
+            }
+        }
+        .frame(maxWidth: 820)
+        .frame(height: 420)
+        .shadow(color: Color.black.opacity(0.25), radius: 20, x: 0, y: 12)
+        .scaleEffect(hoveringCard ? 1.02 : 1.0)
+        .onHover { inside in
+            withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) {
+                hoveringCard = inside
+            }
+        }
+        .offset(x: dragOffset)
+        .rotationEffect(.degrees(Double(dragOffset) / 30))
+        .animation(.spring(response: 0.32, dampingFraction: 0.85), value: dragOffset)
+        .gesture(
+            DragGesture(minimumDistance: 8)
+                .updating($dragOffset) { value, state, _ in
+                    state = value.translation.width
+                }
+                .onEnded { value in
+                    if value.translation.width > 120 {
+                        prevCard()
+                    } else if value.translation.width < -120 {
+                        if isCurrentCardSelected { nextCard() }
+                    }
+                }
+        )
         .contentShape(Rectangle())
         .onTapGesture { flip() }
         .accessibilityAddTraits(.isButton)
         .accessibilityLabel("Flashcard. Tap to flip.")
+        .accessibilityHint("Press space to flip. Use left and right arrows or swipe to navigate.")
     }
 
     // MARK: - Controls
@@ -158,8 +235,8 @@ struct FlashcardReview: View {
                     .frame(width: 44, height: 38)
             }
             .buttonStyle(.plain)
-            .disabled(!hasCards || currentIndex >= cards.count - 1)
-            .opacity(!hasCards || currentIndex >= cards.count - 1 ? 0.5 : 1.0)
+            .disabled(!hasCards || currentIndex >= cards.count - 1 || !isCurrentCardSelected)
+            .opacity(!hasCards || currentIndex >= cards.count - 1 || !isCurrentCardSelected ? 0.5 : 1.0)
             .keyboardShortcut(.rightArrow, modifiers: [])
         }
         .padding(.vertical, 10)
@@ -174,6 +251,181 @@ struct FlashcardReview: View {
                 .stroke(Color.white.opacity(0.10), lineWidth: 1)
         )
         .padding(.top, 8)
+    }
+    
+    // MARK: - Progress Controls (SM-2 Ratings)
+    private var progressButtons: some View {
+        let anySelected = selections.indices.contains(currentIndex) && selections[currentIndex] != nil
+        let selectedScore = selections.indices.contains(currentIndex) ? selections[currentIndex] : nil
+
+        return HStack(spacing: 12) {
+            // Easy → .perfect
+            Button(action: { selectScore(.perfect) }) {
+                HStack(spacing: 8) {
+                    Image(systemName: "hand.thumbsup.fill")
+                    Text("Easy")
+                }
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(.white)
+                .padding(.vertical, 10)
+                .padding(.horizontal, 14)
+            }
+            .buttonStyle(.plain)
+            .disabled(!hasCards)
+            .background(
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .fill(Color.clear)
+                    .glassEffect(
+                        .regular.tint(
+                            Color.green.opacity(
+                                (selectedScore == .perfect) ? 0.95 : (anySelected ? 0.25 : 0.55)
+                            )
+                        ),
+                        in: .rect(cornerRadius: 14)
+                    )
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .stroke(Color.white.opacity(0.10), lineWidth: 1)
+            )
+            .opacity((anySelected && selectedScore != .perfect) ? 0.6 : 1.0)
+
+            // Medium → .good
+            Button(action: { selectScore(.good) }) {
+                HStack(spacing: 8) {
+                    Image(systemName: "checkmark.circle.fill")
+                    Text("Medium")
+                }
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(.white)
+                .padding(.vertical, 10)
+                .padding(.horizontal, 14)
+            }
+            .buttonStyle(.plain)
+            .disabled(!hasCards)
+            .background(
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .fill(Color.clear)
+                    .glassEffect(
+                        .regular.tint(
+                            Color.blue.opacity(
+                                (selectedScore == .good) ? 0.95 : (anySelected ? 0.25 : 0.55)
+                            )
+                        ),
+                        in: .rect(cornerRadius: 14)
+                    )
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .stroke(Color.white.opacity(0.10), lineWidth: 1)
+            )
+            .opacity((anySelected && selectedScore != .good) ? 0.6 : 1.0)
+
+            // Hard → .hard
+            Button(action: { selectScore(.hard) }) {
+                HStack(spacing: 8) {
+                    Image(systemName: "exclamationmark.circle.fill")
+                    Text("Hard")
+                }
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(.white)
+                .padding(.vertical, 10)
+                .padding(.horizontal, 14)
+            }
+            .buttonStyle(.plain)
+            .disabled(!hasCards)
+            .background(
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .fill(Color.clear)
+                    .glassEffect(
+                        .regular.tint(
+                            Color.orange.opacity(
+                                (selectedScore == .hard) ? 0.95 : (anySelected ? 0.25 : 0.55)
+                            )
+                        ),
+                        in: .rect(cornerRadius: 14)
+                    )
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .stroke(Color.white.opacity(0.10), lineWidth: 1)
+            )
+            .opacity((anySelected && selectedScore != .hard) ? 0.6 : 1.0)
+
+            // Forgot → .blackout
+            Button(action: { selectScore(.blackout) }) {
+                HStack(spacing: 8) {
+                    Image(systemName: "xmark.circle.fill")
+                    Text("Forgot")
+                }
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(.white)
+                .padding(.vertical, 10)
+                .padding(.horizontal, 14)
+            }
+            .buttonStyle(.plain)
+            .disabled(!hasCards)
+            .background(
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .fill(Color.clear)
+                    .glassEffect(
+                        .regular.tint(
+                            Color.red.opacity(
+                                (selectedScore == .blackout) ? 0.95 : (anySelected ? 0.25 : 0.55)
+                            )
+                        ),
+                        in: .rect(cornerRadius: 14)
+                    )
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .stroke(Color.white.opacity(0.10), lineWidth: 1)
+            )
+            .opacity((anySelected && selectedScore != .blackout) ? 0.6 : 1.0)
+        }
+        .padding(.top, 4)
+    }
+
+    // MARK: - Summary Sheet
+    @ViewBuilder
+    private var summarySheetView: some View {
+        let total = summaryData?.totalReviewed ?? sessionScores.count
+        let percent = summaryData?.percentCorrect ?? 0
+        let avg = summaryData?.averageDifficulty ?? 0
+        let tomorrow = summaryData?.scheduledTomorrow ?? 0
+        VStack(spacing: 12) {
+            Text("Review Summary")
+                .font(.title2.weight(.semibold))
+                .foregroundStyle(.white)
+            HStack { Text("Total cards reviewed").foregroundStyle(.white.opacity(0.85)); Spacer(); Text("\(total)").foregroundStyle(.white) }
+            HStack { Text("% correct").foregroundStyle(.white.opacity(0.85)); Spacer(); Text(String(format: "%.0f%%", percent * 100)).foregroundStyle(.white) }
+            HStack {
+                Text("Average difficulty").foregroundStyle(.white.opacity(0.85))
+                Spacer()
+                Text(DifficultyLabeler.label(forAverage: avg))
+                    .foregroundStyle(.white)
+            }
+            HStack { Text("Scheduled for tomorrow").foregroundStyle(.white.opacity(0.85)); Spacer(); Text("\(tomorrow)").foregroundStyle(.white) }
+            Button("Done") {
+                showSummary = false
+                // Navigate back to AllDecksView after closing the summary
+                if let onBack { onBack() } else { dismiss() }
+            }
+            .buttonStyle(.plain)
+            .padding(.top, 8)
+        }
+        .padding(20)
+        .background(
+            RoundedRectangle(cornerRadius: 20, style: .continuous)
+                .fill(Color.clear)
+                .glassEffect(.regular, in: .rect(cornerRadius: 20))
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 20, style: .continuous)
+                .stroke(Color.white.opacity(0.12), lineWidth: 1)
+        )
+        .padding()
+        .background((AppColors.background as Color? ?? Color.black.opacity(0.95)).ignoresSafeArea())
     }
 
     // MARK: - Actions
@@ -198,12 +450,326 @@ struct FlashcardReview: View {
         }
     }
 
+    // MARK: - Progress Update
+    private func updateProgress(for flashcard: (term: String, definition: String), quality: Int) {
+        guard hasCards else { return }
+        guard let username = UserSession.currentUsername else { return }
+        let plainTerm = stripped(flashcard.term).trimmingCharacters(in: .whitespacesAndNewlines)
+        let plainDef = stripped(flashcard.definition).trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !plainTerm.isEmpty, !plainDef.isEmpty else { return }
+        let root = DatabaseManager.userFolderURL(username: username)
+        guard let setURL = AllDecksActions.findSetFileURL(named: set.name, under: root) else { return }
+
+        DispatchQueue.global(qos: .userInitiated).async {
+            do { _ = try DatabaseManager.ensureDatabaseExists() } catch { return }
+            var db: OpaquePointer?
+            guard sqlite3_open(DatabaseManager.databaseURL.path, &db) == SQLITE_OK else { return }
+            defer { if let db { sqlite3_close(db) } }
+            _ = sqlite3_exec(db, "PRAGMA foreign_keys = ON;", nil, nil, nil)
+
+            // Resolve user id
+            guard let userId = dbUserId(for: username, db: db) else { return }
+            // Resolve set id by file path and user
+            var setId: Int64 = 0
+            var stmt: OpaquePointer?
+            let setSQL = "SELECT id FROM flashcard_sets WHERE user_id=? AND file_path=? LIMIT 1;"
+            if sqlite3_prepare_v2(db, setSQL, -1, &stmt, nil) == SQLITE_OK {
+                sqlite3_bind_int64(stmt, 1, sqlite3_int64(userId))
+                sqlite3_bind_text(stmt, 2, (setURL.path as NSString).utf8String, -1, SQLITE_TRANSIENT)
+                if sqlite3_step(stmt) == SQLITE_ROW {
+                    setId = sqlite3_column_int64(stmt, 0)
+                }
+                sqlite3_finalize(stmt)
+            }
+            guard setId != 0 else { return }
+
+            // Resolve or insert flashcard id by plain term/definition under set
+            var flashcardId: Int64 = 0
+            let findFlashSQL = "SELECT id FROM flashcards WHERE set_id=? AND term=? AND definition=? LIMIT 1;"
+            if sqlite3_prepare_v2(db, findFlashSQL, -1, &stmt, nil) == SQLITE_OK {
+                sqlite3_bind_int64(stmt, 1, setId)
+                sqlite3_bind_text(stmt, 2, (plainTerm as NSString).utf8String, -1, SQLITE_TRANSIENT)
+                sqlite3_bind_text(stmt, 3, (plainDef as NSString).utf8String, -1, SQLITE_TRANSIENT)
+                if sqlite3_step(stmt) == SQLITE_ROW {
+                    flashcardId = sqlite3_column_int64(stmt, 0)
+                }
+                sqlite3_finalize(stmt)
+            }
+            if flashcardId == 0 {
+                let insFlash = "INSERT INTO flashcards (set_id, term, definition) VALUES (?,?,?);"
+                if sqlite3_prepare_v2(db, insFlash, -1, &stmt, nil) == SQLITE_OK {
+                    sqlite3_bind_int64(stmt, 1, setId)
+                    sqlite3_bind_text(stmt, 2, (plainTerm as NSString).utf8String, -1, SQLITE_TRANSIENT)
+                    sqlite3_bind_text(stmt, 3, (plainDef as NSString).utf8String, -1, SQLITE_TRANSIENT)
+                    if sqlite3_step(stmt) == SQLITE_DONE {
+                        flashcardId = sqlite3_last_insert_rowid(db)
+                    }
+                    sqlite3_finalize(stmt)
+                }
+            }
+            guard flashcardId != 0 else { return }
+
+            // Fetch or create progress row
+            var progressId: Int64 = 0
+            var totalAttempts: Int64 = 0
+            var correctAttempts: Int64 = 0
+            var streak: Int64 = 0
+            let findProg = "SELECT id, total_attempts, correct_attempts, streak FROM user_flashcard_progress WHERE user_id=? AND flashcard_id=? LIMIT 1;"
+            if sqlite3_prepare_v2(db, findProg, -1, &stmt, nil) == SQLITE_OK {
+                sqlite3_bind_int64(stmt, 1, sqlite3_int64(userId))
+                sqlite3_bind_int64(stmt, 2, flashcardId)
+                if sqlite3_step(stmt) == SQLITE_ROW {
+                    progressId = sqlite3_column_int64(stmt, 0)
+                    totalAttempts = sqlite3_column_int64(stmt, 1)
+                    correctAttempts = sqlite3_column_int64(stmt, 2)
+                    streak = sqlite3_column_int64(stmt, 3)
+                }
+                sqlite3_finalize(stmt)
+            }
+            if progressId == 0 {
+                let insProg = "INSERT INTO user_flashcard_progress (user_id, flashcard_id, total_attempts, correct_attempts, streak, last_reviewed_at) VALUES (?,?,?,?,?, strftime('%Y-%m-%dT%H:%M:%fZ','now'));"
+                if sqlite3_prepare_v2(db, insProg, -1, &stmt, nil) == SQLITE_OK {
+                    sqlite3_bind_int64(stmt, 1, sqlite3_int64(userId))
+                    sqlite3_bind_int64(stmt, 2, flashcardId)
+                    sqlite3_bind_int64(stmt, 3, 0)
+                    sqlite3_bind_int64(stmt, 4, 0)
+                    sqlite3_bind_int64(stmt, 5, 0)
+                    _ = sqlite3_step(stmt)
+                    sqlite3_finalize(stmt)
+                    // Re-fetch to get current counters
+                    if sqlite3_prepare_v2(db, findProg, -1, &stmt, nil) == SQLITE_OK {
+                        sqlite3_bind_int64(stmt, 1, sqlite3_int64(userId))
+                        sqlite3_bind_int64(stmt, 2, flashcardId)
+                        if sqlite3_step(stmt) == SQLITE_ROW {
+                            progressId = sqlite3_column_int64(stmt, 0)
+                            totalAttempts = sqlite3_column_int64(stmt, 1)
+                            correctAttempts = sqlite3_column_int64(stmt, 2)
+                            streak = sqlite3_column_int64(stmt, 3)
+                        }
+                        sqlite3_finalize(stmt)
+                    }
+                }
+            }
+            guard progressId != 0 else { return }
+
+            // Compute new counters
+            let newTotal = totalAttempts + 1
+            let newCorrect = correctAttempts + (quality == 1 ? 1 : 0)
+            let newStreak = (quality == 1) ? (streak + 1) : 0
+
+            // Update row
+            let upd = "UPDATE user_flashcard_progress SET total_attempts=?, correct_attempts=?, streak=?, last_reviewed_at=(strftime('%Y-%m-%dT%H:%M:%fZ','now')) WHERE id=?;"
+            if sqlite3_prepare_v2(db, upd, -1, &stmt, nil) == SQLITE_OK {
+                sqlite3_bind_int64(stmt, 1, newTotal)
+                sqlite3_bind_int64(stmt, 2, newCorrect)
+                sqlite3_bind_int64(stmt, 3, newStreak)
+                sqlite3_bind_int64(stmt, 4, progressId)
+                _ = sqlite3_step(stmt)
+                sqlite3_finalize(stmt)
+            }
+
+            // Print updated row for debug
+            let sel = "SELECT user_id, flashcard_id, total_attempts, correct_attempts, streak, last_reviewed_at FROM user_flashcard_progress WHERE id=?;"
+            if sqlite3_prepare_v2(db, sel, -1, &stmt, nil) == SQLITE_OK {
+                sqlite3_bind_int64(stmt, 1, progressId)
+                if sqlite3_step(stmt) == SQLITE_ROW {
+                    let uid = sqlite3_column_int64(stmt, 0)
+                    let fid = sqlite3_column_int64(stmt, 1)
+                    let ta = sqlite3_column_int64(stmt, 2)
+                    let ca = sqlite3_column_int64(stmt, 3)
+                    let st = sqlite3_column_int64(stmt, 4)
+                    let lra = sqlite3_column_text(stmt, 5).flatMap { String(cString: $0) } ?? ""
+                    print("[FlashcardReview] Progress updated — user_id=\(uid), flashcard_id=\(fid), total_attempts=\(ta), correct_attempts=\(ca), streak=\(st), last_reviewed_at=\(lra)")
+                }
+                sqlite3_finalize(stmt)
+            }
+        }
+    }
+
+    // MARK: - SM-2 Rating Flow
+    private func rateCurrentCard(score: Score) {
+        selectScore(score)
+    }
+
+    private func selectScore(_ score: Score) {
+        guard hasCards else { return }
+        if selections.count != cards.count { selections = Array(repeating: nil, count: cards.count) }
+        guard selections.indices.contains(currentIndex) else { return }
+        selections[currentIndex] = score
+        // If every card has a selection and we haven't committed yet, commit now
+        if !sessionCommitted && selections.allSatisfy({ $0 != nil }) {
+            commitSession()
+        }
+    }
+
+    private func commitSession() {
+        guard hasCards else { return }
+        guard let username = UserSession.currentUsername else { return }
+        let root = DatabaseManager.userFolderURL(username: username)
+        guard let setURL = AllDecksActions.findSetFileURL(named: set.name, under: root) else { return }
+        sessionCommitted = true
+        let chosenScores: [Score] = selections.compactMap { $0 }
+        DispatchQueue.global(qos: .userInitiated).async {
+            do { _ = try DatabaseManager.ensureDatabaseExists() } catch { return }
+            var db: OpaquePointer?
+            guard sqlite3_open(DatabaseManager.databaseURL.path, &db) == SQLITE_OK else { return }
+            defer { if let db { sqlite3_close(db) } }
+            _ = sqlite3_exec(db, "PRAGMA foreign_keys = ON;", nil, nil, nil)
+
+            // Resolve user id
+            func dbUserId(for username: String, db: OpaquePointer?) -> Int? {
+                let sql = "SELECT id FROM users WHERE username=? LIMIT 1;"
+                var stmt: OpaquePointer?
+                guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else { return nil }
+                defer { sqlite3_finalize(stmt) }
+                sqlite3_bind_text(stmt, 1, (username as NSString).utf8String, -1, SQLITE_TRANSIENT)
+                if sqlite3_step(stmt) == SQLITE_ROW { return Int(sqlite3_column_int64(stmt, 0)) }
+                return nil
+            }
+            guard let userId = dbUserId(for: username, db: db) else { return }
+
+            // Resolve set id
+            var setId: Int64 = 0
+            var stmt: OpaquePointer?
+            let setSQL = "SELECT id FROM flashcard_sets WHERE user_id=? AND file_path=? LIMIT 1;"
+            if sqlite3_prepare_v2(db, setSQL, -1, &stmt, nil) == SQLITE_OK {
+                sqlite3_bind_int64(stmt, 1, sqlite3_int64(userId))
+                sqlite3_bind_text(stmt, 2, (setURL.path as NSString).utf8String, -1, SQLITE_TRANSIENT)
+                if sqlite3_step(stmt) == SQLITE_ROW { setId = sqlite3_column_int64(stmt, 0) }
+                sqlite3_finalize(stmt)
+            }
+            guard setId != 0 else { return }
+
+            // For each card, resolve/insert flashcard id and apply SM-2 update using selected score
+            let scheduler = SM2Scheduler()
+            for (index, pair) in cards.enumerated() {
+                guard index < selections.count, let score = selections[index] else { continue }
+                let plainTerm = stripped(pair.term).trimmingCharacters(in: .whitespacesAndNewlines)
+                let plainDef = stripped(pair.definition).trimmingCharacters(in: .whitespacesAndNewlines)
+                if plainTerm.isEmpty || plainDef.isEmpty { continue }
+                var flashcardId: Int64 = 0
+                let findFlashSQL = "SELECT id FROM flashcards WHERE set_id=? AND term=? AND definition=? LIMIT 1;"
+                if sqlite3_prepare_v2(db, findFlashSQL, -1, &stmt, nil) == SQLITE_OK {
+                    sqlite3_bind_int64(stmt, 1, setId)
+                    sqlite3_bind_text(stmt, 2, (plainTerm as NSString).utf8String, -1, SQLITE_TRANSIENT)
+                    sqlite3_bind_text(stmt, 3, (plainDef as NSString).utf8String, -1, SQLITE_TRANSIENT)
+                    if sqlite3_step(stmt) == SQLITE_ROW { flashcardId = sqlite3_column_int64(stmt, 0) }
+                    sqlite3_finalize(stmt)
+                }
+                if flashcardId == 0 {
+                    let insFlash = "INSERT INTO flashcards (set_id, term, definition) VALUES (?,?,?);"
+                    if sqlite3_prepare_v2(db, insFlash, -1, &stmt, nil) == SQLITE_OK {
+                        sqlite3_bind_int64(stmt, 1, setId)
+                        sqlite3_bind_text(stmt, 2, (plainTerm as NSString).utf8String, -1, SQLITE_TRANSIENT)
+                        sqlite3_bind_text(stmt, 3, (plainDef as NSString).utf8String, -1, SQLITE_TRANSIENT)
+                        if sqlite3_step(stmt) == SQLITE_DONE { flashcardId = sqlite3_last_insert_rowid(db) }
+                        sqlite3_finalize(stmt)
+                    }
+                }
+                if flashcardId != 0 {
+                    scheduler.updateProgress(for: Int(flashcardId), userId: userId, evaluation: Evaluation(score: score))
+                }
+            }
+
+            // Update session scores and present summary
+            DispatchQueue.main.async {
+                self.sessionScores = chosenScores
+            }
+            self.computeAndPresentSummary(userId: userId, setId: Int(setId))
+        }
+    }
+
+    // MARK: - Summary Computation
+    private func computeAndPresentSummary(userId: Int, setId: Int) {
+        // Pull aggregated values from user_set_progress after the session was committed
+        var totalReviewed: Int = 0
+        var correctReviewed: Int = 0
+        var avgDifficulty: Double = 0.0
+        var tomorrowCount: Int = 0
+
+        do { _ = try DatabaseManager.ensureDatabaseExists() } catch {
+            DispatchQueue.main.async {
+                self.summaryData = SessionSummary(totalReviewed: 0, percentCorrect: 0.0, averageDifficulty: 0.0, scheduledTomorrow: 0)
+                self.showSummary = true
+            }
+            return
+        }
+        var db: OpaquePointer?
+        guard sqlite3_open(DatabaseManager.databaseURL.path, &db) == SQLITE_OK else {
+            DispatchQueue.main.async {
+                self.summaryData = SessionSummary(totalReviewed: 0, percentCorrect: 0.0, averageDifficulty: 0.0, scheduledTomorrow: 0)
+                self.showSummary = true
+            }
+            return
+        }
+        defer { if let db { sqlite3_close(db) } }
+        _ = sqlite3_exec(db, "PRAGMA foreign_keys = ON;", nil, nil, nil)
+
+        // Read set-level aggregates
+        var stmt: OpaquePointer?
+        let aggSQL = "SELECT total_attempts, correct_attempts, avg_difficulty FROM user_set_progress WHERE user_id=? AND set_id=? LIMIT 1;"
+        if sqlite3_prepare_v2(db, aggSQL, -1, &stmt, nil) == SQLITE_OK {
+            sqlite3_bind_int64(stmt, 1, sqlite3_int64(userId))
+            sqlite3_bind_int64(stmt, 2, sqlite3_int64(setId))
+            if sqlite3_step(stmt) == SQLITE_ROW {
+                totalReviewed = Int(sqlite3_column_int64(stmt, 0))
+                correctReviewed = Int(sqlite3_column_int64(stmt, 1))
+                avgDifficulty = sqlite3_column_double(stmt, 2)
+            }
+            sqlite3_finalize(stmt)
+        }
+
+        // How many are scheduled for tomorrow?
+        let tomorrowSQL = """
+        SELECT COUNT(*)
+        FROM user_flashcard_progress p
+        JOIN flashcards f ON f.id = p.flashcard_id
+        WHERE p.user_id=? AND f.set_id=? AND date(p.next_due_at) = date('now','+1 day');
+        """
+        if sqlite3_prepare_v2(db, tomorrowSQL, -1, &stmt, nil) == SQLITE_OK {
+            sqlite3_bind_int64(stmt, 1, sqlite3_int64(userId))
+            sqlite3_bind_int64(stmt, 2, sqlite3_int64(setId))
+            if sqlite3_step(stmt) == SQLITE_ROW {
+                tomorrowCount = Int(sqlite3_column_int64(stmt, 0))
+            }
+            sqlite3_finalize(stmt)
+        }
+
+        let percent = totalReviewed > 0 ? (Double(correctReviewed) / Double(totalReviewed)) : 0.0
+
+
+        DispatchQueue.main.async {
+            self.summaryData = SessionSummary(totalReviewed: totalReviewed, percentCorrect: percent, averageDifficulty: avgDifficulty, scheduledTomorrow: tomorrowCount)
+            self.showSummary = true
+        }
+    }
+
+    // helper: get user id
+    private func dbUserId(for username: String, db: OpaquePointer?) -> Int? {
+        let sql = "SELECT id FROM users WHERE username=? LIMIT 1;"
+        var stmt: OpaquePointer?
+        guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else { return nil }
+        defer { sqlite3_finalize(stmt) }
+        sqlite3_bind_text(stmt, 1, (username as NSString).utf8String, -1, SQLITE_TRANSIENT)
+        if sqlite3_step(stmt) == SQLITE_ROW {
+            return Int(sqlite3_column_int64(stmt, 0))
+        }
+        return nil
+    }
+
     // MARK: - Data Loading
     private func loadCards() {
         isLoading = true
         cards = []
         currentIndex = 0
         showingFront = true
+
+        // Reset session state for a new review round
+        sessionScores = []
+        sessionReviewedFlashcardIds = []
+        showSummary = false
+        summaryData = nil
+
         guard let username = UserSession.currentUsername else {
             isLoading = false
             return
@@ -214,22 +780,54 @@ struct FlashcardReview: View {
             return
         }
         DispatchQueue.global(qos: .userInitiated).async {
+            // Resolve user/set ids and start a session timer for Flashcard mode
+            do { _ = try DatabaseManager.ensureDatabaseExists() } catch { /* ignore */ }
+            var db: OpaquePointer?
+            if sqlite3_open(DatabaseManager.databaseURL.path, &db) == SQLITE_OK {
+                defer { if let db { sqlite3_close(db) } }
+                _ = sqlite3_exec(db, "PRAGMA foreign_keys = ON;", nil, nil, nil)
+                if let uid = dbUserId(for: username, db: db) {
+                    var setId: Int64 = 0
+                    var stmt: OpaquePointer?
+                    let setSQL = "SELECT id FROM flashcard_sets WHERE user_id=? AND file_path=? LIMIT 1;"
+                    if sqlite3_prepare_v2(db, setSQL, -1, &stmt, nil) == SQLITE_OK {
+                        sqlite3_bind_int64(stmt, 1, sqlite3_int64(uid))
+                        sqlite3_bind_text(stmt, 2, (setURL.path as NSString).utf8String, -1, SQLITE_TRANSIENT)
+                        if sqlite3_step(stmt) == SQLITE_ROW {
+                            setId = sqlite3_column_int64(stmt, 0)
+                        }
+                        sqlite3_finalize(stmt)
+                    }
+                    if setId != 0 && self.isReviewMode && !self.sessionStarted {
+                        GameSessionTracker.shared.startSession(userId: uid, setId: Int(setId), mode: .flashcard)
+                        DispatchQueue.main.async { self.sessionStarted = true }
+                    }
+                }
+            }
+
             var loaded: [(String, String)] = []
             if let data = try? Data(contentsOf: setURL),
                let obj = try? JSONSerialization.jsonObject(with: data, options: []),
                let dict = obj as? [String: Any],
                let arr = dict["cards"] as? [[String: Any]] {
                 for c in arr {
-                    let t = (c["term"] as? String) ?? ""
-                    let d = (c["definition"] as? String) ?? ""
-                    if !t.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
-                       !d.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    let rawT = (c["term"] as? String) ?? ""
+                    let rawD = (c["definition"] as? String) ?? ""
+                    let t = self.stripped(rawT).trimmingCharacters(in: .whitespacesAndNewlines)
+                    let d = self.stripped(rawD).trimmingCharacters(in: .whitespacesAndNewlines)
+                    if !t.isEmpty, !d.isEmpty {
                         loaded.append((t, d))
                     }
                 }
             }
             DispatchQueue.main.async {
                 self.cards = loaded
+                self.selections = Array(repeating: nil, count: loaded.count)
+                self.sessionCommitted = false
+                self.sessionScores = []
+                self.sessionReviewedFlashcardIds = []
+                self.showSummary = false
+                self.summaryData = nil
                 self.isLoading = false
             }
         }

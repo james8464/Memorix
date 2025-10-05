@@ -219,7 +219,73 @@ public enum DatabaseManager
         """
         try exec(db: db, sql: createSearchEdgesSQL)
 
+        // New schema: flashcards and user progress tables
+        let createFlashcardsSQL = """
+        CREATE TABLE IF NOT EXISTS flashcards (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            set_id INTEGER NOT NULL REFERENCES flashcard_sets(id) ON DELETE CASCADE,
+            term TEXT NOT NULL,
+            definition TEXT NOT NULL,
+            created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+            updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+        );
+        """
+        try exec(db: db, sql: createFlashcardsSQL)
+
+        let createUserFlashcardProgressSQL = """
+        CREATE TABLE IF NOT EXISTS user_flashcard_progress (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            flashcard_id INTEGER NOT NULL REFERENCES flashcards(id) ON DELETE CASCADE,
+            last_reviewed_at TEXT,
+            next_due_at TEXT,
+            interval_days INTEGER DEFAULT 0,
+            ease_factor REAL DEFAULT 2.5,
+            streak INTEGER DEFAULT 0,
+            total_attempts INTEGER DEFAULT 0,
+            correct_attempts INTEGER DEFAULT 0,
+            avg_difficulty REAL DEFAULT 0.0
+        );
+        """
+        try exec(db: db, sql: createUserFlashcardProgressSQL)
+
+        // New schema: aggregated per-(user,set) progress table
+        let createUserSetProgressSQL = """
+        CREATE TABLE IF NOT EXISTS user_set_progress (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            set_id INTEGER NOT NULL REFERENCES flashcard_sets(id) ON DELETE CASCADE,
+            last_reviewed_at TEXT,
+            total_attempts INTEGER DEFAULT 0,
+            correct_attempts INTEGER DEFAULT 0,
+            avg_difficulty REAL DEFAULT 0.0,
+            cards_due_today INTEGER DEFAULT 0,
+            cards_due_total INTEGER DEFAULT 0,
+            avg_time_taken_flashcardReview REAL DEFAULT 0.0,
+            avg_time_taken_quiz REAL DEFAULT 0.0,
+            avg_time_taken_blocks REAL DEFAULT 0.0,
+            avg_time_taken_memoryMaze REAL DEFAULT 0.0,
+            sessions_count_flashcardReview INTEGER DEFAULT 0,
+            sessions_count_quiz INTEGER DEFAULT 0,
+            sessions_count_blocks INTEGER DEFAULT 0,
+            sessions_count_memory_maze INTEGER DEFAULT 0,
+            UNIQUE(user_id, set_id)
+        );
+        """
+        try exec(db: db, sql: createUserSetProgressSQL)
+
+        // Helpful indexes for user_set_progress
+        try exec(db: db, sql: "CREATE INDEX IF NOT EXISTS idx_user_set_progress_user ON user_set_progress(user_id);")
+        try exec(db: db, sql: "CREATE INDEX IF NOT EXISTS idx_user_set_progress_set ON user_set_progress(set_id);")
+
+        // Helpful indexes for flashcards and user progress
+        try exec(db: db, sql: "CREATE INDEX IF NOT EXISTS idx_flashcards_set_id ON flashcards(set_id);")
+        try exec(db: db, sql: "CREATE INDEX IF NOT EXISTS idx_progress_user ON user_flashcard_progress(user_id);")
+        try exec(db: db, sql: "CREATE INDEX IF NOT EXISTS idx_progress_flashcard ON user_flashcard_progress(flashcard_id);")
+        try exec(db: db, sql: "CREATE INDEX IF NOT EXISTS idx_progress_user_flashcard ON user_flashcard_progress(user_id, flashcard_id);")
+
         try seedInitialData(db: db)
+        try seedFlashcardDemo(db: db)
         try syncUserFoldersWithDatabase(db: db)
     }
 
@@ -275,4 +341,97 @@ public enum DatabaseManager
 
         try ensureUserFolderExists(username: "u1")
     }
+
+    // insert a dummy flashcard and progress row for verification
+    private static func seedFlashcardDemo(db: OpaquePointer?) throws {
+        guard let db = db else { return }
+
+        // If we already have flashcards, just report and return
+        var countStmt: OpaquePointer? = nil
+        var existingCount: Int64 = 0
+        if sqlite3_prepare_v2(db, "SELECT COUNT(*) FROM flashcards;", -1, &countStmt, nil) == SQLITE_OK {
+            if sqlite3_step(countStmt) == SQLITE_ROW {
+                existingCount = sqlite3_column_int64(countStmt, 0)
+            }
+            sqlite3_finalize(countStmt)
+        }
+        if existingCount > 0 {
+            print("[DatabaseManager] Flashcard tables ready. Existing flashcards count: \(existingCount)")
+            return
+        }
+
+        // Ensure we have a user id (seed user 'u1' should already exist)
+        var userId: Int64 = 0
+        var stmt: OpaquePointer? = nil
+        if sqlite3_prepare_v2(db, "SELECT id FROM users WHERE username=? LIMIT 1;", -1, &stmt, nil) == SQLITE_OK {
+            sqlite3_bind_text(stmt, 1, ("u1" as NSString).utf8String, -1, SQLITE_TRANSIENT)
+            if sqlite3_step(stmt) == SQLITE_ROW {
+                userId = sqlite3_column_int64(stmt, 0)
+            }
+            sqlite3_finalize(stmt)
+        }
+        if userId == 0 {
+            try exec(db: db, sql: "INSERT OR IGNORE INTO users (username, password) VALUES ('u1','p1');")
+            if sqlite3_prepare_v2(db, "SELECT id FROM users WHERE username='u1' LIMIT 1;", -1, &stmt, nil) == SQLITE_OK {
+                if sqlite3_step(stmt) == SQLITE_ROW {
+                    userId = sqlite3_column_int64(stmt, 0)
+                }
+                sqlite3_finalize(stmt)
+            }
+        }
+
+        // Ensure we have a flashcard set id for this user
+        var setId: Int64 = 0
+        if sqlite3_prepare_v2(db, "SELECT id FROM flashcard_sets WHERE user_id=? LIMIT 1;", -1, &stmt, nil) == SQLITE_OK {
+            sqlite3_bind_int64(stmt, 1, userId)
+            if sqlite3_step(stmt) == SQLITE_ROW {
+                setId = sqlite3_column_int64(stmt, 0)
+            }
+            sqlite3_finalize(stmt)
+        }
+        if setId == 0 {
+            let filePath = userFolderURL(username: "u1").appendingPathComponent("Sample Set").appendingPathExtension("json").path
+            let insertSetSQL = "INSERT INTO flashcard_sets (user_id, folder_id, name, file_path) VALUES (?,?,?,?);"
+            var ins: OpaquePointer? = nil
+            if sqlite3_prepare_v2(db, insertSetSQL, -1, &ins, nil) == SQLITE_OK {
+                sqlite3_bind_int64(ins, 1, userId)
+                sqlite3_bind_null(ins, 2)
+                sqlite3_bind_text(ins, 3, ("Sample Set" as NSString).utf8String, -1, SQLITE_TRANSIENT)
+                sqlite3_bind_text(ins, 4, (filePath as NSString).utf8String, -1, SQLITE_TRANSIENT)
+                _ = sqlite3_step(ins)
+                sqlite3_finalize(ins)
+                setId = sqlite3_last_insert_rowid(db)
+            }
+        }
+
+        // Insert a dummy flashcard
+        let insertFlashSQL = "INSERT INTO flashcards (set_id, term, definition) VALUES (?,?,?);"
+        var flashStmt: OpaquePointer? = nil
+        var flashcardId: Int64 = 0
+        if sqlite3_prepare_v2(db, insertFlashSQL, -1, &flashStmt, nil) == SQLITE_OK {
+            sqlite3_bind_int64(flashStmt, 1, setId)
+            sqlite3_bind_text(flashStmt, 2, ("Dummy term" as NSString).utf8String, -1, SQLITE_TRANSIENT)
+            sqlite3_bind_text(flashStmt, 3, ("Dummy definition" as NSString).utf8String, -1, SQLITE_TRANSIENT)
+            if sqlite3_step(flashStmt) == SQLITE_DONE {
+                flashcardId = sqlite3_last_insert_rowid(db)
+            }
+            sqlite3_finalize(flashStmt)
+        }
+
+        // Insert a corresponding progress row with defaults
+        let insertProgSQL = "INSERT INTO user_flashcard_progress (user_id, flashcard_id) VALUES (?,?);"
+        var progStmt: OpaquePointer? = nil
+        var progressId: Int64 = 0
+        if sqlite3_prepare_v2(db, insertProgSQL, -1, &progStmt, nil) == SQLITE_OK {
+            sqlite3_bind_int64(progStmt, 1, userId)
+            sqlite3_bind_int64(progStmt, 2, flashcardId)
+            if sqlite3_step(progStmt) == SQLITE_DONE {
+                progressId = sqlite3_last_insert_rowid(db)
+            }
+            sqlite3_finalize(progStmt)
+        }
+
+        print("[DatabaseManager] Inserted dummy flashcard id=\(flashcardId) and progress id=\(progressId) (user_id=\(userId), set_id=\(setId))")
+    }
 }
+

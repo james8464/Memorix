@@ -114,20 +114,25 @@ extension AllDecksActions
 
         defer { if let dbUnwrapped = db { sqlite3_close(dbUnwrapped) } }
 
-        let safePath = filePath.replacingOccurrences(of: "'", with: "''")
-        let sql = "DELETE FROM flashcard_sets WHERE file_path='\(safePath)';"
+        _ = sqlite3_exec(db, "PRAGMA foreign_keys = ON;", nil, nil, nil)
 
-        var errMsg: UnsafeMutablePointer<Int8>? = nil
-        if sqlite3_exec(db, sql, nil, nil, &errMsg) != SQLITE_OK
-        {
+        let sql = "DELETE FROM flashcard_sets WHERE file_path=?;"
+        var stmt: OpaquePointer? = nil
+        if sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK {
+            sqlite3_bind_text(stmt, 1, (filePath as NSString).utf8String, -1, SQLITE_TRANSIENT)
+            let rc = sqlite3_step(stmt)
             #if DEBUG
-            if let err = errMsg
-            {
-                let errorMessage = String(cString: err)
-                print("[AllDecksActions] DELETE error: \(errorMessage)")
+            if rc != SQLITE_DONE {
+                let errorMessage = String(cString: sqlite3_errmsg(db))
+                print("[AllDecksActions] DELETE set failed: \(errorMessage)")
             }
             #endif
-            sqlite3_free(errMsg)
+            sqlite3_finalize(stmt)
+        } else {
+            #if DEBUG
+            let errorMessage = String(cString: sqlite3_errmsg(db))
+            print("[AllDecksActions] Failed to prepare DELETE set: \(errorMessage)")
+            #endif
         }
     }
 }

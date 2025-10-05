@@ -35,6 +35,7 @@ struct NewCardsActions {
                 }
             }
             SetPersistence.dbInsertSetRecord(fileURL: finalURL, setName: finalBase, username: username)
+            SetPersistence.syncFlashcardsForSet(fileURL: finalURL, username: username)
             setTitle = finalBase
             AllDecksActions.notifyDataChanged()
             MediaStore.cleanupUnusedMediaInBackground()
@@ -46,6 +47,7 @@ struct NewCardsActions {
             try SetPersistence.copyFile(from: draftURL, to: destURL)
             savedFileURL = destURL
             SetPersistence.dbInsertSetRecord(fileURL: destURL, setName: finalBase, username: username)
+            SetPersistence.syncFlashcardsForSet(fileURL: destURL, username: username)
             setTitle = finalBase
             AllDecksActions.notifyDataChanged()
             MediaStore.cleanupUnusedMediaInBackground()

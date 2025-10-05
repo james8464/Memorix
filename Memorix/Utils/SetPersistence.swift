@@ -205,4 +205,162 @@ struct SetPersistence
         sqlite3_finalize(stmt)
         return Int(sqlite3_last_insert_rowid(db))
     }
+
+    // MARK: - Flashcards sync
+
+    // Strip Markdown/HTML-like formatting to plain text
+    static func stripMarkup(_ s: String) -> String {
+        var out = s
+        out = out.replacingOccurrences(of: "&lt;", with: "<")
+        out = out.replacingOccurrences(of: "&gt;", with: ">")
+        out = out.replacingOccurrences(of: "**", with: "")
+        out = out.replacingOccurrences(of: "*", with: "")
+        out = out.replacingOccurrences(of: "~~", with: "")
+        let simpleTags = ["<u>", "</u>", "</mark>", "</sub>", "</sup>", "</span>"]
+        for tag in simpleTags { out = out.replacingOccurrences(of: tag, with: "") }
+        out = removeOpeningTag(out, tag: "mark")
+        out = removeOpeningTag(out, tag: "span")
+        return out
+    }
+
+    // Remove an opening tag like <tag ...>
+    private static func removeOpeningTag(_ s: String, tag: String) -> String {
+        var result = s
+        while let range = result.range(of: "<\(tag)") {
+            if let end = result[range.lowerBound...].firstIndex(of: ">") {
+                result.removeSubrange(range.lowerBound...end)
+            } else {
+                break
+            }
+        }
+        return result
+    }
+
+    // Synchronize the flashcards table with the JSON file for a set.
+    // This will insert rows for new cards, keep existing ones with identical plain term/definition,
+    // and delete rows that no longer exist in the JSON (by multiset difference).
+    static func syncFlashcardsForSet(fileURL: URL, username: String) {
+        // Ensure database
+        do { _ = try DatabaseManager.ensureDatabaseExists() } catch { return }
+        var db: OpaquePointer?
+        guard sqlite3_open(DatabaseManager.databaseURL.path, &db) == SQLITE_OK else { return }
+        defer { if let db { sqlite3_close(db) } }
+        _ = sqlite3_exec(db, "PRAGMA foreign_keys = ON;", nil, nil, nil)
+
+        // Resolve set_id by file_path (unique)
+        var setId: Int64 = 0
+        do {
+            setId = try fetchSetId(forFilePath: fileURL.path, db: db) ?? 0
+        } catch {
+            return
+        }
+        if setId == 0 { return }
+
+        // Parse JSON to collect plain cards
+        guard let data = try? Data(contentsOf: fileURL),
+              let obj = try? JSONSerialization.jsonObject(with: data, options: []),
+              let dict = obj as? [String: Any],
+              let arr = dict["cards"] as? [[String: Any]] else {
+            return
+        }
+        var newPairs: [(String, String)] = []
+        newPairs.reserveCapacity(arr.count)
+        for c in arr {
+            let t = stripMarkup((c["term"] as? String) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            let d = stripMarkup((c["definition"] as? String) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            if !t.isEmpty && !d.isEmpty {
+                newPairs.append((t, d))
+            }
+        }
+
+        // Build multiset of existing rows: pair -> [id]
+        var existingMap: [String: [Int64]] = [:] // key is t + "\u{1F}" + d to avoid collision
+        do {
+            var stmt: OpaquePointer?
+            let sql = "SELECT id, term, definition FROM flashcards WHERE set_id=?;"
+            if sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK {
+                sqlite3_bind_int64(stmt, 1, setId)
+                while sqlite3_step(stmt) == SQLITE_ROW {
+                    let fid = sqlite3_column_int64(stmt, 0)
+                    let t = sqlite3_column_text(stmt, 1).flatMap { String(cString: $0) } ?? ""
+                    let d = sqlite3_column_text(stmt, 2).flatMap { String(cString: $0) } ?? ""
+                    let key = t + "\u{1F}" + d
+                    existingMap[key, default: []].append(fid)
+                }
+                sqlite3_finalize(stmt)
+            }
+        }
+
+        // Transaction for sync
+        _ = sqlite3_exec(db, "BEGIN IMMEDIATE;", nil, nil, nil)
+        var inserted = 0
+        var kept = 0
+        var deleted = 0
+
+        // Insert or keep
+        do {
+            var insertStmt: OpaquePointer?
+            let insertSQL = "INSERT INTO flashcards (set_id, term, definition) VALUES (?,?,?);"
+            if sqlite3_prepare_v2(db, insertSQL, -1, &insertStmt, nil) == SQLITE_OK {
+                for (t, d) in newPairs {
+                    let key = t + "\u{1F}" + d
+                    if var ids = existingMap[key], !ids.isEmpty {
+                        _ = ids.removeFirst()
+                        existingMap[key] = ids
+                        kept += 1
+                    } else {
+                        sqlite3_bind_int64(insertStmt, 1, setId)
+                        sqlite3_bind_text(insertStmt, 2, (t as NSString).utf8String, -1, unsafeBitCast(-1, to: sqlite3_destructor_type.self))
+                        sqlite3_bind_text(insertStmt, 3, (d as NSString).utf8String, -1, unsafeBitCast(-1, to: sqlite3_destructor_type.self))
+                        if sqlite3_step(insertStmt) == SQLITE_DONE {
+                            inserted += 1
+                        }
+                        sqlite3_reset(insertStmt)
+                        sqlite3_clear_bindings(insertStmt)
+                    }
+                }
+                sqlite3_finalize(insertStmt)
+            }
+        }
+
+        // Delete leftovers
+        do {
+            var deleteStmt: OpaquePointer?
+            let deleteSQL = "DELETE FROM flashcards WHERE id=?;"
+            if sqlite3_prepare_v2(db, deleteSQL, -1, &deleteStmt, nil) == SQLITE_OK {
+                for (_, ids) in existingMap {
+                    for id in ids {
+                        sqlite3_bind_int64(deleteStmt, 1, id)
+                        if sqlite3_step(deleteStmt) == SQLITE_DONE {
+                            deleted += 1
+                        }
+                        sqlite3_reset(deleteStmt)
+                        sqlite3_clear_bindings(deleteStmt)
+                    }
+                }
+                sqlite3_finalize(deleteStmt)
+            }
+        }
+
+        _ = sqlite3_exec(db, "COMMIT;", nil, nil, nil)
+        #if DEBUG
+        print("[SetPersistence] Synced flashcards for set_id=\(setId): inserted=\(inserted), deleted=\(deleted), kept=\(kept), total=\(newPairs.count)")
+        #endif
+    }
+
+    // Helper to fetch set id by file path
+    private static func fetchSetId(forFilePath path: String, db: OpaquePointer?) throws -> Int64? {
+        var stmt: OpaquePointer?
+        let sql = "SELECT id FROM flashcard_sets WHERE file_path=? LIMIT 1;"
+        guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else {
+            let message = String(cString: sqlite3_errmsg(db))
+            throw NSError(domain: "SetPersistence", code: 2001, userInfo: [NSLocalizedDescriptionKey: "Failed to prepare set id query: \(message)"])
+        }
+        defer { sqlite3_finalize(stmt) }
+        sqlite3_bind_text(stmt, 1, (path as NSString).utf8String, -1, unsafeBitCast(-1, to: sqlite3_destructor_type.self))
+        if sqlite3_step(stmt) == SQLITE_ROW {
+            return sqlite3_column_int64(stmt, 0)
+        }
+        return nil
+    }
 }

@@ -2,6 +2,9 @@ import SwiftUI
 import UniformTypeIdentifiers
 import AppKit
 import Foundation
+import SQLite3
+
+fileprivate let SQLITE_TRANSIENT = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
 
 // main view for creating and editing flashcard sets
 struct NewCardsView: View
@@ -19,6 +22,8 @@ struct NewCardsView: View
     @State private var saveMessage = ""
     @State private var draftFileURL: URL? = nil
     @State private var savedFileURL: URL? = nil
+
+    @State private var difficultyLevelText: String = "—"
 
     @State private var boldActionTick = 0
     @State private var italicActionTick = 0
@@ -184,6 +189,7 @@ struct NewCardsView: View
                 }
                 applyDefaultsToAllDrafts()
                 didLoadEditing = true
+                loadDifficultyLevel()
             }
         }
     }
@@ -244,7 +250,7 @@ struct NewCardsView: View
                 {
                     infoRow(label: "Created on", value: "February 06, 2025")
                     infoRow(label: "Number of Flashcards", value: "\(cardCount)")
-                    infoRow(label: "Difficulty Level", value: "Easy")
+                    infoRow(label: "Difficulty Level", value: difficultyLevelText)
                 }
 
                 DashedAttachmentBox()
@@ -479,6 +485,9 @@ struct NewCardsView: View
                     loaded.append(contentsOf: Array(repeating: CardDraft(term: AttributedString(""), definition: AttributedString("")), count: 3 - loaded.count))
                 }
                 drafts = loaded
+                DispatchQueue.main.async {
+                    loadDifficultyLevel()
+                }
             }
         }
         catch
@@ -938,6 +947,69 @@ struct NewCardsView: View
         savedFileURL = nil
         draftFileURL = nil
         initializeDraftIfNeeded()
+    }
+
+    // New method to load difficulty level from DB
+    private func loadDifficultyLevel() {
+        guard let username = UserSession.currentUsername else { return }
+        // Resolve set file path
+        var setURL: URL? = nil
+        if let s = editingSet {
+            let root = DatabaseManager.userFolderURL(username: username)
+            setURL = AllDecksActions.findSetFileURL(named: s.name, under: root)
+        } else if let saved = savedFileURL {
+            setURL = saved
+        }
+        guard let setURL else { return }
+
+        DispatchQueue.global(qos: .userInitiated).async {
+            do { _ = try DatabaseManager.ensureDatabaseExists() } catch { return }
+            var db: OpaquePointer?
+            if sqlite3_open(DatabaseManager.databaseURL.path, &db) != SQLITE_OK { return }
+            defer { if let db { sqlite3_close(db) } }
+            _ = sqlite3_exec(db, "PRAGMA foreign_keys = ON;", nil, nil, nil)
+
+            // Resolve user id
+            var uid: Int64 = 0
+            var stmt: OpaquePointer?
+            let userSQL = "SELECT id FROM users WHERE username=? LIMIT 1;"
+            if sqlite3_prepare_v2(db, userSQL, -1, &stmt, nil) == SQLITE_OK {
+                sqlite3_bind_text(stmt, 1, (username as NSString).utf8String, -1, SQLITE_TRANSIENT)
+                if sqlite3_step(stmt) == SQLITE_ROW { uid = sqlite3_column_int64(stmt, 0) }
+                sqlite3_finalize(stmt)
+            }
+            guard uid != 0 else { return }
+
+            // Resolve set id by file path
+            var setId: Int64 = 0
+            let setSQL = "SELECT id FROM flashcard_sets WHERE user_id=? AND file_path=? LIMIT 1;"
+            if sqlite3_prepare_v2(db, setSQL, -1, &stmt, nil) == SQLITE_OK {
+                sqlite3_bind_int64(stmt, 1, uid)
+                sqlite3_bind_text(stmt, 2, (setURL.path as NSString).utf8String, -1, SQLITE_TRANSIENT)
+                if sqlite3_step(stmt) == SQLITE_ROW { setId = sqlite3_column_int64(stmt, 0) }
+                sqlite3_finalize(stmt)
+            }
+            guard setId != 0 else { return }
+
+            // Query avg_difficulty from user_set_progress
+            var avg: Double = 0.0
+            let avgSQL = "SELECT avg_difficulty FROM user_set_progress WHERE user_id=? AND set_id=? LIMIT 1;"
+            if sqlite3_prepare_v2(db, avgSQL, -1, &stmt, nil) == SQLITE_OK {
+                sqlite3_bind_int64(stmt, 1, uid)
+                sqlite3_bind_int64(stmt, 2, setId)
+                if sqlite3_step(stmt) == SQLITE_ROW {
+                    avg = sqlite3_column_double(stmt, 0)
+                }
+                sqlite3_finalize(stmt)
+            }
+            DispatchQueue.main.async {
+                if avg > 0 {
+                    self.difficultyLevelText = DifficultyLabeler.label(forAverage: avg)
+                } else {
+                    self.difficultyLevelText = "—"
+                }
+            }
+        }
     }
 }
 
