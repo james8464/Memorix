@@ -50,6 +50,19 @@ extension AllDecksActions
                 print("[AllDecksActions] Duplicated folder to: \(destURL.path)")
                 #endif
                 dbEnsureFolderRowForDuplicatedFolder(sourceURL: sourceURL, destURL: destURL)
+                if let username = UserSession.currentUsername {
+                    // Enumerate copied JSON sets and register them in DB, then sync flashcards
+                    let fm = FileManager.default
+                    if let enumerator = fm.enumerator(at: destURL, includingPropertiesForKeys: [.isRegularFileKey], options: [.skipsHiddenFiles, .skipsPackageDescendants]) {
+                        for case let fileURL as URL in enumerator {
+                            if fileURL.pathExtension.lowercased() == "json" {
+                                let setName = fileURL.deletingPathExtension().lastPathComponent
+                                SetPersistence.dbInsertSetRecord(fileURL: fileURL, setName: setName, username: username)
+                                SetPersistence.syncFlashcardsForSet(fileURL: fileURL, username: username)
+                            }
+                        }
+                    }
+                }
                 AllDecksActions.notifyDataChanged()
                 Sound.duplicate()
             }
@@ -81,6 +94,7 @@ extension AllDecksActions
                 print("[AllDecksActions] Duplicated set to: \(destURL.path)")
                 #endif
                 dbInsertDuplicatedSet(sourceURL: sourceURL, destURL: destURL)
+                if let username = UserSession.currentUsername { SetPersistence.syncFlashcardsForSet(fileURL: destURL, username: username) }
                 AllDecksActions.notifyDataChanged()
             }
             catch

@@ -38,6 +38,16 @@ public struct CombineSelectorView: View
         }
         .padding(20)
         .frame(minWidth: 520, minHeight: 480)
+        .background(
+            RoundedRectangle(cornerRadius: 20, style: .continuous)
+                .fill(Color.clear)
+                .glassEffect(.regular, in: .rect(cornerRadius: 20))
+                .shadow(color: Color.black.opacity(0.25), radius: 20, x: 0, y: 12)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 20, style: .continuous)
+                .stroke(Color.white.opacity(0.10), lineWidth: 1)
+        )
     }
 
     // displays the header section
@@ -63,7 +73,7 @@ public struct CombineSelectorView: View
             HStack(spacing: 6)
             {
                 let comps = pathComponents(from: rootURL, to: currentFolder)
-                ForEach(Array(comps.enumerated()), id: \ .offset)
+                ForEach(Array(comps.enumerated()), id: \.offset)
                 { idx, url in
                     Button(action:
                     {
@@ -71,15 +81,16 @@ public struct CombineSelectorView: View
                         selections = selections.filter { $0.deletingLastPathComponent() == url }
                     })
                     {
-                        HStack(spacing: 4)
+                        HStack(spacing: 6)
                         {
                             if idx == 0 { Image(systemName: "house") }
                             Text(url.lastPathComponent)
                                 .font(.footnote.weight(idx == comps.count - 1 ? .semibold : .regular))
+                                .lineLimit(1)
                         }
+                        .foregroundStyle(Color.white.opacity(idx == comps.count - 1 ? 0.95 : 0.8))
                     }
                     .buttonStyle(.plain)
-                    .foregroundStyle(Color.white.opacity(idx == comps.count - 1 ? 0.95 : 0.8))
                     if idx < comps.count - 1
                     {
                         Image(systemName: "chevron.right")
@@ -87,7 +98,18 @@ public struct CombineSelectorView: View
                     }
                 }
             }
+            .padding(.horizontal, 8)
+            .padding(.vertical, 6)
         }
+        .background(
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .fill(Color.clear)
+                .glassEffect(.regular, in: .rect(cornerRadius: 14))
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .stroke(Color.white.opacity(0.10), lineWidth: 1)
+        )
     }
 
     // displays the main content area
@@ -101,12 +123,20 @@ public struct CombineSelectorView: View
                     .font(.headline)
                     .foregroundStyle(.white)
                 Spacer()
-                Button("Select All")
-                {
+                Button(action: {
                     let (_, sets) = listItems(in: currentFolder)
                     let sanitized = sets.filter { $0.standardizedFileURL != targetURL.standardizedFileURL }
                     selections.formUnion(sanitized)
+                })
+                {
+                    Text("Select All")
+                        .font(.system(size: 15, weight: .semibold))
+                        .foregroundStyle(Color.white)
+                        .padding(.vertical, 8)
+                        .padding(.horizontal, 12)
+                        .glassEffect(.regular, in: .rect(cornerRadius: 14))
                 }
+                .buttonStyle(.plain)
                 .help("Select all sets in this folder")
             }
             List
@@ -116,15 +146,9 @@ public struct CombineSelectorView: View
                 {
                     Section("Folders")
                     {
-                        ForEach(folders, id: \ .self)
+                        ForEach(folders, id: \.self)
                         { folder in
-                            HStack
-                            {
-                                Label(folder.lastPathComponent, systemImage: "folder")
-                                Spacer()
-                            }
-                            .contentShape(Rectangle())
-                            .onTapGesture(count: 2) { currentFolder = folder }
+                            row(folder: folder)
                         }
                     }
                 }
@@ -132,25 +156,42 @@ public struct CombineSelectorView: View
                 {
                     Section("Sets")
                     {
-                        ForEach(sets, id: \ .self)
+                        ForEach(sets, id: \.self)
                         { file in
                             setRow(file: file)
                         }
                     }
                 }
             }
-            .listStyle(.inset)
+            .scrollContentBackground(.hidden)
+            .listRowSeparator(.hidden)
+            .listRowBackground(Color.clear)
+            .listStyle(.plain)
+            .scrollIndicators(.hidden)
+            .environment(\.defaultMinListRowHeight, 28)
+            .background(Color.clear)
         }
     }
 
     // displays the footer with action buttons
     private var footer: some View
     {
-        HStack
+        HStack(spacing: 12)
         {
+            Button(action: { onCancel() })
+            {
+                Text("Cancel")
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(Color.white)
+                    .padding(.vertical, 8)
+                    .padding(.horizontal, 12)
+                    .glassEffect(.regular, in: .rect(cornerRadius: 14))
+            }
+            .buttonStyle(.plain)
+            .keyboardShortcut(.cancelAction)
+
             Spacer()
-            Button("Cancel") { onCancel() }
-                .keyboardShortcut(.cancelAction)
+
             Button
             {
                 let sanitized = selections.filter { $0.standardizedFileURL != targetURL.standardizedFileURL }
@@ -159,9 +200,16 @@ public struct CombineSelectorView: View
             label:
             {
                 Text("Combine")
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(Color.white)
+                    .padding(.vertical, 8)
+                    .padding(.horizontal, 12)
+                    .glassEffect(.regular.tint(Color.accentColor), in: .rect(cornerRadius: 14))
             }
+            .buttonStyle(.plain)
             .keyboardShortcut(.defaultAction)
             .disabled(selections.isEmpty)
+            .opacity(selections.isEmpty ? 0.6 : 1.0)
         }
     }
 
@@ -171,13 +219,29 @@ public struct CombineSelectorView: View
     {
         HStack
         {
-            Label(folder.lastPathComponent, systemImage: "folder")
+            Image(systemName: "folder")
+                .foregroundStyle(Color.white.opacity(0.9))
+            Text(folder.lastPathComponent)
+                .font(.system(size: 15, weight: .medium))
+                .foregroundStyle(Color.white.opacity(0.95))
+                .lineLimit(1)
             Spacer()
-            Image(systemName: "chevron.right").foregroundStyle(Color.white.opacity(0.6))
+            Image(systemName: "chevron.right")
+                .foregroundStyle(Color.white.opacity(0.6))
         }
         .contentShape(Rectangle())
         .onTapGesture { currentFolder = folder }
         .onTapGesture(count: 2) { currentFolder = folder }
+        .padding(.vertical, 6)
+        .padding(.horizontal, 6)
+        .background(
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .fill(Color.white.opacity(0.0))
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .stroke(Color.white.opacity(0.0), lineWidth: 1)
+        )
     }
 
     // row for a set in the picker
@@ -195,9 +259,28 @@ public struct CombineSelectorView: View
         )
         Toggle(isOn: isOn)
         {
-            Label(file.deletingPathExtension().lastPathComponent, systemImage: "rectangle.stack")
+            HStack(spacing: 8)
+            {
+                Image(systemName: "rectangle.stack")
+                Text(file.deletingPathExtension().lastPathComponent)
+                    .font(.system(size: 15, weight: .medium))
+                    .lineLimit(1)
+            }
+            .foregroundStyle(Color.white.opacity(disabled ? 0.6 : 0.95))
         }
+        .toggleStyle(.switch)
+        .padding(.vertical, 6)
+        .padding(.horizontal, 6)
+        .background(
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .fill(Color.white.opacity(selections.contains(file) ? 0.12 : 0.0))
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .stroke(Color.white.opacity(selections.contains(file) ? 0.20 : 0.0), lineWidth: 1)
+        )
         .disabled(disabled)
+        .opacity(disabled ? 0.6 : 1.0)
     }
 
     // lists folders and sets in a directory

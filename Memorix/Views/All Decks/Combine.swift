@@ -47,6 +47,8 @@ extension AllDecksActions
                 if let username = UserSession.currentUsername
                 {
                     SetPersistence.dbInsertSetRecord(fileURL: targetURL, setName: targetSet.name, username: username)
+                    SetPersistence.syncFlashcardsForSet(fileURL: targetURL, username: username)
+                    SetPersistence.migrateProgressToTarget(targetURL: targetURL, sourceURLs: sourceURLs, username: username)
                 }
                 for src in sourceURLs
                 {
@@ -154,3 +156,4 @@ fileprivate extension AllDecksActions
         }
     }
 }
+

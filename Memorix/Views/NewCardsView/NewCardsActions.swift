@@ -9,7 +9,8 @@ struct NewCardsActions {
         desiredName: String,
         username: String,
         savedFileURL: inout URL?,
-        setTitle: inout String
+        setTitle: inout String,
+        destinationFolder: URL?
     ) throws -> String
     {
         let userRoot = try DatabaseManager.ensureUserFolderExists(username: username)
@@ -43,7 +44,8 @@ struct NewCardsActions {
         }
         else
         {
-            let (destURL, finalBase) = SetPersistence.nextAvailableSetURL(in: userRoot, base: desiredName, ext: "json")
+            let parent = destinationFolder ?? userRoot
+            let (destURL, finalBase) = SetPersistence.nextAvailableSetURL(in: parent, base: desiredName, ext: "json")
             try SetPersistence.copyFile(from: draftURL, to: destURL)
             savedFileURL = destURL
             SetPersistence.dbInsertSetRecord(fileURL: destURL, setName: finalBase, username: username)

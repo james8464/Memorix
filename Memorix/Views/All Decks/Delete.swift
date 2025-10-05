@@ -123,22 +123,45 @@ extension AllDecksActions
 
         _ = sqlite3_exec(db, "PRAGMA foreign_keys = ON;", nil, nil, nil)
 
-        let sql = "DELETE FROM flashcard_sets WHERE file_path=?;"
+        // Resolve set id first
+        var setId: Int64 = 0
         var stmt: OpaquePointer? = nil
-        if sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK {
+        if sqlite3_prepare_v2(db, "SELECT id FROM flashcard_sets WHERE file_path=? LIMIT 1;", -1, &stmt, nil) == SQLITE_OK {
             sqlite3_bind_text(stmt, 1, (filePath as NSString).utf8String, -1, SQLITE_TRANSIENT)
-            let rc = sqlite3_step(stmt)
-            #if DEBUG
-            if rc != SQLITE_DONE {
-                let errorMessage = String(cString: sqlite3_errmsg(db))
-                print("[AllDecksActions] DELETE set failed: \(errorMessage)")
-            }
-            #endif
+            if sqlite3_step(stmt) == SQLITE_ROW { setId = sqlite3_column_int64(stmt, 0) }
             sqlite3_finalize(stmt)
+        }
+        if setId != 0 {
+            // Delete progress rows referencing flashcards of this set
+            var dStmt: OpaquePointer?
+            let delProg = "DELETE FROM user_flashcard_progress WHERE flashcard_id IN (SELECT id FROM flashcards WHERE set_id=?);"
+            if sqlite3_prepare_v2(db, delProg, -1, &dStmt, nil) == SQLITE_OK {
+                sqlite3_bind_int64(dStmt, 1, setId)
+                _ = sqlite3_step(dStmt)
+                sqlite3_finalize(dStmt)
+            }
+            // Delete per-set aggregates
+            if sqlite3_prepare_v2(db, "DELETE FROM user_set_progress WHERE set_id=?;", -1, &dStmt, nil) == SQLITE_OK {
+                sqlite3_bind_int64(dStmt, 1, setId)
+                _ = sqlite3_step(dStmt)
+                sqlite3_finalize(dStmt)
+            }
+            // Delete flashcards for this set
+            if sqlite3_prepare_v2(db, "DELETE FROM flashcards WHERE set_id=?;", -1, &dStmt, nil) == SQLITE_OK {
+                sqlite3_bind_int64(dStmt, 1, setId)
+                _ = sqlite3_step(dStmt)
+                sqlite3_finalize(dStmt)
+            }
+            // Finally delete the set row
+            if sqlite3_prepare_v2(db, "DELETE FROM flashcard_sets WHERE id=?;", -1, &dStmt, nil) == SQLITE_OK {
+                sqlite3_bind_int64(dStmt, 1, setId)
+                _ = sqlite3_step(dStmt)
+                sqlite3_finalize(dStmt)
+            }
         } else {
             #if DEBUG
             let errorMessage = String(cString: sqlite3_errmsg(db))
-            print("[AllDecksActions] Failed to prepare DELETE set: \(errorMessage)")
+            print("[AllDecksActions] Could not resolve set id for path: \(filePath) — \(errorMessage)")
             #endif
         }
     }
@@ -247,30 +270,40 @@ extension AllDecksActions
     fileprivate static func dbDeleteSetsUnderPath(prefixPath: String, db: OpaquePointer?)
     {
         let likePrefix = prefixPath.hasSuffix("/") ? prefixPath + "%" : prefixPath + "/%"
-        let sql = "DELETE FROM flashcard_sets WHERE file_path LIKE ?;"
-        var stmt: OpaquePointer? = nil
-        if sqlite3_prepare_v2(db, sql, -1, &stmt, nil) != SQLITE_OK { return }
-        defer { sqlite3_finalize(stmt) }
-        sqlite3_bind_text(stmt, 1, (likePrefix as NSString).utf8String, -1, SQLITE_TRANSIENT)
-        _ = sqlite3_step(stmt)
+        // Use a CTE of matching sets for multi-statement cascade deletes
+        let cte = "WITH matching_sets AS (SELECT id FROM flashcard_sets WHERE file_path LIKE ?) " +
+                  "DELETE FROM user_flashcard_progress WHERE flashcard_id IN (SELECT f.id FROM flashcards f WHERE f.set_id IN (SELECT id FROM matching_sets)); " +
+                  "DELETE FROM user_set_progress WHERE set_id IN (SELECT id FROM matching_sets); " +
+                  "DELETE FROM flashcards WHERE set_id IN (SELECT id FROM matching_sets); " +
+                  "DELETE FROM flashcard_sets WHERE id IN (SELECT id FROM matching_sets);"
+        var err: UnsafeMutablePointer<Int8>? = nil
+        if sqlite3_exec(db, cte, nil, nil, &err) != SQLITE_OK {
+            #if DEBUG
+            if let e = err { print("[AllDecksActions] Cascade delete under path failed: \(String(cString: e))"); sqlite3_free(e) }
+            #endif
+        }
     }
 
     // delete set records that belong to a folder subtree by id
     fileprivate static func dbDeleteSetsUnderFolderId(_ folderId: Int, db: OpaquePointer?)
     {
-        let sql = """
-        WITH RECURSIVE subfolders(id) AS (
-          SELECT id FROM folders WHERE id = ?
-          UNION ALL
-          SELECT f.id FROM folders f JOIN subfolders s ON f.parent_id = s.id
-        )
-        DELETE FROM flashcard_sets WHERE folder_id IN (SELECT id FROM subfolders);
-        """
-        var stmt: OpaquePointer? = nil
-        if sqlite3_prepare_v2(db, sql, -1, &stmt, nil) != SQLITE_OK { return }
-        defer { sqlite3_finalize(stmt) }
-        sqlite3_bind_int64(stmt, 1, sqlite3_int64(folderId))
-        _ = sqlite3_step(stmt)
+        let cte = "WITH RECURSIVE subfolders(id) AS (\n" +
+          "  SELECT id FROM folders WHERE id = ?\n" +
+          "  UNION ALL\n" +
+          "  SELECT f.id FROM folders f JOIN subfolders s ON f.parent_id = s.id\n" +
+          "), matching_sets AS (\n" +
+          "  SELECT id FROM flashcard_sets WHERE folder_id IN (SELECT id FROM subfolders)\n" +
+          ") " +
+        "DELETE FROM user_flashcard_progress WHERE flashcard_id IN (SELECT f.id FROM flashcards f WHERE f.set_id IN (SELECT id FROM matching_sets)); " +
+        "DELETE FROM user_set_progress WHERE set_id IN (SELECT id FROM matching_sets); " +
+        "DELETE FROM flashcards WHERE set_id IN (SELECT id FROM matching_sets); " +
+        "DELETE FROM flashcard_sets WHERE id IN (SELECT id FROM matching_sets);"
+        var stmt: OpaquePointer?
+        if sqlite3_prepare_v2(db, cte, -1, &stmt, nil) == SQLITE_OK {
+            sqlite3_bind_int64(stmt, 1, sqlite3_int64(folderId))
+            _ = sqlite3_step(stmt)
+            sqlite3_finalize(stmt)
+        }
     }
 }
 

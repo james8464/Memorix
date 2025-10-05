@@ -22,6 +22,7 @@ struct NewCardsView: View
     @State private var saveMessage = ""
     @State private var draftFileURL: URL? = nil
     @State private var savedFileURL: URL? = nil
+    @State private var isSaved: Bool = false
 
     @State private var difficultyLevelText: String = "—"
 
@@ -37,6 +38,9 @@ struct NewCardsView: View
     @State private var superscriptActionTick = 0
 
     @State private var showImportSheet = false
+
+    @State private var showSaveLocationSelector = false
+    @State private var chosenSaveFolder: URL? = nil
 
     init(editingSet: FlashcardSet? = nil, onBack: (() -> Void)? = nil)
     {
@@ -108,7 +112,8 @@ struct NewCardsView: View
                         textColorActionTrigger: textColorActionTick,
                         textColor: selectedTextColor,
                         subscriptActionTrigger: subscriptActionTick,
-                        superscriptActionTrigger: superscriptActionTick
+                        superscriptActionTrigger: superscriptActionTick,
+                        onChanged: { isSaved = false }
                     )
                     .onDrop(of: [UTType.plainText], isTargeted: nil) { providers in
                         handleDrop(providers: providers, targetIndex: index)
@@ -173,7 +178,23 @@ struct NewCardsView: View
                     drafts.append(CardDraft(term: t, definition: d))
                     i += 1
                 }
+                isSaved = false
             })
+        }
+        .sheet(isPresented: $showSaveLocationSelector) {
+            if let username = UserSession.currentUsername {
+                let root = DatabaseManager.userFolderURL(username: username)
+                SaveLocationSelectorView(rootURL: root, initialFolder: root, onConfirm: { folder in
+                    showSaveLocationSelector = false
+                    chosenSaveFolder = folder
+                    // Trigger save now that folder is chosen
+                    saveSet()
+                }, onCancel: {
+                    showSaveLocationSelector = false
+                })
+            } else {
+                Text("Sign in to choose a save location").padding().foregroundStyle(Color.white)
+            }
         }
         .onAppear
         {
@@ -245,6 +266,7 @@ struct NewCardsView: View
                     .font(.system(size: 28, weight: .bold))
                     .foregroundStyle(.white)
                     .autocorrectionDisabled(true)
+                    .onChange(of: setTitle) { _, _ in isSaved = false }
 
                 VStack(alignment: .leading, spacing: 6)
                 {
@@ -300,7 +322,7 @@ struct NewCardsView: View
                             Button("Share", systemImage: "square.and.arrow.up") { NewCardsActions.shareSet() }
                             Button("Print", systemImage: "printer") { NewCardsActions.printSet() }
                             Button("Export", systemImage: "arrow.up.doc") { NewCardsActions.exportSet() }
-                            Button("Combine", systemImage: "square.stack.3d.up") { NewCardsActions.combineSets() }
+                            Button("Combine", systemImage: "square.stack.3d.up") { combineCurrentSet() }
                         } label: {
                             Image(systemName: "line.3.horizontal")
                                 .font(.system(size: 16, weight: .semibold))
@@ -323,6 +345,11 @@ struct NewCardsView: View
                     {
                         GlassPillButton(title: "Save", systemImage: "square.and.arrow.down")
                         {
+                            if savedFileURL == nil {
+                                // First-time save: ask for location
+                                showSaveLocationSelector = true
+                                return
+                            }
                             saveSet()
                         }
                         .disabled(validCards.isEmpty)
@@ -407,17 +434,36 @@ struct NewCardsView: View
                 desiredName: desiredName,
                 username: username,
                 savedFileURL: &savedFileURL,
-                setTitle: &setTitle
+                setTitle: &setTitle,
+                destinationFolder: chosenSaveFolder
             )
             saveMessage = message
             showSaveSuccess = true
+            isSaved = true
+            chosenSaveFolder = nil
         }
         catch
         {
             saveMessage = error.localizedDescription
             Sound.error()
             showSaveError = true
+            chosenSaveFolder = nil
         }
+    }
+
+    // combine the current set with other sets (requires saved state)
+    private func combineCurrentSet()
+    {
+        guard isSaved else
+        {
+            showAlert("Save this set before combining with others.")
+            return
+        }
+        // We need a target set name. Use the current title.
+        let targetName = setTitle.trimmingCharacters(in: .whitespacesAndNewlines)
+        if targetName.isEmpty { showAlert("Please name your set before combining."); return }
+        // Call existing AllDecks combine flow using the Node API.
+        AllDecksActions.combine(.set(FlashcardSet(name: targetName)))
     }
 
     // create a draft file if needed
@@ -485,6 +531,7 @@ struct NewCardsView: View
                     loaded.append(contentsOf: Array(repeating: CardDraft(term: AttributedString(""), definition: AttributedString("")), count: 3 - loaded.count))
                 }
                 drafts = loaded
+                isSaved = true
                 DispatchQueue.main.async {
                     loadDifficultyLevel()
                 }
@@ -907,6 +954,7 @@ struct NewCardsView: View
     private func addDraft()
     {
         drafts.append(.init(term: applyEditorDefaults(AttributedString("")), definition: applyEditorDefaults(AttributedString(""))))
+        isSaved = false
     }
 
     // delete a draft row
@@ -921,6 +969,7 @@ struct NewCardsView: View
             MediaStore.deleteFileIfExists(atPath: p2)
         }
         drafts.remove(at: index)
+        isSaved = false
     }
 
     // reset UI for new set
@@ -947,6 +996,7 @@ struct NewCardsView: View
         savedFileURL = nil
         draftFileURL = nil
         initializeDraftIfNeeded()
+        isSaved = false
     }
 
     // New method to load difficulty level from DB
@@ -1050,6 +1100,7 @@ private struct CardDraftRow: View
     let textColor: Color
     let subscriptActionTrigger: Int
     let superscriptActionTrigger: Int
+    var onChanged: (() -> Void)? = nil
     @FocusState private var focused: Field?
     private enum Field { case term, def }
     @State private var termSelection = AttributedTextSelection()
@@ -1071,6 +1122,7 @@ private struct CardDraftRow: View
                     .frame(minHeight: 28)
                     .font(.system(size: 18))
                     .focused($focused, equals: .term)
+                    .onChange(of: term) { _ in onChanged?() }
             }
             .padding(16)
             DashedAttachmentBox(onTap: { openMediaPicker(for: "term") }, imagePath: termPreviewPath)
@@ -1088,6 +1140,7 @@ private struct CardDraftRow: View
                     .frame(minHeight: 28)
                     .font(.system(size: 18))
                     .focused($focused, equals: .def)
+                    .onChange(of: definition) { _ in onChanged?() }
             }
             .padding(16)
             .onChange(of: boldActionTrigger)
@@ -1182,6 +1235,7 @@ private struct CardDraftRow: View
                         let tmp = term
                         term = definition
                         definition = tmp
+                        onChanged?()
                     })
                     {
                         Image(systemName: "arrow.left.arrow.right")
@@ -1235,9 +1289,11 @@ private struct CardDraftRow: View
                         if whereToAttach == "term" {
                             termStagedURL = picked
                             termMediaPath = nil
+                            onChanged?()
                         } else {
                             defStagedURL = picked
                             defMediaPath = nil
+                            onChanged?()
                         }
                     }
                 }
