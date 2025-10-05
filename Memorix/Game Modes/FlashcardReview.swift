@@ -16,6 +16,9 @@ struct FlashcardReview: View {
     @GestureState private var dragOffset: CGFloat = 0
     @State private var isReviewMode: Bool = true
     @State private var sessionStarted: Bool = false
+    @State private var sessionUserId: Int? = nil
+    @State private var sessionSetId: Int? = nil
+    @State private var sessionEnded: Bool = false
 
     @State private var selections: [Score?] = []
     @State private var sessionCommitted: Bool = false
@@ -58,6 +61,12 @@ struct FlashcardReview: View {
         .onChange(of: set.id) { _, _ in loadCards() }
         .sheet(isPresented: $showSummary) {
             summarySheetView
+        }
+        .onDisappear {
+            if sessionStarted, !sessionEnded, let uid = sessionUserId, let sid = sessionSetId {
+                GameSessionTracker.shared.endSession(userId: uid, setId: sid, mode: .flashcard)
+                sessionEnded = true
+            }
         }
     }
 
@@ -671,9 +680,13 @@ struct FlashcardReview: View {
                 }
             }
 
+            // End the flashcard session now so time/count stats update alongside other fields
+            GameSessionTracker.shared.endSession(userId: userId, setId: Int(setId), mode: .flashcard)
+
             // Update session scores and present summary
             DispatchQueue.main.async {
                 self.sessionScores = chosenScores
+                self.sessionEnded = true
             }
             self.computeAndPresentSummary(userId: userId, setId: Int(setId))
         }
@@ -800,7 +813,12 @@ struct FlashcardReview: View {
                     }
                     if setId != 0 && self.isReviewMode && !self.sessionStarted {
                         GameSessionTracker.shared.startSession(userId: uid, setId: Int(setId), mode: .flashcard)
-                        DispatchQueue.main.async { self.sessionStarted = true }
+                        DispatchQueue.main.async {
+                            self.sessionStarted = true
+                            self.sessionUserId = uid
+                            self.sessionSetId = Int(setId)
+                            self.sessionEnded = false
+                        }
                     }
                 }
             }
