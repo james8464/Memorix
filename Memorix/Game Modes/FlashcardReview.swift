@@ -8,7 +8,7 @@ struct FlashcardReview: View {
     var onBack: (() -> Void)? = nil
     @Environment(\.dismiss) private var dismiss
 
-    @State private var cards: [(term: String, definition: String)] = []
+    @State private var cards: [(term: AttributedString, definition: AttributedString)] = []
     @State private var currentIndex: Int = 0
     @State private var showingFront: Bool = true
     @State private var isLoading: Bool = true
@@ -36,7 +36,7 @@ struct FlashcardReview: View {
     @State private var summaryData: SessionSummary? = nil
 
     private var hasCards: Bool { !cards.isEmpty }
-    private var currentCard: (String, String)? {
+    private var currentCard: (AttributedString, AttributedString)? {
         guard hasCards, cards.indices.contains(currentIndex) else { return nil }
         return cards[currentIndex]
     }
@@ -117,11 +117,9 @@ struct FlashcardReview: View {
                 } else if let card = currentCard {
                     ZStack {
                         // Front side
-                        Text(stripped(card.0))
-                            .font(.system(size: 28, weight: .semibold))
+                        Text(card.0)
                             .lineLimit(6)
                             .minimumScaleFactor(0.7)
-                            .foregroundStyle(.white)
                             .multilineTextAlignment(.center)
                             .padding(.horizontal, 20)
                             .frame(maxWidth: .infinity, alignment: .center)
@@ -131,11 +129,9 @@ struct FlashcardReview: View {
                                 axis: (x: 0, y: 1, z: 0)
                             )
                         // Back side
-                        Text(stripped(card.1))
-                            .font(.system(size: 28, weight: .semibold))
+                        Text(card.1)
                             .lineLimit(6)
                             .minimumScaleFactor(0.7)
-                            .foregroundStyle(.white)
                             .multilineTextAlignment(.center)
                             .padding(.horizontal, 20)
                             .frame(maxWidth: .infinity, alignment: .center)
@@ -653,8 +649,8 @@ struct FlashcardReview: View {
             let scheduler = SM2Scheduler()
             for (index, pair) in cards.enumerated() {
                 guard index < selections.count, let score = selections[index] else { continue }
-                let plainTerm = stripped(pair.term).trimmingCharacters(in: .whitespacesAndNewlines)
-                let plainDef = stripped(pair.definition).trimmingCharacters(in: .whitespacesAndNewlines)
+                let plainTerm = String(pair.term.characters).trimmingCharacters(in: .whitespacesAndNewlines)
+                let plainDef = String(pair.definition.characters).trimmingCharacters(in: .whitespacesAndNewlines)
                 if plainTerm.isEmpty || plainDef.isEmpty { continue }
                 var flashcardId: Int64 = 0
                 let findFlashSQL = "SELECT id FROM flashcards WHERE set_id=? AND term=? AND definition=? LIMIT 1;"
@@ -823,7 +819,7 @@ struct FlashcardReview: View {
                 }
             }
 
-            var loaded: [(String, String)] = []
+            var loaded: [(AttributedString, AttributedString)] = []
             if let data = try? Data(contentsOf: setURL),
                let obj = try? JSONSerialization.jsonObject(with: data, options: []),
                let dict = obj as? [String: Any],
@@ -831,10 +827,12 @@ struct FlashcardReview: View {
                 for c in arr {
                     let rawT = (c["term"] as? String) ?? ""
                     let rawD = (c["definition"] as? String) ?? ""
-                    let t = self.stripped(rawT).trimmingCharacters(in: .whitespacesAndNewlines)
-                    let d = self.stripped(rawD).trimmingCharacters(in: .whitespacesAndNewlines)
-                    if !t.isEmpty, !d.isEmpty {
-                        loaded.append((t, d))
+                    let tAttr = self.parseSavedMarkup(rawT)
+                    let dAttr = self.parseSavedMarkup(rawD)
+                    let tPlain = String(tAttr.characters).trimmingCharacters(in: .whitespacesAndNewlines)
+                    let dPlain = String(dAttr.characters).trimmingCharacters(in: .whitespacesAndNewlines)
+                    if !tPlain.isEmpty, !dPlain.isEmpty {
+                        loaded.append((tAttr, dAttr))
                     }
                 }
             }
@@ -849,6 +847,128 @@ struct FlashcardReview: View {
                 self.isLoading = false
             }
         }
+    }
+
+    // MARK: - Markup parsing (for rendering)
+    private func parseSavedMarkup(_ s: String) -> AttributedString {
+        struct FormatState {
+            var bold = false
+            var italic = false
+            var underline = false
+            var strike = false
+            var highlight: Color? = nil
+            var textColor: Color? = nil
+            var sub = false
+            var sup = false
+        }
+        func flush(_ buffer: inout String, into out: inout AttributedString, using state: FormatState) {
+            guard !buffer.isEmpty else { return }
+            var chunk = AttributedString(buffer)
+            let range = chunk.startIndex..<chunk.endIndex
+            var intent: InlinePresentationIntent = []
+            if state.bold { intent.insert(.stronglyEmphasized) }
+            if state.italic { intent.insert(.emphasized) }
+            if !intent.isEmpty { chunk[range].inlinePresentationIntent = intent }
+            if state.underline { chunk[range].underlineStyle = .single }
+            if state.strike { chunk[range].strikethroughStyle = .single }
+            if let h = state.highlight { chunk[range].backgroundColor = h }
+            if let c = state.textColor { chunk[range].foregroundColor = c }
+            if state.sub { chunk[range].baselineOffset = -3 }
+            if state.sup { chunk[range].baselineOffset = 3 }
+            out.append(chunk)
+            buffer.removeAll(keepingCapacity: true)
+        }
+        func parseCSSColorName(_ name: Substring) -> Color? {
+            switch name.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() {
+            case "yellow": return .yellow
+            case "green": return .green
+            case "pink": return .pink
+            case "blue": return .blue
+            case "red": return .red
+            case "orange": return .orange
+            default: return nil
+            }
+        }
+        var out = AttributedString("")
+        var state = FormatState()
+        let chars = Array(s)
+        var i = 0
+        var buffer = ""
+        func hasPrefix(_ literal: String) -> Bool {
+            guard i + literal.count <= chars.count else { return false }
+            return String(chars[i..<(i + literal.count)]) == literal
+        }
+        func advance(_ n: Int) { i += n }
+        while i < chars.count {
+            if hasPrefix("\\*") { buffer.append("*"); advance(2); continue }
+            if hasPrefix("\\~") { buffer.append("~"); advance(2); continue }
+            if hasPrefix("&lt;") { buffer.append("<"); advance(4); continue }
+            if hasPrefix("&gt;") { buffer.append(">"); advance(4); continue }
+            if hasPrefix("**") { flush(&buffer, into: &out, using: state); state.bold.toggle(); advance(2); continue }
+            if hasPrefix("~~") { flush(&buffer, into: &out, using: state); state.strike.toggle(); advance(2); continue }
+            if hasPrefix("*") { flush(&buffer, into: &out, using: state); state.italic.toggle(); advance(1); continue }
+            if hasPrefix("<u>") { flush(&buffer, into: &out, using: state); state.underline = true; advance(3); continue }
+            if hasPrefix("</u>") { flush(&buffer, into: &out, using: state); state.underline = false; advance(4); continue }
+            if hasPrefix("<mark") {
+                let start = i
+                var j = i
+                while j < chars.count && chars[j] != ">" { j += 1 }
+                if j < chars.count {
+                    let tag = String(chars[start...j])
+                    flush(&buffer, into: &out, using: state)
+                    if let styleRange = tag.range(of: "style=\"background-color:") {
+                        let after = tag[styleRange.upperBound...]
+                        if let endQuote = after.firstIndex(of: "\"") {
+                            let colorName = after[..<endQuote]
+                            state.highlight = parseCSSColorName(colorName) ?? .yellow
+                        } else {
+                            state.highlight = .yellow
+                        }
+                    } else {
+                        state.highlight = .yellow
+                    }
+                    i = j + 1
+                    continue
+                }
+            }
+            if hasPrefix("</mark>") { flush(&buffer, into: &out, using: state); state.highlight = nil; advance(7); continue }
+            if hasPrefix("<sub>") { flush(&buffer, into: &out, using: state); state.sub = true; state.sup = false; advance(5); continue }
+            if hasPrefix("</sub>") { flush(&buffer, into: &out, using: state); state.sub = false; advance(6); continue }
+            if hasPrefix("<sup>") { flush(&buffer, into: &out, using: state); state.sup = true; state.sub = false; advance(5); continue }
+            if hasPrefix("</sup>") { flush(&buffer, into: &out, using: state); state.sup = false; advance(6); continue }
+            if hasPrefix("<span") {
+                let start = i
+                var j = i
+                while j < chars.count && chars[j] != ">" { j += 1 }
+                if j < chars.count {
+                    let tag = String(chars[start...j])
+                    if let styleRange = tag.range(of: "style=\"color:") {
+                        let after = tag[styleRange.upperBound...]
+                        if let endQuote = after.firstIndex(of: "\"") {
+                            let colorName = after[..<endQuote]
+                            flush(&buffer, into: &out, using: state)
+                            state.textColor = parseCSSColorName(colorName)
+                            i = j + 1
+                            continue
+                        }
+                    } else if let bgRange = tag.range(of: "style=\"background-color:") {
+                        let after = tag[bgRange.upperBound...]
+                        if let endQuote = after.firstIndex(of: "\"") {
+                            let colorName = after[..<endQuote]
+                            flush(&buffer, into: &out, using: state)
+                            state.highlight = parseCSSColorName(colorName)
+                            i = j + 1
+                            continue
+                        }
+                    }
+                }
+            }
+            if hasPrefix("</span>") { flush(&buffer, into: &out, using: state); state.textColor = nil; state.highlight = nil; advance(7); continue }
+            buffer.append(chars[i])
+            advance(1)
+        }
+        flush(&buffer, into: &out, using: state)
+        return applyReviewDefaults(out)
     }
 
     // MARK: - Markup stripping
@@ -877,8 +997,23 @@ struct FlashcardReview: View {
         }
         return result
     }
+
+    // MARK: - Helper for review text defaults (Updated per instructions)
+    private func applyReviewDefaults(_ attributedString: AttributedString) -> AttributedString {
+        var out = attributedString
+        for run in out.runs {
+            let range = run.range
+            // Standardize review font size to improve readability, while allowing bold/italic via intents
+            out[range].font = .system(size: 28)
+            if run.attributes.foregroundColor == nil {
+                out[range].foregroundColor = .white
+            }
+        }
+        return out
+    }
 }
 
 #Preview {
     FlashcardReview(set: FlashcardSet(name: "Sample Set"))
 }
+
