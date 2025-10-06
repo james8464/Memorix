@@ -107,6 +107,7 @@ fileprivate extension AllDecksActions
         let destURL = destinationFolder.appendingPathComponent(newBase).appendingPathExtension(ext)
         try fm.copyItem(at: sourceURL, to: destURL)
         SetPersistence.dbInsertSetRecord(fileURL: destURL, setName: destURL.deletingPathExtension().lastPathComponent, username: username)
+        SetPersistence.syncFlashcardsForSet(fileURL: destURL, username: username)
     }
 
     // copies a folder and its contents, inserts into database
@@ -138,7 +139,10 @@ fileprivate extension AllDecksActions
             }
             else
             {
-                SetPersistence.dbInsertSetRecord(fileURL: url, setName: url.deletingPathExtension().lastPathComponent, username: username)
+                if url.pathExtension.lowercased() == "json" {
+                    SetPersistence.dbInsertSetRecord(fileURL: url, setName: url.deletingPathExtension().lastPathComponent, username: username)
+                    SetPersistence.syncFlashcardsForSet(fileURL: url, username: username)
+                }
             }
         }
     }
@@ -150,6 +154,7 @@ fileprivate extension AllDecksActions
     static func cp_dbInsertSet(fileURL: URL, underRoot root: URL, username: String)
     {
         SetPersistence.dbInsertSetRecord(fileURL: fileURL, setName: fileURL.deletingPathExtension().lastPathComponent, username: username)
+        SetPersistence.syncFlashcardsForSet(fileURL: fileURL, username: username)
     }
 
     // inserts a folder into the database, creating parent folders as needed
