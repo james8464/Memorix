@@ -26,7 +26,6 @@ public extension AllDecksActions
     static func notifyDataChanged()
     {
         NotificationCenter.default.post(name: .allDecksDataDidChange, object: nil)
-        // Also clean up any unused media files after changes
         MediaStore.cleanupUnusedMediaInBackground()
     }
 

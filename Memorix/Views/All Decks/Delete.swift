@@ -270,40 +270,134 @@ extension AllDecksActions
     fileprivate static func dbDeleteSetsUnderPath(prefixPath: String, db: OpaquePointer?)
     {
         let likePrefix = prefixPath.hasSuffix("/") ? prefixPath + "%" : prefixPath + "/%"
-        // Use a CTE of matching sets for multi-statement cascade deletes
-        let cte = "WITH matching_sets AS (SELECT id FROM flashcard_sets WHERE file_path LIKE ?) " +
-                  "DELETE FROM user_flashcard_progress WHERE flashcard_id IN (SELECT f.id FROM flashcards f WHERE f.set_id IN (SELECT id FROM matching_sets)); " +
-                  "DELETE FROM user_set_progress WHERE set_id IN (SELECT id FROM matching_sets); " +
-                  "DELETE FROM flashcards WHERE set_id IN (SELECT id FROM matching_sets); " +
-                  "DELETE FROM flashcard_sets WHERE id IN (SELECT id FROM matching_sets);"
-        var err: UnsafeMutablePointer<Int8>? = nil
-        if sqlite3_exec(db, cte, nil, nil, &err) != SQLITE_OK {
-            #if DEBUG
-            if let e = err { print("[AllDecksActions] Cascade delete under path failed: \(String(cString: e))"); sqlite3_free(e) }
-            #endif
+
+        // Use a transaction to ensure consistency
+        _ = sqlite3_exec(db, "BEGIN IMMEDIATE;", nil, nil, nil)
+
+        // 1) Delete per-flashcard progress for flashcards whose set's file_path matches the prefix
+        var stmt: OpaquePointer?
+        var sql = "DELETE FROM user_flashcard_progress WHERE flashcard_id IN (SELECT f.id FROM flashcards f JOIN flashcard_sets s ON s.id = f.set_id WHERE s.file_path LIKE ?);"
+        if sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK {
+            sqlite3_bind_text(stmt, 1, (likePrefix as NSString).utf8String, -1, SQLITE_TRANSIENT)
+            _ = sqlite3_step(stmt)
+            sqlite3_finalize(stmt)
         }
+
+        // 2) Delete per-set aggregates
+        stmt = nil
+        sql = "DELETE FROM user_set_progress WHERE set_id IN (SELECT id FROM flashcard_sets WHERE file_path LIKE ?);"
+        if sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK {
+            sqlite3_bind_text(stmt, 1, (likePrefix as NSString).utf8String, -1, SQLITE_TRANSIENT)
+            _ = sqlite3_step(stmt)
+            sqlite3_finalize(stmt)
+        }
+
+        // 3) Delete flashcards for matching sets
+        stmt = nil
+        sql = "DELETE FROM flashcards WHERE set_id IN (SELECT id FROM flashcard_sets WHERE file_path LIKE ?);"
+        if sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK {
+            sqlite3_bind_text(stmt, 1, (likePrefix as NSString).utf8String, -1, SQLITE_TRANSIENT)
+            _ = sqlite3_step(stmt)
+            sqlite3_finalize(stmt)
+        }
+
+        // 4) Finally delete the sets themselves
+        stmt = nil
+        sql = "DELETE FROM flashcard_sets WHERE file_path LIKE ?;"
+        if sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK {
+            sqlite3_bind_text(stmt, 1, (likePrefix as NSString).utf8String, -1, SQLITE_TRANSIENT)
+            _ = sqlite3_step(stmt)
+            sqlite3_finalize(stmt)
+        }
+
+        _ = sqlite3_exec(db, "COMMIT;", nil, nil, nil)
     }
 
     // delete set records that belong to a folder subtree by id
     fileprivate static func dbDeleteSetsUnderFolderId(_ folderId: Int, db: OpaquePointer?)
     {
-        let cte = "WITH RECURSIVE subfolders(id) AS (\n" +
-          "  SELECT id FROM folders WHERE id = ?\n" +
-          "  UNION ALL\n" +
-          "  SELECT f.id FROM folders f JOIN subfolders s ON f.parent_id = s.id\n" +
-          "), matching_sets AS (\n" +
-          "  SELECT id FROM flashcard_sets WHERE folder_id IN (SELECT id FROM subfolders)\n" +
-          ") " +
-        "DELETE FROM user_flashcard_progress WHERE flashcard_id IN (SELECT f.id FROM flashcards f WHERE f.set_id IN (SELECT id FROM matching_sets)); " +
-        "DELETE FROM user_set_progress WHERE set_id IN (SELECT id FROM matching_sets); " +
-        "DELETE FROM flashcards WHERE set_id IN (SELECT id FROM matching_sets); " +
-        "DELETE FROM flashcard_sets WHERE id IN (SELECT id FROM matching_sets);"
+        _ = sqlite3_exec(db, "BEGIN IMMEDIATE;", nil, nil, nil)
+
         var stmt: OpaquePointer?
-        if sqlite3_prepare_v2(db, cte, -1, &stmt, nil) == SQLITE_OK {
+
+        // 1) Delete per-flashcard progress for flashcards in sets under the folder subtree
+        var sql = """
+        WITH RECURSIVE subfolders(id) AS (
+          SELECT ?
+          UNION ALL
+          SELECT f.id FROM folders f JOIN subfolders s ON f.parent_id = s.id
+        )
+        DELETE FROM user_flashcard_progress
+        WHERE flashcard_id IN (
+          SELECT fc.id
+          FROM flashcards fc
+          WHERE fc.set_id IN (
+            SELECT s.id FROM flashcard_sets s WHERE s.folder_id IN (SELECT id FROM subfolders)
+          )
+        );
+        """
+        if sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK {
             sqlite3_bind_int64(stmt, 1, sqlite3_int64(folderId))
             _ = sqlite3_step(stmt)
             sqlite3_finalize(stmt)
         }
+
+        // 2) Delete per-set aggregates for matching sets
+        stmt = nil
+        sql = """
+        WITH RECURSIVE subfolders(id) AS (
+          SELECT ?
+          UNION ALL
+          SELECT f.id FROM folders f JOIN subfolders s ON f.parent_id = s.id
+        )
+        DELETE FROM user_set_progress
+        WHERE set_id IN (
+          SELECT s.id FROM flashcard_sets s WHERE s.folder_id IN (SELECT id FROM subfolders)
+        );
+        """
+        if sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK {
+            sqlite3_bind_int64(stmt, 1, sqlite3_int64(folderId))
+            _ = sqlite3_step(stmt)
+            sqlite3_finalize(stmt)
+        }
+
+        // 3) Delete flashcards for matching sets
+        stmt = nil
+        sql = """
+        WITH RECURSIVE subfolders(id) AS (
+          SELECT ?
+          UNION ALL
+          SELECT f.id FROM folders f JOIN subfolders s ON f.parent_id = s.id
+        )
+        DELETE FROM flashcards
+        WHERE set_id IN (
+          SELECT s.id FROM flashcard_sets s WHERE s.folder_id IN (SELECT id FROM subfolders)
+        );
+        """
+        if sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK {
+            sqlite3_bind_int64(stmt, 1, sqlite3_int64(folderId))
+            _ = sqlite3_step(stmt)
+            sqlite3_finalize(stmt)
+        }
+
+        // 4) Finally delete the sets themselves
+        stmt = nil
+        sql = """
+        WITH RECURSIVE subfolders(id) AS (
+          SELECT ?
+          UNION ALL
+          SELECT f.id FROM folders f JOIN subfolders s ON f.parent_id = s.id
+        )
+        DELETE FROM flashcard_sets
+        WHERE folder_id IN (SELECT id FROM subfolders);
+        """
+        if sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK {
+            sqlite3_bind_int64(stmt, 1, sqlite3_int64(folderId))
+            _ = sqlite3_step(stmt)
+            sqlite3_finalize(stmt)
+        }
+
+        _ = sqlite3_exec(db, "COMMIT;", nil, nil, nil)
     }
 }
 

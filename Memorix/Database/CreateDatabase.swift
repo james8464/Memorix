@@ -285,7 +285,6 @@ public enum DatabaseManager
         try exec(db: db, sql: "CREATE INDEX IF NOT EXISTS idx_progress_user_flashcard ON user_flashcard_progress(user_id, flashcard_id);")
 
         try seedInitialData(db: db)
-        try seedFlashcardDemo(db: db)
         try syncUserFoldersWithDatabase(db: db)
     }
 
@@ -365,104 +364,6 @@ public enum DatabaseManager
         }
 
         try ensureUserFolderExists(username: "u1")
-    }
-
-    // insert a dummy flashcard and progress row for verification
-    private static func seedFlashcardDemo(db: OpaquePointer?) throws {
-        guard let db = db else { return }
-
-        // If we already have flashcards, just report and return
-        var countStmt: OpaquePointer? = nil
-        var existingCount: Int64 = 0
-        if sqlite3_prepare_v2(db, "SELECT COUNT(*) FROM flashcards;", -1, &countStmt, nil) == SQLITE_OK {
-            if sqlite3_step(countStmt) == SQLITE_ROW {
-                existingCount = sqlite3_column_int64(countStmt, 0)
-            }
-            sqlite3_finalize(countStmt)
-        }
-        if existingCount > 0 {
-            print("[DatabaseManager] Flashcard tables ready. Existing flashcards count: \(existingCount)")
-            return
-        }
-
-        // Ensure we have a user id (seed user 'u1' should already exist)
-        var userId: Int64 = 0
-        var stmt: OpaquePointer? = nil
-        if sqlite3_prepare_v2(db, "SELECT id FROM users WHERE username=? LIMIT 1;", -1, &stmt, nil) == SQLITE_OK {
-            sqlite3_bind_text(stmt, 1, ("u1" as NSString).utf8String, -1, SQLITE_TRANSIENT)
-            if sqlite3_step(stmt) == SQLITE_ROW {
-                userId = sqlite3_column_int64(stmt, 0)
-            }
-            sqlite3_finalize(stmt)
-        }
-        if userId == 0 {
-            try exec(db: db, sql: "INSERT OR IGNORE INTO users (username, password) VALUES ('u1','p1');")
-            if sqlite3_prepare_v2(db, "SELECT id FROM users WHERE username='u1' LIMIT 1;", -1, &stmt, nil) == SQLITE_OK {
-                if sqlite3_step(stmt) == SQLITE_ROW {
-                    userId = sqlite3_column_int64(stmt, 0)
-                }
-                sqlite3_finalize(stmt)
-            }
-        }
-
-        // Ensure we have a flashcard set id for this user
-        var setId: Int64 = 0
-        if sqlite3_prepare_v2(db, "SELECT id FROM flashcard_sets WHERE user_id=? LIMIT 1;", -1, &stmt, nil) == SQLITE_OK {
-            sqlite3_bind_int64(stmt, 1, userId)
-            if sqlite3_step(stmt) == SQLITE_ROW {
-                setId = sqlite3_column_int64(stmt, 0)
-            }
-            sqlite3_finalize(stmt)
-        }
-        if setId == 0 {
-            let filePath = userFolderURL(username: "u1").appendingPathComponent("Sample Set").appendingPathExtension("json").path
-            let nextSetId = nextAvailableId(db: db, table: "flashcard_sets") ?? 1
-            let insertSetSQL = "INSERT INTO flashcard_sets (id, user_id, folder_id, name, file_path) VALUES (?,?,?,?,?);"
-            var ins: OpaquePointer? = nil
-            if sqlite3_prepare_v2(db, insertSetSQL, -1, &ins, nil) == SQLITE_OK {
-                sqlite3_bind_int64(ins, 1, nextSetId)
-                sqlite3_bind_int64(ins, 2, userId)
-                sqlite3_bind_null(ins, 3)
-                sqlite3_bind_text(ins, 4, ("Sample Set" as NSString).utf8String, -1, SQLITE_TRANSIENT)
-                sqlite3_bind_text(ins, 5, (filePath as NSString).utf8String, -1, SQLITE_TRANSIENT)
-                _ = sqlite3_step(ins)
-                sqlite3_finalize(ins)
-                setId = nextSetId
-            }
-        }
-
-        // Insert a dummy flashcard
-        let nextFlashId = nextAvailableId(db: db, table: "flashcards") ?? 1
-        let insertFlashSQL = "INSERT INTO flashcards (id, set_id, term, definition) VALUES (?,?,?,?);"
-        var flashStmt: OpaquePointer? = nil
-        var flashcardId: Int64 = 0
-        if sqlite3_prepare_v2(db, insertFlashSQL, -1, &flashStmt, nil) == SQLITE_OK {
-            sqlite3_bind_int64(flashStmt, 1, nextFlashId)
-            sqlite3_bind_int64(flashStmt, 2, setId)
-            sqlite3_bind_text(flashStmt, 3, ("Dummy term" as NSString).utf8String, -1, SQLITE_TRANSIENT)
-            sqlite3_bind_text(flashStmt, 4, ("Dummy definition" as NSString).utf8String, -1, SQLITE_TRANSIENT)
-            if sqlite3_step(flashStmt) == SQLITE_DONE {
-                flashcardId = nextFlashId
-            }
-            sqlite3_finalize(flashStmt)
-        }
-
-        // Insert a corresponding progress row with defaults
-        let nextProgId = nextAvailableId(db: db, table: "user_flashcard_progress") ?? 1
-        let insertProgSQL = "INSERT INTO user_flashcard_progress (id, user_id, flashcard_id) VALUES (?,?,?);"
-        var progStmt: OpaquePointer? = nil
-        var progressId: Int64 = 0
-        if sqlite3_prepare_v2(db, insertProgSQL, -1, &progStmt, nil) == SQLITE_OK {
-            sqlite3_bind_int64(progStmt, 1, nextProgId)
-            sqlite3_bind_int64(progStmt, 2, userId)
-            sqlite3_bind_int64(progStmt, 3, flashcardId)
-            if sqlite3_step(progStmt) == SQLITE_DONE {
-                progressId = nextProgId
-            }
-            sqlite3_finalize(progStmt)
-        }
-
-        print("[DatabaseManager] Inserted dummy flashcard id=\(flashcardId) and progress id=\(progressId) (user_id=\(userId), set_id=\(setId))")
     }
 }
 
