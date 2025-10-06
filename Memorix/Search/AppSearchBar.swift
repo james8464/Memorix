@@ -4,7 +4,8 @@ import Foundation
 // holds default values for the search bar
 public enum AppSearchBarDefaults
 {
-    public static let placeholder: String = "Search flashcards, notes, and study materials"
+    public static let placeholder: String = 
+    "Search flashcards, notes, and study materials"
 }
 
 // displays the search bar and handles selection
@@ -25,16 +26,17 @@ public struct AppSearchBar: View
         self.onSelect = onSelect
     }
 
-    // renders the search bar UI
+    // renders the search bar ui
     public var body: some View
     {
-        let resolvedUsername = username ?? UserSession.currentUsername
+        let _resolvedUsername = username ?? UserSession.currentUsername
         UnifiedSearchBar(
-            username: resolvedUsername,
+            username: _resolvedUsername,
             placeholder: placeholder,
-            onSelect: { hit in
-                SearchNavigationCoordinator.shared.handleSelected(hit)
-                onSelect(hit)
+            onSelect: 
+            { _hit in
+                SearchNavigationCoordinator.shared.handleSelected(_hit)
+                onSelect(_hit)
             }
         )
         .zIndex(1000)

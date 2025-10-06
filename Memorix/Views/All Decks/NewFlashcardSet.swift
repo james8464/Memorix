@@ -10,7 +10,10 @@ import Foundation
 import SQLite3
 import AppKit
 
-fileprivate let SQLITE_TRANSIENT = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
+fileprivate let SQLITE_TRANSIENT = unsafeBitCast(
+    -1,
+    to: sqlite3_destructor_type.self
+)
 
 // creates a new flashcard set in the selected folder
 extension AllDecksActions
@@ -33,56 +36,88 @@ extension AllDecksActions
             notImplemented("newFlashcardSet can only be used on folders")
             return
         }
-        guard let username = UserSession.currentUsername else { return }
-        let root = DatabaseManager.userFolderURL(username: username)
-        var parentURL: URL? = nil
+        guard let _username = UserSession.currentUsername else { return }
+        let _root = DatabaseManager.userFolderURL(username: _username)
+        var _parentUrl: URL? = nil
         switch node
         {
         case .folder(let folder):
-            parentURL = AllDecksActions.nsf_findFolderURL(named: folder.name, under: root)
+            _parentUrl = AllDecksActions.nsf_findFolderURL(
+                named: folder.name,
+                under: _root
+            )
         default:
-            parentURL = nil
+            _parentUrl = nil
         }
-        if parentURL == nil { return }
+        if _parentUrl == nil { return }
         #if os(macOS)
-        let alert = NSAlert()
-        alert.alertStyle = NSAlert.Style.informational
-        alert.messageText = "New Flashcard Set"
-        alert.informativeText = "Enter a name for the new set"
-        alert.addButton(withTitle: "Create")
-        alert.addButton(withTitle: "Cancel")
-        let textField = NSTextField(string: "New Set")
-        textField.frame = NSRect(x: 0, y: 0, width: 260, height: 24)
-        alert.accessoryView = textField
+        let _alert = NSAlert()
+        _alert.alertStyle = NSAlert.Style.informational
+        _alert.messageText = "New Flashcard Set"
+        _alert.informativeText = "Enter a name for the new set"
+        _alert.addButton(withTitle: "Create")
+        _alert.addButton(withTitle: "Cancel")
+        let _textField = NSTextField(string: "New Set")
+        _textField.frame = NSRect(x: 0, y: 0, width: 260, height: 24)
+        _alert.accessoryView = _textField
         NSApp.activate(ignoringOtherApps: true)
-        let response = alert.runModal()
-        if response != NSApplication.ModalResponse.alertFirstButtonReturn { return }
-        let enteredName = textField.stringValue.trimmingCharacters(in: CharacterSet.whitespacesAndNewlines)
-        if AllDecksActions.nsf_isValidSetName(enteredName) == false
+        let _response = _alert.runModal()
+        if _response != NSApplication.ModalResponse.alertFirstButtonReturn
         {
-            Sound.error()
-            AllDecksActions.nsf_showInfo(title: "Invalid Name", message: "Please enter a valid name Names cannot be empty, '.', '..', or contain '/' or ':'")
             return
         }
-        let destURL = parentURL!.appendingPathComponent(enteredName).appendingPathExtension("json")
-        var isDir: ObjCBool = false
-        if FileManager.default.fileExists(atPath: destURL.path, isDirectory: &isDir)
+        let _enteredName = _textField.stringValue
+            .trimmingCharacters(in: CharacterSet.whitespacesAndNewlines)
+        if AllDecksActions.nsf_isValidSetName(_enteredName) == false
         {
             Sound.error()
-            AllDecksActions.nsf_showInfo(title: "Name Taken", message: "A flashcard set named ‘\(enteredName)’ already exists in this folder")
+            AllDecksActions.nsf_showInfo(
+                title: "Invalid Name",
+                message: "Please enter a valid name Names cannot be empty, '.', '..', or contain '/' or ':'"
+            )
             return
         }
-        let payload: [String: Any] = ["name": enteredName, "cards": []]
+        let _destUrl = _parentUrl!
+            .appendingPathComponent(_enteredName)
+            .appendingPathExtension("json")
+        var _isDir: ObjCBool = false
+        if FileManager.default.fileExists(
+            atPath: _destUrl.path,
+            isDirectory: &_isDir
+        )
+        {
+            Sound.error()
+            AllDecksActions.nsf_showInfo(
+                title: "Name Taken",
+                message: "A flashcard set named ‘\(_enteredName)’ already exists in this folder"
+            )
+            return
+        }
+        let _payload: [String: Any] =
+        [
+            "name": _enteredName,
+            "cards": []
+        ]
         do
         {
-            let data = try JSONSerialization.data(withJSONObject: payload, options: [.prettyPrinted])
-            try data.write(to: destURL, options: [.atomic])
+            let _data = try JSONSerialization.data(
+                withJSONObject: _payload,
+                options: [.prettyPrinted]
+            )
+            try _data.write(
+                to: _destUrl,
+                options: [.atomic]
+            )
         }
         catch
         {
             return
         }
-        SetPersistence.dbInsertSetRecord(fileURL: destURL, setName: enteredName, username: username)
+        SetPersistence.dbInsertSetRecord(
+            fileURL: _destUrl,
+            setName: _enteredName,
+            username: _username
+        )
         AllDecksActions.notifyDataChanged()
         #else
         notImplemented("newFlashcardSet prompt UI not implemented on this platform")
@@ -90,25 +125,29 @@ extension AllDecksActions
     }
 }
 
-
 // finds a folder URL by name under a root
 fileprivate extension AllDecksActions
 {
     static func nsf_findFolderURL(named name: String, under root: URL) -> URL?
     {
         if root.lastPathComponent == name { return root }
-        let fm = FileManager.default
-        let keys: Set<URLResourceKey> = [.isDirectoryKey]
-        let enumerator = fm.enumerator(at: root, includingPropertiesForKeys: Array(keys), options: [.skipsHiddenFiles, .skipsPackageDescendants])
-        if enumerator == nil { return nil }
-        for item in enumerator!
+        let _fm = FileManager.default
+        let _keys: Set<URLResourceKey> = [.isDirectoryKey]
+        let _enumerator = _fm.enumerator(
+            at: root,
+            includingPropertiesForKeys: Array(_keys),
+            options: [.skipsHiddenFiles, .skipsPackageDescendants]
+        )
+        if _enumerator == nil { return nil }
+        for _item in _enumerator!
         {
-            if let url = item as? URL
+            if let _url = _item as? URL
             {
-                let values = try? url.resourceValues(forKeys: keys)
-                if values != nil && values!.isDirectory == true && url.lastPathComponent == name
+                let _values = try? _url.resourceValues(forKeys: _keys)
+                if _values != nil && _values!.isDirectory == true &&
+                    _url.lastPathComponent == name
                 {
-                    return url
+                    return _url
                 }
             }
         }
@@ -116,30 +155,39 @@ fileprivate extension AllDecksActions
     }
 
     // finds the next available file name in a folder
-    static func nsf_nextAvailableFile(inParent parent: URL, base: String, ext: String) -> (url: URL, base: String)
+    static func nsf_nextAvailableFile(
+        inParent parent: URL,
+        base: String,
+        ext: String
+    ) -> (url: URL, base: String)
     {
-        let fm = FileManager.default
-        var candidateBase = base
-        var candidateURL = parent.appendingPathComponent(candidateBase).appendingPathExtension(ext)
-        var counter = 2
-        while fm.fileExists(atPath: candidateURL.path)
+        let _fm = FileManager.default
+        var _candidateBase = base
+        var _candidateUrl = parent
+            .appendingPathComponent(_candidateBase)
+            .appendingPathExtension(ext)
+        var _counter = 2
+        while _fm.fileExists(atPath: _candidateUrl.path)
         {
-            candidateBase = base + " " + String(counter)
-            candidateURL = parent.appendingPathComponent(candidateBase).appendingPathExtension(ext)
-            counter = counter + 1
+            _candidateBase = base + " " + String(_counter)
+            _candidateUrl = parent
+                .appendingPathComponent(_candidateBase)
+                .appendingPathExtension(ext)
+            _counter = _counter + 1
         }
-        return (candidateURL, candidateBase)
+        return (_candidateUrl, _candidateBase)
     }
 
     // checks if a set name is valid
     static func nsf_isValidSetName(_ name: String) -> Bool
     {
-        let trimmed = name.trimmingCharacters(in: CharacterSet.whitespacesAndNewlines)
-        if trimmed.isEmpty { return false }
-        if trimmed.contains("/") { return false }
-        if trimmed.contains(":") { return false }
-        if trimmed == "." { return false }
-        if trimmed == ".." { return false }
+        let _trimmed = name
+            .trimmingCharacters(in: CharacterSet.whitespacesAndNewlines)
+        if _trimmed.isEmpty { return false }
+        if _trimmed.contains("/") { return false }
+        if _trimmed.contains(":") { return false }
+        if _trimmed == "." { return false }
+        if _trimmed == ".." { return false }
         return true
     }
 
@@ -148,13 +196,13 @@ fileprivate extension AllDecksActions
     static func nsf_showInfo(title: String, message: String) -> NSApplication.ModalResponse
     {
         #if os(macOS)
-        let alert = NSAlert()
-        alert.alertStyle = NSAlert.Style.informational
-        alert.messageText = title
-        alert.informativeText = message
-        alert.addButton(withTitle: "OK")
+        let _alert = NSAlert()
+        _alert.alertStyle = NSAlert.Style.informational
+        _alert.messageText = title
+        _alert.informativeText = message
+        _alert.addButton(withTitle: "OK")
         NSApp.activate(ignoringOtherApps: true)
-        return alert.runModal()
+        return _alert.runModal()
         #else
         notImplemented("Info alert not implemented on this platform: \(title) - \(message)")
         return NSApplication.ModalResponse.abort
@@ -164,26 +212,25 @@ fileprivate extension AllDecksActions
     // gets relative path components of a url under a root
     static func nsf_relativeComponents(of url: URL, under root: URL) -> [String]
     {
-        let uComps = url.standardizedFileURL.pathComponents
-        let rComps = root.standardizedFileURL.pathComponents
-        if uComps.count >= rComps.count
+        let _uComps = url.standardizedFileURL.pathComponents
+        let _rComps = root.standardizedFileURL.pathComponents
+        if _uComps.count >= _rComps.count
         {
-            let prefix = uComps.prefix(rComps.count)
-            var isEqual = true
-            for (a, b) in zip(prefix, rComps)
+            let _prefix = _uComps.prefix(_rComps.count)
+            var _isEqual = true
+            for (_a, _b) in zip(_prefix, _rComps)
             {
-                if a != b
+                if _a != _b
                 {
-                    isEqual = false
+                    _isEqual = false
                     break
                 }
             }
-            if isEqual
+            if _isEqual
             {
-                return Array(uComps.dropFirst(rComps.count))
+                return Array(_uComps.dropFirst(_rComps.count))
             }
         }
         return []
     }
 }
-

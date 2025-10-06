@@ -1,33 +1,32 @@
 import Foundation
 
 /// Use `UserSession.setCurrentUsername(_:)` when a user logs in,
-/// and `UserSession.currentUsername` to read it elsewhere.
-
+/// and `UserSession.currentUsername` to read it elsewhere
 
 enum UserSession
 {
-    private static let usernameKey = "UserSession.currentUsername"
+    private static let _usernameKey = "UserSession.currentUsername"
 
-    // get the current username from user defaults
+    // gets the current username from user defaults
     static var currentUsername: String?
     {
         get
         {
-            UserDefaults.standard.string(forKey: usernameKey)
+            UserDefaults.standard.string(forKey: _usernameKey)
         }
     }
 
-    // set or clear the current username in user defaults
+    // sets or clears the current username in user defaults
     static func setCurrentUsername(_ username: String?)
     {
-        let defaults = UserDefaults.standard
+        let _defaults = UserDefaults.standard
         if let username, !username.isEmpty
         {
-            defaults.set(username, forKey: usernameKey)
+            _defaults.set(username, forKey: _usernameKey)
         }
         else
         {
-            defaults.removeObject(forKey: usernameKey)
+            _defaults.removeObject(forKey: _usernameKey)
         }
     }
 }

@@ -9,56 +9,92 @@ import SwiftUI
 import Foundation
 import SQLite3
 
-private let SQLITE_TRANSIENT = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
+private let SQLITE_TRANSIENT = unsafeBitCast(
+    -1,
+    to: sqlite3_destructor_type.self
+)
 
 extension AllDecksActions
 {
-    // duplicate the provided node (folder or set)
+    // duplicates the provided node (folder or set)
     static func duplicate(_ node: Node)
     {
-        guard let root = resolveUserRoot() else
+        guard let _root = resolveUserRoot() else
         {
             notImplemented("No current user session; cannot duplicate")
             return
         }
 
-        let fm = FileManager.default
+        let _fm = FileManager.default
 
         switch node
         {
         case .folder(let folder):
-            guard let sourceURL = findFolderURL(named: folder.name, under: root) else
+            guard let _sourceUrl = findFolderURL(
+                named: folder.name,
+                under: _root
+            ) else
             {
                 #if DEBUG
                 print("[AllDecksActions] Folder not found for duplication: \(folder.name)")
                 #endif
                 return
             }
-            if sourceURL.standardizedFileURL == root.standardizedFileURL
+            if _sourceUrl.standardizedFileURL == _root.standardizedFileURL
             {
-                rr_showInfo(title: "Not Allowed", message: "You can't duplicate your main user folder.")
+                rr_showInfo(
+                    title: "Not Allowed",
+                    message: "You can't duplicate your main user folder"
+                )
                 return
             }
-            let parentURL = sourceURL.deletingLastPathComponent()
-            let newName = nextAvailableName(for: sourceURL.lastPathComponent, in: parentURL, isDirectory: true, fileExtension: nil)
-            let destURL = parentURL.appendingPathComponent(newName, isDirectory: true)
+            let _parentUrl = _sourceUrl.deletingLastPathComponent()
+            let _newName = nextAvailableName(
+                for: _sourceUrl.lastPathComponent,
+                in: _parentUrl,
+                isDirectory: true,
+                fileExtension: nil
+            )
+            let _destUrl = _parentUrl.appendingPathComponent(
+                _newName,
+                isDirectory: true
+            )
 
             do
             {
-                try fm.copyItem(at: sourceURL, to: destURL)
+                try _fm.copyItem(at: _sourceUrl, to: _destUrl)
                 #if DEBUG
-                print("[AllDecksActions] Duplicated folder to: \(destURL.path)")
+                print("[AllDecksActions] Duplicated folder to: \(_destUrl.path)")
                 #endif
-                dbEnsureFolderRowForDuplicatedFolder(sourceURL: sourceURL, destURL: destURL)
-                if let username = UserSession.currentUsername {
-                    // Enumerate copied JSON sets and register them in DB, then sync flashcards
-                    let fm = FileManager.default
-                    if let enumerator = fm.enumerator(at: destURL, includingPropertiesForKeys: [.isRegularFileKey], options: [.skipsHiddenFiles, .skipsPackageDescendants]) {
-                        for case let fileURL as URL in enumerator {
-                            if fileURL.pathExtension.lowercased() == "json" {
-                                let setName = fileURL.deletingPathExtension().lastPathComponent
-                                SetPersistence.dbInsertSetRecord(fileURL: fileURL, setName: setName, username: username)
-                                SetPersistence.syncFlashcardsForSet(fileURL: fileURL, username: username)
+                dbEnsureFolderRowForDuplicatedFolder(
+                    sourceURL: _sourceUrl,
+                    destURL: _destUrl
+                )
+                if let _username = UserSession.currentUsername
+                {
+                    let _fm = FileManager.default
+                    if let _enumerator = _fm.enumerator(
+                        at: _destUrl,
+                        includingPropertiesForKeys: [.isRegularFileKey],
+                        options: [.skipsHiddenFiles, .skipsPackageDescendants]
+                    )
+                    {
+                        for case let _fileUrl as URL in _enumerator
+                        {
+                            if _fileUrl.pathExtension.lowercased() == "json"
+                            {
+                                let _setName = _fileUrl
+                                    .deletingPathExtension()
+                                    .lastPathComponent
+                                SetPersistence.dbInsertSetRecord(
+                                    fileURL: _fileUrl,
+                                    setName: _setName,
+                                    username: _username
+                                )
+                                SetPersistence.syncFlashcardsForSet(
+                                    fileURL: _fileUrl,
+                                    username: _username
+                                )
                             }
                         }
                     }
@@ -74,27 +110,48 @@ extension AllDecksActions
             }
 
         case .set(let set):
-            guard let sourceURL = findSetFileURL(named: set.name, under: root) else
+            guard let _sourceUrl = findSetFileURL(
+                named: set.name,
+                under: _root
+            ) else
             {
                 #if DEBUG
                 print("[AllDecksActions] Set file not found for duplication: \(set.name)")
                 #endif
                 return
             }
-            let parentURL = sourceURL.deletingLastPathComponent()
-            let baseName = sourceURL.deletingPathExtension().lastPathComponent
-            let ext = sourceURL.pathExtension
-            let newBase = nextAvailableName(for: baseName, in: parentURL, isDirectory: false, fileExtension: ext)
-            let destURL = parentURL.appendingPathComponent(newBase).appendingPathExtension(ext)
+            let _parentUrl = _sourceUrl.deletingLastPathComponent()
+            let _baseName = _sourceUrl
+                .deletingPathExtension()
+                .lastPathComponent
+            let _ext = _sourceUrl.pathExtension
+            let _newBase = nextAvailableName(
+                for: _baseName,
+                in: _parentUrl,
+                isDirectory: false,
+                fileExtension: _ext
+            )
+            let _destUrl = _parentUrl
+                .appendingPathComponent(_newBase)
+                .appendingPathExtension(_ext)
 
             do
             {
-                try fm.copyItem(at: sourceURL, to: destURL)
+                try _fm.copyItem(at: _sourceUrl, to: _destUrl)
                 #if DEBUG
-                print("[AllDecksActions] Duplicated set to: \(destURL.path)")
+                print("[AllDecksActions] Duplicated set to: \(_destUrl.path)")
                 #endif
-                dbInsertDuplicatedSet(sourceURL: sourceURL, destURL: destURL)
-                if let username = UserSession.currentUsername { SetPersistence.syncFlashcardsForSet(fileURL: destURL, username: username) }
+                dbInsertDuplicatedSet(
+                    sourceURL: _sourceUrl,
+                    destURL: _destUrl
+                )
+                if let _username = UserSession.currentUsername
+                {
+                    SetPersistence.syncFlashcardsForSet(
+                        fileURL: _destUrl,
+                        username: _username
+                    )
+                }
                 AllDecksActions.notifyDataChanged()
             }
             catch
@@ -109,90 +166,134 @@ extension AllDecksActions
 
 extension AllDecksActions
 {
-    // choose a non-colliding name for a folder or file in a directory
-    static func nextAvailableName(for base: String, in parent: URL, isDirectory: Bool, fileExtension: String?) -> String
+    // chooses a non-colliding name for a folder or file in a directory
+    static func nextAvailableName(
+        for base: String,
+        in parent: URL,
+        isDirectory: Bool,
+        fileExtension: String?
+    ) -> String
     {
-        let copyToken = " copy"
-        let rootBase: String
-        let startIndex: Int
+        let _copyToken = " copy"
+        let _rootBase: String
+        let _startIndex: Int
 
-        if let range = base.range(of: copyToken, options: .backwards)
+        if let _range = base.range(of: _copyToken, options: .backwards)
         {
-            let suffix = base[range.upperBound...]
-            if suffix.isEmpty
+            let _suffix = base[_range.upperBound...]
+            if _suffix.isEmpty
             {
-                rootBase = String(base[..<range.lowerBound])
-                startIndex = 2
+                _rootBase = String(base[..<_range.lowerBound])
+                _startIndex = 2
             }
-            else if suffix.allSatisfy({ $0.isNumber })
+            else if _suffix.allSatisfy({ $0.isNumber })
             {
-                rootBase = String(base[..<range.lowerBound])
-                let n = Int(suffix) ?? 1
-                startIndex = n + 1
+                _rootBase = String(base[..<_range.lowerBound])
+                let _n = Int(_suffix) ?? 1
+                _startIndex = _n + 1
             }
             else
             {
-                rootBase = base
-                startIndex = 1
+                _rootBase = base
+                _startIndex = 1
             }
         }
         else
         {
-            rootBase = base
-            startIndex = 1
+            _rootBase = base
+            _startIndex = 1
         }
 
-        let fm = FileManager.default
-        var n = startIndex
+        let _fm = FileManager.default
+        var _n = _startIndex
         while true
         {
-            let candidateBase = (n == 1) ? "\(rootBase) copy" : "\(rootBase) copy\(n)"
-            let candidateURL: URL
+            let _candidateBase = (_n == 1)
+                ? "\(_rootBase) copy"
+                : "\(_rootBase) copy\(_n)"
+            let _candidateUrl: URL
             if isDirectory
             {
-                candidateURL = parent.appendingPathComponent(candidateBase, isDirectory: true)
+                _candidateUrl = parent.appendingPathComponent(
+                    _candidateBase,
+                    isDirectory: true
+                )
             }
             else
             {
-                if let ext = fileExtension, !ext.isEmpty
+                if let _ext = fileExtension, !_ext.isEmpty
                 {
-                    candidateURL = parent.appendingPathComponent(candidateBase).appendingPathExtension(ext)
+                    _candidateUrl = parent
+                        .appendingPathComponent(_candidateBase)
+                        .appendingPathExtension(_ext)
                 }
                 else
                 {
-                    candidateURL = parent.appendingPathComponent(candidateBase)
+                    _candidateUrl = parent.appendingPathComponent(
+                        _candidateBase
+                    )
                 }
             }
-            if !fm.fileExists(atPath: candidateURL.path)
+            if !_fm.fileExists(atPath: _candidateUrl.path)
             {
-                return candidateBase
+                return _candidateBase
             }
-            n += 1
+            _n += 1
         }
     }
 }
 
 extension AllDecksActions
 {
-    // ensure a DB folder row exists for the duplicated folder
-    fileprivate static func dbEnsureFolderRowForDuplicatedFolder(sourceURL: URL, destURL: URL)
+    // ensures a db folder row exists for the duplicated folder
+    fileprivate static func dbEnsureFolderRowForDuplicatedFolder(
+        sourceURL: URL,
+        destURL: URL
+    )
     {
-        guard let username = UserSession.currentUsername else { return }
-        var db: OpaquePointer?
-        do { _ = try DatabaseManager.ensureDatabaseExists() } catch { return }
-        if sqlite3_open(DatabaseManager.databaseURL.path, &db) != SQLITE_OK { return }
-        defer { if let db { sqlite3_close(db) } }
-
-        guard let userId = SetPersistence.dbUserId(for: username, db: db) else { return }
-        let root = DatabaseManager.userFolderURL(username: username)
-        let destRel = destURL.path.replacingOccurrences(of: root.path + "/", with: "")
-        let destComponents = destRel.split(separator: "/").map(String.init)
-        var parentId: Int? = nil
-        for name in destComponents where !name.isEmpty
+        guard let _username = UserSession.currentUsername else { return }
+        var _db: OpaquePointer?
+        do
         {
-            if let existingId = SetPersistence.dbFindOrCreateFolder(userId: userId, parentId: parentId, name: name, db: db)
+            _ = try DatabaseManager.ensureDatabaseExists()
+        }
+        catch
+        {
+            return
+        }
+        if sqlite3_open(DatabaseManager.databaseURL.path, &_db) != SQLITE_OK
+        {
+            return
+        }
+        defer
+        {
+            if let _db
             {
-                parentId = existingId
+                sqlite3_close(_db)
+            }
+        }
+
+        guard let _userId = SetPersistence.dbUserId(for: _username, db: _db) else
+        {
+            return
+        }
+        let _root = DatabaseManager.userFolderURL(username: _username)
+        let _destRel = destURL.path.replacingOccurrences(
+            of: _root.path + "/",
+            with: ""
+        )
+        let _destComponents = _destRel.split(separator: "/").map(String.init)
+        var _parentId: Int? = nil
+        for _name in _destComponents where !_name.isEmpty
+        {
+            if let _existingId = SetPersistence.dbFindOrCreateFolder(
+                userId: _userId,
+                parentId: _parentId,
+                name: _name,
+                db: _db
+            )
+            {
+                _parentId = _existingId
             }
             else
             {
@@ -201,11 +302,17 @@ extension AllDecksActions
         }
     }
 
-    // insert a flashcard_sets row for the duplicated set file
-    fileprivate static func dbInsertDuplicatedSet(sourceURL: URL, destURL: URL)
+    // inserts a flashcard_sets row for the duplicated set file
+    fileprivate static func dbInsertDuplicatedSet(
+        sourceURL: URL,
+        destURL: URL
+    )
     {
-        guard let username = UserSession.currentUsername else { return }
-        SetPersistence.dbInsertSetRecord(fileURL: destURL, setName: destURL.deletingPathExtension().lastPathComponent, username: username)
+        guard let _username = UserSession.currentUsername else { return }
+        SetPersistence.dbInsertSetRecord(
+            fileURL: destURL,
+            setName: destURL.deletingPathExtension().lastPathComponent,
+            username: _username
+        )
     }
 }
-

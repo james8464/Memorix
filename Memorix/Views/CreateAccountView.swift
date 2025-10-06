@@ -37,44 +37,60 @@ class CreateAccountVM: ObservableObject
     // creates a new user account
     func createAccount()
     {
-        let trimmedUser = username.trimmingCharacters(in: .whitespacesAndNewlines)
-        let trimmedPass = password.trimmingCharacters(in: .whitespacesAndNewlines)
-        let trimmedConfirm = confirmPassword.trimmingCharacters(in: .whitespacesAndNewlines)
+        let _trimmedUser = username
+            .trimmingCharacters(in: .whitespacesAndNewlines)
 
-        if trimmedUser.isEmpty || trimmedPass.isEmpty || trimmedConfirm.isEmpty
+        let _trimmedPass = password
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+
+        let _trimmedConfirm = confirmPassword
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+
+        if _trimmedUser.isEmpty || _trimmedPass.isEmpty || _trimmedConfirm.isEmpty
         {
             errorMessage = "Please fill in all fields"
             Sound.error()
             showError = true
             return
         }
-        if trimmedPass != trimmedConfirm
+
+        if _trimmedPass != _trimmedConfirm
         {
             errorMessage = "Passwords do not match"
             Sound.error()
             showError = true
             return
         }
-        if trimmedUser.contains(":") || trimmedUser.contains("\n") || trimmedUser.contains("\r")
+
+        if _trimmedUser.contains(":") || _trimmedUser.contains("\n") || _trimmedUser.contains("\r")
         {
             errorMessage = "Username cannot contain ':' or newlines"
             Sound.error()
             showError = true
             return
         }
-        let validation = passwordValidator.validate(password: trimmedPass)
-        passwordValidation = validation
-        if !validation.passed
+
+        let _validation = passwordValidator.validate(password: _trimmedPass)
+        passwordValidation = _validation
+
+        if !_validation.passed
         {
-            let bullets = validation.failedMessages.map { "• \($0)" }.joined(separator: "\n")
-            errorMessage = "Password is not strong enough\n\n\(bullets)"
+            let _bullets = _validation.failedMessages
+                .map { "• \($0)" }
+                .joined(separator: "\n")
+
+            errorMessage = "Password is not strong enough\n\n\(_bullets)"
             Sound.error()
             showError = true
             return
         }
+
         do
         {
-            try insertUser(username: trimmedUser, password: trimmedPass)
+            try insertUser(
+                username: _trimmedUser,
+                password: _trimmedPass
+            )
         }
         catch
         {
@@ -83,21 +99,26 @@ class CreateAccountVM: ObservableObject
             showError = true
             return
         }
+
         do
         {
-            try DatabaseManager.ensureUserFolderExists(username: trimmedUser)
+            try DatabaseManager.ensureUserFolderExists(
+                username: _trimmedUser
+            )
         }
         catch
         {
-            errorMessage = "Account created, but failed to create user folder: \(error.localizedDescription)"
+            errorMessage = "Account created, but failed to create user folder: " + error.localizedDescription
             Sound.error()
             showError = true
             return
         }
+
         didCreate = true
-        successMessage = "Your account for " + trimmedUser + " has been created successfully"
+        successMessage = "Your account for " + _trimmedUser + " has been created successfully"
         Sound.createAccount()
         showSuccess = true
+
         username = ""
         password = ""
         confirmPassword = ""
@@ -105,66 +126,99 @@ class CreateAccountVM: ObservableObject
     }
 
     // inserts a new user into the database
-    private func insertUser(username: String, password: String) throws
+    private func insertUser(
+        username: String,
+        password: String
+    ) throws
     {
         _ = try DatabaseManager.ensureDatabaseExists()
-        var db: OpaquePointer?
-        if sqlite3_open(DatabaseManager.databaseURL.path, &db) != SQLITE_OK
+
+        var _db: OpaquePointer?
+        if sqlite3_open(DatabaseManager.databaseURL.path, &_db) != SQLITE_OK
         {
-            let cmsg = sqlite3_errmsg(db)
-            let message: String
-            if let cmsg = cmsg
+            let _cmsg = sqlite3_errmsg(_db)
+            let _message: String
+
+            if let _cmsg
             {
-                message = String(cString: cmsg)
+                _message = String(cString: _cmsg)
             }
             else
             {
-                message = "Unknown database open error"
+                _message = "Unknown database open error"
             }
-            throw NSError(domain: "CreateAccountVM", code: 100, userInfo: [NSLocalizedDescriptionKey: "Failed to open database: \(message)"])
+
+            throw NSError(
+                domain: "CreateAccountVM",
+                code: 100,
+                userInfo: [
+                    NSLocalizedDescriptionKey:
+                        "Failed to open database: \(_message)"
+                ]
+            )
         }
+
         defer
         {
-            if let dbPointer = db
+            if let _db
             {
-                sqlite3_close(dbPointer)
+                sqlite3_close(_db)
             }
         }
-        let safeUsername = username.replacingOccurrences(of: "'", with: "''")
-        let safePassword = password.replacingOccurrences(of: "'", with: "''")
-        let sql = "INSERT INTO users (username, password) VALUES ('\(safeUsername)', '\(safePassword)');"
-        var errMsg: UnsafeMutablePointer<Int8>? = nil
-        let rc = sqlite3_exec(db, sql, nil, nil, &errMsg)
-        if rc != SQLITE_OK
+
+        let _safeUsername = username
+            .replacingOccurrences(of: "'", with: "''")
+
+        // hashes the password with a random salt before storing it in the database
+        let _saltedHash = PasswordHash.hash(password: password)
+        let _safeHash = _saltedHash
+            .replacingOccurrences(of: "'", with: "''")
+
+        let _sql = "INSERT INTO users (username, password) VALUES ('\(_safeUsername)', '\(_safeHash)');"
+
+        var _errMsg: UnsafeMutablePointer<Int8>? = nil
+        let _rc = sqlite3_exec(_db, _sql, nil, nil, &_errMsg)
+
+        if _rc != SQLITE_OK
         {
-            let message: String
-            if let err = errMsg
+            let _message: String
+
+            if let _err = _errMsg
             {
-                message = String(cString: err)
-                sqlite3_free(errMsg)
+                _message = String(cString: _err)
+                sqlite3_free(_errMsg)
             }
-            else if let dbPointer = db
+            else if let _db
             {
-                if let dbErr = sqlite3_errmsg(dbPointer)
+                if let _dbErr = sqlite3_errmsg(_db)
                 {
-                    message = String(cString: dbErr)
+                    _message = String(cString: _dbErr)
                 }
                 else
                 {
-                    message = "Unknown SQLite error"
+                    _message = "Unknown SQLite error"
                 }
             }
             else
             {
-                message = "Unknown SQLite error"
+                _message = "Unknown SQLite error"
             }
-            throw NSError(domain: "CreateAccountVM", code: Int(rc), userInfo: [NSLocalizedDescriptionKey: "Failed to insert user: \(message)"])
+
+            throw NSError(
+                domain: "CreateAccountVM",
+                code: Int(_rc),
+                userInfo: [
+                    NSLocalizedDescriptionKey:
+                        "Failed to insert user: \(_message)"
+                ]
+            )
         }
     }
 }
 
 // Main body
-struct CreateAccountView: View {
+struct CreateAccountView: View
+{
     @Binding var currentScreen: AppScreen
 
     @StateObject private var viewModel = CreateAccountVM()
@@ -173,47 +227,77 @@ struct CreateAccountView: View {
     @State private var cardAppear: Bool = false
     @State private var isPressed: Bool = false
 
-    private enum Field {
+    private enum Field
+    {
         case username
         case password
         case confirm
     }
 
-    private var confirmBorderColor: Color {
-        if viewModel.passwordsMatch {
+    private var confirmBorderColor: Color
+    {
+        if viewModel.passwordsMatch
+        {
             return Color.green.opacity(0.7)
         }
-        if focusedField == .confirm {
+
+        if focusedField == .confirm
+        {
             return Color.red.opacity(0.7)
         }
+
         return Color.white.opacity(0.12)
     }
 
-    private func passwordStrengthColor(result: PasswordValidationResult) -> Color {
-        let ratio = Double(result.score) / Double(result.maxScore)
-        if result.passed { return Color.green }
-        if ratio >= 0.6 { return Color.yellow }
+    private func passwordStrengthColor(
+        result: PasswordValidationResult
+    ) -> Color
+    {
+        let _ratio = Double(result.score) / Double(result.maxScore)
+
+        if result.passed
+        {
+            return Color.green
+        }
+
+        if _ratio >= 0.6
+        {
+            return Color.yellow
+        }
+
         return Color.red
     }
-    
-    private var passwordIssuesCount: Int {
-        if let result = viewModel.passwordValidation, !viewModel.password.isEmpty {
-            return result.passed ? 0 : result.failedMessages.count
+
+    private var passwordIssuesCount: Int
+    {
+        if let _result = viewModel.passwordValidation,
+           !viewModel.password.isEmpty
+        {
+            return _result.passed ? 0 : _result.failedMessages.count
         }
+
         return 0
     }
 
-    var body: some View {
-        VStack(spacing: 0) {
-            HStack {
-                Button(action: {
-                    withAnimation(.easeInOut(duration: 0.2)) {
+    // renders the create account screen
+    var body: some View
+    {
+        VStack(spacing: 0)
+        {
+            HStack
+            {
+                Button(action:
+                {
+                    withAnimation(.easeInOut(duration: 0.2))
+                    {
                         currentScreen = .login
                     }
-                }) {
+                })
+                {
                     Label("Back", systemImage: "chevron.left")
                 }
                 .buttonStyle(.plain)
+
                 Spacer()
             }
             .padding(.top)
@@ -221,160 +305,243 @@ struct CreateAccountView: View {
 
             Spacer(minLength: 32)
 
-            VStack(spacing: 28) {
-                VStack(spacing: 18) {
-                    ZStack {
+            VStack(spacing: 28)
+            {
+                VStack(spacing: 18)
+                {
+                    ZStack
+                    {
                         Circle()
                             .frame(width: 88, height: 88)
-                            .glassEffect(.regular.interactive(), in: .circle)
+                            .glassEffect(
+                                .regular.interactive(),
+                                in: .circle
+                            )
+
                         Image(systemName: "person.crop.circle.badge.plus")
                             .resizable()
                             .scaledToFit()
                             .frame(width: 52, height: 52)
                             .foregroundStyle(Color.white.opacity(0.9))
                     }
-                    .transition(.scale.combined(with: .opacity))
+                    .transition(
+                        .scale
+                        .combined(with: .opacity)
+                    )
 
                     Text("Create account")
-                        .font(.system(size: 38, weight: .bold, design: .default))
+                        .font(
+                            .system(
+                                size: 38,
+                                weight: .bold,
+                                design: .default
+                            )
+                        )
                         .foregroundStyle(Color.white)
                 }
 
-                VStack(spacing: 14) {
-                    TextField("Username", text: $viewModel.username)
-                        .textFieldStyle(.plain)
-                        .textContentType(.username)
-                        .autocorrectionDisabled(true)
-                        .padding(.horizontal, 16)
-                        .padding(.vertical, 16)
+                VStack(spacing: 14)
+                {
+                    TextField(
+                        "Username",
+                        text: $viewModel.username
+                    )
+                    .textFieldStyle(.plain)
+                    .textContentType(.username)
+                    .autocorrectionDisabled(true)
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 16)
+                    .background(
+                        RoundedRectangle(
+                            cornerRadius: 14,
+                            style: .continuous
+                        )
+                        .fill(Color.white.opacity(0.04))
                         .background(
-                            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                                .fill(Color.white.opacity(0.04))
-                                .background(
-                                    .ultraThinMaterial.opacity(0.12)
-                                )
+                            .ultraThinMaterial.opacity(0.12)
                         )
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                                .stroke(
-                                    focusedField == .username
-                                        ? Color.accentColor.opacity(0.5)
-                                        : Color.white.opacity(0.12),
-                                    lineWidth: focusedField == .username ? 2 : 1
-                                )
-                                .animation(
-                                    .easeInOut(duration: 0.2),
-                                    value: focusedField
-                                )
+                    )
+                    .overlay(
+                        RoundedRectangle(
+                            cornerRadius: 14,
+                            style: .continuous
                         )
-                        .foregroundStyle(Color.white)
-                        .focused($focusedField, equals: .username)
-                        .submitLabel(.next)
-                        .onSubmit {
-                            focusedField = .password
-                        }
+                        .stroke(
+                            focusedField == .username
+                                ? Color.accentColor.opacity(0.5)
+                                : Color.white.opacity(0.12),
+                            lineWidth: focusedField == .username ? 2 : 1
+                        )
+                        .animation(
+                            .easeInOut(duration: 0.2),
+                            value: focusedField
+                        )
+                    )
+                    .foregroundStyle(Color.white)
+                    .focused($focusedField, equals: .username)
+                    .submitLabel(.next)
+                    .onSubmit
+                    {
+                        focusedField = .password
+                    }
 
-                    SecureField("Password", text: $viewModel.password)
-                        .textFieldStyle(.plain)
-                        .textContentType(.newPassword)
-                        .autocorrectionDisabled(true)
-                        .padding(.horizontal, 16)
-                        .padding(.vertical, 16)
+                    SecureField(
+                        "Password",
+                        text: $viewModel.password
+                    )
+                    .textFieldStyle(.plain)
+                    .textContentType(.newPassword)
+                    .autocorrectionDisabled(true)
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 16)
+                    .background(
+                        RoundedRectangle(
+                            cornerRadius: 14,
+                            style: .continuous
+                        )
+                        .fill(Color.white.opacity(0.04))
                         .background(
-                            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                                .fill(Color.white.opacity(0.04))
-                                .background(
-                                    .ultraThinMaterial.opacity(0.12)
-                                )
+                            .ultraThinMaterial.opacity(0.12)
                         )
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                                .stroke(
-                                    focusedField == .password
-                                        ? Color.accentColor.opacity(0.5)
-                                        : Color.white.opacity(0.12),
-                                    lineWidth: focusedField == .password ? 2 : 1
-                                )
-                                .animation(
-                                    .easeInOut(duration: 0.2),
-                                    value: focusedField
-                                )
+                    )
+                    .overlay(
+                        RoundedRectangle(
+                            cornerRadius: 14,
+                            style: .continuous
                         )
-                        .foregroundStyle(Color.white)
-                        .focused($focusedField, equals: .password)
-                        .submitLabel(.next)
-                        .onSubmit {
-                            focusedField = .confirm
-                        }
-                        .onChange(of: viewModel.password) { _, _ in
-                            viewModel.updatePasswordValidation()
-                        }
+                        .stroke(
+                            focusedField == .password
+                                ? Color.accentColor.opacity(0.5)
+                                : Color.white.opacity(0.12),
+                            lineWidth: focusedField == .password ? 2 : 1
+                        )
+                        .animation(
+                            .easeInOut(duration: 0.2),
+                            value: focusedField
+                        )
+                    )
+                    .foregroundStyle(Color.white)
+                    .focused($focusedField, equals: .password)
+                    .submitLabel(.next)
+                    .onSubmit
+                    {
+                        focusedField = .confirm
+                    }
+                    .onChange(of: viewModel.password)
+                    { _, _ in
+                        viewModel.updatePasswordValidation()
+                    }
 
-                    if let result = viewModel.passwordValidation, !viewModel.password.isEmpty {
-                        VStack(alignment: .leading, spacing: 8) {
-                            HStack(spacing: 8) {
-                                ProgressView(value: Double(result.score), total: Double(result.maxScore))
-                                    .tint(passwordStrengthColor(result: result))
-                                Text("Strength: \(result.score)/\(result.maxScore)")
+                    if let _result = viewModel.passwordValidation,
+                       !viewModel.password.isEmpty
+                    {
+                        VStack(alignment: .leading, spacing: 8)
+                        {
+                            HStack(spacing: 8)
+                            {
+                                ProgressView(
+                                    value: Double(_result.score),
+                                    total: Double(_result.maxScore)
+                                )
+                                .tint(
+                                    passwordStrengthColor(
+                                        result: _result
+                                    )
+                                )
+
+                                Text("Strength: \(_result.score)/\(_result.maxScore)")
                                     .font(.caption)
-                                    .foregroundStyle(Color.white.opacity(0.85))
+                                    .foregroundStyle(
+                                        Color.white.opacity(0.85)
+                                    )
                             }
-                            if !result.passed {
-                                VStack(alignment: .leading, spacing: 4) {
-                                    ForEach(result.failedMessages, id: \.self) { msg in
-                                        HStack(alignment: .top, spacing: 6) {
+
+                            if !_result.passed
+                            {
+                                VStack(alignment: .leading, spacing: 4)
+                                {
+                                    ForEach(_result.failedMessages, id: \.self)
+                                    { _msg in
+                                        HStack(alignment: .top, spacing: 6)
+                                        {
                                             Image(systemName: "exclamationmark.circle")
                                                 .foregroundStyle(Color.yellow)
-                                            Text(msg)
+
+                                            Text(_msg)
                                                 .font(.caption)
-                                                .foregroundStyle(Color.white.opacity(0.9))
+                                                .foregroundStyle(
+                                                    Color.white.opacity(0.9)
+                                                )
                                         }
                                     }
                                 }
                             }
                         }
                         .padding(.horizontal, 4)
-                        .transition(.opacity.combined(with: .move(edge: .top)))
-                        .animation(.easeInOut(duration: 0.35), value: passwordIssuesCount)
+                        .transition(
+                            .opacity
+                            .combined(with: .move(edge: .top))
+                        )
+                        .animation(
+                            .easeInOut(duration: 0.35),
+                            value: passwordIssuesCount
+                        )
                     }
 
-                    SecureField("Confirm Password", text: $viewModel.confirmPassword)
-                        .textFieldStyle(.plain)
-                        .textContentType(.newPassword)
-                        .autocorrectionDisabled(true)
-                        .padding(.horizontal, 16)
-                        .padding(.vertical, 16)
+                    SecureField(
+                        "Confirm Password",
+                        text: $viewModel.confirmPassword
+                    )
+                    .textFieldStyle(.plain)
+                    .textContentType(.newPassword)
+                    .autocorrectionDisabled(true)
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 16)
+                    .background(
+                        RoundedRectangle(
+                            cornerRadius: 14,
+                            style: .continuous
+                        )
+                        .fill(Color.white.opacity(0.04))
                         .background(
-                            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                                .fill(Color.white.opacity(0.04))
-                                .background(
-                                    .ultraThinMaterial.opacity(0.12)
-                                )
+                            .ultraThinMaterial.opacity(0.12)
                         )
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                                .stroke(
-                                    confirmBorderColor,
-                                    lineWidth: focusedField == .confirm ? 2 : 1
-                                )
-                                .animation(
-                                    .easeInOut(duration: 0.25),
-                                    value: confirmBorderColor
-                                )
+                    )
+                    .overlay(
+                        RoundedRectangle(
+                            cornerRadius: 14,
+                            style: .continuous
                         )
-                        .foregroundStyle(Color.white)
-                        .focused($focusedField, equals: .confirm)
-                        .submitLabel(.go)
-                        .onSubmit {
-                            viewModel.createAccount()
-                        }
+                        .stroke(
+                            confirmBorderColor,
+                            lineWidth: focusedField == .confirm ? 2 : 1
+                        )
+                        .animation(
+                            .easeInOut(duration: 0.25),
+                            value: confirmBorderColor
+                        )
+                    )
+                    .foregroundStyle(Color.white)
+                    .focused($focusedField, equals: .confirm)
+                    .submitLabel(.go)
+                    .onSubmit
+                    {
+                        viewModel.createAccount()
+                    }
                 }
 
-                Button(action: {
+                Button(action:
+                {
                     viewModel.createAccount()
-                }) {
+                })
+                {
                     Text("Create account")
-                        .font(.system(size: 18, weight: .semibold))
+                        .font(
+                            .system(
+                                size: 18,
+                                weight: .semibold
+                            )
+                        )
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 14)
                         .glassEffect(
@@ -386,40 +553,59 @@ struct CreateAccountView: View {
                 .buttonStyle(.plain)
                 .scaleEffect(isPressed ? 0.98 : 1.0)
                 .animation(
-                    .spring(response: 0.25, dampingFraction: 0.8),
+                    .spring(
+                        response: 0.25,
+                        dampingFraction: 0.8
+                    ),
                     value: isPressed
                 )
                 .simultaneousGesture(
                     DragGesture(minimumDistance: 0)
-                        .onChanged { _ in
-                            isPressed = true
-                        }
-                        .onEnded { _ in
-                            isPressed = false
-                        }
+                        .onChanged { _ in isPressed = true }
+                        .onEnded { _ in isPressed = false }
                 )
-                .disabled(!(viewModel.passwordsMatch && viewModel.isPasswordStrongEnough))
-                .opacity((viewModel.passwordsMatch && viewModel.isPasswordStrongEnough) ? 1.0 : 0.6)
+                .disabled(
+                    !(viewModel.passwordsMatch && viewModel.isPasswordStrongEnough)
+                )
+                .opacity(
+                    (viewModel.passwordsMatch && viewModel.isPasswordStrongEnough)
+                        ? 1.0
+                        : 0.6
+                )
 
-                Button(action: {
-                    withAnimation(.easeInOut(duration: 0.2)) {
+                Button(action:
+                {
+                    withAnimation(.easeInOut(duration: 0.2))
+                    {
                         currentScreen = .login
                     }
-                }) {
+                })
+                {
                     Text("Back to sign in")
-                        .font(.system(size: 16, weight: .semibold))
+                        .font(
+                            .system(
+                                size: 16,
+                                weight: .semibold
+                            )
+                        )
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 12)
                         .background(
-                            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                                .fill(Color.white.opacity(0.06))
+                            RoundedRectangle(
+                                cornerRadius: 14,
+                                style: .continuous
+                            )
+                            .fill(Color.white.opacity(0.06))
                         )
                         .overlay(
-                            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                                .stroke(
-                                    Color.white.opacity(0.12),
-                                    lineWidth: 1
-                                )
+                            RoundedRectangle(
+                                cornerRadius: 14,
+                                style: .continuous
+                            )
+                            .stroke(
+                                Color.white.opacity(0.12),
+                                lineWidth: 1
+                            )
                         )
                         .foregroundStyle(Color.white.opacity(0.9))
                 }
@@ -428,18 +614,21 @@ struct CreateAccountView: View {
             .padding(28)
             .frame(maxWidth: 480)
             .background(
-                RoundedRectangle(cornerRadius: 24, style: .continuous)
-                    .fill(Color.clear)
-                    .glassEffect(
-                        .regular,
-                        in: .rect(cornerRadius: 24)
-                    )
-                    .shadow(
-                        color: Color.black.opacity(0.35),
-                        radius: 30,
-                        x: 0,
-                        y: 18
-                    )
+                RoundedRectangle(
+                    cornerRadius: 24,
+                    style: .continuous
+                )
+                .fill(Color.clear)
+                .glassEffect(
+                    .regular,
+                    in: .rect(cornerRadius: 24)
+                )
+                .shadow(
+                    color: Color.black.opacity(0.35),
+                    radius: 30,
+                    x: 0,
+                    y: 18
+                )
             )
             .padding(.horizontal, 28)
             .opacity(cardAppear ? 1 : 0)
@@ -452,12 +641,16 @@ struct CreateAccountView: View {
                 .easeInOut(duration: 0.35),
                 value: passwordIssuesCount
             )
-            .onAppear {
+            .onAppear
+            {
                 cardAppear = true
             }
-            .onChange(of: viewModel.showSuccess) { _, shown in
-                if !shown {
-                    withAnimation(.easeInOut) {
+            .onChange(of: viewModel.showSuccess)
+            { _, _shown in
+                if !_shown
+                {
+                    withAnimation(.easeInOut)
+                    {
                         currentScreen = .login
                     }
                 }
@@ -468,31 +661,48 @@ struct CreateAccountView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(AppColors.background)
         .ignoresSafeArea()
-        .alert("Unable to Create Account", isPresented: $viewModel.showError) {
-            Button("OK", role: .cancel) {
-            }
-        } message: {
+        .alert(
+            "Unable to Create Account",
+            isPresented: $viewModel.showError
+        )
+        {
+            Button("OK", role: .cancel) { }
+        }
+        message:
+        {
             Text(viewModel.errorMessage)
         }
-        .alert("Account Created", isPresented: $viewModel.showSuccess) {
-            Button("OK") {
-                withAnimation(.easeInOut) {
+        .alert(
+            "Account Created",
+            isPresented: $viewModel.showSuccess
+        )
+        {
+            Button("OK")
+            {
+                withAnimation(.easeInOut)
+                {
                     currentScreen = .login
                 }
             }
-        } message: {
-            if viewModel.successMessage.isEmpty {
+        }
+        message:
+        {
+            if viewModel.successMessage.isEmpty
+            {
                 Text("Your account has been created successfully.")
-            } else {
+            }
+            else
+            {
                 Text(viewModel.successMessage)
             }
         }
     }
 }
 
-#Preview {
-    StatefulPreviewWrapper(AppScreen.createAccount) { binding in
-        CreateAccountView(currentScreen: binding)
+#Preview
+{
+    StatefulPreviewWrapper(AppScreen.createAccount)
+    { _binding in
+        CreateAccountView(currentScreen: _binding)
     }
 }
-

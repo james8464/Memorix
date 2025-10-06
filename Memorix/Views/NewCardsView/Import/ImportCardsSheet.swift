@@ -36,6 +36,7 @@ public struct ImportCardsSheet: View {
         self.onImport = onImport
     }
 
+    // shows a sheet that lets you paste and import flashcards
     public var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             headerSection
@@ -48,9 +49,17 @@ public struct ImportCardsSheet: View {
         .background(
             AppColors.background.ignoresSafeArea()
         )
-        .frame(minWidth: 560, idealWidth: 700, maxWidth: .infinity, minHeight: 480, maxHeight: .infinity, alignment: .topLeading)
+        .frame(
+            minWidth: 560,
+            idealWidth: 700,
+            maxWidth: .infinity,
+            minHeight: 480,
+            maxHeight: .infinity,
+            alignment: .topLeading
+        )
     }
 
+    // shows the header explaining the import process
     private var headerSection: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text("Import your data")
@@ -62,6 +71,7 @@ public struct ImportCardsSheet: View {
         }
     }
 
+    // provides a text editor to paste content to import
     private var pasteSection: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text("Pasted content")
@@ -84,6 +94,7 @@ public struct ImportCardsSheet: View {
         }
     }
 
+    // lets you choose how terms and cards are separated
     private var separatorsSection: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("Separators")
@@ -203,6 +214,7 @@ public struct ImportCardsSheet: View {
         }
     }
 
+    // provides cancel and import actions for the sheet
     private var actionButtonsSection: some View {
         HStack(spacing: 12) {
             Button(action: { isPresented = false }) {
@@ -225,14 +237,19 @@ public struct ImportCardsSheet: View {
             Spacer()
 
             Button(action: {
-                let sep: String
+                let _sep: String
                 switch cardSeparatorChoice {
-                case .newLine: sep = "\n"
-                case .semicolon: sep = ";"
-                case .custom: sep = customCardSeparator
+                case .newLine: _sep = "\n"
+                case .semicolon: _sep = ";"
+                case .custom: _sep = customCardSeparator
                 }
-                let pairs = ImportCardsParser.parse(text: pastedText, termSeparator: termDefinitionSeparator, cardSeparator: sep, useNewlines: cardSeparatorChoice == .newLine)
-                onImport?(pairs)
+                let _pairs = ImportCardsParser.parse(
+                    text: pastedText,
+                    termSeparator: termDefinitionSeparator,
+                    cardSeparator: _sep,
+                    useNewlines: cardSeparatorChoice == .newLine
+                )
+                onImport?(_pairs)
                 isPresented = false
             }) {
                 HStack(spacing: 10) {
@@ -247,8 +264,15 @@ public struct ImportCardsSheet: View {
             .buttonStyle(.borderedProminent)
             .tint(.accentColor)
             .controlSize(.large)
-            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-            .shadow(color: Color.accentColor.opacity(0.35), radius: 12, x: 0, y: 6)
+            .clipShape(
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+            )
+            .shadow(
+                color: Color.accentColor.opacity(0.35),
+                radius: 12,
+                x: 0,
+                y: 6
+            )
         }
     }
 }
@@ -262,3 +286,4 @@ public struct ImportCardsSheet: View {
     }
     return Wrapper()
 }
+

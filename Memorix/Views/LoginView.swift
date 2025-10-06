@@ -10,12 +10,14 @@ class LoginScreenViewModel: ObservableObject
     @Published var showLoginError: Bool = false
     @Published var loginErrorMessage: String = ""
 
-    // attempts to sign in with entered credentials
+    // attempts to sign in with the entered credentials
     func signIn()
     {
-        let trimmedUser = username.trimmingCharacters(in: .whitespacesAndNewlines)
-        let trimmedPass = password.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmedUser.isEmpty, !trimmedPass.isEmpty else
+        let _trimmedUser = username
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        let _trimmedPass = password
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !_trimmedUser.isEmpty, !_trimmedPass.isEmpty else
         {
             loginErrorMessage = "Please enter both username and password"
             Sound.error()
@@ -24,10 +26,13 @@ class LoginScreenViewModel: ObservableObject
         }
         do
         {
-            let exists = try checkCredentials(username: trimmedUser, password: trimmedPass)
-            if exists
+            let _exists = try checkCredentials(
+                username: _trimmedUser,
+                password: _trimmedPass
+            )
+            if _exists
             {
-                UserSession.setCurrentUsername(trimmedUser)
+                UserSession.setCurrentUsername(_trimmedUser)
                 isLoggedIn = true
             }
             else
@@ -39,49 +44,95 @@ class LoginScreenViewModel: ObservableObject
         }
         catch
         {
-            loginErrorMessage = "Couldn't check credentials\n\n" + error.localizedDescription
+            loginErrorMessage =
+            "Couldn't check credentials\n\n" + error.localizedDescription
             Sound.error()
             showLoginError = true
         }
     }
 
-    // checks credentials against database
-    private func checkCredentials(username: String, password: String) throws -> Bool
+    // checks the supplied credentials against the database
+    private func checkCredentials(
+        username: String,
+        password: String
+    ) throws -> Bool
     {
         _ = try DatabaseManager.ensureDatabaseExists()
-        var db: OpaquePointer?
-        if sqlite3_open(DatabaseManager.databaseURL.path, &db) != SQLITE_OK
+        var _db: OpaquePointer?
+        if sqlite3_open(DatabaseManager.databaseURL.path, &_db) != SQLITE_OK
         {
-            let message = String(cString: sqlite3_errmsg(db))
-            throw NSError(domain: "LoginViewModel", code: 200, userInfo: [NSLocalizedDescriptionKey: "Failed to open database: \(message)"])
+            let _message = String(cString: sqlite3_errmsg(_db))
+            throw NSError(
+                domain: "LoginViewModel",
+                code: 200,
+                userInfo: [
+                    NSLocalizedDescriptionKey:
+                        "Failed to open database: \(_message)"
+                ]
+            )
         }
-        defer { if let db { sqlite3_close(db) } }
-        let safeUsername = username.replacingOccurrences(of: "'", with: "''")
-        let safePassword = password.replacingOccurrences(of: "'", with: "''")
-        let sql = "SELECT 1 FROM users WHERE username='\(safeUsername)' AND password='\(safePassword)' LIMIT 1;"
-        var matchFound = false
-        var stmt: OpaquePointer?
-        if sqlite3_prepare_v2(db, sql, -1, &stmt, nil) != SQLITE_OK
+        defer
         {
-            let message = String(cString: sqlite3_errmsg(db))
-            throw NSError(domain: "LoginViewModel", code: 201, userInfo: [NSLocalizedDescriptionKey: "Failed to prepare SELECT: \(message)"])
+            if let _db
+            {
+                sqlite3_close(_db)
+            }
         }
-        defer { sqlite3_finalize(stmt) }
-        let stepResult = sqlite3_step(stmt)
-        if stepResult == SQLITE_ROW
+
+        // select the stored salted password hash for this username
+        let _safeUsername = username
+            .replacingOccurrences(of: "'", with: "''")
+        let _sql = "SELECT password FROM users WHERE username='\(_safeUsername)' LIMIT 1;"
+        var _stmt: OpaquePointer?
+        if sqlite3_prepare_v2(_db, _sql, -1, &_stmt, nil) != SQLITE_OK
         {
-            matchFound = true
+            let _message = String(cString: sqlite3_errmsg(_db))
+            throw NSError(
+                domain: "LoginViewModel",
+                code: 201,
+                userInfo: [
+                    NSLocalizedDescriptionKey:
+                        "Failed to prepare SELECT: \(_message)"
+                ]
+            )
         }
-        else if stepResult == SQLITE_DONE
+        defer
         {
-            matchFound = false
+            sqlite3_finalize(_stmt)
+        }
+
+        let _stepResult = sqlite3_step(_stmt)
+        if _stepResult == SQLITE_ROW
+        {
+            if let _cStr = sqlite3_column_text(_stmt, 0)
+            {
+                let _storedHash = String(cString: _cStr)
+                return PasswordHash.verify(
+                    password: password,
+                    stored: _storedHash
+                )
+            }
+            else
+            {
+                return false
+            }
+        }
+        else if _stepResult == SQLITE_DONE
+        {
+            return false
         }
         else
         {
-            let message = String(cString: sqlite3_errmsg(db))
-            throw NSError(domain: "LoginViewModel", code: 202, userInfo: [NSLocalizedDescriptionKey: "Failed to execute SELECT: \(message)"])
+            let _message = String(cString: sqlite3_errmsg(_db))
+            throw NSError(
+                domain: "LoginViewModel",
+                code: 202,
+                userInfo: [
+                    NSLocalizedDescriptionKey:
+                        "Failed to execute SELECT: \(_message)"
+                ]
+            )
         }
-        return matchFound
     }
 }
 
@@ -100,6 +151,7 @@ struct LoginView: View
         case password
     }
 
+    // renders the login screen view
     var body: some View
     {
         VStack(spacing: 0)
@@ -113,7 +165,10 @@ struct LoginView: View
                     {
                         Circle()
                             .frame(width: 88, height: 88)
-                            .glassEffect(.regular.interactive(), in: .circle)
+                            .glassEffect(
+                                .regular.interactive(),
+                                in: .circle
+                            )
                         Image(systemName: "person.crop.circle.fill")
                             .resizable()
                             .scaledToFit()
@@ -362,6 +417,7 @@ fileprivate struct PressEvents: ViewModifier
     let onPress: () -> Void
     let onRelease: () -> Void
 
+    // adds press events that fire on press and release gestures
     func body(content: Content) -> some View
     {
         content
@@ -376,6 +432,7 @@ fileprivate struct PressEvents: ViewModifier
 // extension for adding press events to views
 fileprivate extension View
 {
+    // attaches press event handlers to any view
     func pressEvents(
         onPress: @escaping () -> Void,
         onRelease: @escaping () -> Void
@@ -397,4 +454,3 @@ fileprivate extension View
         LoginView(currentScreen: binding)
     }
 }
-

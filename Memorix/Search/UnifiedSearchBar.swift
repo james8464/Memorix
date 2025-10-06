@@ -1,5 +1,5 @@
 // UnifiedSearchBar.swift
-// A single, consistent search bar with inline results used across the app.
+// a single, consistent search bar with inline results used across the app
 
 import SwiftUI
 import Foundation
@@ -11,7 +11,12 @@ public struct SearchHit: Identifiable, Hashable
     public let name: String
     public let score: Double
 
-    public init(id: Int64, type: String, name: String, score: Double)
+    public init(
+        id: Int64,
+        type: String,
+        name: String,
+        score: Double
+    )
     {
         self.id = id
         self.type = type
@@ -42,10 +47,15 @@ public struct UnifiedSearchBar: View
     {
         (errorMessage != nil && !(errorMessage ?? "").isEmpty) ||
         isSearching ||
-        (!query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !results.isEmpty)
+        (!query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty &&
+         !results.isEmpty)
     }
 
-    public init(username: String?, placeholder: String = "Search", onSelect: @escaping (SearchHit) -> Void)
+    public init(
+        username: String?,
+        placeholder: String = "Search",
+        onSelect: @escaping (SearchHit) -> Void
+    )
     {
         self.username = username
         self.placeholder = placeholder
@@ -59,7 +69,8 @@ public struct UnifiedSearchBar: View
             fieldView()
                 .overlay(alignment: .topLeading)
                 {
-                    suggestionsDropdown().offset(y: fieldHeight + 6)
+                    suggestionsDropdown()
+                        .offset(y: fieldHeight + 6)
                 }
         }
         .accessibilityLabel(Text("Search"))
@@ -82,13 +93,14 @@ private extension UnifiedSearchBar
                 .submitLabel(.search)
                 .onSubmit
                 {
-                    if let first = results.first
+                    if let _first = results.first
                     {
-                        select(first)
+                        select(_first)
                     }
                 }
-                .onChange(of: query) { _, newValue in
-                    debounceSearch(with: newValue)
+                .onChange(of: query)
+                { _, _newValue in
+                    debounceSearch(with: _newValue)
                 }
                 .focused($fieldFocused)
             if !query.isEmpty
@@ -112,26 +124,31 @@ private extension UnifiedSearchBar
         .background(
             RoundedRectangle(cornerRadius: 18)
                 .fill(Color.clear)
-                .glassEffect(.regular.interactive(), in: .rect(cornerRadius: 18))
+                .glassEffect(
+                    .regular.interactive(),
+                    in: .rect(cornerRadius: 18)
+                )
         )
         .overlay(
             RoundedRectangle(cornerRadius: 18)
                 .stroke(Color.white.opacity(0.10), lineWidth: 1)
         )
-        .background(GeometryReader
-        { proxy in
-            Color.clear
-                .onAppear
-                {
-                    fieldWidth = proxy.size.width
-                    fieldHeight = proxy.size.height
-                }
-                .onChange(of: proxy.size)
-                { _, newSize in
-                    fieldWidth = newSize.width
-                    fieldHeight = newSize.height
-                }
-        })
+        .background(
+            GeometryReader
+            { _proxy in
+                Color.clear
+                    .onAppear
+                    {
+                        fieldWidth = _proxy.size.width
+                        fieldHeight = _proxy.size.height
+                    }
+                    .onChange(of: _proxy.size)
+                    { _, _newSize in
+                        fieldWidth = _newSize.width
+                        fieldHeight = _newSize.height
+                    }
+            }
+        )
     }
 
     // renders the dropdown with suggestions, errors, or loading
@@ -142,12 +159,14 @@ private extension UnifiedSearchBar
         {
             Group
             {
-                if let error = errorMessage, !error.isEmpty
+                if let _error = errorMessage, !_error.isEmpty
                 {
                     HStack(spacing: 8)
                     {
-                        Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.yellow)
-                        Text(error).foregroundStyle(.white)
+                        Image(systemName: "exclamationmark.triangle.fill")
+                            .foregroundStyle(.yellow)
+                        Text(_error)
+                            .foregroundStyle(.white)
                     }
                     .padding(10)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -156,8 +175,10 @@ private extension UnifiedSearchBar
                 {
                     HStack(spacing: 10)
                     {
-                        ProgressView().controlSize(.small)
-                        Text("Searching…").foregroundStyle(.white.opacity(0.9))
+                        ProgressView()
+                            .controlSize(.small)
+                        Text("Searching…")
+                            .foregroundStyle(.white.opacity(0.9))
                     }
                     .padding(10)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -181,17 +202,24 @@ private extension UnifiedSearchBar
                         VStack(spacing: 0)
                         {
                             ForEach(results)
-                            { hit in
-                                Button(action: { select(hit) })
+                            { _hit in
+                                Button(action: { select(_hit) })
                                 {
-                                    UnifiedSearchRow(hit: hit, isHovered: hoveredId == hit.id)
+                                    UnifiedSearchRow(
+                                        hit: _hit,
+                                        isHovered: hoveredId == _hit.id
+                                    )
                                 }
                                 .buttonStyle(.plain)
                                 .onHover
-                                { hovering in
-                                    hoveredId = hovering ? hit.id : (hoveredId == hit.id ? nil : hoveredId)
+                                { _hovering in
+                                    hoveredId = _hovering
+                                        ? _hit.id
+                                        : (hoveredId == _hit.id ? nil : hoveredId)
                                 }
-                                Divider().overlay(Color.white.opacity(0.06)).padding(.leading, 52)
+                                Divider()
+                                    .overlay(Color.white.opacity(0.06))
+                                    .padding(.leading, 52)
                             }
                         }
                         .padding(.vertical, 4)
@@ -201,7 +229,10 @@ private extension UnifiedSearchBar
             .background(
                 RoundedRectangle(cornerRadius: 16)
                     .fill(Color.clear)
-                    .glassEffect(.regular.interactive(), in: .rect(cornerRadius: 16))
+                    .glassEffect(
+                        .regular.interactive(),
+                        in: .rect(cornerRadius: 16)
+                    )
             )
             .overlay(
                 RoundedRectangle(cornerRadius: 16)
@@ -225,8 +256,8 @@ private extension UnifiedSearchBar
     func debounceSearch(with raw: String)
     {
         debounceWorkItem?.cancel()
-        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-        if trimmed.isEmpty
+        let _trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        if _trimmed.isEmpty
         {
             errorMessage = nil
             isSearching = false
@@ -238,28 +269,32 @@ private extension UnifiedSearchBar
             isSearching = true
             errorMessage = nil
         }
-        let item = DispatchWorkItem
+        let _item = DispatchWorkItem
         {
             performSearch(for: raw)
         }
-        debounceWorkItem = item
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.30, execute: item)
+        debounceWorkItem = _item
+        DispatchQueue.main.asyncAfter(
+            deadline: .now() + 0.30,
+            execute: _item
+        )
     }
 
     // performs the actual search using SearchIndex
     func performSearch(for raw: String)
     {
-        let q = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-        if q.isEmpty
+        let _q = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        if _q.isEmpty
         {
             isSearching = false
             results = []
             errorMessage = nil
             return
         }
-        guard let username else
+        guard let username
+        else
         {
-            errorMessage = "You must be signed in to search."
+            errorMessage = "You must be signed in to search"
             isSearching = false
             results = []
             Sound.error()
@@ -272,17 +307,25 @@ private extension UnifiedSearchBar
         {
             do
             {
-                let idx = try SearchIndex(username: username)
+                let _idx = try SearchIndex(username: username)
                 if !indexBuilt
                 {
-                    try idx.build()
+                    try _idx.build()
                     DispatchQueue.main.async { indexBuilt = true }
                 }
-                let rawHits = try idx.search(query: q)
-                let hits = rawHits.map { SearchHit(id: $0.0, type: $0.1, name: $0.2, score: $0.3) }
+                let _rawHits = try _idx.search(query: _q)
+                let _hits = _rawHits.map
+                { _tuple in
+                    SearchHit(
+                        id: _tuple.0,
+                        type: _tuple.1,
+                        name: _tuple.2,
+                        score: _tuple.3
+                    )
+                }
                 DispatchQueue.main.async
                 {
-                    self.results = hits
+                    self.results = _hits
                     self.isSearching = false
                 }
             }
@@ -328,10 +371,17 @@ private struct UnifiedSearchRow: View
                 RoundedRectangle(cornerRadius: 8)
                     .fill(Color.white.opacity(0.10))
                     .frame(width: 28, height: 28)
-                    .glassEffect(.regular.interactive(), in: .rect(cornerRadius: 8))
-                Image(systemName: hit.type == "folder" ? "folder.fill" : "rectangle.stack.fill")
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(Color.white)
+                    .glassEffect(
+                        .regular.interactive(),
+                        in: .rect(cornerRadius: 8)
+                    )
+                Image(
+                    systemName: hit.type == "folder"
+                        ? "folder.fill"
+                        : "rectangle.stack.fill"
+                )
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(Color.white)
             }
 
             VStack(alignment: .leading, spacing: 2)
@@ -375,7 +425,10 @@ private struct UnifiedSearchRow: View
         )
         .overlay(
             RoundedRectangle(cornerRadius: 12)
-                .stroke(Color.white.opacity(isHovered ? 0.18 : 0.0), lineWidth: 1)
+                .stroke(
+                    Color.white.opacity(isHovered ? 0.18 : 0.0),
+                    lineWidth: 1
+                )
         )
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
@@ -383,4 +436,3 @@ private struct UnifiedSearchRow: View
         .accessibilityHint(Text(hit.type.capitalized))
     }
 }
-

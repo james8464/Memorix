@@ -51,7 +51,7 @@ struct FormattingToolbar: View
         .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
     }
 
-    // menu for selecting highlight color
+    // menu for selecting highlight colour
     private var highlightMenu: some View
     {
         VStack(alignment: .leading, spacing: 8)
@@ -61,21 +61,21 @@ struct FormattingToolbar: View
                 .foregroundStyle(.secondary)
             HStack(spacing: 10)
             {
-                let options: [(Color, String)] = [(.yellow, "yellow"), (.green, "green"), (.pink, "pink"), (.blue, "blue")]
-                ForEach(options.indices, id: \ .self)
-                { i in
-                    let color = options[i].0
-                    let name = options[i].1
+                let _options: [(Color, String)] = [(.yellow, "yellow"), (.green, "green"), (.pink, "pink"), (.blue, "blue")]
+                ForEach(_options.indices, id: \.self)
+                { _i in
+                    let _color = _options[_i].0
+                    let _name = _options[_i].1
                     Button
                     {
-                        selectedHighlightColor = color
+                        selectedHighlightColor = _color
                         showHighlightMenu = false
                         DispatchQueue.main.async { highlightActionTick += 1 }
                     }
                     label:
                     {
                         Circle()
-                            .fill(color)
+                            .fill(_color)
                             .frame(width: 24, height: 24)
                             .overlay(
                                 Circle().stroke(Color.white.opacity(0.2), lineWidth: 1)
@@ -83,14 +83,14 @@ struct FormattingToolbar: View
                             .shadow(color: .black.opacity(0.25), radius: 4, x: 0, y: 2)
                     }
                     .buttonStyle(.plain)
-                    .accessibilityLabel(Text("Highlight \(name)"))
+                    .accessibilityLabel(Text("Highlight \(_name)"))
                 }
             }
         }
         .padding(12)
     }
 
-    // menu for selecting text color
+    // menu for selecting text colour
     private var textColorMenu: some View
     {
         VStack(alignment: .leading, spacing: 8)
@@ -100,21 +100,21 @@ struct FormattingToolbar: View
                 .foregroundStyle(.secondary)
             HStack(spacing: 10)
             {
-                let options: [(Color, String)] = [(.red, "red"), (.green, "green"), (.blue, "blue"), (.orange, "orange")]
-                ForEach(options.indices, id: \ .self)
-                { i in
-                    let color = options[i].0
-                    let name = options[i].1
+                let _options: [(Color, String)] = [(.red, "red"), (.green, "green"), (.blue, "blue"), (.orange, "orange")]
+                ForEach(_options.indices, id: \.self)
+                { _i in
+                    let _color = _options[_i].0
+                    let _name = _options[_i].1
                     Button
                     {
-                        selectedTextColor = color
+                        selectedTextColor = _color
                         showTextColorMenu = false
                         DispatchQueue.main.async { textColorActionTick += 1 }
                     }
                     label:
                     {
                         Circle()
-                            .fill(color)
+                            .fill(_color)
                             .frame(width: 24, height: 24)
                             .overlay(
                                 Circle().stroke(Color.white.opacity(0.2), lineWidth: 1)
@@ -122,14 +122,14 @@ struct FormattingToolbar: View
                             .shadow(color: .black.opacity(0.25), radius: 4, x: 0, y: 2)
                     }
                     .buttonStyle(.plain)
-                    .accessibilityLabel(Text("Text color \(name)"))
+                    .accessibilityLabel(Text("Text color \(_name)"))
                 }
             }
         }
         .padding(12)
     }
 
-    // button for formatting actions
+    // builds a small button used for formatting actions
     private func formatButton(_ systemName: String, action: @escaping () -> Void) -> some View
     {
         Button(action: action)
@@ -223,7 +223,7 @@ extension FormattingToolbar
         }
     }
 
-    // applies highlight color to selected text
+    // applies highlight colour to selected text
     static func applyHighlight(text: inout AttributedString, selection: inout AttributedTextSelection, color: Color)
     {
         text.transformAttributes(in: &selection)
@@ -232,7 +232,7 @@ extension FormattingToolbar
         }
     }
 
-    // applies text color to selected text
+    // applies text colour to selected text
     static func applyTextColor(text: inout AttributedString, selection: inout AttributedTextSelection, color: Color)
     {
         text.transformAttributes(in: &selection)
@@ -273,3 +273,4 @@ extension FormattingToolbar
         }
     }
 }
+

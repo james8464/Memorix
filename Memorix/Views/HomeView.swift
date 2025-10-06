@@ -21,55 +21,92 @@ struct HomeView: View
         case review
     }
 
+    // renders the main home view and handles navigation
     var body: some View
     {
         ZStack
         {
             AppColors.background
                 .ignoresSafeArea()
+
             HStack(spacing: 16)
             {
                 sidebar
+
                 mainContent()
                     .id(selectedSection)
                     .contentTransition(.opacity)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                    .frame(
+                        maxWidth: .infinity,
+                        maxHeight: .infinity,
+                        alignment: .topLeading
+                    )
                     .padding(.trailing, 16)
-                    .animation(.easeInOut(duration: 0.18), value: selectedSection)
+                    .animation(
+                        .easeInOut(duration: 0.18),
+                        value: selectedSection
+                    )
             }
             .padding(.horizontal, 8)
         }
-        .onReceive(NotificationCenter.default.publisher(for: .navigateToAllDecksRequested))
+        .onReceive(
+            NotificationCenter.default.publisher(
+                for: .navigateToAllDecksRequested
+            )
+        )
         { _ in
-            withAnimation(.easeInOut(duration: 0.18)) { selectedSection = .allDecks }
-        }
-        .onReceive(NotificationCenter.default.publisher(for: .navigateToNewCardsRequested))
-        { notification in
-            if let set = notification.object as? FlashcardSet
+            withAnimation(.easeInOut(duration: 0.18))
             {
-                editingSetForNewCards = set
+                selectedSection = .allDecks
+            }
+        }
+        .onReceive(
+            NotificationCenter.default.publisher(
+                for: .navigateToNewCardsRequested
+            )
+        )
+        { _notification in
+            if let _set = _notification.object as? FlashcardSet
+            {
+                editingSetForNewCards = _set
             }
             else
             {
                 editingSetForNewCards = nil
             }
-            withAnimation(.easeInOut(duration: 0.18)) { selectedSection = .newCards }
+
+            withAnimation(.easeInOut(duration: 0.18))
+            {
+                selectedSection = .newCards
+            }
         }
-        .onReceive(NotificationCenter.default.publisher(for: .startFlashcardMode)) { notification in
-            if let set = notification.object as? FlashcardSet {
-                reviewingSet = set
-                withAnimation(.easeInOut(duration: 0.18)) { selectedSection = .review }
+        .onReceive(
+            NotificationCenter.default.publisher(
+                for: .startFlashcardMode
+            )
+        )
+        { _notification in
+            if let _set = _notification.object as? FlashcardSet
+            {
+                reviewingSet = _set
+
+                withAnimation(.easeInOut(duration: 0.18))
+                {
+                    selectedSection = .review
+                }
             }
         }
         .onChange(of: selectedSection)
-        { _, newSection in
-            if newSection == .allDecks
+        { _, _newSection in
+            if _newSection == .allDecks
             {
                 consumePendingSearchIfNeeded()
             }
         }
-        .onChange(of: selectedSection) { _, newSection in
-            if newSection != .review {
+        .onChange(of: selectedSection)
+        { _, _newSection in
+            if _newSection != .review
+            {
                 reviewingSet = nil
             }
         }
@@ -82,7 +119,7 @@ struct HomeView: View
         }
     }
 
-    // sidebar navigation for home screen
+    // renders the sidebar navigation for the home screen
     private var sidebar: some View
     {
         VStack(alignment: .leading, spacing: 12)
@@ -92,29 +129,57 @@ struct HomeView: View
                 Image(systemName: "square.grid.2x2")
                     .imageScale(.large)
                     .foregroundStyle(Color.white.opacity(0.9))
+
                 Button
                 {
-                    withAnimation(.easeInOut(duration: 0.18)) { selectedSection = .overview }
+                    withAnimation(.easeInOut(duration: 0.18))
+                    {
+                        selectedSection = .overview
+                    }
                 }
                 label:
                 {
                     Text("Home")
                         .font(.headline)
-                        .foregroundStyle(Color.white)
+                        .foregroundStyle(.white)
                 }
                 .buttonStyle(.plain)
             }
             .padding(.bottom, 8)
-            Divider().overlay(Color.white.opacity(0.15))
+
+            Divider()
+                .overlay(Color.white.opacity(0.15))
+
             VStack(alignment: .leading, spacing: 10)
             {
-                sidebarItem(title: "All Decks", systemImage: "tray.full", target: .allDecks)
-                sidebarItem(title: "New Cards", systemImage: "sparkles", target: .newCards)
-                sidebarItem(title: "Stats", systemImage: "chart.bar", target: .stats)
-                sidebarItem(title: "Settings", systemImage: "gearshape", target: .settings)
-                sidebarItem(title: "Account", systemImage: "person.crop.circle", target: .account)
+                sidebarItem(
+                    title: "All Decks",
+                    systemImage: "tray.full",
+                    target: .allDecks
+                )
+                sidebarItem(
+                    title: "New Cards",
+                    systemImage: "sparkles",
+                    target: .newCards
+                )
+                sidebarItem(
+                    title: "Stats",
+                    systemImage: "chart.bar",
+                    target: .stats
+                )
+                sidebarItem(
+                    title: "Settings",
+                    systemImage: "gearshape",
+                    target: .settings
+                )
+                sidebarItem(
+                    title: "Account",
+                    systemImage: "person.crop.circle",
+                    target: .account
+                )
             }
             .font(.subheadline)
+
             Spacer()
         }
         .padding(16)
@@ -123,8 +188,16 @@ struct HomeView: View
         .background(
             RoundedRectangle(cornerRadius: 20, style: .continuous)
                 .fill(Color.clear)
-                .glassEffect(.regular, in: .rect(cornerRadius: 20))
-                .shadow(color: Color.black.opacity(0.25), radius: 20, x: 0, y: 12)
+                .glassEffect(
+                    .regular,
+                    in: .rect(cornerRadius: 20)
+                )
+                .shadow(
+                    color: Color.black.opacity(0.25),
+                    radius: 20,
+                    x: 0,
+                    y: 12
+                )
         )
         .padding(.vertical, 20)
         .padding(.leading, 10)
@@ -133,46 +206,73 @@ struct HomeView: View
     // triggers pending search navigation if needed
     private func consumePendingSearchIfNeeded()
     {
-        if let hit = SearchNavigationCoordinator.shared.pendingHit
+        if let _hit = SearchNavigationCoordinator.shared.pendingHit
         {
-            NotificationCenter.default.post(name: .navigateToAllDecksRequested, object: hit)
+            NotificationCenter.default.post(
+                name: .navigateToAllDecksRequested,
+                object: _hit
+            )
+
             SearchNavigationCoordinator.shared.pendingHit = nil
         }
     }
 
-    // sidebar navigation item
+    // renders a sidebar navigation item
     @ViewBuilder
-    private func sidebarItem(title: String, systemImage: String, target: HomeSection) -> some View
+    private func sidebarItem(
+        title: String,
+        systemImage: String,
+        target: HomeSection
+    ) -> some View
     {
         Button
         {
-            withAnimation(.easeInOut(duration: 0.18)) { selectedSection = target }
+            withAnimation(.easeInOut(duration: 0.18))
+            {
+                selectedSection = target
+            }
         }
         label:
         {
             HStack(spacing: 10)
             {
                 Image(systemName: systemImage)
-                    .foregroundStyle(Color.white.opacity(0.9))
+                    .foregroundStyle(
+                        Color.white.opacity(0.9)
+                    )
+
                 Text(title)
-                    .foregroundStyle(Color.white.opacity(0.95))
+                    .foregroundStyle(
+                        Color.white.opacity(0.95)
+                    )
             }
             .padding(.vertical, 8)
             .padding(.horizontal, 10)
             .background(
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .fill(Color.white.opacity(0.04))
-                    .background(.ultraThinMaterial.opacity(0.08))
+                RoundedRectangle(
+                    cornerRadius: 12,
+                    style: .continuous
+                )
+                .fill(Color.white.opacity(0.04))
+                .background(
+                    .ultraThinMaterial.opacity(0.08)
+                )
             )
             .overlay(
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .stroke(Color.white.opacity(0.10), lineWidth: 1)
+                RoundedRectangle(
+                    cornerRadius: 12,
+                    style: .continuous
+                )
+                .stroke(
+                    Color.white.opacity(0.10),
+                    lineWidth: 1
+                )
             )
         }
         .buttonStyle(.plain)
     }
 
-    // main content area for home screen
+    // renders the main content area for the selected section
     @ViewBuilder
     private func mainContent() -> some View
     {
@@ -187,54 +287,95 @@ struct HomeView: View
                         .font(.system(size: 32, weight: .bold))
                         .foregroundStyle(.white)
                         .accessibilityAddTraits(.isHeader)
+
                     Spacer()
-                    AppSearchBar { hit in
+
+                    AppSearchBar
+                    { _hit in
                         #if DEBUG
-                        print("[HomeView] Selected search hit: \(hit.name) [\(hit.type)] score=\(hit.score)")
+                        print(
+                            "[HomeView] Selected search hit: \(_hit.name) [\(_hit.type)] score=\(_hit.score)"
+                        )
                         #endif
                     }
                     .frame(maxWidth: 360)
+
                     Button
                     {
-                        withAnimation(.easeInOut(duration: 0.18)) { selectedSection = .account }
+                        withAnimation(.easeInOut(duration: 0.18))
+                        {
+                            selectedSection = .account
+                        }
                     }
                     label:
                     {
-                        ProfilePill(username: UserSession.currentUsername ?? "guest")
+                        ProfilePill(
+                            username: UserSession.currentUsername ?? "guest"
+                        )
                     }
                     .buttonStyle(.plain)
                 }
                 .padding(.top, 8)
                 .zIndex(10)
+
                 greetingCard
                 quickActions
+
                 Text("Recent")
                     .font(.headline)
                     .foregroundStyle(.white.opacity(0.9))
                     .padding(.top, 4)
+
                 recentGrid
                 Spacer(minLength: 10)
             }
+
         case .allDecks:
             AllDecksView()
+
         case .newCards:
-            NewCardsView(editingSet: editingSetForNewCards, onBack: { withAnimation(.easeInOut(duration: 0.18)) { selectedSection = .allDecks; editingSetForNewCards = nil } })
+            NewCardsView(
+                editingSet: editingSetForNewCards,
+                onBack: {
+                    withAnimation(.easeInOut(duration: 0.18))
+                    {
+                        selectedSection = .allDecks
+                        editingSetForNewCards = nil
+                    }
+                }
+            )
+
         case .stats:
             Text("Stats")
                 .font(.title)
                 .foregroundStyle(.white)
                 .padding()
+
         case .settings:
             Text("Settings")
                 .font(.title)
                 .foregroundStyle(.white)
                 .padding()
+
         case .account:
             AccountView()
+
         case .review:
-            if let set = reviewingSet {
-                FlashcardReview(set: set, onBack: { withAnimation(.easeInOut(duration: 0.18)) { selectedSection = .allDecks; reviewingSet = nil } })
-            } else {
+            if let _set = reviewingSet
+            {
+                FlashcardReview(
+                    set: _set,
+                    onBack: {
+                        withAnimation(.easeInOut(duration: 0.18))
+                        {
+                            selectedSection = .allDecks
+                            reviewingSet = nil
+                        }
+                    }
+                )
+            }
+            else
+            {
                 Text("No set selected")
                     .font(.title)
                     .foregroundStyle(.white)
@@ -243,7 +384,7 @@ struct HomeView: View
         }
     }
 
-    // greeting card with stats
+    // shows the greeting card with quick stats
     private var greetingCard: some View
     {
         HStack(alignment: .center, spacing: 16)
@@ -252,20 +393,28 @@ struct HomeView: View
             {
                 Circle()
                     .frame(width: 58, height: 58)
-                    .glassEffect(.regular.interactive(), in: .circle)
+                    .glassEffect(
+                        .regular.interactive(),
+                        in: .circle
+                    )
+
                 Image(systemName: "bolt.fill")
                     .font(.system(size: 22, weight: .bold))
                     .foregroundStyle(Color.white.opacity(0.9))
             }
+
             VStack(alignment: .leading, spacing: 4)
             {
                 Text("Welcome back")
                     .font(.headline)
                     .foregroundStyle(.white)
+
                 Text("Let’s pick up where you left off")
                     .foregroundStyle(.white.opacity(0.75))
             }
+
             Spacer()
+
             HStack(spacing: 16)
             {
                 statPill(title: "Due Today", value: "12")
@@ -277,20 +426,32 @@ struct HomeView: View
         .background(
             RoundedRectangle(cornerRadius: 20, style: .continuous)
                 .fill(Color.clear)
-                .glassEffect(.regular, in: .rect(cornerRadius: 20))
-                .shadow(color: Color.black.opacity(0.25), radius: 20, x: 0, y: 12)
+                .glassEffect(
+                    .regular,
+                    in: .rect(cornerRadius: 20)
+                )
+                .shadow(
+                    color: Color.black.opacity(0.25),
+                    radius: 20,
+                    x: 0,
+                    y: 12
+                )
         )
     }
 
-    // stat pill for quick stats
+    // renders a stat pill for quick stats
     @ViewBuilder
-    private func statPill(title: String, value: String) -> some View
+    private func statPill(
+        title: String,
+        value: String
+    ) -> some View
     {
         VStack(spacing: 2)
         {
             Text(value)
                 .font(.system(size: 18, weight: .semibold))
                 .foregroundStyle(.white)
+
             Text(title)
                 .font(.caption)
                 .foregroundStyle(.white.opacity(0.8))
@@ -303,25 +464,47 @@ struct HomeView: View
         )
         .overlay(
             RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .stroke(Color.white.opacity(0.12), lineWidth: 1)
+                .stroke(
+                    Color.white.opacity(0.12),
+                    lineWidth: 1
+                )
         )
     }
 
-    // quick actions row
+    // shows the quick action buttons row
     private var quickActions: some View
     {
         HStack(spacing: 12)
         {
-            quickActionButton(title: "Review Now", systemImage: "play.fill", tint: Color.accentColor)
-            quickActionButton(title: "New Deck", systemImage: "plus", tint: .blue)
-            quickActionButton(title: "Import", systemImage: "square.and.arrow.down", tint: .purple)
+            quickActionButton(
+                title: "Review Now",
+                systemImage: "play.fill",
+                tint: Color.accentColor
+            )
+
+            quickActionButton(
+                title: "New Deck",
+                systemImage: "plus",
+                tint: .blue
+            )
+
+            quickActionButton(
+                title: "Import",
+                systemImage: "square.and.arrow.down",
+                tint: .purple
+            )
+
             Spacer()
         }
     }
 
-    // quick action button
+    // renders a quick action button
     @ViewBuilder
-    private func quickActionButton(title: String, systemImage: String, tint: Color) -> some View
+    private func quickActionButton(
+        title: String,
+        systemImage: String,
+        tint: Color
+    ) -> some View
     {
         Button
         {
@@ -334,50 +517,73 @@ struct HomeView: View
                 Text(title)
             }
             .font(.system(size: 15, weight: .semibold))
-            .foregroundStyle(Color.white)
+            .foregroundStyle(.white)
             .padding(.vertical, 10)
             .padding(.horizontal, 14)
-            .glassEffect(.regular.tint(tint), in: .rect(cornerRadius: 14))
+            .glassEffect(
+                .regular.tint(tint),
+                in: .rect(cornerRadius: 14)
+            )
         }
         .buttonStyle(.plain)
     }
 
-    // recent decks grid
+    // shows the recent decks grid of cards
     private var recentGrid: some View
     {
-        LazyVGrid(columns:
-            [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12)
+        LazyVGrid(
+            columns: [
+                GridItem(.flexible(), spacing: 12),
+                GridItem(.flexible(), spacing: 12),
+                GridItem(.flexible(), spacing: 12)
+            ],
+            spacing: 12
+        )
         {
             ForEach(sampleDecks)
-            { deck in
+            { _deck in
                 VStack(alignment: .leading, spacing: 10)
                 {
                     HStack
                     {
-                        Text(deck.name)
+                        Text(_deck.name)
                             .font(.system(size: 16, weight: .semibold))
                             .foregroundStyle(.white)
+
                         Spacer()
-                        Image(systemName: deck.icon)
-                            .foregroundStyle(.white.opacity(0.9))
+
+                        Image(systemName: _deck.icon)
+                            .foregroundStyle(
+                                Color.white.opacity(0.9)
+                            )
                     }
-                    Text("Due: \(deck.due) • New: \(deck.new)")
+
+                    Text("Due: \(_deck.due) • New: \(_deck.new)")
                         .font(.caption)
-                        .foregroundStyle(.white.opacity(0.8))
-                    ProgressView(value: deck.progress)
+                        .foregroundStyle(
+                            Color.white.opacity(0.8)
+                        )
+
+                    ProgressView(value: _deck.progress)
                         .tint(Color.accentColor)
                 }
                 .padding(14)
                 .background(
-                    RoundedRectangle(cornerRadius: 18, style: .continuous)
-                        .fill(Color.clear)
-                        .glassEffect(.regular, in: .rect(cornerRadius: 18))
+                    RoundedRectangle(
+                        cornerRadius: 18,
+                        style: .continuous
+                    )
+                    .fill(Color.clear)
+                    .glassEffect(
+                        .regular,
+                        in: .rect(cornerRadius: 18)
+                    )
                 )
             }
         }
     }
 
-    // mock deck data for recent grid
+    // holds mock deck data for the recent grid
     private struct Deck: Identifiable
     {
         let id = UUID()
@@ -391,19 +597,56 @@ struct HomeView: View
     private var sampleDecks: [Deck]
     {
         [
-            Deck(name: "Spanish Basics", due: 6, new: 2, progress: 0.45, icon: "globe.europe.africa.fill"),
-            Deck(name: "Biology Terms", due: 3, new: 1, progress: 0.70, icon: "leaf.fill"),
-            Deck(name: "Algorithms", due: 2, new: 0, progress: 0.20, icon: "gearshape.2.fill"),
-            Deck(name: "History Dates", due: 1, new: 4, progress: 0.85, icon: "book.fill"),
-            Deck(name: "French Phrases", due: 8, new: 3, progress: 0.33, icon: "bonjour"),
-            Deck(name: "Chemistry", due: 5, new: 2, progress: 0.56, icon: "atom"),
+            Deck(
+                name: "Spanish Basics",
+                due: 6,
+                new: 2,
+                progress: 0.45,
+                icon: "globe.europe.africa.fill"
+            ),
+            Deck(
+                name: "Biology Terms",
+                due: 3,
+                new: 1,
+                progress: 0.70,
+                icon: "leaf.fill"
+            ),
+            Deck(
+                name: "Algorithms",
+                due: 2,
+                new: 0,
+                progress: 0.20,
+                icon: "gearshape.2.fill"
+            ),
+            Deck(
+                name: "History Dates",
+                due: 1,
+                new: 4,
+                progress: 0.85,
+                icon: "book.fill"
+            ),
+            Deck(
+                name: "French Phrases",
+                due: 8,
+                new: 3,
+                progress: 0.33,
+                icon: "bonjour"
+            ),
+            Deck(
+                name: "Chemistry",
+                due: 5,
+                new: 2,
+                progress: 0.56,
+                icon: "atom"
+            )
         ]
     }
 
-    // profile pill for top bar
+    // shows a compact profile pill in the top bar
     private struct ProfilePill: View
     {
         let username: String
+
         var body: some View
         {
             HStack(spacing: 10)
@@ -411,18 +654,28 @@ struct HomeView: View
                 Image(systemName: "person.crop.circle")
                     .font(.system(size: 20))
                     .foregroundStyle(.white)
+
                 Text(username)
                     .foregroundStyle(.white.opacity(0.9))
             }
             .padding(.vertical, 8)
             .padding(.horizontal, 12)
             .background(
-                RoundedRectangle(cornerRadius: 16, style: .continuous)
-                    .fill(Color.white.opacity(0.06))
+                RoundedRectangle(
+                    cornerRadius: 16,
+                    style: .continuous
+                )
+                .fill(Color.white.opacity(0.06))
             )
             .overlay(
-                RoundedRectangle(cornerRadius: 16, style: .continuous)
-                    .stroke(Color.white.opacity(0.12), lineWidth: 1)
+                RoundedRectangle(
+                    cornerRadius: 16,
+                    style: .continuous
+                )
+                .stroke(
+                    Color.white.opacity(0.12),
+                    lineWidth: 1
+                )
             )
         }
     }
@@ -430,7 +683,9 @@ struct HomeView: View
 
 extension Notification.Name
 {
-    static let navigateToNewCardsRequested = Notification.Name("navigateToNewCardsRequested")
+    static let navigateToNewCardsRequested = Notification.Name(
+        "navigateToNewCardsRequested"
+    )
 }
 
 #Preview

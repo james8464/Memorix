@@ -1,9 +1,10 @@
 import Foundation
 import AppKit
 
-// Centralized sound effects for common app actions
-// Tries to match familiar macOS sounds where possible.
-public enum Sound {
+// Centralised sound effects for common app actions
+// Tries to match familiar macOS sounds where possible
+public enum Sound
+{
     // MARK: - Public API (Swift-style)
     public static func duplicate() { playMacSound(named: "Pop") }
     public static func move() { playMacSound(named: "Pop") }
@@ -16,17 +17,18 @@ public enum Sound {
     public static func warning() { playMacSound(named: "Sosumi") }
     public static func error() { playMacSound(named: "Basso") }
 
-    // MARK: - Implementation
+    // plays a mac sound by name with a fallback to system beep for errors
     @inline(__always)
-    private static func playMacSound(named name: String) {
-        // Try system sound by name
-        if let sound = NSSound(named: NSSound.Name(name)) {
-            sound.stop() // ensure it restarts if triggered rapidly
-            sound.play()
+    private static func playMacSound(named name: String)
+    {
+        if let _sound = NSSound(named: NSSound.Name(name))
+        {
+            _sound.stop()
+            _sound.play()
             return
         }
-        // Fallback to system beep for errors/warnings; otherwise no-op
-        if name == "Basso" || name == "Sosumi" {
+        if name == "Basso" || name == "Sosumi"
+        {
             NSSound.beep()
         }
     }

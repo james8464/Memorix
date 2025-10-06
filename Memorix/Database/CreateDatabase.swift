@@ -1,16 +1,18 @@
 import Foundation
 import SQLite3
 
-// Provide SQLITE_TRANSIENT for Swift SQLite3 bindings
+// provide SQLITE_TRANSIENT for Swift SQLite3 bindings
 fileprivate let SQLITE_TRANSIENT = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
 
 public enum DatabaseManager
 {
-    private static let requiredDirectoryPath = "/Users/james/Library/Containers/James.Memorix/Data/Library/Application Support/Memorix"
+    private static let requiredDirectoryPath = 
+    "/Users/james/Library/Containers/James.Memorix/Data/Library/Application Support/Memorix"
 
-    private static let databaseFileName = "memorix.sqlite"
+    private static let databaseFileName = 
+    "memorix.sqlite"
 
-    // Getters/Setters (computed properties & helpers)
+    // getters/setters (computed properties & helpers)
     public static var databaseURL: URL
     {
         URL(fileURLWithPath: requiredDirectoryPath, isDirectory: true)
@@ -19,14 +21,22 @@ public enum DatabaseManager
 
     public static var baseAppSupportURL: URL
     {
-        URL(fileURLWithPath: "/Users/james/Library/Containers/James.Memorix/Data/Library/Application Support", isDirectory: true)
-            .appendingPathComponent("Memorix", isDirectory: true)
+        URL(
+            fileURLWithPath: 
+            "/Users/james/Library/Containers/James.Memorix/Data/Library/Application Support",
+            isDirectory: true
+        )
+        .appendingPathComponent("Memorix", isDirectory: true)
     }
 
     public static var appDataURL: URL
     {
-        URL(fileURLWithPath: "/Users/james/Library/Containers/James.Memorix/Data/Library/Application Support", isDirectory: true)
-            .appendingPathComponent("appData", isDirectory: true)
+        URL(
+            fileURLWithPath: 
+            "/Users/james/Library/Containers/James.Memorix/Data/Library/Application Support",
+            isDirectory: true
+        )
+        .appendingPathComponent("appData", isDirectory: true)
     }
 
     public static func userFolderURL(username: String) -> URL
@@ -41,36 +51,39 @@ public enum DatabaseManager
         try ensureBaseFolderExists()
         try ensureAppDataFolderExists()
 
-        let dirURL = URL(fileURLWithPath: requiredDirectoryPath, isDirectory: true)
-        try createDirectoryIfNeeded(at: dirURL)
+        let _dirURL = URL(
+            fileURLWithPath: requiredDirectoryPath,
+            isDirectory: true
+        )
+        try createDirectoryIfNeeded(at: _dirURL)
 
-        let dbURL = databaseURL
-        if !FileManager.default.fileExists(atPath: dbURL.path)
+        let _dbURL = databaseURL
+        if !FileManager.default.fileExists(atPath: _dbURL.path)
         {
-            try createEmptySQLiteDatabase(at: dbURL)
+            try createEmptySQLiteDatabase(at: _dbURL)
         }
 
-        try initializeSchema(at: dbURL)
+        try initializeSchema(at: _dbURL)
 
-        return dbURL
+        return _dbURL
     }
 
     // ensure the base application support folder exists
     @discardableResult
     public static func ensureBaseFolderExists() throws -> URL
     {
-        let baseURL = baseAppSupportURL
-        try createDirectoryIfNeeded(at: baseURL)
-        return baseURL
+        let _baseURL = baseAppSupportURL
+        try createDirectoryIfNeeded(at: _baseURL)
+        return _baseURL
     }
 
     // ensure the appData folder exists
     @discardableResult
     public static func ensureAppDataFolderExists() throws -> URL
     {
-        let url = appDataURL
-        try createDirectoryIfNeeded(at: url)
-        return url
+        let _url = appDataURL
+        try createDirectoryIfNeeded(at: _url)
+        return _url
     }
 
     // ensure a user's folder exists and return its url
@@ -78,83 +91,124 @@ public enum DatabaseManager
     public static func ensureUserFolderExists(username: String) throws -> URL
     {
         try ensureAppDataFolderExists()
-        let url = userFolderURL(username: username)
-        try createDirectoryIfNeeded(at: url)
-        return url
+        let _url = userFolderURL(username: username)
+        try createDirectoryIfNeeded(at: _url)
+        return _url
     }
 
     // ensure a nested folder path exists under a user's folder
     @discardableResult
-    public static func ensureFolderPathExists(username: String, relativePath: [String]) throws -> URL
+    public static func ensureFolderPathExists(
+        username: String,
+        relativePath: [String]
+    ) throws -> URL
     {
-        var url = try ensureUserFolderExists(username: username)
-        for component in relativePath
+        var _url = try ensureUserFolderExists(username: username)
+        for _component in relativePath
         {
-            url.appendPathComponent(component, isDirectory: true)
-            try createDirectoryIfNeeded(at: url)
+            _url.appendPathComponent(_component, isDirectory: true)
+            try createDirectoryIfNeeded(at: _url)
         }
-        return url
+        return _url
     }
 
     // build a file url for a flashcard set under a user's folder
-    public static func flashcardSetFileURL(username: String, relativePath: [String] = [], setName: String, fileExtension: String = "json") throws -> URL
+    public static func flashcardSetFileURL(
+        username: String,
+        relativePath: [String] = [],
+        setName: String,
+        fileExtension: String = "json"
+    ) throws -> URL
     {
-        let folderURL = try ensureFolderPathExists(username: username, relativePath: relativePath)
-        return folderURL.appendingPathComponent(setName).appendingPathExtension(fileExtension)
+        let _folderURL = try ensureFolderPathExists(
+            username: username,
+            relativePath: relativePath
+        )
+        return _folderURL
+            .appendingPathComponent(setName)
+            .appendingPathExtension(fileExtension)
     }
 
     // create a directory if it does not already exist
     private static func createDirectoryIfNeeded(at url: URL) throws
     {
-        var isDir: ObjCBool = false
-        let exists = FileManager.default.fileExists(atPath: url.path, isDirectory: &isDir)
-        if exists
+        var _isDir: ObjCBool = false
+        let _exists = FileManager.default.fileExists(
+            atPath: url.path,
+            isDirectory: &_isDir
+        )
+        if _exists
         {
-            if isDir.boolValue
+            if _isDir.boolValue
             {
                 return
             }
-            throw NSError(domain: "DatabaseManager", code: 1, userInfo: [NSLocalizedDescriptionKey: "A file exists where the database directory should be: \(url.path)"])
+            throw NSError(
+                domain: "DatabaseManager",
+                code: 1,
+                userInfo: [
+                    NSLocalizedDescriptionKey: 
+                    "A file exists where the database directory should be: \(url.path)"
+                ]
+            )
         }
-        try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(
+            at: url,
+            withIntermediateDirectories: true
+        )
     }
 
     // create an empty sqlite database at a url
     private static func createEmptySQLiteDatabase(at url: URL) throws
     {
-        var db: OpaquePointer?
-        let result = sqlite3_open(url.path, &db)
-        if result != SQLITE_OK
+        var _db: OpaquePointer?
+        let _result = sqlite3_open(url.path, &_db)
+        if _result != SQLITE_OK
         {
-            let message = String(cString: sqlite3_errstr(Int32(result)))
-            throw NSError(domain: "DatabaseManager", code: Int(result), userInfo: [NSLocalizedDescriptionKey: "Failed to create/open database: \(message)"])
+            let _message = String(cString: sqlite3_errstr(Int32(_result)))
+            throw NSError(
+                domain: "DatabaseManager",
+                code: Int(_result),
+                userInfo: [
+                    NSLocalizedDescriptionKey: 
+                    "Failed to create/open database: \(_message)"
+                ]
+            )
         }
-        if let db
+        if let _db
         {
-            sqlite3_close(db)
+            sqlite3_close(_db)
         }
     }
 
     // initialise database schema if needed
     private static func initializeSchema(at url: URL) throws
     {
-        var db: OpaquePointer?
-        if sqlite3_open(url.path, &db) != SQLITE_OK
+        var _db: OpaquePointer?
+        if sqlite3_open(url.path, &_db) != SQLITE_OK
         {
-            let message = String(cString: sqlite3_errmsg(db))
-            throw NSError(domain: "DatabaseManager", code: 2, userInfo: [NSLocalizedDescriptionKey: "Failed to open database for schema initialization: \(message)"])
+            let _message = String(cString: sqlite3_errmsg(_db))
+            throw NSError(
+                domain: "DatabaseManager",
+                code: 2,
+                userInfo: [
+                    NSLocalizedDescriptionKey: 
+                    "Failed to open database for schema initialisation: \(_message)"
+                ]
+            )
         }
         defer
         {
-            if let db
+            if let _db
             {
-                sqlite3_close(db)
+                sqlite3_close(_db)
             }
         }
 
-        try exec(db: db, sql: "PRAGMA foreign_keys = ON;")
+        try exec(db: _db, sql: "PRAGMA foreign_keys = ON;")
 
-        let createUsersSQL = """
+        let _createUsersSQL = 
+        """
         CREATE TABLE IF NOT EXISTS users (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             username TEXT NOT NULL UNIQUE,
@@ -163,10 +217,11 @@ public enum DatabaseManager
             updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
         );
         """
-        try exec(db: db, sql: createUsersSQL)
+        try exec(db: _db, sql: _createUsersSQL)
 
-        // New schema: folders and flashcard_sets tables
-        let createFoldersSQL = """
+        // new schema: folders and flashcard_sets tables
+        let _createFoldersSQL = 
+        """
         CREATE TABLE IF NOT EXISTS folders (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -177,9 +232,10 @@ public enum DatabaseManager
             UNIQUE(user_id, parent_id, name)
         );
         """
-        try exec(db: db, sql: createFoldersSQL)
+        try exec(db: _db, sql: _createFoldersSQL)
 
-        let createFlashcardSetsSQL = """
+        let _createFlashcardSetsSQL = 
+        """
         CREATE TABLE IF NOT EXISTS flashcard_sets (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -190,14 +246,21 @@ public enum DatabaseManager
             updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
         );
         """
-        try exec(db: db, sql: createFlashcardSetsSQL)
+        try exec(db: _db, sql: _createFlashcardSetsSQL)
 
-        // Helpful indexes for lookups
-        try exec(db: db, sql: "CREATE INDEX IF NOT EXISTS idx_folders_user_parent ON folders(user_id, parent_id);")
-        try exec(db: db, sql: "CREATE INDEX IF NOT EXISTS idx_sets_user_folder ON flashcard_sets(user_id, folder_id);")
+        // helpful indexes for lookups
+        try exec(
+            db: _db,
+            sql: "CREATE INDEX IF NOT EXISTS idx_folders_user_parent ON folders(user_id, parent_id);"
+        )
+        try exec(
+            db: _db,
+            sql: "CREATE INDEX IF NOT EXISTS idx_sets_user_folder ON flashcard_sets(user_id, folder_id);"
+        )
 
-        // New schema: persistent graph-based search index
-        let createSearchNodesSQL = """
+        // new schema: persistent graph-based search index
+        let _createSearchNodesSQL = 
+        """
         CREATE TABLE IF NOT EXISTS search_nodes (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -208,19 +271,21 @@ public enum DatabaseManager
             updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
         );
         """
-        try exec(db: db, sql: createSearchNodesSQL)
+        try exec(db: _db, sql: _createSearchNodesSQL)
 
-        let createSearchEdgesSQL = """
+        let _createSearchEdgesSQL = 
+        """
         CREATE TABLE IF NOT EXISTS search_edges (
             parent_id INTEGER NOT NULL REFERENCES search_nodes(id) ON DELETE CASCADE,
             child_id INTEGER NOT NULL REFERENCES search_nodes(id) ON DELETE CASCADE,
             PRIMARY KEY (parent_id, child_id)
         );
         """
-        try exec(db: db, sql: createSearchEdgesSQL)
+        try exec(db: _db, sql: _createSearchEdgesSQL)
 
-        // New schema: flashcards and user progress tables
-        let createFlashcardsSQL = """
+        // new schema: flashcards and user progress tables
+        let _createFlashcardsSQL = 
+        """
         CREATE TABLE IF NOT EXISTS flashcards (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             set_id INTEGER NOT NULL REFERENCES flashcard_sets(id) ON DELETE CASCADE,
@@ -230,9 +295,10 @@ public enum DatabaseManager
             updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
         );
         """
-        try exec(db: db, sql: createFlashcardsSQL)
+        try exec(db: _db, sql: _createFlashcardsSQL)
 
-        let createUserFlashcardProgressSQL = """
+        let _createUserFlashcardProgressSQL = 
+        """
         CREATE TABLE IF NOT EXISTS user_flashcard_progress (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -247,10 +313,11 @@ public enum DatabaseManager
             avg_difficulty REAL DEFAULT 0.0
         );
         """
-        try exec(db: db, sql: createUserFlashcardProgressSQL)
+        try exec(db: _db, sql: _createUserFlashcardProgressSQL)
 
-        // New schema: aggregated per-(user,set) progress table
-        let createUserSetProgressSQL = """
+        // new schema: aggregated per-(user,set) progress table
+        let _createUserSetProgressSQL = 
+        """
         CREATE TABLE IF NOT EXISTS user_set_progress (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -272,79 +339,114 @@ public enum DatabaseManager
             UNIQUE(user_id, set_id)
         );
         """
-        try exec(db: db, sql: createUserSetProgressSQL)
+        try exec(db: _db, sql: _createUserSetProgressSQL)
 
-        // Helpful indexes for user_set_progress
-        try exec(db: db, sql: "CREATE INDEX IF NOT EXISTS idx_user_set_progress_user ON user_set_progress(user_id);")
-        try exec(db: db, sql: "CREATE INDEX IF NOT EXISTS idx_user_set_progress_set ON user_set_progress(set_id);")
+        // helpful indexes for user_set_progress
+        try exec(
+            db: _db,
+            sql: "CREATE INDEX IF NOT EXISTS idx_user_set_progress_user ON user_set_progress(user_id);"
+        )
+        try exec(
+            db: _db,
+            sql: "CREATE INDEX IF NOT EXISTS idx_user_set_progress_set ON user_set_progress(set_id);"
+        )
 
-        // Helpful indexes for flashcards and user progress
-        try exec(db: db, sql: "CREATE INDEX IF NOT EXISTS idx_flashcards_set_id ON flashcards(set_id);")
-        try exec(db: db, sql: "CREATE INDEX IF NOT EXISTS idx_progress_user ON user_flashcard_progress(user_id);")
-        try exec(db: db, sql: "CREATE INDEX IF NOT EXISTS idx_progress_flashcard ON user_flashcard_progress(flashcard_id);")
-        try exec(db: db, sql: "CREATE INDEX IF NOT EXISTS idx_progress_user_flashcard ON user_flashcard_progress(user_id, flashcard_id);")
+        // helpful indexes for flashcards and user progress
+        try exec(
+            db: _db,
+            sql: "CREATE INDEX IF NOT EXISTS idx_flashcards_set_id ON flashcards(set_id);"
+        )
+        try exec(
+            db: _db,
+            sql: "CREATE INDEX IF NOT EXISTS idx_progress_user ON user_flashcard_progress(user_id);"
+        )
+        try exec(
+            db: _db,
+            sql: "CREATE INDEX IF NOT EXISTS idx_progress_flashcard ON user_flashcard_progress(flashcard_id);"
+        )
+        try exec(
+            db: _db,
+            sql: "CREATE INDEX IF NOT EXISTS idx_progress_user_flashcard ON user_flashcard_progress(user_id, flashcard_id);"
+        )
 
-        try seedInitialData(db: db)
-        try syncUserFoldersWithDatabase(db: db)
+        try seedInitialData(db: _db)
+        try syncUserFoldersWithDatabase(db: _db)
     }
 
     // execute a sql statement or throw an error
     private static func exec(db: OpaquePointer?, sql: String) throws
     {
-        var errMsg: UnsafeMutablePointer<Int8>? = nil
-        let rc = sqlite3_exec(db, sql, nil, nil, &errMsg)
-        if rc != SQLITE_OK
+        var _errMsg: UnsafeMutablePointer<Int8>? = nil
+        let _rc = sqlite3_exec(db, sql, nil, nil, &_errMsg)
+        if _rc != SQLITE_OK
         {
-            let message = errMsg.flatMap { String(cString: $0) } ?? String(cString: sqlite3_errmsg(db))
-            sqlite3_free(errMsg)
-            throw NSError(domain: "DatabaseManager", code: Int(rc), userInfo: [NSLocalizedDescriptionKey: "SQL error: \(message) | SQL: \(sql)"])
+            let _message = _errMsg
+                .flatMap { String(cString: $0) } 
+                ?? String(cString: sqlite3_errmsg(db))
+            sqlite3_free(_errMsg)
+            throw NSError(
+                domain: "DatabaseManager",
+                code: Int(_rc),
+                userInfo: [
+                    NSLocalizedDescriptionKey: 
+                    "SQL error: \(_message) | SQL: \(sql)"
+                ]
+            )
         }
     }
 
-    // Return the smallest positive integer not currently used in the `id` column of the given table.
-    public static func nextAvailableId(db: OpaquePointer?, table: String) -> Int64? {
+    // return the smallest positive integer not currently used in the id column of the given table
+    public static func nextAvailableId(db: OpaquePointer?, table: String) -> Int64?
+    {
         guard let db = db else { return nil }
-        // Note: table name is interpolated; callers must pass trusted table names.
-        let sql = "SELECT id FROM \(table) ORDER BY id ASC;"
-        var stmt: OpaquePointer?
-        if sqlite3_prepare_v2(db, sql, -1, &stmt, nil) != SQLITE_OK {
+        let _sql = "SELECT id FROM \(table) ORDER BY id ASC;"
+        var _stmt: OpaquePointer?
+        if sqlite3_prepare_v2(db, _sql, -1, &_stmt, nil) != SQLITE_OK
+        {
             return nil
         }
-        defer { sqlite3_finalize(stmt) }
-        var expected: Int64 = 1
-        while sqlite3_step(stmt) == SQLITE_ROW {
-            let current = sqlite3_column_int64(stmt, 0)
-            if current > expected { break }
-            if current == expected { expected += 1 }
-            // if current < expected, continue scanning
+        defer { sqlite3_finalize(_stmt) }
+        var _expected: Int64 = 1
+        while sqlite3_step(_stmt) == SQLITE_ROW
+        {
+            let _current = sqlite3_column_int64(_stmt, 0)
+            if _current > _expected { break }
+            if _current == _expected { _expected += 1 }
         }
-        return expected
+        return _expected
     }
 
     // ensure each user has a corresponding folder on disk
     private static func syncUserFoldersWithDatabase(db: OpaquePointer?) throws
     {
-        let query = "SELECT username FROM users;"
-        var stmt: OpaquePointer?
-        if sqlite3_prepare_v2(db, query, -1, &stmt, nil) != SQLITE_OK
+        let _query = "SELECT username FROM users;"
+        var _stmt: OpaquePointer?
+        if sqlite3_prepare_v2(db, _query, -1, &_stmt, nil) != SQLITE_OK
         {
-            let message = String(cString: sqlite3_errmsg(db))
-            throw NSError(domain: "DatabaseManager", code: 3, userInfo: [NSLocalizedDescriptionKey: "Failed to prepare user query: \(message)"])
+            let _message = String(cString: sqlite3_errmsg(db))
+            throw NSError(
+                domain: "DatabaseManager",
+                code: 3,
+                userInfo: [
+                    NSLocalizedDescriptionKey: 
+                    "Failed to prepare user query: \(_message)"
+                ]
+            )
         }
         defer
         {
-            if let stmt
+            if let _stmt
             {
-                sqlite3_finalize(stmt)
+                sqlite3_finalize(_stmt)
             }
         }
 
-        while sqlite3_step(stmt) == SQLITE_ROW
+        while sqlite3_step(_stmt) == SQLITE_ROW
         {
-            if let cString = sqlite3_column_text(stmt, 0)
+            if let _cString = sqlite3_column_text(_stmt, 0)
             {
-                let username = String(cString: cString)
-                try ensureUserFolderExists(username: username)
+                let _username = String(cString: _cString)
+                try ensureUserFolderExists(username: _username)
             }
         }
     }
@@ -352,18 +454,33 @@ public enum DatabaseManager
     // insert a seed user and ensure their folder exists
     private static func seedInitialData(db: OpaquePointer?) throws
     {
-        let nextId = nextAvailableId(db: db, table: "users") ?? 1
-        var stmt: OpaquePointer? = nil
-        let insertUserSQL = "INSERT OR IGNORE INTO users (id, username, password) VALUES (?,?,?);"
-        if sqlite3_prepare_v2(db, insertUserSQL, -1, &stmt, nil) == SQLITE_OK {
-            sqlite3_bind_int64(stmt, 1, nextId)
-            sqlite3_bind_text(stmt, 2, ("u1" as NSString).utf8String, -1, SQLITE_TRANSIENT)
-            sqlite3_bind_text(stmt, 3, ("p1" as NSString).utf8String, -1, SQLITE_TRANSIENT)
-            _ = sqlite3_step(stmt)
-            sqlite3_finalize(stmt)
+        let _nextId = nextAvailableId(db: db, table: "users") ?? 1
+        var _stmt: OpaquePointer? = nil
+        let _insertUserSQL = 
+        "INSERT OR IGNORE INTO users (id, username, password) VALUES (?,?,?);"
+        if sqlite3_prepare_v2(db, _insertUserSQL, -1, &_stmt, nil) == SQLITE_OK
+        {
+            sqlite3_bind_int64(_stmt, 1, _nextId)
+            sqlite3_bind_text(
+                _stmt,
+                2,
+                ("u1" as NSString).utf8String,
+                -1,
+                SQLITE_TRANSIENT
+            )
+            // store a salted hash instead of plaintext (format: "<base64Salt>:<hexHash>")
+            let _seededHash = PasswordHash.hash(password: "p1")
+            sqlite3_bind_text(
+                _stmt,
+                3,
+                (_seededHash as NSString).utf8String,
+                -1,
+                SQLITE_TRANSIENT
+            )
+            _ = sqlite3_step(_stmt)
+            sqlite3_finalize(_stmt)
         }
 
         try ensureUserFolderExists(username: "u1")
     }
 }
-

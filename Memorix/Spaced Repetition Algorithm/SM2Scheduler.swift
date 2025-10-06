@@ -1,138 +1,169 @@
 import Foundation
 import SQLite3
+
 fileprivate let SQLITE_TRANSIENT = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
 
-// Uses project-local spaced repetition types defined in SpacedRepetition.swift
-public final class SM2Scheduler {
-
+// uses project-local spaced repetition types defined in SpacedRepetition.swift
+public final class SM2Scheduler
+{
     public init() {}
 
-    // Compute the next review state from the last review and an evaluation.
-    // - Updates ease factor using the SM-2 formula
-    // - Updates the interval days (1, 6, or last.interval * easeFactor)
-    // - Resets numberOfCorrectReviewsInARow to 0 if not recalled; otherwise increments it
-    public func nextReview(lastReview: Review, evaluation: Evaluation) -> Review {
-        // Delegate to the SM-2 algorithm implementation provided in the project
-        let sm2 = SM2()
-        return sm2.nextReview(lastReview: lastReview, currentEvaluation: evaluation)
+    // compute the next review state from the last review and an evaluation
+    public func nextReview(lastReview: Review, evaluation: Evaluation) -> Review
+    {
+        let _sm2 = SM2()
+        return _sm2.nextReview(
+            lastReview: lastReview,
+            currentEvaluation: evaluation
+        )
     }
 
-    // Update DB progress for a (user, flashcard) by applying SM-2 to the last stored state.
-    // Fields updated: interval_days, ease_factor, streak, last_reviewed_at, next_due_at.
-    public func updateProgress(for flashcardId: Int, userId: Int, evaluation: Evaluation) {
+    // update db progress for a (user, flashcard) by applying SM-2 to the last stored state
+    public func updateProgress(
+        for flashcardId: Int,
+        userId: Int,
+        evaluation: Evaluation
+    )
+    {
         do { _ = try DatabaseManager.ensureDatabaseExists() } catch { return }
-        var db: OpaquePointer?
-        guard sqlite3_open(DatabaseManager.databaseURL.path, &db) == SQLITE_OK else { return }
-        defer { if let db { sqlite3_close(db) } }
-        _ = sqlite3_exec(db, "PRAGMA foreign_keys = ON;", nil, nil, nil)
+        var _db: OpaquePointer?
+        guard sqlite3_open(DatabaseManager.databaseURL.path, &_db) == SQLITE_OK else { return }
+        defer { if let _db { sqlite3_close(_db) } }
+        _ = sqlite3_exec(_db, "PRAGMA foreign_keys = ON;", nil, nil, nil)
 
-        // Fetch last state
-        var stmt: OpaquePointer?
-        let selectSQL = "SELECT id, interval_days, ease_factor, streak, total_attempts, correct_attempts, avg_difficulty FROM user_flashcard_progress WHERE user_id=? AND flashcard_id=? LIMIT 1;"
-        var rowId: Int64 = 0
-        var lastInterval: Int = 0
-        var lastEF: Double = 2.5
-        var lastStreak: Int = 0
-        var totalAttemptsBefore: Int64 = 0
-        var correctAttemptsBefore: Int64 = 0
-        var oldAvgDifficulty: Double = 0.0
-        if sqlite3_prepare_v2(db, selectSQL, -1, &stmt, nil) == SQLITE_OK {
-            sqlite3_bind_int64(stmt, 1, sqlite3_int64(userId))
-            sqlite3_bind_int64(stmt, 2, sqlite3_int64(flashcardId))
-            if sqlite3_step(stmt) == SQLITE_ROW {
-                rowId = sqlite3_column_int64(stmt, 0)
-                lastInterval = Int(sqlite3_column_int64(stmt, 1))
-                lastEF = sqlite3_column_double(stmt, 2)
-                lastStreak = Int(sqlite3_column_int64(stmt, 3))
-                totalAttemptsBefore = sqlite3_column_int64(stmt, 4)
-                correctAttemptsBefore = sqlite3_column_int64(stmt, 5)
-                oldAvgDifficulty = sqlite3_column_double(stmt, 6)
+        // fetch last state
+        var _stmt: OpaquePointer?
+        let _selectSQL =
+        "SELECT id, interval_days, ease_factor, streak, total_attempts, correct_attempts, avg_difficulty " +
+        "FROM user_flashcard_progress WHERE user_id=? AND flashcard_id=? LIMIT 1;"
+        var _rowId: Int64 = 0
+        var _lastInterval: Int = 0
+        var _lastEF: Double = 2.5
+        var _lastStreak: Int = 0
+        var _totalAttemptsBefore: Int64 = 0
+        var _correctAttemptsBefore: Int64 = 0
+        var _oldAvgDifficulty: Double = 0.0
+        if sqlite3_prepare_v2(_db, _selectSQL, -1, &_stmt, nil) == SQLITE_OK
+        {
+            sqlite3_bind_int64(_stmt, 1, sqlite3_int64(userId))
+            sqlite3_bind_int64(_stmt, 2, sqlite3_int64(flashcardId))
+            if sqlite3_step(_stmt) == SQLITE_ROW
+            {
+                _rowId = sqlite3_column_int64(_stmt, 0)
+                _lastInterval = Int(sqlite3_column_int64(_stmt, 1))
+                _lastEF = sqlite3_column_double(_stmt, 2)
+                _lastStreak = Int(sqlite3_column_int64(_stmt, 3))
+                _totalAttemptsBefore = sqlite3_column_int64(_stmt, 4)
+                _correctAttemptsBefore = sqlite3_column_int64(_stmt, 5)
+                _oldAvgDifficulty = sqlite3_column_double(_stmt, 6)
             }
-            sqlite3_finalize(stmt)
+            sqlite3_finalize(_stmt)
         }
 
-        if rowId == 0 {
-            // Create a new row if missing
-            let nextProgId = DatabaseManager.nextAvailableId(db: db, table: "user_flashcard_progress") ?? 1
-            let insertSQL = "INSERT INTO user_flashcard_progress (id, user_id, flashcard_id, interval_days, ease_factor, streak, last_reviewed_at) VALUES (?,?,?,?,?,?, strftime('%Y-%m-%dT%H:%M:%fZ','now'));"
-            if sqlite3_prepare_v2(db, insertSQL, -1, &stmt, nil) == SQLITE_OK {
-                sqlite3_bind_int64(stmt, 1, nextProgId)
-                sqlite3_bind_int64(stmt, 2, sqlite3_int64(userId))
-                sqlite3_bind_int64(stmt, 3, sqlite3_int64(flashcardId))
-                sqlite3_bind_int64(stmt, 4, 0)
-                sqlite3_bind_double(stmt, 5, 2.5)
-                sqlite3_bind_int64(stmt, 6, 0)
-                _ = sqlite3_step(stmt)
-                sqlite3_finalize(stmt)
+        if _rowId == 0
+        {
+            // create a new row if missing
+            let _nextProgId = DatabaseManager.nextAvailableId(
+                db: _db,
+                table: "user_flashcard_progress"
+            ) ?? 1
+            let _insertSQL =
+            "INSERT INTO user_flashcard_progress (id, user_id, flashcard_id, interval_days, ease_factor, streak, last_reviewed_at) " +
+            "VALUES (?,?,?,?,?,?, strftime('%Y-%m-%dT%H:%M:%fZ','now'));"
+            if sqlite3_prepare_v2(_db, _insertSQL, -1, &_stmt, nil) == SQLITE_OK
+            {
+                sqlite3_bind_int64(_stmt, 1, _nextProgId)
+                sqlite3_bind_int64(_stmt, 2, sqlite3_int64(userId))
+                sqlite3_bind_int64(_stmt, 3, sqlite3_int64(flashcardId))
+                sqlite3_bind_int64(_stmt, 4, 0)
+                sqlite3_bind_double(_stmt, 5, 2.5)
+                sqlite3_bind_int64(_stmt, 6, 0)
+                _ = sqlite3_step(_stmt)
+                sqlite3_finalize(_stmt)
             }
-            // Re-fetch id and defaults
-            if sqlite3_prepare_v2(db, selectSQL, -1, &stmt, nil) == SQLITE_OK {
-                sqlite3_bind_int64(stmt, 1, sqlite3_int64(userId))
-                sqlite3_bind_int64(stmt, 2, sqlite3_int64(flashcardId))
-                if sqlite3_step(stmt) == SQLITE_ROW {
-                    rowId = sqlite3_column_int64(stmt, 0)
-                    lastInterval = Int(sqlite3_column_int64(stmt, 1))
-                    lastEF = sqlite3_column_double(stmt, 2)
-                    lastStreak = Int(sqlite3_column_int64(stmt, 3))
-                    totalAttemptsBefore = sqlite3_column_int64(stmt, 4)
-                    correctAttemptsBefore = sqlite3_column_int64(stmt, 5)
-                    oldAvgDifficulty = sqlite3_column_double(stmt, 6)
+            // re-fetch id and defaults
+            if sqlite3_prepare_v2(_db, _selectSQL, -1, &_stmt, nil) == SQLITE_OK
+            {
+                sqlite3_bind_int64(_stmt, 1, sqlite3_int64(userId))
+                sqlite3_bind_int64(_stmt, 2, sqlite3_int64(flashcardId))
+                if sqlite3_step(_stmt) == SQLITE_ROW
+                {
+                    _rowId = sqlite3_column_int64(_stmt, 0)
+                    _lastInterval = Int(sqlite3_column_int64(_stmt, 1))
+                    _lastEF = sqlite3_column_double(_stmt, 2)
+                    _lastStreak = Int(sqlite3_column_int64(_stmt, 3))
+                    _totalAttemptsBefore = sqlite3_column_int64(_stmt, 4)
+                    _correctAttemptsBefore = sqlite3_column_int64(_stmt, 5)
+                    _oldAvgDifficulty = sqlite3_column_double(_stmt, 6)
                 }
-                sqlite3_finalize(stmt)
+                sqlite3_finalize(_stmt)
             }
         }
-        guard rowId != 0 else { return }
+        guard _rowId != 0 else { return }
 
-        // Build last Review and compute next
-        let last = Review(intervalDays: Double(lastInterval), numberOfCorrectReviewsInARow: lastStreak, easeFactor: lastEF)
-        let next = nextReview(lastReview: last, evaluation: evaluation)
-        let nextIntervalDaysInt = max(1, Int(ceil(next.intervalDays)))
-        let nextDue = isoString(for: Calendar.current.date(byAdding: .day, value: nextIntervalDaysInt, to: Date()) ?? Date())
+        // build last review and compute next
+        let _last = Review(
+            intervalDays: Double(_lastInterval),
+            numberOfCorrectReviewsInARow: _lastStreak,
+            easeFactor: _lastEF
+        )
+        let _next = nextReview(lastReview: _last, evaluation: evaluation)
+        let _nextIntervalDaysInt = max(1, Int(ceil(_next.intervalDays)))
+        let _nextDue = isoString(
+            for: Calendar.current.date(byAdding: .day, value: _nextIntervalDaysInt, to: Date()) ?? Date()
+        )
         
-        let totalBefore = Int(totalAttemptsBefore)
-        let newTotalAttempts = totalBefore + 1
-        let recalled = evaluation.score.wasRecalled()
-        let newCorrectAttempts = Int(correctAttemptsBefore) + (recalled ? 1 : 0)
-        let newAvgDifficulty: Double = {
-            let oldWeighted = oldAvgDifficulty * Double(totalBefore)
-            let added = Double(evaluation.score.rawValue)
-            return (oldWeighted + added) / Double(newTotalAttempts)
+        let _totalBefore = Int(_totalAttemptsBefore)
+        let _newTotalAttempts = _totalBefore + 1
+        let _recalled = evaluation.score.wasRecalled()
+        let _newCorrectAttempts = Int(_correctAttemptsBefore) + (_recalled ? 1 : 0)
+        let _newAvgDifficulty: Double =
+        {
+            let _oldWeighted = _oldAvgDifficulty * Double(_totalBefore)
+            let _added = Double(evaluation.score.rawValue)
+            return (_oldWeighted + _added) / Double(_newTotalAttempts)
         }()
 
-        // Update row
-        let updateSQL = "UPDATE user_flashcard_progress SET interval_days=?, ease_factor=?, streak=?, last_reviewed_at=?, next_due_at=?, total_attempts=?, correct_attempts=?, avg_difficulty=? WHERE id=?;"
-        if sqlite3_prepare_v2(db, updateSQL, -1, &stmt, nil) == SQLITE_OK {
-            sqlite3_bind_int64(stmt, 1, sqlite3_int64(nextIntervalDaysInt))
-            sqlite3_bind_double(stmt, 2, next.easeFactor)
-            sqlite3_bind_int64(stmt, 3, sqlite3_int64(next.numberOfCorrectReviewsInARow))
-            sqlite3_bind_text(stmt, 4, (isoNow() as NSString).utf8String, -1, SQLITE_TRANSIENT)
-            sqlite3_bind_text(stmt, 5, (nextDue as NSString).utf8String, -1, SQLITE_TRANSIENT)
-            sqlite3_bind_int64(stmt, 6, sqlite3_int64(newTotalAttempts))
-            sqlite3_bind_int64(stmt, 7, sqlite3_int64(newCorrectAttempts))
-            sqlite3_bind_double(stmt, 8, newAvgDifficulty)
-            sqlite3_bind_int64(stmt, 9, rowId)
-            _ = sqlite3_step(stmt)
-            sqlite3_finalize(stmt)
+        // update row
+        let _updateSQL =
+        "UPDATE user_flashcard_progress SET interval_days=?, ease_factor=?, streak=?, last_reviewed_at=?, next_due_at=?, total_attempts=?, correct_attempts=?, avg_difficulty=? WHERE id=?;"
+        if sqlite3_prepare_v2(_db, _updateSQL, -1, &_stmt, nil) == SQLITE_OK
+        {
+            sqlite3_bind_int64(_stmt, 1, sqlite3_int64(_nextIntervalDaysInt))
+            sqlite3_bind_double(_stmt, 2, _next.easeFactor)
+            sqlite3_bind_int64(_stmt, 3, sqlite3_int64(_next.numberOfCorrectReviewsInARow))
+            sqlite3_bind_text(_stmt, 4, (isoNow() as NSString).utf8String, -1, SQLITE_TRANSIENT)
+            sqlite3_bind_text(_stmt, 5, (_nextDue as NSString).utf8String, -1, SQLITE_TRANSIENT)
+            sqlite3_bind_int64(_stmt, 6, sqlite3_int64(_newTotalAttempts))
+            sqlite3_bind_int64(_stmt, 7, sqlite3_int64(_newCorrectAttempts))
+            sqlite3_bind_double(_stmt, 8, _newAvgDifficulty)
+            sqlite3_bind_int64(_stmt, 9, _rowId)
+            _ = sqlite3_step(_stmt)
+            sqlite3_finalize(_stmt)
         }
 
-        // Update aggregated per-set progress (user_set_progress)
-        // Resolve set_id for this flashcard
-        var setIdForFlashcard: Int64 = 0
-        let setIdSQL = "SELECT set_id FROM flashcards WHERE id=? LIMIT 1;"
-        if sqlite3_prepare_v2(db, setIdSQL, -1, &stmt, nil) == SQLITE_OK {
-            sqlite3_bind_int64(stmt, 1, sqlite3_int64(flashcardId))
-            if sqlite3_step(stmt) == SQLITE_ROW {
-                setIdForFlashcard = sqlite3_column_int64(stmt, 0)
+        // update aggregated per-set progress (user_set_progress)
+        // resolve set_id for this flashcard
+        var _setIdForFlashcard: Int64 = 0
+        let _setIdSQL = "SELECT set_id FROM flashcards WHERE id=? LIMIT 1;"
+        if sqlite3_prepare_v2(_db, _setIdSQL, -1, &_stmt, nil) == SQLITE_OK
+        {
+            sqlite3_bind_int64(_stmt, 1, sqlite3_int64(flashcardId))
+            if sqlite3_step(_stmt) == SQLITE_ROW
+            {
+                _setIdForFlashcard = sqlite3_column_int64(_stmt, 0)
             }
-            sqlite3_finalize(stmt)
+            sqlite3_finalize(_stmt)
         }
-        if setIdForFlashcard != 0 {
-            // Aggregate totals across all cards in this set for the user
-            var setTotalAttempts: Int64 = 0
-            var setCorrectAttempts: Int64 = 0
-            var setAvgDifficulty: Double = 0.0
-            var cardCountWithAvg: Int64 = 0
-            let aggSQL = """
+        if _setIdForFlashcard != 0
+        {
+            // aggregate totals across all cards in this set for the user
+            var _setTotalAttempts: Int64 = 0
+            var _setCorrectAttempts: Int64 = 0
+            var _setAvgDifficulty: Double = 0.0
+            var _cardCountWithAvg: Int64 = 0
+            let _aggSQL =
+            """
             SELECT 
                 IFNULL(SUM(total_attempts),0),
                 IFNULL(SUM(correct_attempts),0),
@@ -142,22 +173,25 @@ public final class SM2Scheduler {
             JOIN flashcards f ON f.id = p.flashcard_id
             WHERE p.user_id=? AND f.set_id=?;
             """
-            if sqlite3_prepare_v2(db, aggSQL, -1, &stmt, nil) == SQLITE_OK {
-                sqlite3_bind_int64(stmt, 1, sqlite3_int64(userId))
-                sqlite3_bind_int64(stmt, 2, setIdForFlashcard)
-                if sqlite3_step(stmt) == SQLITE_ROW {
-                    setTotalAttempts = sqlite3_column_int64(stmt, 0)
-                    setCorrectAttempts = sqlite3_column_int64(stmt, 1)
-                    setAvgDifficulty = sqlite3_column_double(stmt, 2)
-                    cardCountWithAvg = sqlite3_column_int64(stmt, 3)
+            if sqlite3_prepare_v2(_db, _aggSQL, -1, &_stmt, nil) == SQLITE_OK
+            {
+                sqlite3_bind_int64(_stmt, 1, sqlite3_int64(userId))
+                sqlite3_bind_int64(_stmt, 2, _setIdForFlashcard)
+                if sqlite3_step(_stmt) == SQLITE_ROW
+                {
+                    _setTotalAttempts = sqlite3_column_int64(_stmt, 0)
+                    _setCorrectAttempts = sqlite3_column_int64(_stmt, 1)
+                    _setAvgDifficulty = sqlite3_column_double(_stmt, 2)
+                    _cardCountWithAvg = sqlite3_column_int64(_stmt, 3)
                 }
-                sqlite3_finalize(stmt)
+                sqlite3_finalize(_stmt)
             }
 
-            // Compute due counts (today and total)
-            var dueToday: Int64 = 0
-            var dueTotal: Int64 = 0
-            let dueSQL = """
+            // compute due counts (today and total)
+            var _dueToday: Int64 = 0
+            var _dueTotal: Int64 = 0
+            let _dueSQL =
+            """
             SELECT 
                 SUM(CASE WHEN p.next_due_at IS NULL OR date(p.next_due_at) <= date('now') THEN 1 ELSE 0 END) AS total_due,
                 SUM(CASE WHEN p.next_due_at IS NULL OR date(p.next_due_at) = date('now') THEN 1 ELSE 0 END) AS due_today
@@ -165,18 +199,21 @@ public final class SM2Scheduler {
             JOIN flashcards f ON f.id = p.flashcard_id
             WHERE p.user_id=? AND f.set_id=?;
             """
-            if sqlite3_prepare_v2(db, dueSQL, -1, &stmt, nil) == SQLITE_OK {
-                sqlite3_bind_int64(stmt, 1, sqlite3_int64(userId))
-                sqlite3_bind_int64(stmt, 2, setIdForFlashcard)
-                if sqlite3_step(stmt) == SQLITE_ROW {
-                    dueTotal = sqlite3_column_int64(stmt, 0)
-                    dueToday = sqlite3_column_int64(stmt, 1)
+            if sqlite3_prepare_v2(_db, _dueSQL, -1, &_stmt, nil) == SQLITE_OK
+            {
+                sqlite3_bind_int64(_stmt, 1, sqlite3_int64(userId))
+                sqlite3_bind_int64(_stmt, 2, _setIdForFlashcard)
+                if sqlite3_step(_stmt) == SQLITE_ROW
+                {
+                    _dueTotal = sqlite3_column_int64(_stmt, 0)
+                    _dueToday = sqlite3_column_int64(_stmt, 1)
                 }
-                sqlite3_finalize(stmt)
+                sqlite3_finalize(_stmt)
             }
 
-            // Upsert into user_set_progress
-            let upsertSQL = """
+            // upsert into user_set_progress
+            let _upsertSQL =
+            """
             INSERT INTO user_set_progress (user_id, set_id, last_reviewed_at, total_attempts, correct_attempts, avg_difficulty, cards_due_today, cards_due_total)
             VALUES (?,?,?,?,?,?,?,?)
             ON CONFLICT(user_id, set_id) DO UPDATE SET
@@ -187,148 +224,172 @@ public final class SM2Scheduler {
                 cards_due_today=excluded.cards_due_today,
                 cards_due_total=excluded.cards_due_total;
             """
-            if sqlite3_prepare_v2(db, upsertSQL, -1, &stmt, nil) == SQLITE_OK {
-                sqlite3_bind_int64(stmt, 1, sqlite3_int64(userId))
-                sqlite3_bind_int64(stmt, 2, setIdForFlashcard)
-                sqlite3_bind_text(stmt, 3, (isoNow() as NSString).utf8String, -1, SQLITE_TRANSIENT)
-                sqlite3_bind_int64(stmt, 4, setTotalAttempts)
-                sqlite3_bind_int64(stmt, 5, setCorrectAttempts)
-                sqlite3_bind_double(stmt, 6, setAvgDifficulty)
-                sqlite3_bind_int64(stmt, 7, dueToday)
-                sqlite3_bind_int64(stmt, 8, dueTotal)
-                _ = sqlite3_step(stmt)
-                sqlite3_finalize(stmt)
+            if sqlite3_prepare_v2(_db, _upsertSQL, -1, &_stmt, nil) == SQLITE_OK
+            {
+                sqlite3_bind_int64(_stmt, 1, sqlite3_int64(userId))
+                sqlite3_bind_int64(_stmt, 2, _setIdForFlashcard)
+                sqlite3_bind_text(_stmt, 3, (isoNow() as NSString).utf8String, -1, SQLITE_TRANSIENT)
+                sqlite3_bind_int64(_stmt, 4, _setTotalAttempts)
+                sqlite3_bind_int64(_stmt, 5, _setCorrectAttempts)
+                sqlite3_bind_double(_stmt, 6, _setAvgDifficulty)
+                sqlite3_bind_int64(_stmt, 7, _dueToday)
+                sqlite3_bind_int64(_stmt, 8, _dueTotal)
+                _ = sqlite3_step(_stmt)
+                sqlite3_finalize(_stmt)
             }
             #if DEBUG
-            let setAvgStr = String(format: "%.2f", setAvgDifficulty)
-            print("[SM2Scheduler] Updated set progress — set_id=\(setIdForFlashcard), user_id=\(userId), total_attempts=\(setTotalAttempts), correct_attempts=\(setCorrectAttempts), avg_difficulty=\(setAvgStr), cards_due_today=\(dueToday), cards_due_total=\(dueTotal)")
+            let _setAvgStr = String(format: "%.2f", _setAvgDifficulty)
+            print(
+                "[SM2Scheduler] Updated set progress — set_id=\(_setIdForFlashcard), user_id=\(userId), total_attempts=\(_setTotalAttempts), correct_attempts=\(_setCorrectAttempts), avg_difficulty=\(_setAvgStr), cards_due_today=\(_dueToday), cards_due_total=\(_dueTotal)"
+            )
             #endif
         }
 
         #if DEBUG
-        let efStr = String(format: "%.3f", next.easeFactor)
-        let avgStr = String(format: "%.2f", newAvgDifficulty)
-        print("[SM2Scheduler] Updated progress — flashcard_id=\(flashcardId), user_id=\(userId), interval_days=\(nextIntervalDaysInt), ease_factor=\(efStr), next_due_at=\(nextDue), total_attempts=\(newTotalAttempts), correct_attempts=\(newCorrectAttempts), avg_difficulty=\(avgStr)")
+        let _efStr = String(format: "%.3f", _next.easeFactor)
+        let _avgStr = String(format: "%.2f", _newAvgDifficulty)
+        print(
+            "[SM2Scheduler] Updated progress — flashcard_id=\(flashcardId), user_id=\(userId), interval_days=\(_nextIntervalDaysInt), ease_factor=\(_efStr), next_due_at=\(_nextDue), total_attempts=\(_newTotalAttempts), correct_attempts=\(_newCorrectAttempts), avg_difficulty=\(_avgStr)"
+        )
         #endif
     }
 
-    // Aggregate flashcard urgency into set-level recommendations for a user.
-    // Returns a list of (setId, score) sorted by highest urgency first.
-    public func rankSetsForUser(userId: Int) -> [(setId: Int, score: Double)] {
+    // aggregate flashcard urgency into set-level recommendations for a user
+    public func rankSetsForUser(userId: Int) -> [(setId: Int, score: Double)]
+    {
         do { _ = try DatabaseManager.ensureDatabaseExists() } catch { return [] }
-        var db: OpaquePointer?
-        guard sqlite3_open(DatabaseManager.databaseURL.path, &db) == SQLITE_OK else { return [] }
-        defer { if let db { sqlite3_close(db) } }
-        _ = sqlite3_exec(db, "PRAGMA foreign_keys = ON;", nil, nil, nil)
+        var _db: OpaquePointer?
+        guard sqlite3_open(DatabaseManager.databaseURL.path, &_db) == SQLITE_OK else { return [] }
+        defer { if let _db { sqlite3_close(_db) } }
+        _ = sqlite3_exec(_db, "PRAGMA foreign_keys = ON;", nil, nil, nil)
 
-        let sql = """
+        let _sql =
+        """
         SELECT f.set_id, p.next_due_at
         FROM user_flashcard_progress p
         JOIN flashcards f ON f.id = p.flashcard_id
         JOIN flashcard_sets s ON s.id = f.set_id
         WHERE p.user_id=?;
         """
-        var stmt: OpaquePointer?
-        var scoresBySet: [Int64: Double] = [:]
-        if sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK {
-            sqlite3_bind_int64(stmt, 1, sqlite3_int64(userId))
-            while sqlite3_step(stmt) == SQLITE_ROW {
-                let setId = sqlite3_column_int64(stmt, 0)
-                let dueStr = sqlite3_column_text(stmt, 1).flatMap { String(cString: $0) }
-                let score = computeDueScore(nextDueAt: dueStr)
-                scoresBySet[setId, default: 0.0] += score
+        var _stmt: OpaquePointer?
+        var _scoresBySet: [Int64: Double] = [:]
+        if sqlite3_prepare_v2(_db, _sql, -1, &_stmt, nil) == SQLITE_OK
+        {
+            sqlite3_bind_int64(_stmt, 1, sqlite3_int64(userId))
+            while sqlite3_step(_stmt) == SQLITE_ROW
+            {
+                let _setId = sqlite3_column_int64(_stmt, 0)
+                let _dueStr = sqlite3_column_text(_stmt, 1).flatMap { String(cString: $0) }
+                let _score = computeDueScore(nextDueAt: _dueStr)
+                _scoresBySet[_setId, default: 0.0] += _score
             }
-            sqlite3_finalize(stmt)
+            sqlite3_finalize(_stmt)
         }
-        var ranked: [(setId: Int, score: Double)] = scoresBySet.map { (Int($0.key), $0.value) }
-        ranked.sort { (a, b) in
-            if a.score == b.score { return a.setId < b.setId }
-            return a.score > b.score
+        var _ranked: [(setId: Int, score: Double)] = _scoresBySet.map
+        { (Int($0.key), $0.value) }
+        _ranked.sort
+        { _a, _b in
+            if _a.score == _b.score { return _a.setId < _b.setId }
+            return _a.score > _b.score
         }
         #if DEBUG
-        if ranked.isEmpty {
+        if _ranked.isEmpty
+        {
             print("[SM2Scheduler] No progress found for user_id=\(userId)")
-        } else {
+        }
+        else
+        {
             print("[SM2Scheduler] Ranked sets for user_id=\(userId):")
-            for (sid, sc) in ranked {
-                print("  • set_id=\(sid) score=\(String(format: "%.3f", sc))")
+            for (_sid, _sc) in _ranked
+            {
+                print("  • set_id=\(_sid) score=\(String(format: "%.3f", _sc))")
             }
-            if let top = ranked.first {
-                print("[SM2Scheduler] Most urgent set_id=\(top.setId) score=\(String(format: "%.3f", top.score))")
+            if let _top = _ranked.first
+            {
+                print(
+                    "[SM2Scheduler] Most urgent set_id=\(_top.setId) score=\(String(format: "%.3f", _top.score))"
+                )
             }
         }
         #endif
-        return ranked
+        return _ranked
     }
 
-    // Return flashcard IDs in a set that are due now or overdue for a user.
-    // - next_due_at <= now (or NULL treated as due)
-    public func dueFlashcards(for userId: Int, setId: Int) -> [Int] {
+    // return flashcard ids in a set that are due now or overdue for a user
+    public func dueFlashcards(for userId: Int, setId: Int) -> [Int]
+    {
         do { _ = try DatabaseManager.ensureDatabaseExists() } catch { return [] }
-        var db: OpaquePointer?
-        guard sqlite3_open(DatabaseManager.databaseURL.path, &db) == SQLITE_OK else { return [] }
-        defer { if let db { sqlite3_close(db) } }
-        _ = sqlite3_exec(db, "PRAGMA foreign_keys = ON;", nil, nil, nil)
+        var _db: OpaquePointer?
+        guard sqlite3_open(DatabaseManager.databaseURL.path, &_db) == SQLITE_OK else { return [] }
+        defer { if let _db { sqlite3_close(_db) } }
+        _ = sqlite3_exec(_db, "PRAGMA foreign_keys = ON;", nil, nil, nil)
 
-        let sql = """
+        let _sql =
+        """
         SELECT p.flashcard_id
         FROM user_flashcard_progress p
         JOIN flashcards f ON f.id = p.flashcard_id
         WHERE p.user_id=? AND f.set_id=?
           AND (p.next_due_at IS NULL OR p.next_due_at <= strftime('%Y-%m-%dT%H:%M:%fZ','now'));
         """
-        var stmt: OpaquePointer?
-        var result: [Int] = []
-        if sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK {
-            sqlite3_bind_int64(stmt, 1, sqlite3_int64(userId))
-            sqlite3_bind_int64(stmt, 2, sqlite3_int64(setId))
-            while sqlite3_step(stmt) == SQLITE_ROW {
-                let fid = Int(sqlite3_column_int64(stmt, 0))
-                result.append(fid)
+        var _stmt: OpaquePointer?
+        var _result: [Int] = []
+        if sqlite3_prepare_v2(_db, _sql, -1, &_stmt, nil) == SQLITE_OK
+        {
+            sqlite3_bind_int64(_stmt, 1, sqlite3_int64(userId))
+            sqlite3_bind_int64(_stmt, 2, sqlite3_int64(setId))
+            while sqlite3_step(_stmt) == SQLITE_ROW
+            {
+                let _fid = Int(sqlite3_column_int64(_stmt, 0))
+                _result.append(_fid)
             }
-            sqlite3_finalize(stmt)
+            sqlite3_finalize(_stmt)
         }
         #if DEBUG
-        print("[SM2Scheduler] Found \(result.count) due flashcards for user_id=\(userId), set_id=\(setId)")
+        print(
+            "[SM2Scheduler] Found \(_result.count) due flashcards for user_id=\(userId), set_id=\(setId)"
+        )
         #endif
-        return result
+        return _result
     }
 }
 
 // MARK: - Private helpers
-private extension SM2Scheduler {
-
-    // Compute a due score based on when the card is due relative to now.
-    // - If due now or overdue: 1.0
-    // - Otherwise: 1.0 / (days until due + 1)
-    func computeDueScore(nextDueAt: String?) -> Double {
-        guard let s = nextDueAt, let due = parseISO(s) else {
-            // If we don't have a due date, treat as urgent to surface unknowns
+private extension SM2Scheduler
+{
+    // compute a due score based on when the card is due relative to now
+    func computeDueScore(nextDueAt: String?) -> Double
+    {
+        guard let _s = nextDueAt, let _due = parseISO(_s) else
+        {
+            // if we do not have a due date, treat as urgent to surface unknowns
             return 1.0
         }
-        let now = Date()
-        if due <= now { return 1.0 }
-        let seconds = due.timeIntervalSince(now)
-        let days = max(0.0, ceil(seconds / 86_400.0))
-        return 1.0 / (days + 1.0)
+        let _now = Date()
+        if _due <= _now { return 1.0 }
+        let _seconds = _due.timeIntervalSince(_now)
+        let _days = max(0.0, ceil(_seconds / 86_400.0))
+        return 1.0 / (_days + 1.0)
     }
 
-    // Parse an ISO-8601 UTC string used by the DB into a Date.
-    func parseISO(_ s: String) -> Date? {
-        let fmt = DateFormatter()
-        fmt.locale = Locale(identifier: "en_US_POSIX")
-        fmt.timeZone = TimeZone(secondsFromGMT: 0)
-        fmt.dateFormat = "yyyy-MM-dd'T'HH:mm:ss.SSS'Z'"
-        return fmt.date(from: s)
+    // parse an ISO-8601 UTC string used by the database into a date
+    func parseISO(_ s: String) -> Date?
+    {
+        let _fmt = DateFormatter()
+        _fmt.locale = Locale(identifier: "en_US_POSIX")
+        _fmt.timeZone = TimeZone(secondsFromGMT: 0)
+        _fmt.dateFormat = "yyyy-MM-dd'T'HH:mm:ss.SSS'Z'"
+        return _fmt.date(from: s)
     }
 
     func isoNow() -> String { isoString(for: Date()) }
 
-    func isoString(for date: Date) -> String {
-        let fmt = DateFormatter()
-        fmt.locale = Locale(identifier: "en_US_POSIX")
-        fmt.timeZone = TimeZone(secondsFromGMT: 0)
-        fmt.dateFormat = "yyyy-MM-dd'T'HH:mm:ss.SSS'Z'"
-        return fmt.string(from: date)
+    func isoString(for date: Date) -> String
+    {
+        let _fmt = DateFormatter()
+        _fmt.locale = Locale(identifier: "en_US_POSIX")
+        _fmt.timeZone = TimeZone(secondsFromGMT: 0)
+        _fmt.dateFormat = "yyyy-MM-dd'T'HH:mm:ss.SSS'Z'"
+        return _fmt.string(from: date)
     }
 }

@@ -9,7 +9,10 @@ import SwiftUI
 import Foundation
 import SQLite3
 
-fileprivate let SQLITE_TRANSIENT = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
+fileprivate let SQLITE_TRANSIENT = unsafeBitCast(
+    -1,
+    to: sqlite3_destructor_type.self
+)
 
 extension AllDecksActions
 {
@@ -21,63 +24,74 @@ extension AllDecksActions
     }
 
     // in-memory clipboard for the app
-    fileprivate static var clipboard: ClipboardItem? = nil
+    fileprivate static var _clipboard: ClipboardItem? = nil
 
-    // copies a node (folder or set) to clipboard
+    // copies a node (folder or set) to the clipboard
     static func copy(_ node: Node)
     {
         switch node
         {
-        case .folder(let f):
-            clipboard = .folder(name: f.name)
-        case .set(let s):
-            clipboard = .set(name: s.name)
+        case .folder(let _f):
+            _clipboard = .folder(name: _f.name)
+        case .set(let _s):
+            _clipboard = .set(name: _s.name)
         }
     }
 
-    // checks if clipboard has an item
+    // checks if the clipboard has an item
     static func hasClipboardItem() -> Bool
     {
-        clipboard != nil
+        _clipboard != nil
     }
 
     // checks if paste is possible into a node
     static func canPaste(into node: Node) -> Bool
     {
-        clipboard != nil
+        _clipboard != nil
     }
 
-    // pastes clipboard item into the given node
+    // pastes the clipboard item into the given node
     static func paste(into node: Node)
     {
-        guard let root = resolveUserRoot(), let username = UserSession.currentUsername else { return }
-        guard let item = clipboard else { return }
+        guard let _root = resolveUserRoot(),
+              let _username = UserSession.currentUsername else { return }
+        guard let _item = _clipboard else { return }
 
-        let destFolderURL: URL?
+        let _destFolderUrl: URL?
         switch node
         {
-        case .folder(let f):
-            destFolderURL = findFolderURL(named: f.name, under: root)
-        case .set(let s):
-            if let setURL = findSetFileURL(named: s.name, under: root)
+        case .folder(let _f):
+            _destFolderUrl = findFolderURL(named: _f.name, under: _root)
+        case .set(let _s):
+            if let _setUrl = findSetFileURL(named: _s.name, under: _root)
             {
-                destFolderURL = setURL.deletingLastPathComponent()
+                _destFolderUrl = _setUrl.deletingLastPathComponent()
             }
             else
             {
-                destFolderURL = nil
+                _destFolderUrl = nil
             }
         }
-        guard let destination = destFolderURL else { return }
+        guard let _destination = _destFolderUrl else { return }
 
         do
         {
-            switch item
+            switch _item
             {
-            case .folder(let name):
-                try cp_pasteFolder(named: name, to: destination, underRoot: root, username: username)
-            case .set(let name):
-                try cp_pasteSet(named: name, to: destination, underRoot: root, username: username)
+            case .folder(let _name):
+                try cp_pasteFolder(
+                    named: _name,
+                    to: _destination,
+                    underRoot: _root,
+                    username: _username
+                )
+            case .set(let _name):
+                try cp_pasteSet(
+                    named: _name,
+                    to: _destination,
+                    underRoot: _root,
+                    username: _username
+                )
             }
         }
         catch
@@ -94,54 +108,122 @@ extension AllDecksActions
 fileprivate extension AllDecksActions
 {
     // copies a set file and inserts it into the database
-    static func cp_pasteSet(named setName: String, to destinationFolder: URL, underRoot root: URL, username: String) throws
+    static func cp_pasteSet(
+        named setName: String,
+        to destinationFolder: URL,
+        underRoot root: URL,
+        username: String
+    ) throws
     {
-        let fm = FileManager.default
-        guard let sourceURL = findSetFileURL(named: setName, under: root) else
+        let _fm = FileManager.default
+        guard let _sourceUrl = findSetFileURL(named: setName, under: root) else
         {
-            throw NSError(domain: "AllDecksActions", code: 1, userInfo: [NSLocalizedDescriptionKey: "Source set not found"])
+            throw NSError(
+                domain: "AllDecksActions",
+                code: 1,
+                userInfo: [NSLocalizedDescriptionKey: "Source set not found"]
+            )
         }
-        let ext = sourceURL.pathExtension
-        let base = sourceURL.deletingPathExtension().lastPathComponent
-        let newBase = nextAvailableName(for: base, in: destinationFolder, isDirectory: false, fileExtension: ext)
-        let destURL = destinationFolder.appendingPathComponent(newBase).appendingPathExtension(ext)
-        try fm.copyItem(at: sourceURL, to: destURL)
-        SetPersistence.dbInsertSetRecord(fileURL: destURL, setName: destURL.deletingPathExtension().lastPathComponent, username: username)
-        SetPersistence.syncFlashcardsForSet(fileURL: destURL, username: username)
+        let _ext = _sourceUrl.pathExtension
+        let _base = _sourceUrl.deletingPathExtension().lastPathComponent
+        let _newBase = nextAvailableName(
+            for: _base,
+            in: destinationFolder,
+            isDirectory: false,
+            fileExtension: _ext
+        )
+        let _destUrl = destinationFolder
+            .appendingPathComponent(_newBase)
+            .appendingPathExtension(_ext)
+        try _fm.copyItem(at: _sourceUrl, to: _destUrl)
+        SetPersistence.dbInsertSetRecord(
+            fileURL: _destUrl,
+            setName: _destUrl.deletingPathExtension().lastPathComponent,
+            username: username
+        )
+        SetPersistence.syncFlashcardsForSet(
+            fileURL: _destUrl,
+            username: username
+        )
     }
 
-    // copies a folder and its contents, inserts into database
-    static func cp_pasteFolder(named folderName: String, to destinationFolder: URL, underRoot root: URL, username: String) throws
+    // copies a folder and its contents, then inserts into the database
+    static func cp_pasteFolder(
+        named folderName: String,
+        to destinationFolder: URL,
+        underRoot root: URL,
+        username: String
+    ) throws
     {
-        let fm = FileManager.default
-        guard let sourceURL = findFolderURL(named: folderName, under: root) else
+        let _fm = FileManager.default
+        guard let _sourceUrl = findFolderURL(named: folderName, under: root) else
         {
-            throw NSError(domain: "AllDecksActions", code: 2, userInfo: [NSLocalizedDescriptionKey: "Source folder not found"])
+            throw NSError(
+                domain: "AllDecksActions",
+                code: 2,
+                userInfo: [NSLocalizedDescriptionKey: "Source folder not found"]
+            )
         }
-        let newName = nextAvailableName(for: sourceURL.lastPathComponent, in: destinationFolder, isDirectory: true, fileExtension: nil)
-        let destURL = destinationFolder.appendingPathComponent(newName, isDirectory: true)
-        try fm.copyItem(at: sourceURL, to: destURL)
-        cp_dbInsertFolder(at: destURL, underRoot: root, username: username)
-        cp_dbInsertSetsRecursively(under: destURL, underRoot: root, username: username)
+        let _newName = nextAvailableName(
+            for: _sourceUrl.lastPathComponent,
+            in: destinationFolder,
+            isDirectory: true,
+            fileExtension: nil
+        )
+        let _destUrl = destinationFolder.appendingPathComponent(
+            _newName,
+            isDirectory: true
+        )
+        try _fm.copyItem(at: _sourceUrl, to: _destUrl)
+        cp_dbInsertFolder(
+            at: _destUrl,
+            underRoot: root,
+            username: username
+        )
+        cp_dbInsertSetsRecursively(
+            under: _destUrl,
+            underRoot: root,
+            username: username
+        )
     }
 
     // recursively inserts sets and folders into the database
-    static func cp_dbInsertSetsRecursively(under folder: URL, underRoot root: URL, username: String)
+    static func cp_dbInsertSetsRecursively(
+        under folder: URL,
+        underRoot root: URL,
+        username: String
+    )
     {
-        let fm = FileManager.default
-        guard let enumerator = fm.enumerator(at: folder, includingPropertiesForKeys: [.isDirectoryKey], options: [.skipsHiddenFiles]) else { return }
-        for case let url as URL in enumerator
+        let _fm = FileManager.default
+        guard let _enumerator = _fm.enumerator(
+            at: folder,
+            includingPropertiesForKeys: [.isDirectoryKey],
+            options: [.skipsHiddenFiles]
+        ) else { return }
+        for case let _url as URL in _enumerator
         {
-            let isDir = (try? url.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) ?? false
-            if isDir
+            let _isDir = (try? _url.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) ?? false
+            if _isDir
             {
-                cp_dbInsertFolder(at: url, underRoot: root, username: username)
+                cp_dbInsertFolder(
+                    at: _url,
+                    underRoot: root,
+                    username: username
+                )
             }
             else
             {
-                if url.pathExtension.lowercased() == "json" {
-                    SetPersistence.dbInsertSetRecord(fileURL: url, setName: url.deletingPathExtension().lastPathComponent, username: username)
-                    SetPersistence.syncFlashcardsForSet(fileURL: url, username: username)
+                if _url.pathExtension.lowercased() == "json"
+                {
+                    SetPersistence.dbInsertSetRecord(
+                        fileURL: _url,
+                        setName: _url.deletingPathExtension().lastPathComponent,
+                        username: username
+                    )
+                    SetPersistence.syncFlashcardsForSet(
+                        fileURL: _url,
+                        username: username
+                    )
                 }
             }
         }
@@ -150,15 +232,30 @@ fileprivate extension AllDecksActions
 
 fileprivate extension AllDecksActions
 {
-    // inserts a set into the database
-    static func cp_dbInsertSet(fileURL: URL, underRoot root: URL, username: String)
+    // inserts a set into the database and synchronises its flashcards
+    static func cp_dbInsertSet(
+        fileURL: URL,
+        underRoot root: URL,
+        username: String
+    )
     {
-        SetPersistence.dbInsertSetRecord(fileURL: fileURL, setName: fileURL.deletingPathExtension().lastPathComponent, username: username)
-        SetPersistence.syncFlashcardsForSet(fileURL: fileURL, username: username)
+        SetPersistence.dbInsertSetRecord(
+            fileURL: fileURL,
+            setName: fileURL.deletingPathExtension().lastPathComponent,
+            username: username
+        )
+        SetPersistence.syncFlashcardsForSet(
+            fileURL: fileURL,
+            username: username
+        )
     }
 
     // inserts a folder into the database, creating parent folders as needed
-    static func cp_dbInsertFolder(at url: URL, underRoot root: URL, username: String)
+    static func cp_dbInsertFolder(
+        at url: URL,
+        underRoot root: URL,
+        username: String
+    )
     {
         do
         {
@@ -168,29 +265,40 @@ fileprivate extension AllDecksActions
         {
             return
         }
-        var db: OpaquePointer?
-        guard sqlite3_open(DatabaseManager.databaseURL.path, &db) == SQLITE_OK else { return }
+        var _db: OpaquePointer?
+        guard sqlite3_open(DatabaseManager.databaseURL.path, &_db) == SQLITE_OK else
+        {
+            return
+        }
         defer
         {
-            if let db
+            if let _db
             {
-                sqlite3_close(db)
+                sqlite3_close(_db)
             }
         }
 
-        guard let userId = SetPersistence.dbUserId(for: username, db: db) else { return }
-
-        let rootPath = root.path.hasSuffix("/") ? root.path : root.path + "/"
-        let rel = url.path.replacingOccurrences(of: rootPath, with: "")
-        let components = rel.split(separator: "/").map(String.init)
-        if components.isEmpty { return }
-
-        var parentId: Int? = nil
-        for name in components where !name.isEmpty
+        guard let _userId = SetPersistence.dbUserId(for: username, db: _db) else
         {
-            if let id = SetPersistence.dbFindOrCreateFolder(userId: userId, parentId: parentId, name: name, db: db)
+            return
+        }
+
+        let _rootPath = root.path.hasSuffix("/") ? root.path : root.path + "/"
+        let _rel = url.path.replacingOccurrences(of: _rootPath, with: "")
+        let _components = _rel.split(separator: "/").map(String.init)
+        if _components.isEmpty { return }
+
+        var _parentId: Int? = nil
+        for _name in _components where !_name.isEmpty
+        {
+            if let _id = SetPersistence.dbFindOrCreateFolder(
+                userId: _userId,
+                parentId: _parentId,
+                name: _name,
+                db: _db
+            )
             {
-                parentId = id
+                _parentId = _id
             }
             else
             {
@@ -199,4 +307,3 @@ fileprivate extension AllDecksActions
         }
     }
 }
-

@@ -1,21 +1,30 @@
 import Foundation
 import AppKit
 
+// shows a simple informational alert on the main thread without blocking background callers
 @discardableResult
-public func showAlert(_ message: String, title: String = "Notice") -> Bool {
-    // Ensure runs on main thread
-    if !Thread.isMainThread {
-        DispatchQueue.main.async {
+public func showAlert(
+    _ message: String,
+    title: String = "Notice"
+) -> Bool
+{
+    // ensure runs on main thread
+    if !Thread.isMainThread
+    {
+        DispatchQueue.main.async
+        {
             _ = showAlert(message, title: title)
         }
         return false
     }
-    let alert = NSAlert()
-    alert.alertStyle = .informational
-    alert.messageText = title
-    alert.informativeText = message
-    alert.addButton(withTitle: "OK")
+
+    let _alert = NSAlert()
+    _alert.alertStyle = .informational
+    _alert.messageText = title
+    _alert.informativeText = message
+    _alert.addButton(withTitle: "OK")
+
     NSApp.activate(ignoringOtherApps: true)
-    _ = alert.runModal()
+    _ = _alert.runModal()
     return true
 }

@@ -1,9 +1,11 @@
 import SwiftUI
 import Foundation
 import SQLite3
+
 fileprivate let SQLITE_TRANSIENT = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
 
-struct FlashcardReview: View {
+struct FlashcardReview: View
+{
     let set: FlashcardSet
     var onBack: (() -> Void)? = nil
     @Environment(\.dismiss) private var dismiss
@@ -27,7 +29,8 @@ struct FlashcardReview: View {
     @State private var sessionReviewedFlashcardIds: [Int] = []
     @State private var showSummary: Bool = false
 
-    private struct SessionSummary {
+    private struct SessionSummary
+    {
         let totalReviewed: Int
         let percentCorrect: Double
         let averageDifficulty: Double
@@ -36,18 +39,24 @@ struct FlashcardReview: View {
     @State private var summaryData: SessionSummary? = nil
 
     private var hasCards: Bool { !cards.isEmpty }
-    private var currentCard: (AttributedString, AttributedString)? {
+    private var currentCard: (AttributedString, AttributedString)?
+    {
         guard hasCards, cards.indices.contains(currentIndex) else { return nil }
         return cards[currentIndex]
     }
-    private var isCurrentCardSelected: Bool {
+    private var isCurrentCardSelected: Bool
+    {
         selections.indices.contains(currentIndex) && selections[currentIndex] != nil
     }
 
-    var body: some View {
-        ZStack {
-            (AppColors.background as Color? ?? Color.black.opacity(0.95)).ignoresSafeArea()
-            VStack(spacing: 18) {
+    var body: some View
+    {
+        ZStack
+        {
+            (AppColors.background as Color? ?? Color.black.opacity(0.95))
+                .ignoresSafeArea()
+            VStack(spacing: 18)
+            {
                 topBar
                 Spacer(minLength: 8)
                 cardArea
@@ -59,21 +68,31 @@ struct FlashcardReview: View {
         }
         .onAppear { loadCards() }
         .onChange(of: set.id) { _, _ in loadCards() }
-        .sheet(isPresented: $showSummary) {
+        .sheet(isPresented: $showSummary)
+        {
             summarySheetView
         }
-        .onDisappear {
-            if sessionStarted, !sessionEnded, let uid = sessionUserId, let sid = sessionSetId {
-                GameSessionTracker.shared.endSession(userId: uid, setId: sid, mode: .flashcard)
+        .onDisappear
+        {
+            if sessionStarted, !sessionEnded, let _uid = sessionUserId, let _sid = sessionSetId
+            {
+                GameSessionTracker.shared.endSession(
+                    userId: _uid,
+                    setId: _sid,
+                    mode: .flashcard
+                )
                 sessionEnded = true
             }
         }
     }
 
     // MARK: - Top Bar
-    private var topBar: some View {
-        HStack(spacing: 12) {
-            Button(action: { if let onBack { onBack() } else { dismiss() } }) {
+    private var topBar: some View
+    {
+        HStack(spacing: 12)
+        {
+            Button(action: { if let onBack { onBack() } else { dismiss() } })
+            {
                 Image(systemName: "xmark")
                     .font(.system(size: 16, weight: .semibold))
                     .foregroundStyle(.white)
@@ -84,7 +103,8 @@ struct FlashcardReview: View {
                 .font(.system(size: 24, weight: .semibold))
                 .foregroundStyle(.white)
             Spacer()
-            if hasCards {
+            if hasCards
+            {
                 Text("\(currentIndex + 1) / \(cards.count)")
                     .font(.system(size: 14, weight: .semibold))
                     .foregroundStyle(.white.opacity(0.85))
@@ -100,24 +120,33 @@ struct FlashcardReview: View {
     }
 
     // MARK: - Card Area
-    private var cardArea: some View {
-        ZStack {
+    private var cardArea: some View
+    {
+        ZStack
+        {
             RoundedRectangle(cornerRadius: 22, style: .continuous)
                 .fill(Color.clear)
-                .glassEffect(.regular.interactive(), in: .rect(cornerRadius: 22))
+                .glassEffect(
+                    .regular.interactive(),
+                    in: .rect(cornerRadius: 22)
+                )
                 .overlay(
                     RoundedRectangle(cornerRadius: 22, style: .continuous)
                         .stroke(Color.white.opacity(0.10), lineWidth: 1)
                 )
-            Group {
-                if isLoading {
+            Group
+            {
+                if isLoading
+                {
                     ProgressView()
                         .progressViewStyle(.circular)
                         .tint(.white)
-                } else if let card = currentCard {
-                    ZStack {
-                        // Front side
-                        Text(card.0)
+                }
+                else if let _card = currentCard
+                {
+                    ZStack
+                    {
+                        Text(_card.0)
                             .lineLimit(6)
                             .minimumScaleFactor(0.7)
                             .multilineTextAlignment(.center)
@@ -128,8 +157,7 @@ struct FlashcardReview: View {
                                 .degrees(showingFront ? 0 : 180),
                                 axis: (x: 0, y: 1, z: 0)
                             )
-                        // Back side
-                        Text(card.1)
+                        Text(_card.1)
                             .lineLimit(6)
                             .minimumScaleFactor(0.7)
                             .multilineTextAlignment(.center)
@@ -143,9 +171,15 @@ struct FlashcardReview: View {
                     }
                     .padding(.vertical, 40)
                     .scaleEffect(showingFront ? 1.0 : 0.985)
-                    .animation(.spring(response: 0.35, dampingFraction: 0.85), value: showingFront)
-                } else {
-                    VStack(spacing: 8) {
+                    .animation(
+                        .spring(response: 0.35, dampingFraction: 0.85),
+                        value: showingFront
+                    )
+                }
+                else
+                {
+                    VStack(spacing: 8)
+                    {
                         Image(systemName: "rectangle.stack")
                             .font(.system(size: 28, weight: .bold))
                             .foregroundStyle(Color.white.opacity(0.85))
@@ -156,8 +190,10 @@ struct FlashcardReview: View {
                 }
             }
         }
-        .overlay(alignment: .topLeading) {
-            if hasCards {
+        .overlay(alignment: .topLeading)
+        {
+            if hasCards
+            {
                 Text(showingFront ? "Term" : "Definition")
                     .font(.caption2.weight(.semibold))
                     .foregroundStyle(Color.white.opacity(0.9))
@@ -178,25 +214,40 @@ struct FlashcardReview: View {
         }
         .frame(maxWidth: 820)
         .frame(height: 420)
-        .shadow(color: Color.black.opacity(0.25), radius: 20, x: 0, y: 12)
+        .shadow(
+            color: Color.black.opacity(0.25),
+            radius: 20,
+            x: 0,
+            y: 12
+        )
         .scaleEffect(hoveringCard ? 1.02 : 1.0)
-        .onHover { inside in
-            withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) {
-                hoveringCard = inside
+        .onHover
+        { _inside in
+            withAnimation(.spring(response: 0.35, dampingFraction: 0.85))
+            {
+                hoveringCard = _inside
             }
         }
         .offset(x: dragOffset)
         .rotationEffect(.degrees(Double(dragOffset) / 30))
-        .animation(.spring(response: 0.32, dampingFraction: 0.85), value: dragOffset)
+        .animation(
+            .spring(response: 0.32, dampingFraction: 0.85),
+            value: dragOffset
+        )
         .gesture(
             DragGesture(minimumDistance: 8)
-                .updating($dragOffset) { value, state, _ in
-                    state = value.translation.width
+                .updating($dragOffset)
+                { _value, _state, _ in
+                    _state = _value.translation.width
                 }
-                .onEnded { value in
-                    if value.translation.width > 120 {
+                .onEnded
+                { _value in
+                    if _value.translation.width > 120
+                    {
                         prevCard()
-                    } else if value.translation.width < -120 {
+                    }
+                    else if _value.translation.width < -120
+                    {
                         if isCurrentCardSelected { nextCard() }
                     }
                 }
@@ -209,9 +260,12 @@ struct FlashcardReview: View {
     }
 
     // MARK: - Controls
-    private var controls: some View {
-        HStack(spacing: 18) {
-            Button(action: prevCard) {
+    private var controls: some View
+    {
+        HStack(spacing: 18)
+        {
+            Button(action: prevCard)
+            {
                 Image(systemName: "chevron.left")
                     .font(.system(size: 18, weight: .semibold))
                     .foregroundStyle(.white)
@@ -222,7 +276,8 @@ struct FlashcardReview: View {
             .opacity(!hasCards || currentIndex == 0 ? 0.5 : 1.0)
             .keyboardShortcut(.leftArrow, modifiers: [])
 
-            Button(action: flip) {
+            Button(action: flip)
+            {
                 Image(systemName: "arrow.2.circlepath")
                     .font(.system(size: 18, weight: .semibold))
                     .foregroundStyle(.white)
@@ -233,15 +288,22 @@ struct FlashcardReview: View {
             .opacity(!hasCards ? 0.5 : 1.0)
             .keyboardShortcut(.space, modifiers: [])
 
-            Button(action: nextCard) {
+            Button(action: nextCard)
+            {
                 Image(systemName: "chevron.right")
                     .font(.system(size: 18, weight: .semibold))
                     .foregroundStyle(.white)
                     .frame(width: 44, height: 38)
             }
             .buttonStyle(.plain)
-            .disabled(!hasCards || currentIndex >= cards.count - 1 || !isCurrentCardSelected)
-            .opacity(!hasCards || currentIndex >= cards.count - 1 || !isCurrentCardSelected ? 0.5 : 1.0)
+            .disabled(
+                !hasCards || currentIndex >= cards.count - 1 || !isCurrentCardSelected
+            )
+            .opacity(
+                !hasCards || currentIndex >= cards.count - 1 || !isCurrentCardSelected
+                ? 0.5
+                : 1.0
+            )
             .keyboardShortcut(.rightArrow, modifiers: [])
         }
         .padding(.vertical, 10)
@@ -259,14 +321,17 @@ struct FlashcardReview: View {
     }
     
     // MARK: - Progress Controls (SM-2 Ratings)
-    private var progressButtons: some View {
-        let anySelected = selections.indices.contains(currentIndex) && selections[currentIndex] != nil
-        let selectedScore = selections.indices.contains(currentIndex) ? selections[currentIndex] : nil
+    private var progressButtons: some View
+    {
+        let _anySelected = selections.indices.contains(currentIndex) && selections[currentIndex] != nil
+        let _selectedScore = selections.indices.contains(currentIndex) ? selections[currentIndex] : nil
 
-        return HStack(spacing: 12) {
-            // Easy → .perfect
-            Button(action: { selectScore(.perfect) }) {
-                HStack(spacing: 8) {
+        return HStack(spacing: 12)
+        {
+            Button(action: { selectScore(.perfect) })
+            {
+                HStack(spacing: 8)
+                {
                     Image(systemName: "hand.thumbsup.fill")
                     Text("Easy")
                 }
@@ -283,7 +348,9 @@ struct FlashcardReview: View {
                     .glassEffect(
                         .regular.tint(
                             Color.green.opacity(
-                                (selectedScore == .perfect) ? 0.95 : (anySelected ? 0.25 : 0.55)
+                                (_selectedScore == .perfect) 
+                                ? 0.95 
+                                : (_anySelected ? 0.25 : 0.55)
                             )
                         ),
                         in: .rect(cornerRadius: 14)
@@ -293,11 +360,12 @@ struct FlashcardReview: View {
                 RoundedRectangle(cornerRadius: 14, style: .continuous)
                     .stroke(Color.white.opacity(0.10), lineWidth: 1)
             )
-            .opacity((anySelected && selectedScore != .perfect) ? 0.6 : 1.0)
+            .opacity((_anySelected && _selectedScore != .perfect) ? 0.6 : 1.0)
 
-            // Medium → .good
-            Button(action: { selectScore(.good) }) {
-                HStack(spacing: 8) {
+            Button(action: { selectScore(.good) })
+            {
+                HStack(spacing: 8)
+                {
                     Image(systemName: "checkmark.circle.fill")
                     Text("Medium")
                 }
@@ -314,7 +382,9 @@ struct FlashcardReview: View {
                     .glassEffect(
                         .regular.tint(
                             Color.blue.opacity(
-                                (selectedScore == .good) ? 0.95 : (anySelected ? 0.25 : 0.55)
+                                (_selectedScore == .good) 
+                                ? 0.95 
+                                : (_anySelected ? 0.25 : 0.55)
                             )
                         ),
                         in: .rect(cornerRadius: 14)
@@ -324,11 +394,12 @@ struct FlashcardReview: View {
                 RoundedRectangle(cornerRadius: 14, style: .continuous)
                     .stroke(Color.white.opacity(0.10), lineWidth: 1)
             )
-            .opacity((anySelected && selectedScore != .good) ? 0.6 : 1.0)
+            .opacity((_anySelected && _selectedScore != .good) ? 0.6 : 1.0)
 
-            // Hard → .hard
-            Button(action: { selectScore(.hard) }) {
-                HStack(spacing: 8) {
+            Button(action: { selectScore(.hard) })
+            {
+                HStack(spacing: 8)
+                {
                     Image(systemName: "exclamationmark.circle.fill")
                     Text("Hard")
                 }
@@ -345,7 +416,9 @@ struct FlashcardReview: View {
                     .glassEffect(
                         .regular.tint(
                             Color.orange.opacity(
-                                (selectedScore == .hard) ? 0.95 : (anySelected ? 0.25 : 0.55)
+                                (_selectedScore == .hard) 
+                                ? 0.95 
+                                : (_anySelected ? 0.25 : 0.55)
                             )
                         ),
                         in: .rect(cornerRadius: 14)
@@ -355,11 +428,12 @@ struct FlashcardReview: View {
                 RoundedRectangle(cornerRadius: 14, style: .continuous)
                     .stroke(Color.white.opacity(0.10), lineWidth: 1)
             )
-            .opacity((anySelected && selectedScore != .hard) ? 0.6 : 1.0)
+            .opacity((_anySelected && _selectedScore != .hard) ? 0.6 : 1.0)
 
-            // Forgot → .blackout
-            Button(action: { selectScore(.blackout) }) {
-                HStack(spacing: 8) {
+            Button(action: { selectScore(.blackout) })
+            {
+                HStack(spacing: 8)
+                {
                     Image(systemName: "xmark.circle.fill")
                     Text("Forgot")
                 }
@@ -376,7 +450,9 @@ struct FlashcardReview: View {
                     .glassEffect(
                         .regular.tint(
                             Color.red.opacity(
-                                (selectedScore == .blackout) ? 0.95 : (anySelected ? 0.25 : 0.55)
+                                (_selectedScore == .blackout) 
+                                ? 0.95 
+                                : (_anySelected ? 0.25 : 0.55)
                             )
                         ),
                         in: .rect(cornerRadius: 14)
@@ -386,34 +462,52 @@ struct FlashcardReview: View {
                 RoundedRectangle(cornerRadius: 14, style: .continuous)
                     .stroke(Color.white.opacity(0.10), lineWidth: 1)
             )
-            .opacity((anySelected && selectedScore != .blackout) ? 0.6 : 1.0)
+            .opacity((_anySelected && _selectedScore != .blackout) ? 0.6 : 1.0)
         }
         .padding(.top, 4)
     }
 
     // MARK: - Summary Sheet
     @ViewBuilder
-    private var summarySheetView: some View {
-        let total = summaryData?.totalReviewed ?? sessionScores.count
-        let percent = summaryData?.percentCorrect ?? 0
-        let avg = summaryData?.averageDifficulty ?? 0
-        let tomorrow = summaryData?.scheduledTomorrow ?? 0
-        VStack(spacing: 12) {
+    private var summarySheetView: some View
+    {
+        let _total = summaryData?.totalReviewed ?? sessionScores.count
+        let _percent = summaryData?.percentCorrect ?? 0
+        let _avg = summaryData?.averageDifficulty ?? 0
+        let _tomorrow = summaryData?.scheduledTomorrow ?? 0
+        VStack(spacing: 12)
+        {
             Text("Review Summary")
                 .font(.title2.weight(.semibold))
                 .foregroundStyle(.white)
-            HStack { Text("Total cards reviewed").foregroundStyle(.white.opacity(0.85)); Spacer(); Text("\(total)").foregroundStyle(.white) }
-            HStack { Text("% correct").foregroundStyle(.white.opacity(0.85)); Spacer(); Text(String(format: "%.0f%%", percent * 100)).foregroundStyle(.white) }
-            HStack {
+            HStack
+            { 
+                Text("Total cards reviewed").foregroundStyle(.white.opacity(0.85))
+                Spacer()
+                Text("\(_total)").foregroundStyle(.white) 
+            }
+            HStack
+            { 
+                Text("% correct").foregroundStyle(.white.opacity(0.85))
+                Spacer()
+                Text(String(format: "%.0f%%", _percent * 100)).foregroundStyle(.white) 
+            }
+            HStack
+            {
                 Text("Average difficulty").foregroundStyle(.white.opacity(0.85))
                 Spacer()
-                Text(DifficultyLabeler.label(forAverage: avg))
+                Text(DifficultyLabeler.label(forAverage: _avg))
                     .foregroundStyle(.white)
             }
-            HStack { Text("Scheduled for tomorrow").foregroundStyle(.white.opacity(0.85)); Spacer(); Text("\(tomorrow)").foregroundStyle(.white) }
-            Button("Done") {
+            HStack
+            { 
+                Text("Scheduled for tomorrow").foregroundStyle(.white.opacity(0.85))
+                Spacer()
+                Text("\(_tomorrow)").foregroundStyle(.white) 
+            }
+            Button("Done")
+            {
                 showSummary = false
-                // Navigate back to AllDecksView after closing the summary
                 if let onBack { onBack() } else { dismiss() }
             }
             .buttonStyle(.plain)
@@ -430,421 +524,521 @@ struct FlashcardReview: View {
                 .stroke(Color.white.opacity(0.12), lineWidth: 1)
         )
         .padding()
-        .background((AppColors.background as Color? ?? Color.black.opacity(0.95)).ignoresSafeArea())
+        .background(
+            (AppColors.background as Color? ?? Color.black.opacity(0.95))
+                .ignoresSafeArea()
+        )
     }
 
     // MARK: - Actions
-    private func flip() {
+    // flips the current card
+    private func flip()
+    {
         guard hasCards else { return }
         showingFront.toggle()
     }
 
-    private func prevCard() {
+    // moves to the previous card if possible
+    private func prevCard()
+    {
         guard hasCards else { return }
-        if currentIndex > 0 {
+        if currentIndex > 0
+        {
             currentIndex -= 1
             showingFront = true
         }
     }
 
-    private func nextCard() {
+    // moves to the next card if possible
+    private func nextCard()
+    {
         guard hasCards else { return }
-        if currentIndex < cards.count - 1 {
+        if currentIndex < cards.count - 1
+        {
             currentIndex += 1
             showingFront = true
         }
     }
 
     // MARK: - Progress Update
-    private func updateProgress(for flashcard: (term: String, definition: String), quality: Int) {
+    // updates quick counters for a flashcard after a basic correct/incorrect rating
+    private func updateProgress(
+        for flashcard: (term: String, definition: String),
+        quality: Int
+    )
+    {
         guard hasCards else { return }
-        guard let username = UserSession.currentUsername else { return }
-        let plainTerm = stripped(flashcard.term).trimmingCharacters(in: .whitespacesAndNewlines)
-        let plainDef = stripped(flashcard.definition).trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !plainTerm.isEmpty, !plainDef.isEmpty else { return }
-        let root = DatabaseManager.userFolderURL(username: username)
-        guard let setURL = AllDecksActions.findSetFileURL(named: set.name, under: root) else { return }
+        guard let _username = UserSession.currentUsername else { return }
+        let _plainTerm = stripped(flashcard.term)
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        let _plainDef = stripped(flashcard.definition)
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !_plainTerm.isEmpty, !_plainDef.isEmpty else { return }
+        let _root = DatabaseManager.userFolderURL(username: _username)
+        guard let _setURL = AllDecksActions.findSetFileURL(named: set.name, under: _root) else { return }
 
-        DispatchQueue.global(qos: .userInitiated).async {
+        DispatchQueue.global(qos: .userInitiated).async
+        {
             do { _ = try DatabaseManager.ensureDatabaseExists() } catch { return }
-            var db: OpaquePointer?
-            guard sqlite3_open(DatabaseManager.databaseURL.path, &db) == SQLITE_OK else { return }
-            defer { if let db { sqlite3_close(db) } }
-            _ = sqlite3_exec(db, "PRAGMA foreign_keys = ON;", nil, nil, nil)
+            var _db: OpaquePointer?
+            guard sqlite3_open(DatabaseManager.databaseURL.path, &_db) == SQLITE_OK else { return }
+            defer { if let _db { sqlite3_close(_db) } }
+            _ = sqlite3_exec(_db, "PRAGMA foreign_keys = ON;", nil, nil, nil)
 
-            // Resolve user id
-            guard let userId = dbUserId(for: username, db: db) else { return }
-            // Resolve set id by file path and user
-            var setId: Int64 = 0
-            var stmt: OpaquePointer?
-            let setSQL = "SELECT id FROM flashcard_sets WHERE user_id=? AND file_path=? LIMIT 1;"
-            if sqlite3_prepare_v2(db, setSQL, -1, &stmt, nil) == SQLITE_OK {
-                sqlite3_bind_int64(stmt, 1, sqlite3_int64(userId))
-                sqlite3_bind_text(stmt, 2, (setURL.path as NSString).utf8String, -1, SQLITE_TRANSIENT)
-                if sqlite3_step(stmt) == SQLITE_ROW {
-                    setId = sqlite3_column_int64(stmt, 0)
+            // resolve user id
+            guard let _userId = dbUserId(for: _username, db: _db) else { return }
+            var _setId: Int64 = 0
+            var _stmt: OpaquePointer?
+            let _setSQL = "SELECT id FROM flashcard_sets WHERE user_id=? AND file_path=? LIMIT 1;"
+            if sqlite3_prepare_v2(_db, _setSQL, -1, &_stmt, nil) == SQLITE_OK
+            {
+                sqlite3_bind_int64(_stmt, 1, sqlite3_int64(_userId))
+                sqlite3_bind_text(_stmt, 2, (_setURL.path as NSString).utf8String, -1, SQLITE_TRANSIENT)
+                if sqlite3_step(_stmt) == SQLITE_ROW
+                {
+                    _setId = sqlite3_column_int64(_stmt, 0)
                 }
-                sqlite3_finalize(stmt)
+                sqlite3_finalize(_stmt)
             }
-            guard setId != 0 else { return }
+            guard _setId != 0 else { return }
 
-            // Resolve or insert flashcard id by plain term/definition under set
-            var flashcardId: Int64 = 0
-            let findFlashSQL = "SELECT id FROM flashcards WHERE set_id=? AND term=? AND definition=? LIMIT 1;"
-            if sqlite3_prepare_v2(db, findFlashSQL, -1, &stmt, nil) == SQLITE_OK {
-                sqlite3_bind_int64(stmt, 1, setId)
-                sqlite3_bind_text(stmt, 2, (plainTerm as NSString).utf8String, -1, SQLITE_TRANSIENT)
-                sqlite3_bind_text(stmt, 3, (plainDef as NSString).utf8String, -1, SQLITE_TRANSIENT)
-                if sqlite3_step(stmt) == SQLITE_ROW {
-                    flashcardId = sqlite3_column_int64(stmt, 0)
+            var _flashcardId: Int64 = 0
+            let _findFlashSQL = "SELECT id FROM flashcards WHERE set_id=? AND term=? AND definition=? LIMIT 1;"
+            if sqlite3_prepare_v2(_db, _findFlashSQL, -1, &_stmt, nil) == SQLITE_OK
+            {
+                sqlite3_bind_int64(_stmt, 1, _setId)
+                sqlite3_bind_text(_stmt, 2, (_plainTerm as NSString).utf8String, -1, SQLITE_TRANSIENT)
+                sqlite3_bind_text(_stmt, 3, (_plainDef as NSString).utf8String, -1, SQLITE_TRANSIENT)
+                if sqlite3_step(_stmt) == SQLITE_ROW
+                {
+                    _flashcardId = sqlite3_column_int64(_stmt, 0)
                 }
-                sqlite3_finalize(stmt)
+                sqlite3_finalize(_stmt)
             }
-            if flashcardId == 0 {
-                let nextFlashId = DatabaseManager.nextAvailableId(db: db, table: "flashcards") ?? 1
-                let insFlash = "INSERT INTO flashcards (id, set_id, term, definition) VALUES (?,?,?,?);"
-                if sqlite3_prepare_v2(db, insFlash, -1, &stmt, nil) == SQLITE_OK {
-                    sqlite3_bind_int64(stmt, 1, nextFlashId)
-                    sqlite3_bind_int64(stmt, 2, setId)
-                    sqlite3_bind_text(stmt, 3, (plainTerm as NSString).utf8String, -1, SQLITE_TRANSIENT)
-                    sqlite3_bind_text(stmt, 4, (plainDef as NSString).utf8String, -1, SQLITE_TRANSIENT)
-                    if sqlite3_step(stmt) == SQLITE_DONE {
-                        flashcardId = nextFlashId
+            if _flashcardId == 0
+            {
+                let _nextFlashId = DatabaseManager.nextAvailableId(db: _db, table: "flashcards") ?? 1
+                let _insFlash = "INSERT INTO flashcards (id, set_id, term, definition) VALUES (?,?,?,?);"
+                if sqlite3_prepare_v2(_db, _insFlash, -1, &_stmt, nil) == SQLITE_OK
+                {
+                    sqlite3_bind_int64(_stmt, 1, _nextFlashId)
+                    sqlite3_bind_int64(_stmt, 2, _setId)
+                    sqlite3_bind_text(_stmt, 3, (_plainTerm as NSString).utf8String, -1, SQLITE_TRANSIENT)
+                    sqlite3_bind_text(_stmt, 4, (_plainDef as NSString).utf8String, -1, SQLITE_TRANSIENT)
+                    if sqlite3_step(_stmt) == SQLITE_DONE
+                    {
+                        _flashcardId = _nextFlashId
                     }
-                    sqlite3_finalize(stmt)
+                    sqlite3_finalize(_stmt)
                 }
             }
-            guard flashcardId != 0 else { return }
+            guard _flashcardId != 0 else { return }
 
-            // Fetch or create progress row
-            var progressId: Int64 = 0
-            var totalAttempts: Int64 = 0
-            var correctAttempts: Int64 = 0
-            var streak: Int64 = 0
-            let findProg = "SELECT id, total_attempts, correct_attempts, streak FROM user_flashcard_progress WHERE user_id=? AND flashcard_id=? LIMIT 1;"
-            if sqlite3_prepare_v2(db, findProg, -1, &stmt, nil) == SQLITE_OK {
-                sqlite3_bind_int64(stmt, 1, sqlite3_int64(userId))
-                sqlite3_bind_int64(stmt, 2, flashcardId)
-                if sqlite3_step(stmt) == SQLITE_ROW {
-                    progressId = sqlite3_column_int64(stmt, 0)
-                    totalAttempts = sqlite3_column_int64(stmt, 1)
-                    correctAttempts = sqlite3_column_int64(stmt, 2)
-                    streak = sqlite3_column_int64(stmt, 3)
+            var _progressId: Int64 = 0
+            var _totalAttempts: Int64 = 0
+            var _correctAttempts: Int64 = 0
+            var _streak: Int64 = 0
+            let _findProg = "SELECT id, total_attempts, correct_attempts, streak FROM user_flashcard_progress WHERE user_id=? AND flashcard_id=? LIMIT 1;"
+            if sqlite3_prepare_v2(_db, _findProg, -1, &_stmt, nil) == SQLITE_OK
+            {
+                sqlite3_bind_int64(_stmt, 1, sqlite3_int64(_userId))
+                sqlite3_bind_int64(_stmt, 2, _flashcardId)
+                if sqlite3_step(_stmt) == SQLITE_ROW
+                {
+                    _progressId = sqlite3_column_int64(_stmt, 0)
+                    _totalAttempts = sqlite3_column_int64(_stmt, 1)
+                    _correctAttempts = sqlite3_column_int64(_stmt, 2)
+                    _streak = sqlite3_column_int64(_stmt, 3)
                 }
-                sqlite3_finalize(stmt)
+                sqlite3_finalize(_stmt)
             }
-            if progressId == 0 {
-                let nextProgId = DatabaseManager.nextAvailableId(db: db, table: "user_flashcard_progress") ?? 1
-                let insProg = "INSERT INTO user_flashcard_progress (id, user_id, flashcard_id, total_attempts, correct_attempts, streak, last_reviewed_at) VALUES (?,?,?,?,?,?, strftime('%Y-%m-%dT%H:%M:%fZ','now'));"
-                if sqlite3_prepare_v2(db, insProg, -1, &stmt, nil) == SQLITE_OK {
-                    sqlite3_bind_int64(stmt, 1, nextProgId)
-                    sqlite3_bind_int64(stmt, 2, sqlite3_int64(userId))
-                    sqlite3_bind_int64(stmt, 3, flashcardId)
-                    sqlite3_bind_int64(stmt, 4, 0)
-                    sqlite3_bind_int64(stmt, 5, 0)
-                    sqlite3_bind_int64(stmt, 6, 0)
-                    _ = sqlite3_step(stmt)
-                    sqlite3_finalize(stmt)
-                    // Re-fetch to get current counters
-                    if sqlite3_prepare_v2(db, findProg, -1, &stmt, nil) == SQLITE_OK {
-                        sqlite3_bind_int64(stmt, 1, sqlite3_int64(userId))
-                        sqlite3_bind_int64(stmt, 2, flashcardId)
-                        if sqlite3_step(stmt) == SQLITE_ROW {
-                            progressId = sqlite3_column_int64(stmt, 0)
-                            totalAttempts = sqlite3_column_int64(stmt, 1)
-                            correctAttempts = sqlite3_column_int64(stmt, 2)
-                            streak = sqlite3_column_int64(stmt, 3)
+            if _progressId == 0
+            {
+                let _nextProgId = DatabaseManager.nextAvailableId(db: _db, table: "user_flashcard_progress") ?? 1
+                let _insProg = "INSERT INTO user_flashcard_progress (id, user_id, flashcard_id, total_attempts, correct_attempts, streak, last_reviewed_at) VALUES (?,?,?,?,?,?, strftime('%Y-%m-%dT%H:%M:%fZ','now'));"
+                if sqlite3_prepare_v2(_db, _insProg, -1, &_stmt, nil) == SQLITE_OK
+                {
+                    sqlite3_bind_int64(_stmt, 1, _nextProgId)
+                    sqlite3_bind_int64(_stmt, 2, sqlite3_int64(_userId))
+                    sqlite3_bind_int64(_stmt, 3, _flashcardId)
+                    sqlite3_bind_int64(_stmt, 4, 0)
+                    sqlite3_bind_int64(_stmt, 5, 0)
+                    sqlite3_bind_int64(_stmt, 6, 0)
+                    _ = sqlite3_step(_stmt)
+                    sqlite3_finalize(_stmt)
+                    if sqlite3_prepare_v2(_db, _findProg, -1, &_stmt, nil) == SQLITE_OK
+                    {
+                        sqlite3_bind_int64(_stmt, 1, sqlite3_int64(_userId))
+                        sqlite3_bind_int64(_stmt, 2, _flashcardId)
+                        if sqlite3_step(_stmt) == SQLITE_ROW
+                        {
+                            _progressId = sqlite3_column_int64(_stmt, 0)
+                            _totalAttempts = sqlite3_column_int64(_stmt, 1)
+                            _correctAttempts = sqlite3_column_int64(_stmt, 2)
+                            _streak = sqlite3_column_int64(_stmt, 3)
                         }
-                        sqlite3_finalize(stmt)
+                        sqlite3_finalize(_stmt)
                     }
                 }
             }
-            guard progressId != 0 else { return }
+            guard _progressId != 0 else { return }
 
-            // Compute new counters
-            let newTotal = totalAttempts + 1
-            let newCorrect = correctAttempts + (quality == 1 ? 1 : 0)
-            let newStreak = (quality == 1) ? (streak + 1) : 0
+            let _newTotal = _totalAttempts + 1
+            let _newCorrect = _correctAttempts + (quality == 1 ? 1 : 0)
+            let _newStreak = (quality == 1) ? (_streak + 1) : 0
 
-            // Update row
-            let upd = "UPDATE user_flashcard_progress SET total_attempts=?, correct_attempts=?, streak=?, last_reviewed_at=(strftime('%Y-%m-%dT%H:%M:%fZ','now')) WHERE id=?;"
-            if sqlite3_prepare_v2(db, upd, -1, &stmt, nil) == SQLITE_OK {
-                sqlite3_bind_int64(stmt, 1, newTotal)
-                sqlite3_bind_int64(stmt, 2, newCorrect)
-                sqlite3_bind_int64(stmt, 3, newStreak)
-                sqlite3_bind_int64(stmt, 4, progressId)
-                _ = sqlite3_step(stmt)
-                sqlite3_finalize(stmt)
+            let _upd = "UPDATE user_flashcard_progress SET total_attempts=?, correct_attempts=?, streak=?, last_reviewed_at=(strftime('%Y-%m-%dT%H:%M:%fZ','now')) WHERE id=?;"
+            if sqlite3_prepare_v2(_db, _upd, -1, &_stmt, nil) == SQLITE_OK
+            {
+                sqlite3_bind_int64(_stmt, 1, _newTotal)
+                sqlite3_bind_int64(_stmt, 2, _newCorrect)
+                sqlite3_bind_int64(_stmt, 3, _newStreak)
+                sqlite3_bind_int64(_stmt, 4, _progressId)
+                _ = sqlite3_step(_stmt)
+                sqlite3_finalize(_stmt)
             }
 
-            // Print updated row for debug
-            let sel = "SELECT user_id, flashcard_id, total_attempts, correct_attempts, streak, last_reviewed_at FROM user_flashcard_progress WHERE id=?;"
-            if sqlite3_prepare_v2(db, sel, -1, &stmt, nil) == SQLITE_OK {
-                sqlite3_bind_int64(stmt, 1, progressId)
-                if sqlite3_step(stmt) == SQLITE_ROW {
-                    let uid = sqlite3_column_int64(stmt, 0)
-                    let fid = sqlite3_column_int64(stmt, 1)
-                    let ta = sqlite3_column_int64(stmt, 2)
-                    let ca = sqlite3_column_int64(stmt, 3)
-                    let st = sqlite3_column_int64(stmt, 4)
-                    let lra = sqlite3_column_text(stmt, 5).flatMap { String(cString: $0) } ?? ""
-                    print("[FlashcardReview] Progress updated — user_id=\(uid), flashcard_id=\(fid), total_attempts=\(ta), correct_attempts=\(ca), streak=\(st), last_reviewed_at=\(lra)")
+            let _sel = "SELECT user_id, flashcard_id, total_attempts, correct_attempts, streak, last_reviewed_at FROM user_flashcard_progress WHERE id=?;"
+            if sqlite3_prepare_v2(_db, _sel, -1, &_stmt, nil) == SQLITE_OK
+            {
+                sqlite3_bind_int64(_stmt, 1, _progressId)
+                if sqlite3_step(_stmt) == SQLITE_ROW
+                {
+                    let _uid = sqlite3_column_int64(_stmt, 0)
+                    let _fid = sqlite3_column_int64(_stmt, 1)
+                    let _ta = sqlite3_column_int64(_stmt, 2)
+                    let _ca = sqlite3_column_int64(_stmt, 3)
+                    let _st = sqlite3_column_int64(_stmt, 4)
+                    let _lra = sqlite3_column_text(_stmt, 5).flatMap { String(cString: $0) } ?? ""
+                    print(
+                        "[FlashcardReview] Progress updated — user_id=\(_uid), flashcard_id=\(_fid), total_attempts=\(_ta), correct_attempts=\(_ca), streak=\(_st), last_reviewed_at=\(_lra)"
+                    )
                 }
-                sqlite3_finalize(stmt)
+                sqlite3_finalize(_stmt)
             }
         }
     }
 
     // MARK: - SM-2 Rating Flow
-    private func rateCurrentCard(score: Score) {
+    // assigns a score to the current card and triggers downstream updates
+    private func rateCurrentCard(score: Score)
+    {
         selectScore(score)
     }
 
-    private func selectScore(_ score: Score) {
+    // selects a score for the current card and auto-commits when all are chosen
+    private func selectScore(_ score: Score)
+    {
         guard hasCards else { return }
-        if selections.count != cards.count { selections = Array(repeating: nil, count: cards.count) }
+        if selections.count != cards.count 
+        { 
+            selections = Array(repeating: nil, count: cards.count) 
+        }
         guard selections.indices.contains(currentIndex) else { return }
         selections[currentIndex] = score
-        // If every card has a selection and we haven't committed yet, commit now
-        if !sessionCommitted && selections.allSatisfy({ $0 != nil }) {
+        if !sessionCommitted && selections.allSatisfy({ $0 != nil })
+        {
             commitSession()
         }
     }
 
-    private func commitSession() {
+    // commits the session results to the database using SM-2 scheduling
+    private func commitSession()
+    {
         guard hasCards else { return }
-        guard let username = UserSession.currentUsername else { return }
-        let root = DatabaseManager.userFolderURL(username: username)
-        guard let setURL = AllDecksActions.findSetFileURL(named: set.name, under: root) else { return }
+        guard let _username = UserSession.currentUsername else { return }
+        let _root = DatabaseManager.userFolderURL(username: _username)
+        guard let _setURL = AllDecksActions.findSetFileURL(named: set.name, under: _root) else { return }
         sessionCommitted = true
-        let chosenScores: [Score] = selections.compactMap { $0 }
-        DispatchQueue.global(qos: .userInitiated).async {
+        let _chosenScores: [Score] = selections.compactMap { $0 }
+        DispatchQueue.global(qos: .userInitiated).async
+        {
             do { _ = try DatabaseManager.ensureDatabaseExists() } catch { return }
-            var db: OpaquePointer?
-            guard sqlite3_open(DatabaseManager.databaseURL.path, &db) == SQLITE_OK else { return }
-            defer { if let db { sqlite3_close(db) } }
-            _ = sqlite3_exec(db, "PRAGMA foreign_keys = ON;", nil, nil, nil)
+            var _db: OpaquePointer?
+            guard sqlite3_open(DatabaseManager.databaseURL.path, &_db) == SQLITE_OK else { return }
+            defer { if let _db { sqlite3_close(_db) } }
+            _ = sqlite3_exec(_db, "PRAGMA foreign_keys = ON;", nil, nil, nil)
 
-            // Resolve user id
-            func dbUserId(for username: String, db: OpaquePointer?) -> Int? {
-                let sql = "SELECT id FROM users WHERE username=? LIMIT 1;"
-                var stmt: OpaquePointer?
-                guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else { return nil }
-                defer { sqlite3_finalize(stmt) }
-                sqlite3_bind_text(stmt, 1, (username as NSString).utf8String, -1, SQLITE_TRANSIENT)
-                if sqlite3_step(stmt) == SQLITE_ROW { return Int(sqlite3_column_int64(stmt, 0)) }
+            func _dbUserId(for _username: String, db: OpaquePointer?) -> Int?
+            {
+                let _sql = "SELECT id FROM users WHERE username=? LIMIT 1;"
+                var _stmt: OpaquePointer?
+                guard sqlite3_prepare_v2(db, _sql, -1, &_stmt, nil) == SQLITE_OK else { return nil }
+                defer { sqlite3_finalize(_stmt) }
+                sqlite3_bind_text(_stmt, 1, (_username as NSString).utf8String, -1, SQLITE_TRANSIENT)
+                if sqlite3_step(_stmt) == SQLITE_ROW { return Int(sqlite3_column_int64(_stmt, 0)) }
                 return nil
             }
-            guard let userId = dbUserId(for: username, db: db) else { return }
+            guard let _userId = _dbUserId(for: _username, db: _db) else { return }
 
-            // Resolve set id
-            var setId: Int64 = 0
-            var stmt: OpaquePointer?
-            let setSQL = "SELECT id FROM flashcard_sets WHERE user_id=? AND file_path=? LIMIT 1;"
-            if sqlite3_prepare_v2(db, setSQL, -1, &stmt, nil) == SQLITE_OK {
-                sqlite3_bind_int64(stmt, 1, sqlite3_int64(userId))
-                sqlite3_bind_text(stmt, 2, (setURL.path as NSString).utf8String, -1, SQLITE_TRANSIENT)
-                if sqlite3_step(stmt) == SQLITE_ROW { setId = sqlite3_column_int64(stmt, 0) }
-                sqlite3_finalize(stmt)
+            var _setId: Int64 = 0
+            var _stmt: OpaquePointer?
+            let _setSQL = "SELECT id FROM flashcard_sets WHERE user_id=? AND file_path=? LIMIT 1;"
+            if sqlite3_prepare_v2(_db, _setSQL, -1, &_stmt, nil) == SQLITE_OK
+            {
+                sqlite3_bind_int64(_stmt, 1, sqlite3_int64(_userId))
+                sqlite3_bind_text(_stmt, 2, (_setURL.path as NSString).utf8String, -1, SQLITE_TRANSIENT)
+                if sqlite3_step(_stmt) == SQLITE_ROW { _setId = sqlite3_column_int64(_stmt, 0) }
+                sqlite3_finalize(_stmt)
             }
-            guard setId != 0 else { return }
+            guard _setId != 0 else { return }
 
-            // For each card, resolve/insert flashcard id and apply SM-2 update using selected score
-            let scheduler = SM2Scheduler()
-            for (index, pair) in cards.enumerated() {
-                guard index < selections.count, let score = selections[index] else { continue }
-                let plainTerm = String(pair.term.characters).trimmingCharacters(in: .whitespacesAndNewlines)
-                let plainDef = String(pair.definition.characters).trimmingCharacters(in: .whitespacesAndNewlines)
-                if plainTerm.isEmpty || plainDef.isEmpty { continue }
-                var flashcardId: Int64 = 0
-                let findFlashSQL = "SELECT id FROM flashcards WHERE set_id=? AND term=? AND definition=? LIMIT 1;"
-                if sqlite3_prepare_v2(db, findFlashSQL, -1, &stmt, nil) == SQLITE_OK {
-                    sqlite3_bind_int64(stmt, 1, setId)
-                    sqlite3_bind_text(stmt, 2, (plainTerm as NSString).utf8String, -1, SQLITE_TRANSIENT)
-                    sqlite3_bind_text(stmt, 3, (plainDef as NSString).utf8String, -1, SQLITE_TRANSIENT)
-                    if sqlite3_step(stmt) == SQLITE_ROW { flashcardId = sqlite3_column_int64(stmt, 0) }
-                    sqlite3_finalize(stmt)
+            let _scheduler = SM2Scheduler()
+            for (_index, _pair) in cards.enumerated()
+            {
+                guard _index < selections.count, let _score = selections[_index] else { continue }
+                let _plainTerm = String(_pair.term.characters)
+                    .trimmingCharacters(in: .whitespacesAndNewlines)
+                let _plainDef = String(_pair.definition.characters)
+                    .trimmingCharacters(in: .whitespacesAndNewlines)
+                if _plainTerm.isEmpty || _plainDef.isEmpty { continue }
+                var _flashcardId: Int64 = 0
+                let _findFlashSQL = "SELECT id FROM flashcards WHERE set_id=? AND term=? AND definition=? LIMIT 1;"
+                if sqlite3_prepare_v2(_db, _findFlashSQL, -1, &_stmt, nil) == SQLITE_OK
+                {
+                    sqlite3_bind_int64(_stmt, 1, _setId)
+                    sqlite3_bind_text(_stmt, 2, (_plainTerm as NSString).utf8String, -1, SQLITE_TRANSIENT)
+                    sqlite3_bind_text(_stmt, 3, (_plainDef as NSString).utf8String, -1, SQLITE_TRANSIENT)
+                    if sqlite3_step(_stmt) == SQLITE_ROW { _flashcardId = sqlite3_column_int64(_stmt, 0) }
+                    sqlite3_finalize(_stmt)
                 }
-                if flashcardId == 0 {
-                    let nextFlashId = DatabaseManager.nextAvailableId(db: db, table: "flashcards") ?? 1
-                    let insFlash = "INSERT INTO flashcards (id, set_id, term, definition) VALUES (?,?,?,?);"
-                    if sqlite3_prepare_v2(db, insFlash, -1, &stmt, nil) == SQLITE_OK {
-                        sqlite3_bind_int64(stmt, 1, nextFlashId)
-                        sqlite3_bind_int64(stmt, 2, setId)
-                        sqlite3_bind_text(stmt, 3, (plainTerm as NSString).utf8String, -1, SQLITE_TRANSIENT)
-                        sqlite3_bind_text(stmt, 4, (plainDef as NSString).utf8String, -1, SQLITE_TRANSIENT)
-                        if sqlite3_step(stmt) == SQLITE_DONE { flashcardId = nextFlashId }
-                        sqlite3_finalize(stmt)
+                if _flashcardId == 0
+                {
+                    let _nextFlashId = DatabaseManager.nextAvailableId(db: _db, table: "flashcards") ?? 1
+                    let _insFlash = "INSERT INTO flashcards (id, set_id, term, definition) VALUES (?,?,?,?);"
+                    if sqlite3_prepare_v2(_db, _insFlash, -1, &_stmt, nil) == SQLITE_OK
+                    {
+                        sqlite3_bind_int64(_stmt, 1, _nextFlashId)
+                        sqlite3_bind_int64(_stmt, 2, _setId)
+                        sqlite3_bind_text(_stmt, 3, (_plainTerm as NSString).utf8String, -1, SQLITE_TRANSIENT)
+                        sqlite3_bind_text(_stmt, 4, (_plainDef as NSString).utf8String, -1, SQLITE_TRANSIENT)
+                        if sqlite3_step(_stmt) == SQLITE_DONE { _flashcardId = _nextFlashId }
+                        sqlite3_finalize(_stmt)
                     }
                 }
-                if flashcardId != 0 {
-                    scheduler.updateProgress(for: Int(flashcardId), userId: userId, evaluation: Evaluation(score: score))
+                if _flashcardId != 0
+                {
+                    _scheduler.updateProgress(
+                        for: Int(_flashcardId),
+                        userId: _userId,
+                        evaluation: Evaluation(score: _score)
+                    )
                 }
             }
 
-            // End the flashcard session now so time/count stats update alongside other fields
-            GameSessionTracker.shared.endSession(userId: userId, setId: Int(setId), mode: .flashcard)
+            GameSessionTracker.shared.endSession(
+                userId: _userId,
+                setId: Int(_setId),
+                mode: .flashcard
+            )
 
-            // Update session scores and present summary
-            DispatchQueue.main.async {
-                self.sessionScores = chosenScores
+            DispatchQueue.main.async
+            {
+                self.sessionScores = _chosenScores
                 self.sessionEnded = true
             }
-            self.computeAndPresentSummary(userId: userId, setId: Int(setId))
+            self.computeAndPresentSummary(userId: _userId, setId: Int(_setId))
         }
     }
 
     // MARK: - Summary Computation
-    private func computeAndPresentSummary(userId: Int, setId: Int) {
-        // Pull aggregated values from user_set_progress after the session was committed
-        var totalReviewed: Int = 0
-        var correctReviewed: Int = 0
-        var avgDifficulty: Double = 0.0
-        var tomorrowCount: Int = 0
+    // computes and presents the session summary values from the database
+    private func computeAndPresentSummary(userId: Int, setId: Int)
+    {
+        var _totalReviewed: Int = 0
+        var _correctReviewed: Int = 0
+        var _avgDifficulty: Double = 0.0
+        var _tomorrowCount: Int = 0
 
-        do { _ = try DatabaseManager.ensureDatabaseExists() } catch {
-            DispatchQueue.main.async {
-                self.summaryData = SessionSummary(totalReviewed: 0, percentCorrect: 0.0, averageDifficulty: 0.0, scheduledTomorrow: 0)
+        do { _ = try DatabaseManager.ensureDatabaseExists() }
+        catch
+        {
+            DispatchQueue.main.async
+            {
+                self.summaryData = SessionSummary(
+                    totalReviewed: 0,
+                    percentCorrect: 0.0,
+                    averageDifficulty: 0.0,
+                    scheduledTomorrow: 0
+                )
                 self.showSummary = true
             }
             return
         }
-        var db: OpaquePointer?
-        guard sqlite3_open(DatabaseManager.databaseURL.path, &db) == SQLITE_OK else {
-            DispatchQueue.main.async {
-                self.summaryData = SessionSummary(totalReviewed: 0, percentCorrect: 0.0, averageDifficulty: 0.0, scheduledTomorrow: 0)
+        var _db: OpaquePointer?
+        guard sqlite3_open(DatabaseManager.databaseURL.path, &_db) == SQLITE_OK else
+        {
+            DispatchQueue.main.async
+            {
+                self.summaryData = SessionSummary(
+                    totalReviewed: 0,
+                    percentCorrect: 0.0,
+                    averageDifficulty: 0.0,
+                    scheduledTomorrow: 0
+                )
                 self.showSummary = true
             }
             return
         }
-        defer { if let db { sqlite3_close(db) } }
-        _ = sqlite3_exec(db, "PRAGMA foreign_keys = ON;", nil, nil, nil)
+        defer { if let _db { sqlite3_close(_db) } }
+        _ = sqlite3_exec(_db, "PRAGMA foreign_keys = ON;", nil, nil, nil)
 
-        // Read set-level aggregates
-        var stmt: OpaquePointer?
-        let aggSQL = "SELECT total_attempts, correct_attempts, avg_difficulty FROM user_set_progress WHERE user_id=? AND set_id=? LIMIT 1;"
-        if sqlite3_prepare_v2(db, aggSQL, -1, &stmt, nil) == SQLITE_OK {
-            sqlite3_bind_int64(stmt, 1, sqlite3_int64(userId))
-            sqlite3_bind_int64(stmt, 2, sqlite3_int64(setId))
-            if sqlite3_step(stmt) == SQLITE_ROW {
-                totalReviewed = Int(sqlite3_column_int64(stmt, 0))
-                correctReviewed = Int(sqlite3_column_int64(stmt, 1))
-                avgDifficulty = sqlite3_column_double(stmt, 2)
+        var _stmt: OpaquePointer?
+        let _aggSQL = "SELECT total_attempts, correct_attempts, avg_difficulty FROM user_set_progress WHERE user_id=? AND set_id=? LIMIT 1;"
+        if sqlite3_prepare_v2(_db, _aggSQL, -1, &_stmt, nil) == SQLITE_OK
+        {
+            sqlite3_bind_int64(_stmt, 1, sqlite3_int64(userId))
+            sqlite3_bind_int64(_stmt, 2, sqlite3_int64(setId))
+            if sqlite3_step(_stmt) == SQLITE_ROW
+            {
+                _totalReviewed = Int(sqlite3_column_int64(_stmt, 0))
+                _correctReviewed = Int(sqlite3_column_int64(_stmt, 1))
+                _avgDifficulty = sqlite3_column_double(_stmt, 2)
             }
-            sqlite3_finalize(stmt)
+            sqlite3_finalize(_stmt)
         }
 
-        // How many are scheduled for tomorrow?
-        let tomorrowSQL = """
+        let _tomorrowSQL =
+        """
         SELECT COUNT(*)
         FROM user_flashcard_progress p
         JOIN flashcards f ON f.id = p.flashcard_id
         WHERE p.user_id=? AND f.set_id=? AND date(p.next_due_at) = date('now','+1 day');
         """
-        if sqlite3_prepare_v2(db, tomorrowSQL, -1, &stmt, nil) == SQLITE_OK {
-            sqlite3_bind_int64(stmt, 1, sqlite3_int64(userId))
-            sqlite3_bind_int64(stmt, 2, sqlite3_int64(setId))
-            if sqlite3_step(stmt) == SQLITE_ROW {
-                tomorrowCount = Int(sqlite3_column_int64(stmt, 0))
+        if sqlite3_prepare_v2(_db, _tomorrowSQL, -1, &_stmt, nil) == SQLITE_OK
+        {
+            sqlite3_bind_int64(_stmt, 1, sqlite3_int64(userId))
+            sqlite3_bind_int64(_stmt, 2, sqlite3_int64(setId))
+            if sqlite3_step(_stmt) == SQLITE_ROW
+            {
+                _tomorrowCount = Int(sqlite3_column_int64(_stmt, 0))
             }
-            sqlite3_finalize(stmt)
+            sqlite3_finalize(_stmt)
         }
 
-        let percent = totalReviewed > 0 ? (Double(correctReviewed) / Double(totalReviewed)) : 0.0
+        let _percent = _totalReviewed > 0 
+            ? (Double(_correctReviewed) / Double(_totalReviewed)) 
+            : 0.0
 
-
-        DispatchQueue.main.async {
-            self.summaryData = SessionSummary(totalReviewed: totalReviewed, percentCorrect: percent, averageDifficulty: avgDifficulty, scheduledTomorrow: tomorrowCount)
+        DispatchQueue.main.async
+        {
+            self.summaryData = SessionSummary(
+                totalReviewed: _totalReviewed,
+                percentCorrect: _percent,
+                averageDifficulty: _avgDifficulty,
+                scheduledTomorrow: _tomorrowCount
+            )
             self.showSummary = true
         }
     }
 
     // helper: get user id
-    private func dbUserId(for username: String, db: OpaquePointer?) -> Int? {
-        let sql = "SELECT id FROM users WHERE username=? LIMIT 1;"
-        var stmt: OpaquePointer?
-        guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else { return nil }
-        defer { sqlite3_finalize(stmt) }
-        sqlite3_bind_text(stmt, 1, (username as NSString).utf8String, -1, SQLITE_TRANSIENT)
-        if sqlite3_step(stmt) == SQLITE_ROW {
-            return Int(sqlite3_column_int64(stmt, 0))
+    private func dbUserId(for username: String, db: OpaquePointer?) -> Int?
+    {
+        let _sql = "SELECT id FROM users WHERE username=? LIMIT 1;"
+        var _stmt: OpaquePointer?
+        guard sqlite3_prepare_v2(db, _sql, -1, &_stmt, nil) == SQLITE_OK else { return nil }
+        defer { sqlite3_finalize(_stmt) }
+        sqlite3_bind_text(_stmt, 1, (username as NSString).utf8String, -1, SQLITE_TRANSIENT)
+        if sqlite3_step(_stmt) == SQLITE_ROW
+        {
+            return Int(sqlite3_column_int64(_stmt, 0))
         }
         return nil
     }
 
     // MARK: - Data Loading
-    private func loadCards() {
+    // loads cards from the selected set and prepares the review session state
+    private func loadCards()
+    {
         isLoading = true
         cards = []
         currentIndex = 0
         showingFront = true
 
-        // Reset session state for a new review round
         sessionScores = []
         sessionReviewedFlashcardIds = []
         showSummary = false
         summaryData = nil
 
-        guard let username = UserSession.currentUsername else {
+        guard let _username = UserSession.currentUsername else
+        {
             isLoading = false
             return
         }
-        let root = DatabaseManager.userFolderURL(username: username)
-        guard let setURL = AllDecksActions.findSetFileURL(named: set.name, under: root) else {
+        let _root = DatabaseManager.userFolderURL(username: _username)
+        guard let _setURL = AllDecksActions.findSetFileURL(named: set.name, under: _root) else
+        {
             isLoading = false
             return
         }
-        DispatchQueue.global(qos: .userInitiated).async {
-            // Resolve user/set ids and start a session timer for Flashcard mode
-            do { _ = try DatabaseManager.ensureDatabaseExists() } catch { /* ignore */ }
-            var db: OpaquePointer?
-            if sqlite3_open(DatabaseManager.databaseURL.path, &db) == SQLITE_OK {
-                defer { if let db { sqlite3_close(db) } }
-                _ = sqlite3_exec(db, "PRAGMA foreign_keys = ON;", nil, nil, nil)
-                if let uid = dbUserId(for: username, db: db) {
-                    var setId: Int64 = 0
-                    var stmt: OpaquePointer?
-                    let setSQL = "SELECT id FROM flashcard_sets WHERE user_id=? AND file_path=? LIMIT 1;"
-                    if sqlite3_prepare_v2(db, setSQL, -1, &stmt, nil) == SQLITE_OK {
-                        sqlite3_bind_int64(stmt, 1, sqlite3_int64(uid))
-                        sqlite3_bind_text(stmt, 2, (setURL.path as NSString).utf8String, -1, SQLITE_TRANSIENT)
-                        if sqlite3_step(stmt) == SQLITE_ROW {
-                            setId = sqlite3_column_int64(stmt, 0)
+        DispatchQueue.global(qos: .userInitiated).async
+        {
+            do { _ = try DatabaseManager.ensureDatabaseExists() } catch { }
+            var _db: OpaquePointer?
+            if sqlite3_open(DatabaseManager.databaseURL.path, &_db) == SQLITE_OK
+            {
+                defer { if let _db { sqlite3_close(_db) } }
+                _ = sqlite3_exec(_db, "PRAGMA foreign_keys = ON;", nil, nil, nil)
+                if let _uid = dbUserId(for: _username, db: _db)
+                {
+                    var _setId: Int64 = 0
+                    var _stmt: OpaquePointer?
+                    let _setSQL = "SELECT id FROM flashcard_sets WHERE user_id=? AND file_path=? LIMIT 1;"
+                    if sqlite3_prepare_v2(_db, _setSQL, -1, &_stmt, nil) == SQLITE_OK
+                    {
+                        sqlite3_bind_int64(_stmt, 1, sqlite3_int64(_uid))
+                        sqlite3_bind_text(_stmt, 2, (_setURL.path as NSString).utf8String, -1, SQLITE_TRANSIENT)
+                        if sqlite3_step(_stmt) == SQLITE_ROW
+                        {
+                            _setId = sqlite3_column_int64(_stmt, 0)
                         }
-                        sqlite3_finalize(stmt)
+                        sqlite3_finalize(_stmt)
                     }
-                    if setId != 0 && self.isReviewMode && !self.sessionStarted {
-                        GameSessionTracker.shared.startSession(userId: uid, setId: Int(setId), mode: .flashcard)
-                        DispatchQueue.main.async {
+                    if _setId != 0 && self.isReviewMode && !self.sessionStarted
+                    {
+                        GameSessionTracker.shared.startSession(
+                            userId: _uid,
+                            setId: Int(_setId),
+                            mode: .flashcard
+                        )
+                        DispatchQueue.main.async
+                        {
                             self.sessionStarted = true
-                            self.sessionUserId = uid
-                            self.sessionSetId = Int(setId)
+                            self.sessionUserId = _uid
+                            self.sessionSetId = Int(_setId)
                             self.sessionEnded = false
                         }
                     }
                 }
             }
 
-            var loaded: [(AttributedString, AttributedString)] = []
-            if let data = try? Data(contentsOf: setURL),
-               let obj = try? JSONSerialization.jsonObject(with: data, options: []),
-               let dict = obj as? [String: Any],
-               let arr = dict["cards"] as? [[String: Any]] {
-                for c in arr {
-                    let rawT = (c["term"] as? String) ?? ""
-                    let rawD = (c["definition"] as? String) ?? ""
-                    let tAttr = self.parseSavedMarkup(rawT)
-                    let dAttr = self.parseSavedMarkup(rawD)
-                    let tPlain = String(tAttr.characters).trimmingCharacters(in: .whitespacesAndNewlines)
-                    let dPlain = String(dAttr.characters).trimmingCharacters(in: .whitespacesAndNewlines)
-                    if !tPlain.isEmpty, !dPlain.isEmpty {
-                        loaded.append((tAttr, dAttr))
+            var _loaded: [(AttributedString, AttributedString)] = []
+            if let _data = try? Data(contentsOf: _setURL),
+               let _obj = try? JSONSerialization.jsonObject(with: _data, options: []),
+               let _dict = _obj as? [String: Any],
+               let _arr = _dict["cards"] as? [[String: Any]]
+            {
+                for _c in _arr
+                {
+                    let _rawT = (_c["term"] as? String) ?? ""
+                    let _rawD = (_c["definition"] as? String) ?? ""
+                    let _tAttr = self.parseSavedMarkup(_rawT)
+                    let _dAttr = self.parseSavedMarkup(_rawD)
+                    let _tPlain = String(_tAttr.characters)
+                        .trimmingCharacters(in: .whitespacesAndNewlines)
+                    let _dPlain = String(_dAttr.characters)
+                        .trimmingCharacters(in: .whitespacesAndNewlines)
+                    if !_tPlain.isEmpty, !_dPlain.isEmpty
+                    {
+                        _loaded.append((_tAttr, _dAttr))
                     }
                 }
             }
-            DispatchQueue.main.async {
-                self.cards = loaded
-                self.selections = Array(repeating: nil, count: loaded.count)
+            DispatchQueue.main.async
+            {
+                self.cards = _loaded
+                self.selections = Array(repeating: nil, count: _loaded.count)
                 self.sessionCommitted = false
                 self.sessionScores = []
                 self.sessionReviewedFlashcardIds = []
@@ -856,8 +1050,11 @@ struct FlashcardReview: View {
     }
 
     // MARK: - Markup parsing (for rendering)
-    private func parseSavedMarkup(_ s: String) -> AttributedString {
-        struct FormatState {
+    // parses saved lightweight markup into an attributed string for display
+    private func parseSavedMarkup(_ s: String) -> AttributedString
+    {
+        struct FormatState
+        {
             var bold = false
             var italic = false
             var underline = false
@@ -867,25 +1064,32 @@ struct FlashcardReview: View {
             var sub = false
             var sup = false
         }
-        func flush(_ buffer: inout String, into out: inout AttributedString, using state: FormatState) {
-            guard !buffer.isEmpty else { return }
-            var chunk = AttributedString(buffer)
-            let range = chunk.startIndex..<chunk.endIndex
-            var intent: InlinePresentationIntent = []
-            if state.bold { intent.insert(.stronglyEmphasized) }
-            if state.italic { intent.insert(.emphasized) }
-            if !intent.isEmpty { chunk[range].inlinePresentationIntent = intent }
-            if state.underline { chunk[range].underlineStyle = .single }
-            if state.strike { chunk[range].strikethroughStyle = .single }
-            if let h = state.highlight { chunk[range].backgroundColor = h }
-            if let c = state.textColor { chunk[range].foregroundColor = c }
-            if state.sub { chunk[range].baselineOffset = -3 }
-            if state.sup { chunk[range].baselineOffset = 3 }
-            out.append(chunk)
-            buffer.removeAll(keepingCapacity: true)
+        func flush(
+            _ _buffer: inout String,
+            into _out: inout AttributedString,
+            using _state: FormatState
+        )
+        {
+            guard !_buffer.isEmpty else { return }
+            var _chunk = AttributedString(_buffer)
+            let _range = _chunk.startIndex..<_chunk.endIndex
+            var _intent: InlinePresentationIntent = []
+            if _state.bold { _intent.insert(.stronglyEmphasized) }
+            if _state.italic { _intent.insert(.emphasized) }
+            if !_intent.isEmpty { _chunk[_range].inlinePresentationIntent = _intent }
+            if _state.underline { _chunk[_range].underlineStyle = .single }
+            if _state.strike { _chunk[_range].strikethroughStyle = .single }
+            if let _h = _state.highlight { _chunk[_range].backgroundColor = _h }
+            if let _c = _state.textColor { _chunk[_range].foregroundColor = _c }
+            if _state.sub { _chunk[_range].baselineOffset = -3 }
+            if _state.sup { _chunk[_range].baselineOffset = 3 }
+            _out.append(_chunk)
+            _buffer.removeAll(keepingCapacity: true)
         }
-        func parseCSSColorName(_ name: Substring) -> Color? {
-            switch name.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() {
+        func parseCSSColorName(_ _name: Substring) -> Color?
+        {
+            switch _name.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+            {
             case "yellow": return .yellow
             case "green": return .green
             case "pink": return .pink
@@ -895,130 +1099,159 @@ struct FlashcardReview: View {
             default: return nil
             }
         }
-        var out = AttributedString("")
-        var state = FormatState()
-        let chars = Array(s)
-        var i = 0
-        var buffer = ""
-        func hasPrefix(_ literal: String) -> Bool {
-            guard i + literal.count <= chars.count else { return false }
-            return String(chars[i..<(i + literal.count)]) == literal
+        var _out = AttributedString("")
+        var _state = FormatState()
+        let _chars = Array(s)
+        var _i = 0
+        var _buffer = ""
+        func hasPrefix(_ _literal: String) -> Bool
+        {
+            guard _i + _literal.count <= _chars.count else { return false }
+            return String(_chars[_i..<( _i + _literal.count)]) == _literal
         }
-        func advance(_ n: Int) { i += n }
-        while i < chars.count {
-            if hasPrefix("\\*") { buffer.append("*"); advance(2); continue }
-            if hasPrefix("\\~") { buffer.append("~"); advance(2); continue }
-            if hasPrefix("&lt;") { buffer.append("<"); advance(4); continue }
-            if hasPrefix("&gt;") { buffer.append(">"); advance(4); continue }
-            if hasPrefix("**") { flush(&buffer, into: &out, using: state); state.bold.toggle(); advance(2); continue }
-            if hasPrefix("~~") { flush(&buffer, into: &out, using: state); state.strike.toggle(); advance(2); continue }
-            if hasPrefix("*") { flush(&buffer, into: &out, using: state); state.italic.toggle(); advance(1); continue }
-            if hasPrefix("<u>") { flush(&buffer, into: &out, using: state); state.underline = true; advance(3); continue }
-            if hasPrefix("</u>") { flush(&buffer, into: &out, using: state); state.underline = false; advance(4); continue }
-            if hasPrefix("<mark") {
-                let start = i
-                var j = i
-                while j < chars.count && chars[j] != ">" { j += 1 }
-                if j < chars.count {
-                    let tag = String(chars[start...j])
-                    flush(&buffer, into: &out, using: state)
-                    if let styleRange = tag.range(of: "style=\"background-color:") {
-                        let after = tag[styleRange.upperBound...]
-                        if let endQuote = after.firstIndex(of: "\"") {
-                            let colorName = after[..<endQuote]
-                            state.highlight = parseCSSColorName(colorName) ?? .yellow
-                        } else {
-                            state.highlight = .yellow
+        func advance(_ _n: Int) { _i += _n }
+        while _i < _chars.count
+        {
+            if hasPrefix("\\*") { _buffer.append("*"); advance(2); continue }
+            if hasPrefix("\\~") { _buffer.append("~"); advance(2); continue }
+            if hasPrefix("&lt;") { _buffer.append("<"); advance(4); continue }
+            if hasPrefix("&gt;") { _buffer.append(">"); advance(4); continue }
+            if hasPrefix("**") { flush(&_buffer, into: &_out, using: _state); _state.bold.toggle(); advance(2); continue }
+            if hasPrefix("~~") { flush(&_buffer, into: &_out, using: _state); _state.strike.toggle(); advance(2); continue }
+            if hasPrefix("*") { flush(&_buffer, into: &_out, using: _state); _state.italic.toggle(); advance(1); continue }
+            if hasPrefix("<u>") { flush(&_buffer, into: &_out, using: _state); _state.underline = true; advance(3); continue }
+            if hasPrefix("</u>") { flush(&_buffer, into: &_out, using: _state); _state.underline = false; advance(4); continue }
+            if hasPrefix("<mark")
+            {
+                let _start = _i
+                var _j = _i
+                while _j < _chars.count && _chars[_j] != ">" { _j += 1 }
+                if _j < _chars.count
+                {
+                    let _tag = String(_chars[_start..._j])
+                    flush(&_buffer, into: &_out, using: _state)
+                    if let _styleRange = _tag.range(of: "style=\"background-color:")
+                    {
+                        let _after = _tag[_styleRange.upperBound...]
+                        if let _endQuote = _after.firstIndex(of: "\"")
+                        {
+                            let _colorName = _after[..<_endQuote]
+                            _state.highlight = parseCSSColorName(_colorName) ?? .yellow
                         }
-                    } else {
-                        state.highlight = .yellow
+                        else
+                        {
+                            _state.highlight = .yellow
+                        }
                     }
-                    i = j + 1
+                    else
+                    {
+                        _state.highlight = .yellow
+                    }
+                    _i = _j + 1
                     continue
                 }
             }
-            if hasPrefix("</mark>") { flush(&buffer, into: &out, using: state); state.highlight = nil; advance(7); continue }
-            if hasPrefix("<sub>") { flush(&buffer, into: &out, using: state); state.sub = true; state.sup = false; advance(5); continue }
-            if hasPrefix("</sub>") { flush(&buffer, into: &out, using: state); state.sub = false; advance(6); continue }
-            if hasPrefix("<sup>") { flush(&buffer, into: &out, using: state); state.sup = true; state.sub = false; advance(5); continue }
-            if hasPrefix("</sup>") { flush(&buffer, into: &out, using: state); state.sup = false; advance(6); continue }
-            if hasPrefix("<span") {
-                let start = i
-                var j = i
-                while j < chars.count && chars[j] != ">" { j += 1 }
-                if j < chars.count {
-                    let tag = String(chars[start...j])
-                    if let styleRange = tag.range(of: "style=\"color:") {
-                        let after = tag[styleRange.upperBound...]
-                        if let endQuote = after.firstIndex(of: "\"") {
-                            let colorName = after[..<endQuote]
-                            flush(&buffer, into: &out, using: state)
-                            state.textColor = parseCSSColorName(colorName)
-                            i = j + 1
+            if hasPrefix("</mark>") { flush(&_buffer, into: &_out, using: _state); _state.highlight = nil; advance(7); continue }
+            if hasPrefix("<sub>") { flush(&_buffer, into: &_out, using: _state); _state.sub = true; _state.sup = false; advance(5); continue }
+            if hasPrefix("</sub>") { flush(&_buffer, into: &_out, using: _state); _state.sub = false; advance(6); continue }
+            if hasPrefix("<sup>") { flush(&_buffer, into: &_out, using: _state); _state.sup = true; _state.sub = false; advance(5); continue }
+            if hasPrefix("</sup>") { flush(&_buffer, into: &_out, using: _state); _state.sup = false; advance(6); continue }
+            if hasPrefix("<span")
+            {
+                let _start = _i
+                var _j = _i
+                while _j < _chars.count && _chars[_j] != ">" { _j += 1 }
+                if _j < _chars.count
+                {
+                    let _tag = String(_chars[_start..._j])
+                    if let _styleRange = _tag.range(of: "style=\"color:")
+                    {
+                        let _after = _tag[_styleRange.upperBound...]
+                        if let _endQuote = _after.firstIndex(of: "\"")
+                        {
+                            let _colorName = _after[..<_endQuote]
+                            flush(&_buffer, into: &_out, using: _state)
+                            _state.textColor = parseCSSColorName(_colorName)
+                            _i = _j + 1
                             continue
                         }
-                    } else if let bgRange = tag.range(of: "style=\"background-color:") {
-                        let after = tag[bgRange.upperBound...]
-                        if let endQuote = after.firstIndex(of: "\"") {
-                            let colorName = after[..<endQuote]
-                            flush(&buffer, into: &out, using: state)
-                            state.highlight = parseCSSColorName(colorName)
-                            i = j + 1
+                    }
+                    else if let _bgRange = _tag.range(of: "style=\"background-color:")
+                    {
+                        let _after = _tag[_bgRange.upperBound...]
+                        if let _endQuote = _after.firstIndex(of: "\"")
+                        {
+                            let _colorName = _after[..<_endQuote]
+                            flush(&_buffer, into: &_out, using: _state)
+                            _state.highlight = parseCSSColorName(_colorName)
+                            _i = _j + 1
                             continue
                         }
                     }
                 }
             }
-            if hasPrefix("</span>") { flush(&buffer, into: &out, using: state); state.textColor = nil; state.highlight = nil; advance(7); continue }
-            buffer.append(chars[i])
+            if hasPrefix("</span>") { flush(&_buffer, into: &_out, using: _state); _state.textColor = nil; _state.highlight = nil; advance(7); continue }
+            _buffer.append(_chars[_i])
             advance(1)
         }
-        flush(&buffer, into: &out, using: state)
-        return applyReviewDefaults(out)
+        flush(&_buffer, into: &_out, using: _state)
+        return applyReviewDefaults(_out)
     }
 
     // MARK: - Markup stripping
-    private func stripped(_ s: String) -> String {
-        var out = s
-        out = out.replacingOccurrences(of: "&lt;", with: "<")
-        out = out.replacingOccurrences(of: "&gt;", with: ">")
-        out = out.replacingOccurrences(of: "**", with: "")
-        out = out.replacingOccurrences(of: "*", with: "")
-        out = out.replacingOccurrences(of: "~~", with: "")
-        let simpleTags = ["<u>", "</u>", "</mark>", "</sub>", "</sup>", "</span>"]
-        for tag in simpleTags { out = out.replacingOccurrences(of: tag, with: "") }
-        out = removeOpeningTag(out, tag: "mark")
-        out = removeOpeningTag(out, tag: "span")
-        return out
+    // strips markup tags from text used for database lookups and equality
+    private func stripped(_ s: String) -> String
+    {
+        var _out = s
+        _out = _out.replacingOccurrences(of: "&lt;", with: "<")
+        _out = _out.replacingOccurrences(of: "&gt;", with: ">")
+        _out = _out.replacingOccurrences(of: "**", with: "")
+        _out = _out.replacingOccurrences(of: "*", with: "")
+        _out = _out.replacingOccurrences(of: "~~", with: "")
+        let _simpleTags = ["<u>", "</u>", "</mark>", "</sub>", "</sup>", "</span>"]
+        for _tag in _simpleTags { _out = _out.replacingOccurrences(of: _tag, with: "") }
+        _out = removeOpeningTag(_out, tag: "mark")
+        _out = removeOpeningTag(_out, tag: "span")
+        return _out
     }
 
-    private func removeOpeningTag(_ s: String, tag: String) -> String {
-        var result = s
-        while let range = result.range(of: "<\(tag)") {
-            if let end = result[range.lowerBound...].firstIndex(of: ">") {
-                result.removeSubrange(range.lowerBound...end)
-            } else {
+    // removes any opening tag of a given name
+    private func removeOpeningTag(_ s: String, tag: String) -> String
+    {
+        var _result = s
+        while let _range = _result.range(of: "<\(tag)")
+        {
+            if let _end = _result[_range.lowerBound...].firstIndex(of: ">")
+            {
+                _result.removeSubrange(_range.lowerBound..._end)
+            }
+            else
+            {
                 break
             }
         }
-        return result
+        return _result
     }
 
-    // MARK: - Helper for review text defaults (Updated per instructions)
-    private func applyReviewDefaults(_ attributedString: AttributedString) -> AttributedString {
-        var out = attributedString
-        for run in out.runs {
-            let range = run.range
-            // Standardize review font size to improve readability, while allowing bold/italic via intents
-            out[range].font = .system(size: 28)
-            if run.attributes.foregroundColor == nil {
-                out[range].foregroundColor = .white
+    // MARK: - Helper for review text defaults
+    // applies consistent font and colour defaults to review text
+    private func applyReviewDefaults(_ attributedString: AttributedString) -> AttributedString
+    {
+        var _out = attributedString
+        for _run in _out.runs
+        {
+            let _range = _run.range
+            _out[_range].font = .system(size: 28)
+            if _run.attributes.foregroundColor == nil
+            {
+                _out[_range].foregroundColor = .white
             }
         }
-        return out
+        return _out
     }
 }
 
-#Preview {
+#Preview
+{
     FlashcardReview(set: FlashcardSet(name: "Sample Set"))
 }

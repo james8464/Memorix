@@ -2,23 +2,35 @@ import Foundation
 
 struct ImportCardsParser
 {
-    static func parse(text: String, termSeparator: String, cardSeparator: String, useNewlines: Bool) -> [(String, String)]
+    // parses pasted text into (term, definition) pairs using provided separators
+    static func parse(
+        text: String,
+        termSeparator: String,
+        cardSeparator: String,
+        useNewlines: Bool
+    ) -> [(String, String)]
     {
-        var result: [(String, String)] = []
-        let cards = useNewlines ? text.components(separatedBy: .newlines) : text.components(separatedBy: cardSeparator)
-        for card in cards
+        var _result: [(String, String)] = []
+        let _cards = useNewlines
+            ? text.components(separatedBy: .newlines)
+            : text.components(separatedBy: cardSeparator)
+        for _card in _cards
         {
-            let parts = card.components(separatedBy: termSeparator)
-            if parts.count >= 2
+            let _parts = _card.components(separatedBy: termSeparator)
+            if _parts.count >= 2
             {
-                let term = parts.first?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-                let def = parts.dropFirst().joined(separator: termSeparator).trimmingCharacters(in: .whitespacesAndNewlines)
-                if !term.isEmpty && !def.isEmpty
+                let _term = _parts.first?
+                    .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+                let _def = _parts
+                    .dropFirst()
+                    .joined(separator: termSeparator)
+                    .trimmingCharacters(in: .whitespacesAndNewlines)
+                if !_term.isEmpty && !_def.isEmpty
                 {
-                    result.append((term, def))
+                    _result.append((_term, _def))
                 }
             }
         }
-        return result
+        return _result
     }
 }

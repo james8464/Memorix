@@ -2,7 +2,8 @@ import SwiftUI
 import Foundation
 import SQLite3
 
-struct NewCardsActions {
+struct NewCardsActions
+{
     // saves the current draft to disk and updates the database
     static func saveSet(
         draftURL: URL,
@@ -13,47 +14,102 @@ struct NewCardsActions {
         destinationFolder: URL?
     ) throws -> String
     {
-        let userRoot = try DatabaseManager.ensureUserFolderExists(username: username)
+        let _userRoot = try DatabaseManager.ensureUserFolderExists(
+            username: username
+        )
 
-        if let existingURL = savedFileURL
+        if let _existingURL = savedFileURL
         {
-            try SetPersistence.overwriteFile(at: existingURL, withContentsOf: draftURL)
-            var finalURL = existingURL
-            var finalBase = existingURL.deletingPathExtension().lastPathComponent
-            if desiredName != finalBase
+            try SetPersistence.overwriteFile(
+                at: _existingURL,
+                withContentsOf: draftURL
+            )
+
+            var _finalURL = _existingURL
+            var _finalBase = _existingURL
+                .deletingPathExtension()
+                .lastPathComponent
+
+            if desiredName != _finalBase
             {
-                let candidate = userRoot.appendingPathComponent(desiredName).appendingPathExtension("json")
-                if candidate.standardizedFileURL != existingURL.standardizedFileURL
+                let _candidate = _userRoot
+                    .appendingPathComponent(desiredName)
+                    .appendingPathExtension("json")
+
+                if _candidate.standardizedFileURL != _existingURL.standardizedFileURL
                 {
-                    if !FileManager.default.fileExists(atPath: candidate.path)
+                    if !FileManager.default.fileExists(
+                        atPath: _candidate.path
+                    )
                     {
-                        try FileManager.default.moveItem(at: existingURL, to: candidate)
-                        SetPersistence.dbUpdateSetPath(oldPath: existingURL.path, newPath: candidate.path, newName: desiredName)
-                        finalURL = candidate
-                        finalBase = desiredName
-                        savedFileURL = candidate
+                        try FileManager.default.moveItem(
+                            at: _existingURL,
+                            to: _candidate
+                        )
+
+                        SetPersistence.dbUpdateSetPath(
+                            oldPath: _existingURL.path,
+                            newPath: _candidate.path,
+                            newName: desiredName
+                        )
+
+                        _finalURL = _candidate
+                        _finalBase = desiredName
+                        savedFileURL = _candidate
                     }
                 }
             }
-            SetPersistence.dbInsertSetRecord(fileURL: finalURL, setName: finalBase, username: username)
-            SetPersistence.syncFlashcardsForSet(fileURL: finalURL, username: username)
-            setTitle = finalBase
+
+            SetPersistence.dbInsertSetRecord(
+                fileURL: _finalURL,
+                setName: _finalBase,
+                username: username
+            )
+
+            SetPersistence.syncFlashcardsForSet(
+                fileURL: _finalURL,
+                username: username
+            )
+
+            setTitle = _finalBase
             AllDecksActions.notifyDataChanged()
             MediaStore.cleanupUnusedMediaInBackground()
-            return "Saved ‘\(finalBase).json’"
+
+            return "Saved ‘\(_finalBase).json’"
         }
         else
         {
-            let parent = destinationFolder ?? userRoot
-            let (destURL, finalBase) = SetPersistence.nextAvailableSetURL(in: parent, base: desiredName, ext: "json")
-            try SetPersistence.copyFile(from: draftURL, to: destURL)
-            savedFileURL = destURL
-            SetPersistence.dbInsertSetRecord(fileURL: destURL, setName: finalBase, username: username)
-            SetPersistence.syncFlashcardsForSet(fileURL: destURL, username: username)
-            setTitle = finalBase
+            let _parent = destinationFolder ?? _userRoot
+
+            let (_destURL, _finalBase) = SetPersistence.nextAvailableSetURL(
+                in: _parent,
+                base: desiredName,
+                ext: "json"
+            )
+
+            try SetPersistence.copyFile(
+                from: draftURL,
+                to: _destURL
+            )
+
+            savedFileURL = _destURL
+
+            SetPersistence.dbInsertSetRecord(
+                fileURL: _destURL,
+                setName: _finalBase,
+                username: username
+            )
+
+            SetPersistence.syncFlashcardsForSet(
+                fileURL: _destURL,
+                username: username
+            )
+
+            setTitle = _finalBase
             AllDecksActions.notifyDataChanged()
             MediaStore.cleanupUnusedMediaInBackground()
-            return "Saved as ‘\(finalBase).json’"
+
+            return "Saved as ‘\(_finalBase).json’"
         }
     }
 

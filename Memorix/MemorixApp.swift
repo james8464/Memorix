@@ -8,23 +8,31 @@
 import SwiftUI
 
 @main
-struct MemorixApp: App {
-    init() {
-        do {
-            let url = try DatabaseManager.ensureDatabaseExists()
+struct MemorixApp: App
+{
+    // sets up the database on app launch
+    init()
+    {
+        do
+        {
+            let _url = try DatabaseManager.ensureDatabaseExists()
             #if DEBUG
-            print("Database ready at: \(url.path)")
+            print("Database ready at: \(_url.path)")
             #endif
-        } catch {
+        }
+        catch
+        {
             assertionFailure("Database setup failed: \(error)")
         }
     }
 
-    var body: some Scene {
-        WindowGroup {
+    // renders the main window scene for the app
+    var body: some Scene
+    {
+        WindowGroup
+        {
             ContentView()
         }
         .windowStyle(.hiddenTitleBar)
     }
-    
 }

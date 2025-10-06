@@ -110,10 +110,12 @@ struct AllDecksView: View
                     // Middle: columns + detail
                     HStack(spacing: 12)
                     {
-                        ColumnBrowser(roots: $roots,
-                                      selectionPath: $selectionPath,
-                                      columnWidth: $columnWidth,
-                                      sessionUsername: usernameForTitle)
+                        ColumnBrowser(
+                            roots: $roots,
+                            selectionPath: $selectionPath,
+                            columnWidth: $columnWidth,
+                            sessionUsername: usernameForTitle
+                        )
                         DetailPane(selectionPath: selectionPath)
                             .frame(minWidth: 260)
                     }
@@ -150,7 +152,7 @@ struct AllDecksView: View
         }
     }
 
-    // load the current user's root folder into the view model
+    // loads the current user's root folder and initialises the browser state
     private func loadUserRoot()
     {
         guard let username = sessionUsername
@@ -179,7 +181,7 @@ struct AllDecksView: View
         }
     }
 
-    // load a folder url recursively into a node tree
+    // loads a folder recursively from disk into a node tree
     private func loadFolder(at url: URL) -> Node
     {
         let fm = FileManager.default
@@ -203,7 +205,7 @@ struct AllDecksView: View
         return .folder(Folder(name: name, children: children.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }))
     }
     
-    // select a search hit and navigate to it
+    // selects a search result and navigates to it in the column browser
     private func selectSearchHit(_ hit: SearchHit)
     {
         guard let username = sessionUsername else { return }
@@ -228,7 +230,7 @@ struct AllDecksView: View
         }
     }
 
-    // navigate to a path of segments in the column browser
+    // navigates to a sequence of path segments in the column browser
     private func navigateToPath(_ segments: [(type: String, name: String)])
     {
         guard !roots.isEmpty else { return }
@@ -293,13 +295,23 @@ fileprivate struct ColumnBrowser: View
                 HStack(spacing: 12)
                 {
                     // Root column
-                    ColumnWithResizer(title: rootTitle, nodes: roots, selection: bindingForIndex(0), columnWidth: $columnWidth)
+                    ColumnWithResizer(
+                        title: rootTitle,
+                        nodes: roots,
+                        selection: bindingForIndex(0),
+                        columnWidth: $columnWidth
+                    )
                         .id("col-0")
                     // Child columns for each selection depth
                     ForEach(Array(selectionPath.enumerated()), id: \.element.id)
                     { index, node in
                         let children = node.children
-                        ColumnWithResizer(title: node.name, nodes: children, selection: bindingForIndex(index + 1), columnWidth: $columnWidth)
+                        ColumnWithResizer(
+                            title: node.name,
+                            nodes: children,
+                            selection: bindingForIndex(index + 1),
+                            columnWidth: $columnWidth
+                        )
                             .id("col-\(index + 1)")
                     }
                 }
@@ -346,7 +358,7 @@ fileprivate struct ColumnBrowser: View
         }
     }
 
-    // build a selection binding for a specific column index
+    // builds a selection binding for the given column index
     private func bindingForIndex(_ index: Int) -> Binding<Node?>
     {
         Binding<Node?>(
@@ -564,7 +576,7 @@ fileprivate struct ColumnRow: View
         }
     }
 
-    // build the context menu for a row
+    // builds the context menu for the row depending on whether it is a folder
     @ViewBuilder
     private func contextMenu(isFolder: Bool) -> some View
     {
@@ -614,7 +626,7 @@ fileprivate struct ColumnRow: View
         }
     }
 
-    // return a title string for the delete confirmation
+    // returns the appropriate delete title for the selected node
     private func nodeTitleForDelete() -> String
     {
         switch node
@@ -791,6 +803,7 @@ fileprivate struct BottomToolbar: View
         )
     }
 
+    // determines the destination folder for new items based on selection
     private func destinationFolderNode() -> Node? {
         // Prefer the last selected folder; if a set is selected, use its parent folder.
         if let last = selectionPath.last {
@@ -812,7 +825,7 @@ fileprivate struct BottomToolbar: View
         return nil
     }
 
-    // build a toolbar text button with an icon
+    // builds a toolbar button with text and an icon
     @ViewBuilder
     private func toolbarTextButton(title: String, systemImage: String, action: @escaping () -> Void) -> some View
     {

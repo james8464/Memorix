@@ -13,6 +13,7 @@ private let SQLITE_TRANSIENT = unsafeBitCast(-1, to: sqlite3_destructor_type.sel
 
 extension AllDecksActions
 {
+    // deletes the provided node from disk, database, and search index
     // delete the provided node from disk, database, and search index
     static func delete(_ node: Node)
     {
