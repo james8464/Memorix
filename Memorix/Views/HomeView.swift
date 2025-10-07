@@ -9,6 +9,7 @@ struct HomeView: View
     @State private var editingSetForNewCards: FlashcardSet? = nil
     @State private var flashcardSetToPresent: FlashcardSet? = nil
     @State private var reviewingSet: FlashcardSet? = nil
+    @State private var quizSession: QuizSession? = nil
 
     private enum HomeSection
     {
@@ -19,6 +20,7 @@ struct HomeView: View
         case settings
         case account
         case review
+        case quiz
     }
 
     // renders the main home view and handles navigation
@@ -93,6 +95,21 @@ struct HomeView: View
                 withAnimation(.easeInOut(duration: 0.18))
                 {
                     selectedSection = .review
+                }
+            }
+        }
+        .onReceive(
+            NotificationCenter.default.publisher(
+                for: .startQuizMode
+            )
+        )
+        { _notification in
+            if let _set = _notification.object as? FlashcardSet {
+                if let session = buildQuizSession(for: _set) {
+                    quizSession = session
+                    withAnimation(.easeInOut(duration: 0.18)) {
+                        selectedSection = .quiz
+                    }
                 }
             }
         }
@@ -377,6 +394,30 @@ struct HomeView: View
             else
             {
                 Text("No set selected")
+                    .font(.title)
+                    .foregroundStyle(.white)
+                    .padding()
+            }
+
+        case .quiz:
+            if let _session = quizSession {
+                QuizView(
+                    session: _session,
+                    onBack: {
+                        withAnimation(.easeInOut(duration: 0.18)) {
+                            selectedSection = .allDecks
+                            quizSession = nil
+                        }
+                    },
+                    onDone: {
+                        withAnimation(.easeInOut(duration: 0.18)) {
+                            selectedSection = .allDecks
+                            quizSession = nil
+                        }
+                    }
+                )
+            } else {
+                Text("No quiz session")
                     .font(.title)
                     .foregroundStyle(.white)
                     .padding()
@@ -679,6 +720,30 @@ struct HomeView: View
             )
         }
     }
+    
+    // builds a QuizSession for the given set by loading its cards from disk
+    private func buildQuizSession(for set: FlashcardSet) -> QuizSession? {
+        guard let username = UserSession.currentUsername else { return nil }
+        let root = DatabaseManager.userFolderURL(username: username)
+        guard let setURL = AllDecksActions.findSetFileURL(named: set.name, under: root) else { return nil }
+        guard let data = try? Data(contentsOf: setURL) else { return nil }
+        guard let json = try? JSONSerialization.jsonObject(with: data, options: []) as? [String: Any] else { return nil }
+        guard let cardsAny = json["cards"] as? [Any] else { return nil }
+        var cards: [Flashcard] = []
+        for item in cardsAny {
+            if let dict = item as? [String: Any] {
+                let termKeys = ["term", "front", "question", "prompt"]
+                let defKeys = ["definition", "back", "answer", "response"]
+                if let term = termKeys.compactMap({ dict[$0] as? String }).first,
+                   let def = defKeys.compactMap({ dict[$0] as? String }).first {
+                    cards.append(Flashcard(term: term, definition: def))
+                }
+            }
+        }
+        guard !cards.isEmpty else { return nil }
+        let total = cards.count
+        return QuizSession(deckName: set.name, cards: cards, totalQuestions: total)
+    }
 }
 
 extension Notification.Name
@@ -692,3 +757,4 @@ extension Notification.Name
 {
     HomeView()
 }
+

@@ -146,6 +146,8 @@ struct SetDetailView: View
                     Button(action: {
                         if title == "Flashcard" {
                             NotificationCenter.default.post(name: .startFlashcardMode, object: set)
+                        } else if title == "Quiz" {
+                            NotificationCenter.default.post(name: .startQuizMode, object: set)
                         }
                     })
                     {
@@ -329,4 +331,8 @@ final class SetDetailModel: ObservableObject
         }
         return s
     }
+}
+
+extension Notification.Name {
+    static let startQuizMode = Notification.Name("startQuizMode")
 }
