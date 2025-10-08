@@ -7,6 +7,9 @@
 
 import SwiftUI
 import Foundation
+import SQLite3
+import AppKit
+
 
 // simple value model representing a flashcard term and definition
 struct Flashcard
@@ -36,14 +39,19 @@ class GameSession
 class QuizSession: GameSession
 {
     let totalQuestions: Int
+    let setName: String
+    let userId: Int?
 
-    init
-    (
+    init(
         deckName: String,
+        setName: String,
+        userId: Int?,
         cards: [Flashcard],
         totalQuestions: Int
     )
     {
+        self.setName = setName
+        self.userId = userId
         self.totalQuestions = totalQuestions
         super.init(deckName: deckName, cards: cards)
     }
@@ -61,12 +69,30 @@ class QuizViewModel: ObservableObject
     @Published var score: Int
     @Published var isFinished: Bool
 
+    @Published var showSummary: Bool = false
+    @Published var summaryData: QuizSummary? = nil
+
+    struct QuizSummary {
+        let totalReviewed: Int
+        let percentCorrect: Double
+        let averageDifficulty: Double
+        let sessionsCountQuiz: Int
+        let avgTimeTakenQuiz: Double
+    }
+
     let session: QuizSession
+
+    private let scheduler = SM2Scheduler()
+    private var db: OpaquePointer?
+    private var setId: Int64 = 0
+    private var userId: Int? { session.userId }
 
     private var _questionOrder: [Flashcard]
     private var _selections: [Int?] = []
     private var _correctness: [Bool?] = []
     private var _optionsPerQuestion: [[String]?] = []
+    
+    private var sessionStartTime: Date = Date()
 
     init
     (
@@ -82,9 +108,80 @@ class QuizViewModel: ObservableObject
         self.isFinished = false
         self._questionOrder = []
         self.currentQuestion = nil
+        
+        self.sessionStartTime = Date()
 
+        self.setupDatabaseAndSession()
         self.prepareQuestions()
         self.loadCurrentQuestion()
+    }
+
+    private func setupDatabaseAndSession() {
+        DispatchQueue.global(qos: .userInitiated).async {
+            do { _ = try DatabaseManager.ensureDatabaseExists() } catch { return }
+            var _db: OpaquePointer?
+            if sqlite3_open(DatabaseManager.databaseURL.path, &_db) == SQLITE_OK {
+                self.db = _db
+                _ = sqlite3_exec(_db, "PRAGMA foreign_keys = ON;", nil, nil, nil)
+                // Resolve set id
+                if let username = UserSession.currentUsername,
+                   let root = Optional(DatabaseManager.userFolderURL(username: username)),
+                   let setURL = AllDecksActions.findSetFileURL(named: self.session.setName, under: root),
+                   let uid = self.userId {
+                    var stmt: OpaquePointer?
+                    let sql = "SELECT id FROM flashcard_sets WHERE user_id=? AND file_path=? LIMIT 1;"
+                    if sqlite3_prepare_v2(_db, sql, -1, &stmt, nil) == SQLITE_OK {
+                        sqlite3_bind_int64(stmt, 1, sqlite3_int64(uid))
+                        sqlite3_bind_text(stmt, 2, (setURL.path as NSString).utf8String, -1, unsafeBitCast(-1, to: sqlite3_destructor_type.self))
+                        if sqlite3_step(stmt) == SQLITE_ROW {
+                            self.setId = sqlite3_column_int64(stmt, 0)
+                        }
+                        sqlite3_finalize(stmt)
+                    }
+                    if self.setId != 0 {
+                        DispatchQueue.main.async {
+                            GameSessionTracker.shared.startSession(userId: uid, setId: Int(self.setId), mode: .quiz)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private func ensureFlashcardId(for question: Flashcard) -> Int64? {
+        guard let _db = self.db else { return nil }
+        guard self.setId != 0 else { return nil }
+        var stmt: OpaquePointer?
+        // Normalize strings similarly to FlashcardReview (strip simple markup if needed). Here we use raw strings.
+        let term = question.term.trimmingCharacters(in: .whitespacesAndNewlines)
+        let def = question.definition.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !term.isEmpty, !def.isEmpty else { return nil }
+        var flashcardId: Int64 = 0
+        let findSQL = "SELECT id FROM flashcards WHERE set_id=? AND term=? AND definition=? LIMIT 1;"
+        if sqlite3_prepare_v2(_db, findSQL, -1, &stmt, nil) == SQLITE_OK {
+            sqlite3_bind_int64(stmt, 1, setId)
+            sqlite3_bind_text(stmt, 2, (term as NSString).utf8String, -1, unsafeBitCast(-1, to: sqlite3_destructor_type.self))
+            sqlite3_bind_text(stmt, 3, (def as NSString).utf8String, -1, unsafeBitCast(-1, to: sqlite3_destructor_type.self))
+            if sqlite3_step(stmt) == SQLITE_ROW {
+                flashcardId = sqlite3_column_int64(stmt, 0)
+            }
+            sqlite3_finalize(stmt)
+        }
+        if flashcardId == 0 {
+            let nextId = DatabaseManager.nextAvailableId(db: _db, table: "flashcards") ?? 1
+            let ins = "INSERT INTO flashcards (id, set_id, term, definition) VALUES (?,?,?,?);"
+            if sqlite3_prepare_v2(_db, ins, -1, &stmt, nil) == SQLITE_OK {
+                sqlite3_bind_int64(stmt, 1, sqlite3_int64(nextId))
+                sqlite3_bind_int64(stmt, 2, setId)
+                sqlite3_bind_text(stmt, 3, (term as NSString).utf8String, -1, unsafeBitCast(-1, to: sqlite3_destructor_type.self))
+                sqlite3_bind_text(stmt, 4, (def as NSString).utf8String, -1, unsafeBitCast(-1, to: sqlite3_destructor_type.self))
+                if sqlite3_step(stmt) == SQLITE_DONE {
+                    flashcardId = sqlite3_int64(nextId)
+                }
+                sqlite3_finalize(stmt)
+            }
+        }
+        return flashcardId == 0 ? nil : flashcardId
     }
 
     // prepares the ordered list of questions from the deck
@@ -144,6 +241,11 @@ class QuizViewModel: ObservableObject
             }
         }
     }
+    
+    private func performHaptic(correct: Bool) {
+        let performer = NSHapticFeedbackManager.defaultPerformer
+        performer.perform(correct ? .generic : .alignment, performanceTime: .now)
+    }
 
     // handles the selection of an answer and updates score
     func selectOption
@@ -161,6 +263,8 @@ class QuizViewModel: ObservableObject
             let _chosen = options[index]
             let _isRight = _chosen == _question.definition
             self.isCorrect = _isRight
+            // Haptic feedback on selection
+            self.performHaptic(correct: _isRight)
             if currentIndex < _selections.count {
                 _selections[currentIndex] = index
                 _correctness[currentIndex] = _isRight
@@ -198,12 +302,97 @@ class QuizViewModel: ObservableObject
         // Reload to rebuild options and currentQuestion
         self.loadCurrentQuestion()
     }
+    
+    private func commitSession() {
+        guard !self._questionOrder.isEmpty else { return }
+        guard let uid = self.userId, self.setId != 0 else { return }
+        // Commit only once when the quiz is finished
+        // Iterate over all questions that have a recorded selection
+        for (idx, question) in self._questionOrder.enumerated() {
+            guard idx < self._selections.count, let sel = self._selections[idx] else { continue }
+            let chosen = (idx < self._optionsPerQuestion.count ? self._optionsPerQuestion[idx] : nil)
+            let picked = (chosen?.indices.contains(sel) == true) ? chosen![sel] : nil
+            let isRight = (picked == question.definition)
+            let mapped: Score = isRight ? .good : .blackout
+            if let fid = ensureFlashcardId(for: question) {
+                let eval = Evaluation(score: mapped)
+                self.scheduler.updateProgress(for: Int(fid), userId: uid, evaluation: eval)
+            }
+        }
+    }
 
     // marks the quiz as finished and triggers result display
     func finish
     ()
     {
         self.isFinished = true
+        // Commit DB updates once at the end, mirroring FlashcardReview behavior
+        self.commitSession()
+        if let uid = self.userId, self.setId != 0 {
+            GameSessionTracker.shared.endSession(userId: uid, setId: Int(self.setId), mode: .quiz)
+        }
+        self.loadAndPresentSummary()
+    }
+    
+    private func loadAndPresentSummary() {
+        guard let uid = self.userId, self.setId != 0 else {
+            DispatchQueue.main.async {
+                self.summaryData = QuizSummary(totalReviewed: min(self.session.totalQuestions, self.currentIndex), percentCorrect: self.currentIndex > 0 ? Double(self.score) / Double(min(self.session.totalQuestions, self.currentIndex)) : 0.0, averageDifficulty: 0.0, sessionsCountQuiz: 0, avgTimeTakenQuiz: 0.0)
+                self.showSummary = true
+            }
+            return
+        }
+        do { _ = try DatabaseManager.ensureDatabaseExists() } catch {
+            DispatchQueue.main.async {
+                self.summaryData = QuizSummary(totalReviewed: min(self.session.totalQuestions, self.currentIndex), percentCorrect: self.currentIndex > 0 ? Double(self.score) / Double(min(self.session.totalQuestions, self.currentIndex)) : 0.0, averageDifficulty: 0.0, sessionsCountQuiz: 0, avgTimeTakenQuiz: 0.0)
+                self.showSummary = true
+            }
+            return
+        }
+        var _db: OpaquePointer?
+        guard sqlite3_open(DatabaseManager.databaseURL.path, &_db) == SQLITE_OK else {
+            DispatchQueue.main.async {
+                self.summaryData = QuizSummary(totalReviewed: min(self.session.totalQuestions, self.currentIndex), percentCorrect: self.currentIndex > 0 ? Double(self.score) / Double(min(self.session.totalQuestions, self.currentIndex)) : 0.0, averageDifficulty: 0.0, sessionsCountQuiz: 0, avgTimeTakenQuiz: 0.0)
+                self.showSummary = true
+            }
+            return
+        }
+        defer { if let _db { sqlite3_close(_db) } }
+        _ = sqlite3_exec(_db, "PRAGMA foreign_keys = ON;", nil, nil, nil)
+
+        var totalAttempts: Int = 0
+        var correctAttempts: Int = 0
+        var avgDifficulty: Double = 0.0
+        var sessionsCountQuiz: Int = 0
+        var avgTimeTakenQuiz: Double = 0.0
+
+        var stmt: OpaquePointer?
+        let aggSQL = "SELECT total_attempts, correct_attempts, avg_difficulty, sessions_count_quiz, avg_time_taken_quiz FROM user_set_progress WHERE user_id=? AND set_id=? LIMIT 1;"
+        if sqlite3_prepare_v2(_db, aggSQL, -1, &stmt, nil) == SQLITE_OK {
+            sqlite3_bind_int64(stmt, 1, sqlite3_int64(uid))
+            sqlite3_bind_int64(stmt, 2, sqlite3_int64(self.setId))
+            if sqlite3_step(stmt) == SQLITE_ROW {
+                totalAttempts = Int(sqlite3_column_int64(stmt, 0))
+                correctAttempts = Int(sqlite3_column_int64(stmt, 1))
+                avgDifficulty = sqlite3_column_double(stmt, 2)
+                sessionsCountQuiz = Int(sqlite3_column_int64(stmt, 3))
+                avgTimeTakenQuiz = sqlite3_column_double(stmt, 4)
+            }
+            sqlite3_finalize(stmt)
+        }
+
+        let percent = totalAttempts > 0 ? (Double(correctAttempts) / Double(totalAttempts)) : 0.0
+
+        DispatchQueue.main.async {
+            self.summaryData = QuizSummary(
+                totalReviewed: totalAttempts,
+                percentCorrect: percent,
+                averageDifficulty: avgDifficulty,
+                sessionsCountQuiz: sessionsCountQuiz,
+                avgTimeTakenQuiz: avgTimeTakenQuiz
+            )
+            self.showSummary = true
+        }
     }
 }
 
@@ -243,19 +432,17 @@ struct QuizView: View
         }
         .padding(20)
         .frame(maxWidth: .infinity)
-        .sheet(isPresented: $vm.isFinished)
-        {
+        .sheet(isPresented: $vm.isFinished) {
             VStack(spacing: 16) {
-                Text("Results")
-                    .font(.title)
-                    .bold()
+                Text("Results").font(.title).bold()
                 Text("You scored \(vm.score) out of \(min(session.totalQuestions, vm.currentIndex))")
                     .font(.body)
                     .foregroundStyle(.secondary)
                     .padding(.bottom, 8)
                 HStack(spacing: 12) {
+                    Button("View Summary") { vm.showSummary = true }
+                        .buttonStyle(.bordered)
                     Button("Retry") {
-                        // reset state for another attempt
                         vm.currentIndex = 0
                         vm.score = 0
                         vm.isFinished = false
@@ -263,15 +450,42 @@ struct QuizView: View
                         vm.loadCurrentQuestion()
                     }
                     .buttonStyle(.bordered)
-
-                    Button("Done") {
-                        onDone()
-                    }
-                    .buttonStyle(.borderedProminent)
+                    Button("Done") { onDone() }
+                        .buttonStyle(.borderedProminent)
                 }
             }
             .padding()
             .frame(maxWidth: 360)
+        }
+        .sheet(isPresented: $vm.showSummary) {
+            VStack(spacing: 12) {
+                Text("Quiz Summary").font(.title2.weight(.semibold)).foregroundStyle(.white)
+                let total = vm.summaryData?.totalReviewed ?? min(session.totalQuestions, vm.currentIndex)
+                let percent = vm.summaryData?.percentCorrect ?? (min(session.totalQuestions, vm.currentIndex) > 0 ? Double(vm.score) / Double(min(session.totalQuestions, vm.currentIndex)) : 0.0)
+                let avg = vm.summaryData?.averageDifficulty ?? 0.0
+                let sessionsCount = vm.summaryData?.sessionsCountQuiz ?? 0
+                let avgTime = vm.summaryData?.avgTimeTakenQuiz ?? 0.0
+                HStack { Text("Total reviewed").foregroundStyle(.white.opacity(0.85)); Spacer(); Text("\(total)").foregroundStyle(.white) }
+                HStack { Text("% correct").foregroundStyle(.white.opacity(0.85)); Spacer(); Text(String(format: "%.0f%%", percent * 100)).foregroundStyle(.white) }
+                HStack { Text("Average difficulty").foregroundStyle(.white.opacity(0.85)); Spacer(); Text(DifficultyLabeler.label(forAverage: avg)).foregroundStyle(.white) }
+                HStack { Text("Quiz sessions").foregroundStyle(.white.opacity(0.85)); Spacer(); Text("\(sessionsCount)").foregroundStyle(.white) }
+                HStack { Text("Avg time (s)").foregroundStyle(.white.opacity(0.85)); Spacer(); Text(String(format: "%.1f", avgTime)).foregroundStyle(.white) }
+                Button("Close") { vm.showSummary = false }
+                    .buttonStyle(.plain)
+                    .padding(.top, 8)
+            }
+            .padding(20)
+            .background(
+                RoundedRectangle(cornerRadius: 20, style: .continuous)
+                    .fill(Color.clear)
+                    .glassEffect(.regular, in: .rect(cornerRadius: 20))
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 20, style: .continuous)
+                    .stroke(Color.white.opacity(0.12), lineWidth: 1)
+            )
+            .padding()
+            .background((AppColors.background as Color? ?? Color.black.opacity(0.95)).ignoresSafeArea())
         }
     }
 
@@ -402,6 +616,7 @@ struct QuizView: View
     ) -> Color
     {
         if let _sel = vm.selectedIndex {
+            // If this is the selected option
             if _sel == index {
                 if vm.isCorrect == true {
                     return Color.green.opacity(0.35)
@@ -409,6 +624,13 @@ struct QuizView: View
                     return Color.red.opacity(0.35)
                 }
             } else {
+                // Not the selected option; if the answer was wrong, highlight the correct one in green
+                if vm.isCorrect == false, let q = vm.currentQuestion {
+                    let isCorrectOption = vm.options.indices.contains(index) && vm.options[index] == q.definition
+                    if isCorrectOption {
+                        return Color.green.opacity(0.35)
+                    }
+                }
                 return Color.white.opacity(0.06)
             }
         }
@@ -469,6 +691,8 @@ struct QuizView: View
 
     let _session = QuizSession(
         deckName: "Sample Deck",
+        setName: "Sample Deck",
+        userId: nil,
         cards: _cards,
         totalQuestions: min(10, _cards.count)
     )

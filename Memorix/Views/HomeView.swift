@@ -1,5 +1,6 @@
 import Foundation
 import SwiftUI
+import SQLite3
 
 // main home screen view
 struct HomeView: View
@@ -724,7 +725,23 @@ struct HomeView: View
     // builds a QuizSession for the given set by loading its cards from disk
     private func buildQuizSession(for set: FlashcardSet) -> QuizSession? {
         guard let username = UserSession.currentUsername else { return nil }
-        let root = DatabaseManager.userFolderURL(username: username)
+        var resolvedUserId: Int? = nil
+        do { _ = try DatabaseManager.ensureDatabaseExists() } catch { resolvedUserId = nil }
+        var db: OpaquePointer?
+        if sqlite3_open(DatabaseManager.databaseURL.path, &db) == SQLITE_OK {
+            defer { if let db { sqlite3_close(db) } }
+            _ = sqlite3_exec(db, "PRAGMA foreign_keys = ON;", nil, nil, nil)
+            var stmt: OpaquePointer?
+            let sql = "SELECT id FROM users WHERE username=? LIMIT 1;"
+            if sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK {
+                sqlite3_bind_text(stmt, 1, (username as NSString).utf8String, -1, unsafeBitCast(-1, to: sqlite3_destructor_type.self))
+                if sqlite3_step(stmt) == SQLITE_ROW {
+                    resolvedUserId = Int(sqlite3_column_int64(stmt, 0))
+                }
+                sqlite3_finalize(stmt)
+            }
+        }
+        guard let root = UserSession.currentUsername.flatMap({ DatabaseManager.userFolderURL(username: $0) }) else { return nil }
         guard let setURL = AllDecksActions.findSetFileURL(named: set.name, under: root) else { return nil }
         guard let data = try? Data(contentsOf: setURL) else { return nil }
         guard let json = try? JSONSerialization.jsonObject(with: data, options: []) as? [String: Any] else { return nil }
@@ -742,7 +759,13 @@ struct HomeView: View
         }
         guard !cards.isEmpty else { return nil }
         let total = cards.count
-        return QuizSession(deckName: set.name, cards: cards, totalQuestions: total)
+        return QuizSession(
+            deckName: set.name,
+            setName: set.name,
+            userId: resolvedUserId,
+            cards: cards,
+            totalQuestions: total
+        )
     }
 }
 
