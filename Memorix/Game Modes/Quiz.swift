@@ -121,7 +121,9 @@ class QuizViewModel: ObservableObject
             do { _ = try DatabaseManager.ensureDatabaseExists() } catch { return }
             var _db: OpaquePointer?
             if sqlite3_open(DatabaseManager.databaseURL.path, &_db) == SQLITE_OK {
-                self.db = _db
+                DispatchQueue.main.async {
+                    self.db = _db
+                }
                 _ = sqlite3_exec(_db, "PRAGMA foreign_keys = ON;", nil, nil, nil)
                 // Resolve set id
                 if let username = UserSession.currentUsername,
@@ -134,7 +136,8 @@ class QuizViewModel: ObservableObject
                         sqlite3_bind_int64(stmt, 1, sqlite3_int64(uid))
                         sqlite3_bind_text(stmt, 2, (setURL.path as NSString).utf8String, -1, unsafeBitCast(-1, to: sqlite3_destructor_type.self))
                         if sqlite3_step(stmt) == SQLITE_ROW {
-                            self.setId = sqlite3_column_int64(stmt, 0)
+                            let resolvedId = sqlite3_column_int64(stmt, 0)
+                            DispatchQueue.main.async { self.setId = resolvedId }
                         }
                         sqlite3_finalize(stmt)
                     }
@@ -189,15 +192,13 @@ class QuizViewModel: ObservableObject
     ()
     {
         var _pool = session.cards
-        if _pool.count > session.totalQuestions
-        {
-            _pool.shuffle()
-            _pool = Array(_pool.prefix(session.totalQuestions))
+        if _pool.count > session.totalQuestions { _pool.shuffle(); _pool = Array(_pool.prefix(session.totalQuestions)) }
+        DispatchQueue.main.async {
+            self._questionOrder = _pool
+            self._selections = Array(repeating: nil, count: self._questionOrder.count)
+            self._correctness = Array(repeating: nil, count: self._questionOrder.count)
+            self._optionsPerQuestion = Array(repeating: nil, count: self._questionOrder.count)
         }
-        self._questionOrder = _pool
-        self._selections = Array(repeating: nil, count: self._questionOrder.count)
-        self._correctness = Array(repeating: nil, count: self._questionOrder.count)
-        self._optionsPerQuestion = Array(repeating: nil, count: self._questionOrder.count)
     }
 
     // loads the current question and builds four options
@@ -213,20 +214,30 @@ class QuizViewModel: ObservableObject
         }
 
         let _question = _questionOrder[currentIndex]
-        self.currentQuestion = _question
+        DispatchQueue.main.async {
+            self.currentQuestion = _question
+        }
 
         // restore selection/correctness if previously answered
         if currentIndex < _selections.count {
-            self.selectedIndex = _selections[currentIndex]
-            self.isCorrect = _correctness[currentIndex]
+            let sel = _selections[currentIndex]
+            let cor = _correctness[currentIndex]
+            DispatchQueue.main.async {
+                self.selectedIndex = sel
+                self.isCorrect = cor
+            }
         } else {
-            self.selectedIndex = nil
-            self.isCorrect = nil
+            DispatchQueue.main.async {
+                self.selectedIndex = nil
+                self.isCorrect = nil
+            }
         }
 
         // Use cached options if available; otherwise generate and cache them
         if currentIndex < _optionsPerQuestion.count, let cached = _optionsPerQuestion[currentIndex] {
-            self.options = cached
+            DispatchQueue.main.async {
+                self.options = cached
+            }
         } else {
             var _definitions = session.cards
                 .map { $0.definition }
@@ -235,9 +246,11 @@ class QuizViewModel: ObservableObject
             var _four = Array(_definitions.prefix(3))
             _four.append(_question.definition)
             _four.shuffle()
-            self.options = _four
-            if currentIndex < _optionsPerQuestion.count {
-                _optionsPerQuestion[currentIndex] = _four
+            DispatchQueue.main.async {
+                self.options = _four
+                if self.currentIndex < self._optionsPerQuestion.count {
+                    self._optionsPerQuestion[self.currentIndex] = _four
+                }
             }
         }
     }
@@ -599,6 +612,14 @@ struct QuizView: View
                         }
                     }())
                 }
+                .simultaneousGesture(
+                    TapGesture().onEnded {
+                        // Trigger immediate haptic feedback at tap time
+                        let performer = NSHapticFeedbackManager.defaultPerformer
+                        // Use a light, generic feedback to acknowledge the tap
+                        performer.perform(.generic, performanceTime: .now)
+                    }
+                )
                 .buttonStyle(.plain)
                 .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
                 .accessibilityLabel("Option \(_idx + 1): \(_text)")
