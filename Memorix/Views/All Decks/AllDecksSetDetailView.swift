@@ -148,6 +148,8 @@ struct SetDetailView: View
                             NotificationCenter.default.post(name: .startFlashcardMode, object: set)
                         } else if title == "Quiz" {
                             NotificationCenter.default.post(name: .startQuizMode, object: set)
+                        } else if title == "Blocks" {
+                            NotificationCenter.default.post(name: .startBlocksMode, object: set)
                         }
                     })
                     {
@@ -335,4 +337,5 @@ final class SetDetailModel: ObservableObject
 
 extension Notification.Name {
     static let startQuizMode = Notification.Name("startQuizMode")
+    static let startBlocksMode = Notification.Name("startBlocksMode")
 }

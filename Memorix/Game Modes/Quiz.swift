@@ -192,13 +192,14 @@ class QuizViewModel: ObservableObject
     ()
     {
         var _pool = session.cards
-        if _pool.count > session.totalQuestions { _pool.shuffle(); _pool = Array(_pool.prefix(session.totalQuestions)) }
-        DispatchQueue.main.async {
-            self._questionOrder = _pool
-            self._selections = Array(repeating: nil, count: self._questionOrder.count)
-            self._correctness = Array(repeating: nil, count: self._questionOrder.count)
-            self._optionsPerQuestion = Array(repeating: nil, count: self._questionOrder.count)
+        if _pool.count > session.totalQuestions {
+            _pool.shuffle()
+            _pool = Array(_pool.prefix(session.totalQuestions))
         }
+        self._questionOrder = _pool
+        self._selections = Array(repeating: nil, count: self._questionOrder.count)
+        self._correctness = Array(repeating: nil, count: self._questionOrder.count)
+        self._optionsPerQuestion = Array(repeating: nil, count: self._questionOrder.count)
     }
 
     // loads the current question and builds four options
@@ -214,30 +215,20 @@ class QuizViewModel: ObservableObject
         }
 
         let _question = _questionOrder[currentIndex]
-        DispatchQueue.main.async {
-            self.currentQuestion = _question
-        }
+        self.currentQuestion = _question
 
         // restore selection/correctness if previously answered
         if currentIndex < _selections.count {
-            let sel = _selections[currentIndex]
-            let cor = _correctness[currentIndex]
-            DispatchQueue.main.async {
-                self.selectedIndex = sel
-                self.isCorrect = cor
-            }
+            self.selectedIndex = _selections[currentIndex]
+            self.isCorrect = _correctness[currentIndex]
         } else {
-            DispatchQueue.main.async {
-                self.selectedIndex = nil
-                self.isCorrect = nil
-            }
+            self.selectedIndex = nil
+            self.isCorrect = nil
         }
 
         // Use cached options if available; otherwise generate and cache them
         if currentIndex < _optionsPerQuestion.count, let cached = _optionsPerQuestion[currentIndex] {
-            DispatchQueue.main.async {
-                self.options = cached
-            }
+            self.options = cached
         } else {
             var _definitions = session.cards
                 .map { $0.definition }
@@ -246,18 +237,25 @@ class QuizViewModel: ObservableObject
             var _four = Array(_definitions.prefix(3))
             _four.append(_question.definition)
             _four.shuffle()
-            DispatchQueue.main.async {
-                self.options = _four
-                if self.currentIndex < self._optionsPerQuestion.count {
-                    self._optionsPerQuestion[self.currentIndex] = _four
-                }
+            self.options = _four
+            if currentIndex < self._optionsPerQuestion.count {
+                self._optionsPerQuestion[currentIndex] = _four
             }
         }
     }
     
     private func performHaptic(correct: Bool) {
-        let performer = NSHapticFeedbackManager.defaultPerformer
-        performer.perform(correct ? .generic : .alignment, performanceTime: .now)
+        // Ensure haptic is always performed on main thread to avoid dropped events
+        let fire = {
+            let performer = NSHapticFeedbackManager.defaultPerformer
+            // Use `.generic` for success and `.levelChange` for error-like feedback which tends to be more noticeable
+            performer.perform(correct ? .generic : .levelChange, performanceTime: .now)
+        }
+        if Thread.isMainThread {
+            fire()
+        } else {
+            DispatchQueue.main.async { fire() }
+        }
     }
 
     // handles the selection of an answer and updates score
@@ -270,6 +268,9 @@ class QuizViewModel: ObservableObject
         {
             return
         }
+        // Immediate tap acknowledgement haptic to avoid being swallowed by state updates
+        performHaptic(correct: true)
+
         self.selectedIndex = index
         if let _question = currentQuestion
         {
@@ -277,7 +278,9 @@ class QuizViewModel: ObservableObject
             let _isRight = _chosen == _question.definition
             self.isCorrect = _isRight
             // Haptic feedback on selection
-            self.performHaptic(correct: _isRight)
+            DispatchQueue.main.async { [weak self] in
+                self?.performHaptic(correct: _isRight)
+            }
             if currentIndex < _selections.count {
                 _selections[currentIndex] = index
                 _correctness[currentIndex] = _isRight
@@ -338,12 +341,12 @@ class QuizViewModel: ObservableObject
     func finish
     ()
     {
-        self.isFinished = true
         // Commit DB updates once at the end, mirroring FlashcardReview behavior
         self.commitSession()
         if let uid = self.userId, self.setId != 0 {
             GameSessionTracker.shared.endSession(userId: uid, setId: Int(self.setId), mode: .quiz)
         }
+        self.showSummary = true
         self.loadAndPresentSummary()
     }
     
@@ -445,47 +448,50 @@ struct QuizView: View
         }
         .padding(20)
         .frame(maxWidth: .infinity)
-        .sheet(isPresented: $vm.isFinished) {
-            VStack(spacing: 16) {
-                Text("Results").font(.title).bold()
-                Text("You scored \(vm.score) out of \(min(session.totalQuestions, vm.currentIndex))")
-                    .font(.body)
-                    .foregroundStyle(.secondary)
-                    .padding(.bottom, 8)
-                HStack(spacing: 12) {
-                    Button("View Summary") { vm.showSummary = true }
-                        .buttonStyle(.bordered)
-                    Button("Retry") {
-                        vm.currentIndex = 0
-                        vm.score = 0
-                        vm.isFinished = false
-                        vm.prepareQuestions()
-                        vm.loadCurrentQuestion()
-                    }
-                    .buttonStyle(.bordered)
-                    Button("Done") { onDone() }
-                        .buttonStyle(.borderedProminent)
-                }
-            }
-            .padding()
-            .frame(maxWidth: 360)
-        }
         .sheet(isPresented: $vm.showSummary) {
-            VStack(spacing: 12) {
-                Text("Quiz Summary").font(.title2.weight(.semibold)).foregroundStyle(.white)
-                let total = vm.summaryData?.totalReviewed ?? min(session.totalQuestions, vm.currentIndex)
-                let percent = vm.summaryData?.percentCorrect ?? (min(session.totalQuestions, vm.currentIndex) > 0 ? Double(vm.score) / Double(min(session.totalQuestions, vm.currentIndex)) : 0.0)
-                let avg = vm.summaryData?.averageDifficulty ?? 0.0
-                let sessionsCount = vm.summaryData?.sessionsCountQuiz ?? 0
-                let avgTime = vm.summaryData?.avgTimeTakenQuiz ?? 0.0
-                HStack { Text("Total reviewed").foregroundStyle(.white.opacity(0.85)); Spacer(); Text("\(total)").foregroundStyle(.white) }
-                HStack { Text("% correct").foregroundStyle(.white.opacity(0.85)); Spacer(); Text(String(format: "%.0f%%", percent * 100)).foregroundStyle(.white) }
-                HStack { Text("Average difficulty").foregroundStyle(.white.opacity(0.85)); Spacer(); Text(DifficultyLabeler.label(forAverage: avg)).foregroundStyle(.white) }
-                HStack { Text("Quiz sessions").foregroundStyle(.white.opacity(0.85)); Spacer(); Text("\(sessionsCount)").foregroundStyle(.white) }
-                HStack { Text("Avg time (s)").foregroundStyle(.white.opacity(0.85)); Spacer(); Text(String(format: "%.1f", avgTime)).foregroundStyle(.white) }
-                Button("Close") { vm.showSummary = false }
-                    .buttonStyle(.plain)
-                    .padding(.top, 8)
+            let _total = vm.summaryData?.totalReviewed ?? 0
+            let _percent = vm.summaryData?.percentCorrect ?? 0
+            let _avg = vm.summaryData?.averageDifficulty ?? 0
+            let _tomorrow = {
+                // We don't have a direct computed "scheduled tomorrow" here; keep 0 to match available data
+                return 0
+            }()
+            VStack(spacing: 12)
+            {
+                Text("Review Summary")
+                    .font(.title2.weight(.semibold))
+                    .foregroundStyle(.white)
+                HStack
+                { 
+                    Text("Total cards reviewed").foregroundStyle(.white.opacity(0.85))
+                    Spacer()
+                    Text("\(_total)").foregroundStyle(.white) 
+                }
+                HStack
+                { 
+                    Text("% correct").foregroundStyle(.white.opacity(0.85))
+                    Spacer()
+                    Text(String(format: "%.0f%%", _percent * 100)).foregroundStyle(.white) 
+                }
+                HStack
+                {
+                    Text("Average difficulty").foregroundStyle(.white.opacity(0.85))
+                    Spacer()
+                    Text(DifficultyLabeler.label(forAverage: _avg))
+                        .foregroundStyle(.white)
+                }
+                HStack
+                { 
+                    Text("Scheduled for tomorrow").foregroundStyle(.white.opacity(0.85))
+                    Spacer()
+                    Text("\(_tomorrow)").foregroundStyle(.white) 
+                }
+                Button("Done")
+                {
+                    vm.showSummary = false
+                }
+                .buttonStyle(.plain)
+                .padding(.top, 8)
             }
             .padding(20)
             .background(
@@ -498,7 +504,10 @@ struct QuizView: View
                     .stroke(Color.white.opacity(0.12), lineWidth: 1)
             )
             .padding()
-            .background((AppColors.background as Color? ?? Color.black.opacity(0.95)).ignoresSafeArea())
+            .background(
+                (AppColors.background as Color? ?? Color.black.opacity(0.95))
+                    .ignoresSafeArea()
+            )
         }
     }
 
@@ -612,14 +621,6 @@ struct QuizView: View
                         }
                     }())
                 }
-                .simultaneousGesture(
-                    TapGesture().onEnded {
-                        // Trigger immediate haptic feedback at tap time
-                        let performer = NSHapticFeedbackManager.defaultPerformer
-                        // Use a light, generic feedback to acknowledge the tap
-                        performer.perform(.generic, performanceTime: .now)
-                    }
-                )
                 .buttonStyle(.plain)
                 .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
                 .accessibilityLabel("Option \(_idx + 1): \(_text)")

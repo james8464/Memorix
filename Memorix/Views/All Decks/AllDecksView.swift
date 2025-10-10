@@ -856,3 +856,4 @@ struct AllDecksView_Previews: PreviewProvider
             .padding()
     }
 }
+

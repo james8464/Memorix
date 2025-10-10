@@ -22,6 +22,7 @@ struct HomeView: View
         case account
         case review
         case quiz
+        case blocks
     }
 
     // renders the main home view and handles navigation
@@ -112,6 +113,15 @@ struct HomeView: View
                         selectedSection = .quiz
                     }
                 }
+            }
+        }
+        .onReceive(
+            NotificationCenter.default.publisher(
+                for: .startBlocksMode
+            )
+        ) { _ in
+            withAnimation(.easeInOut(duration: 0.18)) {
+                selectedSection = .blocks
             }
         }
         .onChange(of: selectedSection)
@@ -423,6 +433,9 @@ struct HomeView: View
                     .foregroundStyle(.white)
                     .padding()
             }
+            
+        case .blocks:
+            BlocksView()
         }
     }
 
@@ -780,4 +793,3 @@ extension Notification.Name
 {
     HomeView()
 }
-
