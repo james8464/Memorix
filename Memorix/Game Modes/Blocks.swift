@@ -1,5 +1,26 @@
 import SwiftUI
 
+// MARK: - Color System
+
+// Available colors for block shapes
+private let blockColors: [Color] = [
+    .blue,
+    .green,
+    .orange,
+    .purple,
+    .red,
+    .pink,
+    .cyan,
+    .mint,
+    .indigo,
+    .teal
+]
+
+// Function to get a random color for blocks
+private func getRandomBlockColor() -> Color {
+    return blockColors.randomElement() ?? .blue
+}
+
 // MARK: - Block Shape Classes
 
 // Protocol for all block shapes
@@ -7,6 +28,7 @@ protocol BlockShape {
     var id: UUID { get }
     var cells: [BlockCell] { get }
     var dragPayload: String { get }
+    var color: Color { get }
 }
 
 // Represents a single cell within a block shape
@@ -20,135 +42,176 @@ struct BlockCell: Equatable, Hashable {
     }
 }
 
-// Single square block
-class SingleBlock: BlockShape {
+// MARK: - Block Shape Classes
+/*
+Block1: Single square block
+Block2: Two-block shape (2x1 horizontal)
+Block3: Three-block line (3x1 horizontal)
+Block4: Four-block line (4x1 horizontal)
+Block5: Five-block line (5x1 horizontal)
+Block6: L-shape (3 blocks)
+Block7: T-shape (4 blocks)
+Block8: 2x2 square (4 blocks)
+Block9: Z-shape (4 blocks)
+Block10: Plus-shape (5 blocks)
+Block11: Corner shape (3 blocks)
+Block12: Step shape (3 blocks)
+*/
+
+
+// Block1: Single square block
+class Block1: BlockShape {
     let id = UUID()
     let cells: [BlockCell]
-    let dragPayload = "single_block"
+    let dragPayload = "block1"
+    let color: Color
     
     init() {
         self.cells = [BlockCell(0, 0)]
+        self.color = getRandomBlockColor()
     }
 }
 
-// Two-block shape (2x1 horizontal)
-class TwoBlockShape: BlockShape {
+// Block2: Two-block shape (2x1 horizontal)
+class Block2: BlockShape {
     let id = UUID()
     let cells: [BlockCell]
-    let dragPayload = "two_block"
+    let dragPayload = "block2"
+    let color: Color
     
     init() {
         self.cells = [BlockCell(0, 0), BlockCell(0, 1)]
+        self.color = getRandomBlockColor()
     }
 }
 
-// Three-block line (3x1 horizontal)
-class ThreeLineBlock: BlockShape {
+// Block3: Three-block line (3x1 horizontal)
+class Block3: BlockShape {
     let id = UUID()
     let cells: [BlockCell]
-    let dragPayload = "three_line"
+    let dragPayload = "block3"
+    let color: Color
     
     init() {
         self.cells = [BlockCell(0, 0), BlockCell(0, 1), BlockCell(0, 2)]
+        self.color = getRandomBlockColor()
     }
 }
 
-// Four-block line (4x1 horizontal)
-class FourLineBlock: BlockShape {
+// Block4: Four-block line (4x1 horizontal)
+class Block4: BlockShape {
     let id = UUID()
     let cells: [BlockCell]
-    let dragPayload = "four_line"
+    let dragPayload = "block4"
+    let color: Color
     
     init() {
         self.cells = [BlockCell(0, 0), BlockCell(0, 1), BlockCell(0, 2), BlockCell(0, 3)]
+        self.color = getRandomBlockColor()
     }
 }
 
-// Five-block line (5x1 horizontal)
-class FiveLineBlock: BlockShape {
+// Block5: Five-block line (5x1 horizontal)
+class Block5: BlockShape {
     let id = UUID()
     let cells: [BlockCell]
-    let dragPayload = "five_line"
+    let dragPayload = "block5"
+    let color: Color
     
     init() {
         self.cells = [BlockCell(0, 0), BlockCell(0, 1), BlockCell(0, 2), BlockCell(0, 3), BlockCell(0, 4)]
+        self.color = getRandomBlockColor()
     }
 }
 
-// L-shape (3 blocks)
-class LShapeBlock: BlockShape {
+// Block6: L-shape (3 blocks)
+class Block6: BlockShape {
     let id = UUID()
     let cells: [BlockCell]
-    let dragPayload = "l_shape"
+    let dragPayload = "block6"
+    let color: Color
     
     init() {
         self.cells = [BlockCell(0, 0), BlockCell(1, 0), BlockCell(1, 1)]
+        self.color = getRandomBlockColor()
     }
 }
 
-// T-shape (4 blocks)
-class TShapeBlock: BlockShape {
+// Block7: T-shape (4 blocks)
+class Block7: BlockShape {
     let id = UUID()
     let cells: [BlockCell]
-    let dragPayload = "t_shape"
+    let dragPayload = "block7"
+    let color: Color
     
     init() {
         self.cells = [BlockCell(0, 1), BlockCell(1, 0), BlockCell(1, 1), BlockCell(1, 2)]
+        self.color = getRandomBlockColor()
     }
 }
 
-// 2x2 square (4 blocks)
-class SquareBlock: BlockShape {
+// Block8: 2x2 square (4 blocks)
+class Block8: BlockShape {
     let id = UUID()
     let cells: [BlockCell]
-    let dragPayload = "square"
+    let dragPayload = "block8"
+    let color: Color
     
     init() {
         self.cells = [BlockCell(0, 0), BlockCell(0, 1), BlockCell(1, 0), BlockCell(1, 1)]
+        self.color = getRandomBlockColor()
     }
 }
 
-// Z-shape (4 blocks)
-class ZShapeBlock: BlockShape {
+// Block9: Z-shape (4 blocks)
+class Block9: BlockShape {
     let id = UUID()
     let cells: [BlockCell]
-    let dragPayload = "z_shape"
+    let dragPayload = "block9"
+    let color: Color
     
     init() {
         self.cells = [BlockCell(0, 0), BlockCell(0, 1), BlockCell(1, 1), BlockCell(1, 2)]
+        self.color = getRandomBlockColor()
     }
 }
 
-// Plus-shape (5 blocks)
-class PlusShapeBlock: BlockShape {
+// Block10: Plus-shape (5 blocks)
+class Block10: BlockShape {
     let id = UUID()
     let cells: [BlockCell]
-    let dragPayload = "plus_shape"
+    let dragPayload = "block10"
+    let color: Color
     
     init() {
         self.cells = [BlockCell(0, 1), BlockCell(1, 0), BlockCell(1, 1), BlockCell(1, 2), BlockCell(2, 1)]
+        self.color = getRandomBlockColor()
     }
 }
 
-// Corner shape (3 blocks)
-class CornerBlock: BlockShape {
+// Block11: Corner shape (3 blocks)
+class Block11: BlockShape {
     let id = UUID()
     let cells: [BlockCell]
-    let dragPayload = "corner"
+    let dragPayload = "block11"
+    let color: Color
     
     init() {
         self.cells = [BlockCell(0, 0), BlockCell(0, 1), BlockCell(1, 1)]
+        self.color = getRandomBlockColor()
     }
 }
 
-// Step shape (3 blocks)
-class StepBlock: BlockShape {
+// Block12: Step shape (3 blocks)
+class Block12: BlockShape {
     let id = UUID()
     let cells: [BlockCell]
-    let dragPayload = "step"
+    let dragPayload = "block12"
+    let color: Color
     
     init() {
         self.cells = [BlockCell(0, 0), BlockCell(1, 0), BlockCell(1, 1)]
+        self.color = getRandomBlockColor()
     }
 }
 
@@ -156,18 +219,18 @@ class StepBlock: BlockShape {
 
 // All available block shape types
 private let allBlockTypes: [BlockShape.Type] = [
-    SingleBlock.self,
-    TwoBlockShape.self,
-    ThreeLineBlock.self,
-    FourLineBlock.self,
-    FiveLineBlock.self,
-    LShapeBlock.self,
-    TShapeBlock.self,
-    SquareBlock.self,
-    ZShapeBlock.self,
-    PlusShapeBlock.self,
-    CornerBlock.self,
-    StepBlock.self
+    Block1.self,
+    Block2.self,
+    Block3.self,
+    Block4.self,
+    Block5.self,
+    Block6.self,
+    Block7.self,
+    Block8.self,
+    Block9.self,
+    Block10.self,
+    Block11.self,
+    Block12.self
 ]
 
 // Function to generate random block shapes
@@ -189,30 +252,30 @@ private func generateRandomBlocks(count: Int = 3) -> [BlockShape] {
     // Create instances of the selected types
     for type in selectedTypes {
         switch type {
-        case is SingleBlock.Type:
-            result.append(SingleBlock())
-        case is TwoBlockShape.Type:
-            result.append(TwoBlockShape())
-        case is ThreeLineBlock.Type:
-            result.append(ThreeLineBlock())
-        case is FourLineBlock.Type:
-            result.append(FourLineBlock())
-        case is FiveLineBlock.Type:
-            result.append(FiveLineBlock())
-        case is LShapeBlock.Type:
-            result.append(LShapeBlock())
-        case is TShapeBlock.Type:
-            result.append(TShapeBlock())
-        case is SquareBlock.Type:
-            result.append(SquareBlock())
-        case is ZShapeBlock.Type:
-            result.append(ZShapeBlock())
-        case is PlusShapeBlock.Type:
-            result.append(PlusShapeBlock())
-        case is CornerBlock.Type:
-            result.append(CornerBlock())
-        case is StepBlock.Type:
-            result.append(StepBlock())
+        case is Block1.Type:
+            result.append(Block1())
+        case is Block2.Type:
+            result.append(Block2())
+        case is Block3.Type:
+            result.append(Block3())
+        case is Block4.Type:
+            result.append(Block4())
+        case is Block5.Type:
+            result.append(Block5())
+        case is Block6.Type:
+            result.append(Block6())
+        case is Block7.Type:
+            result.append(Block7())
+        case is Block8.Type:
+            result.append(Block8())
+        case is Block9.Type:
+            result.append(Block9())
+        case is Block10.Type:
+            result.append(Block10())
+        case is Block11.Type:
+            result.append(Block11())
+        case is Block12.Type:
+            result.append(Block12())
         default:
             break
         }
@@ -222,8 +285,8 @@ private func generateRandomBlocks(count: Int = 3) -> [BlockShape] {
 }
 
 struct BlocksView: View {
-    // Simple 10x10 grid. Each cell is a Bool for now (empty = false, filled = true)
-    @State private var grid: [[Bool]] = Array(repeating: Array(repeating: false, count: 10), count: 10)
+    // Simple 10x10 grid. Each cell stores a Color (nil = empty, Color = filled)
+    @State private var grid: [[Color?]] = Array(repeating: Array(repeating: nil, count: 10), count: 10)
     @State private var availableBlocks: [BlockShape] = generateRandomBlocks()
 
     // Basic colors that feel at home on macOS and match a calm, neutral palette
@@ -258,7 +321,7 @@ struct BlocksView: View {
                     .frame(maxWidth: 420, maxHeight: 420) // Keeps the board nicely sized
                     .padding(.horizontal)
 
-                BlockHolder(cellColor: cellFilledColor, cellCornerRadius: 6, availableBlocks: $availableBlocks)
+                BlockHolder(cellCornerRadius: 6, availableBlocks: $availableBlocks)
                     .padding(.top, 8)
 
                 Text("Drag shapes below onto the grid to place them.")
@@ -273,7 +336,7 @@ struct BlocksView: View {
 
 // A simple, beginner-friendly board view that draws a 10x10 grid
 struct BoardView: View {
-    @Binding var grid: [[Bool]]
+    @Binding var grid: [[Color?]]
     @Binding var availableBlocks: [BlockShape]
 
     var boardColor: Color
@@ -304,9 +367,10 @@ struct BoardView: View {
                     ForEach(0..<rows, id: \.self) { row in
                         HStack(spacing: cellSpacing) {
                             ForEach(0..<columns, id: \.self) { col in
-                                let isFilled = grid[row][col]
+                                let cellColor = grid[row][col]
+                                let isFilled = cellColor != nil
                                 RoundedRectangle(cornerRadius: cellCornerRadius, style: .continuous)
-                                    .fill(isFilled ? cellFilledColor : cellEmptyColor)
+                                    .fill(isFilled ? (cellColor ?? cellFilledColor) : cellEmptyColor)
                                     .frame(width: cellSize, height: cellSize)
                                     .overlay(
                                         RoundedRectangle(cornerRadius: cellCornerRadius, style: .continuous)
@@ -333,7 +397,7 @@ struct BoardView: View {
                                                             break
                                                         }
                                                         
-                                                        if grid[targetRow][targetCol] {
+                                                        if grid[targetRow][targetCol] != nil {
                                                             canPlace = false
                                                             break
                                                         }
@@ -341,11 +405,11 @@ struct BoardView: View {
                                                     
                                                     if canPlace {
                                                         DispatchQueue.main.async {
-                                                            // Place all cells of the block
+                                                            // Place all cells of the block with their color
                                                             for cell in block.cells {
                                                                 let targetRow = row + cell.row
                                                                 let targetCol = col + cell.col
-                                                                grid[targetRow][targetCol] = true
+                                                                grid[targetRow][targetCol] = block.color
                                                             }
                                                             
                                                             // Remove the used block
@@ -378,7 +442,6 @@ struct BoardView: View {
 
 struct BlockShapeView: View {
     let block: BlockShape
-    let cellColor: Color
     let cellCornerRadius: CGFloat
     
     var body: some View {
@@ -401,7 +464,7 @@ struct BlockShapeView: View {
                     let relativeCol = cell.col - minCol
                     
                     RoundedRectangle(cornerRadius: cellCornerRadius, style: .continuous)
-                        .fill(cellColor)
+                        .fill(block.color)
                         .frame(width: cellSize, height: cellSize)
                         .overlay(
                             RoundedRectangle(cornerRadius: cellCornerRadius, style: .continuous)
@@ -422,14 +485,13 @@ struct BlockShapeView: View {
 }
 
 struct BlockHolder: View {
-    var cellColor: Color
     var cellCornerRadius: CGFloat
     @Binding var availableBlocks: [BlockShape]
 
     var body: some View {
         HStack(spacing: 24) {
             ForEach(availableBlocks, id: \.id) { block in
-                BlockShapeView(block: block, cellColor: cellColor, cellCornerRadius: cellCornerRadius)
+                BlockShapeView(block: block, cellCornerRadius: cellCornerRadius)
             }
         }
         .padding(.vertical, 6)
