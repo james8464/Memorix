@@ -29,10 +29,55 @@ protocol BlockShape {
     var cells: [BlockCell] { get }
     var dragPayload: String { get }
     var color: Color { get }
+    var shapeType: BlockShapeType { get }
+}
+
+// Enum to define all possible block shape types
+enum BlockShapeType: String, CaseIterable {
+    case single = "block1"
+    case twoHorizontal = "block2"
+    case threeHorizontal = "block3"
+    case fourHorizontal = "block4"
+    case fiveHorizontal = "block5"
+    case lShape = "block6"
+    case tShape = "block7"
+    case square = "block8"
+    case zShape = "block9"
+    case plusShape = "block10"
+    case corner = "block11"
+    case step = "block12"
+    
+    var description: String {
+        switch self {
+        case .single: return "Single square block"
+        case .twoHorizontal: return "Two-block shape (2x1 horizontal)"
+        case .threeHorizontal: return "Three-block line (3x1 horizontal)"
+        case .fourHorizontal: return "Four-block line (4x1 horizontal)"
+        case .fiveHorizontal: return "Five-block line (5x1 horizontal)"
+        case .lShape: return "L-shape (3 blocks)"
+        case .tShape: return "T-shape (4 blocks)"
+        case .square: return "2x2 square (4 blocks)"
+        case .zShape: return "Z-shape (4 blocks)"
+        case .plusShape: return "Plus-shape (5 blocks)"
+        case .corner: return "Corner shape (3 blocks)"
+        case .step: return "Step shape (3 blocks)"
+        }
+    }
 }
 
 // Represents a single cell within a block shape
 struct BlockCell: Equatable, Hashable {
+    let row: Int
+    let col: Int
+    
+    init(_ row: Int, _ col: Int) {
+        self.row = row
+        self.col = col
+    }
+}
+
+// Represents a position in the grid for animation tracking
+struct GridPosition: Equatable, Hashable {
     let row: Int
     let col: Int
     
@@ -59,235 +104,250 @@ Block12: Step shape (3 blocks)
 */
 
 
-// Block1: Single square block
-class Block1: BlockShape {
+// Base class implementing common functionality
+class BaseBlockShape: BlockShape {
     let id = UUID()
-    let cells: [BlockCell]
-    let dragPayload = "block1"
     let color: Color
+    let shapeType: BlockShapeType
     
-    init() {
-        self.cells = [BlockCell(0, 0)]
+    // Abstract property - must be overridden by subclasses
+    var cells: [BlockCell] {
+        fatalError("Subclasses must implement cells")
+    }
+    
+    var dragPayload: String {
+        return shapeType.rawValue
+    }
+    
+    init(shapeType: BlockShapeType) {
+        self.shapeType = shapeType
         self.color = getRandomBlockColor()
     }
 }
 
-// Block2: Two-block shape (2x1 horizontal)
-class Block2: BlockShape {
-    let id = UUID()
-    let cells: [BlockCell]
-    let dragPayload = "block2"
-    let color: Color
+// MARK: - Concrete Block Shape Classes
+
+// Single square block
+class SingleBlock: BaseBlockShape {
+    override var cells: [BlockCell] {
+        return [BlockCell(0, 0)]
+    }
     
     init() {
-        self.cells = [BlockCell(0, 0), BlockCell(0, 1)]
-        self.color = getRandomBlockColor()
+        super.init(shapeType: .single)
     }
 }
 
-// Block3: Three-block line (3x1 horizontal)
-class Block3: BlockShape {
-    let id = UUID()
-    let cells: [BlockCell]
-    let dragPayload = "block3"
-    let color: Color
+// Two-block shape (2x1 horizontal)
+class TwoBlockShape: BaseBlockShape {
+    override var cells: [BlockCell] {
+        return [BlockCell(0, 0), BlockCell(0, 1)]
+    }
     
     init() {
-        self.cells = [BlockCell(0, 0), BlockCell(0, 1), BlockCell(0, 2)]
-        self.color = getRandomBlockColor()
+        super.init(shapeType: .twoHorizontal)
     }
 }
 
-// Block4: Four-block line (4x1 horizontal)
-class Block4: BlockShape {
-    let id = UUID()
-    let cells: [BlockCell]
-    let dragPayload = "block4"
-    let color: Color
+// Three-block line (3x1 horizontal)
+class ThreeBlockShape: BaseBlockShape {
+    override var cells: [BlockCell] {
+        return [BlockCell(0, 0), BlockCell(0, 1), BlockCell(0, 2)]
+    }
     
     init() {
-        self.cells = [BlockCell(0, 0), BlockCell(0, 1), BlockCell(0, 2), BlockCell(0, 3)]
-        self.color = getRandomBlockColor()
+        super.init(shapeType: .threeHorizontal)
     }
 }
 
-// Block5: Five-block line (5x1 horizontal)
-class Block5: BlockShape {
-    let id = UUID()
-    let cells: [BlockCell]
-    let dragPayload = "block5"
-    let color: Color
+// Four-block line (4x1 horizontal)
+class FourBlockShape: BaseBlockShape {
+    override var cells: [BlockCell] {
+        return [BlockCell(0, 0), BlockCell(0, 1), BlockCell(0, 2), BlockCell(0, 3)]
+    }
     
     init() {
-        self.cells = [BlockCell(0, 0), BlockCell(0, 1), BlockCell(0, 2), BlockCell(0, 3), BlockCell(0, 4)]
-        self.color = getRandomBlockColor()
+        super.init(shapeType: .fourHorizontal)
     }
 }
 
-// Block6: L-shape (3 blocks)
-class Block6: BlockShape {
-    let id = UUID()
-    let cells: [BlockCell]
-    let dragPayload = "block6"
-    let color: Color
+// Five-block line (5x1 horizontal)
+class FiveBlockShape: BaseBlockShape {
+    override var cells: [BlockCell] {
+        return [BlockCell(0, 0), BlockCell(0, 1), BlockCell(0, 2), BlockCell(0, 3), BlockCell(0, 4)]
+    }
     
     init() {
-        self.cells = [BlockCell(0, 0), BlockCell(1, 0), BlockCell(1, 1)]
-        self.color = getRandomBlockColor()
+        super.init(shapeType: .fiveHorizontal)
     }
 }
 
-// Block7: T-shape (4 blocks)
-class Block7: BlockShape {
-    let id = UUID()
-    let cells: [BlockCell]
-    let dragPayload = "block7"
-    let color: Color
+// L-shape (3 blocks)
+class LBlockShape: BaseBlockShape {
+    override var cells: [BlockCell] {
+        return [BlockCell(0, 0), BlockCell(1, 0), BlockCell(1, 1)]
+    }
     
     init() {
-        self.cells = [BlockCell(0, 1), BlockCell(1, 0), BlockCell(1, 1), BlockCell(1, 2)]
-        self.color = getRandomBlockColor()
+        super.init(shapeType: .lShape)
     }
 }
 
-// Block8: 2x2 square (4 blocks)
-class Block8: BlockShape {
-    let id = UUID()
-    let cells: [BlockCell]
-    let dragPayload = "block8"
-    let color: Color
+// T-shape (4 blocks)
+class TBlockShape: BaseBlockShape {
+    override var cells: [BlockCell] {
+        return [BlockCell(0, 1), BlockCell(1, 0), BlockCell(1, 1), BlockCell(1, 2)]
+    }
     
     init() {
-        self.cells = [BlockCell(0, 0), BlockCell(0, 1), BlockCell(1, 0), BlockCell(1, 1)]
-        self.color = getRandomBlockColor()
+        super.init(shapeType: .tShape)
     }
 }
 
-// Block9: Z-shape (4 blocks)
-class Block9: BlockShape {
-    let id = UUID()
-    let cells: [BlockCell]
-    let dragPayload = "block9"
-    let color: Color
+// 2x2 square (4 blocks)
+class SquareBlockShape: BaseBlockShape {
+    override var cells: [BlockCell] {
+        return [BlockCell(0, 0), BlockCell(0, 1), BlockCell(1, 0), BlockCell(1, 1)]
+    }
     
     init() {
-        self.cells = [BlockCell(0, 0), BlockCell(0, 1), BlockCell(1, 1), BlockCell(1, 2)]
-        self.color = getRandomBlockColor()
+        super.init(shapeType: .square)
     }
 }
 
-// Block10: Plus-shape (5 blocks)
-class Block10: BlockShape {
-    let id = UUID()
-    let cells: [BlockCell]
-    let dragPayload = "block10"
-    let color: Color
+// Z-shape (4 blocks)
+class ZBlockShape: BaseBlockShape {
+    override var cells: [BlockCell] {
+        return [BlockCell(0, 0), BlockCell(0, 1), BlockCell(1, 1), BlockCell(1, 2)]
+    }
     
     init() {
-        self.cells = [BlockCell(0, 1), BlockCell(1, 0), BlockCell(1, 1), BlockCell(1, 2), BlockCell(2, 1)]
-        self.color = getRandomBlockColor()
+        super.init(shapeType: .zShape)
     }
 }
 
-// Block11: Corner shape (3 blocks)
-class Block11: BlockShape {
-    let id = UUID()
-    let cells: [BlockCell]
-    let dragPayload = "block11"
-    let color: Color
+// Plus-shape (5 blocks)
+class PlusBlockShape: BaseBlockShape {
+    override var cells: [BlockCell] {
+        return [BlockCell(0, 1), BlockCell(1, 0), BlockCell(1, 1), BlockCell(1, 2), BlockCell(2, 1)]
+    }
     
     init() {
-        self.cells = [BlockCell(0, 0), BlockCell(0, 1), BlockCell(1, 1)]
-        self.color = getRandomBlockColor()
+        super.init(shapeType: .plusShape)
     }
 }
 
-// Block12: Step shape (3 blocks)
-class Block12: BlockShape {
-    let id = UUID()
-    let cells: [BlockCell]
-    let dragPayload = "block12"
-    let color: Color
+// Corner shape (3 blocks)
+class CornerBlockShape: BaseBlockShape {
+    override var cells: [BlockCell] {
+        return [BlockCell(0, 0), BlockCell(0, 1), BlockCell(1, 1)]
+    }
     
     init() {
-        self.cells = [BlockCell(0, 0), BlockCell(1, 0), BlockCell(1, 1)]
-        self.color = getRandomBlockColor()
+        super.init(shapeType: .corner)
     }
 }
 
-// MARK: - Shape Generation
-
-// All available block shape types
-private let allBlockTypes: [BlockShape.Type] = [
-    Block1.self,
-    Block2.self,
-    Block3.self,
-    Block4.self,
-    Block5.self,
-    Block6.self,
-    Block7.self,
-    Block8.self,
-    Block9.self,
-    Block10.self,
-    Block11.self,
-    Block12.self
-]
-
-// Function to generate random block shapes
-private func generateRandomBlocks(count: Int = 3) -> [BlockShape] {
-    var selectedTypes: [BlockShape.Type] = []
-    var result: [BlockShape] = []
-    
-    // Ensure we don't select more types than available
-    let maxTypes = min(count, allBlockTypes.count)
-    
-    // Randomly select unique block types
-    while selectedTypes.count < maxTypes {
-        let randomType = allBlockTypes.randomElement()!
-        if !selectedTypes.contains(where: { $0 == randomType }) {
-            selectedTypes.append(randomType)
-        }
+// Step shape (3 blocks)
+class StepBlockShape: BaseBlockShape {
+    override var cells: [BlockCell] {
+        return [BlockCell(0, 0), BlockCell(1, 0), BlockCell(1, 1)]
     }
     
-    // Create instances of the selected types
-    for type in selectedTypes {
+    init() {
+        super.init(shapeType: .step)
+    }
+}
+
+// MARK: - Factory Pattern for Block Creation
+
+// Factory class for creating block shapes
+class BlockShapeFactory {
+    static let shared = BlockShapeFactory()
+    
+    private init() {}
+    
+    // Factory method to create a block shape from type
+    func createBlock(ofType type: BlockShapeType) -> BlockShape {
         switch type {
-        case is Block1.Type:
-            result.append(Block1())
-        case is Block2.Type:
-            result.append(Block2())
-        case is Block3.Type:
-            result.append(Block3())
-        case is Block4.Type:
-            result.append(Block4())
-        case is Block5.Type:
-            result.append(Block5())
-        case is Block6.Type:
-            result.append(Block6())
-        case is Block7.Type:
-            result.append(Block7())
-        case is Block8.Type:
-            result.append(Block8())
-        case is Block9.Type:
-            result.append(Block9())
-        case is Block10.Type:
-            result.append(Block10())
-        case is Block11.Type:
-            result.append(Block11())
-        case is Block12.Type:
-            result.append(Block12())
-        default:
-            break
+        case .single:
+            return SingleBlock()
+        case .twoHorizontal:
+            return TwoBlockShape()
+        case .threeHorizontal:
+            return ThreeBlockShape()
+        case .fourHorizontal:
+            return FourBlockShape()
+        case .fiveHorizontal:
+            return FiveBlockShape()
+        case .lShape:
+            return LBlockShape()
+        case .tShape:
+            return TBlockShape()
+        case .square:
+            return SquareBlockShape()
+        case .zShape:
+            return ZBlockShape()
+        case .plusShape:
+            return PlusBlockShape()
+        case .corner:
+            return CornerBlockShape()
+        case .step:
+            return StepBlockShape()
         }
     }
     
-    return result
+    // Generate random block shapes using factory
+    func generateRandomBlocks(count: Int = 3) -> [BlockShape] {
+        let availableTypes = BlockShapeType.allCases
+        let selectedTypes = Array(availableTypes.shuffled().prefix(count))
+        
+        return selectedTypes.map { createBlock(ofType: $0) }
+    }
+}
+
+// MARK: - Game State Management
+
+// Game state manager using Singleton pattern
+class GameStateManager: ObservableObject {
+    static let shared = GameStateManager()
+    
+    private init() {}
+    
+    @Published private var score: Int = 0
+    private var linesCleared: Int = 0
+    
+    func getScore() -> Int { return score }
+    func getLinesCleared() -> Int { return linesCleared }
+    
+    func addScore(_ points: Int) {
+        score += points
+    }
+    
+    // Add points for placing a piece (1 point per square)
+    func placePiece(_ block: BlockShape) {
+        addScore(block.cells.count)
+    }
+    
+    // Add points for clearing lines (10 points per line)
+    func clearLines(_ count: Int) {
+        linesCleared += count
+        addScore(count * 10)
+    }
+    
+    func reset() {
+        score = 0
+        linesCleared = 0
+    }
 }
 
 struct BlocksView: View {
     // Simple 10x10 grid. Each cell stores a Color (nil = empty, Color = filled)
     @State private var grid: [[Color?]] = Array(repeating: Array(repeating: nil, count: 10), count: 10)
-    @State private var availableBlocks: [BlockShape] = generateRandomBlocks()
+    @State private var availableBlocks: [BlockShape] = BlockShapeFactory.shared.generateRandomBlocks()
+    @State private var shakeBlockHolder = false
+    @State private var clearingCells: Set<GridPosition> = []
+    @StateObject private var gameState = GameStateManager.shared
 
     // Basic colors that feel at home on macOS and match a calm, neutral palette
     private var backgroundColor: Color { Color(.windowBackgroundColor) }
@@ -298,7 +358,7 @@ struct BlocksView: View {
     // Function to generate new blocks when current ones are used up
     private func generateNewBlocks() {
         if availableBlocks.isEmpty {
-            availableBlocks = generateRandomBlocks()
+            availableBlocks = BlockShapeFactory.shared.generateRandomBlocks()
         }
     }
     
@@ -307,9 +367,15 @@ struct BlocksView: View {
             backgroundColor.ignoresSafeArea()
 
             VStack(spacing: 16) {
-                // Title to match the rest of the app
-                Text("Blocks")
-                    .font(.system(size: 28, weight: .bold, design: .rounded))
+                // Title and score display
+                VStack(spacing: 4) {
+                    Text("Blocks")
+                        .font(.system(size: 28, weight: .bold, design: .rounded))
+                    
+                    Text("Score: \(gameState.getScore())")
+                        .font(.system(.caption, design: .rounded))
+                        .foregroundStyle(.secondary)
+                }
 
                 // Centered board
                 BoardView(grid: $grid,
@@ -317,11 +383,13 @@ struct BlocksView: View {
                           boardColor: boardColor,
                           cellEmptyColor: cellEmptyColor,
                           cellFilledColor: cellFilledColor,
-                          onBlocksUsed: generateNewBlocks)
+                          onBlocksUsed: generateNewBlocks,
+                          onPlacementFailed: { shakeBlockHolder = true },
+                          clearingCells: $clearingCells)
                     .frame(maxWidth: 420, maxHeight: 420) // Keeps the board nicely sized
                     .padding(.horizontal)
 
-                BlockHolder(cellCornerRadius: 6, availableBlocks: $availableBlocks)
+                BlockHolder(cellCornerRadius: 6, availableBlocks: $availableBlocks, shake: $shakeBlockHolder)
                     .padding(.top, 8)
 
                 Text("Drag shapes below onto the grid to place them.")
@@ -343,12 +411,14 @@ struct BoardView: View {
     var cellEmptyColor: Color
     var cellFilledColor: Color
     var onBlocksUsed: () -> Void
+    var onPlacementFailed: () -> Void
+    @Binding var clearingCells: Set<GridPosition>
 
     // Rounded corners to match HIG and the rest of the app
     private let boardCornerRadius: CGFloat = 16
     private let cellCornerRadius: CGFloat = 6
 
-    // Clears any row or column that is fully filled (no nils)
+    // Clears any row or column that is fully filled (no nils) with animation
     private func clearCompletedLines() {
         let size = 10
 
@@ -380,17 +450,50 @@ struct BoardView: View {
             if isFull { colsToClear.append(c) }
         }
 
-        // Clear rows
-        for r in rowsToClear {
-            for c in 0..<size {
-                grid[r][c] = nil
+        // If there are lines to clear, animate them
+        if !rowsToClear.isEmpty || !colsToClear.isEmpty {
+            // Mark cells for clearing animation
+            var cellsToClear: Set<GridPosition> = []
+            
+            // Add row cells
+            for r in rowsToClear {
+                for c in 0..<size {
+                    cellsToClear.insert(GridPosition(r, c))
+                }
             }
-        }
+            
+            // Add column cells
+            for c in colsToClear {
+                for r in 0..<size {
+                    cellsToClear.insert(GridPosition(r, c))
+                }
+            }
+            
+            // Start animation
+            clearingCells = cellsToClear
+            
+            // Clear the cells after animation delay
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
+                // Clear rows
+                for r in rowsToClear {
+                    for c in 0..<size {
+                        grid[r][c] = nil
+                    }
+                }
 
-        // Clear columns
-        for c in colsToClear {
-            for r in 0..<size {
-                grid[r][c] = nil
+                // Clear columns
+                for c in colsToClear {
+                    for r in 0..<size {
+                        grid[r][c] = nil
+                    }
+                }
+                
+                // Remove from clearing set
+                clearingCells.removeAll()
+                
+                // Update score through game state manager
+                let totalLinesCleared = rowsToClear.count + colsToClear.count
+                GameStateManager.shared.clearLines(totalLinesCleared)
             }
         }
     }
@@ -416,6 +519,8 @@ struct BoardView: View {
                             ForEach(0..<columns, id: \.self) { col in
                                 let cellColor = grid[row][col]
                                 let isFilled = cellColor != nil
+                                let isClearing = clearingCells.contains(GridPosition(row, col))
+                                
                                 RoundedRectangle(cornerRadius: cellCornerRadius, style: .continuous)
                                     .fill(isFilled ? (cellColor ?? cellFilledColor) : cellEmptyColor)
                                     .frame(width: cellSize, height: cellSize)
@@ -423,6 +528,9 @@ struct BoardView: View {
                                         RoundedRectangle(cornerRadius: cellCornerRadius, style: .continuous)
                                             .stroke(Color.primary.opacity(0.1), lineWidth: 1)
                                     )
+                                    .scaleEffect(isClearing ? 0.1 : 1.0)
+                                    .opacity(isClearing ? 0.0 : 1.0)
+                                    .animation(.easeInOut(duration: 0.3), value: isClearing)
                                     .onDrop(of: ["public.text"], isTargeted: nil) { providers in
                                         // Accept block shape payloads
                                         if let provider = providers.first {
@@ -476,6 +584,9 @@ struct BoardView: View {
                                                                 grid[targetRow][targetCol] = block.color
                                                             }
                                                             
+                                                            // Add score for placing the piece
+                                                            GameStateManager.shared.placePiece(block)
+                                                            
                                                             // Clear any completed lines created by this placement
                                                             clearCompletedLines()
 
@@ -484,6 +595,11 @@ struct BoardView: View {
                                                             
                                                             // Generate new blocks if needed
                                                             onBlocksUsed()
+                                                        }
+                                                    } else {
+                                                        // Placement failed - trigger shake animation
+                                                        DispatchQueue.main.async {
+                                                            onPlacementFailed()
                                                         }
                                                     }
                                                 }
@@ -504,6 +620,46 @@ struct BoardView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
         }
         .aspectRatio(1, contentMode: .fit)
+    }
+}
+
+struct DragPreviewShape: View {
+    let block: BlockShape
+    let cellCornerRadius: CGFloat
+    
+    var body: some View {
+        let cellSize: CGFloat = 28
+        let spacing: CGFloat = 2
+        
+        // Calculate the bounds of the block shape
+        let minRow = block.cells.map(\.row).min() ?? 0
+        let maxRow = block.cells.map(\.row).max() ?? 0
+        let minCol = block.cells.map(\.col).min() ?? 0
+        let maxCol = block.cells.map(\.col).max() ?? 0
+        
+        let shapeWidth = CGFloat(maxCol - minCol + 1) * cellSize + CGFloat(maxCol - minCol) * spacing
+        let shapeHeight = CGFloat(maxRow - minRow + 1) * cellSize + CGFloat(maxRow - minRow) * spacing
+        
+        ZStack {
+            ForEach(block.cells, id: \.self) { cell in
+                let relativeRow = cell.row - minRow
+                let relativeCol = cell.col - minCol
+                
+                RoundedRectangle(cornerRadius: cellCornerRadius, style: .continuous)
+                    .fill(block.color)
+                    .frame(width: cellSize, height: cellSize)
+                    .overlay(
+                        RoundedRectangle(cornerRadius: cellCornerRadius, style: .continuous)
+                            .stroke(Color.primary.opacity(0.1), lineWidth: 1)
+                    )
+                    .position(
+                        x: CGFloat(relativeCol) * (cellSize + spacing) + cellSize / 2,
+                        y: CGFloat(relativeRow) * (cellSize + spacing) + cellSize / 2
+                    )
+            }
+        }
+        .frame(width: shapeWidth, height: shapeHeight)
+        .opacity(0.8) // Slightly transparent during drag
     }
 }
 
@@ -542,7 +698,10 @@ struct BlockShapeView: View {
                             y: CGFloat(relativeRow) * (cellSize + spacing) + cellSize / 2
                         )
                         // Make each sub-cell draggable and encode which sub-cell was dragged
-                        .draggable("block:\(block.id.uuidString):\(block.dragPayload):\(relativeRow):\(relativeCol)")
+                        .draggable("block:\(block.id.uuidString):\(block.dragPayload):\(relativeRow):\(relativeCol)") {
+                            // Custom drag preview showing the entire shape
+                            DragPreviewShape(block: block, cellCornerRadius: cellCornerRadius)
+                        }
                 }
             }
             .frame(width: shapeWidth, height: shapeHeight)
@@ -555,6 +714,7 @@ struct BlockShapeView: View {
 struct BlockHolder: View {
     var cellCornerRadius: CGFloat
     @Binding var availableBlocks: [BlockShape]
+    @Binding var shake: Bool
 
     var body: some View {
         HStack(spacing: 24) {
@@ -564,6 +724,16 @@ struct BlockHolder: View {
         }
         .padding(.vertical, 6)
         .padding(.horizontal, 12)
+        .offset(x: shake ? -5 : 0)
+        .animation(.easeInOut(duration: 0.1).repeatCount(3, autoreverses: true), value: shake)
+        .onChange(of: shake) { _, newValue in
+            if newValue {
+                // Reset shake after animation completes
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
+                    shake = false
+                }
+            }
+        }
     }
 }
 
