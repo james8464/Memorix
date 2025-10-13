@@ -348,6 +348,53 @@ struct BoardView: View {
     private let boardCornerRadius: CGFloat = 16
     private let cellCornerRadius: CGFloat = 6
 
+    // Clears any row or column that is fully filled (no nils)
+    private func clearCompletedLines() {
+        let size = 10
+
+        // Track rows and columns to clear
+        var rowsToClear: [Int] = []
+        var colsToClear: [Int] = []
+
+        // Check rows
+        for r in 0..<size {
+            var isFull = true
+            for c in 0..<size {
+                if grid[r][c] == nil {
+                    isFull = false
+                    break
+                }
+            }
+            if isFull { rowsToClear.append(r) }
+        }
+
+        // Check columns
+        for c in 0..<size {
+            var isFull = true
+            for r in 0..<size {
+                if grid[r][c] == nil {
+                    isFull = false
+                    break
+                }
+            }
+            if isFull { colsToClear.append(c) }
+        }
+
+        // Clear rows
+        for r in rowsToClear {
+            for c in 0..<size {
+                grid[r][c] = nil
+            }
+        }
+
+        // Clear columns
+        for c in colsToClear {
+            for r in 0..<size {
+                grid[r][c] = nil
+            }
+        }
+    }
+
     var body: some View {
         GeometryReader { proxy in
             // Make the board square and centered
@@ -381,16 +428,33 @@ struct BoardView: View {
                                         if let provider = providers.first {
                                             _ = provider.loadObject(ofClass: String.self) { str, _ in
                                                 guard let payload = str else { return }
-                                                
-                                                // Find the matching block shape
-                                                if let blockIndex = availableBlocks.firstIndex(where: { $0.dragPayload == payload }) {
+
+                                                // Expected payload format:
+                                                // "block:<uuid>:<dragPayload>:<dragSubRow>:<dragSubCol>"
+                                                let parts = payload.split(separator: ":")
+                                                guard parts.count == 5,
+                                                      parts[0] == "block",
+                                                      let draggedBlockId = UUID(uuidString: String(parts[1])),
+                                                      let draggedSubRow = Int(parts[3]),
+                                                      let draggedSubCol = Int(parts[4]) else {
+                                                    return
+                                                }
+
+                                                // Find the matching block shape by id
+                                                if let blockIndex = availableBlocks.firstIndex(where: { $0.id == draggedBlockId }) {
                                                     let block = availableBlocks[blockIndex]
                                                     
+                                                    // The drop target (row, col) should correspond to the dragged sub-cell.
+                                                    // Therefore, anchor placement so that (draggedSubRow, draggedSubCol) maps to (row, col).
+                                                    // For each cell (r, c) in the block, placement becomes:
+                                                    // targetRow = row + (cell.row - draggedSubRow)
+                                                    // targetCol = col + (cell.col - draggedSubCol)
+
                                                     // Check if all cells can be placed
                                                     var canPlace = true
                                                     for cell in block.cells {
-                                                        let targetRow = row + cell.row
-                                                        let targetCol = col + cell.col
+                                                        let targetRow = row + (cell.row - draggedSubRow)
+                                                        let targetCol = col + (cell.col - draggedSubCol)
                                                         
                                                         if targetRow >= 10 || targetCol >= 10 || targetRow < 0 || targetCol < 0 {
                                                             canPlace = false
@@ -407,11 +471,14 @@ struct BoardView: View {
                                                         DispatchQueue.main.async {
                                                             // Place all cells of the block with their color
                                                             for cell in block.cells {
-                                                                let targetRow = row + cell.row
-                                                                let targetCol = col + cell.col
+                                                                let targetRow = row + (cell.row - draggedSubRow)
+                                                                let targetCol = col + (cell.col - draggedSubCol)
                                                                 grid[targetRow][targetCol] = block.color
                                                             }
                                                             
+                                                            // Clear any completed lines created by this placement
+                                                            clearCompletedLines()
+
                                                             // Remove the used block
                                                             availableBlocks.remove(at: blockIndex)
                                                             
@@ -474,10 +541,11 @@ struct BlockShapeView: View {
                             x: CGFloat(relativeCol) * (cellSize + spacing) + cellSize / 2,
                             y: CGFloat(relativeRow) * (cellSize + spacing) + cellSize / 2
                         )
+                        // Make each sub-cell draggable and encode which sub-cell was dragged
+                        .draggable("block:\(block.id.uuidString):\(block.dragPayload):\(relativeRow):\(relativeCol)")
                 }
             }
             .frame(width: shapeWidth, height: shapeHeight)
-            .draggable(block.dragPayload)
             .accessibilityLabel("Draggable \(block.dragPayload)")
         }
         .frame(minWidth: 40, minHeight: 40) // Minimum frame size to prevent overlap
