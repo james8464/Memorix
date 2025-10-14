@@ -19,7 +19,6 @@ struct HomeView: View
     @State private var quizIncludeTermToDef: Bool = true
     @State private var quizIncludeDefToTerm: Bool = true
     @State private var quizQuestionCountText: String = ""
-    @State private var maxQuizQuestions: Int = 0
 
     private enum HomeSection
     {
@@ -117,12 +116,11 @@ struct HomeView: View
         { _notification in
             if let _set = _notification.object as? FlashcardSet {
                 pendingQuizSet = _set
-                // Use SetDetailModel directly to get the card count
-                let detailModel = SetDetailModel()
-                detailModel.load(for: _set)
-                let count = detailModel.cardsCount ?? 0
-                maxQuizQuestions = count
-                quizQuestionCountText = String(max(count, 0))
+                // Reset quiz options to defaults
+                quizShuffle = true
+                quizIncludeTermToDef = true
+                quizIncludeDefToTerm = true
+                quizQuestionCountText = "10" // Default value
                 showQuizOptions = true
             }
         }
@@ -166,21 +164,18 @@ struct HomeView: View
                 includeTermToDef: $quizIncludeTermToDef,
                 includeDefToTerm: $quizIncludeDefToTerm,
                 questionCountText: $quizQuestionCountText,
-                maxQuestions: maxQuizQuestions,
                 onCancel: {
                     showQuizOptions = false
                     pendingQuizSet = nil
                 },
-                onStart: {
+                onStart: { requestedCount in
                     guard let set = pendingQuizSet else { return }
-                    let requested = Int(quizQuestionCountText) ?? maxQuizQuestions
-                    let safeCount = max(1, min(requested, maxQuizQuestions))
                     if let session = buildQuizSession(
                         for: set,
                         shuffle: quizShuffle,
                         includeTermToDef: quizIncludeTermToDef,
                         includeDefToTerm: quizIncludeDefToTerm,
-                        questionCount: safeCount
+                        questionCount: requestedCount
                     ) {
                         quizSession = session
                         showQuizOptions = false
@@ -210,30 +205,6 @@ struct HomeView: View
         }
     }
 
-    private func loadCardCount(for set: FlashcardSet) -> Int {
-        guard let username = UserSession.currentUsername else { 
-            print("[HomeView] No username found")
-            return 0 
-        }
-        let root = DatabaseManager.userFolderURL(username: username)
-        print("[HomeView] Looking for set '\(set.name)' under root: \(root.path)")
-        guard let setURL = AllDecksActions.findSetFileURL(named: set.name, under: root) else { 
-            print("[HomeView] Set file not found for: \(set.name)")
-            return 0 
-        }
-        print("[HomeView] Found set file at: \(setURL.path)")
-        guard let data = try? Data(contentsOf: setURL) else { 
-            print("[HomeView] Failed to read data from: \(setURL.path)")
-            return 0 
-        }
-        guard let json = try? JSONSerialization.jsonObject(with: data, options: []) as? [String: Any] else { 
-            print("[HomeView] Failed to parse JSON from: \(setURL.path)")
-            return 0 
-        }
-        let cardsAny = json["cards"] as? [Any] ?? []
-        print("[HomeView] Found \(cardsAny.count) cards in set '\(set.name)'")
-        return cardsAny.count
-    }
 
 
     // renders the sidebar navigation for the home screen
@@ -529,169 +500,6 @@ struct HomeView: View
         }
     }
 
-    private struct QuizOptionsSheet: View {
-        let deckName: String
-        @Binding var shuffle: Bool
-        @Binding var includeTermToDef: Bool
-        @Binding var includeDefToTerm: Bool
-        @Binding var questionCountText: String
-        let maxQuestions: Int
-        @State private var validationError: String? = nil
-        var onCancel: () -> Void
-        var onStart: () -> Void
-
-        var body: some View {
-            VStack(spacing: 16) {
-                // Header
-                HStack(alignment: .firstTextBaseline) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("Start Quiz")
-                            .font(.title2.weight(.semibold))
-                            .foregroundStyle(.primary)
-                        if !deckName.isEmpty {
-                            Text(deckName)
-                                .foregroundStyle(.secondary)
-                                .font(.subheadline)
-                        }
-                    }
-                    Spacer()
-                    Button("Cancel", role: .cancel) { onCancel() }
-                        .buttonStyle(.borderless)
-                }
-                .padding(.horizontal, 4)
-
-                VStack(spacing: 0) {
-                    // Shuffle
-                    HStack {
-                        Label("Shuffle Questions", systemImage: "shuffle")
-                        Spacer()
-                        Toggle("", isOn: $shuffle)
-                            .labelsHidden()
-                            .toggleStyle(.switch)
-                    }
-                    .padding(12)
-
-                    Divider().overlay(Color.white.opacity(0.08))
-
-                    // Directions section
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text("Question Directions")
-                            .font(.headline)
-                            .foregroundStyle(.primary)
-                            .padding(.horizontal, 12)
-                            .padding(.top, 10)
-
-                        HStack {
-                            Label("Term → Definition", systemImage: "arrow.right.circle")
-                            Spacer()
-                            Toggle("", isOn: $includeTermToDef)
-                                .labelsHidden()
-                                .toggleStyle(.switch)
-                        }
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 6)
-
-                        HStack {
-                            Label("Definition → Term", systemImage: "arrow.left.circle")
-                            Spacer()
-                            Toggle("", isOn: $includeDefToTerm)
-                                .labelsHidden()
-                                .toggleStyle(.switch)
-                        }
-                        .padding(.horizontal, 12)
-                        .padding(.bottom, 10)
-
-                        Text("Include at least one direction.")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                            .padding(.horizontal, 12)
-                            .padding(.bottom, 10)
-                    }
-
-                    Divider().overlay(Color.white.opacity(0.08))
-
-                    // Count section
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text("Number of Questions")
-                            .font(.headline)
-                            .foregroundStyle(.primary)
-                        HStack(spacing: 12) {
-                            TextField("e.g. 10", text: $questionCountText)
-                                .textFieldStyle(RoundedBorderTextFieldStyle())
-                                .onChange(of: questionCountText) { _, newValue in
-                                    let digits = newValue.filter { $0.isNumber }
-                                    if digits != newValue { questionCountText = digits }
-                                }
-                            #if os(iOS)
-                                .keyboardType(.numberPad)
-                            #endif
-                            Text("/ \(maxQuestions)")
-                                .foregroundStyle(.secondary)
-                        }
-                        Text("You can’t exceed the number of cards in this set.")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                        if let validationError {
-                            HStack(spacing: 6) {
-                                Image(systemName: "exclamationmark.triangle.fill")
-                                    .foregroundStyle(Color.orange)
-                                Text(validationError)
-                            }
-                            .font(.caption)
-                            .foregroundStyle(Color.orange)
-                            .padding(.top, 2)
-                        }
-                    }
-                    .padding(12)
-                }
-
-                // Primary action
-                Button(action: {
-                    // Validate number of questions only when starting
-                    validationError = nil
-                    guard let n = Int(questionCountText) else {
-                        validationError = "Please enter a whole number."
-                        return
-                    }
-                    if n < 1 {
-                        validationError = "Number of questions must be at least 1."
-                        return
-                    }
-                    if n > maxQuestions {
-                        validationError = "You only have \(maxQuestions) card\(maxQuestions == 1 ? "" : "s") in this set."
-                        return
-                    }
-                    // Also ensure at least one direction is selected
-                    if !(includeTermToDef || includeDefToTerm) {
-                        validationError = "Select at least one question direction."
-                        return
-                    }
-                    onStart()
-                }) {
-                    HStack(spacing: 8) {
-                        Image(systemName: "play.fill")
-                        Text("Start Quiz")
-                    }
-                    .font(.system(size: 15, weight: .semibold))
-                    .foregroundStyle(.white)
-                    .padding(.vertical, 10)
-                    .padding(.horizontal, 14)
-                    .frame(maxWidth: .infinity)
-                    .background(
-                        RoundedRectangle(cornerRadius: 14, style: .continuous)
-                            .fill(Color.clear)
-                            .glassEffect(.regular.tint(Color.accentColor), in: .rect(cornerRadius: 14))
-                    )
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 14, style: .continuous)
-                            .stroke(Color.white.opacity(0.12), lineWidth: 1)
-                    )
-                }
-                .buttonStyle(.plain)
-            }
-            .padding(20)
-        }
-    }
 
     // shows the greeting card with quick stats
     private var greetingCard: some View
