@@ -435,7 +435,13 @@ struct HomeView: View
             }
             
         case .blocks:
-            BlocksView()
+            BlocksView(
+                onBack: {
+                    withAnimation(.easeInOut(duration: 0.18)) {
+                        selectedSection = .allDecks
+                    }
+                }
+            )
         }
     }
 

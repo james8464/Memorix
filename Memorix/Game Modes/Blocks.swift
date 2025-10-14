@@ -344,45 +344,67 @@ class GameStateManager: ObservableObject {
 struct BlocksView: View {
     // Simple 10x10 grid. Each cell stores a Color (nil = empty, Color = filled)
     @State private var grid: [[Color?]] = Array(repeating: Array(repeating: nil, count: 10), count: 10)
-    @State private var availableBlocks: [BlockShape] = BlockShapeFactory.shared.generateRandomBlocks()
+    @State private var availableBlocks: [BlockShape?] = Array(repeating: nil, count: 3)
     @State private var shakeBlockHolder = false
     @State private var clearingCells: Set<GridPosition> = []
     @StateObject private var gameState = GameStateManager.shared
+    
+    var onBack: (() -> Void)? = nil
+    @Environment(\.dismiss) private var dismiss
 
     // Basic colors that feel at home on macOS and match a calm, neutral palette
-    private var backgroundColor: Color { Color(.windowBackgroundColor) }
-    private var boardColor: Color { Color.secondary.opacity(0.15) }
-    private var cellEmptyColor: Color { Color.primary.opacity(0.06) }
-    private var cellFilledColor: Color { .accentColor }
+    private var _backgroundColor: Color { (AppColors.background as Color? ?? Color.black.opacity(0.95)) }
+    private var _boardColor: Color { Color.white.opacity(0.06) }
+    private var _cellEmptyColor: Color { Color.white.opacity(0.04) }
+    private var _cellFilledColor: Color { .accentColor }
 
     // Function to generate new blocks when current ones are used up
     private func generateNewBlocks() {
-        if availableBlocks.isEmpty {
-            availableBlocks = BlockShapeFactory.shared.generateRandomBlocks()
+        // Check if all slots are empty
+        if availableBlocks.allSatisfy({ $0 == nil }) {
+            let newBlocks = BlockShapeFactory.shared.generateRandomBlocks()
+            for (index, block) in newBlocks.enumerated() {
+                if index < availableBlocks.count {
+                    availableBlocks[index] = block
+                }
+            }
         }
     }
     
     var body: some View {
         ZStack {
-            backgroundColor.ignoresSafeArea()
+            _backgroundColor.ignoresSafeArea()
 
             VStack(spacing: 16) {
-                // Title and score display
-                VStack(spacing: 4) {
-                    Text("Blocks")
-                        .font(.system(size: 28, weight: .bold, design: .rounded))
-                    
-                    Text("Score: \(gameState.getScore())")
-                        .font(.system(.caption, design: .rounded))
-                        .foregroundStyle(.secondary)
+                // Top bar with back button
+                HStack(spacing: 12) {
+                    Button(action: { if let onBack { onBack() } else { dismiss() } }) {
+                        Image(systemName: "xmark")
+                            .font(.system(size: 16, weight: .semibold))
+                            .foregroundStyle(.white)
+                            .frame(width: 34, height: 34)
+                    }
+                    .buttonStyle(.plain)
+
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("Blocks")
+                            .font(.title)
+                            .bold()
+                            .foregroundStyle(.white)
+                            .accessibilityLabel("Game: Blocks")
+                        Text("Score: \(gameState.getScore())")
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                    }
+                    Spacer()
                 }
 
                 // Centered board
                 BoardView(grid: $grid,
                           availableBlocks: $availableBlocks,
-                          boardColor: boardColor,
-                          cellEmptyColor: cellEmptyColor,
-                          cellFilledColor: cellFilledColor,
+                          boardColor: _boardColor,
+                          cellEmptyColor: _cellEmptyColor,
+                          cellFilledColor: _cellFilledColor,
                           onBlocksUsed: generateNewBlocks,
                           onPlacementFailed: { shakeBlockHolder = true },
                           clearingCells: $clearingCells)
@@ -391,6 +413,7 @@ struct BlocksView: View {
 
                 BlockHolder(cellCornerRadius: 6, availableBlocks: $availableBlocks, shake: $shakeBlockHolder)
                     .padding(.top, 8)
+                    .frame(maxWidth: 420) // Match the board width for proper alignment
 
                 Text("Drag shapes below onto the grid to place them.")
                     .font(.system(.callout, design: .rounded))
@@ -399,13 +422,19 @@ struct BlocksView: View {
             .padding()
         }
         .navigationTitle("Blocks")
+        .onAppear {
+            // Initialize blocks when view appears
+            if availableBlocks.allSatisfy({ $0 == nil }) {
+                generateNewBlocks()
+            }
+        }
     }
 }
 
 // A simple, beginner-friendly board view that draws a 10x10 grid
 struct BoardView: View {
     @Binding var grid: [[Color?]]
-    @Binding var availableBlocks: [BlockShape]
+    @Binding var availableBlocks: [BlockShape?]
 
     var boardColor: Color
     var cellEmptyColor: Color
@@ -415,75 +444,75 @@ struct BoardView: View {
     @Binding var clearingCells: Set<GridPosition>
 
     // Rounded corners to match HIG and the rest of the app
-    private let boardCornerRadius: CGFloat = 16
-    private let cellCornerRadius: CGFloat = 6
+    private let _boardCornerRadius: CGFloat = 16
+    private let _cellCornerRadius: CGFloat = 6
 
     // Clears any row or column that is fully filled (no nils) with animation
     private func clearCompletedLines() {
-        let size = 10
+        let _size = 10
 
         // Track rows and columns to clear
-        var rowsToClear: [Int] = []
-        var colsToClear: [Int] = []
+        var _rowsToClear: [Int] = []
+        var _colsToClear: [Int] = []
 
         // Check rows
-        for r in 0..<size {
-            var isFull = true
-            for c in 0..<size {
+        for r in 0..<_size {
+            var _isFull = true
+            for c in 0..<_size {
                 if grid[r][c] == nil {
-                    isFull = false
+                    _isFull = false
                     break
                 }
             }
-            if isFull { rowsToClear.append(r) }
+            if _isFull { _rowsToClear.append(r) }
         }
 
         // Check columns
-        for c in 0..<size {
-            var isFull = true
-            for r in 0..<size {
+        for c in 0..<_size {
+            var _isFull = true
+            for r in 0..<_size {
                 if grid[r][c] == nil {
-                    isFull = false
+                    _isFull = false
                     break
                 }
             }
-            if isFull { colsToClear.append(c) }
+            if _isFull { _colsToClear.append(c) }
         }
 
         // If there are lines to clear, animate them
-        if !rowsToClear.isEmpty || !colsToClear.isEmpty {
+        if !_rowsToClear.isEmpty || !_colsToClear.isEmpty {
             // Mark cells for clearing animation
-            var cellsToClear: Set<GridPosition> = []
+            var _cellsToClear: Set<GridPosition> = []
             
             // Add row cells
-            for r in rowsToClear {
-                for c in 0..<size {
-                    cellsToClear.insert(GridPosition(r, c))
+            for r in _rowsToClear {
+                for c in 0..<_size {
+                    _cellsToClear.insert(GridPosition(r, c))
                 }
             }
             
             // Add column cells
-            for c in colsToClear {
-                for r in 0..<size {
-                    cellsToClear.insert(GridPosition(r, c))
+            for c in _colsToClear {
+                for r in 0..<_size {
+                    _cellsToClear.insert(GridPosition(r, c))
                 }
             }
             
             // Start animation
-            clearingCells = cellsToClear
+            clearingCells = _cellsToClear
             
             // Clear the cells after animation delay
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
                 // Clear rows
-                for r in rowsToClear {
-                    for c in 0..<size {
+                for r in _rowsToClear {
+                    for c in 0..<_size {
                         grid[r][c] = nil
                     }
                 }
 
                 // Clear columns
-                for c in colsToClear {
-                    for r in 0..<size {
+                for c in _colsToClear {
+                    for r in 0..<_size {
                         grid[r][c] = nil
                     }
                 }
@@ -492,45 +521,45 @@ struct BoardView: View {
                 clearingCells.removeAll()
                 
                 // Update score through game state manager
-                let totalLinesCleared = rowsToClear.count + colsToClear.count
-                GameStateManager.shared.clearLines(totalLinesCleared)
+                let _totalLinesCleared = _rowsToClear.count + _colsToClear.count
+                GameStateManager.shared.clearLines(_totalLinesCleared)
             }
         }
     }
 
     var body: some View {
-        GeometryReader { proxy in
+        GeometryReader { _proxy in
             // Make the board square and centered
-            let side = min(proxy.size.width, proxy.size.height)
-            let cellSpacing: CGFloat = 4
-            let columns = 10
-            let rows = 10
-            let cellSize = (side - (CGFloat(columns + 1) * cellSpacing)) / CGFloat(columns)
+            let _side = min(_proxy.size.width, _proxy.size.height)
+            let _cellSpacing: CGFloat = 4
+            let _columns = 10
+            let _rows = 10
+            let _cellSize = (_side - (CGFloat(_columns + 1) * _cellSpacing)) / CGFloat(_columns)
 
             ZStack {
                 // Board background
-                RoundedRectangle(cornerRadius: boardCornerRadius, style: .continuous)
+                RoundedRectangle(cornerRadius: _boardCornerRadius, style: .continuous)
                     .fill(boardColor)
 
                 // Grid content
-                VStack(spacing: cellSpacing) {
-                    ForEach(0..<rows, id: \.self) { row in
-                        HStack(spacing: cellSpacing) {
-                            ForEach(0..<columns, id: \.self) { col in
-                                let cellColor = grid[row][col]
-                                let isFilled = cellColor != nil
-                                let isClearing = clearingCells.contains(GridPosition(row, col))
+                VStack(spacing: _cellSpacing) {
+                    ForEach(0..<_rows, id: \.self) { _row in
+                        HStack(spacing: _cellSpacing) {
+                            ForEach(0..<_columns, id: \.self) { _col in
+                                let _cellColor = grid[_row][_col]
+                                let _isFilled = _cellColor != nil
+                                let _isClearing = clearingCells.contains(GridPosition(_row, _col))
                                 
-                                RoundedRectangle(cornerRadius: cellCornerRadius, style: .continuous)
-                                    .fill(isFilled ? (cellColor ?? cellFilledColor) : cellEmptyColor)
-                                    .frame(width: cellSize, height: cellSize)
+                                RoundedRectangle(cornerRadius: _cellCornerRadius, style: .continuous)
+                                    .fill(_isFilled ? (_cellColor ?? cellFilledColor) : cellEmptyColor)
+                                    .frame(width: _cellSize, height: _cellSize)
                                     .overlay(
-                                        RoundedRectangle(cornerRadius: cellCornerRadius, style: .continuous)
+                                        RoundedRectangle(cornerRadius: _cellCornerRadius, style: .continuous)
                                             .stroke(Color.primary.opacity(0.1), lineWidth: 1)
                                     )
-                                    .scaleEffect(isClearing ? 0.1 : 1.0)
-                                    .opacity(isClearing ? 0.0 : 1.0)
-                                    .animation(.easeInOut(duration: 0.3), value: isClearing)
+                                    .scaleEffect(_isClearing ? 0.1 : 1.0)
+                                    .opacity(_isClearing ? 0.0 : 1.0)
+                                    .animation(.easeInOut(duration: 0.3), value: _isClearing)
                                     .onDrop(of: ["public.text"], isTargeted: nil) { providers in
                                         // Accept block shape payloads
                                         if let provider = providers.first {
@@ -539,18 +568,18 @@ struct BoardView: View {
 
                                                 // Expected payload format:
                                                 // "block:<uuid>:<dragPayload>:<dragSubRow>:<dragSubCol>"
-                                                let parts = payload.split(separator: ":")
-                                                guard parts.count == 5,
-                                                      parts[0] == "block",
-                                                      let draggedBlockId = UUID(uuidString: String(parts[1])),
-                                                      let draggedSubRow = Int(parts[3]),
-                                                      let draggedSubCol = Int(parts[4]) else {
+                                                let _parts = payload.split(separator: ":")
+                                                guard _parts.count == 5,
+                                                      _parts[0] == "block",
+                                                      let _draggedBlockId = UUID(uuidString: String(_parts[1])),
+                                                      let _draggedSubRow = Int(_parts[3]),
+                                                      let _draggedSubCol = Int(_parts[4]) else {
                                                     return
                                                 }
 
                                                 // Find the matching block shape by id
-                                                if let blockIndex = availableBlocks.firstIndex(where: { $0.id == draggedBlockId }) {
-                                                    let block = availableBlocks[blockIndex]
+                                                if let _blockIndex = availableBlocks.firstIndex(where: { $0?.id == _draggedBlockId }),
+                                                   let _block = availableBlocks[_blockIndex] {
                                                     
                                                     // The drop target (row, col) should correspond to the dragged sub-cell.
                                                     // Therefore, anchor placement so that (draggedSubRow, draggedSubCol) maps to (row, col).
@@ -559,39 +588,39 @@ struct BoardView: View {
                                                     // targetCol = col + (cell.col - draggedSubCol)
 
                                                     // Check if all cells can be placed
-                                                    var canPlace = true
-                                                    for cell in block.cells {
-                                                        let targetRow = row + (cell.row - draggedSubRow)
-                                                        let targetCol = col + (cell.col - draggedSubCol)
+                                                    var _canPlace = true
+                                                    for _cell in _block.cells {
+                                                        let _targetRow = _row + (_cell.row - _draggedSubRow)
+                                                        let _targetCol = _col + (_cell.col - _draggedSubCol)
                                                         
-                                                        if targetRow >= 10 || targetCol >= 10 || targetRow < 0 || targetCol < 0 {
-                                                            canPlace = false
+                                                        if _targetRow >= 10 || _targetCol >= 10 || _targetRow < 0 || _targetCol < 0 {
+                                                            _canPlace = false
                                                             break
                                                         }
                                                         
-                                                        if grid[targetRow][targetCol] != nil {
-                                                            canPlace = false
+                                                        if grid[_targetRow][_targetCol] != nil {
+                                                            _canPlace = false
                                                             break
                                                         }
                                                     }
                                                     
-                                                    if canPlace {
+                                                    if _canPlace {
                                                         DispatchQueue.main.async {
                                                             // Place all cells of the block with their color
-                                                            for cell in block.cells {
-                                                                let targetRow = row + (cell.row - draggedSubRow)
-                                                                let targetCol = col + (cell.col - draggedSubCol)
-                                                                grid[targetRow][targetCol] = block.color
+                                                            for _cell in _block.cells {
+                                                                let _targetRow = _row + (_cell.row - _draggedSubRow)
+                                                                let _targetCol = _col + (_cell.col - _draggedSubCol)
+                                                                grid[_targetRow][_targetCol] = _block.color
                                                             }
                                                             
                                                             // Add score for placing the piece
-                                                            GameStateManager.shared.placePiece(block)
+                                                            GameStateManager.shared.placePiece(_block)
                                                             
                                                             // Clear any completed lines created by this placement
                                                             clearCompletedLines()
 
-                                                            // Remove the used block
-                                                            availableBlocks.remove(at: blockIndex)
+                                                            // Remove the used block by setting it to nil
+                                                            availableBlocks[_blockIndex] = nil
                                                             
                                                             // Generate new blocks if needed
                                                             onBlocksUsed()
@@ -608,15 +637,15 @@ struct BoardView: View {
                                         }
                                         return false
                                     }
-                                    .accessibilityLabel("Cell (\(row), \(col))")
-                                    .accessibilityValue(isFilled ? "Filled" : "Empty")
+                                    .accessibilityLabel("Cell (\(_row), \(_col))")
+                                    .accessibilityValue(_isFilled ? "Filled" : "Empty")
                             }
                         }
                     }
                 }
-                .padding(cellSpacing)
+                .padding(_cellSpacing)
             }
-            .frame(width: side, height: side)
+            .frame(width: _side, height: _side)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
         }
         .aspectRatio(1, contentMode: .fit)
@@ -628,37 +657,37 @@ struct DragPreviewShape: View {
     let cellCornerRadius: CGFloat
     
     var body: some View {
-        let cellSize: CGFloat = 28
-        let spacing: CGFloat = 2
+        let _cellSize: CGFloat = 28
+        let _spacing: CGFloat = 2
         
         // Calculate the bounds of the block shape
-        let minRow = block.cells.map(\.row).min() ?? 0
-        let maxRow = block.cells.map(\.row).max() ?? 0
-        let minCol = block.cells.map(\.col).min() ?? 0
-        let maxCol = block.cells.map(\.col).max() ?? 0
+        let _minRow = block.cells.map(\.row).min() ?? 0
+        let _maxRow = block.cells.map(\.row).max() ?? 0
+        let _minCol = block.cells.map(\.col).min() ?? 0
+        let _maxCol = block.cells.map(\.col).max() ?? 0
         
-        let shapeWidth = CGFloat(maxCol - minCol + 1) * cellSize + CGFloat(maxCol - minCol) * spacing
-        let shapeHeight = CGFloat(maxRow - minRow + 1) * cellSize + CGFloat(maxRow - minRow) * spacing
+        let _shapeWidth = CGFloat(_maxCol - _minCol + 1) * _cellSize + CGFloat(_maxCol - _minCol) * _spacing
+        let _shapeHeight = CGFloat(_maxRow - _minRow + 1) * _cellSize + CGFloat(_maxRow - _minRow) * _spacing
         
         ZStack {
-            ForEach(block.cells, id: \.self) { cell in
-                let relativeRow = cell.row - minRow
-                let relativeCol = cell.col - minCol
+            ForEach(block.cells, id: \.self) { _cell in
+                let _relativeRow = _cell.row - _minRow
+                let _relativeCol = _cell.col - _minCol
                 
                 RoundedRectangle(cornerRadius: cellCornerRadius, style: .continuous)
                     .fill(block.color)
-                    .frame(width: cellSize, height: cellSize)
+                    .frame(width: _cellSize, height: _cellSize)
                     .overlay(
                         RoundedRectangle(cornerRadius: cellCornerRadius, style: .continuous)
                             .stroke(Color.primary.opacity(0.1), lineWidth: 1)
                     )
                     .position(
-                        x: CGFloat(relativeCol) * (cellSize + spacing) + cellSize / 2,
-                        y: CGFloat(relativeRow) * (cellSize + spacing) + cellSize / 2
+                        x: CGFloat(_relativeCol) * (_cellSize + _spacing) + _cellSize / 2,
+                        y: CGFloat(_relativeRow) * (_cellSize + _spacing) + _cellSize / 2
                     )
             }
         }
-        .frame(width: shapeWidth, height: shapeHeight)
+        .frame(width: _shapeWidth, height: _shapeHeight)
         .opacity(0.8) // Slightly transparent during drag
     }
 }
@@ -668,58 +697,72 @@ struct BlockShapeView: View {
     let cellCornerRadius: CGFloat
     
     var body: some View {
-        GeometryReader { geometry in
-            let cellSize: CGFloat = 28
-            let spacing: CGFloat = 2
+        GeometryReader { _geometry in
+            let _cellSize: CGFloat = 28
+            let _spacing: CGFloat = 2
             
             // Calculate the bounds of the block shape
-            let minRow = block.cells.map(\.row).min() ?? 0
-            let maxRow = block.cells.map(\.row).max() ?? 0
-            let minCol = block.cells.map(\.col).min() ?? 0
-            let maxCol = block.cells.map(\.col).max() ?? 0
+            let _minRow = block.cells.map(\.row).min() ?? 0
+            let _maxRow = block.cells.map(\.row).max() ?? 0
+            let _minCol = block.cells.map(\.col).min() ?? 0
+            let _maxCol = block.cells.map(\.col).max() ?? 0
             
-            let shapeWidth = CGFloat(maxCol - minCol + 1) * cellSize + CGFloat(maxCol - minCol) * spacing
-            let shapeHeight = CGFloat(maxRow - minRow + 1) * cellSize + CGFloat(maxRow - minRow) * spacing
+            let _shapeWidth = CGFloat(_maxCol - _minCol + 1) * _cellSize + CGFloat(_maxCol - _minCol) * _spacing
+            let _shapeHeight = CGFloat(_maxRow - _minRow + 1) * _cellSize + CGFloat(_maxRow - _minRow) * _spacing
             
             ZStack {
-                ForEach(block.cells, id: \.self) { cell in
-                    let relativeRow = cell.row - minRow
-                    let relativeCol = cell.col - minCol
+                ForEach(block.cells, id: \.self) { _cell in
+                    let _relativeRow = _cell.row - _minRow
+                    let _relativeCol = _cell.col - _minCol
                     
                     RoundedRectangle(cornerRadius: cellCornerRadius, style: .continuous)
                         .fill(block.color)
-                        .frame(width: cellSize, height: cellSize)
+                        .frame(width: _cellSize, height: _cellSize)
                         .overlay(
                             RoundedRectangle(cornerRadius: cellCornerRadius, style: .continuous)
                                 .stroke(Color.primary.opacity(0.1), lineWidth: 1)
                         )
                         .position(
-                            x: CGFloat(relativeCol) * (cellSize + spacing) + cellSize / 2,
-                            y: CGFloat(relativeRow) * (cellSize + spacing) + cellSize / 2
+                            x: CGFloat(_relativeCol) * (_cellSize + _spacing) + _cellSize / 2,
+                            y: CGFloat(_relativeRow) * (_cellSize + _spacing) + _cellSize / 2
                         )
                         // Make each sub-cell draggable and encode which sub-cell was dragged
-                        .draggable("block:\(block.id.uuidString):\(block.dragPayload):\(relativeRow):\(relativeCol)") {
+                        .draggable("block:\(block.id.uuidString):\(block.dragPayload):\(_relativeRow):\(_relativeCol)") {
                             // Custom drag preview showing the entire shape
                             DragPreviewShape(block: block, cellCornerRadius: cellCornerRadius)
                         }
                 }
             }
-            .frame(width: shapeWidth, height: shapeHeight)
+            .frame(width: _shapeWidth, height: _shapeHeight)
             .accessibilityLabel("Draggable \(block.dragPayload)")
         }
-        .frame(minWidth: 40, minHeight: 40) // Minimum frame size to prevent overlap
+        .frame(minWidth: 60, minHeight: 40) // Increased minimum width to accommodate larger shapes
     }
 }
 
 struct BlockHolder: View {
     var cellCornerRadius: CGFloat
-    @Binding var availableBlocks: [BlockShape]
+    @Binding var availableBlocks: [BlockShape?]
     @Binding var shake: Bool
 
     var body: some View {
-        HStack(spacing: 24) {
-            ForEach(availableBlocks, id: \.id) { block in
-                BlockShapeView(block: block, cellCornerRadius: cellCornerRadius)
+        HStack(spacing: 0) {
+            // Create 3 fixed positions - left, center, right
+            ForEach(0..<3, id: \.self) { index in
+                if let block = availableBlocks[index] {
+                    // Show the block if it exists
+                    BlockShapeView(block: block, cellCornerRadius: cellCornerRadius)
+                } else {
+                    // Show empty space to maintain layout
+                    Color.clear
+                        .frame(minWidth: 60, minHeight: 40)
+                }
+                
+                // Add custom spacing between blocks - increased for larger shapes
+                if index < 2 {
+                    Spacer()
+                        .frame(width: index == 0 ? 60 : 60) // Increased to 60pt to prevent overlap
+                }
             }
         }
         .padding(.vertical, 6)
@@ -744,3 +787,4 @@ struct BlockHolder: View {
             .padding()
     }
 }
+

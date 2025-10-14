@@ -10,12 +10,177 @@ import Foundation
 import SQLite3
 import AppKit
 
+// MARK: - Simple helpers for formatting parsing
+func quizParseSavedMarkup(_ s: String) -> AttributedString {
+    struct FormatState {
+        var bold = false
+        var italic = false
+        var underline = false
+        var strike = false
+        var highlight: Color? = nil
+        var textColor: Color? = nil
+        var sub = false
+        var sup = false
+    }
+    func flush(_ buffer: inout String, into out: inout AttributedString, using state: FormatState) {
+        guard !buffer.isEmpty else { return }
+        var chunk = AttributedString(buffer)
+        let range = chunk.startIndex..<chunk.endIndex
+        var intent: InlinePresentationIntent = []
+        if state.bold { intent.insert(.stronglyEmphasized) }
+        if state.italic { intent.insert(.emphasized) }
+        if !intent.isEmpty { chunk[range].inlinePresentationIntent = intent }
+        if state.underline { chunk[range].underlineStyle = .single }
+        if state.strike { chunk[range].strikethroughStyle = .single }
+        if let h = state.highlight { chunk[range].backgroundColor = h }
+        if let c = state.textColor { chunk[range].foregroundColor = c }
+        if state.sub { chunk[range].baselineOffset = -3 }
+        if state.sup { chunk[range].baselineOffset = 3 }
+        out.append(chunk)
+        buffer.removeAll(keepingCapacity: true)
+    }
+    func parseCSSColorName(_ name: Substring) -> Color? {
+        switch name.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() {
+        case "yellow": return .yellow
+        case "green": return .green
+        case "pink": return .pink
+        case "blue": return .blue
+        case "red": return .red
+        case "orange": return .orange
+        default: return nil
+        }
+    }
+    var out = AttributedString("")
+    var state = FormatState()
+    let chars = Array(s)
+    var i = 0
+    var buffer = ""
+    func hasPrefix(_ literal: String) -> Bool {
+        guard i + literal.count <= chars.count else { return false }
+        return String(chars[i..<(i + literal.count)]) == literal
+    }
+    func advance(_ n: Int) { i += n }
+    while i < chars.count {
+        if hasPrefix("\\*") { buffer.append("*"); advance(2); continue }
+        if hasPrefix("\\~") { buffer.append("~"); advance(2); continue }
+        if hasPrefix("&lt;") { buffer.append("<"); advance(4); continue }
+        if hasPrefix("&gt;") { buffer.append(">"); advance(4); continue }
+        if hasPrefix("**") { flush(&buffer, into: &out, using: state); state.bold.toggle(); advance(2); continue }
+        if hasPrefix("~~") { flush(&buffer, into: &out, using: state); state.strike.toggle(); advance(2); continue }
+        if hasPrefix("*") { flush(&buffer, into: &out, using: state); state.italic.toggle(); advance(1); continue }
+        if hasPrefix("<u>") { flush(&buffer, into: &out, using: state); state.underline = true; advance(3); continue }
+        if hasPrefix("</u>") { flush(&buffer, into: &out, using: state); state.underline = false; advance(4); continue }
+        if hasPrefix("<mark") {
+            let start = i
+            var j = i
+            while j < chars.count && chars[j] != ">" { j += 1 }
+            if j < chars.count {
+                let tag = String(chars[start...j])
+                flush(&buffer, into: &out, using: state)
+                if let styleRange = tag.range(of: "style=\"background-color:") {
+                    let after = tag[styleRange.upperBound...]
+                    if let endQuote = after.firstIndex(of: "\"") {
+                        let colorName = after[..<endQuote]
+                        state.highlight = parseCSSColorName(colorName) ?? .yellow
+                    } else {
+                        state.highlight = .yellow
+                    }
+                } else {
+                    state.highlight = .yellow
+                }
+                i = j + 1
+                continue
+            }
+        }
+        if hasPrefix("</mark>") { flush(&buffer, into: &out, using: state); state.highlight = nil; advance(7); continue }
+        if hasPrefix("<sub>") { flush(&buffer, into: &out, using: state); state.sub = true; state.sup = false; advance(5); continue }
+        if hasPrefix("</sub>") { flush(&buffer, into: &out, using: state); state.sub = false; advance(6); continue }
+        if hasPrefix("<sup>") { flush(&buffer, into: &out, using: state); state.sup = true; state.sub = false; advance(5); continue }
+        if hasPrefix("</sup>") { flush(&buffer, into: &out, using: state); state.sup = false; advance(6); continue }
+        if hasPrefix("<span") {
+            let start = i
+            var j = i
+            while j < chars.count && chars[j] != ">" { j += 1 }
+            if j < chars.count {
+                let tag = String(chars[start...j])
+                if let styleRange = tag.range(of: "style=\"color:") {
+                    let after = tag[styleRange.upperBound...]
+                    if let endQuote = after.firstIndex(of: "\"") {
+                        let colorName = after[..<endQuote]
+                        flush(&buffer, into: &out, using: state)
+                        state.textColor = parseCSSColorName(colorName)
+                        i = j + 1
+                        continue
+                    }
+                } else if let bgRange = tag.range(of: "style=\"background-color:") {
+                    let after = tag[bgRange.upperBound...]
+                    if let endQuote = after.firstIndex(of: "\"") {
+                        let colorName = after[..<endQuote]
+                        flush(&buffer, into: &out, using: state)
+                        state.highlight = parseCSSColorName(colorName)
+                        i = j + 1
+                        continue
+                    }
+                }
+            }
+        }
+        if hasPrefix("</span>") { flush(&buffer, into: &out, using: state); state.textColor = nil; state.highlight = nil; advance(7); continue }
+        buffer.append(chars[i])
+        advance(1)
+    }
+    flush(&buffer, into: &out, using: state)
+    // Simple defaults for quiz text
+    var finalOut = out
+    for run in finalOut.runs {
+        let range = run.range
+        if run.attributes.font == nil {
+            finalOut[range].font = .system(size: 20, weight: .semibold)
+        }
+        if run.attributes.foregroundColor == nil {
+            finalOut[range].foregroundColor = .white
+        }
+    }
+    return finalOut
+}
+
+func quizStripped(_ s: String) -> String {
+    var out = s
+    out = out.replacingOccurrences(of: "&lt;", with: "<")
+    out = out.replacingOccurrences(of: "&gt;", with: ">")
+    out = out.replacingOccurrences(of: "**", with: "")
+    out = out.replacingOccurrences(of: "*", with: "")
+    out = out.replacingOccurrences(of: "~~", with: "")
+    let simpleTags = ["<u>", "</u>", "</mark>", "</sub>", "</sup>", "</span>"]
+    for tag in simpleTags { out = out.replacingOccurrences(of: tag, with: "") }
+    out = quizRemoveOpeningTag(out, tag: "mark")
+    out = quizRemoveOpeningTag(out, tag: "span")
+    return out
+}
+
+func quizRemoveOpeningTag(_ s: String, tag: String) -> String {
+    var result = s
+    while let range = result.range(of: "<\(tag)") {
+        if let end = result[range.lowerBound...].firstIndex(of: ">") {
+            result.removeSubrange(range.lowerBound...end)
+        } else { break }
+    }
+    return result
+}
+
 
 // simple value model representing a flashcard term and definition
 struct Flashcard
 {
     let term: String
     let definition: String
+
+    // Rendered versions for display (parsed formatting)
+    var termAttributed: AttributedString { quizParseSavedMarkup(term) }
+    var definitionAttributed: AttributedString { quizParseSavedMarkup(definition) }
+
+    // Plain versions for comparisons and DB keys
+    var termPlain: String { quizStripped(term).trimmingCharacters(in: .whitespacesAndNewlines) }
+    var definitionPlain: String { quizStripped(definition).trimmingCharacters(in: .whitespacesAndNewlines) }
 }
 
 // base class for a generic game session (inheritance used to promote reuse)
@@ -94,6 +259,7 @@ class QuizViewModel: ObservableObject
     
     private var sessionStartTime: Date = Date()
 
+
     init
     (
         session: QuizSession
@@ -155,9 +321,9 @@ class QuizViewModel: ObservableObject
         guard let _db = self.db else { return nil }
         guard self.setId != 0 else { return nil }
         var stmt: OpaquePointer?
-        // Normalize strings similarly to FlashcardReview (strip simple markup if needed). Here we use raw strings.
-        let term = question.term.trimmingCharacters(in: .whitespacesAndNewlines)
-        let def = question.definition.trimmingCharacters(in: .whitespacesAndNewlines)
+        // Normalize strings by stripping saved markup before DB operations
+        let term = quizStripped(question.term).trimmingCharacters(in: .whitespacesAndNewlines)
+        let def = quizStripped(question.definition).trimmingCharacters(in: .whitespacesAndNewlines)
         guard !term.isEmpty, !def.isEmpty else { return nil }
         var flashcardId: Int64 = 0
         let findSQL = "SELECT id FROM flashcards WHERE set_id=? AND term=? AND definition=? LIMIT 1;"
@@ -230,16 +396,20 @@ class QuizViewModel: ObservableObject
         if currentIndex < _optionsPerQuestion.count, let cached = _optionsPerQuestion[currentIndex] {
             self.options = cached
         } else {
-            var _definitions = session.cards
+            // Build options using plain strings for logic, but store attributed for display
+            var pool = session.cards
+            // Exclude identical plain definition to avoid duplicates other than the correct one
+            let correctPlain = _question.definitionPlain
+            var distractors = pool
                 .map { $0.definition }
-                .filter { $0 != _question.definition }
-            _definitions.shuffle()
-            var _four = Array(_definitions.prefix(3))
-            _four.append(_question.definition)
-            _four.shuffle()
-            self.options = _four
+                .filter { quizStripped($0).trimmingCharacters(in: .whitespacesAndNewlines) != correctPlain }
+            distractors.shuffle()
+            var four = Array(distractors.prefix(3))
+            four.append(_question.definition)
+            four.shuffle()
+            self.options = four
             if currentIndex < self._optionsPerQuestion.count {
-                self._optionsPerQuestion[currentIndex] = _four
+                self._optionsPerQuestion[currentIndex] = four
             }
         }
     }
@@ -275,7 +445,7 @@ class QuizViewModel: ObservableObject
         if let _question = currentQuestion
         {
             let _chosen = options[index]
-            let _isRight = _chosen == _question.definition
+            let _isRight = quizStripped(_chosen).trimmingCharacters(in: .whitespacesAndNewlines) == _question.definitionPlain
             self.isCorrect = _isRight
             // Haptic feedback on selection
             DispatchQueue.main.async { [weak self] in
@@ -328,7 +498,7 @@ class QuizViewModel: ObservableObject
             guard idx < self._selections.count, let sel = self._selections[idx] else { continue }
             let chosen = (idx < self._optionsPerQuestion.count ? self._optionsPerQuestion[idx] : nil)
             let picked = (chosen?.indices.contains(sel) == true) ? chosen![sel] : nil
-            let isRight = (picked == question.definition)
+            let isRight = (picked != nil) ? (quizStripped(picked!).trimmingCharacters(in: .whitespacesAndNewlines) == question.definitionPlain) : false
             let mapped: Score = isRight ? .good : .blackout
             if let fid = ensureFlashcardId(for: question) {
                 let eval = Evaluation(score: mapped)
@@ -560,9 +730,7 @@ struct QuizView: View
                     )
                 VStack(spacing: 12) {
                     Spacer(minLength: 0)
-                    Text(_q.term)
-                        .font(.system(.largeTitle, design: .rounded).weight(.bold))
-                        .foregroundStyle(.white)
+                    Text(_q.termAttributed)
                         .multilineTextAlignment(.center)
                         .padding(.horizontal, 20)
                         .minimumScaleFactor(0.7)
@@ -602,7 +770,7 @@ struct QuizView: View
                                     .stroke(Color.white.opacity(0.12), lineWidth: 1)
                             )
                         HStack(alignment: .top, spacing: 8) {
-                            Text(_text)
+                            Text(quizParseSavedMarkup(_text))
                                 .font(.body.weight(.semibold))
                                 .foregroundStyle(.white)
                                 .multilineTextAlignment(.leading)
@@ -648,7 +816,7 @@ struct QuizView: View
             } else {
                 // Not the selected option; if the answer was wrong, highlight the correct one in green
                 if vm.isCorrect == false, let q = vm.currentQuestion {
-                    let isCorrectOption = vm.options.indices.contains(index) && vm.options[index] == q.definition
+                    let isCorrectOption = vm.options.indices.contains(index) && quizStripped(vm.options[index]).trimmingCharacters(in: .whitespacesAndNewlines) == q.definitionPlain
                     if isCorrectOption {
                         return Color.green.opacity(0.35)
                     }
