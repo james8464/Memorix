@@ -342,15 +342,16 @@ class GameStateManager: ObservableObject {
 }
 
 struct BlocksView: View {
+    let set: FlashcardSet
+    var onBack: (() -> Void)? = nil
+    @Environment(\.dismiss) private var dismiss
+    
     // Simple 10x10 grid. Each cell stores a Color (nil = empty, Color = filled)
     @State private var grid: [[Color?]] = Array(repeating: Array(repeating: nil, count: 10), count: 10)
     @State private var availableBlocks: [BlockShape?] = Array(repeating: nil, count: 3)
     @State private var shakeBlockHolder = false
     @State private var clearingCells: Set<GridPosition> = []
     @StateObject private var gameState = GameStateManager.shared
-    
-    var onBack: (() -> Void)? = nil
-    @Environment(\.dismiss) private var dismiss
 
     // Basic colors that feel at home on macOS and match a calm, neutral palette
     private var _backgroundColor: Color { (AppColors.background as Color? ?? Color.black.opacity(0.95)) }
@@ -375,8 +376,8 @@ struct BlocksView: View {
         ZStack {
             _backgroundColor.ignoresSafeArea()
 
-            VStack(spacing: 16) {
-                // Top bar with back button
+            VStack(spacing: 18) {
+                // Top bar with back button and set name (exact same as FlashcardReview)
                 HStack(spacing: 12) {
                     Button(action: { if let onBack { onBack() } else { dismiss() } }) {
                         Image(systemName: "xmark")
@@ -385,21 +386,25 @@ struct BlocksView: View {
                             .frame(width: 34, height: 34)
                     }
                     .buttonStyle(.plain)
-
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text("Blocks")
-                            .font(.title)
-                            .bold()
-                            .foregroundStyle(.white)
-                            .accessibilityLabel("Game: Blocks")
-                        Text("Score: \(gameState.getScore())")
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
-                    }
+                    Text(set.name)
+                        .font(.system(size: 24, weight: .semibold))
+                        .foregroundStyle(.white)
                     Spacer()
+                    Text("Score: \(gameState.getScore())")
+                        .font(.system(size: 18, weight: .semibold))
+                        .foregroundStyle(.white.opacity(0.85))
+                        .padding(.vertical, 6)
+                        .padding(.horizontal, 10)
+                        .background(
+                            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                .fill(Color.clear)
+                                .glassEffect(.regular, in: .rect(cornerRadius: 10))
+                        )
                 }
 
-                // Centered board
+                Spacer(minLength: 8)
+
+                // Centered board - made bigger
                 BoardView(grid: $grid,
                           availableBlocks: $availableBlocks,
                           boardColor: _boardColor,
@@ -408,18 +413,16 @@ struct BlocksView: View {
                           onBlocksUsed: generateNewBlocks,
                           onPlacementFailed: { shakeBlockHolder = true },
                           clearingCells: $clearingCells)
-                    .frame(maxWidth: 420, maxHeight: 420) // Keeps the board nicely sized
-                    .padding(.horizontal)
+                    .frame(width: 520, height: 520) // Fixed width/height so holder centers under board
+                    .padding(.horizontal, 0)
 
                 BlockHolder(cellCornerRadius: 6, availableBlocks: $availableBlocks, shake: $shakeBlockHolder)
                     .padding(.top, 8)
-                    .frame(maxWidth: 420) // Match the board width for proper alignment
+                    .frame(width: 520) // Match the board width exactly for proper alignment
 
-                Text("Drag shapes below onto the grid to place them.")
-                    .font(.system(.callout, design: .rounded))
-                    .foregroundStyle(.secondary)
+                Spacer(minLength: 8)
             }
-            .padding()
+            .padding(20)
         }
         .navigationTitle("Blocks")
         .onAppear {
@@ -534,7 +537,8 @@ struct BoardView: View {
             let _cellSpacing: CGFloat = 4
             let _columns = 10
             let _rows = 10
-            let _cellSize = (_side - (CGFloat(_columns + 1) * _cellSpacing)) / CGFloat(_columns)
+            let _calculatedCellSize = (_side - (CGFloat(_columns + 1) * _cellSpacing)) / CGFloat(_columns)
+            let _cellSize = max(_calculatedCellSize, 35) // Match the block size (35px)
 
             ZStack {
                 // Board background
@@ -657,7 +661,7 @@ struct DragPreviewShape: View {
     let cellCornerRadius: CGFloat
     
     var body: some View {
-        let _cellSize: CGFloat = 28
+        let _cellSize: CGFloat = 35
         let _spacing: CGFloat = 2
         
         // Calculate the bounds of the block shape
@@ -698,7 +702,7 @@ struct BlockShapeView: View {
     
     var body: some View {
         GeometryReader { _geometry in
-            let _cellSize: CGFloat = 28
+            let _cellSize: CGFloat = 35
             let _spacing: CGFloat = 2
             
             // Calculate the bounds of the block shape
@@ -736,7 +740,7 @@ struct BlockShapeView: View {
             .frame(width: _shapeWidth, height: _shapeHeight)
             .accessibilityLabel("Draggable \(block.dragPayload)")
         }
-        .frame(minWidth: 60, minHeight: 40) // Increased minimum width to accommodate larger shapes
+        .frame(minWidth: 75, minHeight: 50) // Increased minimum width to accommodate larger shapes
     }
 }
 
@@ -746,27 +750,46 @@ struct BlockHolder: View {
     @Binding var shake: Bool
 
     var body: some View {
-        HStack(spacing: 0) {
-            // Create 3 fixed positions - left, center, right
-            ForEach(0..<3, id: \.self) { index in
-                if let block = availableBlocks[index] {
-                    // Show the block if it exists
+        // Keep spacing symmetric around the exact center under the board (520pt wide).
+        let holderWidth: CGFloat = 520
+        let holderHeight: CGFloat = 90
+        let slotSpacing: CGFloat = 120 // spacing between slot centers
+        let centerX: CGFloat = holderWidth / 2
+        let centerY: CGFloat = holderHeight / 2
+
+        return HStack(spacing: slotSpacing) {
+            // Left slot
+            Group {
+                if let block = availableBlocks[0] {
                     BlockShapeView(block: block, cellCornerRadius: cellCornerRadius)
                 } else {
-                    // Show empty space to maintain layout
-                    Color.clear
-                        .frame(minWidth: 60, minHeight: 40)
-                }
-                
-                // Add custom spacing between blocks - increased for larger shapes
-                if index < 2 {
-                    Spacer()
-                        .frame(width: index == 0 ? 60 : 60) // Increased to 60pt to prevent overlap
+                    Color.clear.frame(minWidth: 75, minHeight: 50)
                 }
             }
+            .frame(maxWidth: .infinity)
+
+            // Middle slot (anchored to center of holder)
+            Group {
+                if let block = availableBlocks[1] {
+                    BlockShapeView(block: block, cellCornerRadius: cellCornerRadius)
+                } else {
+                    Color.clear.frame(minWidth: 75, minHeight: 50)
+                }
+            }
+            .frame(maxWidth: .infinity)
+
+            // Right slot
+            Group {
+                if let block = availableBlocks[2] {
+                    BlockShapeView(block: block, cellCornerRadius: cellCornerRadius)
+                } else {
+                    Color.clear.frame(minWidth: 75, minHeight: 50)
+                }
+            }
+            .frame(maxWidth: .infinity)
         }
+        .frame(width: holderWidth, height: holderHeight) // Fix the container size so positions match the board
         .padding(.vertical, 6)
-        .padding(.horizontal, 12)
         .offset(x: shake ? -5 : 0)
         .animation(.easeInOut(duration: 0.1).repeatCount(3, autoreverses: true), value: shake)
         .onChange(of: shake) { _, newValue in
@@ -782,8 +805,8 @@ struct BlockHolder: View {
 
 #Preview("Blocks – 10x10 Board") {
     NavigationStack {
-        BlocksView()
-            .frame(width: 420, height: 560)
+        BlocksView(set: FlashcardSet(name: "Sample Set"))
+            .frame(width: 520, height: 660)
             .padding()
     }
 }

@@ -11,6 +11,7 @@ struct HomeView: View
     @State private var flashcardSetToPresent: FlashcardSet? = nil
     @State private var reviewingSet: FlashcardSet? = nil
     @State private var quizSession: QuizSession? = nil
+    @State private var blocksSet: FlashcardSet? = nil
 
     private enum HomeSection
     {
@@ -119,9 +120,12 @@ struct HomeView: View
             NotificationCenter.default.publisher(
                 for: .startBlocksMode
             )
-        ) { _ in
-            withAnimation(.easeInOut(duration: 0.18)) {
-                selectedSection = .blocks
+        ) { _notification in
+            if let _set = _notification.object as? FlashcardSet {
+                blocksSet = _set
+                withAnimation(.easeInOut(duration: 0.18)) {
+                    selectedSection = .blocks
+                }
             }
         }
         .onChange(of: selectedSection)
@@ -435,13 +439,22 @@ struct HomeView: View
             }
             
         case .blocks:
-            BlocksView(
-                onBack: {
-                    withAnimation(.easeInOut(duration: 0.18)) {
-                        selectedSection = .allDecks
+            if let _set = blocksSet {
+                BlocksView(
+                    set: _set,
+                    onBack: {
+                        withAnimation(.easeInOut(duration: 0.18)) {
+                            selectedSection = .allDecks
+                            blocksSet = nil
+                        }
                     }
-                }
-            )
+                )
+            } else {
+                Text("No set selected")
+                    .font(.title)
+                    .foregroundStyle(.white)
+                    .padding()
+            }
         }
     }
 
