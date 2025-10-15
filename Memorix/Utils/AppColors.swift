@@ -145,6 +145,55 @@ public enum AppColors
     /// Default answer background color
     public static let defaultAnswerBackground = Color.white.opacity(0.06)
     
+    // MARK: - View-Specific Colors
+    
+    /// Accent color with opacity variations
+    public static let accentColorLight = Color.accentColor.opacity(0.18)
+    public static let accentColorMedium = Color.accentColor.opacity(0.35)
+    public static let accentColorSemi = Color.accentColor.opacity(0.5)
+    
+    /// Divider colors
+    public static let dividerColor = Color.white.opacity(0.08)
+    public static let strongDividerColor = Color.white.opacity(0.15)
+    public static let subtleDividerColor = Color.white.opacity(0.5)
+    
+    /// Card and container colors
+    public static let cardBackground = Color.white.opacity(0.04)
+    public static let cardBackgroundLight = Color.white.opacity(0.06)
+    public static let cardBackgroundMedium = Color.white.opacity(0.08)
+    public static let cardBackgroundStrong = Color.white.opacity(0.12)
+    
+    /// Selection and highlight colors
+    public static let selectionBackground = Color.white.opacity(0.12)
+    public static let selectionBorder = Color.white.opacity(0.20)
+    public static let highlightBackground = Color.white.opacity(0.15)
+    
+    /// Text opacity variations
+    public static let textOpacity90 = Color.white.opacity(0.9)
+    public static let textOpacity85 = Color.white.opacity(0.85)
+    public static let textOpacity80 = Color.white.opacity(0.8)
+    public static let textOpacity75 = Color.white.opacity(0.75)
+    public static let textOpacity70 = Color.white.opacity(0.7)
+    public static let textOpacity60 = Color.white.opacity(0.6)
+    public static let textOpacity50 = Color.white.opacity(0.5)
+    
+    /// Status colors
+    public static let statusGreen = Color.green.opacity(0.7)
+    public static let statusRed = Color.red.opacity(0.7)
+    public static let statusYellow = Color.yellow
+    public static let statusOrange = Color.orange
+    
+    /// Game mode tint colors
+    public static let gameModeBlue = Color.blue
+    public static let gameModePurple = Color.purple
+    
+    /// Import/export colors
+    public static let importBorder = Color.white.opacity(0.18)
+    public static let importBackground = Color.black
+    
+    /// Clear color
+    public static let clear = Color.clear
+    
     // MARK: - Color Name Mapping
     
     /// Map color names to SwiftUI colors

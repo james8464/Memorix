@@ -216,7 +216,7 @@ struct HomeView: View
             {
                 Image(systemName: "square.grid.2x2")
                     .imageScale(.large)
-                    .foregroundStyle(Color.white.opacity(0.9))
+                    .foregroundStyle(AppColors.textOpacity90)
 
                 Button
                 {
@@ -229,14 +229,14 @@ struct HomeView: View
                 {
                     Text("Home")
                         .font(.headline)
-                        .foregroundStyle(.white)
+                        .foregroundStyle(AppColors.primaryText)
                 }
                 .buttonStyle(.plain)
             }
             .padding(.bottom, 8)
 
             Divider()
-                .overlay(Color.white.opacity(0.15))
+                .overlay(AppColors.highlightBackground)
 
             VStack(alignment: .leading, spacing: 10)
             {
@@ -275,13 +275,13 @@ struct HomeView: View
         .frame(width: 200, alignment: .top)
         .background(
             RoundedRectangle(cornerRadius: 20, style: .continuous)
-                .fill(Color.clear)
+                .fill(AppColors.clear)
                 .glassEffect(
                     .regular,
                     in: .rect(cornerRadius: 20)
                 )
                 .shadow(
-                    color: Color.black.opacity(0.25),
+                    color: AppColors.textShadowColor,
                     radius: 20,
                     x: 0,
                     y: 12
@@ -312,12 +312,12 @@ struct HomeView: View
             {
                 Image(systemName: systemImage)
                     .foregroundStyle(
-                        Color.white.opacity(0.9)
+                        AppColors.textOpacity90
                     )
 
                 Text(title)
                     .foregroundStyle(
-                        Color.white.opacity(0.95)
+                        AppColors.primaryText
                     )
             }
             .padding(.vertical, 8)
@@ -327,7 +327,7 @@ struct HomeView: View
                     cornerRadius: 12,
                     style: .continuous
                 )
-                .fill(Color.white.opacity(0.04))
+                .fill(AppColors.cardBackground)
                 .background(
                     .ultraThinMaterial.opacity(0.08)
                 )
@@ -338,7 +338,7 @@ struct HomeView: View
                     style: .continuous
                 )
                 .stroke(
-                    Color.white.opacity(0.10),
+                    AppColors.borderColor,
                     lineWidth: 1
                 )
             )
@@ -359,7 +359,7 @@ struct HomeView: View
                 {
                     Text("Dashboard")
                         .font(.system(size: 32, weight: .bold))
-                        .foregroundStyle(.white)
+                        .foregroundStyle(AppColors.primaryText)
                         .accessibilityAddTraits(.isHeader)
 
                     Spacer()
@@ -397,7 +397,7 @@ struct HomeView: View
 
                 Text("Recent")
                     .font(.headline)
-                    .foregroundStyle(.white.opacity(0.9))
+                    .foregroundStyle(AppColors.textOpacity90)
                     .padding(.top, 4)
 
                 recentGrid
@@ -422,13 +422,13 @@ struct HomeView: View
         case .stats:
             Text("Stats")
                 .font(.title)
-                .foregroundStyle(.white)
+                .foregroundStyle(AppColors.primaryText)
                 .padding()
 
         case .settings:
             Text("Settings")
                 .font(.title)
-                .foregroundStyle(.white)
+                .foregroundStyle(AppColors.primaryText)
                 .padding()
 
         case .account:
@@ -452,7 +452,7 @@ struct HomeView: View
             {
                 Text("No set selected")
                     .font(.title)
-                    .foregroundStyle(.white)
+                    .foregroundStyle(AppColors.primaryText)
                     .padding()
             }
 
@@ -476,7 +476,7 @@ struct HomeView: View
             } else {
                 Text("No quiz session")
                     .font(.title)
-                    .foregroundStyle(.white)
+                    .foregroundStyle(AppColors.primaryText)
                     .padding()
             }
             
@@ -494,7 +494,7 @@ struct HomeView: View
             } else {
                 Text("No set selected")
                     .font(.title)
-                    .foregroundStyle(.white)
+                    .foregroundStyle(AppColors.primaryText)
                     .padding()
             }
         }
@@ -517,17 +517,17 @@ struct HomeView: View
 
                 Image(systemName: "bolt.fill")
                     .font(.system(size: 22, weight: .bold))
-                    .foregroundStyle(Color.white.opacity(0.9))
+                    .foregroundStyle(AppColors.textOpacity90)
             }
 
             VStack(alignment: .leading, spacing: 4)
             {
                 Text("Welcome back")
                     .font(.headline)
-                    .foregroundStyle(.white)
+                    .foregroundStyle(AppColors.primaryText)
 
                 Text("Let’s pick up where you left off")
-                    .foregroundStyle(.white.opacity(0.75))
+                    .foregroundStyle(AppColors.textOpacity75)
             }
 
             Spacer()
@@ -542,13 +542,13 @@ struct HomeView: View
         .padding(16)
         .background(
             RoundedRectangle(cornerRadius: 20, style: .continuous)
-                .fill(Color.clear)
+                .fill(AppColors.clear)
                 .glassEffect(
                     .regular,
                     in: .rect(cornerRadius: 20)
                 )
                 .shadow(
-                    color: Color.black.opacity(0.25),
+                    color: AppColors.textShadowColor,
                     radius: 20,
                     x: 0,
                     y: 12
@@ -567,22 +567,22 @@ struct HomeView: View
         {
             Text(value)
                 .font(.system(size: 18, weight: .semibold))
-                .foregroundStyle(.white)
+                .foregroundStyle(AppColors.primaryText)
 
             Text(title)
                 .font(.caption)
-                .foregroundStyle(.white.opacity(0.8))
+                .foregroundStyle(AppColors.textOpacity80)
         }
         .padding(.vertical, 8)
         .padding(.horizontal, 12)
         .background(
             RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .fill(Color.white.opacity(0.06))
+                .fill(AppColors.cardBackgroundLight)
         )
         .overlay(
             RoundedRectangle(cornerRadius: 14, style: .continuous)
                 .stroke(
-                    Color.white.opacity(0.12),
+                    AppColors.cardBackgroundStrong,
                     lineWidth: 1
                 )
         )
@@ -602,13 +602,13 @@ struct HomeView: View
             quickActionButton(
                 title: "New Deck",
                 systemImage: "plus",
-                tint: .blue
+                tint: AppColors.gameModeBlue
             )
 
             quickActionButton(
                 title: "Import",
                 systemImage: "square.and.arrow.down",
-                tint: .purple
+                tint: AppColors.gameModePurple
             )
 
             Spacer()
@@ -634,7 +634,7 @@ struct HomeView: View
                 Text(title)
             }
             .font(.system(size: 15, weight: .semibold))
-            .foregroundStyle(.white)
+            .foregroundStyle(AppColors.primaryText)
             .padding(.vertical, 10)
             .padding(.horizontal, 14)
             .glassEffect(
@@ -657,31 +657,31 @@ struct HomeView: View
             spacing: 12
         )
         {
-            ForEach(sampleDecks)
-            { _deck in
+            ForEach(sampleDecks, id: \.name)
+            { deck in
                 VStack(alignment: .leading, spacing: 10)
                 {
                     HStack
                     {
-                        Text(_deck.name)
+                        Text(deck.name)
                             .font(.system(size: 16, weight: .semibold))
-                            .foregroundStyle(.white)
+                            .foregroundStyle(AppColors.primaryText)
 
                         Spacer()
 
-                        Image(systemName: _deck.icon)
+                        Image(systemName: deck.icon)
                             .foregroundStyle(
-                                Color.white.opacity(0.9)
+                                AppColors.textOpacity90
                             )
                     }
 
-                    Text("Due: \(_deck.due) • New: \(_deck.new)")
+                    Text("Due: \(deck.due) • New: \(deck.new)")
                         .font(.caption)
                         .foregroundStyle(
-                            Color.white.opacity(0.8)
+                            AppColors.textOpacity80
                         )
 
-                    ProgressView(value: _deck.progress)
+                    ProgressView(value: deck.progress)
                         .tint(Color.accentColor)
                 }
                 .padding(14)
@@ -690,7 +690,7 @@ struct HomeView: View
                         cornerRadius: 18,
                         style: .continuous
                     )
-                    .fill(Color.clear)
+                    .fill(AppColors.clear)
                     .glassEffect(
                         .regular,
                         in: .rect(cornerRadius: 18)
@@ -770,10 +770,10 @@ struct HomeView: View
             {
                 Image(systemName: "person.crop.circle")
                     .font(.system(size: 20))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(AppColors.primaryText)
 
                 Text(username)
-                    .foregroundStyle(.white.opacity(0.9))
+                    .foregroundStyle(AppColors.textOpacity90)
             }
             .padding(.vertical, 8)
             .padding(.horizontal, 12)
@@ -782,7 +782,7 @@ struct HomeView: View
                     cornerRadius: 16,
                     style: .continuous
                 )
-                .fill(Color.white.opacity(0.06))
+                .fill(AppColors.cardBackgroundLight)
             )
             .overlay(
                 RoundedRectangle(
@@ -790,7 +790,7 @@ struct HomeView: View
                     style: .continuous
                 )
                 .stroke(
-                    Color.white.opacity(0.12),
+                    AppColors.cardBackgroundStrong,
                     lineWidth: 1
                 )
             )
