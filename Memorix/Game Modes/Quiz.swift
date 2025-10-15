@@ -28,25 +28,9 @@ struct TextFormatting
 // Helper function to convert color names to SwiftUI colors
 func getColorFromName(_ colorName: String) -> Color?
 {
-    let cleanName = colorName.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-    
-    switch cleanName
-    {
-    case "yellow":
-        return .yellow
-    case "green":
-        return .green
-    case "pink":
-        return .pink
-    case "blue":
-        return .blue
-    case "red":
-        return .red
-    case "orange":
-        return .orange
-    default:
-        return nil
-    }
+    let color = AppColors.colorFromName(colorName)
+    // Only return the color if it's not the default blue (meaning it was a recognized color)
+    return color == .blue && colorName.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() != "blue" ? nil : color
 }
 
 // Helper function to apply formatting to text and add it to the result
@@ -390,7 +374,7 @@ func quizParseSavedMarkup(_ inputString: String) -> AttributedString
         }
         if run.attributes.foregroundColor == nil
         {
-            finalResult[range].foregroundColor = .white
+            finalResult[range].foregroundColor = AppColors.primaryText
         }
     }
     
@@ -1099,35 +1083,35 @@ struct QuizView: View
         {
             Text("Review Summary")
                 .font(.title2.weight(.semibold))
-                .foregroundStyle(.white)
+                .foregroundStyle(AppColors.primaryText)
             
             HStack
             { 
-                Text("Total cards reviewed").foregroundStyle(.white.opacity(0.85))
+                Text("Total cards reviewed").foregroundStyle(AppColors.secondaryText)
                 Spacer()
-                Text("\(totalReviewed)").foregroundStyle(.white) 
+                Text("\(totalReviewed)").foregroundStyle(AppColors.primaryText) 
             }
             
             HStack
             { 
-                Text("% correct").foregroundStyle(.white.opacity(0.85))
+                Text("% correct").foregroundStyle(AppColors.secondaryText)
                 Spacer()
-                Text(String(format: "%.0f%%", percentCorrect * 100)).foregroundStyle(.white) 
+                Text(String(format: "%.0f%%", percentCorrect * 100)).foregroundStyle(AppColors.primaryText) 
             }
             
             HStack
             {
-                Text("Average difficulty").foregroundStyle(.white.opacity(0.85))
+                Text("Average difficulty").foregroundStyle(AppColors.secondaryText)
                 Spacer()
                 Text(DifficultyLabeler.label(forAverage: averageDifficulty))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(AppColors.primaryText)
             }
             
             HStack
             { 
-                Text("Scheduled for tomorrow").foregroundStyle(.white.opacity(0.85))
+                Text("Scheduled for tomorrow").foregroundStyle(AppColors.secondaryText)
                 Spacer()
-                Text("\(scheduledForTomorrow)").foregroundStyle(.white) 
+                Text("\(scheduledForTomorrow)").foregroundStyle(AppColors.primaryText) 
             }
             
             Button("Done")
@@ -1145,11 +1129,11 @@ struct QuizView: View
         )
         .overlay(
             RoundedRectangle(cornerRadius: 20, style: .continuous)
-                .stroke(Color.white.opacity(0.12), lineWidth: 1)
+                .stroke(AppColors.strongBorderColor, lineWidth: 1)
         )
         .padding()
         .background(
-            (AppColors.background as Color? ?? Color.black.opacity(0.95))
+            AppColors.background
                 .ignoresSafeArea()
         )
     }
@@ -1159,7 +1143,7 @@ struct QuizView: View
             Button(action: { if let onBack { onBack() } else { dismiss() } }) {
                 Image(systemName: "xmark")
                     .font(.system(size: 16, weight: .semibold))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(AppColors.primaryText)
                     .frame(width: 34, height: 34)
             }
             .buttonStyle(.plain)
@@ -1168,7 +1152,7 @@ struct QuizView: View
                 Text(session.deckName)
                     .font(.title)
                     .bold()
-                    .foregroundStyle(.white)
+                    .foregroundStyle(AppColors.primaryText)
                     .accessibilityLabel("Deck: \(session.deckName)")
                 Text("Multiple Choice")
                     .font(.subheadline)
@@ -1180,7 +1164,7 @@ struct QuizView: View
             Text("\(currentQuestion) / \(totalQuestions)")
                 .monospacedDigit()
                 .font(.system(size: 14, weight: .semibold))
-                .foregroundStyle(.white.opacity(0.85))
+                .foregroundStyle(AppColors.secondaryText)
                 .padding(.vertical, 6)
                 .padding(.horizontal, 10)
                 .background(
@@ -1202,7 +1186,7 @@ struct QuizView: View
                     .glassEffect(.regular, in: .rect(cornerRadius: 24))
                     .overlay(
                         RoundedRectangle(cornerRadius: 24, style: .continuous)
-                            .stroke(Color.white.opacity(0.10), lineWidth: 1)
+                            .stroke(AppColors.borderColor, lineWidth: 1)
                     )
                 VStack(spacing: 12) 
                 {
@@ -1251,13 +1235,13 @@ struct QuizView: View
                             .fill(optionBackgroundColor(index: optionIndex))
                             .overlay(
                                 RoundedRectangle(cornerRadius: 16, style: .continuous)
-                                    .stroke(Color.white.opacity(0.12), lineWidth: 1)
+                                    .stroke(AppColors.strongBorderColor, lineWidth: 1)
                             )
                         HStack(alignment: .top, spacing: 8) 
                         {
                             Text(quizParseSavedMarkup(optionText))
                                 .font(.body.weight(.semibold))
-                                .foregroundStyle(.white)
+                                .foregroundStyle(AppColors.primaryText)
                                 .multilineTextAlignment(.leading)
                                 .fixedSize(horizontal: false, vertical: true)
                             Spacer(minLength: 0)
@@ -1286,11 +1270,11 @@ struct QuizView: View
             {
                 if viewModel.isAnswerCorrect == true 
                 {
-                    return Color.green.opacity(0.35)
+                    return AppColors.correctAnswerBackground
                 } 
                 else 
                 {
-                    return Color.red.opacity(0.35)
+                    return AppColors.incorrectAnswerBackground
                 }
             } 
             else 
@@ -1302,13 +1286,13 @@ struct QuizView: View
                                         quizStripped(viewModel.answerOptions[index]).trimmingCharacters(in: .whitespacesAndNewlines) == question.plainDefinition
                     if isCorrectOption 
                     {
-                        return Color.green.opacity(0.35)
+                        return AppColors.correctAnswerBackground
                     }
                 }
-                return Color.white.opacity(0.06)
+                return AppColors.defaultAnswerBackground
             }
         }
-        return Color.white.opacity(0.08)
+        return AppColors.selectedAnswerBackground
     }
     
     func optionOpacity(index: Int) -> Double
@@ -1336,7 +1320,7 @@ struct QuizView: View
             {
                 Image(systemName: "chevron.left")
                     .font(.system(size: 18, weight: .semibold))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(AppColors.primaryText)
                     .frame(width: 44, height: 38)
             }
             .buttonStyle(.plain)
@@ -1349,7 +1333,7 @@ struct QuizView: View
             {
                 Image(systemName: "chevron.right")
                     .font(.system(size: 18, weight: .semibold))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(AppColors.primaryText)
                     .frame(width: 44, height: 38)
             }
             .buttonStyle(.plain)

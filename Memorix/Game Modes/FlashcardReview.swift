@@ -53,7 +53,7 @@ struct FlashcardReview: View
     {
         ZStack
         {
-            (AppColors.background as Color? ?? Color.black.opacity(0.95))
+            AppColors.background
                 .ignoresSafeArea()
             VStack(spacing: 18)
             {
@@ -95,19 +95,19 @@ struct FlashcardReview: View
             {
                 Image(systemName: "xmark")
                     .font(.system(size: 16, weight: .semibold))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(AppColors.primaryText)
                     .frame(width: 34, height: 34)
             }
             .buttonStyle(.plain)
             Text(set.name)
                 .font(.system(size: 24, weight: .semibold))
-                .foregroundStyle(.white)
+                .foregroundStyle(AppColors.primaryText)
             Spacer()
             if hasCards
             {
                 Text("\(currentIndex + 1) / \(cards.count)")
                     .font(.system(size: 14, weight: .semibold))
-                    .foregroundStyle(.white.opacity(0.85))
+                    .foregroundStyle(AppColors.secondaryText)
                     .padding(.vertical, 6)
                     .padding(.horizontal, 10)
                     .background(
@@ -132,7 +132,7 @@ struct FlashcardReview: View
                 )
                 .overlay(
                     RoundedRectangle(cornerRadius: 22, style: .continuous)
-                        .stroke(Color.white.opacity(0.10), lineWidth: 1)
+                        .stroke(AppColors.borderColor, lineWidth: 1)
                 )
             Group
             {
@@ -140,7 +140,7 @@ struct FlashcardReview: View
                 {
                     ProgressView()
                         .progressViewStyle(.circular)
-                        .tint(.white)
+                        .tint(AppColors.primaryText)
                 }
                 else if let _card = currentCard
                 {
@@ -182,10 +182,10 @@ struct FlashcardReview: View
                     {
                         Image(systemName: "rectangle.stack")
                             .font(.system(size: 28, weight: .bold))
-                            .foregroundStyle(Color.white.opacity(0.85))
+                            .foregroundStyle(AppColors.secondaryText)
                         Text("No cards in this set")
                             .font(.headline.weight(.semibold))
-                            .foregroundStyle(Color.white.opacity(0.9))
+                            .foregroundStyle(AppColors.tertiaryText)
                     }
                 }
             }
@@ -196,17 +196,17 @@ struct FlashcardReview: View
             {
                 Text(showingFront ? "Term" : "Definition")
                     .font(.caption2.weight(.semibold))
-                    .foregroundStyle(Color.white.opacity(0.9))
+                    .foregroundStyle(AppColors.tertiaryText)
                     .padding(.vertical, 4)
                     .padding(.horizontal, 8)
                     .background(
                         RoundedRectangle(cornerRadius: 8, style: .continuous)
-                            .fill(Color.white.opacity(0.08))
+                            .fill(AppColors.inputBackground)
                             .glassEffect(.regular, in: .rect(cornerRadius: 8))
                     )
                     .overlay(
                         RoundedRectangle(cornerRadius: 8, style: .continuous)
-                            .stroke(Color.white.opacity(0.15), lineWidth: 1)
+                            .stroke(AppColors.scoreButtonBorder, lineWidth: 1)
                     )
                     .padding(12)
                     .accessibilityLabel(showingFront ? "Term side" : "Definition side")
@@ -215,7 +215,7 @@ struct FlashcardReview: View
         .frame(maxWidth: 820)
         .frame(height: 420)
         .shadow(
-            color: Color.black.opacity(0.25),
+            color: AppColors.textShadowColor,
             radius: 20,
             x: 0,
             y: 12
@@ -268,7 +268,7 @@ struct FlashcardReview: View
             {
                 Image(systemName: "chevron.left")
                     .font(.system(size: 18, weight: .semibold))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(AppColors.primaryText)
                     .frame(width: 44, height: 38)
             }
             .buttonStyle(.plain)
@@ -280,7 +280,7 @@ struct FlashcardReview: View
             {
                 Image(systemName: "arrow.2.circlepath")
                     .font(.system(size: 18, weight: .semibold))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(AppColors.primaryText)
                     .frame(width: 44, height: 38)
             }
             .buttonStyle(.plain)
@@ -292,7 +292,7 @@ struct FlashcardReview: View
             {
                 Image(systemName: "chevron.right")
                     .font(.system(size: 18, weight: .semibold))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(AppColors.primaryText)
                     .frame(width: 44, height: 38)
             }
             .buttonStyle(.plain)
@@ -336,7 +336,7 @@ struct FlashcardReview: View
                     Text("Easy")
                 }
                 .font(.system(size: 15, weight: .semibold))
-                .foregroundStyle(.white)
+                .foregroundStyle(AppColors.primaryText)
                 .padding(.vertical, 10)
                 .padding(.horizontal, 14)
             }
@@ -347,11 +347,9 @@ struct FlashcardReview: View
                     .fill(Color.clear)
                     .glassEffect(
                         .regular.tint(
-                            Color.green.opacity(
-                                (_selectedScore == .perfect) 
-                                ? 0.95 
-                                : (_anySelected ? 0.25 : 0.55)
-                            )
+                            (_selectedScore == .perfect) 
+                                ? AppColors.perfectScoreColor
+                                : (_anySelected ? AppColors.successBackground : AppColors.successBorder)
                         ),
                         in: .rect(cornerRadius: 14)
                     )
@@ -370,7 +368,7 @@ struct FlashcardReview: View
                     Text("Medium")
                 }
                 .font(.system(size: 15, weight: .semibold))
-                .foregroundStyle(.white)
+                .foregroundStyle(AppColors.primaryText)
                 .padding(.vertical, 10)
                 .padding(.horizontal, 14)
             }
@@ -381,11 +379,9 @@ struct FlashcardReview: View
                     .fill(Color.clear)
                     .glassEffect(
                         .regular.tint(
-                            Color.blue.opacity(
-                                (_selectedScore == .good) 
-                                ? 0.95 
-                                : (_anySelected ? 0.25 : 0.55)
-                            )
+                            (_selectedScore == .good) 
+                                ? AppColors.goodScoreColor
+                                : (_anySelected ? AppColors.buttonBackground : AppColors.buttonBackground)
                         ),
                         in: .rect(cornerRadius: 14)
                     )
@@ -404,7 +400,7 @@ struct FlashcardReview: View
                     Text("Hard")
                 }
                 .font(.system(size: 15, weight: .semibold))
-                .foregroundStyle(.white)
+                .foregroundStyle(AppColors.primaryText)
                 .padding(.vertical, 10)
                 .padding(.horizontal, 14)
             }
@@ -415,11 +411,9 @@ struct FlashcardReview: View
                     .fill(Color.clear)
                     .glassEffect(
                         .regular.tint(
-                            Color.orange.opacity(
-                                (_selectedScore == .hard) 
-                                ? 0.95 
-                                : (_anySelected ? 0.25 : 0.55)
-                            )
+                            (_selectedScore == .hard) 
+                                ? AppColors.hardScoreColor
+                                : (_anySelected ? AppColors.hardScoreColor : AppColors.hardScoreColor)
                         ),
                         in: .rect(cornerRadius: 14)
                     )
@@ -438,7 +432,7 @@ struct FlashcardReview: View
                     Text("Forgot")
                 }
                 .font(.system(size: 15, weight: .semibold))
-                .foregroundStyle(.white)
+                .foregroundStyle(AppColors.primaryText)
                 .padding(.vertical, 10)
                 .padding(.horizontal, 14)
             }
@@ -449,11 +443,9 @@ struct FlashcardReview: View
                     .fill(Color.clear)
                     .glassEffect(
                         .regular.tint(
-                            Color.red.opacity(
-                                (_selectedScore == .blackout) 
-                                ? 0.95 
-                                : (_anySelected ? 0.25 : 0.55)
-                            )
+                            (_selectedScore == .blackout) 
+                                ? AppColors.blackoutScoreColor
+                                : (_anySelected ? AppColors.errorBackground : AppColors.errorBorder)
                         ),
                         in: .rect(cornerRadius: 14)
                     )
@@ -462,7 +454,7 @@ struct FlashcardReview: View
                 RoundedRectangle(cornerRadius: 14, style: .continuous)
                     .stroke(Color.white.opacity(0.10), lineWidth: 1)
             )
-            .opacity((_anySelected && _selectedScore != .blackout) ? 0.6 : 1.0)
+            .opacity((_anySelected && _selectedScore != .blackout) ? AppColors.disabledButtonOpacity : 1.0)
         }
         .padding(.top, 4)
     }
@@ -479,31 +471,31 @@ struct FlashcardReview: View
         {
             Text("Review Summary")
                 .font(.title2.weight(.semibold))
-                .foregroundStyle(.white)
+                .foregroundStyle(AppColors.primaryText)
             HStack
             { 
-                Text("Total cards reviewed").foregroundStyle(.white.opacity(0.85))
+                Text("Total cards reviewed").foregroundStyle(AppColors.secondaryText)
                 Spacer()
-                Text("\(_total)").foregroundStyle(.white) 
+                Text("\(_total)").foregroundStyle(AppColors.primaryText) 
             }
             HStack
             { 
-                Text("% correct").foregroundStyle(.white.opacity(0.85))
+                Text("% correct").foregroundStyle(AppColors.secondaryText)
                 Spacer()
-                Text(String(format: "%.0f%%", _percent * 100)).foregroundStyle(.white) 
+                Text(String(format: "%.0f%%", _percent * 100)).foregroundStyle(AppColors.primaryText) 
             }
             HStack
             {
-                Text("Average difficulty").foregroundStyle(.white.opacity(0.85))
+                Text("Average difficulty").foregroundStyle(AppColors.secondaryText)
                 Spacer()
                 Text(DifficultyLabeler.label(forAverage: _avg))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(AppColors.primaryText)
             }
             HStack
             { 
-                Text("Scheduled for tomorrow").foregroundStyle(.white.opacity(0.85))
+                Text("Scheduled for tomorrow").foregroundStyle(AppColors.secondaryText)
                 Spacer()
-                Text("\(_tomorrow)").foregroundStyle(.white) 
+                Text("\(_tomorrow)").foregroundStyle(AppColors.primaryText) 
             }
             Button("Done")
             {
@@ -521,11 +513,11 @@ struct FlashcardReview: View
         )
         .overlay(
             RoundedRectangle(cornerRadius: 20, style: .continuous)
-                .stroke(Color.white.opacity(0.12), lineWidth: 1)
+                .stroke(AppColors.strongBorderColor, lineWidth: 1)
         )
         .padding()
         .background(
-            (AppColors.background as Color? ?? Color.black.opacity(0.95))
+            AppColors.background
                 .ignoresSafeArea()
         )
     }
@@ -1088,16 +1080,10 @@ struct FlashcardReview: View
         }
         func parseCSSColorName(_ _name: Substring) -> Color?
         {
-            switch _name.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-            {
-            case "yellow": return .yellow
-            case "green": return .green
-            case "pink": return .pink
-            case "blue": return .blue
-            case "red": return .red
-            case "orange": return .orange
-            default: return nil
-            }
+            let colorName = String(_name)
+            let color = AppColors.colorFromName(colorName)
+            // Only return the color if it's not the default blue (meaning it was a recognized color)
+            return color == .blue && colorName.lowercased() != "blue" ? nil : color
         }
         var _out = AttributedString("")
         var _state = FormatState()
@@ -1244,7 +1230,7 @@ struct FlashcardReview: View
             _out[_range].font = .system(size: 28)
             if _run.attributes.foregroundColor == nil
             {
-                _out[_range].foregroundColor = .white
+                _out[_range].foregroundColor = AppColors.primaryText
             }
         }
         return _out

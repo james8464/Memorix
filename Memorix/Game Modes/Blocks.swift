@@ -6,30 +6,16 @@ fileprivate let SQLITE_TRANSIENT = unsafeBitCast(-1, to: sqlite3_destructor_type
 
 // MARK: - Colors
 
-// List of colors for blocks
-private let blockColors: [Color] = [
-    .blue,
-    .green,
-    .orange,
-    .purple,
-    .red,
-    .pink,
-    .cyan,
-    .mint,
-    .indigo,
-    .teal
-]
-
 // Get a random color for blocks
 private func getRandomBlockColor() -> Color 
 {
-    if let randomColor = blockColors.randomElement()
+    if let randomColor = AppColors.blockColors.randomElement()
     {
         return randomColor
     }
     else
     {
-        return .blue
+        return AppColors.defaultBlockColor
     }
 }
 
@@ -469,26 +455,19 @@ struct BlocksView: View
     @State private var isAnimatingIn = false
 
     // Colors for the game
-    private var backgroundColor: Color 
-    { 
-        if let appBackground = AppColors.background as Color?
-        {
-            return appBackground
-        }
-        else
-        {
-            return Color.black.opacity(0.95)
-        }
+    private var backgroundColor: Color
+    {
+        return AppColors.background
     }
     
     private var boardColor: Color 
     { 
-        return Color.white.opacity(0.06) 
+        return AppColors.lightBackground
     }
     
     private var cellEmptyColor: Color 
     { 
-        return Color.white.opacity(0.04) 
+        return AppColors.subtleBackground
     }
     
     private var cellFilledColor: Color 
@@ -1076,50 +1055,50 @@ struct BlocksView: View
         
         VStack(spacing: 12)
         {
-            Text("Game Over")
-                .font(.title2.weight(.semibold))
-                .foregroundStyle(.white)
+                Text("Game Over")
+                    .font(.title2.weight(.semibold))
+                    .foregroundStyle(AppColors.primaryText)
             
             HStack
             { 
-                Text("Final Score").foregroundStyle(.white.opacity(0.85))
+                Text("Final Score").foregroundStyle(AppColors.secondaryText)
                 Spacer()
-                Text("\(finalScore)").foregroundStyle(.white) 
+                Text("\(finalScore)").foregroundStyle(AppColors.primaryText) 
             }
             
             HStack
             { 
-                Text("Blocks Placed").foregroundStyle(.white.opacity(0.85))
+                Text("Blocks Placed").foregroundStyle(AppColors.secondaryText)
                 Spacer()
-                Text("\(totalBlocksPlaced)").foregroundStyle(.white) 
+                Text("\(totalBlocksPlaced)").foregroundStyle(AppColors.primaryText) 
             }
             
             HStack
             {
-                Text("Lines Cleared").foregroundStyle(.white.opacity(0.85))
+                Text("Lines Cleared").foregroundStyle(AppColors.secondaryText)
                 Spacer()
-                Text("\(totalLinesCleared)").foregroundStyle(.white)
+                Text("\(totalLinesCleared)").foregroundStyle(AppColors.primaryText)
             }
             
             HStack
             { 
-                Text("Blocks Remaining").foregroundStyle(.white.opacity(0.85))
+                Text("Blocks Remaining").foregroundStyle(AppColors.secondaryText)
                 Spacer()
-                Text("\(availableBlocks.compactMap { $0 }.count)").foregroundStyle(.white) 
+                Text("\(availableBlocks.compactMap { $0 }.count)").foregroundStyle(AppColors.primaryText) 
             }
             
             HStack
             { 
-                Text("Total Sessions").foregroundStyle(.white.opacity(0.85))
+                Text("Total Sessions").foregroundStyle(AppColors.secondaryText)
                 Spacer()
-                Text("\(sessionsCountBlocks)").foregroundStyle(.white) 
+                Text("\(sessionsCountBlocks)").foregroundStyle(AppColors.primaryText) 
             }
             
             HStack
             { 
-                Text("Avg Time/Session").foregroundStyle(.white.opacity(0.85))
+                Text("Avg Time/Session").foregroundStyle(AppColors.secondaryText)
                 Spacer()
-                Text(String(format: "%.1fs", avgTimeTakenBlocks)).foregroundStyle(.white) 
+                Text(String(format: "%.1fs", avgTimeTakenBlocks)).foregroundStyle(AppColors.primaryText) 
             }
             
             Button("Done")
@@ -1136,10 +1115,10 @@ struct BlocksView: View
                 .fill(Color.clear)
                 .glassEffect(.regular, in: .rect(cornerRadius: 20))
         )
-        .overlay(
-            RoundedRectangle(cornerRadius: 20, style: .continuous)
-                .stroke(Color.white.opacity(0.10), lineWidth: 1)
-        )
+                .overlay(
+                    RoundedRectangle(cornerRadius: 20, style: .continuous)
+                        .stroke(AppColors.borderColor, lineWidth: 1)
+                )
     }
     
     // Question popup view
@@ -1160,11 +1139,11 @@ struct BlocksView: View
                         {
                             Image(systemName: "brain.head.profile")
                                 .font(.system(size: 32, weight: .medium))
-                                .foregroundStyle(.white.opacity(0.9))
+                                .foregroundStyle(AppColors.tertiaryText)
                             
                             Text("Quick Quiz")
                                 .font(.title2.weight(.semibold))
-                                .foregroundStyle(.white)
+                                .foregroundStyle(AppColors.primaryText)
                         }
                         
                         // Question prompt
@@ -1172,11 +1151,11 @@ struct BlocksView: View
                         {
                             Text("What is the definition of:")
                                 .font(.subheadline.weight(.medium))
-                                .foregroundStyle(.white.opacity(0.8))
+                                .foregroundStyle(AppColors.tertiaryText)
                             
                             Text(question.plainTerm)
                                 .font(.title3.weight(.semibold))
-                                .foregroundStyle(.white)
+                                .foregroundStyle(AppColors.primaryText)
                                 .multilineTextAlignment(.center)
                                 .lineLimit(4)
                                 .minimumScaleFactor(0.7)
@@ -1223,11 +1202,11 @@ struct BlocksView: View
                                 {
                                     Image(systemName: isCorrect ? "checkmark.circle.fill" : "xmark.circle.fill")
                                         .font(.caption.weight(.semibold))
-                                        .foregroundStyle(isCorrect ? .green : .red)
+                                        .foregroundStyle(isCorrect ? AppColors.successColor : AppColors.errorColor)
                                     
                                     Text(isCorrect ? "Correct!" : "Not quite right")
                                         .font(.caption.weight(.medium))
-                                        .foregroundStyle(isCorrect ? .green : .red)
+                                        .foregroundStyle(isCorrect ? AppColors.successColor : AppColors.errorColor)
                                 }
                                 .transition(.opacity.combined(with: .scale(scale: 0.9)))
                             }
@@ -1251,7 +1230,7 @@ struct BlocksView: View
                                     Text(submitButtonText)
                                         .font(.body.weight(.semibold))
                                 }
-                                .foregroundStyle(.white)
+                                .foregroundStyle(AppColors.primaryText)
                                 .frame(maxWidth: .infinity)
                                 .padding(.vertical, 14)
                                 .background(
@@ -1276,10 +1255,10 @@ struct BlocksView: View
             )
             .overlay(
                 RoundedRectangle(cornerRadius: 24, style: .continuous)
-                    .stroke(Color.white.opacity(0.12), lineWidth: 1)
+                    .stroke(AppColors.strongBorderColor, lineWidth: 1)
             )
             .frame(maxWidth: 420)
-            .shadow(color: .black.opacity(0.2), radius: 20, x: 0, y: 10)
+            .shadow(color: AppColors.shadowColor, radius: 20, x: 0, y: 10)
         }
         .animation(.spring(response: 0.4, dampingFraction: 0.8), value: showQuestionPopup)
     }
@@ -1289,27 +1268,27 @@ struct BlocksView: View
     {
         if let isCorrect = isAnswerCorrect 
         {
-            return isCorrect ? Color.green.opacity(0.2) : Color.red.opacity(0.2)
+            return isCorrect ? AppColors.successBackground : AppColors.errorBackground
         }
-        return Color.white.opacity(0.08)
+        return AppColors.inputBackground
     }
     
     private var answerFieldBorderColor: Color 
     {
         if let isCorrect = isAnswerCorrect 
         {
-            return isCorrect ? Color.green : Color.red
+            return isCorrect ? AppColors.successColor : AppColors.errorColor
         }
-        return Color.white.opacity(0.2)
+        return AppColors.subtleText
     }
     
     private var submitButtonBackgroundColor: Color 
     {
         if let isCorrect = isAnswerCorrect 
         {
-            return isCorrect ? Color.green.opacity(0.3) : Color.red.opacity(0.3)
+            return isCorrect ? AppColors.successBorder : AppColors.errorBorder
         }
-        return Color.blue.opacity(0.3)
+        return AppColors.buttonBackground
     }
     
     private var submitButtonText: String 
@@ -1503,7 +1482,7 @@ struct BoardView: View
                                     .frame(width: cellSize, height: cellSize)
                                     .overlay(
                                         RoundedRectangle(cornerRadius: cellCornerRadius, style: .continuous)
-                                            .stroke(Color.primary.opacity(0.1), lineWidth: 1)
+                                            .stroke(AppColors.inputBorder, lineWidth: 1)
                                     )
                                     .scaleEffect(isClearing ? 0.1 : 1.0)
                                     .opacity(isClearing ? 0.0 : 1.0)
