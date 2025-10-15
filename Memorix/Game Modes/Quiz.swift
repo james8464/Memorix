@@ -11,196 +11,489 @@ import SQLite3
 import AppKit
 
 // MARK: - Simple helpers for formatting parsing
-func quizParseSavedMarkup(_ s: String) -> AttributedString {
-    struct FormatState {
-        var bold = false
-        var italic = false
-        var underline = false
-        var strike = false
-        var highlight: Color? = nil
-        var textColor: Color? = nil
-        var sub = false
-        var sup = false
+
+// A simple struct to keep track of text formatting
+struct TextFormatting
+{
+    var isBold = false
+    var isItalic = false
+    var isUnderlined = false
+    var isStrikethrough = false
+    var highlightColor: Color? = nil
+    var textColor: Color? = nil
+    var isSubscript = false
+    var isSuperscript = false
+}
+
+// Helper function to convert color names to SwiftUI colors
+func getColorFromName(_ colorName: String) -> Color?
+{
+    let cleanName = colorName.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+    
+    switch cleanName
+    {
+    case "yellow":
+        return .yellow
+    case "green":
+        return .green
+    case "pink":
+        return .pink
+    case "blue":
+        return .blue
+    case "red":
+        return .red
+    case "orange":
+        return .orange
+    default:
+        return nil
     }
-    func flush(_ buffer: inout String, into out: inout AttributedString, using state: FormatState) {
-        guard !buffer.isEmpty else { return }
-        var chunk = AttributedString(buffer)
-        let range = chunk.startIndex..<chunk.endIndex
-        var intent: InlinePresentationIntent = []
-        if state.bold { intent.insert(.stronglyEmphasized) }
-        if state.italic { intent.insert(.emphasized) }
-        if !intent.isEmpty { chunk[range].inlinePresentationIntent = intent }
-        if state.underline { chunk[range].underlineStyle = .single }
-        if state.strike { chunk[range].strikethroughStyle = .single }
-        if let h = state.highlight { chunk[range].backgroundColor = h }
-        if let c = state.textColor { chunk[range].foregroundColor = c }
-        if state.sub { chunk[range].baselineOffset = -3 }
-        if state.sup { chunk[range].baselineOffset = 3 }
-        out.append(chunk)
-        buffer.removeAll(keepingCapacity: true)
+}
+
+// Helper function to apply formatting to text and add it to the result
+func addFormattedText(
+    text: String,
+    to result: inout AttributedString,
+    using formatting: TextFormatting
+)
+{
+    if text.isEmpty
+    {
+        return
     }
-    func parseCSSColorName(_ name: Substring) -> Color? {
-        switch name.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() {
-        case "yellow": return .yellow
-        case "green": return .green
-        case "pink": return .pink
-        case "blue": return .blue
-        case "red": return .red
-        case "orange": return .orange
-        default: return nil
+    
+    var formattedText = AttributedString(text)
+    let textRange = formattedText.startIndex..<formattedText.endIndex
+    
+    // Apply bold and italic
+    var presentationIntent: InlinePresentationIntent = []
+    if formatting.isBold
+    {
+        presentationIntent.insert(.stronglyEmphasized)
+    }
+    if formatting.isItalic
+    {
+        presentationIntent.insert(.emphasized)
+    }
+    if !presentationIntent.isEmpty
+    {
+        formattedText[textRange].inlinePresentationIntent = presentationIntent
+    }
+    
+    // Apply underline
+    if formatting.isUnderlined
+    {
+        formattedText[textRange].underlineStyle = .single
+    }
+    
+    // Apply strikethrough
+    if formatting.isStrikethrough
+    {
+        formattedText[textRange].strikethroughStyle = .single
+    }
+    
+    // Apply highlight color
+    if let highlightColor = formatting.highlightColor
+    {
+        formattedText[textRange].backgroundColor = highlightColor
+    }
+    
+    // Apply text color
+    if let textColor = formatting.textColor
+    {
+        formattedText[textRange].foregroundColor = textColor
+    }
+    
+    // Apply subscript
+    if formatting.isSubscript
+    {
+        formattedText[textRange].baselineOffset = -3
+    }
+    
+    // Apply superscript
+    if formatting.isSuperscript
+    {
+        formattedText[textRange].baselineOffset = 3
+    }
+    
+    result.append(formattedText)
+}
+
+// Helper function to check if we're at the start of a specific string
+func isAtString(
+    position: Int,
+    in characters: [Character],
+    lookingFor: String
+) -> Bool
+{
+    let lookingForCount = lookingFor.count
+    if position + lookingForCount > characters.count
+    {
+        return false
+    }
+    
+    let substring = String(characters[position..<(position + lookingForCount)])
+    return substring == lookingFor
+}
+
+// Helper function to find the end of an HTML tag
+func findTagEnd(
+    startPosition: Int,
+    in characters: [Character]
+) -> Int?
+{
+    var position = startPosition
+    while position < characters.count
+    {
+        if characters[position] == ">"
+        {
+            return position
+        }
+        position += 1
+    }
+    return nil
+}
+
+// Helper function to extract color from HTML style attribute
+func extractColorFromStyle(
+    tag: String,
+    styleAttribute: String
+) -> Color?
+{
+    if let styleRange = tag.range(of: styleAttribute)
+    {
+        let afterStyle = tag[styleRange.upperBound...]
+        if let endQuote = afterStyle.firstIndex(of: "\"")
+        {
+            let colorName = afterStyle[..<endQuote]
+            return getColorFromName(String(colorName))
         }
     }
-    var out = AttributedString("")
-    var state = FormatState()
-    let chars = Array(s)
-    var i = 0
-    var buffer = ""
-    func hasPrefix(_ literal: String) -> Bool {
-        guard i + literal.count <= chars.count else { return false }
-        return String(chars[i..<(i + literal.count)]) == literal
-    }
-    func advance(_ n: Int) { i += n }
-    while i < chars.count {
-        if hasPrefix("\\*") { buffer.append("*"); advance(2); continue }
-        if hasPrefix("\\~") { buffer.append("~"); advance(2); continue }
-        if hasPrefix("&lt;") { buffer.append("<"); advance(4); continue }
-        if hasPrefix("&gt;") { buffer.append(">"); advance(4); continue }
-        if hasPrefix("**") { flush(&buffer, into: &out, using: state); state.bold.toggle(); advance(2); continue }
-        if hasPrefix("~~") { flush(&buffer, into: &out, using: state); state.strike.toggle(); advance(2); continue }
-        if hasPrefix("*") { flush(&buffer, into: &out, using: state); state.italic.toggle(); advance(1); continue }
-        if hasPrefix("<u>") { flush(&buffer, into: &out, using: state); state.underline = true; advance(3); continue }
-        if hasPrefix("</u>") { flush(&buffer, into: &out, using: state); state.underline = false; advance(4); continue }
-        if hasPrefix("<mark") {
-            let start = i
-            var j = i
-            while j < chars.count && chars[j] != ">" { j += 1 }
-            if j < chars.count {
-                let tag = String(chars[start...j])
-                flush(&buffer, into: &out, using: state)
-                if let styleRange = tag.range(of: "style=\"background-color:") {
-                    let after = tag[styleRange.upperBound...]
-                    if let endQuote = after.firstIndex(of: "\"") {
-                        let colorName = after[..<endQuote]
-                        state.highlight = parseCSSColorName(colorName) ?? .yellow
-                    } else {
-                        state.highlight = .yellow
-                    }
-                } else {
-                    state.highlight = .yellow
+    return nil
+}
+
+// Main function to parse markup and create formatted text
+func quizParseSavedMarkup(_ inputString: String) -> AttributedString
+{
+    var result = AttributedString("")
+    var currentFormatting = TextFormatting()
+    let characters = Array(inputString)
+    var currentPosition = 0
+    var textBuffer = ""
+    
+    while currentPosition < characters.count
+    {
+        // Handle escaped characters
+        if isAtString(position: currentPosition, in: characters, lookingFor: "\\*")
+        {
+            textBuffer.append("*")
+            currentPosition += 2
+            continue
+        }
+        
+        if isAtString(position: currentPosition, in: characters, lookingFor: "\\~")
+        {
+            textBuffer.append("~")
+            currentPosition += 2
+            continue
+        }
+        
+        // Handle HTML entities
+        if isAtString(position: currentPosition, in: characters, lookingFor: "&lt;")
+        {
+            textBuffer.append("<")
+            currentPosition += 4
+            continue
+        }
+        
+        if isAtString(position: currentPosition, in: characters, lookingFor: "&gt;")
+        {
+            textBuffer.append(">")
+            currentPosition += 4
+            continue
+        }
+        
+        // Handle bold formatting
+        if isAtString(position: currentPosition, in: characters, lookingFor: "**")
+        {
+            addFormattedText(text: textBuffer, to: &result, using: currentFormatting)
+            textBuffer = ""
+            currentFormatting.isBold.toggle()
+            currentPosition += 2
+            continue
+        }
+        
+        // Handle strikethrough formatting
+        if isAtString(position: currentPosition, in: characters, lookingFor: "~~")
+        {
+            addFormattedText(text: textBuffer, to: &result, using: currentFormatting)
+            textBuffer = ""
+            currentFormatting.isStrikethrough.toggle()
+            currentPosition += 2
+            continue
+        }
+        
+        // Handle italic formatting
+        if isAtString(position: currentPosition, in: characters, lookingFor: "*")
+        {
+            addFormattedText(text: textBuffer, to: &result, using: currentFormatting)
+            textBuffer = ""
+            currentFormatting.isItalic.toggle()
+            currentPosition += 1
+            continue
+        }
+        
+        // Handle underline start
+        if isAtString(position: currentPosition, in: characters, lookingFor: "<u>")
+        {
+            addFormattedText(text: textBuffer, to: &result, using: currentFormatting)
+            textBuffer = ""
+            currentFormatting.isUnderlined = true
+            currentPosition += 3
+            continue
+        }
+        
+        // Handle underline end
+        if isAtString(position: currentPosition, in: characters, lookingFor: "</u>")
+        {
+            addFormattedText(text: textBuffer, to: &result, using: currentFormatting)
+            textBuffer = ""
+            currentFormatting.isUnderlined = false
+            currentPosition += 4
+            continue
+        }
+        
+        // Handle highlight start
+        if isAtString(position: currentPosition, in: characters, lookingFor: "<mark")
+        {
+            if let tagEnd = findTagEnd(startPosition: currentPosition, in: characters)
+            {
+                let tag = String(characters[currentPosition...tagEnd])
+                addFormattedText(text: textBuffer, to: &result, using: currentFormatting)
+                textBuffer = ""
+                
+                if let color = extractColorFromStyle(tag: tag, styleAttribute: "style=\"background-color:")
+                {
+                    currentFormatting.highlightColor = color
                 }
-                i = j + 1
+                else
+                {
+                    currentFormatting.highlightColor = .yellow
+                }
+                
+                currentPosition = tagEnd + 1
                 continue
             }
         }
-        if hasPrefix("</mark>") { flush(&buffer, into: &out, using: state); state.highlight = nil; advance(7); continue }
-        if hasPrefix("<sub>") { flush(&buffer, into: &out, using: state); state.sub = true; state.sup = false; advance(5); continue }
-        if hasPrefix("</sub>") { flush(&buffer, into: &out, using: state); state.sub = false; advance(6); continue }
-        if hasPrefix("<sup>") { flush(&buffer, into: &out, using: state); state.sup = true; state.sub = false; advance(5); continue }
-        if hasPrefix("</sup>") { flush(&buffer, into: &out, using: state); state.sup = false; advance(6); continue }
-        if hasPrefix("<span") {
-            let start = i
-            var j = i
-            while j < chars.count && chars[j] != ">" { j += 1 }
-            if j < chars.count {
-                let tag = String(chars[start...j])
-                if let styleRange = tag.range(of: "style=\"color:") {
-                    let after = tag[styleRange.upperBound...]
-                    if let endQuote = after.firstIndex(of: "\"") {
-                        let colorName = after[..<endQuote]
-                        flush(&buffer, into: &out, using: state)
-                        state.textColor = parseCSSColorName(colorName)
-                        i = j + 1
-                        continue
-                    }
-                } else if let bgRange = tag.range(of: "style=\"background-color:") {
-                    let after = tag[bgRange.upperBound...]
-                    if let endQuote = after.firstIndex(of: "\"") {
-                        let colorName = after[..<endQuote]
-                        flush(&buffer, into: &out, using: state)
-                        state.highlight = parseCSSColorName(colorName)
-                        i = j + 1
-                        continue
-                    }
+        
+        // Handle highlight end
+        if isAtString(position: currentPosition, in: characters, lookingFor: "</mark>")
+        {
+            addFormattedText(text: textBuffer, to: &result, using: currentFormatting)
+            textBuffer = ""
+            currentFormatting.highlightColor = nil
+            currentPosition += 7
+            continue
+        }
+        
+        // Handle subscript start
+        if isAtString(position: currentPosition, in: characters, lookingFor: "<sub>")
+        {
+            addFormattedText(text: textBuffer, to: &result, using: currentFormatting)
+            textBuffer = ""
+            currentFormatting.isSubscript = true
+            currentFormatting.isSuperscript = false
+            currentPosition += 5
+            continue
+        }
+        
+        // Handle subscript end
+        if isAtString(position: currentPosition, in: characters, lookingFor: "</sub>")
+        {
+            addFormattedText(text: textBuffer, to: &result, using: currentFormatting)
+            textBuffer = ""
+            currentFormatting.isSubscript = false
+            currentPosition += 6
+            continue
+        }
+        
+        // Handle superscript start
+        if isAtString(position: currentPosition, in: characters, lookingFor: "<sup>")
+        {
+            addFormattedText(text: textBuffer, to: &result, using: currentFormatting)
+            textBuffer = ""
+            currentFormatting.isSuperscript = true
+            currentFormatting.isSubscript = false
+            currentPosition += 5
+            continue
+        }
+        
+        // Handle superscript end
+        if isAtString(position: currentPosition, in: characters, lookingFor: "</sup>")
+        {
+            addFormattedText(text: textBuffer, to: &result, using: currentFormatting)
+            textBuffer = ""
+            currentFormatting.isSuperscript = false
+            currentPosition += 6
+            continue
+        }
+        
+        // Handle span tags
+        if isAtString(position: currentPosition, in: characters, lookingFor: "<span")
+        {
+            if let tagEnd = findTagEnd(startPosition: currentPosition, in: characters)
+            {
+                let tag = String(characters[currentPosition...tagEnd])
+                addFormattedText(text: textBuffer, to: &result, using: currentFormatting)
+                textBuffer = ""
+                
+                if let color = extractColorFromStyle(tag: tag, styleAttribute: "style=\"color:")
+                {
+                    currentFormatting.textColor = color
                 }
+                else if let highlightColor = extractColorFromStyle(tag: tag, styleAttribute: "style=\"background-color:")
+                {
+                    currentFormatting.highlightColor = highlightColor
+                }
+                
+                currentPosition = tagEnd + 1
+                continue
             }
         }
-        if hasPrefix("</span>") { flush(&buffer, into: &out, using: state); state.textColor = nil; state.highlight = nil; advance(7); continue }
-        buffer.append(chars[i])
-        advance(1)
+        
+        // Handle span end
+        if isAtString(position: currentPosition, in: characters, lookingFor: "</span>")
+        {
+            addFormattedText(text: textBuffer, to: &result, using: currentFormatting)
+            textBuffer = ""
+            currentFormatting.textColor = nil
+            currentFormatting.highlightColor = nil
+            currentPosition += 7
+            continue
+        }
+        
+        // Add regular character to buffer
+        textBuffer.append(characters[currentPosition])
+        currentPosition += 1
     }
-    flush(&buffer, into: &out, using: state)
-    // Simple defaults for quiz text
-    var finalOut = out
-    for run in finalOut.runs {
+    
+    // Add any remaining text
+    addFormattedText(text: textBuffer, to: &result, using: currentFormatting)
+    
+    // Set default formatting for quiz text
+    var finalResult = result
+    for run in finalResult.runs
+    {
         let range = run.range
-        if run.attributes.font == nil {
-            finalOut[range].font = .system(size: 20, weight: .semibold)
+        if run.attributes.font == nil
+        {
+            finalResult[range].font = .system(size: 20, weight: .semibold)
         }
-        if run.attributes.foregroundColor == nil {
-            finalOut[range].foregroundColor = .white
+        if run.attributes.foregroundColor == nil
+        {
+            finalResult[range].foregroundColor = .white
         }
     }
-    return finalOut
+    
+    return finalResult
 }
 
-func quizStripped(_ s: String) -> String {
-    var out = s
-    out = out.replacingOccurrences(of: "&lt;", with: "<")
-    out = out.replacingOccurrences(of: "&gt;", with: ">")
-    out = out.replacingOccurrences(of: "**", with: "")
-    out = out.replacingOccurrences(of: "*", with: "")
-    out = out.replacingOccurrences(of: "~~", with: "")
+// Helper function to remove all formatting from text
+func quizStripped(_ inputString: String) -> String
+{
+    var result = inputString
+    
+    // Replace HTML entities
+    result = result.replacingOccurrences(of: "&lt;", with: "<")
+    result = result.replacingOccurrences(of: "&gt;", with: ">")
+    
+    // Remove markdown formatting
+    result = result.replacingOccurrences(of: "**", with: "")
+    result = result.replacingOccurrences(of: "*", with: "")
+    result = result.replacingOccurrences(of: "~~", with: "")
+    
+    // Remove simple HTML tags
     let simpleTags = ["<u>", "</u>", "</mark>", "</sub>", "</sup>", "</span>"]
-    for tag in simpleTags { out = out.replacingOccurrences(of: tag, with: "") }
-    out = quizRemoveOpeningTag(out, tag: "mark")
-    out = quizRemoveOpeningTag(out, tag: "span")
-    return out
+    for tag in simpleTags
+    {
+        result = result.replacingOccurrences(of: tag, with: "")
+    }
+    
+    // Remove opening tags with attributes
+    result = removeOpeningTag(from: result, tagName: "mark")
+    result = removeOpeningTag(from: result, tagName: "span")
+    
+    return result
 }
 
-func quizRemoveOpeningTag(_ s: String, tag: String) -> String {
-    var result = s
-    while let range = result.range(of: "<\(tag)") {
-        if let end = result[range.lowerBound...].firstIndex(of: ">") {
-            result.removeSubrange(range.lowerBound...end)
-        } else { break }
+// Helper function to remove opening HTML tags with attributes
+func removeOpeningTag(from text: String, tagName: String) -> String
+{
+    var result = text
+    let openingTag = "<\(tagName)"
+    
+    while let tagStart = result.range(of: openingTag)
+    {
+        if let tagEnd = result[tagStart.lowerBound...].firstIndex(of: ">")
+        {
+            result.removeSubrange(tagStart.lowerBound...tagEnd)
+        }
+        else
+        {
+            break
+        }
     }
+    
     return result
 }
 
 
-// simple value model representing a flashcard term and definition
+// A simple struct representing a flashcard with a term and definition
 struct Flashcard
 {
     let term: String
     let definition: String
 
-    // Rendered versions for display (parsed formatting)
-    var termAttributed: AttributedString { quizParseSavedMarkup(term) }
-    var definitionAttributed: AttributedString { quizParseSavedMarkup(definition) }
+    // Get the term with formatting applied for display
+    var formattedTerm: AttributedString
+    {
+        return quizParseSavedMarkup(term)
+    }
+    
+    // Get the definition with formatting applied for display
+    var formattedDefinition: AttributedString
+    {
+        return quizParseSavedMarkup(definition)
+    }
 
-    // Plain versions for comparisons and DB keys
-    var termPlain: String { quizStripped(term).trimmingCharacters(in: .whitespacesAndNewlines) }
-    var definitionPlain: String { quizStripped(definition).trimmingCharacters(in: .whitespacesAndNewlines) }
+    // Get the term without any formatting for comparisons
+    var plainTerm: String
+    {
+        let stripped = quizStripped(term)
+        return stripped.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+    
+    // Get the definition without any formatting for comparisons
+    var plainDefinition: String
+    {
+        let stripped = quizStripped(definition)
+        return stripped.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
 }
 
-// base class for a generic game session (inheritance used to promote reuse)
+// A simple class to hold information about a game session
 class GameSession
 {
     let deckName: String
     let cards: [Flashcard]
 
-    init
-    (
-        deckName: String,
-        cards: [Flashcard]
-    )
+    init(deckName: String, cards: [Flashcard])
     {
         self.deckName = deckName
         self.cards = cards
     }
 }
 
-// quiz specific session that derives from GameSession (inheritance)
+// A class for quiz sessions that extends GameSession
 class QuizSession: GameSession
 {
     let totalQuestions: Int
@@ -222,94 +515,145 @@ class QuizSession: GameSession
     }
 }
 
-// view model controlling quiz state and behaviour (association between view and model)
+// A struct to hold quiz summary information
+struct QuizSummary
+{
+    let totalReviewed: Int
+    let percentCorrect: Double
+    let averageDifficulty: Double
+    let sessionsCountQuiz: Int
+    let avgTimeTakenQuiz: Double
+}
+
+// The main view model that controls the quiz
 @MainActor
 class QuizViewModel: ObservableObject
 {
-    @Published var currentIndex: Int
+    // Published properties that the view can observe
+    @Published var currentQuestionIndex: Int
     @Published var currentQuestion: Flashcard?
-    @Published var options: [String]
-    @Published var selectedIndex: Int?
-    @Published var isCorrect: Bool?
+    @Published var answerOptions: [String]
+    @Published var selectedAnswerIndex: Int?
+    @Published var isAnswerCorrect: Bool?
     @Published var score: Int
-    @Published var isFinished: Bool
+    @Published var isQuizFinished: Bool
 
     @Published var showSummary: Bool = false
     @Published var summaryData: QuizSummary? = nil
 
-    struct QuizSummary {
-        let totalReviewed: Int
-        let percentCorrect: Double
-        let averageDifficulty: Double
-        let sessionsCountQuiz: Int
-        let avgTimeTakenQuiz: Double
-    }
-
     let session: QuizSession
 
+    // Private properties for internal use
     private let scheduler = SM2Scheduler()
-    private var db: OpaquePointer?
+    private var database: OpaquePointer?
     private var setId: Int64 = 0
-    private var userId: Int? { session.userId }
+    private var userId: Int? 
+    {
+        return session.userId
+    }
 
-    private var _questionOrder: [Flashcard]
-    private var _selections: [Int?] = []
-    private var _correctness: [Bool?] = []
-    private var _optionsPerQuestion: [[String]?] = []
+    // Arrays to track quiz progress
+    private var questionOrder: [Flashcard]
+    private var userSelections: [Int?] = []
+    private var answerCorrectness: [Bool?] = []
+    private var optionsForEachQuestion: [[String]?] = []
     
     private var sessionStartTime: Date = Date()
 
-
-    init
-    (
-        session: QuizSession
-    )
+    init(session: QuizSession)
     {
         self.session = session
-        self.currentIndex = 0
-        self.options = []
-        self.selectedIndex = nil
-        self.isCorrect = nil
+        self.currentQuestionIndex = 0
+        self.answerOptions = []
+        self.selectedAnswerIndex = nil
+        self.isAnswerCorrect = nil
         self.score = 0
-        self.isFinished = false
-        self._questionOrder = []
+        self.isQuizFinished = false
+        self.questionOrder = []
         self.currentQuestion = nil
-        
         self.sessionStartTime = Date()
+        self.startQuiz()
+    }
 
+    private func startQuiz()
+    {
         self.setupDatabaseAndSession()
-        self.prepareQuestions()
-        self.loadCurrentQuestion()
+        Task 
+        { 
+            @MainActor in
+            var attempts = 0
+            while attempts < 20
+            {
+                let hasCards = !self.session.cards.isEmpty
+                if hasCards
+                {
+                    break
+                }
+                attempts += 1
+                try? await Task.sleep(nanoseconds: 50_000_000)
+            }
+            self.prepareQuestions()
+            self.loadCurrentQuestion()
+        }
     }
 
-    private func setupDatabaseAndSession() {
-        DispatchQueue.global(qos: .userInitiated).async {
-            do { _ = try DatabaseManager.ensureDatabaseExists() } catch { return }
-            var _db: OpaquePointer?
-            if sqlite3_open(DatabaseManager.databaseURL.path, &_db) == SQLITE_OK {
-                DispatchQueue.main.async {
-                    self.db = _db
+    private func setupDatabaseAndSession()
+    {
+        let setName = self.session.setName
+        let userId = self.userId
+        
+        DispatchQueue.global(qos: .userInitiated).async 
+        {
+            do 
+            { 
+                _ = try DatabaseManager.ensureDatabaseExists() 
+            } 
+            catch 
+            { 
+                return 
+            }
+            
+            var database: OpaquePointer?
+            if sqlite3_open(DatabaseManager.databaseURL.path, &database) == SQLITE_OK 
+            {
+                DispatchQueue.main.async 
+                {
+                    self.database = database
                 }
-                _ = sqlite3_exec(_db, "PRAGMA foreign_keys = ON;", nil, nil, nil)
-                // Resolve set id
+                _ = sqlite3_exec(database, "PRAGMA foreign_keys = ON;", nil, nil, nil)
+                
+                // Find the set ID in the database
                 if let username = UserSession.currentUsername,
-                   let root = Optional(DatabaseManager.userFolderURL(username: username)),
-                   let setURL = AllDecksActions.findSetFileURL(named: self.session.setName, under: root),
-                   let uid = self.userId {
-                    var stmt: OpaquePointer?
-                    let sql = "SELECT id FROM flashcard_sets WHERE user_id=? AND file_path=? LIMIT 1;"
-                    if sqlite3_prepare_v2(_db, sql, -1, &stmt, nil) == SQLITE_OK {
-                        sqlite3_bind_int64(stmt, 1, sqlite3_int64(uid))
-                        sqlite3_bind_text(stmt, 2, (setURL.path as NSString).utf8String, -1, unsafeBitCast(-1, to: sqlite3_destructor_type.self))
-                        if sqlite3_step(stmt) == SQLITE_ROW {
-                            let resolvedId = sqlite3_column_int64(stmt, 0)
-                            DispatchQueue.main.async { self.setId = resolvedId }
+                   let userId = userId
+                {
+                    let root = DatabaseManager.userFolderURL(username: username)
+                    if let setURL = AllDecksActions.findSetFileURL(named: setName, under: root) 
+                    {
+                        var statement: OpaquePointer?
+                        let sql = "SELECT id FROM flashcard_sets WHERE user_id=? AND file_path=? LIMIT 1;"
+                        
+                        if sqlite3_prepare_v2(database, sql, -1, &statement, nil) == SQLITE_OK 
+                        {
+                            sqlite3_bind_int64(statement, 1, sqlite3_int64(userId))
+                            sqlite3_bind_text(statement, 2, (setURL.path as NSString).utf8String, -1, unsafeBitCast(-1, to: sqlite3_destructor_type.self))
+                            
+                            if sqlite3_step(statement) == SQLITE_ROW 
+                            {
+                                let setId = sqlite3_column_int64(statement, 0)
+                                DispatchQueue.main.async 
+                                { 
+                                    self.setId = setId 
+                                }
+                            }
+                            sqlite3_finalize(statement)
                         }
-                        sqlite3_finalize(stmt)
-                    }
-                    if self.setId != 0 {
-                        DispatchQueue.main.async {
-                            GameSessionTracker.shared.startSession(userId: uid, setId: Int(self.setId), mode: .quiz)
+                        
+                        if self.setId != 0 
+                        {
+                            DispatchQueue.main.async 
+                            {
+                                GameSessionTracker.shared.startSession(userId: userId, setId: Int(self.setId), mode: .quiz)
+                            }
                         }
                     }
                 }
@@ -317,234 +661,332 @@ class QuizViewModel: ObservableObject
         }
     }
 
-    private func ensureFlashcardId(for question: Flashcard) -> Int64? {
-        guard let _db = self.db else { return nil }
-        guard self.setId != 0 else { return nil }
-        var stmt: OpaquePointer?
-        // Normalize strings by stripping saved markup before DB operations
-        let term = quizStripped(question.term).trimmingCharacters(in: .whitespacesAndNewlines)
-        let def = quizStripped(question.definition).trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !term.isEmpty, !def.isEmpty else { return nil }
-        var flashcardId: Int64 = 0
-        let findSQL = "SELECT id FROM flashcards WHERE set_id=? AND term=? AND definition=? LIMIT 1;"
-        if sqlite3_prepare_v2(_db, findSQL, -1, &stmt, nil) == SQLITE_OK {
-            sqlite3_bind_int64(stmt, 1, setId)
-            sqlite3_bind_text(stmt, 2, (term as NSString).utf8String, -1, unsafeBitCast(-1, to: sqlite3_destructor_type.self))
-            sqlite3_bind_text(stmt, 3, (def as NSString).utf8String, -1, unsafeBitCast(-1, to: sqlite3_destructor_type.self))
-            if sqlite3_step(stmt) == SQLITE_ROW {
-                flashcardId = sqlite3_column_int64(stmt, 0)
-            }
-            sqlite3_finalize(stmt)
+    private func ensureFlashcardId(for question: Flashcard) -> Int64?
+    {
+        guard let database = self.database else 
+        { 
+            return nil 
         }
-        if flashcardId == 0 {
-            let nextId = DatabaseManager.nextAvailableId(db: _db, table: "flashcards") ?? 1
-            let ins = "INSERT INTO flashcards (id, set_id, term, definition) VALUES (?,?,?,?);"
-            if sqlite3_prepare_v2(_db, ins, -1, &stmt, nil) == SQLITE_OK {
-                sqlite3_bind_int64(stmt, 1, sqlite3_int64(nextId))
-                sqlite3_bind_int64(stmt, 2, setId)
-                sqlite3_bind_text(stmt, 3, (term as NSString).utf8String, -1, unsafeBitCast(-1, to: sqlite3_destructor_type.self))
-                sqlite3_bind_text(stmt, 4, (def as NSString).utf8String, -1, unsafeBitCast(-1, to: sqlite3_destructor_type.self))
-                if sqlite3_step(stmt) == SQLITE_DONE {
+        guard self.setId != 0 else 
+        { 
+            return nil 
+        }
+        
+        var statement: OpaquePointer?
+        
+        // Get plain text versions for database operations
+        let term = question.plainTerm
+        let definition = question.plainDefinition
+        
+        guard !term.isEmpty, !definition.isEmpty else 
+        { 
+            return nil 
+        }
+        
+        var flashcardId: Int64 = 0
+        
+        // First, try to find existing flashcard
+        let findSQL = "SELECT id FROM flashcards WHERE set_id=? AND term=? AND definition=? LIMIT 1;"
+        if sqlite3_prepare_v2(database, findSQL, -1, &statement, nil) == SQLITE_OK 
+        {
+            sqlite3_bind_int64(statement, 1, setId)
+            sqlite3_bind_text(statement, 2, (term as NSString).utf8String, -1, unsafeBitCast(-1, to: sqlite3_destructor_type.self))
+            sqlite3_bind_text(statement, 3, (definition as NSString).utf8String, -1, unsafeBitCast(-1, to: sqlite3_destructor_type.self))
+            
+            if sqlite3_step(statement) == SQLITE_ROW 
+            {
+                flashcardId = sqlite3_column_int64(statement, 0)
+            }
+            sqlite3_finalize(statement)
+        }
+        
+        // If not found, create new flashcard
+        if flashcardId == 0 
+        {
+            let nextId = DatabaseManager.nextAvailableId(db: database, table: "flashcards") ?? 1
+            let insertSQL = "INSERT INTO flashcards (id, set_id, term, definition) VALUES (?,?,?,?);"
+            
+            if sqlite3_prepare_v2(database, insertSQL, -1, &statement, nil) == SQLITE_OK 
+            {
+                sqlite3_bind_int64(statement, 1, sqlite3_int64(nextId))
+                sqlite3_bind_int64(statement, 2, setId)
+                sqlite3_bind_text(statement, 3, (term as NSString).utf8String, -1, unsafeBitCast(-1, to: sqlite3_destructor_type.self))
+                sqlite3_bind_text(statement, 4, (definition as NSString).utf8String, -1, unsafeBitCast(-1, to: sqlite3_destructor_type.self))
+                
+                if sqlite3_step(statement) == SQLITE_DONE 
+                {
                     flashcardId = sqlite3_int64(nextId)
                 }
-                sqlite3_finalize(stmt)
+                sqlite3_finalize(statement)
             }
         }
+        
         return flashcardId == 0 ? nil : flashcardId
     }
 
-    // prepares the ordered list of questions from the deck
-    func prepareQuestions
-    ()
+    // Prepare the list of questions for the quiz
+    func prepareQuestions()
     {
-        var _pool = session.cards
-        if _pool.count > session.totalQuestions {
-            _pool.shuffle()
-            _pool = Array(_pool.prefix(session.totalQuestions))
+        var availableCards = session.cards
+        let desiredQuestionCount = session.totalQuestions
+        
+        if availableCards.isEmpty 
+        {
+            self.questionOrder = []
+            self.userSelections = []
+            self.answerCorrectness = []
+            self.optionsForEachQuestion = []
+            return
         }
-        self._questionOrder = _pool
-        self._selections = Array(repeating: nil, count: self._questionOrder.count)
-        self._correctness = Array(repeating: nil, count: self._questionOrder.count)
-        self._optionsPerQuestion = Array(repeating: nil, count: self._questionOrder.count)
+        
+        let questionsToUse = min(desiredQuestionCount, availableCards.count)
+        
+        if availableCards.count > questionsToUse 
+        {
+            availableCards.shuffle()
+            availableCards = Array(availableCards.prefix(questionsToUse))
+        }
+        
+        self.questionOrder = availableCards
+        self.userSelections = Array(repeating: nil, count: self.questionOrder.count)
+        self.answerCorrectness = Array(repeating: nil, count: self.questionOrder.count)
+        self.optionsForEachQuestion = Array(repeating: nil, count: self.questionOrder.count)
     }
 
-    // loads the current question and builds four options
-    func loadCurrentQuestion
-    ()
+    // Load the current question and create answer options
+    func loadCurrentQuestion()
     {
-        // restore any previous selection state for this question
-
-        guard currentIndex < _questionOrder.count else
+        if questionOrder.isEmpty
         {
-            self.finish()
             return
         }
 
-        let _question = _questionOrder[currentIndex]
-        self.currentQuestion = _question
-
-        // restore selection/correctness if previously answered
-        if currentIndex < _selections.count {
-            self.selectedIndex = _selections[currentIndex]
-            self.isCorrect = _correctness[currentIndex]
-        } else {
-            self.selectedIndex = nil
-            self.isCorrect = nil
+        guard currentQuestionIndex < questionOrder.count else
+        {
+            self.finishQuiz()
+            return
         }
 
-        // Use cached options if available; otherwise generate and cache them
-        if currentIndex < _optionsPerQuestion.count, let cached = _optionsPerQuestion[currentIndex] {
-            self.options = cached
-        } else {
-            // Build options using plain strings for logic, but store attributed for display
-            var pool = session.cards
-            // Exclude identical plain definition to avoid duplicates other than the correct one
-            let correctPlain = _question.definitionPlain
-            var distractors = pool
+        let question = questionOrder[currentQuestionIndex]
+        self.currentQuestion = question
+
+        // Restore previous selection if going back to a question
+        if currentQuestionIndex < userSelections.count 
+        {
+            self.selectedAnswerIndex = userSelections[currentQuestionIndex]
+            self.isAnswerCorrect = answerCorrectness[currentQuestionIndex]
+        } 
+        else 
+        {
+            self.selectedAnswerIndex = nil
+            self.isAnswerCorrect = nil
+        }
+
+        // Use cached options or create new ones
+        if currentQuestionIndex < optionsForEachQuestion.count, 
+           let cachedOptions = optionsForEachQuestion[currentQuestionIndex] 
+        {
+            self.answerOptions = cachedOptions
+        } 
+        else 
+        {
+            var allCards = session.cards
+            let correctAnswer = question.plainDefinition
+            
+            // Get wrong answers (distractors)
+            var wrongAnswers = allCards
                 .map { $0.definition }
-                .filter { quizStripped($0).trimmingCharacters(in: .whitespacesAndNewlines) != correctPlain }
-            distractors.shuffle()
-            var four = Array(distractors.prefix(3))
-            four.append(_question.definition)
-            four.shuffle()
-            self.options = four
-            if currentIndex < self._optionsPerQuestion.count {
-                self._optionsPerQuestion[currentIndex] = four
+                .filter { quizStripped($0).trimmingCharacters(in: .whitespacesAndNewlines) != correctAnswer }
+            
+            wrongAnswers.shuffle()
+            
+            // Create four options: 3 wrong + 1 correct
+            var fourOptions = Array(wrongAnswers.prefix(3))
+            fourOptions.append(question.definition)
+            fourOptions.shuffle()
+            
+            self.answerOptions = fourOptions
+            
+            // Cache the options
+            if currentQuestionIndex < self.optionsForEachQuestion.count 
+            {
+                self.optionsForEachQuestion[currentQuestionIndex] = fourOptions
             }
         }
     }
     
-    private func performHaptic(correct: Bool) {
-        // Ensure haptic is always performed on main thread to avoid dropped events
-        let fire = {
+    private func performHaptic(correct: Bool)
+    {
+        let hapticAction = {
             let performer = NSHapticFeedbackManager.defaultPerformer
-            // Use `.generic` for success and `.levelChange` for error-like feedback which tends to be more noticeable
             performer.perform(correct ? .generic : .levelChange, performanceTime: .now)
         }
-        if Thread.isMainThread {
-            fire()
-        } else {
-            DispatchQueue.main.async { fire() }
+        
+        if Thread.isMainThread 
+        {
+            hapticAction()
+        } 
+        else 
+        {
+            DispatchQueue.main.async 
+            { 
+                hapticAction() 
+            }
         }
     }
 
-    // handles the selection of an answer and updates score
-    func selectOption
-    (
-        index: Int
-    )
+    // Handle when user selects an answer option
+    func selectOption(index: Int)
     {
-        guard selectedIndex == nil else
+        guard selectedAnswerIndex == nil else
         {
             return
         }
-        // Immediate tap acknowledgement haptic to avoid being swallowed by state updates
+        
         performHaptic(correct: true)
 
-        self.selectedIndex = index
-        if let _question = currentQuestion
+        self.selectedAnswerIndex = index
+        
+        if let question = currentQuestion
         {
-            let _chosen = options[index]
-            let _isRight = quizStripped(_chosen).trimmingCharacters(in: .whitespacesAndNewlines) == _question.definitionPlain
-            self.isCorrect = _isRight
-            // Haptic feedback on selection
-            DispatchQueue.main.async { [weak self] in
-                self?.performHaptic(correct: _isRight)
+            let chosenAnswer = answerOptions[index]
+            let isCorrect = quizStripped(chosenAnswer).trimmingCharacters(in: .whitespacesAndNewlines) == question.plainDefinition
+            
+            self.isAnswerCorrect = isCorrect
+            
+            DispatchQueue.main.async 
+            { 
+                [weak self] in
+                self?.performHaptic(correct: isCorrect)
             }
-            if currentIndex < _selections.count {
-                _selections[currentIndex] = index
-                _correctness[currentIndex] = _isRight
+            
+            // Save the selection and correctness
+            if currentQuestionIndex < userSelections.count 
+            {
+                userSelections[currentQuestionIndex] = index
+                answerCorrectness[currentQuestionIndex] = isCorrect
             }
-            if _isRight
+            
+            // Update score if correct
+            if isCorrect
             {
                 self.score += 1
             }
         }
     }
 
-    // advances to the next question or finishes the quiz
-    func goForward
-    ()
+    // Move to the next question or finish the quiz
+    func goForward()
     {
-        guard selectedIndex != nil else
+        guard selectedAnswerIndex != nil else
         {
             return
         }
-        self.currentIndex += 1
-        if currentIndex >= min(session.totalQuestions, _questionOrder.count)
+        
+        self.currentQuestionIndex += 1
+        
+        if currentQuestionIndex >= questionOrder.count 
         {
-            self.finish()
+            self.finishQuiz()
             return
         }
+        
         self.loadCurrentQuestion()
     }
 
-    // moves to the previous question (allows reviewing previous answer)
+    // Move to the previous question
     func goBack()
     {
-        guard currentIndex > 0 else { return }
-        self.currentIndex -= 1
-        // Do not reset selection when navigating back; keep previous state
-        // Reload to rebuild options and currentQuestion
+        guard currentQuestionIndex > 0 else 
+        { 
+            return 
+        }
+        
+        self.currentQuestionIndex -= 1
         self.loadCurrentQuestion()
     }
     
-    private func commitSession() {
-        guard !self._questionOrder.isEmpty else { return }
-        guard let uid = self.userId, self.setId != 0 else { return }
-        // Commit only once when the quiz is finished
-        // Iterate over all questions that have a recorded selection
-        for (idx, question) in self._questionOrder.enumerated() {
-            guard idx < self._selections.count, let sel = self._selections[idx] else { continue }
-            let chosen = (idx < self._optionsPerQuestion.count ? self._optionsPerQuestion[idx] : nil)
-            let picked = (chosen?.indices.contains(sel) == true) ? chosen![sel] : nil
-            let isRight = (picked != nil) ? (quizStripped(picked!).trimmingCharacters(in: .whitespacesAndNewlines) == question.definitionPlain) : false
-            let mapped: Score = isRight ? .good : .blackout
-            if let fid = ensureFlashcardId(for: question) {
-                let eval = Evaluation(score: mapped)
-                self.scheduler.updateProgress(for: Int(fid), userId: uid, evaluation: eval)
+    private func commitSession()
+    {
+        guard !self.questionOrder.isEmpty else 
+        { 
+            return 
+        }
+        guard let userId = self.userId, self.setId != 0 else 
+        { 
+            return 
+        }
+        
+        for (questionIndex, question) in self.questionOrder.enumerated() 
+        {
+            guard questionIndex < self.userSelections.count, 
+                  let selectedIndex = self.userSelections[questionIndex] else 
+            { 
+                continue 
+            }
+            
+            let options = (questionIndex < self.optionsForEachQuestion.count ? self.optionsForEachQuestion[questionIndex] : nil)
+            let selectedAnswer = (options?.indices.contains(selectedIndex) == true) ? options![selectedIndex] : nil
+            let isCorrect = (selectedAnswer != nil) ? (quizStripped(selectedAnswer!).trimmingCharacters(in: .whitespacesAndNewlines) == question.plainDefinition) : false
+            
+            let score: Score = isCorrect ? .good : .blackout
+            
+            if let flashcardId = ensureFlashcardId(for: question) 
+            {
+                let evaluation = Evaluation(score: score)
+                self.scheduler.updateProgress(for: Int(flashcardId), userId: userId, evaluation: evaluation)
             }
         }
     }
 
-    // marks the quiz as finished and triggers result display
-    func finish
-    ()
+    // Mark the quiz as finished and show results
+    func finishQuiz()
     {
-        // Commit DB updates once at the end, mirroring FlashcardReview behavior
         self.commitSession()
-        if let uid = self.userId, self.setId != 0 {
-            GameSessionTracker.shared.endSession(userId: uid, setId: Int(self.setId), mode: .quiz)
+        
+        if let userId = self.userId, self.setId != 0 
+        {
+            GameSessionTracker.shared.endSession(userId: userId, setId: Int(self.setId), mode: .quiz)
         }
+        
         self.showSummary = true
         self.loadAndPresentSummary()
     }
     
-    private func loadAndPresentSummary() {
-        guard let uid = self.userId, self.setId != 0 else {
-            DispatchQueue.main.async {
-                self.summaryData = QuizSummary(totalReviewed: min(self.session.totalQuestions, self.currentIndex), percentCorrect: self.currentIndex > 0 ? Double(self.score) / Double(min(self.session.totalQuestions, self.currentIndex)) : 0.0, averageDifficulty: 0.0, sessionsCountQuiz: 0, avgTimeTakenQuiz: 0.0)
-                self.showSummary = true
-            }
+    private func loadAndPresentSummary()
+    {
+        guard let userId = self.userId, self.setId != 0 else 
+        {
+            self.showBasicSummary()
             return
         }
-        do { _ = try DatabaseManager.ensureDatabaseExists() } catch {
-            DispatchQueue.main.async {
-                self.summaryData = QuizSummary(totalReviewed: min(self.session.totalQuestions, self.currentIndex), percentCorrect: self.currentIndex > 0 ? Double(self.score) / Double(min(self.session.totalQuestions, self.currentIndex)) : 0.0, averageDifficulty: 0.0, sessionsCountQuiz: 0, avgTimeTakenQuiz: 0.0)
-                self.showSummary = true
-            }
+        
+        do 
+        { 
+            _ = try DatabaseManager.ensureDatabaseExists() 
+        } 
+        catch 
+        {
+            self.showBasicSummary()
             return
         }
-        var _db: OpaquePointer?
-        guard sqlite3_open(DatabaseManager.databaseURL.path, &_db) == SQLITE_OK else {
-            DispatchQueue.main.async {
-                self.summaryData = QuizSummary(totalReviewed: min(self.session.totalQuestions, self.currentIndex), percentCorrect: self.currentIndex > 0 ? Double(self.score) / Double(min(self.session.totalQuestions, self.currentIndex)) : 0.0, averageDifficulty: 0.0, sessionsCountQuiz: 0, avgTimeTakenQuiz: 0.0)
-                self.showSummary = true
-            }
+        
+        var database: OpaquePointer?
+        guard sqlite3_open(DatabaseManager.databaseURL.path, &database) == SQLITE_OK else 
+        {
+            self.showBasicSummary()
             return
         }
-        defer { if let _db { sqlite3_close(_db) } }
-        _ = sqlite3_exec(_db, "PRAGMA foreign_keys = ON;", nil, nil, nil)
+        
+        defer 
+        { 
+            if let database 
+            { 
+                sqlite3_close(database) 
+            } 
+        }
+        
+        _ = sqlite3_exec(database, "PRAGMA foreign_keys = ON;", nil, nil, nil)
 
         var totalAttempts: Int = 0
         var correctAttempts: Int = 0
@@ -552,27 +994,32 @@ class QuizViewModel: ObservableObject
         var sessionsCountQuiz: Int = 0
         var avgTimeTakenQuiz: Double = 0.0
 
-        var stmt: OpaquePointer?
-        let aggSQL = "SELECT total_attempts, correct_attempts, avg_difficulty, sessions_count_quiz, avg_time_taken_quiz FROM user_set_progress WHERE user_id=? AND set_id=? LIMIT 1;"
-        if sqlite3_prepare_v2(_db, aggSQL, -1, &stmt, nil) == SQLITE_OK {
-            sqlite3_bind_int64(stmt, 1, sqlite3_int64(uid))
-            sqlite3_bind_int64(stmt, 2, sqlite3_int64(self.setId))
-            if sqlite3_step(stmt) == SQLITE_ROW {
-                totalAttempts = Int(sqlite3_column_int64(stmt, 0))
-                correctAttempts = Int(sqlite3_column_int64(stmt, 1))
-                avgDifficulty = sqlite3_column_double(stmt, 2)
-                sessionsCountQuiz = Int(sqlite3_column_int64(stmt, 3))
-                avgTimeTakenQuiz = sqlite3_column_double(stmt, 4)
+        var statement: OpaquePointer?
+        let sql = "SELECT total_attempts, correct_attempts, avg_difficulty, sessions_count_quiz, avg_time_taken_quiz FROM user_set_progress WHERE user_id=? AND set_id=? LIMIT 1;"
+        
+        if sqlite3_prepare_v2(database, sql, -1, &statement, nil) == SQLITE_OK 
+        {
+            sqlite3_bind_int64(statement, 1, sqlite3_int64(userId))
+            sqlite3_bind_int64(statement, 2, sqlite3_int64(self.setId))
+            
+            if sqlite3_step(statement) == SQLITE_ROW 
+            {
+                totalAttempts = Int(sqlite3_column_int64(statement, 0))
+                correctAttempts = Int(sqlite3_column_int64(statement, 1))
+                avgDifficulty = sqlite3_column_double(statement, 2)
+                sessionsCountQuiz = Int(sqlite3_column_int64(statement, 3))
+                avgTimeTakenQuiz = sqlite3_column_double(statement, 4)
             }
-            sqlite3_finalize(stmt)
+            sqlite3_finalize(statement)
         }
 
-        let percent = totalAttempts > 0 ? (Double(correctAttempts) / Double(totalAttempts)) : 0.0
+        let percentCorrect = totalAttempts > 0 ? (Double(correctAttempts) / Double(totalAttempts)) : 0.0
 
-        DispatchQueue.main.async {
+        DispatchQueue.main.async 
+        {
             self.summaryData = QuizSummary(
                 totalReviewed: totalAttempts,
-                percentCorrect: percent,
+                percentCorrect: percentCorrect,
                 averageDifficulty: avgDifficulty,
                 sessionsCountQuiz: sessionsCountQuiz,
                 avgTimeTakenQuiz: avgTimeTakenQuiz
@@ -580,20 +1027,37 @@ class QuizViewModel: ObservableObject
             self.showSummary = true
         }
     }
+    
+    private func showBasicSummary()
+    {
+        DispatchQueue.main.async 
+        {
+            let totalReviewed = min(self.session.totalQuestions, self.currentQuestionIndex)
+            let percentCorrect = self.currentQuestionIndex > 0 ? Double(self.score) / Double(totalReviewed) : 0.0
+            
+            self.summaryData = QuizSummary(
+                totalReviewed: totalReviewed, 
+                percentCorrect: percentCorrect, 
+                averageDifficulty: 0.0, 
+                sessionsCountQuiz: 0, 
+                avgTimeTakenQuiz: 0.0
+            )
+            self.showSummary = true
+        }
+    }
 }
 
-// primary quiz view matching the app style and behaviour
+// The main quiz view that displays questions and handles user interaction
 struct QuizView: View
 {
     let session: QuizSession
     var onBack: (() -> Void)? = nil
     let onDone: () -> Void
 
-    @StateObject private var vm: QuizViewModel
+    @StateObject private var viewModel: QuizViewModel
     @Environment(\.dismiss) private var dismiss
 
-    init
-    (
+    init(
         session: QuizSession,
         onBack: (() -> Void)? = nil,
         onDone: @escaping () -> Void
@@ -602,87 +1066,95 @@ struct QuizView: View
         self.session = session
         self.onBack = onBack
         self.onDone = onDone
-        self._vm = StateObject(wrappedValue: QuizViewModel(session: session))
+        self._viewModel = StateObject(wrappedValue: QuizViewModel(session: session))
     }
 
     var body: some View
     {
         VStack
         {
-            header()
+            headerView()
             Spacer(minLength: 8)
-            questionCard()
-            optionsGrid()
+            questionCardView()
+            answerOptionsView()
             Spacer(minLength: 8)
-            footer()
+            navigationControlsView()
         }
         .padding(20)
         .frame(maxWidth: .infinity)
-        .sheet(isPresented: $vm.showSummary) {
-            let _total = vm.summaryData?.totalReviewed ?? 0
-            let _percent = vm.summaryData?.percentCorrect ?? 0
-            let _avg = vm.summaryData?.averageDifficulty ?? 0
-            let _tomorrow = {
-                // We don't have a direct computed "scheduled tomorrow" here; keep 0 to match available data
-                return 0
-            }()
-            VStack(spacing: 12)
-            {
-                Text("Review Summary")
-                    .font(.title2.weight(.semibold))
-                    .foregroundStyle(.white)
-                HStack
-                { 
-                    Text("Total cards reviewed").foregroundStyle(.white.opacity(0.85))
-                    Spacer()
-                    Text("\(_total)").foregroundStyle(.white) 
-                }
-                HStack
-                { 
-                    Text("% correct").foregroundStyle(.white.opacity(0.85))
-                    Spacer()
-                    Text(String(format: "%.0f%%", _percent * 100)).foregroundStyle(.white) 
-                }
-                HStack
-                {
-                    Text("Average difficulty").foregroundStyle(.white.opacity(0.85))
-                    Spacer()
-                    Text(DifficultyLabeler.label(forAverage: _avg))
-                        .foregroundStyle(.white)
-                }
-                HStack
-                { 
-                    Text("Scheduled for tomorrow").foregroundStyle(.white.opacity(0.85))
-                    Spacer()
-                    Text("\(_tomorrow)").foregroundStyle(.white) 
-                }
-                Button("Done")
-                {
-                    vm.showSummary = false
-                }
-                .buttonStyle(.plain)
-                .padding(.top, 8)
-            }
-            .padding(20)
-            .background(
-                RoundedRectangle(cornerRadius: 20, style: .continuous)
-                    .fill(Color.clear)
-                    .glassEffect(.regular, in: .rect(cornerRadius: 20))
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: 20, style: .continuous)
-                    .stroke(Color.white.opacity(0.12), lineWidth: 1)
-            )
-            .padding()
-            .background(
-                (AppColors.background as Color? ?? Color.black.opacity(0.95))
-                    .ignoresSafeArea()
-            )
+        .sheet(isPresented: $viewModel.showSummary) 
+        {
+            summarySheetView()
         }
     }
 
-    // renders the header with deck name and progress
-    @ViewBuilder func header() -> some View {
+    @ViewBuilder func summarySheetView() -> some View
+    {
+        let totalReviewed = viewModel.summaryData?.totalReviewed ?? 0
+        let percentCorrect = viewModel.summaryData?.percentCorrect ?? 0
+        let averageDifficulty = viewModel.summaryData?.averageDifficulty ?? 0
+        let scheduledForTomorrow = 0 // This was hardcoded to 0 in the original
+        
+        VStack(spacing: 12)
+        {
+            Text("Review Summary")
+                .font(.title2.weight(.semibold))
+                .foregroundStyle(.white)
+            
+            HStack
+            { 
+                Text("Total cards reviewed").foregroundStyle(.white.opacity(0.85))
+                Spacer()
+                Text("\(totalReviewed)").foregroundStyle(.white) 
+            }
+            
+            HStack
+            { 
+                Text("% correct").foregroundStyle(.white.opacity(0.85))
+                Spacer()
+                Text(String(format: "%.0f%%", percentCorrect * 100)).foregroundStyle(.white) 
+            }
+            
+            HStack
+            {
+                Text("Average difficulty").foregroundStyle(.white.opacity(0.85))
+                Spacer()
+                Text(DifficultyLabeler.label(forAverage: averageDifficulty))
+                    .foregroundStyle(.white)
+            }
+            
+            HStack
+            { 
+                Text("Scheduled for tomorrow").foregroundStyle(.white.opacity(0.85))
+                Spacer()
+                Text("\(scheduledForTomorrow)").foregroundStyle(.white) 
+            }
+            
+            Button("Done")
+            {
+                viewModel.showSummary = false
+            }
+            .buttonStyle(.plain)
+            .padding(.top, 8)
+        }
+        .padding(20)
+        .background(
+            RoundedRectangle(cornerRadius: 20, style: .continuous)
+                .fill(Color.clear)
+                .glassEffect(.regular, in: .rect(cornerRadius: 20))
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 20, style: .continuous)
+                .stroke(Color.white.opacity(0.12), lineWidth: 1)
+        )
+        .padding()
+        .background(
+            (AppColors.background as Color? ?? Color.black.opacity(0.95))
+                .ignoresSafeArea()
+        )
+    }
+
+    @ViewBuilder func headerView() -> some View {
         HStack(spacing: 12) {
             Button(action: { if let onBack { onBack() } else { dismiss() } }) {
                 Image(systemName: "xmark")
@@ -703,7 +1175,9 @@ struct QuizView: View
                     .foregroundStyle(.secondary)
             }
             Spacer()
-            Text("\(min(vm.currentIndex + 1, session.totalQuestions)) / \(session.totalQuestions)")
+            let currentQuestion = min(viewModel.currentQuestionIndex + 1, min(viewModel.session.totalQuestions, viewModel.session.cards.count))
+            let totalQuestions = min(viewModel.session.totalQuestions, viewModel.session.cards.count)
+            Text("\(currentQuestion) / \(totalQuestions)")
                 .monospacedDigit()
                 .font(.system(size: 14, weight: .semibold))
                 .foregroundStyle(.white.opacity(0.85))
@@ -717,10 +1191,12 @@ struct QuizView: View
         }
     }
 
-    // renders the question card styled like flashcard review
-    @ViewBuilder func questionCard() -> some View {
-        if let _q = vm.currentQuestion {
-            ZStack {
+    @ViewBuilder func questionCardView() -> some View 
+    {
+        if let question = viewModel.currentQuestion 
+        {
+            ZStack 
+            {
                 RoundedRectangle(cornerRadius: 24, style: .continuous)
                     .fill(Color.clear)
                     .glassEffect(.regular, in: .rect(cornerRadius: 24))
@@ -728,13 +1204,14 @@ struct QuizView: View
                         RoundedRectangle(cornerRadius: 24, style: .continuous)
                             .stroke(Color.white.opacity(0.10), lineWidth: 1)
                     )
-                VStack(spacing: 12) {
+                VStack(spacing: 12) 
+                {
                     Spacer(minLength: 0)
-                    Text(_q.termAttributed)
+                    Text(question.formattedTerm)
                         .multilineTextAlignment(.center)
                         .padding(.horizontal, 20)
                         .minimumScaleFactor(0.7)
-                        .accessibilityLabel("Term: \(_q.term)")
+                        .accessibilityLabel("Term: \(question.term)")
                     Spacer(minLength: 0)
                 }
                 .padding(20)
@@ -742,35 +1219,43 @@ struct QuizView: View
             .frame(maxWidth: .infinity)
             .frame(maxWidth: 820)
             .frame(minHeight: 240, maxHeight: 320)
-            .animation(.default, value: vm.currentIndex)
-        } else {
+            .animation(.default, value: viewModel.currentQuestionIndex)
+        } 
+        else 
+        {
             ProgressView()
-                .animation(.default, value: vm.currentIndex)
+                .animation(.default, value: viewModel.currentQuestionIndex)
         }
     }
 
-    // renders the grid of four answer options with colour feedback
-    @ViewBuilder func optionsGrid() -> some View {
+    @ViewBuilder func answerOptionsView() -> some View 
+    {
         let columns = [
             GridItem(.flexible(minimum: 140), spacing: 14),
             GridItem(.flexible(minimum: 140), spacing: 14)
         ]
-        LazyVGrid(columns: columns, spacing: 14) {
-            ForEach(vm.options.indices, id: \.self) { _idx in
-                let _text = vm.options[_idx]
+        
+        LazyVGrid(columns: columns, spacing: 14) 
+        {
+            ForEach(viewModel.answerOptions.indices, id: \.self) 
+            { optionIndex in
+                let optionText = viewModel.answerOptions[optionIndex]
+                
                 Button(action: {
-                    vm.selectOption(index: _idx)
-                }) {
-                    ZStack(alignment: .leading) {
-                        // Background shape sized by content
+                    viewModel.selectOption(index: optionIndex)
+                }) 
+                {
+                    ZStack(alignment: .leading) 
+                    {
                         RoundedRectangle(cornerRadius: 16, style: .continuous)
-                            .fill(optionFill(index: _idx))
+                            .fill(optionBackgroundColor(index: optionIndex))
                             .overlay(
                                 RoundedRectangle(cornerRadius: 16, style: .continuous)
                                     .stroke(Color.white.opacity(0.12), lineWidth: 1)
                             )
-                        HStack(alignment: .top, spacing: 8) {
-                            Text(quizParseSavedMarkup(_text))
+                        HStack(alignment: .top, spacing: 8) 
+                        {
+                            Text(quizParseSavedMarkup(optionText))
                                 .font(.body.weight(.semibold))
                                 .foregroundStyle(.white)
                                 .multilineTextAlignment(.leading)
@@ -781,43 +1266,42 @@ struct QuizView: View
                         .padding(.vertical, 12)
                     }
                     .frame(maxWidth: .infinity, minHeight: 56, alignment: .leading)
-                    .opacity({
-                        if let sel = vm.selectedIndex {
-                            return sel == _idx ? 1.0 : 0.55
-                        } else {
-                            return 1.0
-                        }
-                    }())
+                    .opacity(optionOpacity(index: optionIndex))
                 }
                 .buttonStyle(.plain)
                 .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-                .accessibilityLabel("Option \(_idx + 1): \(_text)")
-                .accessibilityAddTraits(vm.selectedIndex == _idx ? .isSelected : [])
-                .disabled(vm.selectedIndex != nil)
+                .accessibilityLabel("Option \(optionIndex + 1): \(optionText)")
+                .accessibilityAddTraits(viewModel.selectedAnswerIndex == optionIndex ? .isSelected : [])
+                .disabled(viewModel.selectedAnswerIndex != nil)
             }
         }
         .frame(maxWidth: 820)
     }
 
-    // computes the background fill for an option based on selection state
-    func optionFill
-    (
-        index: Int
-    ) -> Color
+    func optionBackgroundColor(index: Int) -> Color
     {
-        if let _sel = vm.selectedIndex {
-            // If this is the selected option
-            if _sel == index {
-                if vm.isCorrect == true {
+        if let selectedIndex = viewModel.selectedAnswerIndex 
+        {
+            if selectedIndex == index 
+            {
+                if viewModel.isAnswerCorrect == true 
+                {
                     return Color.green.opacity(0.35)
-                } else {
+                } 
+                else 
+                {
                     return Color.red.opacity(0.35)
                 }
-            } else {
-                // Not the selected option; if the answer was wrong, highlight the correct one in green
-                if vm.isCorrect == false, let q = vm.currentQuestion {
-                    let isCorrectOption = vm.options.indices.contains(index) && quizStripped(vm.options[index]).trimmingCharacters(in: .whitespacesAndNewlines) == q.definitionPlain
-                    if isCorrectOption {
+            } 
+            else 
+            {
+                if viewModel.isAnswerCorrect == false, 
+                   let question = viewModel.currentQuestion 
+                {
+                    let isCorrectOption = viewModel.answerOptions.indices.contains(index) && 
+                                        quizStripped(viewModel.answerOptions[index]).trimmingCharacters(in: .whitespacesAndNewlines) == question.plainDefinition
+                    if isCorrectOption 
+                    {
                         return Color.green.opacity(0.35)
                     }
                 }
@@ -826,30 +1310,51 @@ struct QuizView: View
         }
         return Color.white.opacity(0.08)
     }
+    
+    func optionOpacity(index: Int) -> Double
+    {
+        if let selectedIndex = viewModel.selectedAnswerIndex 
+        {
+            if selectedIndex == index 
+            {
+                return 1.0
+            } 
+            else 
+            {
+                return 0.55
+            }
+        }
+        return 1.0
+    }
 
-    // renders the footer with a forward and back navigation control bar
-    @ViewBuilder func footer() -> some View {
-        HStack(spacing: 18) {
-            Button(action: { vm.goBack() }) {
+    @ViewBuilder func navigationControlsView() -> some View 
+    {
+        HStack(spacing: 18) 
+        {
+            // Back button
+            Button(action: { viewModel.goBack() }) 
+            {
                 Image(systemName: "chevron.left")
                     .font(.system(size: 18, weight: .semibold))
                     .foregroundStyle(.white)
                     .frame(width: 44, height: 38)
             }
             .buttonStyle(.plain)
-            .disabled(vm.currentIndex == 0)
-            .opacity(vm.currentIndex == 0 ? 0.5 : 1.0)
+            .disabled(viewModel.currentQuestionIndex == 0)
+            .opacity(viewModel.currentQuestionIndex == 0 ? 0.5 : 1.0)
             .keyboardShortcut(.leftArrow, modifiers: [])
 
-            Button(action: { vm.goForward() }) {
+            // Forward button
+            Button(action: { viewModel.goForward() }) 
+            {
                 Image(systemName: "chevron.right")
                     .font(.system(size: 18, weight: .semibold))
                     .foregroundStyle(.white)
                     .frame(width: 44, height: 38)
             }
             .buttonStyle(.plain)
-            .disabled(vm.selectedIndex == nil)
-            .opacity(vm.selectedIndex == nil ? 0.5 : 1.0)
+            .disabled(viewModel.selectedAnswerIndex == nil)
+            .opacity(viewModel.selectedAnswerIndex == nil ? 0.5 : 1.0)
             .keyboardShortcut(.rightArrow, modifiers: [])
         }
         .padding(.vertical, 10)
@@ -870,8 +1375,9 @@ struct QuizView: View
     }
 }
 
-#Preview {
-    let _cards: [Flashcard] = [
+#Preview 
+{
+    let sampleCards: [Flashcard] = [
         Flashcard(term: "Apple", definition: "A fruit that grows on trees"),
         Flashcard(term: "Banana", definition: "A long yellow fruit"),
         Flashcard(term: "Car", definition: "A vehicle with four wheels"),
@@ -879,16 +1385,16 @@ struct QuizView: View
         Flashcard(term: "Earth", definition: "The third planet from the sun")
     ]
 
-    let _session = QuizSession(
+    let sampleSession = QuizSession(
         deckName: "Sample Deck",
         setName: "Sample Deck",
         userId: nil,
-        cards: _cards,
-        totalQuestions: min(10, _cards.count)
+        cards: sampleCards,
+        totalQuestions: min(10, sampleCards.count)
     )
 
     return QuizView(
-        session: _session,
+        session: sampleSession,
         onBack: nil,
         onDone: {}
     )
