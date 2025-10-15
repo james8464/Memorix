@@ -278,14 +278,20 @@ struct TicTacToeView: View
             AppColors.background
                 .ignoresSafeArea()
             
-            VStack(spacing: 30)
+            VStack(spacing: 18)
             {
-                headerView
+                // Top bar with back button and set name
+                topBar
+                
+                Spacer(minLength: 8)
+                
                 gameBoardView
                 gameStatusView
                 controlButtonsView
+                
+                Spacer(minLength: 8)
             }
-            .padding()
+            .padding(20)
             
             // Question popup overlay
             Group {
@@ -319,17 +325,25 @@ struct TicTacToeView: View
     
     // MARK: - View Components
     
-    private var headerView: some View
+    // MARK: - Top Bar
+    private var topBar: some View
     {
-        VStack(spacing: 8)
+        HStack(spacing: 12)
         {
+            Button(action: { onBack() })
+            {
+                Image(systemName: "xmark")
+                    .font(.system(size: 16, weight: .semibold))
+                    .foregroundStyle(AppColors.primaryText)
+                    .frame(width: 34, height: 34)
+            }
+            .buttonStyle(.plain)
+            
             Text("Tic Tac Toe")
-                .font(.largeTitle.weight(.bold))
+                .font(.system(size: 24, weight: .semibold))
                 .foregroundStyle(AppColors.primaryText)
             
-            Text("Set: \(set.name)")
-                .font(.headline)
-                .foregroundStyle(AppColors.secondaryText)
+            Spacer()
         }
     }
     
@@ -397,20 +411,11 @@ struct TicTacToeView: View
     
     private var controlButtonsView: some View
     {
-        HStack(spacing: 16)
+        Button("New Game")
         {
-            Button("New Game")
-            {
-                _gameEngine.resetGame()
-            }
-            .buttonStyle(TicTacToeButtonStyle())
-            
-            Button("Back")
-            {
-                onBack()
-            }
-            .buttonStyle(TicTacToeButtonStyle(isSecondary: true))
+            _gameEngine.resetGame()
         }
+        .buttonStyle(TicTacToeButtonStyle())
     }
     
     // MARK: - Helper Views
