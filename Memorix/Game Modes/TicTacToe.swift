@@ -1,4 +1,5 @@
 import SwiftUI
+import Foundation
 
 // MARK: - Game Models
 
@@ -260,6 +261,16 @@ struct TicTacToeView: View
     @StateObject private var _gameEngine = TicTacToeGameEngine()
     @State private var _showGameOverAlert = false
     
+    // Question popup state
+    @State private var _showQuestionPopup = false
+    @State private var _currentQuestion: Flashcard?
+    @State private var _userAnswer = ""
+    @State private var _isAnswerCorrect: Bool?
+    @State private var _isWaitingForDelay = false
+    @State private var _isAnimatingOut = false
+    @State private var _isAnimatingIn = false
+    @State private var _pendingMove: TicTacToePosition?
+    
     var body: some View
     {
         ZStack
@@ -275,6 +286,17 @@ struct TicTacToeView: View
                 controlButtonsView
             }
             .padding()
+            
+            // Question popup overlay
+            Group {
+                if _showQuestionPopup {
+                    questionPopupView
+                        .scaleEffect(_isAnimatingOut ? 0.8 : (_isAnimatingIn ? 1.0 : 0.8))
+                        .opacity(_isAnimatingOut ? 0.0 : (_isAnimatingIn ? 1.0 : 0.0))
+                        .animation(.easeInOut(duration: 0.3), value: _isAnimatingOut)
+                        .animation(.easeOut(duration: 0.3), value: _isAnimatingIn)
+                }
+            }
         }
         .onChange(of: _gameEngine.gameState)
         { _, newState in
@@ -327,7 +349,7 @@ struct TicTacToeView: View
                             isWinningCell: isWinningCell(row: row, column: column),
                             winningPlayer: getWinningPlayer(),
                             onTap: { position in
-                                _ = _gameEngine.makeMove(at: position)
+                                handleCellTap(at: position)
                             }
                         )
                     }
@@ -470,6 +492,325 @@ struct TicTacToeView: View
         case .playing:
             return ""
         }
+    }
+    
+    // MARK: - Question Popup Functions
+    
+    private func handleCellTap(at position: TicTacToePosition)
+    {
+        // Only allow moves if game is still playing and cell is empty
+        guard _gameEngine.gameState == .playing,
+              _gameEngine.board[position.row][position.column] == .empty else
+        {
+            return
+        }
+        
+        // Store the pending move and show question popup
+        _pendingMove = position
+        displayQuestionPopup()
+    }
+    
+    // Load cards from the flashcard set
+    private func loadCardsFromSet() -> [Flashcard] 
+    {
+        guard let username = UserSession.currentUsername else { return [] }
+        let root = DatabaseManager.userFolderURL(username: username)
+        guard let setURL = AllDecksActions.findSetFileURL(named: set.name, under: root) else { return [] }
+        guard let data = try? Data(contentsOf: setURL) else { return [] }
+        guard let json = try? JSONSerialization.jsonObject(with: data, options: []) as? [String: Any] else { return [] }
+        guard let cardsAny = json["cards"] as? [Any] else { return [] }
+        
+        var cards: [Flashcard] = []
+        for item in cardsAny {
+            if let dict = item as? [String: Any] {
+                let termKeys = ["term", "front", "question", "prompt"]
+                let defKeys = ["definition", "back", "answer", "response"]
+                if let term = termKeys.compactMap({ dict[$0] as? String }).first,
+                   let def = defKeys.compactMap({ dict[$0] as? String }).first {
+                    cards.append(Flashcard(term: term, definition: def))
+                }
+            }
+        }
+        return cards
+    }
+    
+    // Get a random flashcard from the set
+    private func getRandomFlashcard() -> Flashcard? 
+    {
+        let cards = loadCardsFromSet()
+        guard !cards.isEmpty else { return nil }
+        let randomIndex = Int.random(in: 0..<cards.count)
+        return cards[randomIndex]
+    }
+    
+    // Show the question popup
+    private func displayQuestionPopup()
+    {
+        guard let question = getRandomFlashcard() else { return }
+        _currentQuestion = question
+        _userAnswer = ""
+        _isAnswerCorrect = nil
+        _isWaitingForDelay = false
+        _isAnimatingOut = false
+        _isAnimatingIn = false
+        _showQuestionPopup = true
+        
+        // Start entrance animation
+        withAnimation(.easeOut(duration: 0.3)) {
+            _isAnimatingIn = true
+        }
+    }
+    
+    // Check if user's answer is correct
+    private func checkAnswer() 
+    {
+        guard let question = _currentQuestion else { return }
+        let userAnswerTrimmed = _userAnswer.trimmingCharacters(in: .whitespacesAndNewlines)
+        let correctAnswer = question.plainDefinition
+        
+        _isAnswerCorrect = userAnswerTrimmed.lowercased() == correctAnswer.lowercased()
+        
+        if _isAnswerCorrect == true 
+        {
+            // Correct answer - wait 0.5 seconds then animate out and make the move
+            _isWaitingForDelay = true
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) 
+            {
+                // Start exit animation
+                withAnimation(.easeInOut(duration: 0.3)) {
+                    _isAnimatingOut = true
+                }
+                
+                // Close popup and make the move after animation completes
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) 
+                {
+                    _showQuestionPopup = false
+                    _isAnimatingOut = false
+                    
+                    // Make the pending move
+                    if let pendingMove = _pendingMove
+                    {
+                        _ = _gameEngine.makeMove(at: pendingMove)
+                        _pendingMove = nil
+                    }
+                    
+                    _isWaitingForDelay = false
+                }
+            }
+        } else {
+            // Wrong answer - wait 1 second then automatically load new question
+            _isWaitingForDelay = true
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) 
+            {
+                showNewQuestion()
+                _isWaitingForDelay = false
+            }
+        }
+    }
+    
+    // Show a new question (for wrong answers)
+    private func showNewQuestion() 
+    {
+        guard let question = getRandomFlashcard() else 
+        {
+            // No more questions available, close popup
+            _showQuestionPopup = false
+            _pendingMove = nil
+            return 
+        }
+        _currentQuestion = question
+        _userAnswer = ""
+        _isAnswerCorrect = nil
+        _isAnimatingIn = false
+        
+        // Start entrance animation for new question
+        withAnimation(.easeOut(duration: 0.3)) {
+            _isAnimatingIn = true
+        }
+    }
+    
+    // MARK: - Question Popup UI
+    
+    private var questionPopupView: some View
+    {
+        ZStack
+        {
+            // Popup content
+            VStack(spacing: 0)
+            {
+                if let question = _currentQuestion
+                {
+                    // Header section
+                    VStack(spacing: 12) 
+                    {
+                        Text("What is the definition of:")
+                            .font(.subheadline.weight(.medium))
+                            .foregroundStyle(AppColors.tertiaryText)
+                        
+                        Text(question.plainTerm)
+                            .font(.title3.weight(.semibold))
+                            .foregroundStyle(AppColors.primaryText)
+                            .multilineTextAlignment(.center)
+                            .lineLimit(4)
+                            .minimumScaleFactor(0.7)
+                            .padding(.horizontal, 16)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .padding(.top, 24)
+                    .padding(.horizontal, 24)
+                    .padding(.bottom, 16)
+                    
+                    // Content section
+                    VStack(spacing: 20) 
+                    {
+                        // Answer input field
+                        VStack(spacing: 8) 
+                        {
+                            TextField("Type your answer here...", text: $_userAnswer)
+                                .textFieldStyle(.plain)
+                                .font(.body)
+                                .foregroundStyle(.white)
+                                .padding(.horizontal, 16)
+                                .padding(.vertical, 14)
+                                .background(
+                                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                        .fill(answerFieldBackgroundColor)
+                                        .overlay(
+                                            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                                .stroke(answerFieldBorderColor, lineWidth: 1.5)
+                                        )
+                                )
+                                .disabled(_isAnswerCorrect != nil || _isWaitingForDelay)
+                                .onSubmit {
+                                    if _isAnswerCorrect == nil && !_isWaitingForDelay {
+                                        checkAnswer()
+                                    }
+                                }
+                                .animation(.easeInOut(duration: 0.2), value: _isAnswerCorrect)
+                            
+                            // Feedback message
+                            if let isCorrect = _isAnswerCorrect 
+                            {
+                                HStack(spacing: 6) 
+                                {
+                                    Image(systemName: isCorrect ? "checkmark.circle.fill" : "xmark.circle.fill")
+                                        .font(.caption.weight(.semibold))
+                                        .foregroundStyle(isCorrect ? AppColors.successColor : AppColors.errorColor)
+                                    
+                                    Text(isCorrect ? "Correct!" : "Not quite right")
+                                        .font(.caption.weight(.medium))
+                                        .foregroundStyle(isCorrect ? AppColors.successColor : AppColors.errorColor)
+                                }
+                                .transition(.opacity.combined(with: .scale(scale: 0.9)))
+                            }
+                        }
+                        
+                        // Action buttons
+                        VStack(spacing: 12) 
+                        {
+                            // Primary action button
+                            Button(action: {
+                                if _isAnswerCorrect == nil && !_isWaitingForDelay {
+                                    checkAnswer()
+                                }
+                            }) 
+                            {
+                                HStack(spacing: 8) 
+                                {
+                                    Image(systemName: submitButtonIcon)
+                                        .font(.system(size: 16, weight: .semibold))
+                                    
+                                    Text(submitButtonText)
+                                        .font(.body.weight(.semibold))
+                                }
+                                .foregroundStyle(AppColors.primaryText)
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, 14)
+                                .background(
+                                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                        .fill(submitButtonBackgroundColor)
+                                )
+                            }
+                            .buttonStyle(.plain)
+                            .disabled(_isAnswerCorrect != nil || _isWaitingForDelay)
+                            .opacity(_isAnswerCorrect == nil || _isWaitingForDelay ? 1.0 : 0.6)
+                            .animation(.easeInOut(duration: 0.2), value: _isAnswerCorrect)
+                        }
+                    }
+                    .padding(.horizontal, 24)
+                    .padding(.bottom, 24)
+                }
+            }
+            .background(
+                RoundedRectangle(cornerRadius: 24, style: .continuous)
+                    .fill(Color.clear)
+                    .glassEffect(.regular, in: .rect(cornerRadius: 24))
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 24, style: .continuous)
+                    .stroke(AppColors.strongBorderColor, lineWidth: 1)
+            )
+            .frame(maxWidth: 420)
+            .shadow(color: AppColors.shadowColor, radius: 20, x: 0, y: 10)
+        }
+    }
+    
+    // Helper computed properties for the popup
+    private var answerFieldBackgroundColor: Color 
+    {
+        if let isCorrect = _isAnswerCorrect 
+        {
+            return isCorrect ? AppColors.successBackground : AppColors.errorBackground
+        }
+        return AppColors.inputBackground
+    }
+    
+    private var answerFieldBorderColor: Color 
+    {
+        if let isCorrect = _isAnswerCorrect 
+        {
+            return isCorrect ? AppColors.successColor : AppColors.errorColor
+        }
+        return AppColors.subtleText
+    }
+    
+    private var submitButtonBackgroundColor: Color 
+    {
+        if let isCorrect = _isAnswerCorrect 
+        {
+            return isCorrect ? AppColors.successBorder : AppColors.errorBorder
+        }
+        return AppColors.buttonBackground
+    }
+    
+    private var submitButtonText: String 
+    {
+        if _isWaitingForDelay 
+        {
+            return "Submit Answer"
+        }
+        else if let isCorrect = _isAnswerCorrect 
+        {
+            return isCorrect ? "Correct!" : "Submit Answer"
+        }
+        return "Submit Answer"
+    }
+    
+    private var submitButtonIcon: String 
+    {
+        if _isWaitingForDelay 
+        {
+            if _isAnswerCorrect == true {
+                return "checkmark.circle.fill"
+            } else {
+                return "arrow.right.circle.fill"
+            }
+        }
+        else if let isCorrect = _isAnswerCorrect 
+        {
+            return isCorrect ? "checkmark.circle.fill" : "arrow.right.circle.fill"
+        }
+        return "arrow.right.circle.fill"
     }
 }
 
