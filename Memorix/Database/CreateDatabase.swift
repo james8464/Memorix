@@ -332,10 +332,12 @@ public enum DatabaseManager
             avg_time_taken_quiz REAL DEFAULT 0.0,
             avg_time_taken_blocks REAL DEFAULT 0.0,
             avg_time_taken_memoryMaze REAL DEFAULT 0.0,
+            avg_time_taken_TicTacToe REAL DEFAULT 0.0,
             sessions_count_flashcardReview INTEGER DEFAULT 0,
             sessions_count_quiz INTEGER DEFAULT 0,
             sessions_count_blocks INTEGER DEFAULT 0,
             sessions_count_memory_maze INTEGER DEFAULT 0,
+            sessions_count_TicTacToe INTEGER DEFAULT 0,
             UNIQUE(user_id, set_id)
         );
         """

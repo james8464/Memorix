@@ -148,6 +148,7 @@ public enum AppColors
     // MARK: - View-Specific Colors
     
     /// Accent color with opacity variations
+    public static let accentColor = Color.accentColor
     public static let accentColorLight = Color.accentColor.opacity(0.18)
     public static let accentColorMedium = Color.accentColor.opacity(0.35)
     public static let accentColorSemi = Color.accentColor.opacity(0.5)
@@ -193,6 +194,30 @@ public enum AppColors
     
     /// Clear color
     public static let clear = Color.clear
+    
+    // MARK: - Tic Tac Toe Game Colors
+    
+    /// X player color (typically red)
+    public static let ticTacToeXColor = Color.red
+    
+    /// O player color (typically blue)
+    public static let ticTacToeOColor = Color.blue
+    
+    /// Grid line color
+    public static let ticTacToeGridColor = Color.white.opacity(0.3)
+    
+    /// Winning line highlight color
+    public static let ticTacToeWinLineColor = Color.yellow
+    
+    /// Game board background
+    public static let ticTacToeBoardBackground = Color.white.opacity(0.05)
+    
+    /// Cell hover/press state color
+    public static let ticTacToeCellHover = Color.white.opacity(0.1)
+    
+    /// Player indicator colors
+    public static let ticTacToePlayerXIndicator = Color.red.opacity(0.2)
+    public static let ticTacToePlayerOIndicator = Color.blue.opacity(0.2)
     
     // MARK: - Color Name Mapping
     

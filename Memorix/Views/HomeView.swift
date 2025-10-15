@@ -12,6 +12,7 @@ struct HomeView: View
     @State private var reviewingSet: FlashcardSet? = nil
     @State private var quizSession: QuizSession? = nil
     @State private var blocksSet: FlashcardSet? = nil
+    @State private var ticTacToeSet: FlashcardSet? = nil
 
     @State private var showQuizOptions: Bool = false
     @State private var pendingQuizSet: FlashcardSet? = nil
@@ -31,6 +32,7 @@ struct HomeView: View
         case review
         case quiz
         case blocks
+        case ticTacToe
     }
 
     // renders the main home view and handles navigation
@@ -133,6 +135,18 @@ struct HomeView: View
                 blocksSet = _set
                 withAnimation(.easeInOut(duration: 0.18)) {
                     selectedSection = .blocks
+                }
+            }
+        }
+        .onReceive(
+            NotificationCenter.default.publisher(
+                for: .startTicTacToeMode
+            )
+        ) { _notification in
+            if let _set = _notification.object as? FlashcardSet {
+                ticTacToeSet = _set
+                withAnimation(.easeInOut(duration: 0.18)) {
+                    selectedSection = .ticTacToe
                 }
             }
         }
@@ -488,6 +502,24 @@ struct HomeView: View
                         withAnimation(.easeInOut(duration: 0.18)) {
                             selectedSection = .allDecks
                             blocksSet = nil
+                        }
+                    }
+                )
+            } else {
+                Text("No set selected")
+                    .font(.title)
+                    .foregroundStyle(AppColors.primaryText)
+                    .padding()
+            }
+            
+        case .ticTacToe:
+            if let _set = ticTacToeSet {
+                TicTacToeView(
+                    set: _set,
+                    onBack: {
+                        withAnimation(.easeInOut(duration: 0.18)) {
+                            selectedSection = .allDecks
+                            ticTacToeSet = nil
                         }
                     }
                 )

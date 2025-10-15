@@ -238,15 +238,15 @@ struct CreateAccountView: View
     {
         if viewModel.passwordsMatch
         {
-            return Color.green.opacity(0.7)
+            return AppColors.statusGreen
         }
 
         if focusedField == .confirm
         {
-            return Color.red.opacity(0.7)
+            return AppColors.statusRed
         }
 
-        return Color.white.opacity(0.12)
+        return AppColors.cardBackgroundStrong
     }
 
     private func passwordStrengthColor(
@@ -257,15 +257,15 @@ struct CreateAccountView: View
 
         if result.passed
         {
-            return Color.green
+            return AppColors.successColor
         }
 
         if _ratio >= 0.6
         {
-            return Color.yellow
+            return AppColors.statusYellow
         }
 
-        return Color.red
+        return AppColors.errorColor
     }
 
     private var passwordIssuesCount: Int
@@ -322,7 +322,7 @@ struct CreateAccountView: View
                             .resizable()
                             .scaledToFit()
                             .frame(width: 52, height: 52)
-                            .foregroundStyle(Color.white.opacity(0.9))
+                            .foregroundStyle(AppColors.textOpacity90)
                     }
                     .transition(
                         .scale
@@ -337,7 +337,7 @@ struct CreateAccountView: View
                                 design: .default
                             )
                         )
-                        .foregroundStyle(Color.white)
+                        .foregroundStyle(AppColors.primaryText)
                 }
 
                 VStack(spacing: 14)
@@ -356,7 +356,7 @@ struct CreateAccountView: View
                             cornerRadius: 14,
                             style: .continuous
                         )
-                        .fill(Color.white.opacity(0.04))
+                        .fill(AppColors.cardBackground)
                         .background(
                             .ultraThinMaterial.opacity(0.12)
                         )
@@ -368,8 +368,8 @@ struct CreateAccountView: View
                         )
                         .stroke(
                             focusedField == .username
-                                ? Color.accentColor.opacity(0.5)
-                                : Color.white.opacity(0.12),
+                                ? AppColors.accentColorSemi
+                                : AppColors.cardBackgroundStrong,
                             lineWidth: focusedField == .username ? 2 : 1
                         )
                         .animation(
@@ -377,7 +377,7 @@ struct CreateAccountView: View
                             value: focusedField
                         )
                     )
-                    .foregroundStyle(Color.white)
+                    .foregroundStyle(AppColors.primaryText)
                     .focused($focusedField, equals: .username)
                     .submitLabel(.next)
                     .onSubmit
@@ -399,7 +399,7 @@ struct CreateAccountView: View
                             cornerRadius: 14,
                             style: .continuous
                         )
-                        .fill(Color.white.opacity(0.04))
+                        .fill(AppColors.cardBackground)
                         .background(
                             .ultraThinMaterial.opacity(0.12)
                         )
@@ -411,8 +411,8 @@ struct CreateAccountView: View
                         )
                         .stroke(
                             focusedField == .password
-                                ? Color.accentColor.opacity(0.5)
-                                : Color.white.opacity(0.12),
+                                ? AppColors.accentColorSemi
+                                : AppColors.cardBackgroundStrong,
                             lineWidth: focusedField == .password ? 2 : 1
                         )
                         .animation(
@@ -420,7 +420,7 @@ struct CreateAccountView: View
                             value: focusedField
                         )
                     )
-                    .foregroundStyle(Color.white)
+                    .foregroundStyle(AppColors.primaryText)
                     .focused($focusedField, equals: .password)
                     .submitLabel(.next)
                     .onSubmit
@@ -452,7 +452,7 @@ struct CreateAccountView: View
                                 Text("Strength: \(_result.score)/\(_result.maxScore)")
                                     .font(.caption)
                                     .foregroundStyle(
-                                        Color.white.opacity(0.85)
+                                        AppColors.textOpacity85
                                     )
                             }
 
@@ -465,12 +465,12 @@ struct CreateAccountView: View
                                         HStack(alignment: .top, spacing: 6)
                                         {
                                             Image(systemName: "exclamationmark.circle")
-                                                .foregroundStyle(Color.yellow)
+                                                .foregroundStyle(AppColors.statusYellow)
 
                                             Text(_msg)
                                                 .font(.caption)
                                                 .foregroundStyle(
-                                                    Color.white.opacity(0.9)
+                                                    AppColors.textOpacity90
                                                 )
                                         }
                                     }
@@ -502,7 +502,7 @@ struct CreateAccountView: View
                             cornerRadius: 14,
                             style: .continuous
                         )
-                        .fill(Color.white.opacity(0.04))
+                        .fill(AppColors.cardBackground)
                         .background(
                             .ultraThinMaterial.opacity(0.12)
                         )
@@ -521,7 +521,7 @@ struct CreateAccountView: View
                             value: confirmBorderColor
                         )
                     )
-                    .foregroundStyle(Color.white)
+                    .foregroundStyle(AppColors.primaryText)
                     .focused($focusedField, equals: .confirm)
                     .submitLabel(.go)
                     .onSubmit
@@ -545,10 +545,10 @@ struct CreateAccountView: View
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 14)
                         .glassEffect(
-                            .regular.tint(Color.accentColor),
+                            .regular.tint(AppColors.accentColor),
                             in: .rect(cornerRadius: 14)
                         )
-                        .foregroundStyle(Color.white)
+                        .foregroundStyle(AppColors.primaryText)
                 }
                 .buttonStyle(.plain)
                 .scaleEffect(isPressed ? 0.98 : 1.0)
@@ -595,7 +595,7 @@ struct CreateAccountView: View
                                 cornerRadius: 14,
                                 style: .continuous
                             )
-                            .fill(Color.white.opacity(0.06))
+                            .fill(AppColors.cardBackgroundLight)
                         )
                         .overlay(
                             RoundedRectangle(
@@ -603,11 +603,11 @@ struct CreateAccountView: View
                                 style: .continuous
                             )
                             .stroke(
-                                Color.white.opacity(0.12),
+                                AppColors.cardBackgroundStrong,
                                 lineWidth: 1
                             )
                         )
-                        .foregroundStyle(Color.white.opacity(0.9))
+                        .foregroundStyle(AppColors.textOpacity90)
                 }
                 .buttonStyle(.plain)
             }
@@ -618,13 +618,13 @@ struct CreateAccountView: View
                     cornerRadius: 24,
                     style: .continuous
                 )
-                .fill(Color.clear)
+                .fill(AppColors.clear)
                 .glassEffect(
                     .regular,
                     in: .rect(cornerRadius: 24)
                 )
                 .shadow(
-                    color: Color.black.opacity(0.35),
+                    color: AppColors.textShadowColor,
                     radius: 30,
                     x: 0,
                     y: 18

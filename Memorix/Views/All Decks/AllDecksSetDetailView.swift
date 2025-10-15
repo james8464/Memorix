@@ -131,7 +131,7 @@ struct SetDetailView: View
                 }
                 .font(.subheadline)
             }
-            let gameModes = ["Flashcard", "Quiz", "Blocks", "Memory Maze", "Host"]
+            let gameModes = ["Flashcard", "Quiz", "Blocks", "Memory Maze", "Tic Tac Toe"]
             LazyVGrid(
                 columns: [
                     GridItem(.flexible(minimum: 120), spacing: 12),
@@ -150,6 +150,8 @@ struct SetDetailView: View
                             NotificationCenter.default.post(name: .startQuizMode, object: set)
                         } else if title == "Blocks" {
                             NotificationCenter.default.post(name: .startBlocksMode, object: set)
+                        } else if title == "Tic Tac Toe" {
+                            NotificationCenter.default.post(name: .startTicTacToeMode, object: set)
                         }
                     })
                     {
@@ -338,4 +340,5 @@ final class SetDetailModel: ObservableObject
 extension Notification.Name {
     static let startQuizMode = Notification.Name("startQuizMode")
     static let startBlocksMode = Notification.Name("startBlocksMode")
+    static let startTicTacToeMode = Notification.Name("startTicTacToeMode")
 }

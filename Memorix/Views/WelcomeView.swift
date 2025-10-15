@@ -36,8 +36,8 @@ struct WelcomeView: View
                             RadialGradient(
                                 gradient: Gradient(
                                     colors: [
-                                        Color.accentColor.opacity(0.35),
-                                        Color.clear
+                                        AppColors.accentColorMedium,
+                                        AppColors.clear
                                     ]
                                 ),
                                 center: .center,
@@ -55,7 +55,7 @@ struct WelcomeView: View
                         .opacity(0.9)
 
                     Ellipse()
-                        .fill(Color.accentColor.opacity(0.18))
+                        .fill(AppColors.accentColorLight)
                         .frame(width: 220, height: 60)
                         .blur(radius: 22)
                         .offset(y: 78)
@@ -78,7 +78,7 @@ struct WelcomeView: View
                             design: .default
                         )
                     )
-                    .foregroundStyle(.white)
+                    .foregroundStyle(AppColors.primaryText)
                     .multilineTextAlignment(.center)
                     .minimumScaleFactor(0.5)
                     .accessibilityAddTraits(.isHeader)
@@ -103,7 +103,7 @@ struct WelcomeView: View
                     "Your personal space for all your flashcards and study progress"
                 )
                 .font(.system(size: 16))
-                .foregroundStyle(.white.opacity(0.7))
+                .foregroundStyle(AppColors.textOpacity70)
                 .multilineTextAlignment(.center)
                 .padding(.horizontal, 40)
             }
