@@ -1,5 +1,8 @@
 import SwiftUI
 import Foundation
+import SQLite3
+
+fileprivate let SQLITE_TRANSIENT = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
 
 // MARK: - Colors
 
@@ -413,6 +416,17 @@ class GameStateManager: ObservableObject
     }
 }
 
+// A struct to hold blocks game summary information
+struct BlocksSummary
+{
+    let totalBlocksPlaced: Int
+    let totalLinesCleared: Int
+    let finalScore: Int
+    let sessionsCountBlocks: Int
+    let avgTimeTakenBlocks: Double
+}
+
+
 struct BlocksView: View 
 {
     let set: FlashcardSet
@@ -432,7 +446,20 @@ struct BlocksView: View
     @State private var blocksPlaced = 0
     @State private var linesCleared = 0
     
-    // Mini popup for flashcard questions
+    // Database and session tracking
+    @State private var sessionStarted = false
+    @State private var sessionUserId: Int? = nil
+    @State private var sessionSetId: Int? = nil
+    @State private var sessionEnded = false
+    @State private var gameStartTime: Date = Date()
+    @State private var summaryData: BlocksSummary? = nil
+    
+    // Flashcard progress tracking
+    private let scheduler = SM2Scheduler()
+    @State private var database: OpaquePointer?
+    @State private var answeredQuestions: [(question: Flashcard, isCorrect: Bool)] = []
+    
+    // Question popup state
     @State private var showQuestionPopup = false
     @State private var currentQuestion: Flashcard?
     @State private var userAnswer = ""
@@ -472,21 +499,25 @@ struct BlocksView: View
     // Generate new blocks (only called after correct answer)
     private func generateNewBlocks() 
     {
-        let newBlocks = generateRandomBlocks()
-        for (index, block) in newBlocks.enumerated() 
+        // Only generate new blocks for empty slots
+        for index in 0..<availableBlocks.count 
         {
-            if index < availableBlocks.count 
+            if availableBlocks[index] == nil 
             {
-                availableBlocks[index] = block
+                let newBlocks = generateRandomBlocks(count: 1)
+                if !newBlocks.isEmpty 
+                {
+                    availableBlocks[index] = newBlocks[0]
+                }
             }
         }
     }
     
-    // Check if all blocks are used and show popup if needed
+    // Check if all blocks are used and show question popup if needed
     private func checkIfAllBlocksUsed() 
     {
         let allEmpty = availableBlocks.allSatisfy({ $0 == nil })
-        if allEmpty && !showQuestionPopup 
+        if allEmpty 
         {
             displayQuestionPopup()
         }
@@ -552,6 +583,9 @@ struct BlocksView: View
         
         isAnswerCorrect = userAnswerTrimmed.lowercased() == correctAnswer.lowercased()
         
+        // Track the answered question for database updates
+        answeredQuestions.append((question: question, isCorrect: isAnswerCorrect == true))
+        
         if isAnswerCorrect == true 
         {
             // Correct answer - wait 0.5 seconds then animate out and give new blocks
@@ -589,7 +623,7 @@ struct BlocksView: View
         guard let question = getRandomFlashcard() else { 
             // No more questions available, close popup and check for game over
             showQuestionPopup = false
-            checkForGameOverAfterPopup()
+            checkForGameOver()
             return 
         }
         currentQuestion = question
@@ -601,6 +635,90 @@ struct BlocksView: View
         withAnimation(.easeOut(duration: 0.3)) {
             isAnimatingIn = true
         }
+    }
+    
+    // Ensure flashcard exists in database and return its ID
+    private func ensureFlashcardId(for question: Flashcard) -> Int64?
+    {
+        guard let database = self.database else 
+        { 
+            return nil 
+        }
+        guard let sessionSetId = self.sessionSetId else 
+        { 
+            return nil 
+        }
+        
+        var statement: OpaquePointer?
+        
+        // Get plain text versions for database operations
+        let term = question.plainTerm
+        let definition = question.plainDefinition
+        
+        guard !term.isEmpty, !definition.isEmpty else 
+        { 
+            return nil 
+        }
+        
+        var flashcardId: Int64 = 0
+        
+        // First, try to find existing flashcard
+        let findSQL = "SELECT id FROM flashcards WHERE set_id=? AND term=? AND definition=? LIMIT 1;"
+        if sqlite3_prepare_v2(database, findSQL, -1, &statement, nil) == SQLITE_OK 
+        {
+            sqlite3_bind_int64(statement, 1, Int64(sessionSetId))
+            sqlite3_bind_text(statement, 2, (term as NSString).utf8String, -1, SQLITE_TRANSIENT)
+            sqlite3_bind_text(statement, 3, (definition as NSString).utf8String, -1, SQLITE_TRANSIENT)
+            
+            if sqlite3_step(statement) == SQLITE_ROW 
+            {
+                flashcardId = sqlite3_column_int64(statement, 0)
+            }
+            sqlite3_finalize(statement)
+        }
+        
+        // If not found, create new flashcard
+        if flashcardId == 0 
+        {
+            let nextId = DatabaseManager.nextAvailableId(db: database, table: "flashcards") ?? 1
+            let insertSQL = "INSERT INTO flashcards (id, set_id, term, definition) VALUES (?,?,?,?);"
+            
+            if sqlite3_prepare_v2(database, insertSQL, -1, &statement, nil) == SQLITE_OK 
+            {
+                sqlite3_bind_int64(statement, 1, sqlite3_int64(nextId))
+                sqlite3_bind_int64(statement, 2, Int64(sessionSetId))
+                sqlite3_bind_text(statement, 3, (term as NSString).utf8String, -1, SQLITE_TRANSIENT)
+                sqlite3_bind_text(statement, 4, (definition as NSString).utf8String, -1, SQLITE_TRANSIENT)
+                
+                if sqlite3_step(statement) == SQLITE_DONE 
+                {
+                    flashcardId = sqlite3_int64(nextId)
+                }
+                sqlite3_finalize(statement)
+            }
+        }
+        
+        return flashcardId == 0 ? nil : flashcardId
+    }
+    
+    // Commit all answered questions to the database
+    private func commitAnsweredQuestions()
+    {
+        guard let userId = sessionUserId else { return }
+        
+        for (question, isCorrect) in answeredQuestions 
+        {
+            let score: Score = isCorrect ? .good : .blackout
+            let evaluation = Evaluation(score: score)
+            
+            if let flashcardId = ensureFlashcardId(for: question) 
+            {
+                scheduler.updateProgress(for: Int(flashcardId), userId: userId, evaluation: evaluation)
+            }
+        }
+        
+        // Clear the answered questions array
+        answeredQuestions.removeAll()
     }
     
     // Check if any of the available blocks can be placed anywhere on the board
@@ -663,25 +781,166 @@ struct BlocksView: View
     // Check for game over and show results if needed
     private func checkForGameOver() 
     {
-        // Don't trigger game over if we're about to show a question popup
+        // Don't trigger game over if we're showing a question popup
         // The game should only end if no blocks can be placed and we're not in a popup state
         if !canPlaceAnyBlock() && !showQuestionPopup 
         {
             gameOver = true
-            showResults = true
+            finishGame()
         }
     }
     
-    // Check for game over after popup interaction (for wrong answers with no more questions)
-    private func checkForGameOverAfterPopup() 
+    // Setup database and session tracking
+    private func setupDatabaseAndSession() 
     {
-        // If we're not showing the popup and no blocks can be placed, end the game
-        if !showQuestionPopup && !canPlaceAnyBlock() 
+        let setName = set.name
+        
+        do 
+        { 
+            _ = try DatabaseManager.ensureDatabaseExists() 
+        } 
+        catch 
+        { 
+            return 
+        }
+        
+        var db: OpaquePointer?
+        guard sqlite3_open(DatabaseManager.databaseURL.path, &db) == SQLITE_OK else 
+        { 
+            return 
+        }
+        self.database = db
+        
+        // Get user ID from UserSession
+        if let username = UserSession.currentUsername 
         {
-            gameOver = true
-            showResults = true
+            sessionUserId = SetPersistence.dbUserId(for: username, db: db)
+        }
+        
+        // Get set ID from database
+        var statement: OpaquePointer?
+        let sql = "SELECT id FROM flashcard_sets WHERE name=? LIMIT 1;"
+        
+        if sqlite3_prepare_v2(database, sql, -1, &statement, nil) == SQLITE_OK 
+        {
+            sqlite3_bind_text(statement, 1, (setName as NSString).utf8String, -1, SQLITE_TRANSIENT)
+            
+            if sqlite3_step(statement) == SQLITE_ROW 
+            {
+                sessionSetId = Int(sqlite3_column_int64(statement, 0))
+            }
+            sqlite3_finalize(statement)
+        }
+        
+        // Start session tracking
+        if let userId = sessionUserId, let setId = sessionSetId 
+        {
+            GameSessionTracker.shared.startSession(userId: userId, setId: setId, mode: .blocks)
+            sessionStarted = true
+            gameStartTime = Date()
         }
     }
+    
+    // Finish the game and update database
+    private func finishGame() 
+    {
+        // Commit all answered questions to the database
+        commitAnsweredQuestions()
+        
+        // End session tracking
+        if sessionStarted, !sessionEnded, let userId = sessionUserId, let setId = sessionSetId 
+        {
+            GameSessionTracker.shared.endSession(userId: userId, setId: setId, mode: .blocks)
+            sessionEnded = true
+        }
+        
+        // Load and present summary
+        loadAndPresentSummary()
+        showResults = true
+    }
+    
+    // Load summary data from database and present it
+    private func loadAndPresentSummary() 
+    {
+        guard let userId = sessionUserId, let setId = sessionSetId else 
+        {
+            showBasicSummary()
+            return
+        }
+        
+        do 
+        { 
+            _ = try DatabaseManager.ensureDatabaseExists() 
+        } 
+        catch 
+        {
+            showBasicSummary()
+            return
+        }
+        
+        var database: OpaquePointer?
+        guard sqlite3_open(DatabaseManager.databaseURL.path, &database) == SQLITE_OK else 
+        {
+            showBasicSummary()
+            return
+        }
+        
+        defer 
+        { 
+            if let database 
+            { 
+                sqlite3_close(database) 
+            } 
+        }
+        
+        _ = sqlite3_exec(database, "PRAGMA foreign_keys = ON;", nil, nil, nil)
+
+        var sessionsCountBlocks: Int = 0
+        var avgTimeTakenBlocks: Double = 0.0
+
+        var statement: OpaquePointer?
+        let sql = "SELECT sessions_count_blocks, avg_time_taken_blocks FROM user_set_progress WHERE user_id=? AND set_id=? LIMIT 1;"
+        
+        if sqlite3_prepare_v2(database, sql, -1, &statement, nil) == SQLITE_OK 
+        {
+            sqlite3_bind_int64(statement, 1, sqlite3_int64(userId))
+            sqlite3_bind_int64(statement, 2, sqlite3_int64(setId))
+            
+            if sqlite3_step(statement) == SQLITE_ROW 
+            {
+                sessionsCountBlocks = Int(sqlite3_column_int64(statement, 0))
+                avgTimeTakenBlocks = sqlite3_column_double(statement, 1)
+            }
+            sqlite3_finalize(statement)
+        }
+
+        DispatchQueue.main.async 
+        {
+            self.summaryData = BlocksSummary(
+                totalBlocksPlaced: self.blocksPlaced,
+                totalLinesCleared: self.linesCleared,
+                finalScore: self.gameState.getScore(),
+                sessionsCountBlocks: sessionsCountBlocks,
+                avgTimeTakenBlocks: avgTimeTakenBlocks
+            )
+        }
+    }
+    
+    // Show basic summary without database data
+    private func showBasicSummary() 
+    {
+        DispatchQueue.main.async 
+        {
+            self.summaryData = BlocksSummary(
+                totalBlocksPlaced: self.blocksPlaced,
+                totalLinesCleared: self.linesCleared,
+                finalScore: self.gameState.getScore(),
+                sessionsCountBlocks: 0,
+                avgTimeTakenBlocks: 0.0
+            )
+        }
+    }
+    
     
     var body: some View 
     {
@@ -738,11 +997,11 @@ struct BlocksView: View
                           boardColor: boardColor,
                           cellEmptyColor: cellEmptyColor,
                           cellFilledColor: cellFilledColor,
-                          onBlocksUsed: checkIfAllBlocksUsed,
                           onPlacementFailed: { shakeBlockHolder = true },
                           clearingCells: $clearingCells,
                           onBlockPlaced: { 
                               blocksPlaced += 1
+                              checkIfAllBlocksUsed()
                               checkForGameOver()
                           },
                           onLinesCleared: { count in
@@ -762,6 +1021,9 @@ struct BlocksView: View
         .navigationTitle("Blocks")
         .onAppear 
         {
+            // Setup database and session tracking
+            setupDatabaseAndSession()
+            
             // Initialize blocks when view appears
             let allEmpty = availableBlocks.allSatisfy({ $0 == nil })
             if allEmpty 
@@ -772,6 +1034,21 @@ struct BlocksView: View
         .sheet(isPresented: $showResults)
         {
             resultsSheetView
+        }
+        .onDisappear
+        {
+            if sessionStarted, !sessionEnded, let userId = sessionUserId, let setId = sessionSetId
+            {
+                GameSessionTracker.shared.endSession(userId: userId, setId: setId, mode: .blocks)
+                sessionEnded = true
+            }
+            
+            // Close database connection
+            if let database = database 
+            { 
+                sqlite3_close(database) 
+                self.database = nil
+            }
         }
         .overlay(
             // Question popup overlay
@@ -791,6 +1068,12 @@ struct BlocksView: View
     @ViewBuilder
     private var resultsSheetView: some View
     {
+        let totalBlocksPlaced = summaryData?.totalBlocksPlaced ?? blocksPlaced
+        let totalLinesCleared = summaryData?.totalLinesCleared ?? linesCleared
+        let finalScore = summaryData?.finalScore ?? gameState.getScore()
+        let sessionsCountBlocks = summaryData?.sessionsCountBlocks ?? 0
+        let avgTimeTakenBlocks = summaryData?.avgTimeTakenBlocks ?? 0.0
+        
         VStack(spacing: 12)
         {
             Text("Game Over")
@@ -801,21 +1084,21 @@ struct BlocksView: View
             { 
                 Text("Final Score").foregroundStyle(.white.opacity(0.85))
                 Spacer()
-                Text("\(gameState.getScore())").foregroundStyle(.white) 
+                Text("\(finalScore)").foregroundStyle(.white) 
             }
             
             HStack
             { 
                 Text("Blocks Placed").foregroundStyle(.white.opacity(0.85))
                 Spacer()
-                Text("\(blocksPlaced)").foregroundStyle(.white) 
+                Text("\(totalBlocksPlaced)").foregroundStyle(.white) 
             }
             
             HStack
             {
                 Text("Lines Cleared").foregroundStyle(.white.opacity(0.85))
                 Spacer()
-                Text("\(linesCleared)").foregroundStyle(.white)
+                Text("\(totalLinesCleared)").foregroundStyle(.white)
             }
             
             HStack
@@ -823,6 +1106,20 @@ struct BlocksView: View
                 Text("Blocks Remaining").foregroundStyle(.white.opacity(0.85))
                 Spacer()
                 Text("\(availableBlocks.compactMap { $0 }.count)").foregroundStyle(.white) 
+            }
+            
+            HStack
+            { 
+                Text("Total Sessions").foregroundStyle(.white.opacity(0.85))
+                Spacer()
+                Text("\(sessionsCountBlocks)").foregroundStyle(.white) 
+            }
+            
+            HStack
+            { 
+                Text("Avg Time/Session").foregroundStyle(.white.opacity(0.85))
+                Spacer()
+                Text(String(format: "%.1fs", avgTimeTakenBlocks)).foregroundStyle(.white) 
             }
             
             Button("Done")
@@ -1048,6 +1345,7 @@ struct BlocksView: View
         }
         return "paperplane.fill"
     }
+    
 } // End of BlocksView
 
 // Board view that draws a 10x10 grid
@@ -1055,11 +1353,10 @@ struct BoardView: View
 {
     @Binding var grid: [[Color?]]
     @Binding var availableBlocks: [BlockShape?]
-
+    
     var boardColor: Color
     var cellEmptyColor: Color
     var cellFilledColor: Color
-    var onBlocksUsed: () -> Void
     var onPlacementFailed: () -> Void
     @Binding var clearingCells: Set<GridPosition>
     var onBlockPlaced: () -> Void
@@ -1272,9 +1569,6 @@ struct BoardView: View
                         
                         // Remove the used block by setting it to nil
                         availableBlocks[blockIndex] = nil
-                        
-                        // Generate new blocks if needed
-                        onBlocksUsed()
                         
                         // Notify that a block was placed
                         onBlockPlaced()
@@ -1499,3 +1793,4 @@ struct BlockHolder: View
 
 
  
+
