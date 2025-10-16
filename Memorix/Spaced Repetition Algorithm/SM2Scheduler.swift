@@ -161,14 +161,12 @@ public final class SM2Scheduler
             var _setTotalAttempts: Int64 = 0
             var _setCorrectAttempts: Int64 = 0
             var _setAvgDifficulty: Double = 0.0
-            var _cardCountWithAvg: Int64 = 0
             let _aggSQL =
             """
             SELECT 
                 IFNULL(SUM(total_attempts),0),
                 IFNULL(SUM(correct_attempts),0),
-                IFNULL(AVG(NULLIF(avg_difficulty,0.0)),0.0),
-                COUNT(CASE WHEN avg_difficulty IS NOT NULL THEN 1 END)
+                IFNULL(AVG(NULLIF(avg_difficulty,0.0)),0.0)
             FROM user_flashcard_progress p
             JOIN flashcards f ON f.id = p.flashcard_id
             WHERE p.user_id=? AND f.set_id=?;
@@ -182,7 +180,6 @@ public final class SM2Scheduler
                     _setTotalAttempts = sqlite3_column_int64(_stmt, 0)
                     _setCorrectAttempts = sqlite3_column_int64(_stmt, 1)
                     _setAvgDifficulty = sqlite3_column_double(_stmt, 2)
-                    _cardCountWithAvg = sqlite3_column_int64(_stmt, 3)
                 }
                 sqlite3_finalize(_stmt)
             }

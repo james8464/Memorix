@@ -21,6 +21,10 @@ struct HomeView: View
     @State private var quizIncludeDefToTerm: Bool = true
     @State private var quizQuestionCountText: String = ""
 
+    @State private var showTicTacToeOptions: Bool = false
+    @State private var pendingTicTacToeSet: FlashcardSet? = nil
+    @State private var ticTacToeGameMode: TicTacToeGameMode = .playerVsPlayer
+
     private enum HomeSection
     {
         case overview
@@ -144,10 +148,10 @@ struct HomeView: View
             )
         ) { _notification in
             if let _set = _notification.object as? FlashcardSet {
-                ticTacToeSet = _set
-                withAnimation(.easeInOut(duration: 0.18)) {
-                    selectedSection = .ticTacToe
-                }
+                // Reset Tic Tac Toe options to defaults
+                ticTacToeGameMode = .playerVsPlayer
+                pendingTicTacToeSet = _set
+                showTicTacToeOptions = true
             }
         }
         .onChange(of: selectedSection)
@@ -197,6 +201,27 @@ struct HomeView: View
                         withAnimation(.easeInOut(duration: 0.18)) {
                             selectedSection = .quiz
                         }
+                    }
+                }
+            )
+            .presentationCornerRadius(20)
+            .presentationBackground(.ultraThinMaterial)
+        }
+        .sheet(isPresented: $showTicTacToeOptions) {
+            TicTacToeOptionsSheet(
+                deckName: pendingTicTacToeSet?.name ?? "",
+                gameMode: $ticTacToeGameMode,
+                onCancel: {
+                    showTicTacToeOptions = false
+                    pendingTicTacToeSet = nil
+                },
+                onStart: {
+                    guard let set = pendingTicTacToeSet else { return }
+                    ticTacToeSet = set
+                    showTicTacToeOptions = false
+                    pendingTicTacToeSet = nil
+                    withAnimation(.easeInOut(duration: 0.18)) {
+                        selectedSection = .ticTacToe
                     }
                 }
             )
@@ -516,6 +541,7 @@ struct HomeView: View
             if let _set = ticTacToeSet {
                 TicTacToeView(
                     set: _set,
+                    gameMode: ticTacToeGameMode,
                     onBack: {
                         withAnimation(.easeInOut(duration: 0.18)) {
                             selectedSection = .allDecks

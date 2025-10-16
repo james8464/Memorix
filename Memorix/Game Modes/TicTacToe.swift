@@ -71,9 +71,11 @@ class TicTacToeGameEngine: ObservableObject
     @Published private var _moveCount: Int
     
     private let _boardSize = 3
+    private var _gameMode: TicTacToeGameMode
     
-    init()
+    init(gameMode: TicTacToeGameMode = .playerVsPlayer)
     {
+        self._gameMode = gameMode
         self._board = Array(
             repeating: Array(
                 repeating: .empty,
@@ -135,6 +137,8 @@ class TicTacToeGameEngine: ObservableObject
         if _gameState == .playing
         {
             switchPlayer()
+            
+            // AI move will be handled by the view
         }
         
         return true
@@ -153,6 +157,121 @@ class TicTacToeGameEngine: ObservableObject
         _currentPlayer = .x
         _gameState = .playing
         _moveCount = 0
+    }
+    
+    /// Sets the game mode (for initialization after creation)
+    func setGameMode(_ gameMode: TicTacToeGameMode)
+    {
+        _gameMode = gameMode
+    }
+    
+    /// Makes an AI move (simple strategy)
+    func makeAIMove(gameMode: TicTacToeGameMode)
+    {
+        guard gameMode == .playerVsComputer && _currentPlayer == .o && _gameState == .playing else
+        {
+            return
+        }
+        
+        let aiMove = getBestMove()
+        _ = makeMove(at: aiMove)
+    }
+    
+    /// Gets the best move for the AI using a simple strategy
+    private func getBestMove() -> TicTacToePosition
+    {
+        // First, try to win
+        if let winningMove = findWinningMove(for: .o)
+        {
+            return winningMove
+        }
+        
+        // Then, try to block the player from winning
+        if let blockingMove = findWinningMove(for: .x)
+        {
+            return blockingMove
+        }
+        
+        // If center is available, take it
+        if _board[1][1] == .empty
+        {
+            return TicTacToePosition(1, 1)
+        }
+        
+        // Take any available corner
+        let corners = [
+            TicTacToePosition(0, 0), TicTacToePosition(0, 2),
+            TicTacToePosition(2, 0), TicTacToePosition(2, 2)
+        ]
+        
+        for corner in corners
+        {
+            if _board[corner.row][corner.column] == .empty
+            {
+                return corner
+            }
+        }
+        
+        // Take any available edge
+        let edges = [
+            TicTacToePosition(0, 1), TicTacToePosition(1, 0),
+            TicTacToePosition(1, 2), TicTacToePosition(2, 1)
+        ]
+        
+        for edge in edges
+        {
+            if _board[edge.row][edge.column] == .empty
+            {
+                return edge
+            }
+        }
+        
+        // Fallback (should never reach here in a valid game)
+        return TicTacToePosition(0, 0)
+    }
+    
+    /// Finds a winning move for the specified player
+    private func findWinningMove(for player: TicTacToePlayer) -> TicTacToePosition?
+    {
+        // Check all possible lines
+        let lines = [
+            // Rows
+            [TicTacToePosition(0, 0), TicTacToePosition(0, 1), TicTacToePosition(0, 2)],
+            [TicTacToePosition(1, 0), TicTacToePosition(1, 1), TicTacToePosition(1, 2)],
+            [TicTacToePosition(2, 0), TicTacToePosition(2, 1), TicTacToePosition(2, 2)],
+            // Columns
+            [TicTacToePosition(0, 0), TicTacToePosition(1, 0), TicTacToePosition(2, 0)],
+            [TicTacToePosition(0, 1), TicTacToePosition(1, 1), TicTacToePosition(2, 1)],
+            [TicTacToePosition(0, 2), TicTacToePosition(1, 2), TicTacToePosition(2, 2)],
+            // Diagonals
+            [TicTacToePosition(0, 0), TicTacToePosition(1, 1), TicTacToePosition(2, 2)],
+            [TicTacToePosition(0, 2), TicTacToePosition(1, 1), TicTacToePosition(2, 0)]
+        ]
+        
+        for line in lines
+        {
+            let playerCount = line.filter { position in
+                if case .occupied(let p) = _board[position.row][position.column]
+                {
+                    return p == player
+                }
+                return false
+            }.count
+            
+            let emptyCount = line.filter { position in
+                return _board[position.row][position.column] == .empty
+            }.count
+            
+            // If this line has 2 of the player's pieces and 1 empty, return the empty position
+            if playerCount == 2 && emptyCount == 1
+            {
+                return line.first { position in
+                    return _board[position.row][position.column] == .empty
+                }
+            }
+        }
+        
+        return nil
     }
     
     // MARK: - Private Methods
@@ -257,9 +376,11 @@ class TicTacToeGameEngine: ObservableObject
 struct TicTacToeView: View
 {
     let set: FlashcardSet
+    let gameMode: TicTacToeGameMode
     let onBack: () -> Void
-    @StateObject private var _gameEngine = TicTacToeGameEngine()
+    @State private var _gameEngine: TicTacToeGameEngine
     @State private var _showGameOverAlert = false
+    @State private var _gameResetTrigger = 0
     
     // Question popup state
     @State private var _showQuestionPopup = false
@@ -270,6 +391,13 @@ struct TicTacToeView: View
     @State private var _isAnimatingOut = false
     @State private var _isAnimatingIn = false
     @State private var _pendingMove: TicTacToePosition?
+    
+    init(set: FlashcardSet, gameMode: TicTacToeGameMode, onBack: @escaping () -> Void) {
+        self.set = set
+        self.gameMode = gameMode
+        self.onBack = onBack
+        self._gameEngine = TicTacToeGameEngine(gameMode: gameMode)
+    }
     
     var body: some View
     {
@@ -287,7 +415,6 @@ struct TicTacToeView: View
                 
                 gameBoardView
                 gameStatusView
-                controlButtonsView
                 
                 Spacer(minLength: 8)
             }
@@ -316,6 +443,11 @@ struct TicTacToeView: View
             Button("New Game")
             {
                 _gameEngine.resetGame()
+                _gameResetTrigger += 1
+            }
+            Button("Exit", role: .cancel)
+            {
+                onBack()
             }
         } message:
         {
@@ -370,6 +502,7 @@ struct TicTacToeView: View
                 }
             }
         }
+        .id(_gameResetTrigger)
         .padding(20)
         .background(
             RoundedRectangle(cornerRadius: 16)
@@ -409,14 +542,6 @@ struct TicTacToeView: View
         }
     }
     
-    private var controlButtonsView: some View
-    {
-        Button("New Game")
-        {
-            _gameEngine.resetGame()
-        }
-        .buttonStyle(TicTacToeButtonStyle())
-    }
     
     // MARK: - Helper Views
     
@@ -478,9 +603,37 @@ struct TicTacToeView: View
         switch _gameEngine.gameState
         {
         case .playing:
-            return "Player \(_gameEngine.currentPlayer.rawValue)'s turn"
+            if gameMode == .playerVsComputer
+            {
+                if _gameEngine.currentPlayer == .x
+                {
+                    return "Your turn"
+                }
+                else
+                {
+                    return "Computer's turn"
+                }
+            }
+            else
+            {
+                return "Player \(_gameEngine.currentPlayer.rawValue)'s turn"
+            }
         case .won(let player, _):
-            return "Player \(player.rawValue) wins!"
+            if gameMode == .playerVsComputer
+            {
+                if player == .x
+                {
+                    return "You win!"
+                }
+                else
+                {
+                    return "Computer wins!"
+                }
+            }
+            else
+            {
+                return "Player \(player.rawValue) wins!"
+            }
         case .draw:
             return "It's a draw!"
         }
@@ -491,9 +644,23 @@ struct TicTacToeView: View
         switch _gameEngine.gameState
         {
         case .won(let player, _):
-            return "Congratulations! Player \(player.rawValue) wins!"
+            if gameMode == .playerVsComputer
+            {
+                if player == .x
+                {
+                    return "Congratulations! You win!"
+                }
+                else
+                {
+                    return "Computer wins"
+                }
+            }
+            else
+            {
+                return "Congratulations! Player \(player.rawValue) wins!"
+            }
         case .draw:
-            return "The game ended in a draw. Good game!"
+            return "The game ended in a draw."
         case .playing:
             return ""
         }
@@ -506,6 +673,12 @@ struct TicTacToeView: View
         // Only allow moves if game is still playing and cell is empty
         guard _gameEngine.gameState == .playing,
               _gameEngine.board[position.row][position.column] == .empty else
+        {
+            return
+        }
+        
+        // In AI mode, only allow player (X) to make moves
+        if gameMode == .playerVsComputer && _gameEngine.currentPlayer == .o
         {
             return
         }
@@ -597,6 +770,12 @@ struct TicTacToeView: View
                     {
                         _ = _gameEngine.makeMove(at: pendingMove)
                         _pendingMove = nil
+                        
+                        // If it's now the AI's turn, make the AI move immediately
+                        if gameMode == .playerVsComputer && _gameEngine.currentPlayer == .o && _gameEngine.gameState == .playing
+                        {
+                            _gameEngine.makeAIMove(gameMode: gameMode)
+                        }
                     }
                     
                     _isWaitingForDelay = false
@@ -843,7 +1022,7 @@ struct TicTacToeCellView: View
             
             cellContent
         }
-        .frame(width: 80, height: 80)
+        .frame(width: 100, height: 100)
         .aspectRatio(1, contentMode: .fit)
         .contentShape(Rectangle())
         .onTapGesture

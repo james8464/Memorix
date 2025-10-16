@@ -309,33 +309,33 @@ func createBlock(ofType type: BlockShapeType) -> BlockShape
 {
     switch type 
     {
-    case .single:
-        return SingleBlock()
-    case .twoHorizontal:
-        return TwoBlockShape()
-    case .threeHorizontal:
-        return ThreeBlockShape()
-    case .fourHorizontal:
-        return FourBlockShape()
-    case .fiveHorizontal:
-        return FiveBlockShape()
-    case .lShape:
-        return LBlockShape()
-    case .tShape:
-        return TBlockShape()
-    case .square:
-        return SquareBlockShape()
-    case .zShape:
-        return ZBlockShape()
-    case .plusShape:
-        return PlusBlockShape()
-    case .corner:
-        return CornerBlockShape()
-    case .step:
-        return StepBlockShape()
+        case .single:
+            return SingleBlock()
+        case .twoHorizontal:
+            return TwoBlockShape()
+        case .threeHorizontal:
+            return ThreeBlockShape()
+        case .fourHorizontal:
+            return FourBlockShape()
+        case .fiveHorizontal:
+            return FiveBlockShape()
+        case .lShape:
+            return LBlockShape()
+        case .tShape:
+            return TBlockShape()
+        case .square:
+            return SquareBlockShape()
+        case .zShape:
+            return ZBlockShape()
+        case .plusShape:
+            return PlusBlockShape()
+        case .corner:
+            return CornerBlockShape()
+        case .step:
+            return StepBlockShape()
+        }
     }
-}
-
+    
 // Generate random block shapes
 func generateRandomBlocks(count: Int = 3) -> [BlockShape] 
 {
@@ -425,7 +425,7 @@ struct BlocksView: View
     @State private var shakeBlockHolder = false
     @State private var clearingCells: Set<GridPosition> = []
     @StateObject private var gameState = GameStateManager.shared
-    
+
     // Game over and results
     @State private var showResults = false
     @State private var gameOver = false
@@ -1332,7 +1332,7 @@ struct BoardView: View
 {
     @Binding var grid: [[Color?]]
     @Binding var availableBlocks: [BlockShape?]
-    
+
     var boardColor: Color
     var cellEmptyColor: Color
     var cellFilledColor: Color
@@ -1512,9 +1512,9 @@ struct BoardView: View
             return false 
         }
         
-        _ = provider.loadObject(ofClass: String.self) { str, _ in
-            guard let payload = str else { return }
-            
+                                            _ = provider.loadObject(ofClass: String.self) { str, _ in
+                                                guard let payload = str else { return }
+
             // Expected payload format: "block:<uuid>:<dragPayload>:<dragSubRow>:<dragSubCol>"
             let parts = payload.split(separator: ":")
             guard parts.count == 5,
@@ -1523,48 +1523,48 @@ struct BoardView: View
                   let draggedSubRow = Int(parts[3]),
                   let draggedSubCol = Int(parts[4]) else 
             {
-                return
-            }
-            
-            // Find the matching block shape by id
+                                                    return
+                                                }
+
+                                                // Find the matching block shape by id
             if let blockIndex = availableBlocks.firstIndex(where: { $0?.id == draggedBlockId }),
                let block = availableBlocks[blockIndex] 
             {
-                // Check if all cells can be placed
+                                                    // Check if all cells can be placed
                 let canPlace = canPlaceBlock(block: block, targetRow: targetRow, targetCol: targetCol, draggedSubRow: draggedSubRow, draggedSubCol: draggedSubCol)
                 
                 if canPlace 
                 {
                     DispatchQueue.main.async 
                     {
-                        // Place all cells of the block with their color
+                                                            // Place all cells of the block with their color
                         placeBlock(block: block, targetRow: targetRow, targetCol: targetCol, draggedSubRow: draggedSubRow, draggedSubCol: draggedSubCol)
-                        
-                        // Add score for placing the piece
+                                                            
+                                                            // Add score for placing the piece
                         GameStateManager.shared.placePiece(block)
-                        
-                        // Clear any completed lines created by this placement
-                        clearCompletedLines()
-                        
-                        // Remove the used block by setting it to nil
+                                                            
+                                                            // Clear any completed lines created by this placement
+                                                            clearCompletedLines()
+
+                                                            // Remove the used block by setting it to nil
                         availableBlocks[blockIndex] = nil
-                        
+                                                            
                         // Notify that a block was placed
                         onBlockPlaced()
-                    }
+                                                        }
                 } 
                 else 
                 {
-                    // Placement failed - trigger shake animation
+                                                        // Placement failed - trigger shake animation
                     DispatchQueue.main.async 
                     {
-                        onPlacementFailed()
-                    }
-                }
-            }
-        }
-        return true
-    }
+                                                            onPlacementFailed()
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                            return true
+                                        }
     
     // Check if a block can be placed at the target location
     private func canPlaceBlock(block: BlockShape, targetRow: Int, targetCol: Int, draggedSubRow: Int, draggedSubCol: Int) -> Bool
@@ -1577,8 +1577,8 @@ struct BoardView: View
             // Check if position is within grid bounds
             if targetRowForCell >= 10 || targetColForCell >= 10 || targetRowForCell < 0 || targetColForCell < 0 
             {
-                return false
-            }
+                                        return false
+                                    }
             
             // Check if position is already filled
             if grid[targetRowForCell][targetColForCell] != nil 
