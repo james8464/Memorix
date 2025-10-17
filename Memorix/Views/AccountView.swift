@@ -9,8 +9,12 @@ struct AccountView: View
     @State private var confirmPassword: String = ""
     @State private var profileImage: NSImage? = nil
     @State private var notificationsEnabled: Bool = true
-    @State private var emailNotifications: Bool = true
     @State private var pushNotifications: Bool = false
+    @State private var streakReminders: Bool = true
+    @State private var dailyStudyReminders: Bool = true
+    @State private var maxNotificationsPerDay: Int = 3
+    @State private var reminderTime: Date = Calendar.current.date(from: DateComponents(hour: 20, minute: 0)) ?? Date()
+    @State private var weekendReminders: Bool = false
     @State private var themeSelection: ThemeOption = .system
     @State private var homeContentDisplay: HomeContentOption = .recent
     @State private var showingImagePicker: Bool = false
@@ -78,24 +82,6 @@ struct AccountView: View
             .padding(.vertical, 16)
         }
         .background(AppColors.background)
-        .overlay(alignment: .topTrailing)
-        {
-            UnifiedSearchBar(
-                username: UserSession.currentUsername,
-                placeholder: "Search decks, cards…"
-            )
-            { hit in
-                #if DEBUG
-                let s = String(format: "%.2f", hit.score)
-                print(
-                    "[AccountView] Selected search hit: \(hit.name) [\(hit.type)] score=\(s) (id=\(hit.id))"
-                )
-                #endif
-            }
-            .frame(maxWidth: 360)
-            .padding(.top, 16)
-            .padding(.horizontal, 16)
-        }
         .sheet(isPresented: $showingImagePicker) {
             ImagePickerView(selectedImage: $profileImage)
         }
@@ -296,7 +282,7 @@ struct AccountView: View
         {
             sectionHeader(title: "Appearance", icon: "paintbrush")
             
-            VStack(spacing: 12)
+            VStack(spacing: 16)
             {
                 HStack(spacing: 12)
                 {
@@ -309,22 +295,16 @@ struct AccountView: View
                         .foregroundStyle(AppColors.primaryText)
                     
                     Spacer()
-                    
-                    Picker("Theme", selection: $themeSelection)
-                    {
-                        ForEach(ThemeOption.allCases, id: \.self) { option in
-                            HStack
-                            {
-                                Image(systemName: option.icon)
-                                Text(option.rawValue)
-                            }
-                            .tag(option)
-                        }
-                    }
-                    .pickerStyle(.menu)
-                    .frame(width: 120)
                 }
                 .padding(.vertical, 8)
+                
+                // Theme selection buttons
+                HStack(spacing: 12)
+                {
+                    ForEach(ThemeOption.allCases, id: \.self) { option in
+                        themeButton(option: option)
+                    }
+                }
             }
         }
         .padding(20)
@@ -347,7 +327,7 @@ struct AccountView: View
         {
             sectionHeader(title: "Content Preferences", icon: "rectangle.grid.2x2")
             
-            VStack(spacing: 12)
+            VStack(spacing: 16)
             {
                 HStack(spacing: 12)
                 {
@@ -360,22 +340,16 @@ struct AccountView: View
                         .foregroundStyle(AppColors.primaryText)
                     
                     Spacer()
-                    
-                    Picker("Home Content", selection: $homeContentDisplay)
-                    {
-                        ForEach(HomeContentOption.allCases, id: \.self) { option in
-                            HStack
-                            {
-                                Image(systemName: option.icon)
-                                Text(option.rawValue)
-                            }
-                            .tag(option)
-                        }
-                    }
-                    .pickerStyle(.menu)
-                    .frame(width: 140)
                 }
                 .padding(.vertical, 8)
+                
+                // Home content selection buttons
+                HStack(spacing: 12)
+                {
+                    ForEach(HomeContentOption.allCases, id: \.self) { option in
+                        homeContentButton(option: option)
+                    }
+                }
             }
         }
         .padding(20)
@@ -413,21 +387,106 @@ struct AccountView: View
                         .overlay(AppColors.dividerColor)
                     
                     notificationToggleRow(
-                        title: "Email Notifications",
-                        subtitle: "Get updates via email",
-                        isOn: $emailNotifications,
-                        icon: "envelope"
+                        title: "Push Notifications",
+                        subtitle: "Receive push notifications on your device",
+                        isOn: $pushNotifications,
+                        icon: "iphone"
                     )
                     
                     Divider()
                         .overlay(AppColors.dividerColor)
                     
                     notificationToggleRow(
-                        title: "Push Notifications",
-                        subtitle: "Receive push notifications on your device",
-                        isOn: $pushNotifications,
-                        icon: "iphone"
+                        title: "Streak Reminders",
+                        subtitle: "Get reminded to maintain your study streak",
+                        isOn: $streakReminders,
+                        icon: "flame"
                     )
+                    
+                    Divider()
+                        .overlay(AppColors.dividerColor)
+                    
+                    notificationToggleRow(
+                        title: "Daily Study Reminders",
+                        subtitle: "Reminders to study at your preferred time",
+                        isOn: $dailyStudyReminders,
+                        icon: "clock"
+                    )
+                    
+                    if dailyStudyReminders
+                    {
+                        Divider()
+                            .overlay(AppColors.dividerColor)
+                        
+                        HStack(spacing: 12)
+                        {
+                            Image(systemName: "clock.fill")
+                                .foregroundStyle(AppColors.textOpacity90)
+                                .frame(width: 20)
+                            
+                            VStack(alignment: .leading, spacing: 2)
+                            {
+                                Text("Reminder Time")
+                                    .font(.system(size: 15, weight: .medium))
+                                    .foregroundStyle(AppColors.primaryText)
+                                
+                                Text("When to receive daily study reminders")
+                                    .font(.caption)
+                                    .foregroundStyle(AppColors.textOpacity70)
+                            }
+                            
+                            Spacer()
+                            
+                            DatePicker("", selection: $reminderTime, displayedComponents: .hourAndMinute)
+                                .labelsHidden()
+                                .datePickerStyle(.compact)
+                        }
+                        .padding(.vertical, 8)
+                    }
+                    
+                    Divider()
+                        .overlay(AppColors.dividerColor)
+                    
+                    notificationToggleRow(
+                        title: "Weekend Reminders",
+                        subtitle: "Include weekends in study reminders",
+                        isOn: $weekendReminders,
+                        icon: "calendar"
+                    )
+                    
+                    Divider()
+                        .overlay(AppColors.dividerColor)
+                    
+                    HStack(spacing: 12)
+                    {
+                        Image(systemName: "number")
+                            .foregroundStyle(AppColors.textOpacity90)
+                            .frame(width: 20)
+                        
+                        VStack(alignment: .leading, spacing: 2)
+                        {
+                            Text("Max Notifications Per Day")
+                                .font(.system(size: 15, weight: .medium))
+                                .foregroundStyle(AppColors.primaryText)
+                            
+                            Text("Limit daily notification frequency")
+                                .font(.caption)
+                                .foregroundStyle(AppColors.textOpacity70)
+                        }
+                        
+                        Spacer()
+                        
+                        Picker("Max Notifications", selection: $maxNotificationsPerDay)
+                        {
+                            ForEach(1...5, id: \.self) { count in
+                                Text("\(count)")
+                                    .tag(count)
+                            }
+                        }
+                        .pickerStyle(.menu)
+                        .frame(width: 60)
+                    }
+                    .padding(.vertical, 8)
                 }
             }
         }
@@ -601,6 +660,80 @@ struct AccountView: View
                 .tint(Color.accentColor)
         }
         .padding(.vertical, 8)
+    }
+    
+    private func themeButton(option: ThemeOption) -> some View
+    {
+        Button(action: { themeSelection = option })
+        {
+            HStack(spacing: 8)
+            {
+                Image(systemName: option.icon)
+                    .font(.system(size: 14, weight: .medium))
+                    .foregroundStyle(themeSelection == option ? AppColors.primaryText : AppColors.textOpacity75)
+                
+                Text(option.rawValue)
+                    .font(.system(size: 13, weight: .medium))
+                    .foregroundStyle(themeSelection == option ? AppColors.primaryText : AppColors.textOpacity75)
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 10)
+            .background(
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .fill(AppColors.clear)
+                    .glassEffect(
+                        themeSelection == option ? .regular.interactive() : .regular,
+                        in: .rect(cornerRadius: 12)
+                    )
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .stroke(
+                        themeSelection == option ? AppColors.selectionBorder : AppColors.borderColor,
+                        lineWidth: themeSelection == option ? 1.5 : 1
+                    )
+            )
+            .scaleEffect(themeSelection == option ? 1.05 : 1.0)
+            .animation(.easeInOut(duration: 0.2), value: themeSelection)
+        }
+        .buttonStyle(.plain)
+    }
+    
+    private func homeContentButton(option: HomeContentOption) -> some View
+    {
+        Button(action: { homeContentDisplay = option })
+        {
+            HStack(spacing: 8)
+            {
+                Image(systemName: option.icon)
+                    .font(.system(size: 14, weight: .medium))
+                    .foregroundStyle(homeContentDisplay == option ? AppColors.primaryText : AppColors.textOpacity75)
+                
+                Text(option.rawValue)
+                    .font(.system(size: 13, weight: .medium))
+                    .foregroundStyle(homeContentDisplay == option ? AppColors.primaryText : AppColors.textOpacity75)
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 10)
+            .background(
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .fill(AppColors.clear)
+                    .glassEffect(
+                        homeContentDisplay == option ? .regular.interactive() : .regular,
+                        in: .rect(cornerRadius: 12)
+                    )
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .stroke(
+                        homeContentDisplay == option ? AppColors.selectionBorder : AppColors.borderColor,
+                        lineWidth: homeContentDisplay == option ? 1.5 : 1
+                    )
+            )
+            .scaleEffect(homeContentDisplay == option ? 1.05 : 1.0)
+            .animation(.easeInOut(duration: 0.2), value: homeContentDisplay)
+        }
+        .buttonStyle(.plain)
     }
 }
 
