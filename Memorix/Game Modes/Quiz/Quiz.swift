@@ -654,16 +654,28 @@ struct QuizView: View
 
     var body: some View
     {
-        VStack
+        VStack(spacing: 0)
         {
             headerView()
-            Spacer(minLength: 8)
-            questionCardView()
-            answerOptionsView()
-            Spacer(minLength: 8)
+                .padding(.horizontal, 20)
+                .padding(.top, 20)
+                .padding(.bottom, 8)
+            
+            ScrollView
+            {
+                VStack(spacing: 8)
+                {
+                    questionCardView()
+                    answerOptionsView()
+                }
+                .padding(.horizontal, 20)
+            }
+            
             navigationControlsView()
+                .padding(.horizontal, 20)
+                .padding(.bottom, 20)
+                .padding(.top, 8)
         }
-        .padding(20)
         .frame(maxWidth: .infinity)
         .sheet(isPresented: $viewModel.showSummary) 
         {

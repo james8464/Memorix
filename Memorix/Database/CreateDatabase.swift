@@ -387,7 +387,6 @@ public enum DatabaseManager
             sql: "CREATE INDEX IF NOT EXISTS idx_progress_user_flashcard ON user_flashcard_progress(user_id, flashcard_id);"
         )
 
-        try seedInitialData(db: _db)
         try syncUserFoldersWithDatabase(db: _db)
     }
 
@@ -469,36 +468,4 @@ public enum DatabaseManager
         }
     }
 
-    // insert a seed user and ensure their folder exists
-    private static func seedInitialData(db: OpaquePointer?) throws
-    {
-        let _nextId = nextAvailableId(db: db, table: "users") ?? 1
-        var _stmt: OpaquePointer? = nil
-        let _insertUserSQL = 
-        "INSERT OR IGNORE INTO users (id, username, password) VALUES (?,?,?);"
-        if sqlite3_prepare_v2(db, _insertUserSQL, -1, &_stmt, nil) == SQLITE_OK
-        {
-            sqlite3_bind_int64(_stmt, 1, _nextId)
-            sqlite3_bind_text(
-                _stmt,
-                2,
-                ("u1" as NSString).utf8String,
-                -1,
-                SQLITE_TRANSIENT
-            )
-            // store a salted hash instead of plaintext (format: "<base64Salt>:<hexHash>")
-            let _seededHash = PasswordHash.hash(password: "p1")
-            sqlite3_bind_text(
-                _stmt,
-                3,
-                (_seededHash as NSString).utf8String,
-                -1,
-                SQLITE_TRANSIENT
-            )
-            _ = sqlite3_step(_stmt)
-            sqlite3_finalize(_stmt)
-        }
-
-        try ensureUserFolderExists(username: "u1")
-    }
 }
