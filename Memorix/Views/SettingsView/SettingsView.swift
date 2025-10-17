@@ -4,60 +4,21 @@ import AppKit
 struct SettingsView: View
 {
     @Binding var currentScreen: AppScreen
+    @StateObject private var settingsManager = UserSettingsManager.shared
     @State private var username: String = UserSession.currentUsername ?? ""
     @State private var currentPassword: String = ""
     @State private var newPassword: String = ""
     @State private var confirmPassword: String = ""
     @State private var profileImage: NSImage? = nil
-    @State private var notificationsEnabled: Bool = true
-    @State private var pushNotifications: Bool = false
-    @State private var streakReminders: Bool = true
-    @State private var dailyStudyReminders: Bool = true
-    @State private var maxNotificationsPerDay: Double = 5.0
     @State private var isEditingNotifications = false
-    @State private var reminderTime: Date = Calendar.current.date(from: DateComponents(hour: 20, minute: 0)) ?? Date()
-    @State private var weekendReminders: Bool = false
-    @State private var themeSelection: ThemeOption = .system
-    @State private var homeContentDisplay: HomeContentOption = .recent
+    @State private var showingSaveAlert = false
+    @State private var saveSuccess = false
     @State private var showingImagePicker: Bool = false
-    @State private var showingDeleteAccountAlert: Bool = false
+    @State private var showingDeleteAccountSheet: Bool = false
     @State private var showingLogoutAlert: Bool = false
     @State private var showingPasswordChangeSheet: Bool = false
     @State private var showingUsernameChangeSheet: Bool = false
-    @State private var soundEffectsEnabled: Bool = SoundSettings.soundEffectsEnabled
-    @State private var quizSoundsEnabled: Bool = SoundSettings.quizSoundsEnabled
-    @State private var blocksSoundsEnabled: Bool = SoundSettings.blocksSoundsEnabled
-    @State private var ticTacToeSoundsEnabled: Bool = SoundSettings.ticTacToeSoundsEnabled
-    @State private var memoryMazeSoundsEnabled: Bool = SoundSettings.memoryMazeSoundsEnabled
-    @State private var flashcardReviewSoundsEnabled: Bool = SoundSettings.flashcardReviewSoundsEnabled
     
-    enum ThemeOption: String, CaseIterable {
-        case light = "Light"
-        case dark = "Dark"
-        case system = "System"
-        
-        var icon: String {
-            switch self {
-            case .light: return "sun.max"
-            case .dark: return "moon"
-            case .system: return "gear"
-            }
-        }
-    }
-    
-    enum HomeContentOption: String, CaseIterable {
-        case recent = "Recent"
-        case recommended = "Recommended"
-        case oldest = "Oldest"
-        
-        var icon: String {
-            switch self {
-            case .recent: return "clock"
-            case .recommended: return "star"
-            case .oldest: return "calendar"
-            }
-        }
-    }
     
     var body: some View
     {
@@ -85,11 +46,17 @@ struct SettingsView: View
                 
                 // Account Actions Section
                 accountActionsSection
+                
+                // Save Button
+                saveButtonSection
             }
             .padding(.horizontal, 20)
             .padding(.vertical, 16)
         }
         .background(AppColors.background)
+        .onAppear {
+            settingsManager.loadSettings()
+        }
         .sheet(isPresented: $showingImagePicker) {
             ImagePickerView(selectedImage: $profileImage)
         }
@@ -103,13 +70,12 @@ struct SettingsView: View
         .sheet(isPresented: $showingUsernameChangeSheet) {
             UsernameChangeSheet(username: $username, currentScreen: $currentScreen)
         }
-        .alert("Delete Account", isPresented: $showingDeleteAccountAlert) {
-            Button("Cancel", role: .cancel) { }
-            Button("Delete", role: .destructive) {
-                // TODO: Implement account deletion
-            }
-        } message: {
-            Text("This action cannot be undone. All your data will be permanently deleted.")
+        .sheet(isPresented: $showingDeleteAccountSheet) {
+            DeleteAccountSheet(
+                isPresented: $showingDeleteAccountSheet,
+                currentScreen: $currentScreen,
+                onDelete: {}
+            )
         }
         .alert("Log Out", isPresented: $showingLogoutAlert) {
             Button("Cancel", role: .cancel) { }
@@ -359,11 +325,11 @@ struct SettingsView: View
                 notificationToggleRow(
                     title: "Enable Notifications",
                     subtitle: "Receive notifications about your study progress",
-                    isOn: $notificationsEnabled,
+                    isOn: $settingsManager.settings.notificationsEnabled,
                     icon: "bell"
                 )
                 
-                if notificationsEnabled
+                if settingsManager.settings.notificationsEnabled
                 {
                     Divider()
                         .overlay(AppColors.dividerColor)
@@ -375,7 +341,7 @@ struct SettingsView: View
                     notificationToggleRow(
                         title: "Push Notifications",
                         subtitle: "Receive push notifications on your device",
-                        isOn: $pushNotifications,
+                        isOn: .constant(false), // Push notifications not implemented yet
                         icon: "iphone"
                     )
                     .transition(.asymmetric(
@@ -393,7 +359,7 @@ struct SettingsView: View
                     notificationToggleRow(
                         title: "Streak Reminders",
                         subtitle: "Get reminded to maintain your study streak",
-                        isOn: $streakReminders,
+                        isOn: $settingsManager.settings.streakReminders,
                         icon: "flame"
                     )
                     .transition(.asymmetric(
@@ -411,7 +377,7 @@ struct SettingsView: View
                     notificationToggleRow(
                         title: "Daily Study Reminders",
                         subtitle: "Reminders to study at your preferred time",
-                        isOn: $dailyStudyReminders,
+                        isOn: $settingsManager.settings.dailyStudyReminders,
                         icon: "clock"
                     )
                     .transition(.asymmetric(
@@ -419,7 +385,7 @@ struct SettingsView: View
                         removal: .opacity.combined(with: .scale(scale: 0.95)).animation(.easeIn(duration: 0.15))
                     ))
                     
-                    if dailyStudyReminders
+                    if settingsManager.settings.dailyStudyReminders
                     {
                         Divider()
                             .overlay(AppColors.dividerColor)
@@ -447,7 +413,7 @@ struct SettingsView: View
                             
                             Spacer()
                             
-                            DatePicker("", selection: $reminderTime, displayedComponents: .hourAndMinute)
+                            DatePicker("", selection: $settingsManager.settings.reminderTime, displayedComponents: .hourAndMinute)
                                 .labelsHidden()
                                 .datePickerStyle(.compact)
                         }
@@ -468,7 +434,7 @@ struct SettingsView: View
                     notificationToggleRow(
                         title: "Weekend Reminders",
                         subtitle: "Include weekends in study reminders",
-                        isOn: $weekendReminders,
+                        isOn: $settingsManager.settings.weekendReminders,
                         icon: "calendar"
                     )
                     .transition(.asymmetric(
@@ -504,7 +470,7 @@ struct SettingsView: View
                             
                             Spacer()
                             
-                            Text("\(Int(maxNotificationsPerDay))")
+                            Text("\(settingsManager.settings.maxNotificationsPerDay)")
                                 .font(.system(size: 16, weight: .semibold))
                                 .foregroundStyle(isEditingNotifications ? AppColors.accentColor : AppColors.primaryText)
                                 .animation(.easeInOut(duration: 0.2), value: isEditingNotifications)
@@ -513,7 +479,10 @@ struct SettingsView: View
                         HStack(spacing: 16)
                         {
                             Slider(
-                                value: $maxNotificationsPerDay,
+                                value: Binding(
+                                    get: { Double(settingsManager.settings.maxNotificationsPerDay) },
+                                    set: { settingsManager.settings.maxNotificationsPerDay = Int($0) }
+                                ),
                                 in: 1...10,
                                 step: 1,
                                 onEditingChanged: { editing in
@@ -546,7 +515,7 @@ struct SettingsView: View
             RoundedRectangle(cornerRadius: 20, style: .continuous)
                 .stroke(AppColors.borderColor, lineWidth: 1)
         )
-        .animation(.easeInOut(duration: 0.3), value: notificationsEnabled)
+        .animation(.easeInOut(duration: 0.3), value: settingsManager.settings.notificationsEnabled)
     }
     
     // MARK: - Sound Effects Section
@@ -562,14 +531,11 @@ struct SettingsView: View
                 notificationToggleRow(
                     title: "Enable Sound Effects",
                     subtitle: "Play sounds for app interactions and game events",
-                    isOn: $soundEffectsEnabled,
+                    isOn: $settingsManager.settings.soundEffectsEnabled,
                     icon: "speaker.wave.2"
                 )
-                .onChange(of: soundEffectsEnabled) { _, newValue in
-                    SoundSettings.soundEffectsEnabled = newValue
-                }
                 
-                if soundEffectsEnabled
+                if settingsManager.settings.soundEffectsEnabled
                 {
                     Divider()
                         .overlay(AppColors.dividerColor)
@@ -607,7 +573,7 @@ struct SettingsView: View
             RoundedRectangle(cornerRadius: 20, style: .continuous)
                 .stroke(AppColors.borderColor, lineWidth: 1)
         )
-        .animation(.easeInOut(duration: 0.3), value: soundEffectsEnabled)
+        .animation(.easeInOut(duration: 0.3), value: settingsManager.settings.soundEffectsEnabled)
     }
     
     // MARK: - Account Actions Section
@@ -652,7 +618,7 @@ struct SettingsView: View
                 Divider()
                     .overlay(AppColors.dividerColor)
                 
-                Button(action: { showingDeleteAccountAlert = true })
+                Button(action: { showingDeleteAccountSheet = true })
                 {
                     HStack(spacing: 12)
                     {
@@ -773,17 +739,17 @@ struct SettingsView: View
     
     private func themeButton(option: ThemeOption) -> some View
     {
-        Button(action: { themeSelection = option })
+        Button(action: { settingsManager.settings.theme = option })
         {
             HStack(spacing: 8)
             {
                 Image(systemName: option.icon)
                     .font(.system(size: 14, weight: .medium))
-                    .foregroundStyle(themeSelection == option ? AppColors.primaryText : AppColors.textOpacity75)
+                    .foregroundStyle(settingsManager.settings.theme == option ? AppColors.primaryText : AppColors.textOpacity75)
                 
                 Text(option.rawValue)
                     .font(.system(size: 13, weight: .medium))
-                    .foregroundStyle(themeSelection == option ? AppColors.primaryText : AppColors.textOpacity75)
+                    .foregroundStyle(settingsManager.settings.theme == option ? AppColors.primaryText : AppColors.textOpacity75)
             }
             .padding(.horizontal, 16)
             .padding(.vertical, 10)
@@ -791,36 +757,36 @@ struct SettingsView: View
                 RoundedRectangle(cornerRadius: 12, style: .continuous)
                     .fill(AppColors.clear)
                     .glassEffect(
-                        themeSelection == option ? .regular.interactive() : .regular,
+                        settingsManager.settings.theme == option ? .regular.interactive() : .regular,
                         in: .rect(cornerRadius: 12)
                     )
             )
             .overlay(
                 RoundedRectangle(cornerRadius: 12, style: .continuous)
                     .stroke(
-                        themeSelection == option ? AppColors.selectionBorder : AppColors.borderColor,
-                        lineWidth: themeSelection == option ? 1.5 : 1
+                        settingsManager.settings.theme == option ? AppColors.selectionBorder : AppColors.borderColor,
+                        lineWidth: settingsManager.settings.theme == option ? 1.5 : 1
                     )
             )
-            .scaleEffect(themeSelection == option ? 1.05 : 1.0)
-            .animation(.easeInOut(duration: 0.2), value: themeSelection)
+            .scaleEffect(settingsManager.settings.theme == option ? 1.05 : 1.0)
+            .animation(.easeInOut(duration: 0.2), value: settingsManager.settings.theme)
         }
         .buttonStyle(.plain)
     }
     
     private func homeContentButton(option: HomeContentOption) -> some View
     {
-        Button(action: { homeContentDisplay = option })
+        Button(action: { settingsManager.settings.homeContentDisplay = option })
         {
             HStack(spacing: 8)
             {
                 Image(systemName: option.icon)
                     .font(.system(size: 14, weight: .medium))
-                    .foregroundStyle(homeContentDisplay == option ? AppColors.primaryText : AppColors.textOpacity75)
+                    .foregroundStyle(settingsManager.settings.homeContentDisplay == option ? AppColors.primaryText : AppColors.textOpacity75)
                 
                 Text(option.rawValue)
                     .font(.system(size: 13, weight: .medium))
-                    .foregroundStyle(homeContentDisplay == option ? AppColors.primaryText : AppColors.textOpacity75)
+                    .foregroundStyle(settingsManager.settings.homeContentDisplay == option ? AppColors.primaryText : AppColors.textOpacity75)
             }
             .padding(.horizontal, 16)
             .padding(.vertical, 10)
@@ -828,19 +794,19 @@ struct SettingsView: View
                 RoundedRectangle(cornerRadius: 12, style: .continuous)
                     .fill(AppColors.clear)
                     .glassEffect(
-                        homeContentDisplay == option ? .regular.interactive() : .regular,
+                        settingsManager.settings.homeContentDisplay == option ? .regular.interactive() : .regular,
                         in: .rect(cornerRadius: 12)
                     )
             )
             .overlay(
                 RoundedRectangle(cornerRadius: 12, style: .continuous)
                     .stroke(
-                        homeContentDisplay == option ? AppColors.selectionBorder : AppColors.borderColor,
-                        lineWidth: homeContentDisplay == option ? 1.5 : 1
+                        settingsManager.settings.homeContentDisplay == option ? AppColors.selectionBorder : AppColors.borderColor,
+                        lineWidth: settingsManager.settings.homeContentDisplay == option ? 1.5 : 1
                     )
             )
-            .scaleEffect(homeContentDisplay == option ? 1.05 : 1.0)
-            .animation(.easeInOut(duration: 0.2), value: homeContentDisplay)
+            .scaleEffect(settingsManager.settings.homeContentDisplay == option ? 1.05 : 1.0)
+            .animation(.easeInOut(duration: 0.2), value: settingsManager.settings.homeContentDisplay)
         }
         .buttonStyle(.plain)
     }
@@ -869,26 +835,51 @@ struct SettingsView: View
     private func bindingForGameMode(_ gameMode: SoundGameMode) -> Binding<Bool> {
         switch gameMode {
         case .quiz:
-            return $quizSoundsEnabled.onChange { _, newValue in
-                SoundSettings.quizSoundsEnabled = newValue
-            }
+            return $settingsManager.settings.quizSoundsEnabled
         case .blocks:
-            return $blocksSoundsEnabled.onChange { _, newValue in
-                SoundSettings.blocksSoundsEnabled = newValue
-            }
+            return $settingsManager.settings.blocksSoundsEnabled
         case .ticTacToe:
-            return $ticTacToeSoundsEnabled.onChange { _, newValue in
-                SoundSettings.ticTacToeSoundsEnabled = newValue
-            }
+            return $settingsManager.settings.ticTacToeSoundsEnabled
         case .memoryMaze:
-            return $memoryMazeSoundsEnabled.onChange { _, newValue in
-                SoundSettings.memoryMazeSoundsEnabled = newValue
-            }
+            return $settingsManager.settings.memoryMazeSoundsEnabled
         case .flashcardReview:
-            return $flashcardReviewSoundsEnabled.onChange { _, newValue in
-                SoundSettings.flashcardReviewSoundsEnabled = newValue
-            }
+            return $settingsManager.settings.flashcardReviewSoundsEnabled
         }
+    }
+    
+    // MARK: - Save Button
+    
+    private var saveButtonSection: some View {
+        VStack(spacing: 16) {
+            Button("Save Settings") {
+                saveSettings()
+            }
+            .buttonStyle(.borderedProminent)
+            .controlSize(.large)
+            .frame(maxWidth: .infinity)
+        }
+        .padding(20)
+        .background(
+            RoundedRectangle(cornerRadius: 20, style: .continuous)
+                .fill(AppColors.clear)
+                .glassEffect(.regular, in: .rect(cornerRadius: 20))
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 20, style: .continuous)
+                .stroke(AppColors.borderColor, lineWidth: 1)
+        )
+        .alert("Settings Saved", isPresented: $showingSaveAlert) {
+            Button("OK") { }
+        } message: {
+            Text(saveSuccess ? "Your settings have been saved successfully." : "Failed to save settings. Please try again.")
+        }
+    }
+    
+    // MARK: - Save Function
+    
+    private func saveSettings() {
+        saveSuccess = settingsManager.saveSettings()
+        showingSaveAlert = true
     }
 }
 

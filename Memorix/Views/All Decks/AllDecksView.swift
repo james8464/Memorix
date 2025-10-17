@@ -198,7 +198,10 @@ struct AllDecksView: View
                 }
                 else
                 {
-                    children.append(.set(FlashcardSet(name: item.deletingPathExtension().lastPathComponent)))
+                    // Skip userSettings.json file
+                    if item.lastPathComponent != "userSettings.json" {
+                        children.append(.set(FlashcardSet(name: item.deletingPathExtension().lastPathComponent)))
+                    }
                 }
             }
         }

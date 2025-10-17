@@ -93,7 +93,23 @@ public enum DatabaseManager
         try ensureAppDataFolderExists()
         let _url = userFolderURL(username: username)
         try createDirectoryIfNeeded(at: _url)
+        
+        // Create default userSettings.json file if it doesn't exist
+        let settingsFileURL = _url.appendingPathComponent("userSettings.json")
+        if !FileManager.default.fileExists(atPath: settingsFileURL.path) {
+            try createDefaultUserSettings(at: settingsFileURL)
+        }
+        
         return _url
+    }
+    
+    // creates a default userSettings.json file with default values
+    private static func createDefaultUserSettings(at url: URL) throws {
+        let defaultSettings = UserSettings()
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = .prettyPrinted
+        let data = try encoder.encode(defaultSettings)
+        try data.write(to: url)
     }
 
     // ensure a nested folder path exists under a user's folder
