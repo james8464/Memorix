@@ -1045,196 +1045,21 @@ struct FlashcardReview: View
     // parses saved lightweight markup into an attributed string for display
     private func parseSavedMarkup(_ s: String) -> AttributedString
     {
-        struct FormatState
-        {
-            var bold = false
-            var italic = false
-            var underline = false
-            var strike = false
-            var highlight: Color? = nil
-            var textColor: Color? = nil
-            var sub = false
-            var sup = false
-        }
-        func flush(
-            _ _buffer: inout String,
-            into _out: inout AttributedString,
-            using _state: FormatState
+        return MarkupParser.parseSavedMarkup(
+            s,
+            defaultFontSize: 28,
+            defaultFontWeight: .regular,
+            defaultTextColor: AppColors.primaryText
         )
-        {
-            guard !_buffer.isEmpty else { return }
-            var _chunk = AttributedString(_buffer)
-            let _range = _chunk.startIndex..<_chunk.endIndex
-            var _intent: InlinePresentationIntent = []
-            if _state.bold { _intent.insert(.stronglyEmphasized) }
-            if _state.italic { _intent.insert(.emphasized) }
-            if !_intent.isEmpty { _chunk[_range].inlinePresentationIntent = _intent }
-            if _state.underline { _chunk[_range].underlineStyle = .single }
-            if _state.strike { _chunk[_range].strikethroughStyle = .single }
-            if let _h = _state.highlight { _chunk[_range].backgroundColor = _h }
-            if let _c = _state.textColor { _chunk[_range].foregroundColor = _c }
-            if _state.sub { _chunk[_range].baselineOffset = -3 }
-            if _state.sup { _chunk[_range].baselineOffset = 3 }
-            _out.append(_chunk)
-            _buffer.removeAll(keepingCapacity: true)
-        }
-        func parseCSSColorName(_ _name: Substring) -> Color?
-        {
-            let colorName = String(_name)
-            let color = AppColors.colorFromName(colorName)
-            // Only return the color if it's not the default blue (meaning it was a recognized color)
-            return color == .blue && colorName.lowercased() != "blue" ? nil : color
-        }
-        var _out = AttributedString("")
-        var _state = FormatState()
-        let _chars = Array(s)
-        var _i = 0
-        var _buffer = ""
-        func hasPrefix(_ _literal: String) -> Bool
-        {
-            guard _i + _literal.count <= _chars.count else { return false }
-            return String(_chars[_i..<( _i + _literal.count)]) == _literal
-        }
-        func advance(_ _n: Int) { _i += _n }
-        while _i < _chars.count
-        {
-            if hasPrefix("\\*") { _buffer.append("*"); advance(2); continue }
-            if hasPrefix("\\~") { _buffer.append("~"); advance(2); continue }
-            if hasPrefix("&lt;") { _buffer.append("<"); advance(4); continue }
-            if hasPrefix("&gt;") { _buffer.append(">"); advance(4); continue }
-            if hasPrefix("**") { flush(&_buffer, into: &_out, using: _state); _state.bold.toggle(); advance(2); continue }
-            if hasPrefix("~~") { flush(&_buffer, into: &_out, using: _state); _state.strike.toggle(); advance(2); continue }
-            if hasPrefix("*") { flush(&_buffer, into: &_out, using: _state); _state.italic.toggle(); advance(1); continue }
-            if hasPrefix("<u>") { flush(&_buffer, into: &_out, using: _state); _state.underline = true; advance(3); continue }
-            if hasPrefix("</u>") { flush(&_buffer, into: &_out, using: _state); _state.underline = false; advance(4); continue }
-            if hasPrefix("<mark")
-            {
-                let _start = _i
-                var _j = _i
-                while _j < _chars.count && _chars[_j] != ">" { _j += 1 }
-                if _j < _chars.count
-                {
-                    let _tag = String(_chars[_start..._j])
-                    flush(&_buffer, into: &_out, using: _state)
-                    if let _styleRange = _tag.range(of: "style=\"background-color:")
-                    {
-                        let _after = _tag[_styleRange.upperBound...]
-                        if let _endQuote = _after.firstIndex(of: "\"")
-                        {
-                            let _colorName = _after[..<_endQuote]
-                            _state.highlight = parseCSSColorName(_colorName) ?? .yellow
-                        }
-                        else
-                        {
-                            _state.highlight = .yellow
-                        }
-                    }
-                    else
-                    {
-                        _state.highlight = .yellow
-                    }
-                    _i = _j + 1
-                    continue
-                }
-            }
-            if hasPrefix("</mark>") { flush(&_buffer, into: &_out, using: _state); _state.highlight = nil; advance(7); continue }
-            if hasPrefix("<sub>") { flush(&_buffer, into: &_out, using: _state); _state.sub = true; _state.sup = false; advance(5); continue }
-            if hasPrefix("</sub>") { flush(&_buffer, into: &_out, using: _state); _state.sub = false; advance(6); continue }
-            if hasPrefix("<sup>") { flush(&_buffer, into: &_out, using: _state); _state.sup = true; _state.sub = false; advance(5); continue }
-            if hasPrefix("</sup>") { flush(&_buffer, into: &_out, using: _state); _state.sup = false; advance(6); continue }
-            if hasPrefix("<span")
-            {
-                let _start = _i
-                var _j = _i
-                while _j < _chars.count && _chars[_j] != ">" { _j += 1 }
-                if _j < _chars.count
-                {
-                    let _tag = String(_chars[_start..._j])
-                    if let _styleRange = _tag.range(of: "style=\"color:")
-                    {
-                        let _after = _tag[_styleRange.upperBound...]
-                        if let _endQuote = _after.firstIndex(of: "\"")
-                        {
-                            let _colorName = _after[..<_endQuote]
-                            flush(&_buffer, into: &_out, using: _state)
-                            _state.textColor = parseCSSColorName(_colorName)
-                            _i = _j + 1
-                            continue
-                        }
-                    }
-                    else if let _bgRange = _tag.range(of: "style=\"background-color:")
-                    {
-                        let _after = _tag[_bgRange.upperBound...]
-                        if let _endQuote = _after.firstIndex(of: "\"")
-                        {
-                            let _colorName = _after[..<_endQuote]
-                            flush(&_buffer, into: &_out, using: _state)
-                            _state.highlight = parseCSSColorName(_colorName)
-                            _i = _j + 1
-                            continue
-                        }
-                    }
-                }
-            }
-            if hasPrefix("</span>") { flush(&_buffer, into: &_out, using: _state); _state.textColor = nil; _state.highlight = nil; advance(7); continue }
-            _buffer.append(_chars[_i])
-            advance(1)
-        }
-        flush(&_buffer, into: &_out, using: _state)
-        return applyReviewDefaults(_out)
     }
 
     // MARK: - Markup stripping
     // strips markup tags from text used for database lookups and equality
     private func stripped(_ s: String) -> String
     {
-        var _out = s
-        _out = _out.replacingOccurrences(of: "&lt;", with: "<")
-        _out = _out.replacingOccurrences(of: "&gt;", with: ">")
-        _out = _out.replacingOccurrences(of: "**", with: "")
-        _out = _out.replacingOccurrences(of: "*", with: "")
-        _out = _out.replacingOccurrences(of: "~~", with: "")
-        let _simpleTags = ["<u>", "</u>", "</mark>", "</sub>", "</sup>", "</span>"]
-        for _tag in _simpleTags { _out = _out.replacingOccurrences(of: _tag, with: "") }
-        _out = removeOpeningTag(_out, tag: "mark")
-        _out = removeOpeningTag(_out, tag: "span")
-        return _out
+        return MarkupParser.stripMarkup(s)
     }
 
-    // removes any opening tag of a given name
-    private func removeOpeningTag(_ s: String, tag: String) -> String
-    {
-        var _result = s
-        while let _range = _result.range(of: "<\(tag)")
-        {
-            if let _end = _result[_range.lowerBound...].firstIndex(of: ">")
-            {
-                _result.removeSubrange(_range.lowerBound..._end)
-            }
-            else
-            {
-                break
-            }
-        }
-        return _result
-    }
-
-    // MARK: - Helper for review text defaults
-    // applies consistent font and colour defaults to review text
-    private func applyReviewDefaults(_ attributedString: AttributedString) -> AttributedString
-    {
-        var _out = attributedString
-        for _run in _out.runs
-        {
-            let _range = _run.range
-            _out[_range].font = .system(size: 28)
-            if _run.attributes.foregroundColor == nil
-            {
-                _out[_range].foregroundColor = AppColors.primaryText
-            }
-        }
-        return _out
-    }
 }
 
 #Preview

@@ -1,5 +1,9 @@
 import SwiftUI
 import Foundation
+import SQLite3
+
+// SQLite constant for transient data
+fileprivate let SQLITE_TRANSIENT = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
 
 // MARK: - Game Models
 
@@ -392,6 +396,18 @@ struct TicTacToeView: View
     @State private var _isAnimatingIn = false
     @State private var _pendingMove: TicTacToePosition?
     
+    // Database and session tracking state
+    @State private var _sessionStarted = false
+    @State private var _sessionUserId: Int? = nil
+    @State private var _sessionSetId: Int? = nil
+    @State private var _sessionEnded = false
+    @State private var _gameStartTime: Date = Date()
+    
+    // Flashcard progress tracking
+    private let _scheduler = SM2Scheduler()
+    @State private var _database: OpaquePointer?
+    @State private var _answeredQuestions: [(question: Flashcard, isCorrect: Bool)] = []
+    
     init(set: FlashcardSet, gameMode: TicTacToeGameMode, onBack: @escaping () -> Void) {
         self.set = set
         self.gameMode = gameMode
@@ -435,6 +451,7 @@ struct TicTacToeView: View
         { _, newState in
             if newState != .playing
             {
+                finishGame()
                 _showGameOverAlert = true
             }
         }
@@ -452,6 +469,25 @@ struct TicTacToeView: View
         } message:
         {
             Text(gameOverMessage)
+        }
+        .onAppear
+        {
+            setupDatabaseAndSession()
+        }
+        .onDisappear
+        {
+            if _sessionStarted, !_sessionEnded, let userId = _sessionUserId, let setId = _sessionSetId
+            {
+                GameSessionTracker.shared.endSession(userId: userId, setId: setId, mode: .ticTacToe)
+                _sessionEnded = true
+            }
+            
+            // Close database connection
+            if let database = _database
+            {
+                sqlite3_close(database)
+                self._database = nil
+            }
         }
     }
     
@@ -748,6 +784,17 @@ struct TicTacToeView: View
         
         _isAnswerCorrect = userAnswerTrimmed.lowercased() == correctAnswer.lowercased()
         
+        // Track the answered question for database updates
+        // Only track Player X's questions in player vs player mode
+        // In player vs computer mode, track all questions (since only Player X answers)
+        let shouldTrackQuestion = (gameMode == .playerVsComputer) || 
+                                 (gameMode == .playerVsPlayer && _gameEngine.currentPlayer == .x)
+        
+        if shouldTrackQuestion
+        {
+            _answeredQuestions.append((question: question, isCorrect: _isAnswerCorrect == true))
+        }
+        
         if _isAnswerCorrect == true 
         {
             // Correct answer - wait 0.5 seconds then animate out and make the move
@@ -810,6 +857,156 @@ struct TicTacToeView: View
         // Start entrance animation for new question
         withAnimation(.easeOut(duration: 0.3)) {
             _isAnimatingIn = true
+        }
+    }
+    
+    // MARK: - Database Integration
+    
+    // Setup database and session tracking
+    private func setupDatabaseAndSession() 
+    {
+        let setName = set.name
+        
+        do 
+        { 
+            _ = try DatabaseManager.ensureDatabaseExists() 
+        } 
+        catch 
+        { 
+            return 
+        }
+        
+        var db: OpaquePointer?
+        guard sqlite3_open(DatabaseManager.databaseURL.path, &db) == SQLITE_OK else 
+        { 
+            return 
+        }
+        self._database = db
+        
+        // Get user ID from UserSession
+        if let username = UserSession.currentUsername 
+        {
+            _sessionUserId = SetPersistence.dbUserId(for: username, db: db)
+        }
+        
+        // Get set ID from database
+        var statement: OpaquePointer?
+        let sql = "SELECT id FROM flashcard_sets WHERE name=? LIMIT 1;"
+        
+        if sqlite3_prepare_v2(_database, sql, -1, &statement, nil) == SQLITE_OK 
+        {
+            sqlite3_bind_text(statement, 1, (setName as NSString).utf8String, -1, SQLITE_TRANSIENT)
+            if sqlite3_step(statement) == SQLITE_ROW 
+            {
+                _sessionSetId = Int(sqlite3_column_int64(statement, 0))
+            }
+            sqlite3_finalize(statement)
+        }
+        
+        // Start session tracking
+        if let userId = _sessionUserId, let setId = _sessionSetId 
+        {
+            GameSessionTracker.shared.startSession(userId: userId, setId: setId, mode: .ticTacToe)
+            _sessionStarted = true
+            _gameStartTime = Date()
+        }
+    }
+    
+    // Ensure flashcard exists in database and return its ID
+    private func ensureFlashcardId(for question: Flashcard) -> Int64?
+    {
+        guard let database = self._database else 
+        {
+            return nil
+        }
+        guard let sessionSetId = self._sessionSetId else 
+        {
+            return nil
+        }
+        
+        var statement: OpaquePointer?
+        
+        // Get plain text versions for database operations
+        let term = question.plainTerm
+        let definition = question.plainDefinition
+        
+        guard !term.isEmpty, !definition.isEmpty else 
+        {
+            return nil
+        }
+        
+        var flashcardId: Int64 = 0
+        
+        // First, try to find existing flashcard
+        let findSQL = "SELECT id FROM flashcards WHERE set_id=? AND term=? AND definition=? LIMIT 1;"
+        if sqlite3_prepare_v2(database, findSQL, -1, &statement, nil) == SQLITE_OK 
+        {
+            sqlite3_bind_int64(statement, 1, Int64(sessionSetId))
+            sqlite3_bind_text(statement, 2, (term as NSString).utf8String, -1, SQLITE_TRANSIENT)
+            sqlite3_bind_text(statement, 3, (definition as NSString).utf8String, -1, SQLITE_TRANSIENT)
+            
+            if sqlite3_step(statement) == SQLITE_ROW 
+            {
+                flashcardId = sqlite3_column_int64(statement, 0)
+            }
+            sqlite3_finalize(statement)
+        }
+        
+        // If not found, create new flashcard
+        if flashcardId == 0 
+        {
+            let nextId = DatabaseManager.nextAvailableId(db: database, table: "flashcards") ?? 1
+            let insertSQL = "INSERT INTO flashcards (id, set_id, term, definition) VALUES (?,?,?,?);"
+            
+            if sqlite3_prepare_v2(database, insertSQL, -1, &statement, nil) == SQLITE_OK 
+            {
+                sqlite3_bind_int64(statement, 1, sqlite3_int64(nextId))
+                sqlite3_bind_int64(statement, 2, Int64(sessionSetId))
+                sqlite3_bind_text(statement, 3, (term as NSString).utf8String, -1, SQLITE_TRANSIENT)
+                sqlite3_bind_text(statement, 4, (definition as NSString).utf8String, -1, SQLITE_TRANSIENT)
+                
+                if sqlite3_step(statement) == SQLITE_DONE 
+                {
+                    flashcardId = sqlite3_int64(nextId)
+                }
+                sqlite3_finalize(statement)
+            }
+        }
+        
+        return flashcardId == 0 ? nil : flashcardId
+    }
+    
+    // Commit all answered questions to the database
+    private func commitAnsweredQuestions() 
+    {
+        guard let userId = _sessionUserId else { return }
+        
+        for (question, isCorrect) in _answeredQuestions 
+        {
+            let score: Score = isCorrect ? .good : .blackout
+            let evaluation = Evaluation(score: score)
+            
+            if let flashcardId = ensureFlashcardId(for: question) 
+            {
+                _scheduler.updateProgress(for: Int(flashcardId), userId: userId, evaluation: evaluation)
+            }
+        }
+        
+        // Clear the answered questions array
+        _answeredQuestions.removeAll()
+    }
+    
+    // Finish the game and update database
+    private func finishGame() 
+    {
+        // Commit all answered questions to the database
+        commitAnsweredQuestions()
+        
+        // End session tracking
+        if _sessionStarted, !_sessionEnded, let userId = _sessionUserId, let setId = _sessionSetId 
+        {
+            GameSessionTracker.shared.endSession(userId: userId, setId: setId, mode: .ticTacToe)
+            _sessionEnded = true
         }
     }
     

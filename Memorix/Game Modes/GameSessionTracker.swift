@@ -7,6 +7,7 @@ public enum GameMode: String
     case quiz
     case blocks
     case memoryMaze
+    case ticTacToe
 }
 
 public final class GameSessionTracker
@@ -120,6 +121,9 @@ public final class GameSessionTracker
         case .memoryMaze:
             _avgColumn = "avg_time_taken_memoryMaze"
             _countColumn = "sessions_count_memory_maze"
+        case .ticTacToe:
+            _avgColumn = "avg_time_taken_TicTacToe"
+            _countColumn = "sessions_count_TicTacToe"
         }
 
         var _stmt: OpaquePointer?
