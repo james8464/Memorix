@@ -36,243 +36,197 @@ public struct ImportCardsSheet: View {
         self.onImport = onImport
     }
 
-    // shows a sheet that lets you paste and import flashcards
     public var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            headerSection
-            pasteSection
-            separatorsSection
-            Spacer(minLength: 4)
-            actionButtonsSection
-        }
-        .padding(20)
-        .background(
-            AppColors.background.ignoresSafeArea()
-        )
-        .frame(
-            minWidth: 560,
-            idealWidth: 700,
-            maxWidth: .infinity,
-            minHeight: 480,
-            maxHeight: .infinity,
-            alignment: .topLeading
-        )
-    }
-
-    // shows the header explaining the import process
-    private var headerSection: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text("Import your data")
-                .font(.title2.weight(.semibold))
-                .foregroundStyle(Color.white)
-            Text("Copy and paste your data here (from Word, Excel, Google Docs, etc.)")
-                .font(.subheadline)
-                .foregroundStyle(Color.white.opacity(0.8))
-        }
-    }
-
-    // provides a text editor to paste content to import
-    private var pasteSection: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text("Pasted content")
-                .font(.caption)
-                .foregroundStyle(Color.white.opacity(0.7))
-            TextEditor(text: $pastedText)
-                .font(.system(size: 16))
-                .scrollContentBackground(.hidden)
-                .frame(minHeight: 220)
-                .padding(12)
-                .background(
-                    .ultraThinMaterial,
-                    in: RoundedRectangle(cornerRadius: 16, style: .continuous)
-                )
-                .overlay(
-                    RoundedRectangle(cornerRadius: 16, style: .continuous)
-                        .stroke(Color.white.opacity(0.18), lineWidth: 1)
-                )
-                .foregroundStyle(Color.white)
-        }
-    }
-
-    // lets you choose how terms and cards are separated
-    private var separatorsSection: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text("Separators")
-                .font(.headline)
-                .foregroundStyle(Color.white)
-
-            // Term/Definition separator
-            VStack(alignment: .leading, spacing: 6) {
-                HStack(spacing: 10) {
-                    Text("Term/Definition separator")
-                        .font(.body.weight(.semibold))
-                        .foregroundStyle(Color.white.opacity(0.9))
-                    Spacer()
-                    Picker("", selection: $termSeparatorChoice) {
-                        ForEach(TermSeparatorChoice.allCases) { choice in
-                            Text(choice.rawValue).tag(choice)
-                        }
-                    }
-                    .labelsHidden()
-                    .accessibilityLabel(Text("Term/Definition separator"))
-                    .pickerStyle(.segmented)
-                    .frame(maxWidth: 360)
-                    .onChange(of: termSeparatorChoice) { _, newValue in
-                        if newValue != .custom {
-                            termDefinitionSeparator = newValue.symbol
-                        }
-                    }
+        ZStack {
+            // Background overlay with proper blur
+            Color.black.opacity(0.3)
+                .ignoresSafeArea()
+                .onTapGesture {
+                    isPresented = false
                 }
-
-                if termSeparatorChoice == .custom {
-                    HStack(spacing: 10) {
-                        Text("Custom separator")
-                            .foregroundStyle(Color.white.opacity(0.9))
-                        Spacer()
-                        TextField("Single character", text: $termDefinitionSeparator)
-                            .textFieldStyle(.plain)
-                            .disableAutocorrection(true)
-                            .padding(.horizontal, 12)
-                            .padding(.vertical, 8)
-                            .frame(width: 88)
+            
+            // Main popup container
+            VStack(spacing: 0) {
+                // Header
+                VStack(spacing: 12) {
+                    Image(systemName: "square.and.arrow.down")
+                        .font(.system(size: 28, weight: .medium))
+                        .foregroundStyle(.secondary)
+                    
+                    Text("Import your data")
+                        .font(.title2.weight(.semibold))
+                        .foregroundStyle(.primary)
+                    
+                    Text("Copy and paste your data here (from Word, Excel, Google Docs, etc.)")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center)
+                }
+                .padding(.top, 40)
+                .padding(.horizontal, 32)
+                .padding(.bottom, 24)
+                
+                // Content
+                VStack(spacing: 24) {
+                    // Text input area
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("Pasted content")
+                            .font(.headline)
+                            .foregroundStyle(.primary)
+                        
+                        TextEditor(text: $pastedText)
+                            .font(.body)
+                            .scrollContentBackground(.hidden)
+                            .frame(minHeight: 160)
+                            .padding(16)
                             .background(
-                                .ultraThinMaterial,
-                                in: RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                RoundedRectangle(cornerRadius: 12)
+                                    .fill(.regularMaterial)
+                                    .overlay(
+                                        RoundedRectangle(cornerRadius: 12)
+                                            .stroke(.separator, lineWidth: 1)
+                                    )
                             )
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                    .stroke(Color.white.opacity(0.12), lineWidth: 1)
-                            )
-                            .foregroundStyle(Color.white)
-                            .onChange(of: termDefinitionSeparator) { _, newValue in
-                                if newValue.count > 1 {
-                                    termDefinitionSeparator = String(newValue.prefix(1))
+                    }
+                    
+                    // Separators section
+                    VStack(alignment: .leading, spacing: 20) {
+                        Text("Separators")
+                            .font(.headline)
+                            .foregroundStyle(.primary)
+                        
+                        // Term/Definition separator
+                        VStack(alignment: .leading, spacing: 12) {
+                            Text("Term/Definition separator")
+                                .font(.subheadline.weight(.medium))
+                                .foregroundStyle(.primary)
+                            
+                            Picker("Term separator", selection: $termSeparatorChoice) {
+                                ForEach(TermSeparatorChoice.allCases) { choice in
+                                    Text(choice.rawValue).tag(choice)
                                 }
                             }
-                    }
-                    Text("Enter a single character (e.g., -, :, |)")
-                        .font(.caption)
-                        .foregroundStyle(Color.white.opacity(0.7))
-                } else {
-                    Text(termSeparatorChoice == .custom ? "Selected: Custom" : "Selected: '\(termSeparatorChoice.symbol)'")
-                        .font(.caption)
-                        .foregroundStyle(Color.white.opacity(0.7))
-                }
-            }
-
-            // Card separator
-            VStack(alignment: .leading, spacing: 6) {
-                HStack(spacing: 10) {
-                    Text("Card separator")
-                        .foregroundStyle(Color.white.opacity(0.9))
-                    Spacer()
-                    Picker("Card separator", selection: $cardSeparatorChoice) {
-                        ForEach(CardSeparatorChoice.allCases) { choice in
-                            Text(choice.rawValue).tag(choice)
+                            .pickerStyle(.segmented)
+                            .onChange(of: termSeparatorChoice) { _, newValue in
+                                if newValue != .custom {
+                                    termDefinitionSeparator = newValue.symbol
+                                }
+                            }
+                            
+                            if termSeparatorChoice == .custom {
+                                VStack(alignment: .leading, spacing: 8) {
+                                    HStack {
+                                        Text("Custom separator")
+                                            .font(.body)
+                                            .foregroundStyle(.secondary)
+                                        
+                                        Spacer()
+                                        
+                                        TextField("Single character", text: $termDefinitionSeparator)
+                                            .textFieldStyle(.roundedBorder)
+                                            .disableAutocorrection(true)
+                                            .frame(width: 120)
+                                            .onChange(of: termDefinitionSeparator) { _, newValue in
+                                                if newValue.count > 1 {
+                                                    termDefinitionSeparator = String(newValue.prefix(1))
+                                                }
+                                            }
+                                    }
+                                    
+                                    Text("Enter a single character (e.g., -, :, |)")
+                                        .font(.caption)
+                                        .foregroundStyle(.tertiary)
+                                }
+                            }
+                        }
+                        
+                        // Card separator
+                        VStack(alignment: .leading, spacing: 12) {
+                            Text("Card separator")
+                                .font(.subheadline.weight(.medium))
+                                .foregroundStyle(.primary)
+                            
+                            Picker("Card separator", selection: $cardSeparatorChoice) {
+                                ForEach(CardSeparatorChoice.allCases) { choice in
+                                    Text(choice.rawValue).tag(choice)
+                                }
+                            }
+                            .pickerStyle(.segmented)
+                            
+                            if cardSeparatorChoice == .custom {
+                                VStack(alignment: .leading, spacing: 8) {
+                                    HStack {
+                                        Text("Custom separator")
+                                            .font(.body)
+                                            .foregroundStyle(.secondary)
+                                        
+                                        Spacer()
+                                        
+                                        TextField("e.g., |||", text: $customCardSeparator)
+                                            .textFieldStyle(.roundedBorder)
+                                            .disableAutocorrection(true)
+                                            .frame(width: 120)
+                                    }
+                                    
+                                    Text("Use the custom separator you entered above.")
+                                        .font(.caption)
+                                        .foregroundStyle(.tertiary)
+                                }
+                            }
                         }
                     }
-                    .pickerStyle(.segmented)
-                    .frame(maxWidth: 340)
                 }
-
-                if cardSeparatorChoice == .custom {
-                    HStack(spacing: 10) {
-                        Text("Custom separator")
-                            .foregroundStyle(Color.white.opacity(0.9))
-                        Spacer()
-                        TextField("e.g., |||", text: $customCardSeparator)
-                            .textFieldStyle(.plain)
-                            .disableAutocorrection(true)
-                            .padding(.horizontal, 12)
-                            .padding(.vertical, 8)
-                            .frame(maxWidth: 340)
-                            .background(
-                                .ultraThinMaterial,
-                                in: RoundedRectangle(cornerRadius: 10, style: .continuous)
-                            )
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                    .stroke(Color.white.opacity(0.12), lineWidth: 1)
-                            )
-                            .foregroundStyle(Color.white)
+                .padding(.horizontal, 32)
+                .padding(.bottom, 32)
+                
+                // Action buttons
+                HStack(spacing: 12) {
+                    Button("Cancel") {
+                        isPresented = false
                     }
-                }
-
-                Group {
-                    switch cardSeparatorChoice {
-                    case .newLine:
-                        Text("Each card is separated by a new line.")
-                    case .semicolon:
-                        Text("Each card is separated by ';'.")
-                    case .custom:
-                        Text("Use the custom separator you entered above.")
+                    .buttonStyle(.bordered)
+                    .controlSize(.large)
+                    
+                    Spacer()
+                    
+                    Button(action: {
+                        let _sep: String
+                        switch cardSeparatorChoice {
+                        case .newLine: _sep = "\n"
+                        case .semicolon: _sep = ";"
+                        case .custom: _sep = customCardSeparator
+                        }
+                        let _pairs = ImportCardsParser.parse(
+                            text: pastedText,
+                            termSeparator: termDefinitionSeparator,
+                            cardSeparator: _sep,
+                            useNewlines: cardSeparatorChoice == .newLine
+                        )
+                        onImport?(_pairs)
+                        isPresented = false
+                    }) {
+                        HStack(spacing: 6) {
+                            Image(systemName: "square.and.arrow.down")
+                            Text("Import")
+                        }
                     }
+                    .buttonStyle(.borderedProminent)
+                    .controlSize(.large)
                 }
-                .font(.caption)
-                .foregroundStyle(Color.white.opacity(0.7))
+                .padding(.horizontal, 32)
+                .padding(.bottom, 40)
             }
-        }
-    }
-
-    // provides cancel and import actions for the sheet
-    private var actionButtonsSection: some View {
-        HStack(spacing: 12) {
-            Button(action: { isPresented = false }) {
-                Text("Cancel import")
-                    .font(.system(size: 16, weight: .semibold))
-                    .foregroundStyle(Color.white)
-                    .padding(.vertical, 10)
-                    .padding(.horizontal, 14)
-                    .background(
-                        .thinMaterial,
-                        in: RoundedRectangle(cornerRadius: 14, style: .continuous)
-                    )
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 14, style: .continuous)
-                            .stroke(Color.white.opacity(0.12), lineWidth: 1)
-                    )
-            }
-            .buttonStyle(.plain)
-
-            Spacer()
-
-            Button(action: {
-                let _sep: String
-                switch cardSeparatorChoice {
-                case .newLine: _sep = "\n"
-                case .semicolon: _sep = ";"
-                case .custom: _sep = customCardSeparator
-                }
-                let _pairs = ImportCardsParser.parse(
-                    text: pastedText,
-                    termSeparator: termDefinitionSeparator,
-                    cardSeparator: _sep,
-                    useNewlines: cardSeparatorChoice == .newLine
-                )
-                onImport?(_pairs)
-                isPresented = false
-            }) {
-                HStack(spacing: 10) {
-                    Image(systemName: "square.and.arrow.down")
-                    Text("Import")
-                }
-                .font(.system(size: 18, weight: .semibold))
-                .padding(.horizontal, 20)
-                .padding(.vertical, 10)
-                .foregroundStyle(Color.white)
-            }
-            .buttonStyle(.borderedProminent)
-            .tint(.accentColor)
-            .controlSize(.large)
-            .clipShape(
-                RoundedRectangle(cornerRadius: 14, style: .continuous)
+            .frame(maxWidth: 600, maxHeight: 700)
+            .background(
+                RoundedRectangle(cornerRadius: 20, style: .continuous)
+                    .fill(Color.clear)
+                    .glassEffect(.regular, in: .rect(cornerRadius: 20))
             )
-            .shadow(
-                color: Color.accentColor.opacity(0.35),
-                radius: 12,
-                x: 0,
-                y: 6
+            .overlay(
+                RoundedRectangle(cornerRadius: 20, style: .continuous)
+                    .stroke(.separator, lineWidth: 1)
             )
+            .shadow(color: .black.opacity(0.1), radius: 20, x: 0, y: 10)
         }
     }
 }
@@ -286,4 +240,3 @@ public struct ImportCardsSheet: View {
     }
     return Wrapper()
 }
-
