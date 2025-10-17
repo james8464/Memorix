@@ -24,6 +24,12 @@ struct AccountView: View
     @State private var showingLogoutAlert: Bool = false
     @State private var showingPasswordChangeSheet: Bool = false
     @State private var showingUsernameChangeSheet: Bool = false
+    @State private var soundEffectsEnabled: Bool = SoundSettings.soundEffectsEnabled
+    @State private var quizSoundsEnabled: Bool = SoundSettings.quizSoundsEnabled
+    @State private var blocksSoundsEnabled: Bool = SoundSettings.blocksSoundsEnabled
+    @State private var ticTacToeSoundsEnabled: Bool = SoundSettings.ticTacToeSoundsEnabled
+    @State private var memoryMazeSoundsEnabled: Bool = SoundSettings.memoryMazeSoundsEnabled
+    @State private var flashcardReviewSoundsEnabled: Bool = SoundSettings.flashcardReviewSoundsEnabled
     
     enum ThemeOption: String, CaseIterable {
         case light = "Light"
@@ -74,6 +80,9 @@ struct AccountView: View
                 // Notifications Section
                 notificationsSection
                 
+                // Sound Effects Section
+                soundEffectsSection
+                
                 // Account Actions Section
                 accountActionsSection
             }
@@ -92,7 +101,7 @@ struct AccountView: View
             )
         }
         .sheet(isPresented: $showingUsernameChangeSheet) {
-            UsernameChangeSheet(username: $username)
+            UsernameChangeSheet(username: $username, currentScreen: $currentScreen)
         }
         .alert("Delete Account", isPresented: $showingDeleteAccountAlert) {
             Button("Cancel", role: .cancel) { }
@@ -540,6 +549,67 @@ struct AccountView: View
         .animation(.easeInOut(duration: 0.3), value: notificationsEnabled)
     }
     
+    // MARK: - Sound Effects Section
+    
+    private var soundEffectsSection: some View
+    {
+        VStack(alignment: .leading, spacing: 16)
+        {
+            sectionHeader(title: "Sound Effects", icon: "speaker.wave.2")
+            
+            VStack(spacing: 12)
+            {
+                notificationToggleRow(
+                    title: "Enable Sound Effects",
+                    subtitle: "Play sounds for app interactions and game events",
+                    isOn: $soundEffectsEnabled,
+                    icon: "speaker.wave.2"
+                )
+                .onChange(of: soundEffectsEnabled) { _, newValue in
+                    SoundSettings.soundEffectsEnabled = newValue
+                }
+                
+                if soundEffectsEnabled
+                {
+                    Divider()
+                        .overlay(AppColors.dividerColor)
+                        .transition(.asymmetric(
+                            insertion: .opacity.combined(with: .scale(scale: 0.95)).animation(.easeOut(duration: 0.2).delay(0.1)),
+                            removal: .opacity.combined(with: .scale(scale: 0.95)).animation(.easeIn(duration: 0.15))
+                        ))
+                    
+                    VStack(spacing: 8)
+                    {
+                        Text("Game Mode Sounds")
+                            .font(.subheadline.weight(.medium))
+                            .foregroundStyle(AppColors.primaryText)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        
+                        ForEach(SoundGameMode.allCases, id: \.self) { gameMode in
+                            gameModeSoundToggleRow(gameMode: gameMode)
+                        }
+                    }
+                    .padding(.vertical, 8)
+                    .transition(.asymmetric(
+                        insertion: .opacity.combined(with: .scale(scale: 0.95)).animation(.easeOut(duration: 0.2).delay(0.1)),
+                        removal: .opacity.combined(with: .scale(scale: 0.95)).animation(.easeIn(duration: 0.15))
+                    ))
+                }
+            }
+        }
+        .padding(20)
+        .background(
+            RoundedRectangle(cornerRadius: 20, style: .continuous)
+                .fill(AppColors.clear)
+                .glassEffect(.regular, in: .rect(cornerRadius: 20))
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 20, style: .continuous)
+                .stroke(AppColors.borderColor, lineWidth: 1)
+        )
+        .animation(.easeInOut(duration: 0.3), value: soundEffectsEnabled)
+    }
+    
     // MARK: - Account Actions Section
     
     private var accountActionsSection: some View
@@ -610,6 +680,7 @@ struct AccountView: View
                     .padding(.vertical, 8)
                 }
                 .buttonStyle(.plain)
+                
             }
         }
         .padding(20)
@@ -773,6 +844,67 @@ struct AccountView: View
         }
         .buttonStyle(.plain)
     }
+    
+    private func gameModeSoundToggleRow(gameMode: SoundGameMode) -> some View
+    {
+        HStack(spacing: 12)
+        {
+            Image(systemName: gameMode.icon)
+                .foregroundStyle(AppColors.textOpacity90)
+                .frame(width: 20)
+            
+            Text(gameMode.displayName)
+                .font(.system(size: 15, weight: .medium))
+                .foregroundStyle(AppColors.primaryText)
+            
+            Spacer()
+            
+            Toggle("", isOn: bindingForGameMode(gameMode))
+                .toggleStyle(.switch)
+                .tint(Color.accentColor)
+        }
+        .padding(.vertical, 4)
+    }
+    
+    private func bindingForGameMode(_ gameMode: SoundGameMode) -> Binding<Bool> {
+        switch gameMode {
+        case .quiz:
+            return $quizSoundsEnabled.onChange { _, newValue in
+                SoundSettings.quizSoundsEnabled = newValue
+            }
+        case .blocks:
+            return $blocksSoundsEnabled.onChange { _, newValue in
+                SoundSettings.blocksSoundsEnabled = newValue
+            }
+        case .ticTacToe:
+            return $ticTacToeSoundsEnabled.onChange { _, newValue in
+                SoundSettings.ticTacToeSoundsEnabled = newValue
+            }
+        case .memoryMaze:
+            return $memoryMazeSoundsEnabled.onChange { _, newValue in
+                SoundSettings.memoryMazeSoundsEnabled = newValue
+            }
+        case .flashcardReview:
+            return $flashcardReviewSoundsEnabled.onChange { _, newValue in
+                SoundSettings.flashcardReviewSoundsEnabled = newValue
+            }
+        }
+    }
+}
+
+// MARK: - Binding Extension
+
+extension Binding {
+    func onChange(_ handler: @escaping (Value, Value) -> Void) -> Binding<Value> {
+        Binding(
+            get: { self.wrappedValue },
+            set: { newValue in
+                let oldValue = self.wrappedValue
+                self.wrappedValue = newValue
+                handler(oldValue, newValue)
+            }
+        )
+    }
 }
 
 // MARK: - Supporting Views
@@ -889,10 +1021,13 @@ struct PasswordChangeSheet: View
 struct UsernameChangeSheet: View
 {
     @Binding var username: String
+    @Binding var currentScreen: AppScreen
     @Environment(\.dismiss) private var dismiss
     @State private var newUsername: String = ""
     @State private var showingError: Bool = false
     @State private var errorMessage: String = ""
+    @State private var isChanging: Bool = false
+    @State private var showingLogoutWarning: Bool = false
     
     var body: some View
     {
@@ -910,6 +1045,11 @@ struct UsernameChangeSheet: View
                 Text("Username must be at least 3 characters long")
                     .font(.caption)
                     .foregroundStyle(AppColors.textOpacity70)
+                
+                Text("⚠️ Changing your username will log you out of your account")
+                    .font(.caption)
+                    .foregroundStyle(AppColors.statusOrange)
+                    .padding(.top, 8)
             }
             
             if showingError
@@ -926,22 +1066,14 @@ struct UsernameChangeSheet: View
                     dismiss()
                 }
                 .buttonStyle(.bordered)
+                .disabled(isChanging)
                 
                 Button("Change Username")
                 {
-                    if newUsername.count >= 3
-                    {
-                        username = newUsername
-                        dismiss()
-                    }
-                    else
-                    {
-                        errorMessage = "Username must be at least 3 characters long"
-                        showingError = true
-                    }
+                    showingLogoutWarning = true
                 }
                 .buttonStyle(.borderedProminent)
-                .disabled(newUsername.isEmpty)
+                .disabled(newUsername.isEmpty || isChanging)
             }
         }
         .padding(40)
@@ -950,6 +1082,36 @@ struct UsernameChangeSheet: View
         {
             newUsername = username
         }
+        .alert("Confirm Username Change", isPresented: $showingLogoutWarning) {
+            Button("Cancel", role: .cancel) { }
+            Button("Change Username", role: .destructive) {
+                changeUsername()
+            }
+        } message: {
+            Text("Changing your username will log you out of your account. You'll need to log back in with your new username. Are you sure you want to continue?")
+        }
+    }
+    
+    private func changeUsername() {
+        guard let currentUsername = UserSession.currentUsername else {
+            errorMessage = "No current user found"
+            showingError = true
+            return
+        }
+        
+        isChanging = true
+        showingError = false
+        
+        UsernameChangeManager.changeUsernameAndLogout(
+            from: currentUsername,
+            to: newUsername,
+            currentScreen: $currentScreen,
+            onError: { error in
+                errorMessage = error
+                showingError = true
+                isChanging = false
+            }
+        )
     }
 }
 

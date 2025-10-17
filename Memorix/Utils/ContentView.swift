@@ -1,6 +1,6 @@
 import SwiftUI
 
-enum AppScreen {
+public enum AppScreen {
     case welcome
     case login
     case createAccount
