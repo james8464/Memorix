@@ -17,7 +17,7 @@ struct WelcomeView: View
 {
     @Binding var currentScreen: AppScreen
     @StateObject private var viewModel = WelcomeViewModel()
-    @State private var glowPhase: CGFloat = 0
+    @State private var animationPhase: CGFloat = 0
 
     // renders the welcome view with animated branding and navigation
     var body: some View
@@ -27,62 +27,38 @@ struct WelcomeView: View
             AppColors.background
                 .ignoresSafeArea()
 
-            VStack(spacing: 40)
+            VStack(spacing: 0)
             {
+                Spacer()
+                
+                // Central icon with floating elements
                 ZStack
                 {
-                    Circle()
-                        .fill(
-                            RadialGradient(
-                                gradient: Gradient(
-                                    colors: [
-                                        AppColors.accentColorMedium,
-                                        AppColors.clear
-                                    ]
-                                ),
-                                center: .center,
-                                startRadius: 4,
-                                endRadius: 120
-                            )
-                        )
+                    // Floating app icons around the central icon
+                    ForEach(0..<6, id: \.self) { index in
+                        floatingIcon(at: index)
+                    }
+                    
+                    // Central app icon
+                    Image("AppIconImage")
+                        .resizable()
+                        .aspectRatio(contentMode: .fit)
                         .frame(width: 180, height: 180)
-                        .scaleEffect(1.0 + 0.02 * sin(glowPhase))
-                        .offset(
-                            x: 4 * cos(glowPhase * 0.8),
-                            y: 4 * sin(glowPhase * 0.6)
-                        )
-                        .blur(radius: 18)
-                        .opacity(0.9)
-
-                    Ellipse()
-                        .fill(AppColors.accentColorLight)
-                        .frame(width: 220, height: 60)
-                        .blur(radius: 22)
-                        .offset(y: 78)
-                        .scaleEffect(
-                            x: 1.0 + 0.03 * sin(glowPhase * 0.7),
-                            y: 1.0 + 0.02 * cos(glowPhase * 0.9)
-                        )
-                        .offset(x: 6 * sin(glowPhase * 0.5))
-                        .opacity(0.8)
+                        .clipShape(RoundedRectangle(cornerRadius: 32))
+                        .shadow(color: .black.opacity(0.15), radius: 30, x: 0, y: 15)
+                        .scaleEffect(1.0 + 0.02 * sin(Double(animationPhase)))
                 }
-                .frame(maxWidth: .infinity)
-                .accessibilityElement(children: .ignore)
-                .padding(.top, 16)
+                .frame(height: 300)
+                .padding(.bottom, 60)
 
+                // App title
                 Text("Memorix")
-                    .font(
-                        .system(
-                            size: 120,
-                            weight: .bold,
-                            design: .default
-                        )
-                    )
+                    .font(.system(size: 64, weight: .bold, design: .default))
                     .foregroundStyle(AppColors.primaryText)
                     .multilineTextAlignment(.center)
-                    .minimumScaleFactor(0.5)
-                    .accessibilityAddTraits(.isHeader)
+                    .padding(.bottom, 40)
 
+                // Sign in button
                 Button
                 {
                     viewModel.goToLogin()
@@ -98,14 +74,17 @@ struct WelcomeView: View
                         .cornerRadius(100)
                 }
                 .buttonStyle(.plain)
+                .padding(.bottom, 20)
 
-                Text(
-                    "Your personal space for all your flashcards and study progress"
-                )
-                .font(.system(size: 16))
-                .foregroundStyle(AppColors.textOpacity70)
-                .multilineTextAlignment(.center)
-                .padding(.horizontal, 40)
+                // Description text
+                Text("The best place for all your flashcards, notes, and study progress")
+                    .font(.system(size: 16, weight: .regular))
+                    .foregroundStyle(AppColors.textOpacity70)
+                    .multilineTextAlignment(.center)
+                    .lineLimit(2)
+                    .padding(.horizontal, 60)
+                
+                Spacer()
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .onChange(of: viewModel.shouldNavigateToLogin)
@@ -116,19 +95,44 @@ struct WelcomeView: View
                 }
             }
             .onReceive(
-                Timer
-                    .publish(
-                        every: 1.0 / 30.0,
-                        on: .main,
-                        in: .common
-                    )
-                    .autoconnect()
-            )
-            { _ in
-                glowPhase += 0.04
+                Timer.publish(every: 1.0 / 60.0, on: .main, in: .common).autoconnect()
+            ) { _ in
+                animationPhase += 0.015
             }
         }
     }
+    
+    // Creates floating icons around the central app icon
+    @ViewBuilder
+    private func floatingIcon(at index: Int) -> some View
+    {
+        let angle = Double(index) * (2 * .pi / 6)
+        let radius: CGFloat = 140
+        let x = cos(angle + Double(animationPhase) * 0.3) * radius
+        let y = sin(angle + Double(animationPhase) * 0.3) * radius
+        
+        Image(systemName: iconNames[index])
+            .font(.system(size: 28, weight: .medium))
+            .foregroundStyle(AppColors.accentColorMedium)
+            .frame(width: 60, height: 60)
+            .background(
+                Circle()
+                    .fill(AppColors.cardBackgroundLight)
+                    .shadow(color: .black.opacity(0.1), radius: 12, x: 0, y: 6)
+            )
+            .offset(x: x, y: y)
+            .scaleEffect(1.0 + 0.1 * sin(Double(animationPhase * 2 + CGFloat(index))))
+            .opacity(0.8 + 0.2 * sin(Double(animationPhase + CGFloat(index) * 0.5)))
+    }
+    
+    private let iconNames = [
+        "brain.head.profile",
+        "book.fill",
+        "graduationcap.fill",
+        "chart.line.uptrend.xyaxis",
+        "timer",
+        "star.fill"
+    ]
 }
 
 #Preview
