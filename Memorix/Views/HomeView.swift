@@ -5,6 +5,7 @@ import SQLite3
 // main home screen view
 struct HomeView: View
 {
+    @Binding var currentScreen: AppScreen
     @State private var selectedSection: HomeSection = .overview
     @State private var navObserverAdded: Bool = false
     @State private var editingSetForNewCards: FlashcardSet? = nil
@@ -471,7 +472,7 @@ struct HomeView: View
                 .padding()
 
         case .account:
-            AccountView()
+            AccountView(currentScreen: $currentScreen)
 
         case .review:
             if let _set = reviewingSet
@@ -947,6 +948,6 @@ extension Notification.Name
 
 #Preview
 {
-    HomeView()
+    HomeView(currentScreen: .constant(.home))
 }
 

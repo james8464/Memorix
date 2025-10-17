@@ -3,6 +3,7 @@ import AppKit
 
 struct AccountView: View
 {
+    @Binding var currentScreen: AppScreen
     @State private var username: String = UserSession.currentUsername ?? ""
     @State private var currentPassword: String = ""
     @State private var newPassword: String = ""
@@ -12,7 +13,8 @@ struct AccountView: View
     @State private var pushNotifications: Bool = false
     @State private var streakReminders: Bool = true
     @State private var dailyStudyReminders: Bool = true
-    @State private var maxNotificationsPerDay: Int = 3
+    @State private var maxNotificationsPerDay: Double = 5.0
+    @State private var isEditingNotifications = false
     @State private var reminderTime: Date = Calendar.current.date(from: DateComponents(hour: 20, minute: 0)) ?? Date()
     @State private var weekendReminders: Bool = false
     @State private var themeSelection: ThemeOption = .system
@@ -63,9 +65,6 @@ struct AccountView: View
                 // Account Information Section
                 accountInformationSection
                 
-                // Security Section
-                securitySection
-                
                 // Appearance Section
                 appearanceSection
                 
@@ -106,7 +105,11 @@ struct AccountView: View
         .alert("Log Out", isPresented: $showingLogoutAlert) {
             Button("Cancel", role: .cancel) { }
             Button("Log Out", role: .destructive) {
-                // TODO: Implement logout
+                // Clear user session and return to welcome screen
+                UserSession.setCurrentUsername(nil)
+                withAnimation(.easeInOut(duration: 0.3)) {
+                    currentScreen = .welcome
+                }
             }
         } message: {
             Text("Are you sure you want to log out?")
@@ -202,36 +205,6 @@ struct AccountView: View
                 Divider()
                     .overlay(AppColors.dividerColor)
                 
-                accountInfoRow(
-                    title: "Email",
-                    value: "user@example.com", // TODO: Get from user data
-                    icon: "envelope",
-                    action: { /* TODO: Implement email change */ }
-                )
-            }
-        }
-        .padding(20)
-        .background(
-            RoundedRectangle(cornerRadius: 20, style: .continuous)
-                .fill(AppColors.clear)
-                .glassEffect(.regular, in: .rect(cornerRadius: 20))
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: 20, style: .continuous)
-                .stroke(AppColors.borderColor, lineWidth: 1)
-        )
-    }
-    
-    // MARK: - Security Section
-    
-    private var securitySection: some View
-    {
-        VStack(alignment: .leading, spacing: 16)
-        {
-            sectionHeader(title: "Security", icon: "lock.shield")
-            
-            VStack(spacing: 12)
-            {
                 Button(action: { showingPasswordChangeSheet = true })
                 {
                     HStack(spacing: 12)
@@ -385,6 +358,10 @@ struct AccountView: View
                 {
                     Divider()
                         .overlay(AppColors.dividerColor)
+                        .transition(.asymmetric(
+                            insertion: .opacity.combined(with: .scale(scale: 0.95)).animation(.easeOut(duration: 0.2).delay(0.1)),
+                            removal: .opacity.combined(with: .scale(scale: 0.95)).animation(.easeIn(duration: 0.15))
+                        ))
                     
                     notificationToggleRow(
                         title: "Push Notifications",
@@ -392,9 +369,17 @@ struct AccountView: View
                         isOn: $pushNotifications,
                         icon: "iphone"
                     )
+                    .transition(.asymmetric(
+                        insertion: .opacity.combined(with: .scale(scale: 0.95)).animation(.easeOut(duration: 0.2).delay(0.1)),
+                        removal: .opacity.combined(with: .scale(scale: 0.95)).animation(.easeIn(duration: 0.15))
+                    ))
                     
                     Divider()
                         .overlay(AppColors.dividerColor)
+                        .transition(.asymmetric(
+                            insertion: .opacity.combined(with: .scale(scale: 0.95)).animation(.easeOut(duration: 0.2).delay(0.1)),
+                            removal: .opacity.combined(with: .scale(scale: 0.95)).animation(.easeIn(duration: 0.15))
+                        ))
                     
                     notificationToggleRow(
                         title: "Streak Reminders",
@@ -402,9 +387,17 @@ struct AccountView: View
                         isOn: $streakReminders,
                         icon: "flame"
                     )
+                    .transition(.asymmetric(
+                        insertion: .opacity.combined(with: .scale(scale: 0.95)).animation(.easeOut(duration: 0.2).delay(0.1)),
+                        removal: .opacity.combined(with: .scale(scale: 0.95)).animation(.easeIn(duration: 0.15))
+                    ))
                     
                     Divider()
                         .overlay(AppColors.dividerColor)
+                        .transition(.asymmetric(
+                            insertion: .opacity.combined(with: .scale(scale: 0.95)).animation(.easeOut(duration: 0.2).delay(0.1)),
+                            removal: .opacity.combined(with: .scale(scale: 0.95)).animation(.easeIn(duration: 0.15))
+                        ))
                     
                     notificationToggleRow(
                         title: "Daily Study Reminders",
@@ -412,11 +405,19 @@ struct AccountView: View
                         isOn: $dailyStudyReminders,
                         icon: "clock"
                     )
+                    .transition(.asymmetric(
+                        insertion: .opacity.combined(with: .scale(scale: 0.95)).animation(.easeOut(duration: 0.2).delay(0.1)),
+                        removal: .opacity.combined(with: .scale(scale: 0.95)).animation(.easeIn(duration: 0.15))
+                    ))
                     
                     if dailyStudyReminders
                     {
                         Divider()
                             .overlay(AppColors.dividerColor)
+                            .transition(.asymmetric(
+                                insertion: .opacity.combined(with: .scale(scale: 0.95)).animation(.easeOut(duration: 0.2).delay(0.1)),
+                                removal: .opacity.combined(with: .scale(scale: 0.95)).animation(.easeIn(duration: 0.15))
+                            ))
                         
                         HStack(spacing: 12)
                         {
@@ -442,10 +443,18 @@ struct AccountView: View
                                 .datePickerStyle(.compact)
                         }
                         .padding(.vertical, 8)
+                        .transition(.asymmetric(
+                            insertion: .opacity.combined(with: .scale(scale: 0.95)).animation(.easeOut(duration: 0.2).delay(0.1)),
+                            removal: .opacity.combined(with: .scale(scale: 0.95)).animation(.easeIn(duration: 0.15))
+                        ))
                     }
                     
                     Divider()
                         .overlay(AppColors.dividerColor)
+                        .transition(.asymmetric(
+                            insertion: .opacity.combined(with: .scale(scale: 0.95)).animation(.easeOut(duration: 0.2).delay(0.1)),
+                            removal: .opacity.combined(with: .scale(scale: 0.95)).animation(.easeIn(duration: 0.15))
+                        ))
                     
                     notificationToggleRow(
                         title: "Weekend Reminders",
@@ -453,40 +462,68 @@ struct AccountView: View
                         isOn: $weekendReminders,
                         icon: "calendar"
                     )
+                    .transition(.asymmetric(
+                        insertion: .opacity.combined(with: .scale(scale: 0.95)).animation(.easeOut(duration: 0.2).delay(0.1)),
+                        removal: .opacity.combined(with: .scale(scale: 0.95)).animation(.easeIn(duration: 0.15))
+                    ))
                     
                     Divider()
                         .overlay(AppColors.dividerColor)
+                        .transition(.asymmetric(
+                            insertion: .opacity.combined(with: .scale(scale: 0.95)).animation(.easeOut(duration: 0.2).delay(0.1)),
+                            removal: .opacity.combined(with: .scale(scale: 0.95)).animation(.easeIn(duration: 0.15))
+                        ))
                     
-                    HStack(spacing: 12)
+                    VStack(spacing: 12)
                     {
-                        Image(systemName: "number")
-                            .foregroundStyle(AppColors.textOpacity90)
-                            .frame(width: 20)
-                        
-                        VStack(alignment: .leading, spacing: 2)
+                        HStack(spacing: 12)
                         {
-                            Text("Max Notifications Per Day")
-                                .font(.system(size: 15, weight: .medium))
-                                .foregroundStyle(AppColors.primaryText)
+                            Image(systemName: "number")
+                                .foregroundStyle(AppColors.textOpacity90)
+                                .frame(width: 20)
                             
-                            Text("Limit daily notification frequency")
+                            VStack(alignment: .leading, spacing: 2)
+                            {
+                                Text("Max Notifications Per Day")
+                                    .font(.system(size: 15, weight: .medium))
+                                    .foregroundStyle(AppColors.primaryText)
+                                
+                                Text("Limit daily notification frequency")
+                                    .font(.caption)
+                                    .foregroundStyle(AppColors.textOpacity70)
+                            }
+                            
+                            Spacer()
+                            
+                            Text("\(Int(maxNotificationsPerDay))")
+                                .font(.system(size: 16, weight: .semibold))
+                                .foregroundStyle(isEditingNotifications ? AppColors.accentColor : AppColors.primaryText)
+                                .animation(.easeInOut(duration: 0.2), value: isEditingNotifications)
+                        }
+                        
+                        HStack(spacing: 16)
+                        {
+                            Slider(
+                                value: $maxNotificationsPerDay,
+                                in: 1...10,
+                                step: 1,
+                                onEditingChanged: { editing in
+                                    isEditingNotifications = editing
+                                }
+                            )
+                            .tint(AppColors.accentColor)
+                            
+                            Text("10")
                                 .font(.caption)
                                 .foregroundStyle(AppColors.textOpacity70)
+                                .frame(width: 20, alignment: .trailing)
                         }
-                        
-                        Spacer()
-                        
-                        Picker("Max Notifications", selection: $maxNotificationsPerDay)
-                        {
-                            ForEach(1...5, id: \.self) { count in
-                                Text("\(count)")
-                                    .tag(count)
-                            }
-                        }
-                        .pickerStyle(.menu)
-                        .frame(width: 60)
                     }
                     .padding(.vertical, 8)
+                    .transition(.asymmetric(
+                        insertion: .opacity.combined(with: .scale(scale: 0.95)).animation(.easeOut(duration: 0.2).delay(0.1)),
+                        removal: .opacity.combined(with: .scale(scale: 0.95)).animation(.easeIn(duration: 0.15))
+                    ))
                 }
             }
         }
@@ -500,6 +537,7 @@ struct AccountView: View
             RoundedRectangle(cornerRadius: 20, style: .continuous)
                 .stroke(AppColors.borderColor, lineWidth: 1)
         )
+        .animation(.easeInOut(duration: 0.3), value: notificationsEnabled)
     }
     
     // MARK: - Account Actions Section
@@ -915,7 +953,3 @@ struct UsernameChangeSheet: View
     }
 }
 
-#Preview
-{
-    AccountView()
-}

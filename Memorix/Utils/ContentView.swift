@@ -20,7 +20,7 @@ struct ContentView: View {
             case .createAccount:
                 CreateAccountView(currentScreen: $currentScreen).transition(.opacity)
             case .home:
-                HomeView().transition(.opacity)
+                HomeView(currentScreen: $currentScreen).transition(.opacity)
             }
         }
         .animation(.easeInOut(duration: 0.18), value: currentScreen)
