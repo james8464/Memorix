@@ -278,7 +278,7 @@ public enum UsernameChangeManager {
 }
 
 
-// MARK: - Integration with AccountView
+// MARK: - Integration with SettingsView
 
 extension UsernameChangeManager {
     

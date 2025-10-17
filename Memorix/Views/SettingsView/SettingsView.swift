@@ -1,7 +1,7 @@
 import SwiftUI
 import AppKit
 
-struct AccountView: View
+struct SettingsView: View
 {
     @Binding var currentScreen: AppScreen
     @State private var username: String = UserSession.currentUsername ?? ""

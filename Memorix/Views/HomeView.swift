@@ -32,7 +32,7 @@ struct HomeView: View
         case allDecks
         case newCards
         case stats
-        case settings
+        case achievements
         case account
         case review
         case quiz
@@ -296,13 +296,13 @@ struct HomeView: View
                     target: .stats
                 )
                 sidebarItem(
-                    title: "Settings",
-                    systemImage: "gearshape",
-                    target: .settings
+                    title: "Achievements",
+                    systemImage: "trophy",
+                    target: .achievements
                 )
                 sidebarItem(
-                    title: "Account",
-                    systemImage: "person.crop.circle",
+                    title: "Settings",
+                    systemImage: "gearshape",
                     target: .account
                 )
             }
@@ -465,14 +465,11 @@ struct HomeView: View
                 .foregroundStyle(AppColors.primaryText)
                 .padding()
 
-        case .settings:
-            Text("Settings")
-                .font(.title)
-                .foregroundStyle(AppColors.primaryText)
-                .padding()
+        case .achievements:
+            AchievementsView()
 
         case .account:
-            AccountView(currentScreen: $currentScreen)
+            SettingsView(currentScreen: $currentScreen)
 
         case .review:
             if let _set = reviewingSet
