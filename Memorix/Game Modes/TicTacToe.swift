@@ -1028,9 +1028,7 @@ struct TicTacToeView: View
                             .font(.subheadline.weight(.medium))
                             .foregroundStyle(AppColors.tertiaryText)
                         
-                        Text(question.plainTerm)
-                            .font(.title3.weight(.semibold))
-                            .foregroundStyle(AppColors.primaryText)
+                        Text(question.formattedTerm)
                             .multilineTextAlignment(.center)
                             .lineLimit(4)
                             .minimumScaleFactor(0.7)
