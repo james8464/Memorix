@@ -1,23 +1,82 @@
 import SwiftUI
+import AppKit
 
 struct AccountView: View
 {
-    // Shows the account placeholder view
+    @State private var username: String = UserSession.currentUsername ?? ""
+    @State private var currentPassword: String = ""
+    @State private var newPassword: String = ""
+    @State private var confirmPassword: String = ""
+    @State private var profileImage: NSImage? = nil
+    @State private var notificationsEnabled: Bool = true
+    @State private var emailNotifications: Bool = true
+    @State private var pushNotifications: Bool = false
+    @State private var themeSelection: ThemeOption = .system
+    @State private var homeContentDisplay: HomeContentOption = .recent
+    @State private var showingImagePicker: Bool = false
+    @State private var showingDeleteAccountAlert: Bool = false
+    @State private var showingLogoutAlert: Bool = false
+    @State private var showingPasswordChangeSheet: Bool = false
+    @State private var showingUsernameChangeSheet: Bool = false
+    
+    enum ThemeOption: String, CaseIterable {
+        case light = "Light"
+        case dark = "Dark"
+        case system = "System"
+        
+        var icon: String {
+            switch self {
+            case .light: return "sun.max"
+            case .dark: return "moon"
+            case .system: return "gear"
+            }
+        }
+    }
+    
+    enum HomeContentOption: String, CaseIterable {
+        case recent = "Recent"
+        case recommended = "Recommended"
+        case oldest = "Oldest"
+        
+        var icon: String {
+            switch self {
+            case .recent: return "clock"
+            case .recommended: return "star"
+            case .oldest: return "calendar"
+            }
+        }
+    }
+    
     var body: some View
     {
-        VStack(spacing: 16)
+        ScrollView
         {
-            Image(systemName: "person.crop.circle")
-                .font(.system(size: 48))
-                .foregroundStyle(.secondary)
-
-            Text("Account")
-                .font(.title2.weight(.semibold))
-
-            Text("This screen is under construction.")
-                .foregroundStyle(.secondary)
+            VStack(spacing: 24)
+            {
+                // Header with profile picture and username
+                profileHeader
+                
+                // Account Information Section
+                accountInformationSection
+                
+                // Security Section
+                securitySection
+                
+                // Appearance Section
+                appearanceSection
+                
+                // Content Preferences Section
+                contentPreferencesSection
+                
+                // Notifications Section
+                notificationsSection
+                
+                // Account Actions Section
+                accountActionsSection
+            }
+            .padding(.horizontal, 20)
+            .padding(.vertical, 16)
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(AppColors.background)
         .overlay(alignment: .topTrailing)
         {
@@ -36,6 +95,689 @@ struct AccountView: View
             .frame(maxWidth: 360)
             .padding(.top, 16)
             .padding(.horizontal, 16)
+        }
+        .sheet(isPresented: $showingImagePicker) {
+            ImagePickerView(selectedImage: $profileImage)
+        }
+        .sheet(isPresented: $showingPasswordChangeSheet) {
+            PasswordChangeSheet(
+                currentPassword: $currentPassword,
+                newPassword: $newPassword,
+                confirmPassword: $confirmPassword
+            )
+        }
+        .sheet(isPresented: $showingUsernameChangeSheet) {
+            UsernameChangeSheet(username: $username)
+        }
+        .alert("Delete Account", isPresented: $showingDeleteAccountAlert) {
+            Button("Cancel", role: .cancel) { }
+            Button("Delete", role: .destructive) {
+                // TODO: Implement account deletion
+            }
+        } message: {
+            Text("This action cannot be undone. All your data will be permanently deleted.")
+        }
+        .alert("Log Out", isPresented: $showingLogoutAlert) {
+            Button("Cancel", role: .cancel) { }
+            Button("Log Out", role: .destructive) {
+                // TODO: Implement logout
+            }
+        } message: {
+            Text("Are you sure you want to log out?")
+        }
+    }
+    
+    // MARK: - Profile Header
+    
+    private var profileHeader: some View
+    {
+        VStack(spacing: 16)
+        {
+            // Profile Picture
+            Button(action: { showingImagePicker = true })
+            {
+                ZStack
+                {
+                    if let profileImage = profileImage
+                    {
+                        Image(nsImage: profileImage)
+                            .resizable()
+                            .aspectRatio(contentMode: .fill)
+                            .frame(width: 100, height: 100)
+                            .clipShape(Circle())
+                    }
+                    else
+                    {
+                        Circle()
+                            .fill(AppColors.cardBackgroundLight)
+                            .frame(width: 100, height: 100)
+                            .overlay(
+                                Image(systemName: "person.crop.circle.fill")
+                                    .font(.system(size: 50))
+                                    .foregroundStyle(AppColors.textOpacity75)
+                            )
+                    }
+                    
+                    // Edit overlay
+                    Circle()
+                        .fill(Color.black.opacity(0.6))
+                        .frame(width: 100, height: 100)
+                        .overlay(
+                            Image(systemName: "camera.fill")
+                                .font(.system(size: 20))
+                                .foregroundStyle(.white)
+                        )
+                        .opacity(0.8)
+                }
+            }
+            .buttonStyle(.plain)
+            
+            VStack(spacing: 4)
+            {
+                Text(username.isEmpty ? "Guest User" : username)
+                    .font(.title2.weight(.semibold))
+                    .foregroundStyle(AppColors.primaryText)
+                
+                Text("Tap to change profile picture")
+                    .font(.caption)
+                    .foregroundStyle(AppColors.textOpacity70)
+            }
+        }
+        .padding(.vertical, 20)
+        .frame(maxWidth: .infinity)
+        .background(
+            RoundedRectangle(cornerRadius: 20, style: .continuous)
+                .fill(AppColors.clear)
+                .glassEffect(.regular, in: .rect(cornerRadius: 20))
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 20, style: .continuous)
+                .stroke(AppColors.borderColor, lineWidth: 1)
+        )
+    }
+    
+    // MARK: - Account Information Section
+    
+    private var accountInformationSection: some View
+    {
+        VStack(alignment: .leading, spacing: 16)
+        {
+            sectionHeader(title: "Account Information", icon: "person.circle")
+            
+            VStack(spacing: 12)
+            {
+                accountInfoRow(
+                    title: "Username",
+                    value: username.isEmpty ? "Not set" : username,
+                    icon: "person",
+                    action: { showingUsernameChangeSheet = true }
+                )
+                
+                Divider()
+                    .overlay(AppColors.dividerColor)
+                
+                accountInfoRow(
+                    title: "Email",
+                    value: "user@example.com", // TODO: Get from user data
+                    icon: "envelope",
+                    action: { /* TODO: Implement email change */ }
+                )
+            }
+        }
+        .padding(20)
+        .background(
+            RoundedRectangle(cornerRadius: 20, style: .continuous)
+                .fill(AppColors.clear)
+                .glassEffect(.regular, in: .rect(cornerRadius: 20))
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 20, style: .continuous)
+                .stroke(AppColors.borderColor, lineWidth: 1)
+        )
+    }
+    
+    // MARK: - Security Section
+    
+    private var securitySection: some View
+    {
+        VStack(alignment: .leading, spacing: 16)
+        {
+            sectionHeader(title: "Security", icon: "lock.shield")
+            
+            VStack(spacing: 12)
+            {
+                Button(action: { showingPasswordChangeSheet = true })
+                {
+                    HStack(spacing: 12)
+                    {
+                        Image(systemName: "key")
+                            .foregroundStyle(AppColors.textOpacity90)
+                            .frame(width: 20)
+                        
+                        VStack(alignment: .leading, spacing: 2)
+                        {
+                            Text("Change Password")
+                                .font(.system(size: 15, weight: .medium))
+                                .foregroundStyle(AppColors.primaryText)
+                            
+                            Text("Update your account password")
+                                .font(.caption)
+                                .foregroundStyle(AppColors.textOpacity70)
+                        }
+                        
+                        Spacer()
+                        
+                        Image(systemName: "chevron.right")
+                            .font(.caption)
+                            .foregroundStyle(AppColors.textOpacity60)
+                    }
+                    .padding(.vertical, 8)
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(20)
+        .background(
+            RoundedRectangle(cornerRadius: 20, style: .continuous)
+                .fill(AppColors.clear)
+                .glassEffect(.regular, in: .rect(cornerRadius: 20))
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 20, style: .continuous)
+                .stroke(AppColors.borderColor, lineWidth: 1)
+        )
+    }
+    
+    // MARK: - Appearance Section
+    
+    private var appearanceSection: some View
+    {
+        VStack(alignment: .leading, spacing: 16)
+        {
+            sectionHeader(title: "Appearance", icon: "paintbrush")
+            
+            VStack(spacing: 12)
+            {
+                HStack(spacing: 12)
+                {
+                    Image(systemName: "paintpalette")
+                        .foregroundStyle(AppColors.textOpacity90)
+                        .frame(width: 20)
+                    
+                    Text("Theme")
+                        .font(.system(size: 15, weight: .medium))
+                        .foregroundStyle(AppColors.primaryText)
+                    
+                    Spacer()
+                    
+                    Picker("Theme", selection: $themeSelection)
+                    {
+                        ForEach(ThemeOption.allCases, id: \.self) { option in
+                            HStack
+                            {
+                                Image(systemName: option.icon)
+                                Text(option.rawValue)
+                            }
+                            .tag(option)
+                        }
+                    }
+                    .pickerStyle(.menu)
+                    .frame(width: 120)
+                }
+                .padding(.vertical, 8)
+            }
+        }
+        .padding(20)
+        .background(
+            RoundedRectangle(cornerRadius: 20, style: .continuous)
+                .fill(AppColors.clear)
+                .glassEffect(.regular, in: .rect(cornerRadius: 20))
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 20, style: .continuous)
+                .stroke(AppColors.borderColor, lineWidth: 1)
+        )
+    }
+    
+    // MARK: - Content Preferences Section
+    
+    private var contentPreferencesSection: some View
+    {
+        VStack(alignment: .leading, spacing: 16)
+        {
+            sectionHeader(title: "Content Preferences", icon: "rectangle.grid.2x2")
+            
+            VStack(spacing: 12)
+            {
+                HStack(spacing: 12)
+                {
+                    Image(systemName: "house")
+                        .foregroundStyle(AppColors.textOpacity90)
+                        .frame(width: 20)
+                    
+                    Text("Home Content Display")
+                        .font(.system(size: 15, weight: .medium))
+                        .foregroundStyle(AppColors.primaryText)
+                    
+                    Spacer()
+                    
+                    Picker("Home Content", selection: $homeContentDisplay)
+                    {
+                        ForEach(HomeContentOption.allCases, id: \.self) { option in
+                            HStack
+                            {
+                                Image(systemName: option.icon)
+                                Text(option.rawValue)
+                            }
+                            .tag(option)
+                        }
+                    }
+                    .pickerStyle(.menu)
+                    .frame(width: 140)
+                }
+                .padding(.vertical, 8)
+            }
+        }
+        .padding(20)
+        .background(
+            RoundedRectangle(cornerRadius: 20, style: .continuous)
+                .fill(AppColors.clear)
+                .glassEffect(.regular, in: .rect(cornerRadius: 20))
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 20, style: .continuous)
+                .stroke(AppColors.borderColor, lineWidth: 1)
+        )
+    }
+    
+    // MARK: - Notifications Section
+    
+    private var notificationsSection: some View
+    {
+        VStack(alignment: .leading, spacing: 16)
+        {
+            sectionHeader(title: "Notifications", icon: "bell")
+            
+            VStack(spacing: 12)
+            {
+                notificationToggleRow(
+                    title: "Enable Notifications",
+                    subtitle: "Receive notifications about your study progress",
+                    isOn: $notificationsEnabled,
+                    icon: "bell"
+                )
+                
+                if notificationsEnabled
+                {
+                    Divider()
+                        .overlay(AppColors.dividerColor)
+                    
+                    notificationToggleRow(
+                        title: "Email Notifications",
+                        subtitle: "Get updates via email",
+                        isOn: $emailNotifications,
+                        icon: "envelope"
+                    )
+                    
+                    Divider()
+                        .overlay(AppColors.dividerColor)
+                    
+                    notificationToggleRow(
+                        title: "Push Notifications",
+                        subtitle: "Receive push notifications on your device",
+                        isOn: $pushNotifications,
+                        icon: "iphone"
+                    )
+                }
+            }
+        }
+        .padding(20)
+        .background(
+            RoundedRectangle(cornerRadius: 20, style: .continuous)
+                .fill(AppColors.clear)
+                .glassEffect(.regular, in: .rect(cornerRadius: 20))
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 20, style: .continuous)
+                .stroke(AppColors.borderColor, lineWidth: 1)
+        )
+    }
+    
+    // MARK: - Account Actions Section
+    
+    private var accountActionsSection: some View
+    {
+        VStack(alignment: .leading, spacing: 16)
+        {
+            sectionHeader(title: "Account Actions", icon: "person.crop.circle.badge.exclamationmark")
+            
+            VStack(spacing: 12)
+            {
+                Button(action: { showingLogoutAlert = true })
+                {
+                    HStack(spacing: 12)
+                    {
+                        Image(systemName: "rectangle.portrait.and.arrow.right")
+                            .foregroundStyle(AppColors.textOpacity90)
+                            .frame(width: 20)
+                        
+                        VStack(alignment: .leading, spacing: 2)
+                        {
+                            Text("Log Out")
+                                .font(.system(size: 15, weight: .medium))
+                                .foregroundStyle(AppColors.primaryText)
+                            
+                            Text("Sign out of your account")
+                                .font(.caption)
+                                .foregroundStyle(AppColors.textOpacity70)
+                        }
+                        
+                        Spacer()
+                        
+                        Image(systemName: "chevron.right")
+                            .font(.caption)
+                            .foregroundStyle(AppColors.textOpacity60)
+                    }
+                    .padding(.vertical, 8)
+                }
+                .buttonStyle(.plain)
+                
+                Divider()
+                    .overlay(AppColors.dividerColor)
+                
+                Button(action: { showingDeleteAccountAlert = true })
+                {
+                    HStack(spacing: 12)
+                    {
+                        Image(systemName: "trash")
+                            .foregroundStyle(AppColors.errorColor)
+                            .frame(width: 20)
+                        
+                        VStack(alignment: .leading, spacing: 2)
+                        {
+                            Text("Delete Account")
+                                .font(.system(size: 15, weight: .medium))
+                                .foregroundStyle(AppColors.errorColor)
+                            
+                            Text("Permanently delete your account and all data")
+                                .font(.caption)
+                                .foregroundStyle(AppColors.textOpacity70)
+                        }
+                        
+                        Spacer()
+                        
+                        Image(systemName: "chevron.right")
+                            .font(.caption)
+                            .foregroundStyle(AppColors.textOpacity60)
+                    }
+                    .padding(.vertical, 8)
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(20)
+        .background(
+            RoundedRectangle(cornerRadius: 20, style: .continuous)
+                .fill(AppColors.clear)
+                .glassEffect(.regular, in: .rect(cornerRadius: 20))
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 20, style: .continuous)
+                .stroke(AppColors.borderColor, lineWidth: 1)
+        )
+    }
+    
+    // MARK: - Helper Views
+    
+    private func sectionHeader(title: String, icon: String) -> some View
+    {
+        HStack(spacing: 10)
+        {
+            Image(systemName: icon)
+                .foregroundStyle(AppColors.textOpacity90)
+                .font(.system(size: 16, weight: .medium))
+            
+            Text(title)
+                .font(.headline)
+                .foregroundStyle(AppColors.primaryText)
+        }
+    }
+    
+    private func accountInfoRow(title: String, value: String, icon: String, action: @escaping () -> Void) -> some View
+    {
+        Button(action: action)
+        {
+            HStack(spacing: 12)
+            {
+                Image(systemName: icon)
+                    .foregroundStyle(AppColors.textOpacity90)
+                    .frame(width: 20)
+                
+                VStack(alignment: .leading, spacing: 2)
+                {
+                    Text(title)
+                        .font(.system(size: 15, weight: .medium))
+                        .foregroundStyle(AppColors.primaryText)
+                    
+                    Text(value)
+                        .font(.caption)
+                        .foregroundStyle(AppColors.textOpacity70)
+                }
+                
+                Spacer()
+                
+                Image(systemName: "chevron.right")
+                    .font(.caption)
+                    .foregroundStyle(AppColors.textOpacity60)
+            }
+            .padding(.vertical, 8)
+        }
+        .buttonStyle(.plain)
+    }
+    
+    private func notificationToggleRow(title: String, subtitle: String, isOn: Binding<Bool>, icon: String) -> some View
+    {
+        HStack(spacing: 12)
+        {
+            Image(systemName: icon)
+                .foregroundStyle(AppColors.textOpacity90)
+                .frame(width: 20)
+            
+            VStack(alignment: .leading, spacing: 2)
+            {
+                Text(title)
+                    .font(.system(size: 15, weight: .medium))
+                    .foregroundStyle(AppColors.primaryText)
+                
+                Text(subtitle)
+                    .font(.caption)
+                    .foregroundStyle(AppColors.textOpacity70)
+            }
+            
+            Spacer()
+            
+            Toggle("", isOn: isOn)
+                .toggleStyle(.switch)
+                .tint(Color.accentColor)
+        }
+        .padding(.vertical, 8)
+    }
+}
+
+// MARK: - Supporting Views
+
+struct ImagePickerView: View
+{
+    @Binding var selectedImage: NSImage?
+    @Environment(\.dismiss) private var dismiss
+    
+    var body: some View
+    {
+        VStack(spacing: 20)
+        {
+            Text("Select Profile Picture")
+                .font(.headline)
+                .foregroundStyle(AppColors.primaryText)
+            
+            Text("Choose an image from your computer")
+                .font(.subheadline)
+                .foregroundStyle(AppColors.textOpacity75)
+            
+            Button("Choose File...")
+            {
+                let panel = NSOpenPanel()
+                panel.allowedContentTypes = [.image]
+                panel.allowsMultipleSelection = false
+                panel.canChooseDirectories = false
+                panel.canChooseFiles = true
+                
+                if panel.runModal() == .OK, let url = panel.url
+                {
+                    selectedImage = NSImage(contentsOf: url)
+                }
+            }
+            .buttonStyle(.borderedProminent)
+            
+            Button("Cancel")
+            {
+                dismiss()
+            }
+            .buttonStyle(.bordered)
+        }
+        .padding(40)
+        .background(AppColors.background)
+    }
+}
+
+struct PasswordChangeSheet: View
+{
+    @Binding var currentPassword: String
+    @Binding var newPassword: String
+    @Binding var confirmPassword: String
+    @Environment(\.dismiss) private var dismiss
+    @State private var showingError: Bool = false
+    @State private var errorMessage: String = ""
+    
+    var body: some View
+    {
+        VStack(spacing: 20)
+        {
+            Text("Change Password")
+                .font(.headline)
+                .foregroundStyle(AppColors.primaryText)
+            
+            VStack(spacing: 16)
+            {
+                SecureField("Current Password", text: $currentPassword)
+                    .textFieldStyle(.roundedBorder)
+                
+                SecureField("New Password", text: $newPassword)
+                    .textFieldStyle(.roundedBorder)
+                
+                SecureField("Confirm New Password", text: $confirmPassword)
+                    .textFieldStyle(.roundedBorder)
+            }
+            
+            if showingError
+            {
+                Text(errorMessage)
+                    .font(.caption)
+                    .foregroundStyle(AppColors.errorColor)
+            }
+            
+            HStack(spacing: 12)
+            {
+                Button("Cancel")
+                {
+                    dismiss()
+                }
+                .buttonStyle(.bordered)
+                
+                Button("Change Password")
+                {
+                    // TODO: Implement password change validation and logic
+                    if newPassword == confirmPassword
+                    {
+                        dismiss()
+                    }
+                    else
+                    {
+                        errorMessage = "Passwords do not match"
+                        showingError = true
+                    }
+                }
+                .buttonStyle(.borderedProminent)
+                .disabled(newPassword.isEmpty || confirmPassword.isEmpty)
+            }
+        }
+        .padding(40)
+        .background(AppColors.background)
+    }
+}
+
+struct UsernameChangeSheet: View
+{
+    @Binding var username: String
+    @Environment(\.dismiss) private var dismiss
+    @State private var newUsername: String = ""
+    @State private var showingError: Bool = false
+    @State private var errorMessage: String = ""
+    
+    var body: some View
+    {
+        VStack(spacing: 20)
+        {
+            Text("Change Username")
+                .font(.headline)
+                .foregroundStyle(AppColors.primaryText)
+            
+            VStack(spacing: 16)
+            {
+                TextField("New Username", text: $newUsername)
+                    .textFieldStyle(.roundedBorder)
+                
+                Text("Username must be at least 3 characters long")
+                    .font(.caption)
+                    .foregroundStyle(AppColors.textOpacity70)
+            }
+            
+            if showingError
+            {
+                Text(errorMessage)
+                    .font(.caption)
+                    .foregroundStyle(AppColors.errorColor)
+            }
+            
+            HStack(spacing: 12)
+            {
+                Button("Cancel")
+                {
+                    dismiss()
+                }
+                .buttonStyle(.bordered)
+                
+                Button("Change Username")
+                {
+                    if newUsername.count >= 3
+                    {
+                        username = newUsername
+                        dismiss()
+                    }
+                    else
+                    {
+                        errorMessage = "Username must be at least 3 characters long"
+                        showingError = true
+                    }
+                }
+                .buttonStyle(.borderedProminent)
+                .disabled(newUsername.isEmpty)
+            }
+        }
+        .padding(40)
+        .background(AppColors.background)
+        .onAppear
+        {
+            newUsername = username
         }
     }
 }
