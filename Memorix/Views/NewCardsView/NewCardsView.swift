@@ -184,8 +184,7 @@ struct NewCardsView: View
             })
         }
         .sheet(isPresented: $showSaveLocationSelector) {
-            if let username = UserSession.currentUsername {
-                let root = DatabaseManager.userFolderURL(username: username)
+            if let root = UserSession.getCurrentUserRoot() {
                 SaveLocationSelectorView(rootURL: root, initialFolder: root, onConfirm: { folder in
                     showSaveLocationSelector = false
                     chosenSaveFolder = folder
@@ -503,9 +502,7 @@ struct NewCardsView: View
     // load set from existing file
     private func loadFromExistingSet(_ set: FlashcardSet)
     {
-        guard let username = UserSession.currentUsername else { return }
-        let root = DatabaseManager.userFolderURL(username: username)
-        guard let setURL = AllDecksActions.findSetFileURL(named: set.name, under: root) else { return }
+        guard let setURL = UserSession.getSetURL(for: set.name) else { return }
         do
         {
             let data = try Data(contentsOf: setURL)
@@ -998,8 +995,7 @@ struct NewCardsView: View
         // Resolve set file path
         var setURL: URL? = nil
         if let s = editingSet {
-            let root = DatabaseManager.userFolderURL(username: username)
-            setURL = AllDecksActions.findSetFileURL(named: s.name, under: root)
+            setURL = UserSession.getSetURL(for: s.name)
         } else if let saved = savedFileURL {
             setURL = saved
         }

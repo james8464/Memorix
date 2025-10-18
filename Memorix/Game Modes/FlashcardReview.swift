@@ -560,13 +560,12 @@ struct FlashcardReview: View
     )
     {
         guard hasCards else { return }
-        guard let _username = UserSession.currentUsername else { return }
+        guard let _root = UserSession.getCurrentUserRoot() else { return }
         let _plainTerm = stripped(flashcard.term)
             .trimmingCharacters(in: .whitespacesAndNewlines)
         let _plainDef = stripped(flashcard.definition)
             .trimmingCharacters(in: .whitespacesAndNewlines)
         guard !_plainTerm.isEmpty, !_plainDef.isEmpty else { return }
-        let _root = DatabaseManager.userFolderURL(username: _username)
         guard let _setURL = AllDecksActions.findSetFileURL(named: set.name, under: _root) else { return }
 
         DispatchQueue.global(qos: .userInitiated).async
@@ -578,7 +577,8 @@ struct FlashcardReview: View
             _ = sqlite3_exec(_db, "PRAGMA foreign_keys = ON;", nil, nil, nil)
 
             // resolve user id
-            guard let _userId = dbUserId(for: _username, db: _db) else { return }
+            guard let _username = UserSession.currentUsername,
+                  let _userId = dbUserId(for: _username, db: _db) else { return }
             var _setId: Int64 = 0
             var _stmt: OpaquePointer?
             let _setSQL = "SELECT id FROM flashcard_sets WHERE user_id=? AND file_path=? LIMIT 1;"
@@ -626,88 +626,12 @@ struct FlashcardReview: View
             }
             guard _flashcardId != 0 else { return }
 
-            var _progressId: Int64 = 0
-            var _totalAttempts: Int64 = 0
-            var _correctAttempts: Int64 = 0
-            var _streak: Int64 = 0
-            let _findProg = "SELECT id, total_attempts, correct_attempts, streak FROM user_flashcard_progress WHERE user_id=? AND flashcard_id=? LIMIT 1;"
-            if sqlite3_prepare_v2(_db, _findProg, -1, &_stmt, nil) == SQLITE_OK
-            {
-                sqlite3_bind_int64(_stmt, 1, sqlite3_int64(_userId))
-                sqlite3_bind_int64(_stmt, 2, _flashcardId)
-                if sqlite3_step(_stmt) == SQLITE_ROW
-                {
-                    _progressId = sqlite3_column_int64(_stmt, 0)
-                    _totalAttempts = sqlite3_column_int64(_stmt, 1)
-                    _correctAttempts = sqlite3_column_int64(_stmt, 2)
-                    _streak = sqlite3_column_int64(_stmt, 3)
-                }
-                sqlite3_finalize(_stmt)
-            }
-            if _progressId == 0
-            {
-                let _nextProgId = DatabaseManager.nextAvailableId(db: _db, table: "user_flashcard_progress") ?? 1
-                let _insProg = "INSERT INTO user_flashcard_progress (id, user_id, flashcard_id, total_attempts, correct_attempts, streak, last_reviewed_at) VALUES (?,?,?,?,?,?, strftime('%Y-%m-%dT%H:%M:%fZ','now'));"
-                if sqlite3_prepare_v2(_db, _insProg, -1, &_stmt, nil) == SQLITE_OK
-                {
-                    sqlite3_bind_int64(_stmt, 1, _nextProgId)
-                    sqlite3_bind_int64(_stmt, 2, sqlite3_int64(_userId))
-                    sqlite3_bind_int64(_stmt, 3, _flashcardId)
-                    sqlite3_bind_int64(_stmt, 4, 0)
-                    sqlite3_bind_int64(_stmt, 5, 0)
-                    sqlite3_bind_int64(_stmt, 6, 0)
-                    _ = sqlite3_step(_stmt)
-                    sqlite3_finalize(_stmt)
-                    if sqlite3_prepare_v2(_db, _findProg, -1, &_stmt, nil) == SQLITE_OK
-                    {
-                        sqlite3_bind_int64(_stmt, 1, sqlite3_int64(_userId))
-                        sqlite3_bind_int64(_stmt, 2, _flashcardId)
-                        if sqlite3_step(_stmt) == SQLITE_ROW
-                        {
-                            _progressId = sqlite3_column_int64(_stmt, 0)
-                            _totalAttempts = sqlite3_column_int64(_stmt, 1)
-                            _correctAttempts = sqlite3_column_int64(_stmt, 2)
-                            _streak = sqlite3_column_int64(_stmt, 3)
-                        }
-                        sqlite3_finalize(_stmt)
-                    }
-                }
-            }
-            guard _progressId != 0 else { return }
-
-            let _newTotal = _totalAttempts + 1
-            let _newCorrect = _correctAttempts + (quality == 1 ? 1 : 0)
-            let _newStreak = (quality == 1) ? (_streak + 1) : 0
-
-            let _upd = "UPDATE user_flashcard_progress SET total_attempts=?, correct_attempts=?, streak=?, last_reviewed_at=(strftime('%Y-%m-%dT%H:%M:%fZ','now')) WHERE id=?;"
-            if sqlite3_prepare_v2(_db, _upd, -1, &_stmt, nil) == SQLITE_OK
-            {
-                sqlite3_bind_int64(_stmt, 1, _newTotal)
-                sqlite3_bind_int64(_stmt, 2, _newCorrect)
-                sqlite3_bind_int64(_stmt, 3, _newStreak)
-                sqlite3_bind_int64(_stmt, 4, _progressId)
-                _ = sqlite3_step(_stmt)
-                sqlite3_finalize(_stmt)
-            }
-
-            let _sel = "SELECT user_id, flashcard_id, total_attempts, correct_attempts, streak, last_reviewed_at FROM user_flashcard_progress WHERE id=?;"
-            if sqlite3_prepare_v2(_db, _sel, -1, &_stmt, nil) == SQLITE_OK
-            {
-                sqlite3_bind_int64(_stmt, 1, _progressId)
-                if sqlite3_step(_stmt) == SQLITE_ROW
-                {
-                    let _uid = sqlite3_column_int64(_stmt, 0)
-                    let _fid = sqlite3_column_int64(_stmt, 1)
-                    let _ta = sqlite3_column_int64(_stmt, 2)
-                    let _ca = sqlite3_column_int64(_stmt, 3)
-                    let _st = sqlite3_column_int64(_stmt, 4)
-                    let _lra = sqlite3_column_text(_stmt, 5).flatMap { String(cString: $0) } ?? ""
-                    print(
-                        "[FlashcardReview] Progress updated — user_id=\(_uid), flashcard_id=\(_fid), total_attempts=\(_ta), correct_attempts=\(_ca), streak=\(_st), last_reviewed_at=\(_lra)"
-                    )
-                }
-                sqlite3_finalize(_stmt)
-            }
+            // Use centralized progress update function
+            DatabaseOperations.updateFlashcardProgress(
+                userId: sqlite3_int64(_userId),
+                flashcardId: _flashcardId,
+                quality: quality
+            )
         }
     }
 
@@ -738,9 +662,7 @@ struct FlashcardReview: View
     private func commitSession()
     {
         guard hasCards else { return }
-        guard let _username = UserSession.currentUsername else { return }
-        let _root = DatabaseManager.userFolderURL(username: _username)
-        guard let _setURL = AllDecksActions.findSetFileURL(named: set.name, under: _root) else { return }
+        guard let _setURL = UserSession.getSetURL(for: set.name) else { return }
         sessionCommitted = true
         let _chosenScores: [Score] = selections.compactMap { $0 }
         DispatchQueue.global(qos: .userInitiated).async
@@ -761,7 +683,8 @@ struct FlashcardReview: View
                 if sqlite3_step(_stmt) == SQLITE_ROW { return Int(sqlite3_column_int64(_stmt, 0)) }
                 return nil
             }
-            guard let _userId = _dbUserId(for: _username, db: _db) else { return }
+            guard let _username = UserSession.currentUsername,
+                  let _userId = _dbUserId(for: _username, db: _db) else { return }
 
             var _setId: Int64 = 0
             var _stmt: OpaquePointer?
@@ -953,13 +876,7 @@ struct FlashcardReview: View
         showSummary = false
         summaryData = nil
 
-        guard let _username = UserSession.currentUsername else
-        {
-            isLoading = false
-            return
-        }
-        let _root = DatabaseManager.userFolderURL(username: _username)
-        guard let _setURL = AllDecksActions.findSetFileURL(named: set.name, under: _root) else
+        guard let _setURL = UserSession.getSetURL(for: set.name) else
         {
             isLoading = false
             return
@@ -972,6 +889,7 @@ struct FlashcardReview: View
             {
                 defer { if let _db { sqlite3_close(_db) } }
                 _ = sqlite3_exec(_db, "PRAGMA foreign_keys = ON;", nil, nil, nil)
+                guard let _username = UserSession.currentUsername else { return }
                 if let _uid = dbUserId(for: _username, db: _db)
                 {
                     var _setId: Int64 = 0

@@ -60,8 +60,7 @@ extension AllDecksActions
             }
             return
         }
-        guard let username = UserSession.currentUsername else { return }
-        let root = DatabaseManager.userFolderURL(username: username)
+        guard let root = UserSession.getCurrentUserRoot() else { return }
         let parentURL: URL
         switch node
         {
@@ -96,6 +95,7 @@ extension AllDecksActions
         {
             return
         }
+        guard let username = UserSession.currentUsername else { return }
         nf_dbInsertFolder(at: newURL, underRoot: root, username: username)
         AllDecksActions.notifyDataChanged()
     }

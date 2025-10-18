@@ -272,8 +272,7 @@ struct ContentView: View {
                 sqlite3_finalize(stmt)
             }
         }
-        guard let root = UserSession.currentUsername.flatMap({ DatabaseManager.userFolderURL(username: $0) }) else { return nil }
-        guard let setURL = AllDecksActions.findSetFileURL(named: set.name, under: root) else { return nil }
+        guard let setURL = UserSession.getSetURL(for: set.name) else { return nil }
         let cards = MarkupParser.loadFlashcardsFromJSON(fileURL: setURL)
         guard !cards.isEmpty else { return nil }
 

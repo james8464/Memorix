@@ -184,13 +184,11 @@ public final class SM2Scheduler
                 sqlite3_finalize(_stmt)
             }
 
-            // compute due counts (today and total)
+            // compute due counts (today only)
             var _dueToday: Int64 = 0
-            var _dueTotal: Int64 = 0
             let _dueSQL =
             """
             SELECT 
-                SUM(CASE WHEN p.next_due_at IS NULL OR date(p.next_due_at) <= date('now') THEN 1 ELSE 0 END) AS total_due,
                 SUM(CASE WHEN p.next_due_at IS NULL OR date(p.next_due_at) = date('now') THEN 1 ELSE 0 END) AS due_today
             FROM user_flashcard_progress p
             JOIN flashcards f ON f.id = p.flashcard_id
@@ -202,8 +200,7 @@ public final class SM2Scheduler
                 sqlite3_bind_int64(_stmt, 2, _setIdForFlashcard)
                 if sqlite3_step(_stmt) == SQLITE_ROW
                 {
-                    _dueTotal = sqlite3_column_int64(_stmt, 0)
-                    _dueToday = sqlite3_column_int64(_stmt, 1)
+                    _dueToday = sqlite3_column_int64(_stmt, 0)
                 }
                 sqlite3_finalize(_stmt)
             }
@@ -211,15 +208,14 @@ public final class SM2Scheduler
             // upsert into user_set_progress
             let _upsertSQL =
             """
-            INSERT INTO user_set_progress (user_id, set_id, last_reviewed_at, total_attempts, correct_attempts, avg_difficulty, cards_due_today, cards_due_total)
-            VALUES (?,?,?,?,?,?,?,?)
+            INSERT INTO user_set_progress (user_id, set_id, last_reviewed_at, total_attempts, correct_attempts, avg_difficulty, cards_due_today)
+            VALUES (?,?,?,?,?,?,?)
             ON CONFLICT(user_id, set_id) DO UPDATE SET
                 last_reviewed_at=excluded.last_reviewed_at,
                 total_attempts=excluded.total_attempts,
                 correct_attempts=excluded.correct_attempts,
                 avg_difficulty=excluded.avg_difficulty,
-                cards_due_today=excluded.cards_due_today,
-                cards_due_total=excluded.cards_due_total;
+                cards_due_today=excluded.cards_due_today;
             """
             if sqlite3_prepare_v2(_db, _upsertSQL, -1, &_stmt, nil) == SQLITE_OK
             {
@@ -230,14 +226,13 @@ public final class SM2Scheduler
                 sqlite3_bind_int64(_stmt, 5, _setCorrectAttempts)
                 sqlite3_bind_double(_stmt, 6, _setAvgDifficulty)
                 sqlite3_bind_int64(_stmt, 7, _dueToday)
-                sqlite3_bind_int64(_stmt, 8, _dueTotal)
                 _ = sqlite3_step(_stmt)
                 sqlite3_finalize(_stmt)
             }
             #if DEBUG
             let _setAvgStr = String(format: "%.2f", _setAvgDifficulty)
             print(
-                "[SM2Scheduler] Updated set progress — set_id=\(_setIdForFlashcard), user_id=\(userId), total_attempts=\(_setTotalAttempts), correct_attempts=\(_setCorrectAttempts), avg_difficulty=\(_setAvgStr), cards_due_today=\(_dueToday), cards_due_total=\(_dueTotal)"
+                "[SM2Scheduler] Updated set progress — set_id=\(_setIdForFlashcard), user_id=\(userId), total_attempts=\(_setTotalAttempts), correct_attempts=\(_setCorrectAttempts), avg_difficulty=\(_setAvgStr), cards_due_today=\(_dueToday)"
             )
             #endif
         }

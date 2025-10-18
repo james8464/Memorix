@@ -89,14 +89,7 @@ class UserSettingsManager: ObservableObject {
     
     /// Get the URL for the user's settings file
     private func settingsFileURL() -> URL? {
-        guard let username = UserSession.currentUsername else {
-            print("Error: No current username found")
-            return nil
-        }
-        
-        let appDataURL = DatabaseManager.appDataURL
-        let userFolderURL = appDataURL.appendingPathComponent(username)
-        return userFolderURL.appendingPathComponent("userSettings.json")
+        return UserSession.getCurrentUserSettingsURL()
     }
     
     /// Load settings from JSON file

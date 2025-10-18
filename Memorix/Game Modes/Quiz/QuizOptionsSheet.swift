@@ -202,9 +202,7 @@ struct QuizOptionsSheet: View {
     }
     
     private func getCardCountForSet() -> Int {
-        guard let username = UserSession.currentUsername else { return 0 }
-        let root = DatabaseManager.userFolderURL(username: username)
-        guard let setURL = AllDecksActions.findSetFileURL(named: deckName, under: root) else { return 0 }
+        guard let setURL = UserSession.getSetURL(for: deckName) else { return 0 }
         return MarkupParser.getCardCount(from: setURL)
     }
 }

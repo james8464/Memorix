@@ -206,37 +206,33 @@ class QuizViewModel: ObservableObject
                 _ = sqlite3_exec(database, "PRAGMA foreign_keys = ON;", nil, nil, nil)
                 
                 // Find the set ID in the database
-                if let username = UserSession.currentUsername,
-                   let userId = userId
+                if let userId = userId,
+                   let setURL = UserSession.getSetURL(for: setName) 
                 {
-                    let root = DatabaseManager.userFolderURL(username: username)
-                    if let setURL = AllDecksActions.findSetFileURL(named: setName, under: root) 
+                    var statement: OpaquePointer?
+                    let sql = "SELECT id FROM flashcard_sets WHERE user_id=? AND file_path=? LIMIT 1;"
+                    
+                    if sqlite3_prepare_v2(database, sql, -1, &statement, nil) == SQLITE_OK 
                     {
-                        var statement: OpaquePointer?
-                        let sql = "SELECT id FROM flashcard_sets WHERE user_id=? AND file_path=? LIMIT 1;"
+                        sqlite3_bind_int64(statement, 1, sqlite3_int64(userId))
+                        sqlite3_bind_text(statement, 2, (setURL.path as NSString).utf8String, -1, unsafeBitCast(-1, to: sqlite3_destructor_type.self))
                         
-                        if sqlite3_prepare_v2(database, sql, -1, &statement, nil) == SQLITE_OK 
+                        if sqlite3_step(statement) == SQLITE_ROW 
                         {
-                            sqlite3_bind_int64(statement, 1, sqlite3_int64(userId))
-                            sqlite3_bind_text(statement, 2, (setURL.path as NSString).utf8String, -1, unsafeBitCast(-1, to: sqlite3_destructor_type.self))
-                            
-                            if sqlite3_step(statement) == SQLITE_ROW 
-                            {
-                                let setId = sqlite3_column_int64(statement, 0)
-                                DispatchQueue.main.async 
-                                { 
-                                    self.setId = setId 
-                                }
-                            }
-                            sqlite3_finalize(statement)
-                        }
-                        
-                        if self.setId != 0 
-                        {
+                            let setId = sqlite3_column_int64(statement, 0)
                             DispatchQueue.main.async 
-                            {
-                                GameSessionTracker.shared.startSession(userId: userId, setId: Int(self.setId), mode: .quiz)
+                            { 
+                                self.setId = setId 
                             }
+                        }
+                        sqlite3_finalize(statement)
+                    }
+                    
+                    if self.setId != 0 
+                    {
+                        DispatchQueue.main.async 
+                        {
+                            GameSessionTracker.shared.startSession(userId: userId, setId: Int(self.setId), mode: .quiz)
                         }
                     }
                 }

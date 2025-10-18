@@ -30,18 +30,22 @@ public extension AllDecksActions
     // posts a notification to refresh deck data and cleans unused media
     static func notifyDataChanged()
     {
-        NotificationCenter.default.post(
-            name: .allDecksDataDidChange,
-            object: nil
-        )
-        MediaStore.cleanupUnusedMediaInBackground()
+        DispatchQueue.main.async {
+            NotificationCenter.default.post(
+                name: .allDecksDataDidChange,
+                object: nil
+            )
+        }
+        // Perform any heavy cleanup work off the main thread
+        DispatchQueue.global(qos: .utility).async {
+            MediaStore.cleanupUnusedMediaInBackground()
+        }
     }
 
     // gets the current user's root folder url
     static func resolveUserRoot() -> URL?
     {
-        guard let _username = UserSession.currentUsername else { return nil }
-        return DatabaseManager.userFolderURL(username: _username)
+        return UserSession.getCurrentUserRoot()
     }
 
     // finds a folder url by name under the given root directory

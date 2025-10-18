@@ -505,9 +505,7 @@ struct BlocksView: View
     // Load cards from the flashcard set
     private func loadCardsFromSet() -> [Flashcard] 
     {
-        guard let username = UserSession.currentUsername else { return [] }
-        let root = DatabaseManager.userFolderURL(username: username)
-        guard let setURL = AllDecksActions.findSetFileURL(named: set.name, under: root) else { return [] }
+        guard let setURL = UserSession.getSetURL(for: set.name) else { return [] }
         return MarkupParser.loadFlashcardsFromJSON(fileURL: setURL)
     }
     

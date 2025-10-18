@@ -7,7 +7,8 @@ fileprivate let SQLITE_TRANSIENT = unsafeBitCast(-1, to: sqlite3_destructor_type
 public enum DatabaseManager
 {
     private static let requiredDirectoryPath = 
-    "/Users/james/Library/Containers/James.Memorix/Data/Library/Application Support/Memorix"
+    FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!
+        .appendingPathComponent("Memorix").path
 
     private static let databaseFileName = 
     "memorix.sqlite"
@@ -21,22 +22,14 @@ public enum DatabaseManager
 
     public static var baseAppSupportURL: URL
     {
-        URL(
-            fileURLWithPath: 
-            "/Users/james/Library/Containers/James.Memorix/Data/Library/Application Support",
-            isDirectory: true
-        )
-        .appendingPathComponent("Memorix", isDirectory: true)
+        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!
+            .appendingPathComponent("Memorix", isDirectory: true)
     }
 
     public static var appDataURL: URL
     {
-        URL(
-            fileURLWithPath: 
-            "/Users/james/Library/Containers/James.Memorix/Data/Library/Application Support",
-            isDirectory: true
-        )
-        .appendingPathComponent("appData", isDirectory: true)
+        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!
+            .appendingPathComponent("appData", isDirectory: true)
     }
 
     public static func userFolderURL(username: String) -> URL
@@ -338,7 +331,6 @@ public enum DatabaseManager
             correct_attempts INTEGER DEFAULT 0,
             avg_difficulty REAL DEFAULT 0.0,
             cards_due_today INTEGER DEFAULT 0,
-            cards_due_total INTEGER DEFAULT 0,
             avg_time_taken_flashcardReview REAL DEFAULT 0.0,
             avg_time_taken_quiz REAL DEFAULT 0.0,
             avg_time_taken_blocks REAL DEFAULT 0.0,

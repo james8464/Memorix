@@ -225,9 +225,8 @@ final class SetDetailModel: ObservableObject
         relativePath = nil
         firstTerm = nil
         firstDefinition = nil
-        guard let username = UserSession.currentUsername else { return }
-        let root = DatabaseManager.userFolderURL(username: username)
-        guard let setURL = AllDecksActions.findSetFileURL(named: set.name, under: root) else { return }
+        guard let setURL = UserSession.getSetURL(for: set.name),
+              let root = UserSession.getCurrentUserRoot() else { return }
         filePath = setURL.path
         let relPrefix = root.path.hasSuffix("/") ? root.path : root.path + "/"
         relativePath = setURL.path.replacingOccurrences(of: relPrefix, with: "")
@@ -250,7 +249,8 @@ final class SetDetailModel: ObservableObject
         var db: OpaquePointer?
         guard sqlite3_open(DatabaseManager.databaseURL.path, &db) == SQLITE_OK else { return }
         defer { if let db { sqlite3_close(db) } }
-        guard let userId = dbUserId(for: username, db: db) else { return }
+        guard let username = UserSession.currentUsername,
+              let userId = dbUserId(for: username, db: db) else { return }
         let selectSetSQL = "SELECT id, folder_id, created_at, updated_at FROM flashcard_sets WHERE user_id=? AND file_path=? LIMIT 1;"
         var stmt: OpaquePointer?
         if sqlite3_prepare_v2(db, selectSetSQL, -1, &stmt, nil) == SQLITE_OK

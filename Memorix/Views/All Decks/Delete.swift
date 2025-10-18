@@ -173,9 +173,7 @@ extension AllDecksActions
     // delete a folder hierarchy from the database using its url
     fileprivate static func dbDeleteFolderHierarchy(at folderURL: URL)
     {
-        guard let username = UserSession.currentUsername else { return }
-
-        let root = DatabaseManager.userFolderURL(username: username)
+        guard let root = UserSession.getCurrentUserRoot() else { return }
         let folderPath = folderURL.path
         let relativePath = folderURL.path.replacingOccurrences(of: root.path + "/", with: "")
         let components = relativePath.split(separator: "/").map { String($0) }
@@ -193,7 +191,8 @@ extension AllDecksActions
 
         defer { if let dbUnwrapped = db { sqlite3_close(dbUnwrapped) } }
 
-        guard let userId = dbUserId(for: username, db: db) else { return }
+        guard let username = UserSession.currentUsername,
+              let userId = dbUserId(for: username, db: db) else { return }
 
         let folderId = dbFindFolderId(userId: userId, components: components, db: db)
         if let folderId = folderId
@@ -407,7 +406,7 @@ extension AllDecksActions
     // delete a specific set node from the search index
     fileprivate static func si_deleteSetNode(fileURL: URL)
     {
-        guard let username = UserSession.currentUsername else { return }
+        guard UserSession.currentUsername != nil else { return }
         do
         {
             _ = try DatabaseManager.ensureDatabaseExists()
@@ -417,12 +416,14 @@ extension AllDecksActions
         if sqlite3_open(DatabaseManager.databaseURL.path, &db) != SQLITE_OK { return }
         defer { if let dbUnwrapped = db { sqlite3_close(dbUnwrapped) } }
         _ = sqlite3_exec(db, "PRAGMA foreign_keys = ON;", nil, nil, nil)
+        guard let username = UserSession.currentUsername else { return }
         let root = DatabaseManager.userFolderURL(username: username)
         let rootPath = root.path.hasSuffix("/") ? root.path : root.path + "/"
         let rel = fileURL.path.replacingOccurrences(of: rootPath, with: "")
         var parts = rel.split(separator: "/").map(String.init)
         guard !parts.isEmpty else { return }
         let setName = URL(fileURLWithPath: parts.removeLast()).deletingPathExtension().lastPathComponent
+        guard let username = UserSession.currentUsername else { return }
         let uid = SetPersistence.dbUserId(for: username, db: db)
         guard let userId = uid else { return }
         let rootId = si_findRootNodeId(userId: userId, rootName: root.lastPathComponent, db: db)
@@ -453,7 +454,7 @@ extension AllDecksActions
     // delete a folder subtree from the search index
     fileprivate static func si_deleteFolderSubtree(folderURL: URL)
     {
-        guard let username = UserSession.currentUsername else { return }
+        guard UserSession.currentUsername != nil else { return }
         do
         {
             _ = try DatabaseManager.ensureDatabaseExists()
@@ -463,11 +464,12 @@ extension AllDecksActions
         if sqlite3_open(DatabaseManager.databaseURL.path, &db) != SQLITE_OK { return }
         defer { if let dbUnwrapped = db { sqlite3_close(dbUnwrapped) } }
         _ = sqlite3_exec(db, "PRAGMA foreign_keys = ON;", nil, nil, nil)
+        guard let username = UserSession.currentUsername,
+              let userId = SetPersistence.dbUserId(for: username, db: db) else { return }
         let root = DatabaseManager.userFolderURL(username: username)
         let rootPath = root.path.hasSuffix("/") ? root.path : root.path + "/"
         let rel = folderURL.path.replacingOccurrences(of: rootPath, with: "")
         let parts = rel.split(separator: "/").map(String.init)
-        guard let userId = SetPersistence.dbUserId(for: username, db: db) else { return }
         guard let rid = si_findRootNodeId(userId: userId, rootName: root.lastPathComponent, db: db) else { return }
         var currentId: Int64 = rid
         for comp in parts where !comp.isEmpty
