@@ -61,38 +61,10 @@ public enum UsernameChangeManager {
     
     // MARK: - Private Implementation
     
-    /// Checks if a username already exists in the database
+    /// Checks if a username already exists in the database using centralized database operations
     private static func checkUsernameExists(_ username: String) throws -> Bool {
-        _ = try DatabaseManager.ensureDatabaseExists()
-        
-        var db: OpaquePointer?
-        guard sqlite3_open(DatabaseManager.databaseURL.path, &db) == SQLITE_OK else {
-            let errorMsg = String(cString: sqlite3_errmsg(db))
-            throw NSError(domain: "UsernameChangeManager", code: 1, userInfo: [
-                NSLocalizedDescriptionKey: "Failed to open database: \(errorMsg)"
-            ])
-        }
-        defer { sqlite3_close(db) }
-        
-        var stmt: OpaquePointer?
-        let sql = "SELECT COUNT(*) FROM users WHERE username = ?"
-        
-        guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else {
-            let errorMsg = String(cString: sqlite3_errmsg(db))
-            throw NSError(domain: "UsernameChangeManager", code: 2, userInfo: [
-                NSLocalizedDescriptionKey: "Failed to prepare username check query: \(errorMsg)"
-            ])
-        }
-        defer { sqlite3_finalize(stmt) }
-        
-        sqlite3_bind_text(stmt, 1, (username as NSString).utf8String, -1, SQLITE_TRANSIENT)
-        
-        if sqlite3_step(stmt) == SQLITE_ROW {
-            let count = sqlite3_column_int(stmt, 0)
-            return count > 0
-        }
-        
-        return false
+        // Use centralized database operation to check if username exists
+        return DatabaseOperations.getUserByUsername(username) != nil
     }
     
     /// Performs the complete username change process

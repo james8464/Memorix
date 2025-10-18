@@ -1,6 +1,7 @@
 // Initialization & properties
 import SwiftUI
 import SQLite3
+import Foundation
 
 class CreateAccountVM: ObservableObject
 {
@@ -125,91 +126,25 @@ class CreateAccountVM: ObservableObject
         passwordValidation = nil
     }
 
-    // inserts a new user into the database
+    // inserts a new user into the database using centralized database operations
     private func insertUser(
         username: String,
         password: String
     ) throws
     {
-        _ = try DatabaseManager.ensureDatabaseExists()
-
-        var _db: OpaquePointer?
-        if sqlite3_open(DatabaseManager.databaseURL.path, &_db) != SQLITE_OK
-        {
-            let _cmsg = sqlite3_errmsg(_db)
-            let _message: String
-
-            if let _cmsg
-            {
-                _message = String(cString: _cmsg)
-            }
-            else
-            {
-                _message = "Unknown database open error"
-            }
-
+        // Hash the password with a random salt before storing it in the database
+        let saltedHash = PasswordHash.hash(password: password)
+        
+        // Use centralized database operation
+        if DatabaseOperations.createUser(username: username, passwordHash: saltedHash) {
+            // User created successfully
+        } else {
             throw NSError(
                 domain: "CreateAccountVM",
                 code: 100,
                 userInfo: [
                     NSLocalizedDescriptionKey:
-                        "Failed to open database: \(_message)"
-                ]
-            )
-        }
-
-        defer
-        {
-            if let _db
-            {
-                sqlite3_close(_db)
-            }
-        }
-
-        let _safeUsername = username
-            .replacingOccurrences(of: "'", with: "''")
-
-        // hashes the password with a random salt before storing it in the database
-        let _saltedHash = PasswordHash.hash(password: password)
-        let _safeHash = _saltedHash
-            .replacingOccurrences(of: "'", with: "''")
-
-        let _sql = "INSERT INTO users (username, password) VALUES ('\(_safeUsername)', '\(_safeHash)');"
-
-        var _errMsg: UnsafeMutablePointer<Int8>? = nil
-        let _rc = sqlite3_exec(_db, _sql, nil, nil, &_errMsg)
-
-        if _rc != SQLITE_OK
-        {
-            let _message: String
-
-            if let _err = _errMsg
-            {
-                _message = String(cString: _err)
-                sqlite3_free(_errMsg)
-            }
-            else if let _db
-            {
-                if let _dbErr = sqlite3_errmsg(_db)
-                {
-                    _message = String(cString: _dbErr)
-                }
-                else
-                {
-                    _message = "Unknown SQLite error"
-                }
-            }
-            else
-            {
-                _message = "Unknown SQLite error"
-            }
-
-            throw NSError(
-                domain: "CreateAccountVM",
-                code: Int(_rc),
-                userInfo: [
-                    NSLocalizedDescriptionKey:
-                        "Failed to insert user: \(_message)"
+                        "Failed to create user account using centralized database operation"
                 ]
             )
         }

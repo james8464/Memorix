@@ -18,7 +18,17 @@ class AccountDeletionManager
     {
         do
         {
-            // Get database connection
+            // Get user ID using centralized database operation
+            guard let userData = DatabaseOperations.getUserByUsername(username)
+            else
+            {
+                onError("User not found in database")
+                return
+            }
+            
+            let userId = Int64(userData.id)
+            
+            // Get database connection for complex deletion operations
             let _dbURL = try DatabaseManager.ensureDatabaseExists()
             var _db: OpaquePointer?
             
@@ -35,19 +45,14 @@ class AccountDeletionManager
                 sqlite3_close(_database)
             }
             
-            // Get user ID first
-            guard let _userId = getUserId(from: _database, username: username)
-            else
-            {
-                onError("User not found in database")
-                return
-            }
-            
             // Delete all user data from database
-            try deleteUserData(from: _database, userId: _userId)
+            try deleteUserData(from: _database, userId: userId)
             
             // Delete user folder from file system
             try deleteUserFolder(username: username)
+            
+            // Use centralized database operation to delete the user
+            _ = DatabaseOperations.deleteUser(userData.id)
             
             // Play success sound
             Sound.success()

@@ -1,5 +1,6 @@
 import SwiftUI
 import SQLite3
+import Foundation
 
 // view model for login screen logic
 class LoginScreenViewModel: ObservableObject
@@ -51,87 +52,20 @@ class LoginScreenViewModel: ObservableObject
         }
     }
 
-    // checks the supplied credentials against the database
+    // checks the supplied credentials against the database using centralized database operations
     private func checkCredentials(
         username: String,
         password: String
     ) throws -> Bool
     {
-        _ = try DatabaseManager.ensureDatabaseExists()
-        var _db: OpaquePointer?
-        if sqlite3_open(DatabaseManager.databaseURL.path, &_db) != SQLITE_OK
-        {
-            let _message = String(cString: sqlite3_errmsg(_db))
-            throw NSError(
-                domain: "LoginViewModel",
-                code: 200,
-                userInfo: [
-                    NSLocalizedDescriptionKey:
-                        "Failed to open database: \(_message)"
-                ]
+        // Use centralized database operation to get user data
+        if let userData = DatabaseOperations.getUserByUsername(username) {
+            return PasswordHash.verify(
+                password: password,
+                stored: userData.passwordHash
             )
-        }
-        defer
-        {
-            if let _db
-            {
-                sqlite3_close(_db)
-            }
-        }
-
-        // select the stored salted password hash for this username
-        let _safeUsername = username
-            .replacingOccurrences(of: "'", with: "''")
-        let _sql = "SELECT password FROM users WHERE username='\(_safeUsername)' LIMIT 1;"
-        var _stmt: OpaquePointer?
-        if sqlite3_prepare_v2(_db, _sql, -1, &_stmt, nil) != SQLITE_OK
-        {
-            let _message = String(cString: sqlite3_errmsg(_db))
-            throw NSError(
-                domain: "LoginViewModel",
-                code: 201,
-                userInfo: [
-                    NSLocalizedDescriptionKey:
-                        "Failed to prepare SELECT: \(_message)"
-                ]
-            )
-        }
-        defer
-        {
-            sqlite3_finalize(_stmt)
-        }
-
-        let _stepResult = sqlite3_step(_stmt)
-        if _stepResult == SQLITE_ROW
-        {
-            if let _cStr = sqlite3_column_text(_stmt, 0)
-            {
-                let _storedHash = String(cString: _cStr)
-                return PasswordHash.verify(
-                    password: password,
-                    stored: _storedHash
-                )
-            }
-            else
-            {
-                return false
-            }
-        }
-        else if _stepResult == SQLITE_DONE
-        {
+        } else {
             return false
-        }
-        else
-        {
-            let _message = String(cString: sqlite3_errmsg(_db))
-            throw NSError(
-                domain: "LoginViewModel",
-                code: 202,
-                userInfo: [
-                    NSLocalizedDescriptionKey:
-                        "Failed to execute SELECT: \(_message)"
-                ]
-            )
         }
     }
 }
