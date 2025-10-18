@@ -6,16 +6,54 @@ import AppKit
 public enum Sound
 {
     // MARK: - Public API (Swift-style)
-    public static func duplicate() { playMacSound(named: "Pop") }
-    public static func move() { playMacSound(named: "Pop") }
-    public static func delete() { playMacSound(named: "Submarine") }
-    public static func newFolder() { playMacSound(named: "Glass") }
-    public static func newSet() { playMacSound(named: "Ping") }
-    public static func createAccount() { playMacSound(named: "Hero") }
-    public static func save() { playMacSound(named: "Ping") }
-    public static func success() { playMacSound(named: "Ping") }
-    public static func warning() { playMacSound(named: "Sosumi") }
-    public static func error() { playMacSound(named: "Basso") }
+    public static func duplicate() { 
+        guard shouldPlaySystemSound() else { return }
+        playMacSound(named: "Glass") 
+    }
+    public static func move() { 
+        guard shouldPlaySystemSound() else { return }
+        playMacSound(named: "Glass") 
+    }
+    public static func delete() { 
+        guard shouldPlaySystemSound() else { return }
+        playMacSound(named: "Submarine") 
+    }
+    public static func newFolder() { 
+        guard shouldPlaySystemSound() else { return }
+        playMacSound(named: "Glass") 
+    }
+    public static func newSet() { 
+        guard shouldPlaySystemSound() else { return }
+        playMacSound(named: "Ping") 
+    }
+    public static func createAccount() { playMacSound(named: "Hero") } // Always play - not a system sound
+    public static func save() { 
+        guard shouldPlaySystemSound() else { return }
+        playMacSound(named: "Ping") 
+    }
+    public static func success() { 
+        guard shouldPlaySystemSound() else { return }
+        playMacSound(named: "Ping") 
+    }
+    public static func warning() { 
+        guard shouldPlaySystemSound() else { return }
+        playMacSound(named: "Sosumi") 
+    }
+    public static func error() { 
+        guard shouldPlaySystemSound() else { return }
+        playMacSound(named: "Basso") 
+    }
+
+    // MARK: - Private Helper Functions
+    
+    /// Checks if system sounds should be played based on user settings
+    private static func shouldPlaySystemSound() -> Bool {
+        // Check if user is logged in (system sounds only apply when logged in)
+        guard UserSession.currentUsername != nil else { return true }
+        
+        // Check if sound effects are enabled and system sounds are enabled
+        return SoundSettings.soundEffectsEnabled && SoundSettings.systemSoundsEnabled
+    }
 
     // plays a mac sound by name with a fallback to system beep for errors
     @inline(__always)

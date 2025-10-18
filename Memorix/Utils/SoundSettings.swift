@@ -3,73 +3,78 @@ import Foundation
 /// Manages sound effect settings and preferences
 public enum SoundSettings {
     
-    // MARK: - UserDefaults Keys
-    private static let soundEffectsEnabledKey = "SoundSettings.soundEffectsEnabled"
-    private static let quizSoundsEnabledKey = "SoundSettings.quizSoundsEnabled"
-    private static let blocksSoundsEnabledKey = "SoundSettings.blocksSoundsEnabled"
-    private static let ticTacToeSoundsEnabledKey = "SoundSettings.ticTacToeSoundsEnabled"
-    private static let memoryMazeSoundsEnabledKey = "SoundSettings.memoryMazeSoundsEnabled"
-    private static let flashcardReviewSoundsEnabledKey = "SoundSettings.flashcardReviewSoundsEnabled"
+    // MARK: - UserDefaults Keys (Legacy - no longer used)
+    // All sound settings now use UserSettings JSON file instead of UserDefaults
     
     // MARK: - Public Properties
     
     /// Master toggle for all sound effects
     public static var soundEffectsEnabled: Bool {
         get {
-            UserDefaults.standard.object(forKey: soundEffectsEnabledKey) as? Bool ?? true
+            return UserSettingsManager.shared.settings.soundEffectsEnabled
         }
         set {
-            UserDefaults.standard.set(newValue, forKey: soundEffectsEnabledKey)
+            UserSettingsManager.shared.settings.soundEffectsEnabled = newValue
+        }
+    }
+    
+    /// System sounds (move, copy, paste, etc.)
+    public static var systemSoundsEnabled: Bool {
+        get {
+            return UserSettingsManager.shared.settings.systemSoundsEnabled
+        }
+        set {
+            UserSettingsManager.shared.settings.systemSoundsEnabled = newValue
         }
     }
     
     /// Quiz game mode sounds
     public static var quizSoundsEnabled: Bool {
         get {
-            UserDefaults.standard.object(forKey: quizSoundsEnabledKey) as? Bool ?? true
+            return UserSettingsManager.shared.settings.quizSoundsEnabled
         }
         set {
-            UserDefaults.standard.set(newValue, forKey: quizSoundsEnabledKey)
+            UserSettingsManager.shared.settings.quizSoundsEnabled = newValue
         }
     }
     
     /// Blocks game mode sounds
     public static var blocksSoundsEnabled: Bool {
         get {
-            UserDefaults.standard.object(forKey: blocksSoundsEnabledKey) as? Bool ?? true
+            return UserSettingsManager.shared.settings.blocksSoundsEnabled
         }
         set {
-            UserDefaults.standard.set(newValue, forKey: blocksSoundsEnabledKey)
+            UserSettingsManager.shared.settings.blocksSoundsEnabled = newValue
         }
     }
     
     /// TicTacToe game mode sounds
     public static var ticTacToeSoundsEnabled: Bool {
         get {
-            UserDefaults.standard.object(forKey: ticTacToeSoundsEnabledKey) as? Bool ?? true
+            return UserSettingsManager.shared.settings.ticTacToeSoundsEnabled
         }
         set {
-            UserDefaults.standard.set(newValue, forKey: ticTacToeSoundsEnabledKey)
+            UserSettingsManager.shared.settings.ticTacToeSoundsEnabled = newValue
         }
     }
     
     /// Memory Maze game mode sounds
     public static var memoryMazeSoundsEnabled: Bool {
         get {
-            UserDefaults.standard.object(forKey: memoryMazeSoundsEnabledKey) as? Bool ?? true
+            return UserSettingsManager.shared.settings.memoryMazeSoundsEnabled
         }
         set {
-            UserDefaults.standard.set(newValue, forKey: memoryMazeSoundsEnabledKey)
+            UserSettingsManager.shared.settings.memoryMazeSoundsEnabled = newValue
         }
     }
     
     /// Flashcard Review game mode sounds
     public static var flashcardReviewSoundsEnabled: Bool {
         get {
-            UserDefaults.standard.object(forKey: flashcardReviewSoundsEnabledKey) as? Bool ?? true
+            return UserSettingsManager.shared.settings.flashcardReviewSoundsEnabled
         }
         set {
-            UserDefaults.standard.set(newValue, forKey: flashcardReviewSoundsEnabledKey)
+            UserSettingsManager.shared.settings.flashcardReviewSoundsEnabled = newValue
         }
     }
     

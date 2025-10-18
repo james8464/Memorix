@@ -18,6 +18,7 @@ struct UserSettings: Codable {
     
     // Sound Settings
     var soundEffectsEnabled: Bool = true
+    var systemSoundsEnabled: Bool = true
     var quizSoundsEnabled: Bool = true
     var blocksSoundsEnabled: Bool = true
     var ticTacToeSoundsEnabled: Bool = true

@@ -537,6 +537,13 @@ struct SettingsView: View
                 
                 if settingsManager.settings.soundEffectsEnabled
                 {
+                    notificationToggleRow(
+                        title: "System Sounds",
+                        subtitle: "Play sounds for moving items, copying, pasting, etc.",
+                        isOn: $settingsManager.settings.systemSoundsEnabled,
+                        icon: "gear"
+                    )
+                    
                     Divider()
                         .overlay(AppColors.dividerColor)
                         .transition(.asymmetric(
