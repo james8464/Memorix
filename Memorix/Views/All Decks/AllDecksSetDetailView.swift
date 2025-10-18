@@ -152,6 +152,8 @@ struct SetDetailView: View
                             NotificationCenter.default.post(name: .startBlocksMode, object: set)
                         } else if title == "Tic Tac Toe" {
                             NotificationCenter.default.post(name: .startTicTacToeMode, object: set)
+                        } else if title == "Memory Ladder" {
+                            NotificationCenter.default.post(name: .startMemoryLadderMode, object: set)
                         }
                     })
                     {
@@ -341,4 +343,5 @@ extension Notification.Name {
     static let startQuizMode = Notification.Name("startQuizMode")
     static let startBlocksMode = Notification.Name("startBlocksMode")
     static let startTicTacToeMode = Notification.Name("startTicTacToeMode")
+    static let startMemoryLadderMode = Notification.Name("startMemoryLadderMode")
 }

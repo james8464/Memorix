@@ -12,6 +12,7 @@ struct HomeView: View
     @Binding var quizSession: QuizSession?
     @Binding var blocksSet: FlashcardSet?
     @Binding var ticTacToeSet: FlashcardSet?
+    @Binding var memoryLadderSet: FlashcardSet?
     @Binding var showQuizOptions: Bool
     @Binding var pendingQuizSet: FlashcardSet?
     @Binding var quizShuffle: Bool
@@ -362,6 +363,24 @@ struct HomeView: View
                     .foregroundStyle(AppColors.primaryText)
                     .padding()
             }
+            
+        case .memoryLadder:
+            if let _set = memoryLadderSet {
+                MemoryLadder(
+                    set: _set,
+                    onBack: {
+                        withAnimation(.easeInOut(duration: 0.18)) {
+                            selectedSection = .allDecks
+                            memoryLadderSet = nil
+                        }
+                    }
+                )
+            } else {
+                Text("No set selected")
+                    .font(.title)
+                    .foregroundStyle(AppColors.primaryText)
+                    .padding()
+            }
         }
     }
 
@@ -680,6 +699,7 @@ extension Notification.Name
         quizSession: .constant(nil),
         blocksSet: .constant(nil),
         ticTacToeSet: .constant(nil),
+        memoryLadderSet: .constant(nil),
         showQuizOptions: .constant(false),
         pendingQuizSet: .constant(nil),
         quizShuffle: .constant(true),

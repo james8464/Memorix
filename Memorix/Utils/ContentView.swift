@@ -20,6 +20,7 @@ public enum HomeSection {
     case quiz
     case blocks
     case ticTacToe
+    case memoryLadder
 }
 
 struct ContentView: View {
@@ -34,6 +35,7 @@ struct ContentView: View {
     @State private var quizSession: QuizSession? = nil
     @State private var blocksSet: FlashcardSet? = nil
     @State private var ticTacToeSet: FlashcardSet? = nil
+    @State private var memoryLadderSet: FlashcardSet? = nil
 
     @State private var showQuizOptions: Bool = false
     @State private var pendingQuizSet: FlashcardSet? = nil
@@ -64,6 +66,7 @@ struct ContentView: View {
                     quizSession: $quizSession,
                     blocksSet: $blocksSet,
                     ticTacToeSet: $ticTacToeSet,
+                    memoryLadderSet: $memoryLadderSet,
                     showQuizOptions: $showQuizOptions,
                     pendingQuizSet: $pendingQuizSet,
                     quizShuffle: $quizShuffle,
@@ -162,6 +165,18 @@ struct ContentView: View {
                 ticTacToeGameMode = .playerVsPlayer
                 pendingTicTacToeSet = _set
                 showTicTacToeOptions = true
+            }
+        }
+        .onReceive(
+            NotificationCenter.default.publisher(
+                for: .startMemoryLadderMode
+            )
+        ) { _notification in
+            if let _set = _notification.object as? FlashcardSet {
+                memoryLadderSet = _set
+                withAnimation(.easeInOut(duration: 0.18)) {
+                    selectedSection = .memoryLadder
+                }
             }
         }
         .onChange(of: currentScreen)
