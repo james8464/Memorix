@@ -164,6 +164,13 @@ struct ContentView: View {
                 showTicTacToeOptions = true
             }
         }
+        .onChange(of: currentScreen)
+        { _, newScreen in
+            // Reset to overview section whenever user logs in
+            if newScreen == .home {
+                selectedSection = .overview
+            }
+        }
         .onChange(of: selectedSection)
         { _, _newSection in
             if _newSection == .allDecks

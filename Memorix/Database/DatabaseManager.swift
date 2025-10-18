@@ -9,16 +9,16 @@ public class DatabaseOperations {
     // MARK: - Centralised Database Operations
     
     // Create a new user account
-    public static func createUser(username: String, passwordHash: String) -> Bool {
+    public static func createUser(username: String, passwordHash: String) -> (success: Bool, error: String?) {
         do {
             _ = try DatabaseManager.ensureDatabaseExists()
         } catch {
-            return false
+            return (success: false, error: "Database initialization failed")
         }
         
         var db: OpaquePointer?
         if sqlite3_open(DatabaseManager.databaseURL.path, &db) != SQLITE_OK {
-            return false
+            return (success: false, error: "Could not connect to database")
         }
         
         defer { sqlite3_close(db) }
@@ -30,14 +30,21 @@ public class DatabaseOperations {
             sqlite3_bind_text(statement, 1, username, -1, SQLITE_TRANSIENT)
             sqlite3_bind_text(statement, 2, passwordHash, -1, SQLITE_TRANSIENT)
             
-            if sqlite3_step(statement) == SQLITE_DONE {
+            let result = sqlite3_step(statement)
+            if result == SQLITE_DONE {
                 sqlite3_finalize(statement)
-                return true
+                return (success: true, error: nil)
+            } else if result == SQLITE_CONSTRAINT {
+                sqlite3_finalize(statement)
+                return (success: false, error: "Username already exists")
+            } else {
+                sqlite3_finalize(statement)
+                return (success: false, error: "Failed to create user account")
             }
         }
         
         sqlite3_finalize(statement)
-        return false
+        return (success: false, error: "Database query preparation failed")
     }
     
     // Get user by username

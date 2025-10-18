@@ -1036,11 +1036,6 @@ struct UsernameChangeSheet: View
                 Text("Username must be at least 3 characters long")
                     .font(.caption)
                     .foregroundStyle(AppColors.textOpacity70)
-                
-                Text("⚠️ Changing your username will log you out of your account")
-                    .font(.caption)
-                    .foregroundStyle(AppColors.statusOrange)
-                    .padding(.top, 8)
             }
             
             if showingError
@@ -1079,7 +1074,7 @@ struct UsernameChangeSheet: View
                 changeUsername()
             }
         } message: {
-            Text("Changing your username will log you out of your account. You'll need to log back in with your new username. Are you sure you want to continue?")
+            Text("Changing your username will log you out of your account. Are you sure you want to continue?")
         }
     }
     

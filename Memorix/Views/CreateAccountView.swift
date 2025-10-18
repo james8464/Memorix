@@ -95,7 +95,12 @@ class CreateAccountVM: ObservableObject
         }
         catch
         {
-            errorMessage = "Couldn't save credentials to database\n\n" + error.localizedDescription
+            // Show user-friendly error messages
+            if error.localizedDescription.contains("Username already exists") {
+                errorMessage = "This username is already taken. Please choose a different username."
+            } else {
+                errorMessage = "Failed to create account. Please try again."
+            }
             Sound.error()
             showError = true
             return
@@ -136,15 +141,16 @@ class CreateAccountVM: ObservableObject
         let saltedHash = PasswordHash.hash(password: password)
         
         // Use centralized database operation
-        if DatabaseOperations.createUser(username: username, passwordHash: saltedHash) {
+        let result = DatabaseOperations.createUser(username: username, passwordHash: saltedHash)
+        if result.success {
             // User created successfully
         } else {
+            let errorMessage = result.error ?? "Unknown error occurred"
             throw NSError(
                 domain: "CreateAccountVM",
                 code: 100,
                 userInfo: [
-                    NSLocalizedDescriptionKey:
-                        "Failed to create user account using centralized database operation"
+                    NSLocalizedDescriptionKey: errorMessage
                 ]
             )
         }
