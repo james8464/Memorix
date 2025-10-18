@@ -476,10 +476,9 @@ struct NewCardsView: View
         {
             _ = try DatabaseManager.ensureBaseFolderExists()
             let draftsFolder = DatabaseManager.baseAppSupportURL.appendingPathComponent("Drafts", isDirectory: true)
-            var isDir: ObjCBool = false
-            if !FileManager.default.fileExists(atPath: draftsFolder.path, isDirectory: &isDir)
+            if !FileOperations.fileExists(at: draftsFolder)
             {
-                try FileManager.default.createDirectory(at: draftsFolder, withIntermediateDirectories: true)
+                try FileOperations.createDirectoryIfNeeded(at: draftsFolder)
             }
             let newURL = draftsFolder.appendingPathComponent(UUID().uuidString).appendingPathExtension("json")
             let payload: [String: Any] = [
@@ -979,7 +978,7 @@ struct NewCardsView: View
         }
         if let url = draftFileURL
         {
-            try? FileManager.default.removeItem(at: url)
+            try? FileOperations.safeRemoveItem(at: url)
         }
         query = ""
         setTitle = "Untitled Set"

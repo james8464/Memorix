@@ -231,7 +231,7 @@ final class SetDetailModel: ObservableObject
         filePath = setURL.path
         let relPrefix = root.path.hasSuffix("/") ? root.path : root.path + "/"
         relativePath = setURL.path.replacingOccurrences(of: relPrefix, with: "")
-        if let attrs = try? FileManager.default.attributesOfItem(atPath: setURL.path), let size = attrs[.size] as? NSNumber
+        if let attrs = try? FileOperations.attributesOfItem(atPath: setURL.path), let size = attrs[.size] as? NSNumber
         {
             fileSize = humanReadableByteCount(size.int64Value)
         }

@@ -58,7 +58,7 @@ public enum DatabaseManager
         try createDirectoryIfNeeded(at: _dirURL)
 
         let _dbURL = databaseURL
-        if !FileManager.default.fileExists(atPath: _dbURL.path)
+        if !FileOperations.fileExists(at: _dbURL)
         {
             try createEmptySQLiteDatabase(at: _dbURL)
         }
@@ -96,7 +96,7 @@ public enum DatabaseManager
         
         // Create default userSettings.json file if it doesn't exist
         let settingsFileURL = _url.appendingPathComponent("userSettings.json")
-        if !FileManager.default.fileExists(atPath: settingsFileURL.path) {
+        if !FileOperations.fileExists(at: settingsFileURL) {
             try createDefaultUserSettings(at: settingsFileURL)
         }
         
@@ -148,14 +148,12 @@ public enum DatabaseManager
     // create a directory if it does not already exist
     private static func createDirectoryIfNeeded(at url: URL) throws
     {
-        var _isDir: ObjCBool = false
-        let _exists = FileManager.default.fileExists(
-            atPath: url.path,
-            isDirectory: &_isDir
-        )
+        let _exists = FileOperations.fileExists(at: url)
         if _exists
         {
-            if _isDir.boolValue
+            // Check if it's a directory by trying to get its resource values
+            var _isDir: ObjCBool = false
+            if FileManager.default.fileExists(atPath: url.path, isDirectory: &_isDir) && _isDir.boolValue
             {
                 return
             }
@@ -168,10 +166,7 @@ public enum DatabaseManager
                 ]
             )
         }
-        try FileManager.default.createDirectory(
-            at: url,
-            withIntermediateDirectories: true
-        )
+        try FileOperations.createDirectoryIfNeeded(at: url)
     }
 
     // create an empty sqlite database at a url

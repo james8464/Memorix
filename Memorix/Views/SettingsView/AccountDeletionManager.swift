@@ -304,9 +304,9 @@ class AccountDeletionManager
         let _appDataURL = DatabaseManager.appDataURL
         let _userFolderURL = _appDataURL.appendingPathComponent(username)
         
-        if FileManager.default.fileExists(atPath: _userFolderURL.path)
+        if FileOperations.fileExists(at: _userFolderURL)
         {
-            try FileManager.default.removeItem(at: _userFolderURL)
+            try FileOperations.safeRemoveItem(at: _userFolderURL)
         }
     }
 }

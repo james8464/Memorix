@@ -80,11 +80,7 @@ extension AllDecksActions
         let _destUrl = _parentUrl!
             .appendingPathComponent(_enteredName)
             .appendingPathExtension("json")
-        var _isDir: ObjCBool = false
-        if FileManager.default.fileExists(
-            atPath: _destUrl.path,
-            isDirectory: &_isDir
-        )
+        if FileOperations.fileExists(at: _destUrl)
         {
             Sound.error()
             AllDecksActions.nsf_showInfo(

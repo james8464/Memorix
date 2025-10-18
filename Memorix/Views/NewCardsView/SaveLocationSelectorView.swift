@@ -378,20 +378,8 @@ struct SaveLocationSelectorView_Previews: PreviewProvider
     {
         let _root: URL
 
-        if let _appSupport = FileManager.default.urls(
-            for: .applicationSupportDirectory,
-            in: .userDomainMask
-        ).first
-        {
-            _root = _appSupport
-        }
-        else
-        {
-            _root = URL(
-                fileURLWithPath: NSTemporaryDirectory(),
-                isDirectory: true
-            )
-        }
+        let _appSupport = FileOperations.applicationSupportDirectory()
+        _root = _appSupport
 
         return SaveLocationSelectorView(
             rootURL: _root,

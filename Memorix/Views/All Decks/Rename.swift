@@ -72,13 +72,10 @@ extension AllDecksActions
                 )
                 return
             }
-            var _isDir: ObjCBool = false
+            let _isDir: ObjCBool = false
             let _destUrl = _parentUrl
                 .appendingPathComponent(_trimmed, isDirectory: true)
-            if FileManager.default.fileExists(
-                atPath: _destUrl.path,
-                isDirectory: &_isDir
-            )
+            if FileOperations.fileExists(at: _destUrl)
             {
                 rr_showInfo(
                     title: "Name Taken",
@@ -88,8 +85,8 @@ extension AllDecksActions
             }
             do
             {
-                try FileManager.default.moveItem(
-                    at: _currentUrl,
+                try FileOperations.moveItem(
+                    from: _currentUrl,
                     to: _destUrl
                 )
             }
@@ -185,14 +182,11 @@ extension AllDecksActions
                 )
                 return
             }
-            var _isDir: ObjCBool = false
+            let _isDir: ObjCBool = false
             let _destUrl = _parentUrl
                 .appendingPathComponent(_trimmed)
                 .appendingPathExtension("json")
-            if FileManager.default.fileExists(
-                atPath: _destUrl.path,
-                isDirectory: &_isDir
-            )
+            if FileOperations.fileExists(at: _destUrl)
             {
                 rr_showInfo(
                     title: "Name Taken",
@@ -202,8 +196,8 @@ extension AllDecksActions
             }
             do
             {
-                try FileManager.default.moveItem(
-                    at: _currentUrl,
+                try FileOperations.moveItem(
+                    from: _currentUrl,
                     to: _destUrl
                 )
             }

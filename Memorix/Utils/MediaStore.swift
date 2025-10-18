@@ -34,7 +34,7 @@ struct MediaStore {
         let destination = stagingDir.appendingPathComponent(filename, isDirectory: false)
 
         do {
-            try FileManager.default.copyItem(at: url, to: destination)
+            try FileOperations.copyItem(from: url, to: destination)
             return destination.path
         } catch {
             return nil
@@ -49,7 +49,7 @@ struct MediaStore {
             let filename = ext.isEmpty ? uuid : "\(uuid).\(ext)"
             let destURL = appMediaFolderURL().appendingPathComponent(filename, isDirectory: false)
             do {
-                try FileManager.default.copyItem(at: fileURL, to: destURL)
+                try FileOperations.copyItem(from: fileURL, to: destURL)
                 deleteFileIfExists(atPath: path)
                 return destURL.path
             } catch {
@@ -64,7 +64,7 @@ struct MediaStore {
             let filename = ext.isEmpty ? uuid : "\(uuid).\(ext)"
             let destURL = appMediaFolderURL().appendingPathComponent(filename, isDirectory: false)
             do {
-                try FileManager.default.copyItem(at: fileURL, to: destURL)
+                try FileOperations.copyItem(from: fileURL, to: destURL)
                 return destURL.path
             } catch {
                 return path
@@ -74,8 +74,8 @@ struct MediaStore {
 
     static func deleteFileIfExists(atPath path: String) {
         let fileURL = URL(fileURLWithPath: path)
-        if FileManager.default.fileExists(atPath: fileURL.path) {
-            try? FileManager.default.removeItem(at: fileURL)
+        if FileOperations.fileExists(at: fileURL) {
+            try? FileOperations.safeRemoveItem(at: fileURL)
         }
     }
 
@@ -99,7 +99,7 @@ struct MediaStore {
             guard !fileURL.hasDirectoryPath else { continue }
             let standardized = fileURL.standardizedFileURL.path
             if !usedPaths.contains(standardized) {
-                try? fm.removeItem(at: fileURL)
+                try? FileOperations.safeRemoveItem(at: fileURL)
             }
         }
     }
@@ -107,9 +107,8 @@ struct MediaStore {
     // MARK: - Private Helpers
 
     private static func createDirectoryIfNeeded(at url: URL) {
-        let fm = FileManager.default
-        if !fm.fileExists(atPath: url.path) {
-            try? fm.createDirectory(at: url, withIntermediateDirectories: true, attributes: nil)
+        if !FileOperations.fileExists(at: url) {
+            try? FileOperations.createDirectoryIfNeeded(at: url)
         }
     }
 

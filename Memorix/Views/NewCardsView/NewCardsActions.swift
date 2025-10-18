@@ -38,12 +38,10 @@ struct NewCardsActions
 
                 if _candidate.standardizedFileURL != _existingURL.standardizedFileURL
                 {
-                    if !FileManager.default.fileExists(
-                        atPath: _candidate.path
-                    )
+                    if !FileOperations.fileExists(at: _candidate)
                     {
-                        try FileManager.default.moveItem(
-                            at: _existingURL,
+                        try FileOperations.moveItem(
+                            from: _existingURL,
                             to: _candidate
                         )
 

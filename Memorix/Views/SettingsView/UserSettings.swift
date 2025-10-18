@@ -117,7 +117,7 @@ class UserSettingsManager: ObservableObject {
             settings = UserSettings()
             
             // If file doesn't exist, create it with default settings
-            if !FileManager.default.fileExists(atPath: fileURL.path) {
+            if !FileOperations.fileExists(at: fileURL) {
                 print("Settings file doesn't exist, creating with default values")
                 _ = saveSettings() // This will create the file with default settings
             }
@@ -134,7 +134,7 @@ class UserSettingsManager: ObservableObject {
         // Ensure user folder exists
         let userFolderURL = fileURL.deletingLastPathComponent()
         do {
-            try FileManager.default.createDirectory(at: userFolderURL, withIntermediateDirectories: true, attributes: nil)
+            try FileOperations.createDirectoryIfNeeded(at: userFolderURL)
         } catch {
             print("Error creating user folder: \(error.localizedDescription)")
             return false
@@ -156,6 +156,6 @@ class UserSettingsManager: ObservableObject {
     /// Check if settings file exists
     func settingsFileExists() -> Bool {
         guard let fileURL = settingsFileURL() else { return false }
-        return FileManager.default.fileExists(atPath: fileURL.path)
+        return FileOperations.fileExists(at: fileURL)
     }
 }
