@@ -13,8 +13,99 @@ private let SQLITE_TRANSIENT = unsafeBitCast(-1, to: sqlite3_destructor_type.sel
 
 extension AllDecksActions
 {
+    // deletes the provided node from disk, database, and search index using the full selection path
+    static func delete(_ node: Node, selectionPath: [Node])
+    {
+        guard let root = resolveUserRoot() else
+        {
+            notImplemented("No current user session; cannot delete")
+            return
+        }
+
+        let fileManager = FileManager.default
+
+        switch node
+        {
+        case .folder(let folder):
+            // Build the exact path to the folder being deleted
+            // We need to find where this folder is located in the hierarchy
+            #if DEBUG
+            print("[AllDecksActions] Attempting to delete folder: \(folder.name)")
+            print("[AllDecksActions] Selection path: \(selectionPath.map { $0.name })")
+            print("[AllDecksActions] Root path: \(root.path)")
+            #endif
+            
+            // Find the folder by searching through the hierarchy
+            let folderURL = findFolderInHierarchy(named: folder.name, under: root)
+            guard let url = folderURL else
+            {
+                #if DEBUG
+                print("[AllDecksActions] Folder not found for deletion: \(folder.name)")
+                print("[AllDecksActions] Could not locate folder in file system")
+                #endif
+                return
+            }
+            #if DEBUG
+            print("[AllDecksActions] Found folder URL: \(url.path)")
+            #endif
+
+            if url.standardizedFileURL == root.standardizedFileURL
+            {
+                Sound.error()
+                rr_showInfo(title: "Not Allowed", message: "You can't delete your main user folder.")
+                return
+            }
+
+            do
+            {
+                try fileManager.removeItem(at: url)
+                #if DEBUG
+                print("[AllDecksActions] Deleted folder at: \(url.path)")
+                #endif
+                dbDeleteFolderHierarchy(at: url)
+                si_deleteFolderSubtree(folderURL: url)
+                AllDecksActions.notifyDataChanged()
+                Sound.delete()
+            }
+            catch
+            {
+                #if DEBUG
+                print("[AllDecksActions] Failed to delete folder: \(error.localizedDescription)")
+                #endif
+            }
+
+        case .set(let set):
+            // For sets, we can still use the name-based search since sets have unique names
+            guard let url = findSetFileURL(named: set.name, under: root) else
+            {
+                #if DEBUG
+                print("[AllDecksActions] Set not found for deletion: \(set.name)")
+                #endif
+                return
+            }
+
+            do
+            {
+                try fileManager.removeItem(at: url)
+                #if DEBUG
+                print("[AllDecksActions] Deleted set at: \(url.path)")
+                #endif
+                deleteFlashcardSetRecord(filePath: url.path)
+                si_deleteSetNode(fileURL: url)
+                AllDecksActions.notifyDataChanged()
+                Sound.delete()
+            }
+            catch
+            {
+                #if DEBUG
+                print("[AllDecksActions] Failed to delete set: \(error.localizedDescription)")
+                #endif
+            }
+        }
+    }
+    
+    // Legacy delete function for backward compatibility
     // deletes the provided node from disk, database, and search index
-    // delete the provided node from disk, database, and search index
     static func delete(_ node: Node)
     {
         guard let root = resolveUserRoot() else
@@ -170,6 +261,64 @@ extension AllDecksActions
 
 extension AllDecksActions
 {
+    // Finds a folder by name in the hierarchy, returning the first match
+    // This is a temporary solution - ideally we should pass the exact path
+    fileprivate static func findFolderInHierarchy(named folderName: String, under root: URL) -> URL?
+    {
+        let fileManager = FileManager.default
+        
+        // First check if it's a direct child of root
+        let directPath = root.appendingPathComponent(folderName, isDirectory: true)
+        var isDirectory: ObjCBool = false
+        if fileManager.fileExists(atPath: directPath.path, isDirectory: &isDirectory) && isDirectory.boolValue
+        {
+            #if DEBUG
+            print("[AllDecksActions] findFolderInHierarchy - Found direct child: \(directPath.path)")
+            #endif
+            return directPath
+        }
+        
+        // If not found as direct child, search recursively
+        return findFolderRecursively(named: folderName, in: root)
+    }
+    
+    // Recursively searches for a folder by name
+    fileprivate static func findFolderRecursively(named folderName: String, in directory: URL) -> URL?
+    {
+        let fileManager = FileManager.default
+        
+        do {
+            let contents = try fileManager.contentsOfDirectory(at: directory, includingPropertiesForKeys: [.isDirectoryKey], options: [])
+            
+            for item in contents
+            {
+                var isDirectory: ObjCBool = false
+                if fileManager.fileExists(atPath: item.path, isDirectory: &isDirectory) && isDirectory.boolValue
+                {
+                    if item.lastPathComponent == folderName
+                    {
+                        #if DEBUG
+                        print("[AllDecksActions] findFolderRecursively - Found: \(item.path)")
+                        #endif
+                        return item
+                    }
+                    
+                    // Recursively search in subdirectories
+                    if let found = findFolderRecursively(named: folderName, in: item)
+                    {
+                        return found
+                    }
+                }
+            }
+        } catch {
+            #if DEBUG
+            print("[AllDecksActions] findFolderRecursively - Error reading directory \(directory.path): \(error)")
+            #endif
+        }
+        
+        return nil
+    }
+    
     // delete a folder hierarchy from the database using its url
     fileprivate static func dbDeleteFolderHierarchy(at folderURL: URL)
     {

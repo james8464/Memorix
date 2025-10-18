@@ -302,7 +302,8 @@ fileprivate struct ColumnBrowser: View
                         title: rootTitle,
                         nodes: roots,
                         selection: bindingForIndex(0),
-                        columnWidth: $columnWidth
+                        columnWidth: $columnWidth,
+                        selectionPath: selectionPath
                     )
                         .id("col-0")
                     // Child columns for each selection depth
@@ -313,7 +314,8 @@ fileprivate struct ColumnBrowser: View
                             title: node.name,
                             nodes: children,
                             selection: bindingForIndex(index + 1),
-                            columnWidth: $columnWidth
+                            columnWidth: $columnWidth,
+                            selectionPath: selectionPath
                         )
                             .id("col-\(index + 1)")
                     }
@@ -430,12 +432,13 @@ fileprivate struct ColumnWithResizer: View
     let nodes: [Node]
     @Binding var selection: Node?
     @Binding var columnWidth: CGFloat
+    let selectionPath: [Node]
 
     var body: some View
     {
         HStack(spacing: 0)
         {
-            ColumnList(title: title, nodes: nodes, selection: $selection)
+            ColumnList(title: title, nodes: nodes, selection: $selection, selectionPath: selectionPath)
                 .frame(width: columnWidth)
             // Resizer grabber
             Rectangle()
@@ -470,6 +473,7 @@ fileprivate struct ColumnList: View
     let title: String
     let nodes: [Node]
     @Binding var selection: Node?
+    let selectionPath: [Node]
 
     var body: some View
     {
@@ -495,7 +499,7 @@ fileprivate struct ColumnList: View
             {
                 ForEach(nodes)
                 { node in
-                    ColumnRow(node: node, selection: $selection)
+                    ColumnRow(node: node, selection: $selection, selectionPath: selectionPath)
                 }
             }
             .scrollContentBackground(.hidden)
@@ -511,6 +515,7 @@ fileprivate struct ColumnRow: View
 {
     let node: Node
     @Binding var selection: Node?
+    let selectionPath: [Node]
     @State private var showDeleteConfirm: Bool = false
 
     var body: some View
@@ -570,7 +575,7 @@ fileprivate struct ColumnRow: View
         {
             Button("Delete", role: .destructive)
             {
-                AllDecksActions.delete(node)
+                AllDecksActions.delete(node, selectionPath: selectionPath)
             }
             Button("Cancel", role: .cancel) {}
         } message:
