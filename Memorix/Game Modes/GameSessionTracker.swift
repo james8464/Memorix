@@ -6,7 +6,7 @@ public enum GameMode: String
     case flashcard
     case quiz
     case blocks
-    case memoryMaze
+    case memoryLadder
     case ticTacToe
 }
 
@@ -118,9 +118,9 @@ public final class GameSessionTracker
         case .blocks:
             _avgColumn = "avg_time_taken_blocks"
             _countColumn = "sessions_count_blocks"
-        case .memoryMaze:
-            _avgColumn = "avg_time_taken_memoryMaze"
-            _countColumn = "sessions_count_memory_maze"
+        case .memoryLadder:
+            _avgColumn = "avg_time_taken_memoryLadder"
+            _countColumn = "sessions_count_memory_ladder"
         case .ticTacToe:
             _avgColumn = "avg_time_taken_TicTacToe"
             _countColumn = "sessions_count_TicTacToe"

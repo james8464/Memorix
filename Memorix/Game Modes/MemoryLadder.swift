@@ -1,5 +1,5 @@
 //
-//  MemoryMaze.swift
+//  MemoryLadder.swift
 //  Memorix
 //
 //  Created by James Durup on 05/10/2025.

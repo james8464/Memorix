@@ -58,13 +58,13 @@ public enum SoundSettings {
         }
     }
     
-    /// Memory Maze game mode sounds
-    public static var memoryMazeSoundsEnabled: Bool {
+    /// Memory Ladder game mode sounds
+    public static var memoryLadderSoundsEnabled: Bool {
         get {
-            return UserSettingsManager.shared.settings.memoryMazeSoundsEnabled
+            return UserSettingsManager.shared.settings.memoryLadderSoundsEnabled
         }
         set {
-            UserSettingsManager.shared.settings.memoryMazeSoundsEnabled = newValue
+            UserSettingsManager.shared.settings.memoryLadderSoundsEnabled = newValue
         }
     }
     
@@ -91,8 +91,8 @@ public enum SoundSettings {
             return blocksSoundsEnabled
         case .ticTacToe:
             return ticTacToeSoundsEnabled
-        case .memoryMaze:
-            return memoryMazeSoundsEnabled
+        case .memoryLadder:
+            return memoryLadderSoundsEnabled
         case .flashcardReview:
             return flashcardReviewSoundsEnabled
         }
@@ -134,7 +134,7 @@ public enum SoundGameMode: String, CaseIterable {
     case quiz = "Quiz"
     case blocks = "Blocks"
     case ticTacToe = "TicTacToe"
-    case memoryMaze = "Memory Maze"
+    case memoryLadder = "Memory Ladder"
     case flashcardReview = "Flashcard Review"
     
     public var displayName: String {
@@ -149,7 +149,7 @@ public enum SoundGameMode: String, CaseIterable {
             return "square.grid.3x3"
         case .ticTacToe:
             return "grid"
-        case .memoryMaze:
+        case .memoryLadder:
             return "brain.head.profile"
         case .flashcardReview:
             return "rectangle.stack"

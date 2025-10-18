@@ -131,7 +131,7 @@ struct SetDetailView: View
                 }
                 .font(.subheadline)
             }
-            let gameModes = ["Flashcard", "Quiz", "Blocks", "Memory Maze", "Tic Tac Toe"]
+            let gameModes = ["Flashcard", "Quiz", "Blocks", "Memory Ladder", "Tic Tac Toe"]
             LazyVGrid(
                 columns: [
                     GridItem(.flexible(minimum: 120), spacing: 12),

@@ -847,8 +847,8 @@ struct SettingsView: View
             return $settingsManager.settings.blocksSoundsEnabled
         case .ticTacToe:
             return $settingsManager.settings.ticTacToeSoundsEnabled
-        case .memoryMaze:
-            return $settingsManager.settings.memoryMazeSoundsEnabled
+        case .memoryLadder:
+            return $settingsManager.settings.memoryLadderSoundsEnabled
         case .flashcardReview:
             return $settingsManager.settings.flashcardReviewSoundsEnabled
         }

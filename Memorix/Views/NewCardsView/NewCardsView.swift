@@ -301,7 +301,7 @@ struct NewCardsView: View
                         GlassPillButton(title: "Flashcard", systemImage: "square.on.square") {}
                         GlassPillButton(title: "Quiz", systemImage: "questionmark.circle") {}
                         GlassPillButton(title: "Blocks", systemImage: "cube") {}
-                        GlassPillButton(title: "Memory Maze", systemImage: "brain.head.profile") {}
+                        GlassPillButton(title: "Memory Ladder", systemImage: "brain.head.profile") {}
                     }
                 }
                 .padding(16)

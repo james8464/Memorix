@@ -22,7 +22,7 @@ struct UserSettings: Codable {
     var quizSoundsEnabled: Bool = true
     var blocksSoundsEnabled: Bool = true
     var ticTacToeSoundsEnabled: Bool = true
-    var memoryMazeSoundsEnabled: Bool = true
+    var memoryLadderSoundsEnabled: Bool = true
     var flashcardReviewSoundsEnabled: Bool = true
     
     // Default initializer
