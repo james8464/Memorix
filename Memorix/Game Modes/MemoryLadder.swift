@@ -118,6 +118,15 @@ struct MemoryLadder: View {
         }
         .onAppear {
             loadGameData()
+            // Initialize random offsets for rungs
+            if rungOffsets.isEmpty {
+                rungOffsets = LadderRung.rungs.map { _ in
+                    CGSize(
+                        width: CGFloat.random(in: -30...30),
+                        height: CGFloat.random(in: -20...20)
+                    )
+                }
+            }
         }
         .onDisappear {
             endSession()
@@ -132,33 +141,47 @@ struct MemoryLadder: View {
     // MARK: - Game Start View
     
     private var gameStartView: some View {
-        VStack(spacing: 20) {
-            // Header
-            VStack(spacing: 10) {
-                Text("Memory Ladder")
-                    .font(.largeTitle)
-                    .fontWeight(.bold)
-                    .foregroundColor(AppColors.primaryText)
-                
+        ZStack {
+            VStack(spacing: 20) {
+                // Subtitle
                 Text("Progressive study with increasing difficulty")
                     .font(.title3)
                     .foregroundColor(AppColors.secondaryText)
                     .multilineTextAlignment(.center)
+                    .padding(.top, 80) // Extra padding to account for header
+                
+                // Ladder Visualization
+                ladderVisualization
+                
+                Spacer()
             }
-            .padding(.top, 20)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(AppColors.background)
             
-            // Ladder Visualization
-            ladderVisualization
-            
-            // Back button
-            Button("Back") {
-                onBack?() ?? dismiss()
+            // Close button in top-left
+            VStack {
+                HStack(spacing: 12) {
+                    Button(action: {
+                        onBack?() ?? dismiss()
+                    }) {
+                        Image(systemName: "xmark")
+                            .font(.system(size: 16, weight: .semibold))
+                            .foregroundStyle(AppColors.primaryText)
+                            .frame(width: 34, height: 34)
+                    }
+                    .buttonStyle(.plain)
+                    
+                    Text("Memory Ladder")
+                        .font(.system(size: 24, weight: .semibold))
+                        .foregroundStyle(AppColors.primaryText)
+                    
+                    Spacer()
+                }
+                .padding(.horizontal, 20)
+                .padding(.top, 20)
+                Spacer()
             }
-            .buttonStyle(SecondaryButtonStyle())
-            .padding(.bottom, 20)
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(AppColors.background)
     }
     
     private var ladderVisualization: some View {
@@ -168,7 +191,7 @@ struct MemoryLadder: View {
                 ladderPath(in: geometry)
                 
                 // Rung nodes
-                ForEach(LadderRung.rungs.reversed()) { rung in
+                ForEach(LadderRung.rungs) { rung in
                     ladderNode(for: rung, in: geometry)
                 }
             }
@@ -183,27 +206,42 @@ struct MemoryLadder: View {
         let rungCount = LadderRung.rungs.count
         
         return Path { path in
-            // Create a winding path
+            // Create a winding path from bottom-left to top-right
             let startX = width * 0.1
             let endX = width * 0.9
             let stepX = (endX - startX) / CGFloat(rungCount - 1)
             let stepY = height / CGFloat(rungCount - 1)
             
-            path.move(to: CGPoint(x: startX, y: height))
+            // Calculate all node positions first to ensure proper constraints
+            var nodePositions: [CGPoint] = []
             
             for i in 0..<rungCount {
-                let x = startX + CGFloat(i) * stepX
-                let y = height - CGFloat(i) * stepY
+                let baseX = startX + CGFloat(i) * stepX
+                let baseY = height - CGFloat(i) * stepY
                 
                 // Add some winding to the path
                 let offsetX = sin(CGFloat(i) * 0.8) * 30
-                let adjustedX = x + offsetX
+                let adjustedX = baseX + offsetX
                 
-                if i == 0 {
-                    path.move(to: CGPoint(x: adjustedX, y: y))
-                } else {
-                    path.addLine(to: CGPoint(x: adjustedX, y: y))
+                // Add random offset if available
+                let finalX = adjustedX + (rungOffsets.count > i ? rungOffsets[i].width : 0)
+                let finalY = baseY + (rungOffsets.count > i ? rungOffsets[i].height : 0)
+                
+                nodePositions.append(CGPoint(x: finalX, y: finalY))
+            }
+            
+            // Ensure no node is lower than a previous node and maintain minimum vertical spacing
+            for i in 1..<nodePositions.count {
+                let minY = nodePositions[i-1].y - 40 // Minimum 40pt vertical spacing
+                if nodePositions[i].y > minY {
+                    nodePositions[i].y = minY
                 }
+            }
+            
+            // Draw the path connecting the nodes
+            path.move(to: nodePositions[0])
+            for i in 1..<nodePositions.count {
+                path.addLine(to: nodePositions[i])
             }
         }
         .stroke(AppColors.accentColor, lineWidth: 3)
@@ -214,16 +252,40 @@ struct MemoryLadder: View {
         let height = geometry.size.height
         let rungCount = LadderRung.rungs.count
         let index = LadderRung.rungs.firstIndex { $0.id == rung.id } ?? 0
-        let reversedIndex = rungCount - 1 - index
         
-        let stepX = (width * 0.8) / CGFloat(rungCount - 1)
+        // Use the same positioning logic as the path
+        let startX = width * 0.1
+        let endX = width * 0.9
+        let stepX = (endX - startX) / CGFloat(rungCount - 1)
         let stepY = height / CGFloat(rungCount - 1)
-        let x = width * 0.1 + CGFloat(reversedIndex) * stepX
-        let y = height - CGFloat(reversedIndex) * stepY
         
-        // Add winding offset
-        let offsetX = sin(CGFloat(reversedIndex) * 0.8) * 30
-        let adjustedX = x + offsetX
+        let baseX = startX + CGFloat(index) * stepX
+        let baseY = height - CGFloat(index) * stepY
+        
+        // Add some winding to the path
+        let offsetX = sin(CGFloat(index) * 0.8) * 30
+        let adjustedX = baseX + offsetX
+        
+        // Add random offset if available
+        let finalX = adjustedX + (rungOffsets.count > index ? rungOffsets[index].width : 0)
+        var finalY = baseY + (rungOffsets.count > index ? rungOffsets[index].height : 0)
+        
+        // Apply the same constraints as the path - ensure no node is lower than previous
+        if index > 0 {
+            // Calculate the previous node's position to ensure this one is higher
+            let prevIndex = index - 1
+            let prevBaseX = startX + CGFloat(prevIndex) * stepX
+            let prevBaseY = height - CGFloat(prevIndex) * stepY
+            let prevOffsetX = sin(CGFloat(prevIndex) * 0.8) * 30
+            let prevAdjustedX = prevBaseX + prevOffsetX
+            let _ = prevAdjustedX + (rungOffsets.count > prevIndex ? rungOffsets[prevIndex].width : 0)
+            let prevFinalY = prevBaseY + (rungOffsets.count > prevIndex ? rungOffsets[prevIndex].height : 0)
+            
+            let minY = prevFinalY - 40 // Minimum 40pt vertical spacing
+            if finalY > minY {
+                finalY = minY
+            }
+        }
         
         let isUnlocked = rung.id <= currentRung
         let isCurrent = rung.id == currentRung
@@ -254,12 +316,13 @@ struct MemoryLadder: View {
             }
         }
         .buttonStyle(PlainButtonStyle())
-        .position(x: adjustedX, y: y)
+        .position(x: finalX, y: finalY)
         .disabled(!isUnlocked)
     }
     
     @State private var selectedRung: LadderRung? = nil
     @State private var showRungDetailSheet = false
+    @State private var rungOffsets: [CGSize] = []
     
     private func showRungDetails(_ rung: LadderRung) {
         selectedRung = rung
