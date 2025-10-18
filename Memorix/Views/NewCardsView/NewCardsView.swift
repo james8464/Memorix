@@ -514,25 +514,13 @@ struct NewCardsView: View
             {
                 let name = (json["name"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines)
                 setTitle = (name?.isEmpty == false) ? name! : set.name
-                var loaded: [CardDraft] = []
-                if let cards = json["cards"] as? [[String: Any]]
-                {
-                    for c in cards
-                    {
-                        let termStr = (c["term"] as? String) ?? ""
-                        let termAttr = parseSavedMarkup(termStr)
-                        let defStr = (c["definition"] as? String) ?? ""
-                        let defAttr = parseSavedMarkup(defStr)
-                        let tMedia = c["termMediaPath"] as? String
-                        let dMedia = c["definitionMediaPath"] as? String
-                        loaded.append(CardDraft(term: termAttr, definition: defAttr, termMediaPath: tMedia, definitionMediaPath: dMedia))
-                    }
-                }
-                if loaded.count < 3
-                {
-                    loaded.append(contentsOf: Array(repeating: CardDraft(term: AttributedString(""), definition: AttributedString("")), count: 3 - loaded.count))
-                }
-                drafts = loaded
+                
+                let loaded = MarkupParser.loadCardDraftsFromJSON(fileURL: setURL)
+                let finalLoaded = loaded.count < 3 ? 
+                    loaded + Array(repeating: CardDraft(term: AttributedString(""), definition: AttributedString("")), count: 3 - loaded.count) :
+                    loaded
+                
+                drafts = finalLoaded
                 // Set the savedFileURL to indicate this is an existing set being edited
                 savedFileURL = setURL
                 isSaved = true
@@ -951,6 +939,8 @@ struct NewCardsView: View
         if color == .green { return "green" }
         if color == .pink { return "pink" }
         if color == .blue { return "blue" }
+        if color == .red { return "red" }
+        if color == .orange { return "orange" }
         return nil
     }
 
@@ -1068,9 +1058,9 @@ struct NewCardsView: View
 }
 
 // model for a card draft
-private struct CardDraft: Identifiable, Hashable
+public struct CardDraft: Identifiable, Hashable
 {
-    let id = UUID()
+    public let id = UUID()
     var term: AttributedString
     var definition: AttributedString
     // paths to any media files (stored in Application Support)

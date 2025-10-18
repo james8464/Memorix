@@ -31,7 +31,7 @@ func quizStripped(_ inputString: String) -> String
 
 
 // A simple struct representing a flashcard with a term and definition
-struct Flashcard
+public struct Flashcard
 {
     let term: String
     let definition: String

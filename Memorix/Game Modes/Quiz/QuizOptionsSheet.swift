@@ -205,10 +205,7 @@ struct QuizOptionsSheet: View {
         guard let username = UserSession.currentUsername else { return 0 }
         let root = DatabaseManager.userFolderURL(username: username)
         guard let setURL = AllDecksActions.findSetFileURL(named: deckName, under: root) else { return 0 }
-        guard let data = try? Data(contentsOf: setURL) else { return 0 }
-        guard let json = try? JSONSerialization.jsonObject(with: data, options: []) as? [String: Any] else { return 0 }
-        let cardsAny = json["cards"] as? [Any] ?? []
-        return cardsAny.count
+        return MarkupParser.getCardCount(from: setURL)
     }
 }
 

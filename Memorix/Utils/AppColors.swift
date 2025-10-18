@@ -224,6 +224,7 @@ public enum AppColors
     /// Map color names to SwiftUI colors
     public static func colorFromName(_ name: String) -> Color {
         switch name.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() {
+        case "yellow": return .yellow
         case "green": return .green
         case "pink": return .pink
         case "blue": return .blue

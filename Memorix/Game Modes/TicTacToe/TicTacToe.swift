@@ -730,22 +730,7 @@ struct TicTacToeView: View
         guard let username = UserSession.currentUsername else { return [] }
         let root = DatabaseManager.userFolderURL(username: username)
         guard let setURL = AllDecksActions.findSetFileURL(named: set.name, under: root) else { return [] }
-        guard let data = try? Data(contentsOf: setURL) else { return [] }
-        guard let json = try? JSONSerialization.jsonObject(with: data, options: []) as? [String: Any] else { return [] }
-        guard let cardsAny = json["cards"] as? [Any] else { return [] }
-        
-        var cards: [Flashcard] = []
-        for item in cardsAny {
-            if let dict = item as? [String: Any] {
-                let termKeys = ["term", "front", "question", "prompt"]
-                let defKeys = ["definition", "back", "answer", "response"]
-                if let term = termKeys.compactMap({ dict[$0] as? String }).first,
-                   let def = defKeys.compactMap({ dict[$0] as? String }).first {
-                    cards.append(Flashcard(term: term, definition: def))
-                }
-            }
-        }
-        return cards
+        return MarkupParser.loadFlashcardsFromJSON(fileURL: setURL)
     }
     
     // Get a random flashcard from the set

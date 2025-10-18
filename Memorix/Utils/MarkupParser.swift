@@ -292,9 +292,7 @@ class MarkupParser
 /// Helper function to convert color names to SwiftUI colors
 private func getColorFromName(_ colorName: String) -> Color?
 {
-    let color = AppColors.colorFromName(colorName)
-    // Only return the color if it's not the default blue (meaning it was a recognized color)
-    return color == .blue && colorName.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() != "blue" ? nil : color
+    return AppColors.colorFromName(colorName)
 }
 
 /// Helper function to apply formatting to text and add it to the result
@@ -412,8 +410,8 @@ private func extractColorFromStyle(
         let afterStyle = tag[styleRange.upperBound...]
         if let endQuote = afterStyle.firstIndex(of: "\"")
         {
-            let colorName = afterStyle[..<endQuote]
-            return getColorFromName(String(colorName))
+            let colorName = String(afterStyle[..<endQuote]).trimmingCharacters(in: .whitespaces)
+            return getColorFromName(colorName)
         }
     }
     return nil
@@ -462,4 +460,95 @@ private func applyDefaults(
         }
     }
     return result
+}
+
+// MARK: - Flashcard Set Loading
+
+/// Loads flashcard sets from JSON files with centralized logic
+extension MarkupParser {
+    
+    /// Loads flashcards from a JSON file with consistent parsing logic
+    /// - Parameters:
+    ///   - fileURL: The URL of the JSON file to load
+    ///   - parseMarkup: Whether to parse markup formatting (default: false for simple Flashcard objects)
+    /// - Returns: Array of Flashcard objects loaded from the file
+    static func loadFlashcardsFromJSON(
+        fileURL: URL,
+        parseMarkup: Bool = false
+    ) -> [Flashcard] {
+        guard let data = try? Data(contentsOf: fileURL) else { return [] }
+        guard let json = try? JSONSerialization.jsonObject(with: data, options: []) as? [String: Any] else { return [] }
+        guard let cardsAny = json["cards"] as? [Any] else { return [] }
+        
+        var cards: [Flashcard] = []
+        for item in cardsAny {
+            if let dict = item as? [String: Any] {
+                let termKeys = ["term", "front", "question", "prompt"]
+                let defKeys = ["definition", "back", "answer", "response"]
+                if let term = termKeys.compactMap({ dict[$0] as? String }).first,
+                   let def = defKeys.compactMap({ dict[$0] as? String }).first {
+                    cards.append(Flashcard(term: term, definition: def))
+                }
+            }
+        }
+        return cards
+    }
+    
+    /// Loads flashcards with markup parsing for display purposes
+    /// - Parameter fileURL: The URL of the JSON file to load
+    /// - Returns: Array of tuples containing (AttributedString term, AttributedString definition)
+    static func loadFlashcardsWithMarkup(
+        fileURL: URL
+    ) -> [(AttributedString, AttributedString)] {
+        guard let data = try? Data(contentsOf: fileURL) else { return [] }
+        guard let json = try? JSONSerialization.jsonObject(with: data, options: []) as? [String: Any] else { return [] }
+        guard let cardsAny = json["cards"] as? [[String: Any]] else { return [] }
+        
+        var loaded: [(AttributedString, AttributedString)] = []
+        for card in cardsAny {
+            let rawTerm = (card["term"] as? String) ?? ""
+            let rawDef = (card["definition"] as? String) ?? ""
+            let termAttr = parseSavedMarkup(rawTerm)
+            let defAttr = parseSavedMarkup(rawDef)
+            let termPlain = String(termAttr.characters).trimmingCharacters(in: .whitespacesAndNewlines)
+            let defPlain = String(defAttr.characters).trimmingCharacters(in: .whitespacesAndNewlines)
+            if !termPlain.isEmpty, !defPlain.isEmpty {
+                loaded.append((termAttr, defAttr))
+            }
+        }
+        return loaded
+    }
+    
+    /// Loads flashcards with media paths for NewCardsView
+    /// - Parameter fileURL: The URL of the JSON file to load
+    /// - Returns: Array of CardDraft objects with markup parsing and media paths
+    static func loadCardDraftsFromJSON(
+        fileURL: URL
+    ) -> [CardDraft] {
+        guard let data = try? Data(contentsOf: fileURL) else { return [] }
+        guard let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return [] }
+        guard let cards = json["cards"] as? [[String: Any]] else { return [] }
+        
+        var loaded: [CardDraft] = []
+        for card in cards {
+            let termStr = (card["term"] as? String) ?? ""
+            let termAttr = parseSavedMarkup(termStr)
+            let defStr = (card["definition"] as? String) ?? ""
+            let defAttr = parseSavedMarkup(defStr)
+            let termMedia = card["termMediaPath"] as? String
+            let defMedia = card["definitionMediaPath"] as? String
+            loaded.append(CardDraft(term: termAttr, definition: defAttr, termMediaPath: termMedia, definitionMediaPath: defMedia))
+        }
+        return loaded
+    }
+    
+    /// Gets the count of cards in a JSON file without loading all the data
+    /// - Parameter fileURL: The URL of the JSON file to check
+    /// - Returns: Number of cards in the file, or 0 if unable to read
+    static func getCardCount(from fileURL: URL) -> Int {
+        guard let data = try? Data(contentsOf: fileURL) else { return 0 }
+        guard let json = try? JSONSerialization.jsonObject(with: data, options: []) as? [String: Any] else { return 0 }
+        guard let cards = json["cards"] as? [Any] else { return 0 }
+        return cards.count
+    }
 }

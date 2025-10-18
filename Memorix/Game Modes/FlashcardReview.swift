@@ -1005,28 +1005,7 @@ struct FlashcardReview: View
                 }
             }
 
-            var _loaded: [(AttributedString, AttributedString)] = []
-            if let _data = try? Data(contentsOf: _setURL),
-               let _obj = try? JSONSerialization.jsonObject(with: _data, options: []),
-               let _dict = _obj as? [String: Any],
-               let _arr = _dict["cards"] as? [[String: Any]]
-            {
-                for _c in _arr
-                {
-                    let _rawT = (_c["term"] as? String) ?? ""
-                    let _rawD = (_c["definition"] as? String) ?? ""
-                    let _tAttr = self.parseSavedMarkup(_rawT)
-                    let _dAttr = self.parseSavedMarkup(_rawD)
-                    let _tPlain = String(_tAttr.characters)
-                        .trimmingCharacters(in: .whitespacesAndNewlines)
-                    let _dPlain = String(_dAttr.characters)
-                        .trimmingCharacters(in: .whitespacesAndNewlines)
-                    if !_tPlain.isEmpty, !_dPlain.isEmpty
-                    {
-                        _loaded.append((_tAttr, _dAttr))
-                    }
-                }
-            }
+            let _loaded = MarkupParser.loadFlashcardsWithMarkup(fileURL: _setURL)
             DispatchQueue.main.async
             {
                 self.cards = _loaded

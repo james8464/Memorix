@@ -274,20 +274,7 @@ struct ContentView: View {
         }
         guard let root = UserSession.currentUsername.flatMap({ DatabaseManager.userFolderURL(username: $0) }) else { return nil }
         guard let setURL = AllDecksActions.findSetFileURL(named: set.name, under: root) else { return nil }
-        guard let data = try? Data(contentsOf: setURL) else { return nil }
-        guard let json = try? JSONSerialization.jsonObject(with: data, options: []) as? [String: Any] else { return nil }
-        guard let cardsAny = json["cards"] as? [Any] else { return nil }
-        var cards: [Flashcard] = []
-        for item in cardsAny {
-            if let dict = item as? [String: Any] {
-                let termKeys = ["term", "front", "question", "prompt"]
-                let defKeys = ["definition", "back", "answer", "response"]
-                if let term = termKeys.compactMap({ dict[$0] as? String }).first,
-                   let def = defKeys.compactMap({ dict[$0] as? String }).first {
-                    cards.append(Flashcard(term: term, definition: def))
-                }
-            }
-        }
+        let cards = MarkupParser.loadFlashcardsFromJSON(fileURL: setURL)
         guard !cards.isEmpty else { return nil }
 
         // Build question pool based on desired directions
