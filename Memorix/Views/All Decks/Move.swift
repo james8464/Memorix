@@ -149,6 +149,12 @@ extension AllDecksActions
             var _isDir: ObjCBool = false
             if _fm.fileExists(atPath: _finalUrl.path, isDirectory: &_isDir)
             {
+                // Show error message and play sound for duplicate folder name
+                Sound.error()
+                showAlert(
+                    "A folder named '\(_srcUrl.lastPathComponent)' already exists in the destination folder.",
+                    title: "Cannot Move Folder"
+                )
                 return
             }
             do
@@ -262,6 +268,12 @@ extension AllDecksActions
             var _isDir: ObjCBool = false
             if _fm.fileExists(atPath: _finalUrl.path, isDirectory: &_isDir)
             {
+                // Show error message and play sound for duplicate set name
+                Sound.error()
+                showAlert(
+                    "A flashcard set named '\(_baseName)' already exists in the destination folder.",
+                    title: "Cannot Move Set"
+                )
                 return
             }
             do
