@@ -113,7 +113,9 @@ struct NewCardsView: View
                         textColor: selectedTextColor,
                         subscriptActionTrigger: subscriptActionTick,
                         superscriptActionTrigger: superscriptActionTick,
-                        onChanged: { isSaved = false }
+                        onChanged: { 
+                            isSaved = false 
+                        }
                     )
                     .onDrop(of: [UTType.plainText], isTargeted: nil) { providers in
                         handleDrop(providers: providers, targetIndex: index)
@@ -531,6 +533,8 @@ struct NewCardsView: View
                     loaded.append(contentsOf: Array(repeating: CardDraft(term: AttributedString(""), definition: AttributedString("")), count: 3 - loaded.count))
                 }
                 drafts = loaded
+                // Set the savedFileURL to indicate this is an existing set being edited
+                savedFileURL = setURL
                 isSaved = true
                 DispatchQueue.main.async {
                     loadDifficultyLevel()
