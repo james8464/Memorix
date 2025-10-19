@@ -9,6 +9,7 @@ struct SetDetailView: View
     let set: FlashcardSet
     @StateObject private var model = SetDetailModel()
     @State private var showDeleteConfirm = false
+    @State private var showMemoryLadderError = false
 
     var body: some View
     {
@@ -153,7 +154,16 @@ struct SetDetailView: View
                         } else if title == "Tic Tac Toe" {
                             NotificationCenter.default.post(name: .startTicTacToeMode, object: set)
                         } else if title == "Memory Ladder" {
-                            NotificationCenter.default.post(name: .startMemoryLadderMode, object: set)
+                            // Check if set has at least 15 flashcards
+                            if let count = model.cardsCount, count >= 15 {
+                                NotificationCenter.default.post(name: .startMemoryLadderMode, object: set)
+                            } else {
+                                // Play error sound if system sounds are enabled
+                                Sound.error()
+                                
+                                // Show error message
+                                showMemoryLadderError = true
+                            }
                         }
                     })
                     {
@@ -183,6 +193,13 @@ struct SetDetailView: View
         } message:
         {
             Text("This action cannot be undone.")
+        }
+        .alert("Insufficient Flashcards", isPresented: $showMemoryLadderError)
+        {
+            Button("OK", role: .cancel) { }
+        } message:
+        {
+            Text("Memory Ladder requires at least 15 flashcards. This set only has \(model.cardsCount ?? 0) flashcards.")
         }
     }
 

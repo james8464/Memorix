@@ -133,13 +133,15 @@ struct MemoryLadder: View {
         }
         .onAppear {
             loadGameData()
-            // Initialize random offsets for levels
-            if levelOffsets.isEmpty {
-                levelOffsets = LadderLevel.levels.map { _ in
-                    CGSize(
-                        width: CGFloat.random(in: -30...30),
-                        height: CGFloat.random(in: -20...20)
-                    )
+            // Initialize random offsets for levels - defer to avoid layout conflicts
+            DispatchQueue.main.async {
+                if levelOffsets.isEmpty {
+                    levelOffsets = LadderLevel.levels.map { _ in
+                        CGSize(
+                            width: CGFloat.random(in: -30...30),
+                            height: CGFloat.random(in: -20...20)
+                        )
+                    }
                 }
             }
         }

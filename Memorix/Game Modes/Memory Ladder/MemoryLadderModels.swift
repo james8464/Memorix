@@ -19,14 +19,14 @@ struct LadderLevel: Identifiable {
     let batchSize: Int
     
     static let levels: [LadderLevel] = [
-        LadderLevel(id: 1, name: "Beginner", difficulty: 0.3, timeLimit: 15.0, batchSize: 5),
-        LadderLevel(id: 2, name: "Novice", difficulty: 0.4, timeLimit: 12.0, batchSize: 6),
-        LadderLevel(id: 3, name: "Apprentice", difficulty: 0.5, timeLimit: 10.0, batchSize: 7),
-        LadderLevel(id: 4, name: "Intermediate", difficulty: 0.6, timeLimit: 8.0, batchSize: 8),
-        LadderLevel(id: 5, name: "Advanced", difficulty: 0.7, timeLimit: 6.0, batchSize: 9),
-        LadderLevel(id: 6, name: "Expert", difficulty: 0.8, timeLimit: 5.0, batchSize: 10),
-        LadderLevel(id: 7, name: "Master", difficulty: 0.9, timeLimit: 4.0, batchSize: 12),
-        LadderLevel(id: 8, name: "Grandmaster", difficulty: 1.0, timeLimit: 3.0, batchSize: 15)
+        LadderLevel(id: 1, name: "Beginner", difficulty: 0.3, timeLimit: 20.0, batchSize: 5),
+        LadderLevel(id: 2, name: "Novice", difficulty: 0.4, timeLimit: 17.0, batchSize: 6),
+        LadderLevel(id: 3, name: "Apprentice", difficulty: 0.5, timeLimit: 14.0, batchSize: 7),
+        LadderLevel(id: 4, name: "Intermediate", difficulty: 0.6, timeLimit: 11.0, batchSize: 8),
+        LadderLevel(id: 5, name: "Advanced", difficulty: 0.7, timeLimit: 8.0, batchSize: 9),
+        LadderLevel(id: 6, name: "Expert", difficulty: 0.8, timeLimit: 6.5, batchSize: 10),
+        LadderLevel(id: 7, name: "Master", difficulty: 0.9, timeLimit: 5.5, batchSize: 12),
+        LadderLevel(id: 8, name: "Grandmaster", difficulty: 1.0, timeLimit: 5.0, batchSize: 15)
     ]
 }
 

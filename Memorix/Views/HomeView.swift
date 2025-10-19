@@ -46,7 +46,7 @@ struct HomeView: View
                     )
                     .padding(.trailing, 16)
                     .animation(
-                        .easeInOut(duration: 0.18),
+                        .easeInOut(duration: 0.2),
                         value: selectedSection
                     )
             }
@@ -226,7 +226,7 @@ struct HomeView: View
 
                     Button
                     {
-                        withAnimation(.easeInOut(duration: 0.18))
+                        withAnimation(.easeInOut(duration: 0.2))
                         {
                             selectedSection = .account
                         }
@@ -287,7 +287,7 @@ struct HomeView: View
                 FlashcardReview(
                     set: _set,
                     onBack: {
-                        withAnimation(.easeInOut(duration: 0.18))
+                        withAnimation(.easeInOut(duration: 0.2))
                         {
                             selectedSection = .allDecks
                             reviewingSet = nil
@@ -308,13 +308,13 @@ struct HomeView: View
                 QuizView(
                     session: _session,
                     onBack: {
-                        withAnimation(.easeInOut(duration: 0.18)) {
+                        withAnimation(.easeInOut(duration: 0.2)) {
                             selectedSection = .allDecks
                             quizSession = nil
                         }
                     },
                     onDone: {
-                        withAnimation(.easeInOut(duration: 0.18)) {
+                        withAnimation(.easeInOut(duration: 0.2)) {
                             selectedSection = .allDecks
                             quizSession = nil
                         }
@@ -332,7 +332,7 @@ struct HomeView: View
                 BlocksView(
                     set: _set,
                     onBack: {
-                        withAnimation(.easeInOut(duration: 0.18)) {
+                        withAnimation(.easeInOut(duration: 0.2)) {
                             selectedSection = .allDecks
                             blocksSet = nil
                         }
@@ -351,7 +351,7 @@ struct HomeView: View
                     set: _set,
                     gameMode: ticTacToeGameMode,
                     onBack: {
-                        withAnimation(.easeInOut(duration: 0.18)) {
+                        withAnimation(.easeInOut(duration: 0.2)) {
                             selectedSection = .allDecks
                             ticTacToeSet = nil
                         }
@@ -369,7 +369,7 @@ struct HomeView: View
                 MemoryLadder(
                     set: _set,
                     onBack: {
-                        withAnimation(.easeInOut(duration: 0.18)) {
+                        withAnimation(.easeInOut(duration: 0.2)) {
                             selectedSection = .allDecks
                             memoryLadderSet = nil
                         }

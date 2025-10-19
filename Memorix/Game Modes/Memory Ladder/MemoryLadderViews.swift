@@ -96,44 +96,8 @@ extension MemoryLadder {
     }
     
     func ladderNode(for level: LadderLevel, in geometry: GeometryProxy, hoveredNodeId: Binding<Int?>) -> some View {
-        let width = geometry.size.width
-        let height = geometry.size.height
-        let levelCount = LadderLevel.levels.count
         let index = LadderLevel.levels.firstIndex { $0.id == level.id } ?? 0
-        
-        // Use the same positioning logic as the path
-        let startX = width * 0.1
-        let endX = width * 0.9
-        let stepX = (endX - startX) / CGFloat(levelCount - 1)
-        let stepY = height / CGFloat(levelCount - 1)
-        
-        let baseX = startX + CGFloat(index) * stepX
-        let baseY = height - CGFloat(index) * stepY
-        
-        // Add some winding to the path
-        let offsetX = sin(CGFloat(index) * 0.8) * 30
-        let adjustedX = baseX + offsetX
-        
-        // Add random offset if available
-        let finalX = adjustedX + (levelOffsets.count > index ? levelOffsets[index].width : 0)
-        var finalY = baseY + (levelOffsets.count > index ? levelOffsets[index].height : 0)
-        
-        // Apply the same constraints as the path - ensure no node is lower than previous
-        if index > 0 {
-            // Calculate the previous node's position to ensure this one is higher
-            let prevIndex = index - 1
-            let prevBaseX = startX + CGFloat(prevIndex) * stepX
-            let prevBaseY = height - CGFloat(prevIndex) * stepY
-            let prevOffsetX = sin(CGFloat(prevIndex) * 0.8) * 30
-            let prevAdjustedX = prevBaseX + prevOffsetX
-            let _ = prevAdjustedX + (levelOffsets.count > prevIndex ? levelOffsets[prevIndex].width : 0)
-            let prevFinalY = prevBaseY + (levelOffsets.count > prevIndex ? levelOffsets[prevIndex].height : 0)
-            
-            let minY = prevFinalY - 40 // Minimum 40pt vertical spacing
-            if finalY > minY {
-                finalY = minY
-            }
-        }
+        let position = calculateNodePosition(for: index, in: geometry)
         
         let isUnlocked = level.id <= currentLevel
         let isCurrent = level.id == currentLevel
@@ -169,11 +133,10 @@ extension MemoryLadder {
         }
         .buttonStyle(PlainButtonStyle())
         .onHover { hovering in
-            withAnimation(.easeInOut(duration: 0.2)) {
-                hoveredNodeId.wrappedValue = hovering ? level.id : nil
-            }
+            // Update hover state without animation to avoid layout conflicts
+            hoveredNodeId.wrappedValue = hovering ? level.id : nil
         }
-        .position(x: finalX, y: finalY)
+        .position(x: position.x, y: position.y)
         .disabled(!isUnlocked)
     }
     
@@ -507,6 +470,51 @@ extension MemoryLadder {
                 .cornerRadius(8)
                 .scaleEffect(configuration.isPressed ? 0.95 : 1.0)
         }
+    }
+    
+    // MARK: - Helper Functions
+    
+    /// Calculates node position to avoid complex calculations during layout
+    private func calculateNodePosition(for index: Int, in geometry: GeometryProxy) -> CGPoint {
+        let width = geometry.size.width
+        let height = geometry.size.height
+        let levelCount = LadderLevel.levels.count
+        
+        // Use the same positioning logic as the path
+        let startX = width * 0.1
+        let endX = width * 0.9
+        let stepX = (endX - startX) / CGFloat(levelCount - 1)
+        let stepY = height / CGFloat(levelCount - 1)
+        
+        let baseX = startX + CGFloat(index) * stepX
+        let baseY = height - CGFloat(index) * stepY
+        
+        // Add some winding to the path
+        let offsetX = sin(CGFloat(index) * 0.8) * 30
+        let adjustedX = baseX + offsetX
+        
+        // Add random offset if available
+        let finalX = adjustedX + (levelOffsets.count > index ? levelOffsets[index].width : 0)
+        var finalY = baseY + (levelOffsets.count > index ? levelOffsets[index].height : 0)
+        
+        // Apply the same constraints as the path - ensure no node is lower than previous
+        if index > 0 {
+            // Calculate the previous node's position to ensure this one is higher
+            let prevIndex = index - 1
+            let prevBaseX = startX + CGFloat(prevIndex) * stepX
+            let prevBaseY = height - CGFloat(prevIndex) * stepY
+            let prevOffsetX = sin(CGFloat(prevIndex) * 0.8) * 30
+            let prevAdjustedX = prevBaseX + prevOffsetX
+            let _ = prevAdjustedX + (levelOffsets.count > prevIndex ? levelOffsets[prevIndex].width : 0)
+            let prevFinalY = prevBaseY + (levelOffsets.count > prevIndex ? levelOffsets[prevIndex].height : 0)
+            
+            let minY = prevFinalY - 40 // Minimum 40pt vertical spacing
+            if finalY > minY {
+                finalY = minY
+            }
+        }
+        
+        return CGPoint(x: finalX, y: finalY)
     }
     
 }

@@ -96,14 +96,14 @@ struct ContentView: View {
                 ).transition(.opacity)
             }
         }
-        .animation(.easeInOut(duration: 0.18), value: currentScreen)
+        .animation(.easeInOut(duration: 0.2), value: currentScreen)
         .onReceive(
             NotificationCenter.default.publisher(
                 for: .navigateToAllDecksRequested
             )
         )
         { _ in
-            withAnimation(.easeInOut(duration: 0.18))
+            withAnimation(.easeInOut(duration: 0.2))
             {
                 selectedSection = .allDecks
             }
@@ -123,7 +123,7 @@ struct ContentView: View {
                 editingSetForNewCards = nil
             }
 
-            withAnimation(.easeInOut(duration: 0.18))
+            withAnimation(.easeInOut(duration: 0.2))
             {
                 selectedSection = .newCards
             }
@@ -138,7 +138,7 @@ struct ContentView: View {
             {
                 reviewingSet = _set
 
-                withAnimation(.easeInOut(duration: 0.18))
+                withAnimation(.easeInOut(duration: 0.2))
                 {
                     selectedSection = .review
                 }
@@ -167,7 +167,7 @@ struct ContentView: View {
         ) { _notification in
             if let _set = _notification.object as? FlashcardSet {
                 blocksSet = _set
-                withAnimation(.easeInOut(duration: 0.18)) {
+                withAnimation(.easeInOut(duration: 0.2)) {
                     selectedSection = .blocks
                 }
             }
@@ -191,7 +191,7 @@ struct ContentView: View {
         ) { _notification in
             if let _set = _notification.object as? FlashcardSet {
                 memoryLadderSet = _set
-                withAnimation(.easeInOut(duration: 0.18)) {
+                withAnimation(.easeInOut(duration: 0.2)) {
                     selectedSection = .memoryLadder
                 }
             }
@@ -240,7 +240,7 @@ struct ContentView: View {
                         quizSession = session
                         showQuizOptions = false
                         pendingQuizSet = nil
-                        withAnimation(.easeInOut(duration: 0.18)) {
+                        withAnimation(.easeInOut(duration: 0.2)) {
                             selectedSection = .quiz
                         }
                     }
@@ -262,7 +262,7 @@ struct ContentView: View {
                     ticTacToeSet = set
                     showTicTacToeOptions = false
                     pendingTicTacToeSet = nil
-                    withAnimation(.easeInOut(duration: 0.18)) {
+                    withAnimation(.easeInOut(duration: 0.2)) {
                         selectedSection = .ticTacToe
                     }
                 }
