@@ -959,61 +959,508 @@ struct PasswordChangeSheet: View
     @Environment(\.dismiss) private var dismiss
     @State private var showingError: Bool = false
     @State private var errorMessage: String = ""
+    @State private var isChanging: Bool = false
+    @State private var passwordValidation: PasswordValidationResult? = nil
+    @State private var currentPasswordValid: Bool = false
+    @State private var currentPasswordChecked: Bool = false
+    private let passwordValidator = PasswordValidator()
     
     var body: some View
     {
-        VStack(spacing: 20)
+        ZStack
         {
-            Text("Change Password")
-                .font(.headline)
-                .foregroundStyle(AppColors.primaryText)
-            
-            VStack(spacing: 16)
+            VStack(spacing: 0)
             {
-                SecureField("Current Password", text: $currentPassword)
-                    .textFieldStyle(.roundedBorder)
+                // Header section
+                VStack(spacing: 16)
+                {
+                    // Icon and title
+                    VStack(spacing: 8)
+                    {
+                        Image(systemName: "key.fill")
+                            .font(.system(size: 32, weight: .medium))
+                            .foregroundStyle(AppColors.tertiaryText)
+                        
+                        Text("Change Password")
+                            .font(.title2.weight(.semibold))
+                            .foregroundStyle(AppColors.primaryText)
+                    }
+                    
+                    // Description
+                    Text("Enter your current password and choose a new one")
+                        .font(.subheadline.weight(.medium))
+                        .foregroundStyle(AppColors.tertiaryText)
+                }
+                .padding(.top, 24)
+                .padding(.horizontal, 24)
+                .padding(.bottom, 16)
                 
-                SecureField("New Password", text: $newPassword)
-                    .textFieldStyle(.roundedBorder)
-                
-                SecureField("Confirm New Password", text: $confirmPassword)
-                    .textFieldStyle(.roundedBorder)
+                // Content section
+                VStack(spacing: 20)
+                {
+                    // Password input fields
+                    VStack(spacing: 12)
+                    {
+                        // Current password field
+                        VStack(spacing: 8)
+                        {
+                            SecureField("Current Password", text: $currentPassword)
+                                .textFieldStyle(.plain)
+                                .font(.body)
+                                .foregroundStyle(AppColors.primaryText)
+                                .padding(.horizontal, 16)
+                                .padding(.vertical, 14)
+                                .background(
+                                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                        .fill(AppColors.inputBackground)
+                                        .overlay(
+                                            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                                .stroke(currentPasswordBorderColor, lineWidth: 1.5)
+                                                .animation(.easeInOut(duration: 0.25), value: currentPasswordBorderColor)
+                                        )
+                                )
+                                .disabled(isChanging)
+                                .onChange(of: currentPassword) { _, _ in
+                                    _checkCurrentPassword()
+                                }
+                        }
+                        
+                        // New password field
+                        VStack(spacing: 8)
+                        {
+                            SecureField("New Password", text: $newPassword)
+                                .textFieldStyle(.plain)
+                                .font(.body)
+                                .foregroundStyle(AppColors.primaryText)
+                                .padding(.horizontal, 16)
+                                .padding(.vertical, 14)
+                                .background(
+                                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                        .fill(AppColors.inputBackground)
+                                        .overlay(
+                                            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                                .stroke(newPasswordBorderColor, lineWidth: 1.5)
+                                                .animation(.easeInOut(duration: 0.25), value: newPasswordBorderColor)
+                                        )
+                                )
+                                .disabled(isChanging)
+                                .onChange(of: newPassword) { _, _ in
+                                    _updatePasswordValidation()
+                                }
+                            
+                            // Password validation display
+                            if let _result = passwordValidation,
+                               !newPassword.isEmpty
+                            {
+                                VStack(alignment: .leading, spacing: 8)
+                                {
+                                    // Password strength indicator
+                                    HStack(spacing: 8)
+                                    {
+                                        Text("Password Strength")
+                                            .font(.caption.weight(.medium))
+                                            .foregroundStyle(AppColors.tertiaryText)
+                                        
+                                        Spacer()
+                                        
+                                        Text("\(_result.score)/\(_result.maxScore)")
+                                            .font(.caption.weight(.semibold))
+                                            .foregroundStyle(newPasswordBorderColor)
+                                    }
+                                    .transition(.opacity.combined(with: .scale(scale: 0.95)))
+                                    
+                                    // Progress bar
+                                    GeometryReader { _geometry in
+                                        ZStack(alignment: .leading)
+                                        {
+                                            RoundedRectangle(cornerRadius: 4)
+                                                .fill(AppColors.borderColor)
+                                                .frame(height: 6)
+                                            
+                                            RoundedRectangle(cornerRadius: 4)
+                                                .fill(newPasswordBorderColor)
+                                                .frame(
+                                                    width: _geometry.size.width * (Double(_result.score) / Double(_result.maxScore)),
+                                                    height: 6
+                                                )
+                                                .animation(.easeInOut(duration: 0.3), value: _result.score)
+                                        }
+                                    }
+                                    .frame(height: 6)
+                                    .transition(.opacity.combined(with: .scale(scale: 0.95)))
+                                    
+                                    // Validation messages
+                                    if !_result.passed
+                                    {
+                                        VStack(alignment: .leading, spacing: 4)
+                                        {
+                                            ForEach(Array(_result.failedMessages.enumerated()), id: \.offset)
+                                            { _index, _msg in
+                                                HStack(alignment: .top, spacing: 6)
+                                                {
+                                                    Image(systemName: "exclamationmark.circle")
+                                                        .foregroundStyle(AppColors.statusYellow)
+                                                    
+                                                    Text(_msg)
+                                                        .font(.caption)
+                                                        .foregroundStyle(AppColors.textOpacity90)
+                                                }
+                                                .transition(.opacity.combined(with: .move(edge: .top)))
+                                                .animation(
+                                                    .easeInOut(duration: 0.3)
+                                                    .delay(Double(_index) * 0.1),
+                                                    value: _result.failedMessages.count
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                                .padding(.horizontal, 4)
+                                .transition(.opacity.combined(with: .move(edge: .top)))
+                                .animation(.easeInOut(duration: 0.4), value: passwordIssuesCount)
+                            }
+                        }
+                        
+                        // Confirm password field
+                        VStack(spacing: 8)
+                        {
+                            SecureField("Confirm New Password", text: $confirmPassword)
+                                .textFieldStyle(.plain)
+                                .font(.body)
+                                .foregroundStyle(AppColors.primaryText)
+                                .padding(.horizontal, 16)
+                                .padding(.vertical, 14)
+                                .background(
+                                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                        .fill(AppColors.inputBackground)
+                                        .overlay(
+                                            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                                .stroke(confirmPasswordBorderColor, lineWidth: 1.5)
+                                                .animation(.easeInOut(duration: 0.25), value: confirmPasswordBorderColor)
+                                        )
+                                )
+                                .disabled(isChanging)
+                        }
+                    }
+                    
+                    // Error message
+                    if showingError
+                    {
+                        HStack(spacing: 6)
+                        {
+                            Image(systemName: "exclamationmark.triangle.fill")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(AppColors.errorColor)
+                            
+                            Text(errorMessage)
+                                .font(.caption.weight(.medium))
+                                .foregroundStyle(AppColors.errorColor)
+                        }
+                        .transition(.opacity.combined(with: .scale(scale: 0.9)))
+                    }
+                    
+                    // Action buttons - Apple style with proper spacing
+                    HStack(spacing: 12)
+                    {
+                        // Cancel button - Apple style
+                        Button(action: {
+                            dismiss()
+                        })
+                        {
+                            Text("Cancel")
+                                .font(.body.weight(.medium))
+                                .foregroundStyle(AppColors.primaryText)
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, 12)
+                                .background(
+                                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                        .fill(AppColors.buttonBackground)
+                                )
+                        }
+                        .buttonStyle(.plain)
+                        .disabled(isChanging)
+                        
+                        // Primary action button - Apple style
+                        Button(action: {
+                            if _canChangePassword && !isChanging {
+                                _validateAndChangePassword()
+                            }
+                        })
+                        {
+                            Text("Change")
+                                .font(.body.weight(.semibold))
+                                .foregroundStyle(.white)
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, 12)
+                                .background(
+                                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                        .fill(primaryButtonBackgroundColor)
+                                )
+                        }
+                        .buttonStyle(.plain)
+                        .disabled(!_canChangePassword || isChanging)
+                        .opacity((!_canChangePassword || isChanging) ? 0.6 : 1.0)
+                    }
+                }
+                .padding(.horizontal, 24)
+                .padding(.bottom, 24)
+            }
+            .background(
+                RoundedRectangle(cornerRadius: 24, style: .continuous)
+                    .fill(Color.clear)
+                    .glassEffect(.regular, in: .rect(cornerRadius: 24))
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 24, style: .continuous)
+                    .stroke(AppColors.strongBorderColor, lineWidth: 1)
+            )
+            .frame(maxWidth: 420)
+            .shadow(color: AppColors.shadowColor, radius: 20, x: 0, y: 10)
+        }
+    }
+    
+    // MARK: - Helper Properties
+    
+    private var currentPasswordBorderColor: Color
+    {
+        if currentPassword.isEmpty
+        {
+            return AppColors.borderColor
+        }
+        
+        if currentPasswordValid
+        {
+            return AppColors.statusGreen
+        }
+        
+        if currentPasswordChecked
+        {
+            return AppColors.errorColor
+        }
+        
+        return AppColors.borderColor
+    }
+    
+    private var newPasswordBorderColor: Color
+    {
+        if newPassword.isEmpty
+        {
+            return AppColors.borderColor
+        }
+        
+        if let _result = passwordValidation
+        {
+            let _ratio = Double(_result.score) / Double(_result.maxScore)
+            
+            if _result.passed
+            {
+                return AppColors.successColor
             }
             
-            if showingError
+            if _ratio >= 0.6
             {
-                Text(errorMessage)
-                    .font(.caption)
-                    .foregroundStyle(AppColors.errorColor)
+                return AppColors.statusYellow
             }
             
-            HStack(spacing: 12)
+            return AppColors.errorColor
+        }
+        
+        return AppColors.borderColor
+    }
+    
+    private var confirmPasswordBorderColor: Color
+    {
+        if confirmPassword.isEmpty
+        {
+            return AppColors.borderColor
+        }
+        
+        if newPassword == confirmPassword && !newPassword.isEmpty
+        {
+            return AppColors.statusGreen
+        }
+        
+        return AppColors.errorColor
+    }
+    
+    private var primaryButtonBackgroundColor: Color
+    {
+        if isChanging
+        {
+            return AppColors.tertiaryText.opacity(0.3)
+        }
+        return AppColors.accentColor
+    }
+    
+    private var passwordIssuesCount: Int
+    {
+        if let _result = passwordValidation,
+           !newPassword.isEmpty
+        {
+            return _result.passed ? 0 : _result.failedMessages.count
+        }
+        return 0
+    }
+    
+    private var _canChangePassword: Bool
+    {
+        return currentPasswordValid &&
+               !newPassword.isEmpty &&
+               !confirmPassword.isEmpty &&
+               newPassword == confirmPassword &&
+               (passwordValidation?.passed ?? false)
+    }
+    
+    // MARK: - Password Validation Functions
+    
+    // checks if the current password is valid against the database
+    private func _checkCurrentPassword()
+    {
+        guard !currentPassword.isEmpty else
+        {
+            currentPasswordValid = false
+            currentPasswordChecked = false
+            return
+        }
+        
+        guard let _currentUsername = UserSession.currentUsername else
+        {
+            currentPasswordValid = false
+            currentPasswordChecked = true
+            return
+        }
+        
+        if let _userData = DatabaseOperations.getUserByUsername(_currentUsername)
+        {
+            let _isValid = PasswordHash.verify(
+                password: currentPassword,
+                stored: _userData.passwordHash
+            )
+            currentPasswordValid = _isValid
+            currentPasswordChecked = true
+        }
+        else
+        {
+            currentPasswordValid = false
+            currentPasswordChecked = true
+        }
+    }
+    
+    // updates password validation result for the new password
+    private func _updatePasswordValidation()
+    {
+        passwordValidation = passwordValidator.validate(password: newPassword)
+    }
+    
+    // MARK: - Password Change Logic
+    
+    // validates passwords and changes password if valid
+    private func _validateAndChangePassword()
+    {
+        // clear any previous errors
+        showingError = false
+        errorMessage = ""
+        
+        // validate current password is provided
+        if currentPassword.isEmpty
+        {
+            showingError = true
+            errorMessage = "Please enter your current password"
+            return
+        }
+        
+        // validate new password strength
+        if let _validation = passwordValidation, !_validation.passed
+        {
+            let _bullets = _validation.failedMessages
+                .map { "• \($0)" }
+                .joined(separator: "\n")
+            
+            showingError = true
+            errorMessage = "New password is not strong enough\n\n\(_bullets)"
+            return
+        }
+        
+        // validate passwords match
+        if newPassword != confirmPassword
+        {
+            showingError = true
+            errorMessage = "New passwords do not match"
+            return
+        }
+        
+        // validate new password is different from current
+        if currentPassword == newPassword
+        {
+            showingError = true
+            errorMessage = "New password must be different from current password"
+            return
+        }
+        
+        // attempt to change password
+        _changePassword()
+    }
+    
+    // changes the password in the database
+    private func _changePassword()
+    {
+        guard let _currentUsername = UserSession.currentUsername else
+        {
+            showingError = true
+            errorMessage = "No current user found"
+            return
+        }
+        
+        isChanging = true
+        
+        // verify current password first
+        if let _userData = DatabaseOperations.getUserByUsername(_currentUsername)
+        {
+            let _isCurrentPasswordValid = PasswordHash.verify(
+                password: currentPassword,
+                stored: _userData.passwordHash
+            )
+            
+            if !_isCurrentPasswordValid
             {
-                Button("Cancel")
-                {
-                    dismiss()
-                }
-                .buttonStyle(.bordered)
-                
-                Button("Change Password")
-                {
-                    // TODO: Implement password change validation and logic
-                    if newPassword == confirmPassword
-                    {
-                        dismiss()
-                    }
-                    else
-                    {
-                        errorMessage = "Passwords do not match"
-                        showingError = true
-                    }
-                }
-                .buttonStyle(.borderedProminent)
-                .disabled(newPassword.isEmpty || confirmPassword.isEmpty)
+                isChanging = false
+                showingError = true
+                errorMessage = "Current password is incorrect"
+                return
             }
         }
-        .padding(40)
-        .background(AppColors.background)
+        else
+        {
+            isChanging = false
+            showingError = true
+            errorMessage = "User not found in database"
+            return
+        }
+        
+        // hash the new password
+        let _newPasswordHash = PasswordHash.hash(password: newPassword)
+        
+        // update password in database
+        let _updateResult = DatabaseOperations.updateUserPassword(
+            username: _currentUsername,
+            newPasswordHash: _newPasswordHash
+        )
+        
+        isChanging = false
+        
+        if _updateResult.success
+        {
+            // clear fields and dismiss
+            currentPassword = ""
+            newPassword = ""
+            confirmPassword = ""
+            dismiss()
+        }
+        else
+        {
+            showingError = true
+            errorMessage = _updateResult.error ?? "Failed to update password"
+        }
     }
 }
 
@@ -1030,60 +1477,199 @@ struct UsernameChangeSheet: View
     
     var body: some View
     {
-        VStack(spacing: 20)
+        ZStack
         {
-            Text("Change Username")
-                .font(.headline)
-                .foregroundStyle(AppColors.primaryText)
-            
-            VStack(spacing: 16)
+            VStack(spacing: 0)
             {
-                TextField("New Username", text: $newUsername)
-                    .textFieldStyle(.roundedBorder)
-                
-                Text("Username must be at least 3 characters long")
-                    .font(.caption)
-                    .foregroundStyle(AppColors.textOpacity70)
-            }
-            
-            if showingError
-            {
-                Text(errorMessage)
-                    .font(.caption)
-                    .foregroundStyle(AppColors.errorColor)
-            }
-            
-            HStack(spacing: 12)
-            {
-                Button("Cancel")
+                // Header section
+                VStack(spacing: 16)
                 {
-                    dismiss()
+                    // Icon and title
+                    VStack(spacing: 8)
+                    {
+                        Image(systemName: "person.crop.circle.badge.checkmark")
+                            .font(.system(size: 32, weight: .medium))
+                            .foregroundStyle(AppColors.tertiaryText)
+                        
+                        Text("Change Username")
+                            .font(.title2.weight(.semibold))
+                            .foregroundStyle(AppColors.primaryText)
+                    }
+                    
+                    // Description
+                    Text("Enter your new username below")
+                        .font(.subheadline.weight(.medium))
+                        .foregroundStyle(AppColors.tertiaryText)
                 }
-                .buttonStyle(.bordered)
-                .disabled(isChanging)
+                .padding(.top, 24)
+                .padding(.horizontal, 24)
+                .padding(.bottom, 16)
                 
-                Button("Change Username")
+                // Content section
+                VStack(spacing: 20)
                 {
-                    showingLogoutWarning = true
+                    // Username input field
+                    VStack(spacing: 8)
+                    {
+                        TextField("Enter new username", text: $newUsername)
+                            .textFieldStyle(.plain)
+                            .font(.body)
+                            .foregroundStyle(AppColors.primaryText)
+                            .padding(.horizontal, 16)
+                            .padding(.vertical, 14)
+                            .background(
+                                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                    .fill(AppColors.inputBackground)
+                                    .overlay(
+                                        RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                            .stroke(inputFieldBorderColor, lineWidth: 1.5)
+                                    )
+                            )
+                            .disabled(isChanging)
+                            .onSubmit {
+                                if !newUsername.isEmpty && !isChanging {
+                                    showingLogoutWarning = true
+                                }
+                            }
+                        
+                    }
+                    
+                    // Error message
+                    if showingError
+                    {
+                        HStack(spacing: 6)
+                        {
+                            Image(systemName: "exclamationmark.triangle.fill")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(AppColors.errorColor)
+                            
+                            Text(errorMessage)
+                                .font(.caption.weight(.medium))
+                                .foregroundStyle(AppColors.errorColor)
+                        }
+                        .transition(.opacity.combined(with: .scale(scale: 0.9)))
+                    }
+                    
+                    // Action buttons - Apple style with proper spacing
+                    HStack(spacing: 12)
+                    {
+                        // Cancel button - Apple style
+                        Button(action: {
+                            dismiss()
+                        })
+                        {
+                            Text("Cancel")
+                                .font(.body.weight(.medium))
+                                .foregroundStyle(AppColors.primaryText)
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, 12)
+                                .background(
+                                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                        .fill(AppColors.buttonBackground)
+                                )
+                        }
+                        .buttonStyle(.plain)
+                        .disabled(isChanging)
+                        
+                        // Primary action button - Apple style
+                        Button(action: {
+                            if !newUsername.isEmpty && !isChanging {
+                                _validateAndChangeUsername()
+                            }
+                        })
+                        {
+                            Text("Change")
+                                .font(.body.weight(.semibold))
+                                .foregroundStyle(.white)
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, 12)
+                                .background(
+                                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                        .fill(primaryButtonBackgroundColor)
+                                )
+                        }
+                        .buttonStyle(.plain)
+                        .disabled(newUsername.isEmpty || isChanging)
+                        .opacity((newUsername.isEmpty || isChanging) ? 0.6 : 1.0)
+                    }
                 }
-                .buttonStyle(.borderedProminent)
-                .disabled(newUsername.isEmpty || isChanging)
+                .padding(.horizontal, 24)
+                .padding(.bottom, 24)
             }
+            .background(
+                RoundedRectangle(cornerRadius: 24, style: .continuous)
+                    .fill(Color.clear)
+                    .glassEffect(.regular, in: .rect(cornerRadius: 24))
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 24, style: .continuous)
+                    .stroke(AppColors.strongBorderColor, lineWidth: 1)
+            )
+            .frame(maxWidth: 420)
+            .shadow(color: AppColors.shadowColor, radius: 20, x: 0, y: 10)
         }
-        .padding(40)
-        .background(AppColors.background)
         .onAppear
         {
             newUsername = username
         }
-        .alert("Confirm Username Change", isPresented: $showingLogoutWarning) {
+        .alert("Confirm Username Change", isPresented: $showingLogoutWarning)
+        {
             Button("Cancel", role: .cancel) { }
-            Button("Change Username", role: .destructive) {
+            Button("Change Username", role: .destructive)
+            {
                 changeUsername()
             }
-        } message: {
+        } message:
+        {
             Text("Changing your username will log you out of your account. Are you sure you want to continue?")
         }
+    }
+    
+    // MARK: - Helper Properties
+    
+    private var inputFieldBorderColor: Color
+    {
+        if showingError
+        {
+            return AppColors.errorColor
+        }
+        return AppColors.borderColor
+    }
+    
+    private var primaryButtonBackgroundColor: Color
+    {
+        if isChanging
+        {
+            return AppColors.tertiaryText.opacity(0.3)
+        }
+        return AppColors.accentColor
+    }
+    
+    // validates username and shows confirmation popup if valid
+    private func _validateAndChangeUsername()
+    {
+        // clear any previous errors
+        showingError = false
+        errorMessage = ""
+        
+        // validate username length
+        if newUsername.count < 3
+        {
+            showingError = true
+            errorMessage = "Username must be at least 3 characters long"
+            return
+        }
+        
+        // validate username doesn't contain invalid characters
+        if newUsername.contains(" ") || newUsername.contains("\t") || newUsername.contains("\n")
+        {
+            showingError = true
+            errorMessage = "Username cannot contain spaces"
+            return
+        }
+        
+        // if validation passes, show confirmation popup
+        showingLogoutWarning = true
     }
     
     private func changeUsername() {

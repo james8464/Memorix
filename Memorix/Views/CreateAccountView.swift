@@ -219,6 +219,21 @@ struct CreateAccountView: View
 
         return 0
     }
+    
+    private var passwordBorderColor: Color
+    {
+        if viewModel.password.isEmpty
+        {
+            return AppColors.cardBackgroundStrong
+        }
+        
+        if let _result = viewModel.passwordValidation
+        {
+            return passwordStrengthColor(result: _result)
+        }
+        
+        return AppColors.cardBackgroundStrong
+    }
 
     // renders the create account screen
     var body: some View
@@ -351,14 +366,12 @@ struct CreateAccountView: View
                             style: .continuous
                         )
                         .stroke(
-                            focusedField == .password
-                                ? AppColors.accentColorSemi
-                                : AppColors.cardBackgroundStrong,
+                            passwordBorderColor,
                             lineWidth: focusedField == .password ? 2 : 1
                         )
                         .animation(
-                            .easeInOut(duration: 0.2),
-                            value: focusedField
+                            .easeInOut(duration: 0.25),
+                            value: passwordBorderColor
                         )
                     )
                     .foregroundStyle(AppColors.primaryText)
@@ -378,55 +391,70 @@ struct CreateAccountView: View
                     {
                         VStack(alignment: .leading, spacing: 8)
                         {
+                            // Password strength indicator
                             HStack(spacing: 8)
                             {
-                                ProgressView(
-                                    value: Double(_result.score),
-                                    total: Double(_result.maxScore)
-                                )
-                                .tint(
-                                    passwordStrengthColor(
-                                        result: _result
-                                    )
-                                )
-
-                                Text("Strength: \(_result.score)/\(_result.maxScore)")
-                                    .font(.caption)
-                                    .foregroundStyle(
-                                        AppColors.textOpacity85
-                                    )
+                                Text("Password Strength")
+                                    .font(.caption.weight(.medium))
+                                    .foregroundStyle(AppColors.tertiaryText)
+                                
+                                Spacer()
+                                
+                                Text("\(_result.score)/\(_result.maxScore)")
+                                    .font(.caption.weight(.semibold))
+                                    .foregroundStyle(passwordBorderColor)
                             }
-
+                            .transition(.opacity.combined(with: .scale(scale: 0.95)))
+                            
+                            // Progress bar
+                            GeometryReader { _geometry in
+                                ZStack(alignment: .leading)
+                                {
+                                    RoundedRectangle(cornerRadius: 4)
+                                        .fill(AppColors.borderColor)
+                                        .frame(height: 6)
+                                    
+                                    RoundedRectangle(cornerRadius: 4)
+                                        .fill(passwordBorderColor)
+                                        .frame(
+                                            width: _geometry.size.width * (Double(_result.score) / Double(_result.maxScore)),
+                                            height: 6
+                                        )
+                                        .animation(.easeInOut(duration: 0.3), value: _result.score)
+                                }
+                            }
+                            .frame(height: 6)
+                            .transition(.opacity.combined(with: .scale(scale: 0.95)))
+                            
+                            // Validation messages
                             if !_result.passed
                             {
                                 VStack(alignment: .leading, spacing: 4)
                                 {
-                                    ForEach(_result.failedMessages, id: \.self)
-                                    { _msg in
+                                    ForEach(Array(_result.failedMessages.enumerated()), id: \.offset)
+                                    { _index, _msg in
                                         HStack(alignment: .top, spacing: 6)
                                         {
                                             Image(systemName: "exclamationmark.circle")
                                                 .foregroundStyle(AppColors.statusYellow)
-
+                                            
                                             Text(_msg)
                                                 .font(.caption)
-                                                .foregroundStyle(
-                                                    AppColors.textOpacity90
-                                                )
+                                                .foregroundStyle(AppColors.textOpacity90)
                                         }
+                                        .transition(.opacity.combined(with: .move(edge: .top)))
+                                        .animation(
+                                            .easeInOut(duration: 0.3)
+                                            .delay(Double(_index) * 0.1),
+                                            value: _result.failedMessages.count
+                                        )
                                     }
                                 }
                             }
                         }
                         .padding(.horizontal, 4)
-                        .transition(
-                            .opacity
-                            .combined(with: .move(edge: .top))
-                        )
-                        .animation(
-                            .easeInOut(duration: 0.35),
-                            value: passwordIssuesCount
-                        )
+                        .transition(.opacity.combined(with: .move(edge: .top)))
+                        .animation(.easeInOut(duration: 0.4), value: passwordIssuesCount)
                     }
 
                     SecureField(

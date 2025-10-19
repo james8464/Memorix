@@ -80,6 +80,42 @@ public class DatabaseOperations {
         return nil
     }
     
+    // Update user password
+    public static func updateUserPassword(username: String, newPasswordHash: String) -> (success: Bool, error: String?) {
+        do {
+            _ = try DatabaseManager.ensureDatabaseExists()
+        } catch {
+            return (success: false, error: "Database initialization failed")
+        }
+        
+        var db: OpaquePointer?
+        if sqlite3_open(DatabaseManager.databaseURL.path, &db) != SQLITE_OK {
+            return (success: false, error: "Could not connect to database")
+        }
+        
+        defer { sqlite3_close(db) }
+        
+        let query = "UPDATE users SET password = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE username = ?"
+        var statement: OpaquePointer?
+        
+        if sqlite3_prepare_v2(db, query, -1, &statement, nil) == SQLITE_OK {
+            sqlite3_bind_text(statement, 1, newPasswordHash, -1, SQLITE_TRANSIENT)
+            sqlite3_bind_text(statement, 2, username, -1, SQLITE_TRANSIENT)
+            
+            let result = sqlite3_step(statement)
+            if result == SQLITE_DONE {
+                sqlite3_finalize(statement)
+                return (success: true, error: nil)
+            } else {
+                sqlite3_finalize(statement)
+                return (success: false, error: "Failed to update password")
+            }
+        }
+        
+        sqlite3_finalize(statement)
+        return (success: false, error: "Database query preparation failed")
+    }
+    
     // Delete user
     public static func deleteUser(_ userId: Int) -> Bool {
         do {
