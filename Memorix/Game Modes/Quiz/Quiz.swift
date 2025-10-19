@@ -394,25 +394,6 @@ class QuizViewModel: ObservableObject
         }
     }
     
-    private func performHaptic(correct: Bool)
-    {
-        let hapticAction = {
-            let performer = NSHapticFeedbackManager.defaultPerformer
-            performer.perform(correct ? .generic : .levelChange, performanceTime: .now)
-        }
-        
-        if Thread.isMainThread 
-        {
-            hapticAction()
-        } 
-        else 
-        {
-            DispatchQueue.main.async 
-            { 
-                hapticAction() 
-            }
-        }
-    }
 
     // Handle when user selects an answer option
     func selectOption(index: Int)
@@ -422,8 +403,6 @@ class QuizViewModel: ObservableObject
             return
         }
         
-        performHaptic(correct: true)
-
         self.selectedAnswerIndex = index
         
         if let question = currentQuestion
@@ -432,12 +411,6 @@ class QuizViewModel: ObservableObject
             let isCorrect = quizStripped(chosenAnswer).trimmingCharacters(in: .whitespacesAndNewlines) == question.plainDefinition
             
             self.isAnswerCorrect = isCorrect
-            
-            DispatchQueue.main.async 
-            { 
-                [weak self] in
-                self?.performHaptic(correct: isCorrect)
-            }
             
             // Save the selection and correctness
             if currentQuestionIndex < userSelections.count 

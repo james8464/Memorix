@@ -40,7 +40,7 @@ extension MemoryLadder {
                 
                 // Level nodes
                 ForEach(LadderLevel.levels) { level in
-                    ladderNode(for: level, in: geometry, hoveredNodeId: $hoveredNodeId)
+                    ladderNode(for: level, in: geometry, hoveredNodeId: hoveredNodeId)
                 }
             }
         }
