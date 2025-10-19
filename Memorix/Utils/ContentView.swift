@@ -24,7 +24,24 @@ public enum HomeSection {
 }
 
 struct ContentView: View {
-    @State private var currentScreen: AppScreen = .welcome
+    @StateObject private var loginPersistence = LoginPersistenceManager.shared
+    @State private var currentScreen: AppScreen
+    
+    // initializes the view with the correct starting screen based on remembered login
+    init()
+    {
+        let _loginPersistence = LoginPersistenceManager.shared
+        if _loginPersistence.hasValidRememberedLogin,
+           let _username = _loginPersistence.rememberedUsername
+        {
+            UserSession.setCurrentUsername(_username)
+            _currentScreen = State(initialValue: .home)
+        }
+        else
+        {
+            _currentScreen = State(initialValue: .welcome)
+        }
+    }
     
     // Home section navigation state
     @State private var selectedSection: HomeSection = .overview
@@ -252,6 +269,22 @@ struct ContentView: View {
             )
             .presentationCornerRadius(20)
             .presentationBackground(.ultraThinMaterial)
+        }
+    }
+    
+    // MARK: - Remember Me Functionality
+    
+    /// Check if there's a remembered login and automatically log the user in
+    private func checkForRememberedLogin() {
+        if loginPersistence.hasValidRememberedLogin,
+           let username = loginPersistence.rememberedUsername {
+            // Set the current user session
+            UserSession.setCurrentUsername(username)
+            
+            // Navigate directly to home screen
+            withAnimation(.easeInOut(duration: 0.3)) {
+                currentScreen = .home
+            }
         }
     }
     

@@ -80,8 +80,9 @@ struct SettingsView: View
         .alert("Log Out", isPresented: $showingLogoutAlert) {
             Button("Cancel", role: .cancel) { }
             Button("Log Out", role: .destructive) {
-                // Clear user session and return to welcome screen
+                // Clear user session and remembered login state
                 UserSession.setCurrentUsername(nil)
+                LoginPersistenceManager.shared.clearLoginState()
                 withAnimation(.easeInOut(duration: 0.3)) {
                     currentScreen = .welcome
                 }

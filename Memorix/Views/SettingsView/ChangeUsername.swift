@@ -272,8 +272,9 @@ extension UsernameChangeManager {
             onSuccess: {
                 // Play success sound
                 Sound.success()
-                // Clear user session and logout
+                // Clear user session and remembered login state
                 UserSession.setCurrentUsername(nil)
+                LoginPersistenceManager.shared.clearLoginState()
                 withAnimation(.easeInOut(duration: 0.3)) {
                     currentScreen.wrappedValue = .welcome
                 }

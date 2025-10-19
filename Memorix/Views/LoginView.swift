@@ -10,6 +10,7 @@ class LoginScreenViewModel: ObservableObject
     @Published var isLoggedIn: Bool = false
     @Published var showLoginError: Bool = false
     @Published var loginErrorMessage: String = ""
+    @Published var rememberMe: Bool = false
 
     // attempts to sign in with the entered credentials
     func signIn()
@@ -35,6 +36,13 @@ class LoginScreenViewModel: ObservableObject
             {
                 UserSession.setCurrentUsername(_trimmedUser)
                 isLoggedIn = true
+                
+                // Handle remember me functionality
+                if rememberMe {
+                    LoginPersistenceManager.shared.saveLoginState(username: _trimmedUser, shouldRemember: true)
+                } else {
+                    LoginPersistenceManager.shared.clearLoginState()
+                }
             }
             else
             {
@@ -209,6 +217,27 @@ struct LoginView: View
                     {
                         viewModel.signIn()
                     }
+                    
+                    // Remember Me checkbox
+                    HStack {
+                        Button(action: {
+                            viewModel.rememberMe.toggle()
+                        }) {
+                            HStack(spacing: 8) {
+                                Image(systemName: viewModel.rememberMe ? "checkmark.square.fill" : "square")
+                                    .foregroundColor(viewModel.rememberMe ? Color.accentColor : Color.white.opacity(0.6))
+                                    .font(.system(size: 16))
+                                
+                                Text("Remember Me")
+                                    .font(.system(size: 14, weight: .medium))
+                                    .foregroundColor(Color.white.opacity(0.9))
+                            }
+                        }
+                        .buttonStyle(.plain)
+                        
+                        Spacer()
+                    }
+                    .padding(.top, 8)
                 }
                 Button
                 {
