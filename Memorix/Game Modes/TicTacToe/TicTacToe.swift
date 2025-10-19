@@ -136,6 +136,9 @@ class TicTacToeGameEngine: ObservableObject
         _board[position.row][position.column] = .occupied(_currentPlayer)
         _moveCount += 1
         
+        // Play move sound
+        Sound.ticTacToeMove()
+        
         checkGameState()
         
         if _gameState == .playing
@@ -780,6 +783,9 @@ struct TicTacToeView: View
         
         if _isAnswerCorrect == true 
         {
+            // Play correct answer sound
+            Sound.correctAnswerTicTacToe()
+            
             // Correct answer - wait 0.5 seconds then animate out and make the move
             _isWaitingForDelay = true
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) 

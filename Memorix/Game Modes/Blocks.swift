@@ -302,6 +302,190 @@ class StepBlockShape: BaseBlockShape
     }
 }
 
+// MARK: - Block Shape Classes with Specific Colors
+
+// Base class for block shapes with specific colors
+class BaseBlockShapeWithColor: BlockShape 
+{
+    let id = UUID()
+    let color: Color
+    let shapeType: BlockShapeType
+    
+    // Each shape must say what cells it has
+    var cells: [BlockCell] 
+    {
+        fatalError("Subclasses must implement cells")
+    }
+    
+    var dragPayload: String 
+    {
+        return shapeType.rawValue
+    }
+    
+    init(shapeType: BlockShapeType, color: Color) 
+    {
+        self.shapeType = shapeType
+        self.color = color
+    }
+}
+
+// Color-specific block shapes
+class SingleBlockWithColor: BaseBlockShapeWithColor 
+{
+    override var cells: [BlockCell] 
+    {
+        return [BlockCell(0, 0)]
+    }
+    
+    init(color: Color) 
+    {
+        super.init(shapeType: .single, color: color)
+    }
+}
+
+class TwoBlockShapeWithColor: BaseBlockShapeWithColor 
+{
+    override var cells: [BlockCell] 
+    {
+        return [BlockCell(0, 0), BlockCell(0, 1)]
+    }
+    
+    init(color: Color) 
+    {
+        super.init(shapeType: .twoHorizontal, color: color)
+    }
+}
+
+class ThreeBlockShapeWithColor: BaseBlockShapeWithColor 
+{
+    override var cells: [BlockCell] 
+    {
+        return [BlockCell(0, 0), BlockCell(0, 1), BlockCell(0, 2)]
+    }
+    
+    init(color: Color) 
+    {
+        super.init(shapeType: .threeHorizontal, color: color)
+    }
+}
+
+class FourBlockShapeWithColor: BaseBlockShapeWithColor 
+{
+    override var cells: [BlockCell] 
+    {
+        return [BlockCell(0, 0), BlockCell(0, 1), BlockCell(0, 2), BlockCell(0, 3)]
+    }
+    
+    init(color: Color) 
+    {
+        super.init(shapeType: .fourHorizontal, color: color)
+    }
+}
+
+class FiveBlockShapeWithColor: BaseBlockShapeWithColor 
+{
+    override var cells: [BlockCell] 
+    {
+        return [BlockCell(0, 0), BlockCell(0, 1), BlockCell(0, 2), BlockCell(0, 3), BlockCell(0, 4)]
+    }
+    
+    init(color: Color) 
+    {
+        super.init(shapeType: .fiveHorizontal, color: color)
+    }
+}
+
+class LBlockShapeWithColor: BaseBlockShapeWithColor 
+{
+    override var cells: [BlockCell] 
+    {
+        return [BlockCell(0, 0), BlockCell(1, 0), BlockCell(1, 1)]
+    }
+    
+    init(color: Color) 
+    {
+        super.init(shapeType: .lShape, color: color)
+    }
+}
+
+class TBlockShapeWithColor: BaseBlockShapeWithColor 
+{
+    override var cells: [BlockCell] 
+    {
+        return [BlockCell(0, 1), BlockCell(1, 0), BlockCell(1, 1), BlockCell(1, 2)]
+    }
+    
+    init(color: Color) 
+    {
+        super.init(shapeType: .tShape, color: color)
+    }
+}
+
+class SquareBlockShapeWithColor: BaseBlockShapeWithColor 
+{
+    override var cells: [BlockCell] 
+    {
+        return [BlockCell(0, 0), BlockCell(0, 1), BlockCell(1, 0), BlockCell(1, 1)]
+    }
+    
+    init(color: Color) 
+    {
+        super.init(shapeType: .square, color: color)
+    }
+}
+
+class ZBlockShapeWithColor: BaseBlockShapeWithColor 
+{
+    override var cells: [BlockCell] 
+    {
+        return [BlockCell(0, 0), BlockCell(0, 1), BlockCell(1, 1), BlockCell(1, 2)]
+    }
+    
+    init(color: Color) 
+    {
+        super.init(shapeType: .zShape, color: color)
+    }
+}
+
+class PlusBlockShapeWithColor: BaseBlockShapeWithColor 
+{
+    override var cells: [BlockCell] 
+    {
+        return [BlockCell(0, 1), BlockCell(1, 0), BlockCell(1, 1), BlockCell(1, 2), BlockCell(2, 1)]
+    }
+    
+    init(color: Color) 
+    {
+        super.init(shapeType: .plusShape, color: color)
+    }
+}
+
+class CornerBlockShapeWithColor: BaseBlockShapeWithColor 
+{
+    override var cells: [BlockCell] 
+    {
+        return [BlockCell(0, 0), BlockCell(0, 1), BlockCell(1, 1)]
+    }
+    
+    init(color: Color) 
+    {
+        super.init(shapeType: .corner, color: color)
+    }
+}
+
+class StepBlockShapeWithColor: BaseBlockShapeWithColor 
+{
+    override var cells: [BlockCell] 
+    {
+        return [BlockCell(0, 0), BlockCell(1, 0), BlockCell(1, 1)]
+    }
+    
+    init(color: Color) 
+    {
+        super.init(shapeType: .step, color: color)
+    }
+}
+
 // MARK: - Block Creation Functions
 
 // Create a block shape from type
@@ -335,6 +519,38 @@ func createBlock(ofType type: BlockShapeType) -> BlockShape
             return StepBlockShape()
         }
     }
+
+// Create a block shape from type with a specific color
+func createBlockWithColor(ofType type: BlockShapeType, color: Color) -> BlockShape 
+{
+    switch type 
+    {
+        case .single:
+            return SingleBlockWithColor(color: color)
+        case .twoHorizontal:
+            return TwoBlockShapeWithColor(color: color)
+        case .threeHorizontal:
+            return ThreeBlockShapeWithColor(color: color)
+        case .fourHorizontal:
+            return FourBlockShapeWithColor(color: color)
+        case .fiveHorizontal:
+            return FiveBlockShapeWithColor(color: color)
+        case .lShape:
+            return LBlockShapeWithColor(color: color)
+        case .tShape:
+            return TBlockShapeWithColor(color: color)
+        case .square:
+            return SquareBlockShapeWithColor(color: color)
+        case .zShape:
+            return ZBlockShapeWithColor(color: color)
+        case .plusShape:
+            return PlusBlockShapeWithColor(color: color)
+        case .corner:
+            return CornerBlockShapeWithColor(color: color)
+        case .step:
+            return StepBlockShapeWithColor(color: color)
+        }
+    }
     
 // Generate random block shapes
 func generateRandomBlocks(count: Int = 3) -> [BlockShape] 
@@ -351,6 +567,47 @@ func generateRandomBlocks(count: Int = 3) -> [BlockShape]
     }
     
     return blocks
+}
+
+// Generate random block shapes with unique colors
+func generateRandomBlocksWithUniqueColors(count: Int = 3) -> [BlockShape] 
+{
+    let allTypes = BlockShapeType.allCases
+    let shuffledTypes = allTypes.shuffled()
+    let selectedTypes = Array(shuffledTypes.prefix(count))
+    
+    // Get unique colors for the blocks
+    let availableColors = AppColors.blockColors.shuffled()
+    let selectedColors = Array(availableColors.prefix(count))
+    
+    var blocks: [BlockShape] = []
+    for (index, type) in selectedTypes.enumerated()
+    {
+        let block = createBlockWithColor(ofType: type, color: selectedColors[index])
+        blocks.append(block)
+    }
+    
+    return blocks
+}
+
+// Generate a single block with a unique color (excluding specified colors)
+func generateBlockWithUniqueColor(excluding excludedColors: [Color]) -> BlockShape 
+{
+    let allTypes = BlockShapeType.allCases
+    let randomType = allTypes.randomElement() ?? .single
+    
+    // Get available colors (excluding the ones already used)
+    let availableColors = AppColors.blockColors.filter { color in
+        !excludedColors.contains { excludedColor in
+            // Compare colors by their RGB components since Color doesn't conform to Equatable
+            color.description == excludedColor.description
+        }
+    }
+    
+    // If no colors are available (shouldn't happen with 10 colors), fall back to any color
+    let selectedColor = availableColors.randomElement() ?? AppColors.defaultBlockColor
+    
+    return createBlockWithColor(ofType: randomType, color: selectedColor)
 }
 
 // MARK: - Game State
@@ -478,16 +735,31 @@ struct BlocksView: View
     // Generate new blocks (only called after correct answer)
     private func generateNewBlocks() 
     {
-        // Only generate new blocks for empty slots
-        for index in 0..<availableBlocks.count 
+        // Count how many empty slots we have
+        let emptySlots = availableBlocks.enumerated().compactMap { index, block in
+            block == nil ? index : nil
+        }
+        
+        if emptySlots.count == 3 
         {
-            if availableBlocks[index] == nil 
+            // All slots are empty - generate 3 blocks with unique colors
+            let newBlocks = generateRandomBlocksWithUniqueColors(count: 3)
+            for (index, block) in newBlocks.enumerated() 
             {
-                let newBlocks = generateRandomBlocks(count: 1)
-                if !newBlocks.isEmpty 
-                {
-                    availableBlocks[index] = newBlocks[0]
-                }
+                availableBlocks[index] = block
+            }
+        }
+        else 
+        {
+            // Some slots are filled - generate individual blocks for empty slots
+            // We need to ensure colors don't conflict with existing blocks
+            var existingColors = availableBlocks.compactMap { $0?.color }
+            
+            for index in emptySlots 
+            {
+                let newBlock = generateBlockWithUniqueColor(excluding: existingColors)
+                availableBlocks[index] = newBlock
+                existingColors.append(newBlock.color)
             }
         }
     }
@@ -550,6 +822,9 @@ struct BlocksView: View
         
         if isAnswerCorrect == true 
         {
+            // Play correct answer sound
+            Sound.correctAnswerBlocks()
+            
             // Correct answer - wait 0.5 seconds then animate out and give new blocks
             isWaitingForDelay = true
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) 
@@ -990,7 +1265,12 @@ struct BlocksView: View
             let allEmpty = availableBlocks.allSatisfy({ $0 == nil })
             if allEmpty 
             {
-                generateNewBlocks()
+                // Generate initial 3 blocks with unique colors
+                let initialBlocks = generateRandomBlocksWithUniqueColors(count: 3)
+                for (index, block) in initialBlocks.enumerated() 
+                {
+                    availableBlocks[index] = block
+                }
             }
         }
         .sheet(isPresented: $showResults)
@@ -1523,6 +1803,9 @@ struct BoardView: View
                                                             
                                                             // Add score for placing the piece
                         GameStateManager.shared.placePiece(block)
+                                                            
+                                                            // Play block placement sound
+                                                            Sound.blockPlaced()
                                                             
                                                             // Clear any completed lines created by this placement
                                                             clearCompletedLines()

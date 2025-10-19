@@ -751,6 +751,8 @@ struct FlashcardReview: View
             {
                 self.sessionScores = _chosenScores
                 self.sessionEnded = true
+                // Play session complete sound
+                Sound.flashcardReviewComplete()
             }
             self.computeAndPresentSummary(userId: _userId, setId: Int(_setId))
         }

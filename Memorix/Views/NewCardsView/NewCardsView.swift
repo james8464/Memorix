@@ -1111,7 +1111,7 @@ private struct CardDraftRow: View
                     .frame(minHeight: 28)
                     .font(.system(size: 18))
                     .focused($focused, equals: .term)
-                    .onChange(of: term) { _ in onChanged?() }
+                    .onChange(of: term) { _, _ in onChanged?() }
             }
             .padding(16)
             DashedAttachmentBox(onTap: { openMediaPicker(for: "term") }, imagePath: termPreviewPath)
@@ -1129,11 +1129,10 @@ private struct CardDraftRow: View
                     .frame(minHeight: 28)
                     .font(.system(size: 18))
                     .focused($focused, equals: .def)
-                    .onChange(of: definition) { _ in onChanged?() }
+                    .onChange(of: definition) { _, _ in onChanged?() }
             }
             .padding(16)
-            .onChange(of: boldActionTrigger)
-            {
+            .onChange(of: boldActionTrigger) { _, _ in
                 switch focused
                 {
                 case .term: FormattingToolbar.toggleBold(text: &term, selection: &termSelection)
@@ -1141,8 +1140,7 @@ private struct CardDraftRow: View
                 default: break
                 }
             }
-            .onChange(of: italicActionTrigger)
-            {
+            .onChange(of: italicActionTrigger) { _, _ in
                 switch focused
                 {
                 case .term: FormattingToolbar.toggleItalic(text: &term, selection: &termSelection)
@@ -1150,8 +1148,7 @@ private struct CardDraftRow: View
                 default: break
                 }
             }
-            .onChange(of: underlineActionTrigger)
-            {
+            .onChange(of: underlineActionTrigger) { _, _ in
                 switch focused
                 {
                 case .term: FormattingToolbar.toggleUnderline(text: &term, selection: &termSelection)
@@ -1159,8 +1156,7 @@ private struct CardDraftRow: View
                 default: break
                 }
             }
-            .onChange(of: strikethroughActionTrigger)
-            {
+            .onChange(of: strikethroughActionTrigger) { _, _ in
                 switch focused
                 {
                 case .term: FormattingToolbar.toggleStrikethrough(text: &term, selection: &termSelection)
@@ -1168,8 +1164,7 @@ private struct CardDraftRow: View
                 default: break
                 }
             }
-            .onChange(of: highlightActionTrigger)
-            {
+            .onChange(of: highlightActionTrigger) { _, _ in
                 switch focused
                 {
                 case .term: FormattingToolbar.applyHighlight(text: &term, selection: &termSelection, color: highlightColor)
@@ -1177,8 +1172,7 @@ private struct CardDraftRow: View
                 default: break
                 }
             }
-            .onChange(of: textColorActionTrigger)
-            {
+            .onChange(of: textColorActionTrigger) { _, _ in
                 switch focused
                 {
                 case .term: FormattingToolbar.applyTextColor(text: &term, selection: &termSelection, color: textColor)
@@ -1186,8 +1180,7 @@ private struct CardDraftRow: View
                 default: break
                 }
             }
-            .onChange(of: subscriptActionTrigger)
-            {
+            .onChange(of: subscriptActionTrigger) { _, _ in
                 switch focused
                 {
                 case .term: FormattingToolbar.toggleSubscript(text: &term, selection: &termSelection)
@@ -1195,8 +1188,7 @@ private struct CardDraftRow: View
                 default: break
                 }
             }
-            .onChange(of: superscriptActionTrigger)
-            {
+            .onChange(of: superscriptActionTrigger) { _, _ in
                 switch focused
                 {
                 case .term: FormattingToolbar.toggleSuperscript(text: &term, selection: &termSelection)

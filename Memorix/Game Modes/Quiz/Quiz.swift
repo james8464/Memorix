@@ -423,6 +423,13 @@ class QuizViewModel: ObservableObject
             if isCorrect
             {
                 self.score += 1
+                // Play correct answer sound
+                Sound.correctAnswerQuiz()
+            }
+            else
+            {
+                // Play wrong answer sound
+                Sound.wrongAnswerQuiz()
             }
         }
     }

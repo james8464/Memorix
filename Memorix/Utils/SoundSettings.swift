@@ -104,29 +104,6 @@ public enum SoundSettings {
     }
 }
 
-// MARK: - Usage Examples
-/*
- 
- Example usage in game modes:
- 
- // In Quiz.swift or other game mode files:
- 
- // Play a sound only if sound effects are enabled and quiz sounds are enabled
- if SoundSettings.shouldPlaySound(for: .quiz) {
-     Sound.success() // or other sound
- }
- 
- // Play general app sounds (like button clicks, notifications)
- if SoundSettings.shouldPlayAppSound() {
-     Sound.duplicate() // or other app sound
- }
- 
- // Check individual game mode settings
- if SoundSettings.quizSoundsEnabled {
-     Sound.success()
- }
- 
- */
 
 // MARK: - Sound Game Mode Enum
 
