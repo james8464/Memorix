@@ -143,6 +143,9 @@ struct DeleteAccountSheet: View
                 // Clear user session
                 UserSession.setCurrentUsername(nil)
                 
+                // Clear login persistence file
+                LoginPersistenceManager.shared.clearLoginState()
+                
                 // Navigate to welcome screen
                 withAnimation(.easeInOut(duration: 0.3))
                 {

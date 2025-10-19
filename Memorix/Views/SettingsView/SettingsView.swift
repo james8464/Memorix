@@ -1,6 +1,32 @@
 import SwiftUI
 import AppKit
 
+// MARK: - Username Validation Result
+
+struct UsernameValidationResult {
+    let isValid: Bool
+    let errorMessage: String?
+    
+    init(username: String) {
+        if username.isEmpty {
+            self.isValid = false
+            self.errorMessage = nil
+        } else if username.count < 3 {
+            self.isValid = false
+            self.errorMessage = "Username must be at least 3 characters long"
+        } else if username.contains(" ") || username.contains("\t") || username.contains("\n") {
+            self.isValid = false
+            self.errorMessage = "Username cannot contain spaces"
+        } else if DatabaseOperations.getUserByUsername(username) != nil {
+            self.isValid = false
+            self.errorMessage = "Username is already taken"
+        } else {
+            self.isValid = true
+            self.errorMessage = nil
+        }
+    }
+}
+
 struct SettingsView: View
 {
     @Binding var currentScreen: AppScreen
@@ -64,7 +90,8 @@ struct SettingsView: View
             PasswordChangeSheet(
                 currentPassword: $currentPassword,
                 newPassword: $newPassword,
-                confirmPassword: $confirmPassword
+                confirmPassword: $confirmPassword,
+                currentScreen: $currentScreen
             )
         }
         .sheet(isPresented: $showingUsernameChangeSheet) {
@@ -956,6 +983,7 @@ struct PasswordChangeSheet: View
     @Binding var currentPassword: String
     @Binding var newPassword: String
     @Binding var confirmPassword: String
+    @Binding var currentScreen: AppScreen
     @Environment(\.dismiss) private var dismiss
     @State private var showingError: Bool = false
     @State private var errorMessage: String = ""
@@ -963,6 +991,7 @@ struct PasswordChangeSheet: View
     @State private var passwordValidation: PasswordValidationResult? = nil
     @State private var currentPasswordValid: Bool = false
     @State private var currentPasswordChecked: Bool = false
+    @State private var showingLogoutWarning: Bool = false
     private let passwordValidator = PasswordValidator()
     
     var body: some View
@@ -1183,7 +1212,7 @@ struct PasswordChangeSheet: View
                         // Primary action button - Apple style
                         Button(action: {
                             if _canChangePassword && !isChanging {
-                                _validateAndChangePassword()
+                                showingLogoutWarning = true
                             }
                         })
                         {
@@ -1216,6 +1245,17 @@ struct PasswordChangeSheet: View
             )
             .frame(maxWidth: 420)
             .shadow(color: AppColors.shadowColor, radius: 20, x: 0, y: 10)
+        }
+        .alert("Confirm Password Change", isPresented: $showingLogoutWarning)
+        {
+            Button("Cancel", role: .cancel) { }
+            Button("Change Password", role: .destructive)
+            {
+                _changePassword()
+            }
+        } message:
+        {
+            Text("Changing your password will log you out of your account. Are you sure you want to continue?")
         }
     }
     
@@ -1354,7 +1394,7 @@ struct PasswordChangeSheet: View
     
     // MARK: - Password Change Logic
     
-    // validates passwords and changes password if valid
+    // validates passwords and shows confirmation popup if valid
     private func _validateAndChangePassword()
     {
         // clear any previous errors
@@ -1397,8 +1437,8 @@ struct PasswordChangeSheet: View
             return
         }
         
-        // attempt to change password
-        _changePassword()
+        // if validation passes, show confirmation popup
+        showingLogoutWarning = true
     }
     
     // changes the password in the database
@@ -1450,11 +1490,20 @@ struct PasswordChangeSheet: View
         
         if _updateResult.success
         {
+            // play success sound
+            Sound.success()
             // clear fields and dismiss
             currentPassword = ""
             newPassword = ""
             confirmPassword = ""
             dismiss()
+            // logout user after successful password change
+            UserSession.setCurrentUsername(nil)
+            LoginPersistenceManager.shared.clearLoginState()
+            // navigate to welcome screen
+            withAnimation(.easeInOut(duration: 0.3)) {
+                currentScreen = .welcome
+            }
         }
         else
         {
@@ -1474,6 +1523,7 @@ struct UsernameChangeSheet: View
     @State private var errorMessage: String = ""
     @State private var isChanging: Bool = false
     @State private var showingLogoutWarning: Bool = false
+    @State private var usernameValidation: UsernameValidationResult? = nil
     
     var body: some View
     {
@@ -1522,16 +1572,45 @@ struct UsernameChangeSheet: View
                                     .fill(AppColors.inputBackground)
                                     .overlay(
                                         RoundedRectangle(cornerRadius: 14, style: .continuous)
-                                            .stroke(inputFieldBorderColor, lineWidth: 1.5)
+                                            .stroke(usernameBorderColor, lineWidth: 1.5)
+                                            .animation(.easeInOut(duration: 0.25), value: usernameBorderColor)
                                     )
                             )
                             .disabled(isChanging)
+                            .onChange(of: newUsername) { _, _ in
+                                _updateUsernameValidation()
+                            }
                             .onSubmit {
                                 if !newUsername.isEmpty && !isChanging {
-                                    showingLogoutWarning = true
+                                    _validateAndChangeUsername()
                                 }
                             }
                         
+                        // Username validation display
+                        if let _result = usernameValidation,
+                           !newUsername.isEmpty
+                        {
+                            VStack(alignment: .leading, spacing: 4)
+                            {
+                                if let _errorMessage = _result.errorMessage
+                                {
+                                    HStack(alignment: .top, spacing: 6)
+                                    {
+                                        Image(systemName: "exclamationmark.circle")
+                                            .foregroundStyle(AppColors.statusYellow)
+                                        
+                                        Text(_errorMessage)
+                                            .font(.caption)
+                                            .foregroundStyle(AppColors.textOpacity90)
+                                    }
+                                    .transition(.opacity.combined(with: .move(edge: .top)))
+                                    .animation(.easeInOut(duration: 0.3), value: _result.errorMessage)
+                                }
+                            }
+                            .padding(.horizontal, 4)
+                            .transition(.opacity.combined(with: .move(edge: .top)))
+                            .animation(.easeInOut(duration: 0.4), value: usernameValidation?.errorMessage)
+                        }
                     }
                     
                     // Error message
@@ -1573,7 +1652,7 @@ struct UsernameChangeSheet: View
                         
                         // Primary action button - Apple style
                         Button(action: {
-                            if !newUsername.isEmpty && !isChanging {
+                            if _canChangeUsername && !isChanging {
                                 _validateAndChangeUsername()
                             }
                         })
@@ -1589,8 +1668,8 @@ struct UsernameChangeSheet: View
                                 )
                         }
                         .buttonStyle(.plain)
-                        .disabled(newUsername.isEmpty || isChanging)
-                        .opacity((newUsername.isEmpty || isChanging) ? 0.6 : 1.0)
+                        .disabled(!_canChangeUsername || isChanging)
+                        .opacity((!_canChangeUsername || isChanging) ? 0.6 : 1.0)
                     }
                 }
                 .padding(.horizontal, 24)
@@ -1610,7 +1689,7 @@ struct UsernameChangeSheet: View
         }
         .onAppear
         {
-            newUsername = username
+            newUsername = ""
         }
         .alert("Confirm Username Change", isPresented: $showingLogoutWarning)
         {
@@ -1627,12 +1706,25 @@ struct UsernameChangeSheet: View
     
     // MARK: - Helper Properties
     
-    private var inputFieldBorderColor: Color
+    private var usernameBorderColor: Color
     {
-        if showingError
+        if newUsername.isEmpty
         {
-            return AppColors.errorColor
+            return AppColors.borderColor
         }
+        
+        if let _result = usernameValidation
+        {
+            if _result.isValid
+            {
+                return AppColors.statusGreen
+            }
+            else
+            {
+                return AppColors.errorColor
+            }
+        }
+        
         return AppColors.borderColor
     }
     
@@ -1645,6 +1737,18 @@ struct UsernameChangeSheet: View
         return AppColors.accentColor
     }
     
+    private var _canChangeUsername: Bool
+    {
+        return !newUsername.isEmpty &&
+               (usernameValidation?.isValid ?? false)
+    }
+    
+    // updates username validation result for the new username
+    private func _updateUsernameValidation()
+    {
+        usernameValidation = UsernameValidationResult(username: newUsername)
+    }
+    
     // validates username and shows confirmation popup if valid
     private func _validateAndChangeUsername()
     {
@@ -1652,19 +1756,14 @@ struct UsernameChangeSheet: View
         showingError = false
         errorMessage = ""
         
-        // validate username length
-        if newUsername.count < 3
+        // validate username using the validation result
+        if let _result = usernameValidation, !_result.isValid
         {
-            showingError = true
-            errorMessage = "Username must be at least 3 characters long"
-            return
-        }
-        
-        // validate username doesn't contain invalid characters
-        if newUsername.contains(" ") || newUsername.contains("\t") || newUsername.contains("\n")
-        {
-            showingError = true
-            errorMessage = "Username cannot contain spaces"
+            if let _errorMessage = _result.errorMessage
+            {
+                showingError = true
+                errorMessage = _errorMessage
+            }
             return
         }
         
