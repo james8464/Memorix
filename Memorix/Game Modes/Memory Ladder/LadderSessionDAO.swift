@@ -297,115 +297,6 @@ final class LadderSessionDao
         }
     }
 
-    // inserts round items for a completed round, only for answered cards
-    func insertRoundItems(userId: Int, setId: Int, cards: [LadderCard])
-    {
-        let _answeredCards = cards.filter { $0.isCorrect != nil }
-        print("ladderSessionDao: insertRoundItems called - userId=\(userId), setId=\(setId), totalCards=\(cards.count), answeredCards=\(_answeredCards.count)")
-        if _answeredCards.isEmpty
-        {
-            print("ladderSessionDao: no answered cards to insert")
-            return
-        }
-        DatabaseManager.databaseQueue.async
-        {
-            do
-            {
-                _ = try DatabaseManager.ensureDatabaseExists()
-            }
-            catch
-            {
-                print("[DAO ERROR] ladderSessionDao: database ensure failed: \(error)")
-                return
-            }
-            var _db: OpaquePointer?
-            if sqlite3_open(DatabaseManager.databaseURL.path, &_db) != SQLITE_OK
-            {
-                print("[DAO ERROR] ladderSessionDao: failed to open database")
-                return
-            }
-            defer { if let _db { sqlite3_close(_db) } }
-            _ = sqlite3_exec(_db, "PRAGMA foreign_keys = ON;", nil, nil, nil)
-            var _stmt: OpaquePointer?
-            let _sqlSelect = """
-                SELECT lr.id 
-                FROM ladder_rounds lr
-                JOIN ladder_sessions ls ON lr.session_id = ls.id
-                WHERE ls.user_id=? AND ls.set_id=? AND ls.ended_at IS NULL
-                ORDER BY lr.id DESC
-                LIMIT 1;
-            """
-            var _roundId: Int64 = 0
-            if sqlite3_prepare_v2(_db, _sqlSelect, -1, &_stmt, nil) == SQLITE_OK
-            {
-                sqlite3_bind_int64(_stmt, 1, sqlite3_int64(userId))
-                sqlite3_bind_int64(_stmt, 2, sqlite3_int64(setId))
-                if sqlite3_step(_stmt) == SQLITE_ROW
-                {
-                    _roundId = sqlite3_column_int64(_stmt, 0)
-                    print("ladderSessionDao: found round id=\(_roundId) for item inserts")
-                }
-                else
-                {
-                    print("ladderSessionDao: no round found, cannot insert round items")
-                }
-                sqlite3_finalize(_stmt)
-            }
-            else { print("[DAO ERROR] ladderSessionDao: failed to prepare select statement") }
-            if _roundId == 0
-            {
-                print("ladderSessionDao: no round to insert items into")
-                return
-            }
-            let _sqlInsert = """
-                INSERT INTO ladder_round_items (
-                    id, round_id, flashcard_id, response_time_seconds, is_correct,
-                    difficulty, sm2_quality_q
-                ) VALUES (?, ?, ?, ?, ?, ?, ?);
-            """
-            var _successCount = 0
-            for card in _answeredCards
-            {
-                guard let _flashcardId = card.flashcardId,
-                      let _isCorrect = card.isCorrect,
-                      let _responseTime = card.responseTime,
-                      let _sm2Quality = card.sm2Quality
-                else
-                {
-                    print("ladderSessionDao: skipping card with incomplete data - flashcardId=\(card.flashcardId ?? -1)")
-                    continue
-                }
-                let _nextItemId = DatabaseManager.nextAvailableId(db: _db, table: "ladder_round_items") ?? 1
-                if sqlite3_prepare_v2(_db, _sqlInsert, -1, &_stmt, nil) == SQLITE_OK
-                {
-                    sqlite3_bind_int64(_stmt, 1, _nextItemId)
-                    sqlite3_bind_int64(_stmt, 2, _roundId)
-                    sqlite3_bind_int64(_stmt, 3, sqlite3_int64(_flashcardId))
-                    sqlite3_bind_double(_stmt, 4, _responseTime)
-                    sqlite3_bind_int(_stmt, 5, _isCorrect ? 1 : 0)
-                    sqlite3_bind_double(_stmt, 6, card.difficulty)
-                    sqlite3_bind_int(_stmt, 7, Int32(_sm2Quality))
-                    let _result = sqlite3_step(_stmt)
-                    if _result == SQLITE_DONE
-                    {
-                        _successCount += 1
-                    }
-                    else
-                    {
-                        let _msg = String(cString: sqlite3_errmsg(_db))
-                        print("[DAO ERROR] ladderSessionDao: failed to insert round item for flashcard=\(_flashcardId) result=\(_result), error=\(_msg)")
-                    }
-                    sqlite3_finalize(_stmt)
-                }
-                else
-                {
-                    let _msg = String(cString: sqlite3_errmsg(_db))
-                    print("[DAO ERROR] ladderSessionDao: failed to prepare insert statement error=\(_msg)")
-                }
-            }
-            print("ladderSessionDao: inserted \(_successCount) round items for round=\(_roundId)")
-        }
-    }
 
     // closes the currently active session for user and set, sets ended_at to now
     @discardableResult
@@ -764,7 +655,8 @@ final class LadderSessionDao
                 for: _flashcardId,
                 userId: userId,
                 evaluation: _eval,
-                skipSetProgressUpdate: true
+                skipSetProgressUpdate: true,
+                skipDifficultyUpdate: true
             )
             _flashcardsUpdated += 1
             
@@ -786,6 +678,9 @@ final class LadderSessionDao
                 {
                     _itemsInserted += 1
                     print("[DAO] card \(_flashcardId) q=\(_q) isCorrect=\(_isCorrect) rt=\(_responseTime) — SM2 updated, item inserted")
+                    
+                    // Update flashcard_progress.avg_difficulty with time-adjusted difficulty
+                    self.updateFlashcardProgressDifficulty(db: _db, flashcardId: _flashcardId, userId: userId, timeAdjustedDifficulty: card.difficulty)
                 }
                 else
                 {
@@ -1242,6 +1137,69 @@ final class LadderSessionDao
         }
         print("[dao] aborted round transaction committed - sessionId=\(_sessionId), roundId=\(_roundId)")
         return .success(_roundId)
+    }
+    
+    // Updates flashcard_progress.avg_difficulty with time-adjusted difficulty
+    private func updateFlashcardProgressDifficulty(db: OpaquePointer?, flashcardId: Int, userId: Int, timeAdjustedDifficulty: Double)
+    {
+        guard let _db = db else { return }
+        
+        var _stmt: OpaquePointer?
+        
+        // Get current avg_difficulty to calculate simple average
+        let _selectSQL = "SELECT avg_difficulty FROM flashcard_progress WHERE user_id=? AND flashcard_id=? LIMIT 1;"
+        var _existingDifficulty: Double = 0.0
+        var _recordExists = false
+        
+        if sqlite3_prepare_v2(_db, _selectSQL, -1, &_stmt, nil) == SQLITE_OK
+        {
+            sqlite3_bind_int64(_stmt, 1, sqlite3_int64(userId))
+            sqlite3_bind_int64(_stmt, 2, sqlite3_int64(flashcardId))
+            if sqlite3_step(_stmt) == SQLITE_ROW
+            {
+                _existingDifficulty = sqlite3_column_double(_stmt, 0)
+                _recordExists = true
+            }
+            sqlite3_finalize(_stmt)
+        }
+        
+        let _newDifficulty: Double
+        if _recordExists && _existingDifficulty > 0.0
+        {
+            // Simple average: (old + new) / 2
+            _newDifficulty = (_existingDifficulty + timeAdjustedDifficulty) / 2.0
+        }
+        else
+        {
+            // First attempt - use time-adjusted difficulty directly
+            _newDifficulty = timeAdjustedDifficulty
+        }
+        
+        // Update the avg_difficulty field only (don't touch other fields)
+        let _updateSQL = "UPDATE flashcard_progress SET avg_difficulty=? WHERE user_id=? AND flashcard_id=?;"
+        
+        if sqlite3_prepare_v2(_db, _updateSQL, -1, &_stmt, nil) == SQLITE_OK
+        {
+            sqlite3_bind_double(_stmt, 1, _newDifficulty)
+            sqlite3_bind_int64(_stmt, 2, sqlite3_int64(userId))
+            sqlite3_bind_int64(_stmt, 3, sqlite3_int64(flashcardId))
+            
+            if sqlite3_step(_stmt) == SQLITE_DONE
+            {
+                print("[MemoryLadder] Updated flashcard_progress.avg_difficulty for card \(flashcardId): \(String(format: "%.6f", _newDifficulty)) (was: \(String(format: "%.6f", _existingDifficulty)))")
+            }
+            else
+            {
+                let _msg = String(cString: sqlite3_errmsg(_db))
+                print("[DAO ERROR] Failed to update flashcard_progress.avg_difficulty: \(_msg)")
+            }
+            sqlite3_finalize(_stmt)
+        }
+        else
+        {
+            let _msg = String(cString: sqlite3_errmsg(_db))
+            print("[DAO ERROR] Failed to prepare flashcard_progress update: \(_msg)")
+        }
     }
 
 }

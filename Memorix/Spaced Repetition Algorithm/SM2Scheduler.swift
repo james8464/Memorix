@@ -70,7 +70,8 @@ public final class SM2Scheduler
         for flashcardId: Int,
         userId: Int,
         evaluation: Evaluation,
-        skipSetProgressUpdate: Bool = false
+        skipSetProgressUpdate: Bool = false,
+        skipDifficultyUpdate: Bool = false
     )
     {
         guard let _db = db else {
@@ -175,12 +176,16 @@ public final class SM2Scheduler
         let _newTotalAttempts = _totalBefore + 1
         let _recalled = evaluation.score.wasRecalled()
         let _newCorrectAttempts = Int(_correctAttemptsBefore) + (_recalled ? 1 : 0)
-        let _newAvgDifficulty: Double =
-        {
+        let _newAvgDifficulty: Double
+        if skipDifficultyUpdate {
+            // Keep existing avg_difficulty unchanged (will be updated by caller with time-adjusted value)
+            _newAvgDifficulty = _oldAvgDifficulty
+        } else {
+            // Calculate using SM2 quality score
             let _oldWeighted = _oldAvgDifficulty * Double(_totalBefore)
             let _added = Double(evaluation.score.rawValue)
-            return (_oldWeighted + _added) / Double(_newTotalAttempts)
-        }()
+            _newAvgDifficulty = (_oldWeighted + _added) / Double(_newTotalAttempts)
+        }
 
         // update row
         let _updateSQL =

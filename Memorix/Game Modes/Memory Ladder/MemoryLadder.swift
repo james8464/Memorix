@@ -740,6 +740,7 @@ struct MemoryLadder: View
                 _setTotalAttempts = sqlite3_column_int64(_stmt, 0)
                 _setCorrectAttempts = sqlite3_column_int64(_stmt, 1)
                 _setAvgDifficulty = sqlite3_column_double(_stmt, 2)
+                print("[MemoryLadder] Updated set_progress avg_difficulty to \(_setAvgDifficulty) using flashcard_progress values (now includes time-adjusted difficulties)")
             }
             sqlite3_finalize(_stmt)
         }

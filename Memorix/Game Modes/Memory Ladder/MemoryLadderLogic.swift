@@ -511,6 +511,12 @@ extension MemoryLadder
     // persists all round data in a single atomic database transaction
     func persistRoundTransactionally(summary: RoundSummary, levelUsed: Int)
     {
+        // Guard against duplicate persistence
+        guard !hasPersistedThisRound else
+        {
+            return
+        }
+        
         guard let _userId = sessionUserId,
               let _setId = sessionSetId
         else
@@ -744,7 +750,8 @@ extension MemoryLadder
     {
         guard gameStarted,
               !gameEnded,
-              !roundAborted
+              !roundAborted,
+              !hasPersistedThisRound  // Don't abort if already persisted successfully
         else
         {
             return
