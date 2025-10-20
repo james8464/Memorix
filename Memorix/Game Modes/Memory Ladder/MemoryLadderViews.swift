@@ -16,6 +16,28 @@ extension MemoryLadder {
     
     var gameStartView: some View {
         VStack(spacing: 0) {
+            // Header for ladder view (goes back to AllDecksView)
+            HStack(spacing: 12) {
+                Button(action: {
+                    onBack?() ?? dismiss()
+                }) {
+                    Image(systemName: "xmark")
+                        .font(.system(size: 16, weight: .semibold))
+                        .foregroundStyle(AppColors.primaryText)
+                        .frame(width: 34, height: 34)
+                }
+                .buttonStyle(.plain)
+                
+                Text(set.name)
+                    .font(.system(size: 24, weight: .semibold))
+                    .foregroundStyle(AppColors.primaryText)
+                
+                Spacer()
+            }
+            .padding(.horizontal, 20)
+            .padding(.top, 20)
+            .padding(.bottom, 8)
+            
             // Ladder Visualization
             ladderVisualization(hoveredNodeId: $hoveredNodeId)
             
@@ -351,7 +373,8 @@ extension MemoryLadder {
         HStack(spacing: 12) {
             Button(action: { 
                 endSession()
-                onBack?()
+                // Go back to ladder view (not AllDecksView)
+                gameStarted = false
             }) {
                 Image(systemName: "xmark")
                     .font(.system(size: 16, weight: .semibold))
@@ -483,7 +506,7 @@ extension MemoryLadder {
                                     .stroke(AppColors.strongBorderColor, lineWidth: 1)
                             )
                         HStack(alignment: .top, spacing: 8) {
-                            Text(parseSavedMarkup(optionText))
+                            Text(parseSavedMarkupForOptions(optionText))
                                 .multilineTextAlignment(.leading)
                                 .fixedSize(horizontal: false, vertical: true)
                             Spacer(minLength: 0)
@@ -551,6 +574,18 @@ extension MemoryLadder {
         return MarkupParser.parseSavedMarkup(
             s,
             defaultFontSize: 28,
+            defaultFontWeight: .regular,
+            defaultTextColor: AppColors.primaryText
+        )
+    }
+    
+    // MARK: - Markup parsing for answer options (smaller text)
+    // parses saved lightweight markup into an attributed string for answer options
+    private func parseSavedMarkupForOptions(_ s: String) -> AttributedString
+    {
+        return MarkupParser.parseSavedMarkup(
+            s,
+            defaultFontSize: 16,
             defaultFontWeight: .regular,
             defaultTextColor: AppColors.primaryText
         )

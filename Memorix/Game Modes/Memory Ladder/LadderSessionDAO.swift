@@ -118,13 +118,15 @@ final class LadderSessionDao
             {
                 return
             }
-            let _sqlInsert = "INSERT INTO ladder_sessions (user_id, set_id, started_at, total_rounds, highest_level_reached, total_score) VALUES (?, ?, ?, 0, 1, 0.0);"
+            let _nextId = DatabaseManager.nextAvailableId(db: _db, table: "ladder_sessions") ?? 1
+            let _sqlInsert = "INSERT INTO ladder_sessions (id, user_id, set_id, started_at, total_rounds, highest_level_reached, total_score) VALUES (?, ?, ?, ?, 0, 1, 0.0);"
             if sqlite3_prepare_v2(_db, _sqlInsert, -1, &_stmt, nil) == SQLITE_OK
             {
                 let _now = ISO8601DateFormatter().string(from: Date())
-                sqlite3_bind_int64(_stmt, 1, sqlite3_int64(userId))
-                sqlite3_bind_int64(_stmt, 2, sqlite3_int64(setId))
-                sqlite3_bind_text(_stmt, 3, (_now as NSString).utf8String, -1, sqliteTransient)
+                sqlite3_bind_int64(_stmt, 1, _nextId)
+                sqlite3_bind_int64(_stmt, 2, sqlite3_int64(userId))
+                sqlite3_bind_int64(_stmt, 3, sqlite3_int64(setId))
+                sqlite3_bind_text(_stmt, 4, (_now as NSString).utf8String, -1, sqliteTransient)
                 _ = sqlite3_step(_stmt)
                 sqlite3_finalize(_stmt)
             }
@@ -255,27 +257,29 @@ final class LadderSessionDao
                 print("ladderSessionDao: no session to insert round into")
                 return
             }
+            let _nextId = DatabaseManager.nextAvailableId(db: _db, table: "ladder_rounds") ?? 1
             let _sqlInsert = """
                 INSERT INTO ladder_rounds (
-                    session_id, level, ended_at, accuracy, avg_response_time_seconds,
+                    id, session_id, level, ended_at, accuracy, avg_response_time_seconds,
                     cards_answered, cards_correct, result
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?);
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?);
             """
             if sqlite3_prepare_v2(_db, _sqlInsert, -1, &_stmt, nil) == SQLITE_OK
             {
                 let _now = ISO8601DateFormatter().string(from: Date())
-                sqlite3_bind_int64(_stmt, 1, _sessionId)
-                sqlite3_bind_int64(_stmt, 2, sqlite3_int64(level))
-                sqlite3_bind_text(_stmt, 3, (_now as NSString).utf8String, -1, sqliteTransient)
-                sqlite3_bind_double(_stmt, 4, accuracy)
-                sqlite3_bind_double(_stmt, 5, avgResponseTime)
-                sqlite3_bind_int64(_stmt, 6, sqlite3_int64(cardsAnswered))
-                sqlite3_bind_int64(_stmt, 7, sqlite3_int64(cardsCorrect))
-                sqlite3_bind_text(_stmt, 8, (result as NSString).utf8String, -1, sqliteTransient)
+                sqlite3_bind_int64(_stmt, 1, _nextId)
+                sqlite3_bind_int64(_stmt, 2, _sessionId)
+                sqlite3_bind_int64(_stmt, 3, sqlite3_int64(level))
+                sqlite3_bind_text(_stmt, 4, (_now as NSString).utf8String, -1, sqliteTransient)
+                sqlite3_bind_double(_stmt, 5, accuracy)
+                sqlite3_bind_double(_stmt, 6, avgResponseTime)
+                sqlite3_bind_int64(_stmt, 7, sqlite3_int64(cardsAnswered))
+                sqlite3_bind_int64(_stmt, 8, sqlite3_int64(cardsCorrect))
+                sqlite3_bind_text(_stmt, 9, (result as NSString).utf8String, -1, sqliteTransient)
                 let _result = sqlite3_step(_stmt)
                 if _result == SQLITE_DONE
                 {
-                    let _roundId = sqlite3_last_insert_rowid(_db)
+                    let _roundId = _nextId
                     print("ladderSessionDao: successfully inserted round id=\(_roundId) for session=\(_sessionId)")
                 }
                 else
@@ -355,9 +359,9 @@ final class LadderSessionDao
             }
             let _sqlInsert = """
                 INSERT INTO ladder_round_items (
-                    round_id, flashcard_id, response_time_seconds, is_correct,
+                    id, round_id, flashcard_id, response_time_seconds, is_correct,
                     difficulty, sm2_quality_q
-                ) VALUES (?, ?, ?, ?, ?, ?);
+                ) VALUES (?, ?, ?, ?, ?, ?, ?);
             """
             var _successCount = 0
             for card in _answeredCards
@@ -371,14 +375,16 @@ final class LadderSessionDao
                     print("ladderSessionDao: skipping card with incomplete data - flashcardId=\(card.flashcardId ?? -1)")
                     continue
                 }
+                let _nextItemId = DatabaseManager.nextAvailableId(db: _db, table: "ladder_round_items") ?? 1
                 if sqlite3_prepare_v2(_db, _sqlInsert, -1, &_stmt, nil) == SQLITE_OK
                 {
-                    sqlite3_bind_int64(_stmt, 1, _roundId)
-                    sqlite3_bind_int64(_stmt, 2, sqlite3_int64(_flashcardId))
-                    sqlite3_bind_double(_stmt, 3, _responseTime)
-                    sqlite3_bind_int(_stmt, 4, _isCorrect ? 1 : 0)
-                    sqlite3_bind_double(_stmt, 5, card.difficulty)
-                    sqlite3_bind_int(_stmt, 6, Int32(_sm2Quality))
+                    sqlite3_bind_int64(_stmt, 1, _nextItemId)
+                    sqlite3_bind_int64(_stmt, 2, _roundId)
+                    sqlite3_bind_int64(_stmt, 3, sqlite3_int64(_flashcardId))
+                    sqlite3_bind_double(_stmt, 4, _responseTime)
+                    sqlite3_bind_int(_stmt, 5, _isCorrect ? 1 : 0)
+                    sqlite3_bind_double(_stmt, 6, card.difficulty)
+                    sqlite3_bind_int(_stmt, 7, Int32(_sm2Quality))
                     let _result = sqlite3_step(_stmt)
                     if _result == SQLITE_DONE
                     {
@@ -618,16 +624,18 @@ final class LadderSessionDao
         }
         if _sessionId == 0
         {
-            let _sqlInsert = "INSERT INTO ladder_sessions (user_id, set_id, started_at, total_rounds, highest_level_reached, total_score) VALUES (?, ?, ?, 0, 1, 0.0);"
+            let _nextId = DatabaseManager.nextAvailableId(db: _db, table: "ladder_sessions") ?? 1
+            let _sqlInsert = "INSERT INTO ladder_sessions (id, user_id, set_id, started_at, total_rounds, highest_level_reached, total_score) VALUES (?, ?, ?, ?, 0, 1, 0.0);"
             if sqlite3_prepare_v2(_db, _sqlInsert, -1, &_stmt, nil) == SQLITE_OK
             {
                 let _now = ISO8601DateFormatter().string(from: Date())
-                sqlite3_bind_int64(_stmt, 1, sqlite3_int64(userId))
-                sqlite3_bind_int64(_stmt, 2, sqlite3_int64(setId))
-                sqlite3_bind_text(_stmt, 3, (_now as NSString).utf8String, -1, sqliteTransient)
+                sqlite3_bind_int64(_stmt, 1, _nextId)
+                sqlite3_bind_int64(_stmt, 2, sqlite3_int64(userId))
+                sqlite3_bind_int64(_stmt, 3, sqlite3_int64(setId))
+                sqlite3_bind_text(_stmt, 4, (_now as NSString).utf8String, -1, sqliteTransient)
                 if sqlite3_step(_stmt) == SQLITE_DONE
                 {
-                    _sessionId = sqlite3_last_insert_rowid(_db)
+                    _sessionId = _nextId
                     print("[dao] created new session: id=\(_sessionId)")
                 }
                 else
@@ -678,27 +686,29 @@ final class LadderSessionDao
             print("[DAO ERROR] failed to prepare session update: \(_msg)")
             return rollback(_msg: "failed to prepare session update: \(_msg)")
         }
+        let _nextRoundId = DatabaseManager.nextAvailableId(db: _db, table: "ladder_rounds") ?? 1
         let _sqlRoundInsert = """
             INSERT INTO ladder_rounds (
-                session_id, level, ended_at, accuracy, avg_response_time_seconds,
+                id, session_id, level, ended_at, accuracy, avg_response_time_seconds,
                 cards_answered, cards_correct, result
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?);
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?);
         """
         var _roundId: Int64 = 0
         if sqlite3_prepare_v2(_db, _sqlRoundInsert, -1, &_stmt, nil) == SQLITE_OK
         {
             let _now = ISO8601DateFormatter().string(from: Date())
-            sqlite3_bind_int64(_stmt, 1, _sessionId)
-            sqlite3_bind_int64(_stmt, 2, sqlite3_int64(level))
-            sqlite3_bind_text(_stmt, 3, (_now as NSString).utf8String, -1, sqliteTransient)
-            sqlite3_bind_double(_stmt, 4, summary.accuracy)
-            sqlite3_bind_double(_stmt, 5, summary.averageResponseTime)
-            sqlite3_bind_int64(_stmt, 6, sqlite3_int64(summary.cardsAnswered))
-            sqlite3_bind_int64(_stmt, 7, sqlite3_int64(summary.cardsCorrect))
-            sqlite3_bind_text(_stmt, 8, (summary.result.databaseValue as NSString).utf8String, -1, sqliteTransient)
+            sqlite3_bind_int64(_stmt, 1, _nextRoundId)
+            sqlite3_bind_int64(_stmt, 2, _sessionId)
+            sqlite3_bind_int64(_stmt, 3, sqlite3_int64(level))
+            sqlite3_bind_text(_stmt, 4, (_now as NSString).utf8String, -1, sqliteTransient)
+            sqlite3_bind_double(_stmt, 5, summary.accuracy)
+            sqlite3_bind_double(_stmt, 6, summary.averageResponseTime)
+            sqlite3_bind_int64(_stmt, 7, sqlite3_int64(summary.cardsAnswered))
+            sqlite3_bind_int64(_stmt, 8, sqlite3_int64(summary.cardsCorrect))
+            sqlite3_bind_text(_stmt, 9, (summary.result.databaseValue as NSString).utf8String, -1, sqliteTransient)
             if sqlite3_step(_stmt) == SQLITE_DONE
             {
-                _roundId = sqlite3_last_insert_rowid(_db)
+                _roundId = _nextRoundId
                 print("[dao] inserted round: id=\(_roundId), level=\(level), accuracy=\(String(format: "%.2f", summary.accuracy)), cards=\(summary.cardsCorrect)/\(summary.cardsAnswered)")
             }
             else
@@ -719,9 +729,9 @@ final class LadderSessionDao
         let _answeredCards = cards.filter { $0.isCorrect != nil && $0.flashcardId != nil }
         let _sqlItemInsert = """
             INSERT INTO ladder_round_items (
-                round_id, flashcard_id, response_time_seconds, is_correct,
+                id, round_id, flashcard_id, response_time_seconds, is_correct,
                 difficulty, sm2_quality_q
-            ) VALUES (?, ?, ?, ?, ?, ?);
+            ) VALUES (?, ?, ?, ?, ?, ?, ?);
         """
         let _scheduler = SM2Scheduler()
         var _itemsInserted = 0
@@ -762,14 +772,16 @@ final class LadderSessionDao
             guard let _isCorrect = card.isCorrect,
                   let _responseTime = card.responseTime
             else { continue }
+            let _nextItemId = DatabaseManager.nextAvailableId(db: _db, table: "ladder_round_items") ?? 1
             if sqlite3_prepare_v2(_db, _sqlItemInsert, -1, &_stmt, nil) == SQLITE_OK
             {
-                sqlite3_bind_int64(_stmt, 1, _roundId)
-                sqlite3_bind_int64(_stmt, 2, sqlite3_int64(_flashcardId))
-                sqlite3_bind_double(_stmt, 3, _responseTime)
-                sqlite3_bind_int(_stmt, 4, _isCorrect ? 1 : 0)
-                sqlite3_bind_double(_stmt, 5, card.difficulty)
-                sqlite3_bind_int(_stmt, 6, Int32(_q))
+                sqlite3_bind_int64(_stmt, 1, _nextItemId)
+                sqlite3_bind_int64(_stmt, 2, _roundId)
+                sqlite3_bind_int64(_stmt, 3, sqlite3_int64(_flashcardId))
+                sqlite3_bind_double(_stmt, 4, _responseTime)
+                sqlite3_bind_int(_stmt, 5, _isCorrect ? 1 : 0)
+                sqlite3_bind_double(_stmt, 6, card.difficulty)
+                sqlite3_bind_int(_stmt, 7, Int32(_q))
                 if sqlite3_step(_stmt) == SQLITE_DONE
                 {
                     _itemsInserted += 1
@@ -1103,16 +1115,18 @@ final class LadderSessionDao
         }
         if _sessionId == 0
         {
-            let _sqlInsert = "INSERT INTO ladder_sessions (user_id, set_id, started_at, total_rounds, highest_level_reached, total_score) VALUES (?, ?, ?, 0, 1, 0.0);"
+            let _nextId = DatabaseManager.nextAvailableId(db: _db, table: "ladder_sessions") ?? 1
+            let _sqlInsert = "INSERT INTO ladder_sessions (id, user_id, set_id, started_at, total_rounds, highest_level_reached, total_score) VALUES (?, ?, ?, ?, 0, 1, 0.0);"
             if sqlite3_prepare_v2(_db, _sqlInsert, -1, &_stmt, nil) == SQLITE_OK
             {
                 let _now = ISO8601DateFormatter().string(from: Date())
-                sqlite3_bind_int64(_stmt, 1, sqlite3_int64(userId))
-                sqlite3_bind_int64(_stmt, 2, sqlite3_int64(setId))
-                sqlite3_bind_text(_stmt, 3, (_now as NSString).utf8String, -1, sqliteTransient)
+                sqlite3_bind_int64(_stmt, 1, _nextId)
+                sqlite3_bind_int64(_stmt, 2, sqlite3_int64(userId))
+                sqlite3_bind_int64(_stmt, 3, sqlite3_int64(setId))
+                sqlite3_bind_text(_stmt, 4, (_now as NSString).utf8String, -1, sqliteTransient)
                 if sqlite3_step(_stmt) == SQLITE_DONE
                 {
-                    _sessionId = sqlite3_last_insert_rowid(_db)
+                    _sessionId = _nextId
                     print("[dao] created new session for aborted round: id=\(_sessionId)")
                 }
                 else
@@ -1131,11 +1145,12 @@ final class LadderSessionDao
                 return rollback(_msg: "failed to prepare session insert: \(_msg)")
             }
         }
+        let _nextRoundId = DatabaseManager.nextAvailableId(db: _db, table: "ladder_rounds") ?? 1
         let _sqlInsertRound = """
             INSERT INTO ladder_rounds (
-                session_id, level, ended_at, accuracy, avg_response_time_seconds,
+                id, session_id, level, ended_at, accuracy, avg_response_time_seconds,
                 cards_answered, cards_correct, result
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?);
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?);
         """
         var _roundId: Int64 = 0
         let _correctCount = answeredCards.filter { $0.isCorrect == true }.count
@@ -1145,17 +1160,18 @@ final class LadderSessionDao
         if sqlite3_prepare_v2(_db, _sqlInsertRound, -1, &_stmt, nil) == SQLITE_OK
         {
             let _now = ISO8601DateFormatter().string(from: Date())
-            sqlite3_bind_int64(_stmt, 1, _sessionId)
-            sqlite3_bind_int64(_stmt, 2, sqlite3_int64(level))
-            sqlite3_bind_text(_stmt, 3, (_now as NSString).utf8String, -1, sqliteTransient)
-            sqlite3_bind_double(_stmt, 4, _accuracy)
-            sqlite3_bind_double(_stmt, 5, _avgResponseTime)
-            sqlite3_bind_int64(_stmt, 6, sqlite3_int64(cardsAnswered))
-            sqlite3_bind_int64(_stmt, 7, sqlite3_int64(_correctCount))
-            sqlite3_bind_text(_stmt, 8, ("aborted" as NSString).utf8String, -1, sqliteTransient)
+            sqlite3_bind_int64(_stmt, 1, _nextRoundId)
+            sqlite3_bind_int64(_stmt, 2, _sessionId)
+            sqlite3_bind_int64(_stmt, 3, sqlite3_int64(level))
+            sqlite3_bind_text(_stmt, 4, (_now as NSString).utf8String, -1, sqliteTransient)
+            sqlite3_bind_double(_stmt, 5, _accuracy)
+            sqlite3_bind_double(_stmt, 6, _avgResponseTime)
+            sqlite3_bind_int64(_stmt, 7, sqlite3_int64(cardsAnswered))
+            sqlite3_bind_int64(_stmt, 8, sqlite3_int64(_correctCount))
+            sqlite3_bind_text(_stmt, 9, ("aborted" as NSString).utf8String, -1, sqliteTransient)
             if sqlite3_step(_stmt) == SQLITE_DONE
             {
-                _roundId = sqlite3_last_insert_rowid(_db)
+                _roundId = _nextRoundId
                 print("[dao] inserted aborted round: id=\(_roundId), level=\(level), answered=\(cardsAnswered), correct=\(_correctCount)")
             }
             else
@@ -1175,9 +1191,9 @@ final class LadderSessionDao
         }
         let _sqlInsertItem = """
             INSERT INTO ladder_round_items (
-                round_id, flashcard_id, response_time_seconds, is_correct,
+                id, round_id, flashcard_id, response_time_seconds, is_correct,
                 difficulty, sm2_quality_q
-            ) VALUES (?, ?, ?, ?, ?, ?);
+            ) VALUES (?, ?, ?, ?, ?, ?, ?);
         """
         var _itemsInserted = 0
         for card in answeredCards
@@ -1187,14 +1203,16 @@ final class LadderSessionDao
                   let _responseTime = card.responseTime,
                   let _sm2Quality = card.sm2Quality
             else { continue }
+            let _nextItemId = DatabaseManager.nextAvailableId(db: _db, table: "ladder_round_items") ?? 1
             if sqlite3_prepare_v2(_db, _sqlInsertItem, -1, &_stmt, nil) == SQLITE_OK
             {
-                sqlite3_bind_int64(_stmt, 1, _roundId)
-                sqlite3_bind_int64(_stmt, 2, sqlite3_int64(_flashcardId))
-                sqlite3_bind_double(_stmt, 3, _responseTime)
-                sqlite3_bind_int(_stmt, 4, _isCorrect ? 1 : 0)
-                sqlite3_bind_double(_stmt, 5, card.difficulty)
-                sqlite3_bind_int(_stmt, 6, Int32(_sm2Quality))
+                sqlite3_bind_int64(_stmt, 1, _nextItemId)
+                sqlite3_bind_int64(_stmt, 2, _roundId)
+                sqlite3_bind_int64(_stmt, 3, sqlite3_int64(_flashcardId))
+                sqlite3_bind_double(_stmt, 4, _responseTime)
+                sqlite3_bind_int(_stmt, 5, _isCorrect ? 1 : 0)
+                sqlite3_bind_double(_stmt, 6, card.difficulty)
+                sqlite3_bind_int(_stmt, 7, Int32(_sm2Quality))
                 if sqlite3_step(_stmt) == SQLITE_DONE
                 {
                     _itemsInserted += 1

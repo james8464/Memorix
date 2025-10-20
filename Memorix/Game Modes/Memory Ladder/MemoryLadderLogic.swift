@@ -392,9 +392,22 @@ extension MemoryLadder
         )
 
         var _currentCard = orderedBatch[currentCardIndex]
+
+        // Calculate time-adjusted difficulty based on SM2 quality score
+        let _adjustedDifficulty = calculateTimeAdjustedDifficulty(
+            sm2Quality: _quality,
+            responseTime: _responseTime,
+            timeLimit: currentLevelData.timeLimit
+        )
+        
+        // Debug logging for time adjustment
+        print("[MemoryLadder] Time adjustment: sm2Quality=\(_quality), " +
+              "time=\(String(format: "%.1f", _responseTime))s/\(String(format: "%.1f", currentLevelData.timeLimit))s, " +
+              "adjusted=\(String(format: "%.1f", _adjustedDifficulty))")
         _currentCard.isCorrect = _correct
         _currentCard.responseTime = _responseTime
         _currentCard.sm2Quality = _quality
+        _currentCard.difficulty = _adjustedDifficulty
         orderedBatch[currentCardIndex] = _currentCard
 
         if !_correct
@@ -1331,4 +1344,55 @@ func dbUserId(for username: String, db: OpaquePointer?) -> Int?
     }
     return nil
 }
+
+// MARK: - Time-Adjusted Difficulty Calculation
+
+/// Calculates time-adjusted difficulty using a sophisticated mathematical formula
+/// that considers response time relative to available time without drastically changing base difficulty
+/// 
+/// - Parameters:
+///   - sm2Quality: The SM2 quality score (1-5) where 5=perfect, 1=blackout
+///   - responseTime: Time taken by user to answer (seconds)
+///   - timeLimit: Total time available for the question (seconds)
+/// - Returns: Adjusted difficulty value (1.0-5.0 scale where 5=easy, 1=hard)
+private func calculateTimeAdjustedDifficulty(
+    sm2Quality: Int,
+    responseTime: TimeInterval,
+    timeLimit: TimeInterval
+) -> Double {
+    // Handle edge cases
+    guard timeLimit > 0, responseTime >= 0 else {
+        return Double(sm2Quality)
+    }
+    
+    // Use SM2 quality as base difficulty (1-5 scale)
+    let baseDifficulty = Double(sm2Quality)
+    
+    // Calculate time ratio (0.0 = instant, 1.0 = used all time, >1.0 = overtime)
+    let timeRatio = responseTime / timeLimit
+    
+    // Time adjustment factor (maximum 0.5 points on 1-5 scale)
+    let maxAdjustment = 0.5
+    let timeAdjustmentFactor = maxAdjustment
+    
+    // Sigmoid transformation for smooth, bounded adjustment
+    // sigmoid(x) = 1 / (1 + exp(-8x)) where x = timeRatio - 0.5
+    // This creates a smooth curve that:
+    // - Gives negative adjustment for fast responses (timeRatio < 0.5)
+    // - Gives positive adjustment for slow responses (timeRatio > 0.5)
+    // - Is steep around 0.5 for responsiveness
+    let sigmoidInput = 8.0 * (timeRatio - 0.5)
+    let sigmoidValue = 1.0 / (1.0 + exp(-sigmoidInput))
+    
+    // Calculate time adjustment (-1.0 to +1.0, then scaled)
+    let timeAdjustment = (sigmoidValue - 0.5) * 2.0  // Maps [0,1] to [-1,1]
+    let scaledAdjustment = timeAdjustment * timeAdjustmentFactor
+    
+    // Apply adjustment to base difficulty
+    let adjustedDifficulty = baseDifficulty + scaledAdjustment
+    
+    // Clamp to valid range [1.0, 5.0]
+    return max(1.0, min(5.0, adjustedDifficulty))
+}
+
 

@@ -16,7 +16,7 @@ struct MemoryLadder: View
 {
     let set: FlashcardSet
     var onBack: (() -> Void)? = nil
-    @Environment(\.dismiss) private var dismiss
+    @Environment(\.dismiss) var dismiss
     
     // MARK: - Game State
     @State var currentLevel: Int = 1
@@ -171,33 +171,6 @@ struct MemoryLadder: View
                 gameView
             }
             
-            VStack 
-            {
-                HStack(spacing: 12) 
-                {
-                    Button(action: 
-                    {
-                        endSession()
-                        onBack?() ?? dismiss()
-                    }) 
-                    {
-                        Image(systemName: "xmark")
-                            .font(.system(size: 16, weight: .semibold))
-                            .foregroundStyle(AppColors.primaryText)
-                            .frame(width: 34, height: 34)
-                    }
-                    .buttonStyle(.plain)
-                    
-                    Text(set.name)
-                        .font(.system(size: 24, weight: .semibold))
-                        .foregroundStyle(AppColors.primaryText)
-                    
-                    Spacer()
-                }
-                .padding(.horizontal, 20)
-                .padding(.top, 20)
-                Spacer()
-            }
         }
         .onAppear 
         {
@@ -817,7 +790,7 @@ struct MemoryLadder: View
         }
     }
     
-    // calculates average difficulty for the round
+    // calculates average difficulty for the round using time-adjusted difficulties
     private func calculateAverageDifficulty() -> Double 
     {
         let _answeredCards = orderedBatch.filter 
@@ -831,7 +804,7 @@ struct MemoryLadder: View
         
         let _totalDifficulty = _answeredCards.reduce(0.0) 
         { sum, card in
-            return sum + currentLevelData.difficulty
+            return sum + card.difficulty  // Use the time-adjusted difficulty
         }
         
         return _totalDifficulty / Double(_answeredCards.count)
