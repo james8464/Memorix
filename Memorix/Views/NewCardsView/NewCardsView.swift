@@ -41,6 +41,10 @@ struct NewCardsView: View
 
     @State private var showSaveLocationSelector = false
     @State private var chosenSaveFolder: URL? = nil
+    
+    @State private var showClearDataConfirmation = false
+    @State private var clearDataMessage = ""
+    @State private var showClearDataResult = false
 
     init(editingSet: FlashcardSet? = nil, onBack: (() -> Void)? = nil)
     {
@@ -159,6 +163,19 @@ struct NewCardsView: View
         message:
         {
             Text(saveMessage.isEmpty ? "An unknown error occurred while saving." : saveMessage)
+        }
+        .confirmationDialog("Clear Game Data", isPresented: $showClearDataConfirmation) {
+            Button("Clear All Game Data", role: .destructive) {
+                clearGameData()
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("This will permanently delete all progress and statistics for this flashcard set. This action cannot be undone.")
+        }
+        .alert("Game Data Cleared", isPresented: $showClearDataResult) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(clearDataMessage)
         }
         .sheet(isPresented: $showImportSheet) {
             ImportCardsSheet(isPresented: $showImportSheet, onImport: { pairs in
@@ -324,6 +341,10 @@ struct NewCardsView: View
                             Button("Print", systemImage: "printer") { NewCardsActions.printSet() }
                             Button("Export", systemImage: "arrow.up.doc") { NewCardsActions.exportSet() }
                             Button("Combine", systemImage: "square.stack.3d.up") { combineCurrentSet() }
+                            Divider()
+                            Button("Clear Game Data", systemImage: "trash", role: .destructive) { 
+                                showClearDataConfirmation = true
+                            }
                         } label: {
                             Image(systemName: "line.3.horizontal")
                                 .font(.system(size: 16, weight: .semibold))
@@ -465,6 +486,143 @@ struct NewCardsView: View
         if targetName.isEmpty { showAlert("Please name your set before combining."); return }
         // Call existing AllDecks combine flow using the Node API.
         AllDecksActions.combine(.set(FlashcardSet(name: targetName)))
+    }
+    
+    private func clearGameData()
+    {
+        guard let fileURL = savedFileURL else {
+            clearDataMessage = "Please save this set before clearing game data."
+            showClearDataResult = true
+            return
+        }
+        
+        guard let username = UserSession.currentUsername else {
+            clearDataMessage = "No user is currently logged in."
+            showClearDataResult = true
+            return
+        }
+        
+        // Perform the deletion in background
+        DispatchQueue.global(qos: .userInitiated).async {
+            do {
+                _ = try DatabaseManager.ensureDatabaseExists()
+            } catch {
+                DispatchQueue.main.async {
+                    clearDataMessage = "Failed to access database."
+                    showClearDataResult = true
+                }
+                return
+            }
+            
+            var db: OpaquePointer?
+            guard sqlite3_open(DatabaseManager.databaseURL.path, &db) == SQLITE_OK else {
+                DispatchQueue.main.async {
+                    clearDataMessage = "Failed to open database."
+                    showClearDataResult = true
+                }
+                return
+            }
+            defer { sqlite3_close(db) }
+            _ = sqlite3_exec(db, "PRAGMA foreign_keys = ON;", nil, nil, nil)
+            
+            // Get user_id
+            var stmt: OpaquePointer?
+            let userSQL = "SELECT id FROM users WHERE username = ? LIMIT 1;"
+            var userId: Int64 = 0
+            if sqlite3_prepare_v2(db, userSQL, -1, &stmt, nil) == SQLITE_OK {
+                sqlite3_bind_text(stmt, 1, (username as NSString).utf8String, -1, SQLITE_TRANSIENT)
+                if sqlite3_step(stmt) == SQLITE_ROW {
+                    userId = sqlite3_column_int64(stmt, 0)
+                }
+                sqlite3_finalize(stmt)
+            }
+            
+            guard userId != 0 else {
+                DispatchQueue.main.async {
+                    clearDataMessage = "User not found in database."
+                    showClearDataResult = true
+                }
+                return
+            }
+            
+            // Get set_id
+            let setSQL = "SELECT id FROM flashcard_sets WHERE user_id = ? AND file_path = ? LIMIT 1;"
+            var setId: Int64 = 0
+            if sqlite3_prepare_v2(db, setSQL, -1, &stmt, nil) == SQLITE_OK {
+                sqlite3_bind_int64(stmt, 1, userId)
+                sqlite3_bind_text(stmt, 2, (fileURL.path as NSString).utf8String, -1, SQLITE_TRANSIENT)
+                if sqlite3_step(stmt) == SQLITE_ROW {
+                    setId = sqlite3_column_int64(stmt, 0)
+                }
+                sqlite3_finalize(stmt)
+            }
+            
+            guard setId != 0 else {
+                DispatchQueue.main.async {
+                    clearDataMessage = "Flashcard set not found in database."
+                    showClearDataResult = true
+                }
+                return
+            }
+            
+            // Delete all game data for this set
+            var deletedItems = 0
+            
+            // 1. Delete flashcard progress
+            let deleteFlashcardProgressSQL = """
+                DELETE FROM flashcard_progress 
+                WHERE user_id = ? AND flashcard_id IN (
+                    SELECT id FROM flashcards WHERE set_id = ?
+                );
+            """
+            if sqlite3_prepare_v2(db, deleteFlashcardProgressSQL, -1, &stmt, nil) == SQLITE_OK {
+                sqlite3_bind_int64(stmt, 1, userId)
+                sqlite3_bind_int64(stmt, 2, setId)
+                if sqlite3_step(stmt) == SQLITE_DONE {
+                    deletedItems += Int(sqlite3_changes(db))
+                }
+                sqlite3_finalize(stmt)
+            }
+            
+            // 2. Delete set progress
+            let deleteSetProgressSQL = "DELETE FROM set_progress WHERE user_id = ? AND set_id = ?;"
+            if sqlite3_prepare_v2(db, deleteSetProgressSQL, -1, &stmt, nil) == SQLITE_OK {
+                sqlite3_bind_int64(stmt, 1, userId)
+                sqlite3_bind_int64(stmt, 2, setId)
+                if sqlite3_step(stmt) == SQLITE_DONE {
+                    deletedItems += Int(sqlite3_changes(db))
+                }
+                sqlite3_finalize(stmt)
+            }
+            
+            // 3. Delete Memory Ladder sessions (cascade will handle rounds and round_items)
+            let deleteLadderSessionsSQL = "DELETE FROM ladder_sessions WHERE user_id = ? AND set_id = ?;"
+            if sqlite3_prepare_v2(db, deleteLadderSessionsSQL, -1, &stmt, nil) == SQLITE_OK {
+                sqlite3_bind_int64(stmt, 1, userId)
+                sqlite3_bind_int64(stmt, 2, setId)
+                if sqlite3_step(stmt) == SQLITE_DONE {
+                    deletedItems += Int(sqlite3_changes(db))
+                }
+                sqlite3_finalize(stmt)
+            }
+            
+            // 4. Delete game sessions
+            let deleteGameSessionsSQL = "DELETE FROM game_sessions WHERE user_id = ? AND set_id = ?;"
+            if sqlite3_prepare_v2(db, deleteGameSessionsSQL, -1, &stmt, nil) == SQLITE_OK {
+                sqlite3_bind_int64(stmt, 1, userId)
+                sqlite3_bind_int64(stmt, 2, setId)
+                if sqlite3_step(stmt) == SQLITE_DONE {
+                    deletedItems += Int(sqlite3_changes(db))
+                }
+                sqlite3_finalize(stmt)
+            }
+            
+            DispatchQueue.main.async {
+                Sound.delete()
+                clearDataMessage = "Game data has been cleared for this set."
+                showClearDataResult = true
+            }
+        }
     }
 
     // create a draft file if needed
@@ -1030,9 +1188,9 @@ struct NewCardsView: View
             }
             guard setId != 0 else { return }
 
-            // Query avg_difficulty from user_set_progress
+            // Query avg_difficulty from set_progress
             var avg: Double = 0.0
-            let avgSQL = "SELECT avg_difficulty FROM user_set_progress WHERE user_id=? AND set_id=? LIMIT 1;"
+            let avgSQL = "SELECT avg_difficulty FROM set_progress WHERE user_id=? AND set_id=? LIMIT 1;"
             if sqlite3_prepare_v2(db, avgSQL, -1, &stmt, nil) == SQLITE_OK {
                 sqlite3_bind_int64(stmt, 1, uid)
                 sqlite3_bind_int64(stmt, 2, setId)

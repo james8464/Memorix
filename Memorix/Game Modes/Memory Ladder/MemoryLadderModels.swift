@@ -33,14 +33,17 @@ struct LadderLevel: Identifiable {
 /// Represents a card in the current batch with timing and scoring info
 struct LadderCard {
     let flashcard: Flashcard
+    let flashcardId: Int?  // Database ID for the flashcard
     let startTime: Date
     var responseTime: TimeInterval?
     var isCorrect: Bool?
+    var sm2Quality: Int?  // SM-2 quality score (0-5)
     var difficulty: Double
     
-    init(flashcard: Flashcard, difficulty: Double) {
+    init(flashcard: Flashcard, difficulty: Double, flashcardId: Int? = nil) {
         self.flashcard = flashcard
-        self.startTime = Date()
+        self.flashcardId = flashcardId
+        self.startTime = Date.distantPast // Not used for timing anymore
         self.difficulty = difficulty
     }
 }
@@ -51,3 +54,229 @@ enum RoundResult {
     case hold       // Stay at current level
     case demote     // Move down one level
 }
+
+extension RoundResult {
+    /// Converts the enum to a database-compatible string value
+    var databaseValue: String {
+        switch self {
+        case .promote: return "promote"
+        case .hold: return "hold"
+        case .demote: return "demote"
+        }
+    }
+}
+
+/// Summary of round performance and metrics
+struct RoundSummary {
+    let accuracy: Double              // Overall accuracy (0.0-1.0)
+    let averageResponseTime: Double   // Average response time in seconds
+    let stdResponseTime: Double       // Standard deviation of response times
+    let compositeScore: Double        // Composite score S
+    let result: RoundResult           // Final promotion decision
+    let cardsAnswered: Int            // Total cards answered
+    let cardsCorrect: Int             // Total cards correct
+    let timeBudget: Double            // Time budget for the level
+    
+    init(accuracy: Double, averageResponseTime: Double, stdResponseTime: Double, 
+         compositeScore: Double, result: RoundResult, cardsAnswered: Int, 
+         cardsCorrect: Int, timeBudget: Double) {
+        self.accuracy = accuracy
+        self.averageResponseTime = averageResponseTime
+        self.stdResponseTime = stdResponseTime
+        self.compositeScore = compositeScore
+        self.result = result
+        self.cardsAnswered = cardsAnswered
+        self.cardsCorrect = cardsCorrect
+        self.timeBudget = timeBudget
+    }
+}
+
+// MARK: - Database Models
+
+/// Represents a complete Memory Ladder session
+struct LadderSession: Codable {
+    let id: Int?                    // session_id
+    let userId: Int                 // user_id
+    let setId: Int                  // set_id
+    let startTime: Date             // started_at
+    let endTime: Date?              // ended_at
+    let totalRounds: Int            // total_rounds
+    let highestLevel: Int          // highest_level_reached
+    let totalScore: Double          // total_score
+    
+    init(userId: Int, setId: Int, startTime: Date = Date()) {
+        self.id = nil
+        self.userId = userId
+        self.setId = setId
+        self.startTime = startTime
+        self.endTime = nil
+        self.totalRounds = 0
+        self.highestLevel = 1
+        self.totalScore = 0.0
+    }
+}
+
+/// Represents a single round within a session
+struct LadderRound: Codable {
+    let id: Int?                    // round_id
+    let sessionId: Int?             // session_id
+    let level: Int                  // level
+    let startTime: Date             // started_at
+    let endTime: Date?              // ended_at
+    let accuracy: Double            // accuracy (0.0-1.0)
+    let averageResponseTime: Double // avg_response_time_seconds
+    let cardsAnswered: Int          // cards_answered
+    let cardsCorrect: Int           // cards_correct
+    let result: String              // result (promote/hold/demote)
+    
+    init(sessionId: Int?, level: Int, startTime: Date = Date()) {
+        self.id = nil
+        self.sessionId = sessionId
+        self.level = level
+        self.startTime = startTime
+        self.endTime = nil
+        self.accuracy = 0.0
+        self.averageResponseTime = 0.0
+        self.cardsAnswered = 0
+        self.cardsCorrect = 0
+        self.result = "hold"
+    }
+}
+
+/// Represents a single card within a round
+/// Note: This model reflects the actual database schema for ladder_round_items table
+struct LadderRoundItem: Codable {
+    let id: Int?                    // item_id
+    let roundId: Int?               // round_id
+    let flashcardId: Int?           // flashcard_id
+    let responseTime: Double        // response_time_seconds
+    let isCorrect: Bool             // is_correct
+    let difficulty: Double          // difficulty
+    let sm2Quality: Int             // sm2_quality_q
+    let submittedAt: Date           // submitted_at
+    
+    // Non-persisted fields (not stored in database)
+    let term: String?               // term (from flashcard, not persisted)
+    let definition: String?         // definition (from flashcard, not persisted)
+    
+    init(roundId: Int?, flashcardId: Int?, responseTime: Double, isCorrect: Bool, 
+         difficulty: Double, sm2Quality: Int, submittedAt: Date = Date(),
+         term: String? = nil, definition: String? = nil) {
+        self.id = nil
+        self.roundId = roundId
+        self.flashcardId = flashcardId
+        self.responseTime = responseTime
+        self.isCorrect = isCorrect
+        self.difficulty = difficulty
+        self.sm2Quality = sm2Quality
+        self.submittedAt = submittedAt
+        self.term = term
+        self.definition = definition
+    }
+}
+
+/// Debug snapshot for serializing rounds or sessions to JSON
+struct DebugSnapshot: Codable {
+    let timestamp: Date
+    let type: String                // "session" or "round"
+    let data: [String: AnyCodable]  // Flexible data container
+    
+    init(type: String, data: [String: Any]) {
+        self.timestamp = Date()
+        self.type = type
+        self.data = data.mapValues { AnyCodable($0) }
+    }
+}
+
+/// Helper for encoding Any values in JSON
+struct AnyCodable: Codable {
+    let value: Any
+    
+    init(_ value: Any) {
+        self.value = value
+    }
+    
+    init(from decoder: Decoder) throws {
+        let container = try decoder.singleValueContainer()
+        if let string = try? container.decode(String.self) {
+            value = string
+        } else if let int = try? container.decode(Int.self) {
+            value = int
+        } else if let double = try? container.decode(Double.self) {
+            value = double
+        } else if let bool = try? container.decode(Bool.self) {
+            value = bool
+        } else {
+            throw DecodingError.typeMismatch(AnyCodable.self, DecodingError.Context(codingPath: decoder.codingPath, debugDescription: "Unsupported type"))
+        }
+    }
+    
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.singleValueContainer()
+        if let string = value as? String {
+            try container.encode(string)
+        } else if let int = value as? Int {
+            try container.encode(int)
+        } else if let double = value as? Double {
+            try container.encode(double)
+        } else if let bool = value as? Bool {
+            try container.encode(bool)
+        } else {
+            throw EncodingError.invalidValue(value, EncodingError.Context(codingPath: encoder.codingPath, debugDescription: "Unsupported type"))
+        }
+    }
+}
+
+#if DEBUG_MEMORY_LADDER
+/// Developer overlay data for algorithm verification
+struct DeveloperOverlayData: Codable {
+    let roundNumber: Int
+    let level: Int
+    let userTheta: Double
+    let targetProbability: Double
+    let scoringWeights: ScoringWeights
+    let promotionWeights: PromotionWeights
+    let selectedCards: [CardDebugInfo]
+    let roundMetrics: RoundMetrics?
+    let timestamp: String
+    
+    struct ScoringWeights: Codable {
+        let urgency: Double
+        let gap: Double
+        let stability: Double
+        let novelty: Double
+    }
+    
+    struct PromotionWeights: Codable {
+        let accuracy: Double
+        let timing: Double
+        let consistency: Double
+    }
+    
+    struct CardDebugInfo: Codable {
+        let term: String
+        let definition: String
+        let predictedP: Double
+        let urgency: Double
+        let gap: Double
+        let stability: Double
+        let novelty: Double
+        let totalScore: Double
+        let orderInRound: Int
+        let difficulty: Double
+    }
+    
+    struct RoundMetrics: Codable {
+        let accuracy: Double
+        let averageResponseTime: Double
+        let stdResponseTime: Double
+        let compositeScore: Double
+        let result: String
+        let cardsAnswered: Int
+        let cardsCorrect: Int
+        let timeBudget: Double
+        let promotionThreshold: Double
+        let demotionThreshold: Double
+    }
+}
+#endif

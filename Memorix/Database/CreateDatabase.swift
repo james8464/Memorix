@@ -6,6 +6,9 @@ fileprivate let SQLITE_TRANSIENT = unsafeBitCast(-1, to: sqlite3_destructor_type
 
 public enum DatabaseManager
 {
+    /// Shared serial queue for all database operations to prevent locking
+    public static let databaseQueue = DispatchQueue(label: "com.memorix.database", qos: .userInitiated)
+    
     private static let requiredDirectoryPath = 
     FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!
         .appendingPathComponent("Memorix").path
@@ -303,7 +306,7 @@ public enum DatabaseManager
 
         let _createUserFlashcardProgressSQL = 
         """
-        CREATE TABLE IF NOT EXISTS user_flashcard_progress (
+        CREATE TABLE IF NOT EXISTS flashcard_progress (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
             flashcard_id INTEGER NOT NULL REFERENCES flashcards(id) ON DELETE CASCADE,
@@ -322,7 +325,7 @@ public enum DatabaseManager
         // new schema: aggregated per-(user,set) progress table
         let _createUserSetProgressSQL = 
         """
-        CREATE TABLE IF NOT EXISTS user_set_progress (
+        CREATE TABLE IF NOT EXISTS set_progress (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
             set_id INTEGER NOT NULL REFERENCES flashcard_sets(id) ON DELETE CASCADE,
@@ -333,6 +336,7 @@ public enum DatabaseManager
             cards_due_today INTEGER DEFAULT 0,
             avg_time_taken_flashcardReview REAL DEFAULT 0.0,
             avg_time_taken_quiz REAL DEFAULT 0.0,
+            user_theta REAL DEFAULT 0.0,
             avg_time_taken_blocks REAL DEFAULT 0.0,
             avg_time_taken_memoryLadder REAL DEFAULT 0.0,
             avg_time_taken_TicTacToe REAL DEFAULT 0.0,
@@ -345,15 +349,17 @@ public enum DatabaseManager
         );
         """
         try exec(db: _db, sql: _createUserSetProgressSQL)
+        
+        // Note: user_theta column is now included in the main CREATE TABLE statement above
 
-        // helpful indexes for user_set_progress
+        // helpful indexes for set_progress
         try exec(
             db: _db,
-            sql: "CREATE INDEX IF NOT EXISTS idx_user_set_progress_user ON user_set_progress(user_id);"
+            sql: "CREATE INDEX IF NOT EXISTS idx_set_progress_user ON set_progress(user_id);"
         )
         try exec(
             db: _db,
-            sql: "CREATE INDEX IF NOT EXISTS idx_user_set_progress_set ON user_set_progress(set_id);"
+            sql: "CREATE INDEX IF NOT EXISTS idx_set_progress_set ON set_progress(set_id);"
         )
 
         // helpful indexes for flashcards and user progress
@@ -363,16 +369,135 @@ public enum DatabaseManager
         )
         try exec(
             db: _db,
-            sql: "CREATE INDEX IF NOT EXISTS idx_progress_user ON user_flashcard_progress(user_id);"
+            sql: "CREATE INDEX IF NOT EXISTS idx_progress_user ON flashcard_progress(user_id);"
         )
         try exec(
             db: _db,
-            sql: "CREATE INDEX IF NOT EXISTS idx_progress_flashcard ON user_flashcard_progress(flashcard_id);"
+            sql: "CREATE INDEX IF NOT EXISTS idx_progress_flashcard ON flashcard_progress(flashcard_id);"
         )
         try exec(
             db: _db,
-            sql: "CREATE INDEX IF NOT EXISTS idx_progress_user_flashcard ON user_flashcard_progress(user_id, flashcard_id);"
+            sql: "CREATE INDEX IF NOT EXISTS idx_progress_user_flashcard ON flashcard_progress(user_id, flashcard_id);"
         )
+
+        // Memory Ladder tables
+        let _createLadderSessionsSQL = 
+        """
+        CREATE TABLE IF NOT EXISTS ladder_sessions (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            set_id INTEGER NOT NULL REFERENCES flashcard_sets(id) ON DELETE CASCADE,
+            started_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+            ended_at TEXT,
+            total_rounds INTEGER DEFAULT 0,
+            highest_level_reached INTEGER DEFAULT 1,
+            total_score REAL DEFAULT 0.0
+        );
+        """
+        try exec(db: _db, sql: _createLadderSessionsSQL)
+
+        let _createLadderRoundsSQL = 
+        """
+        CREATE TABLE IF NOT EXISTS ladder_rounds (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            session_id INTEGER NOT NULL REFERENCES ladder_sessions(id) ON DELETE CASCADE,
+            level INTEGER NOT NULL,
+            started_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+            ended_at TEXT,
+            accuracy REAL DEFAULT 0.0,
+            avg_response_time_seconds REAL DEFAULT 0.0,
+            cards_answered INTEGER DEFAULT 0,
+            cards_correct INTEGER DEFAULT 0,
+            result TEXT DEFAULT 'hold'
+        );
+        """
+        try exec(db: _db, sql: _createLadderRoundsSQL)
+
+        // -- Migration: Standardize on `level` column in ladder_rounds (not `rung`)
+        // Detect columns for ladder_rounds
+        var _pragmaStmt: OpaquePointer?
+        var _hasLevel = false
+        var _hasRung = false
+        if sqlite3_prepare_v2(_db, "PRAGMA table_info(ladder_rounds);", -1, &_pragmaStmt, nil) == SQLITE_OK {
+            while sqlite3_step(_pragmaStmt) == SQLITE_ROW {
+                if let cname = sqlite3_column_text(_pragmaStmt, 1) {
+                    let columnName = String(cString: cname)
+                    if columnName == "level" { _hasLevel = true }
+                    if columnName == "rung" { _hasRung = true }
+                }
+            }
+            sqlite3_finalize(_pragmaStmt)
+        }
+
+        // If level missing but rung exists, add level and backfill from rung
+        if !_hasLevel {
+            // Add level column if missing
+            try exec(db: _db, sql: "ALTER TABLE ladder_rounds ADD COLUMN level INTEGER;")
+            // If legacy rung exists, copy values into level
+            if _hasRung {
+                try exec(db: _db, sql: "UPDATE ladder_rounds SET level = rung WHERE level IS NULL;")
+            } else {
+                // Default any NULL levels to 1
+                try exec(db: _db, sql: "UPDATE ladder_rounds SET level = COALESCE(level, 1);")
+            }
+        }
+
+        // One-off sanity check: print detected columns for ladder_rounds
+        if sqlite3_prepare_v2(_db, "PRAGMA table_info(ladder_rounds);", -1, &_pragmaStmt, nil) == SQLITE_OK {
+            var _cols: [String] = []
+            while sqlite3_step(_pragmaStmt) == SQLITE_ROW {
+                if let cname = sqlite3_column_text(_pragmaStmt, 1) {
+                    _cols.append(String(cString: cname))
+                }
+            }
+            sqlite3_finalize(_pragmaStmt)
+            print("[DB] ladder_rounds columns: \(_cols)")
+        }
+
+        let _createLadderRoundItemsSQL = 
+        """
+        CREATE TABLE IF NOT EXISTS ladder_round_items (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            round_id INTEGER NOT NULL REFERENCES ladder_rounds(id) ON DELETE CASCADE,
+            flashcard_id INTEGER REFERENCES flashcards(id) ON DELETE SET NULL,
+            response_time_seconds REAL DEFAULT 0.0,
+            is_correct INTEGER DEFAULT 0,
+            difficulty REAL DEFAULT 0.0,
+            sm2_quality_q INTEGER DEFAULT 0,
+            submitted_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+        );
+        """
+        try exec(db: _db, sql: _createLadderRoundItemsSQL)
+        
+        // Note: sm2_quality_q column is now included in the main CREATE TABLE statement above
+
+        // Memory Ladder indexes
+        try exec(
+            db: _db,
+            sql: "CREATE INDEX IF NOT EXISTS idx_ladder_sessions_user ON ladder_sessions(user_id);"
+        )
+        try exec(
+            db: _db,
+            sql: "CREATE INDEX IF NOT EXISTS idx_ladder_sessions_set ON ladder_sessions(set_id);"
+        )
+        try exec(
+            db: _db,
+            sql: "CREATE INDEX IF NOT EXISTS idx_ladder_rounds_session ON ladder_rounds(session_id);"
+        )
+        try exec(
+            db: _db,
+            sql: "CREATE INDEX IF NOT EXISTS idx_ladder_round_items_round ON ladder_round_items(round_id);"
+        )
+        try exec(
+            db: _db,
+            sql: "CREATE INDEX IF NOT EXISTS idx_ladder_round_items_flashcard ON ladder_round_items(flashcard_id);"
+        )
+
+        // Calibration tables for Memory Ladder
+        // Note: user_theta is now stored in set_progress.user_theta
+        // Note: card difficulty is now stored in flashcard_progress.avg_difficulty
+
+        // Note: Calibration indexes are no longer needed as we use existing tables
 
         try syncUserFoldersWithDatabase(db: _db)
     }

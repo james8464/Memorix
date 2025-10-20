@@ -334,7 +334,7 @@ extension MemoryLadder {
     
     var cardView: some View {
         VStack(spacing: 20) {
-            if let currentCard = currentBatch.indices.contains(currentCardIndex) ? currentBatch[currentCardIndex] : nil {
+            if let currentCard = orderedBatch.indices.contains(currentCardIndex) ? orderedBatch[currentCardIndex] : nil {
                 // Card content
                 VStack(spacing: 15) {
                     Text(showingFront ? currentCard.flashcard.term : currentCard.flashcard.definition)
@@ -432,7 +432,7 @@ extension MemoryLadder {
                     .font(.caption)
                     .foregroundColor(AppColors.secondaryText)
                 
-                ProgressView(value: Double(currentCardIndex), total: Double(currentBatch.count))
+                ProgressView(value: Double(currentCardIndex), total: Double(orderedBatch.count))
                     .progressViewStyle(LinearProgressViewStyle(tint: AppColors.accentColor))
             }
             .padding()

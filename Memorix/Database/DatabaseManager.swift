@@ -247,7 +247,7 @@ public class DatabaseOperations {
     
     // MARK: - Centralized Progress Update
     
-    /// Updates both user_flashcard_progress and user_set_progress tables
+    /// Updates both flashcard_progress and set_progress tables
     /// This ensures consistency between individual card progress and set-level aggregated progress
     public static func updateFlashcardProgress(
         userId: Int64,
@@ -269,7 +269,7 @@ public class DatabaseOperations {
         var correctAttempts: Int64 = 0
         var streak: Int64 = 0
         
-        let findProgressSQL = "SELECT id, total_attempts, correct_attempts, streak FROM user_flashcard_progress WHERE user_id=? AND flashcard_id=? LIMIT 1;"
+        let findProgressSQL = "SELECT id, total_attempts, correct_attempts, streak FROM flashcard_progress WHERE user_id=? AND flashcard_id=? LIMIT 1;"
         if sqlite3_prepare_v2(db, findProgressSQL, -1, &stmt, nil) == SQLITE_OK {
             sqlite3_bind_int64(stmt, 1, userId)
             sqlite3_bind_int64(stmt, 2, flashcardId)
@@ -284,8 +284,8 @@ public class DatabaseOperations {
         
         // Create new progress record if it doesn't exist
         if progressId == 0 {
-            let nextProgressId = DatabaseManager.nextAvailableId(db: db, table: "user_flashcard_progress") ?? 1
-            let insertProgressSQL = "INSERT INTO user_flashcard_progress (id, user_id, flashcard_id, total_attempts, correct_attempts, streak, last_reviewed_at) VALUES (?,?,?,?,?,?, strftime('%Y-%m-%dT%H:%M:%fZ','now'));"
+            let nextProgressId = DatabaseManager.nextAvailableId(db: db, table: "flashcard_progress") ?? 1
+            let insertProgressSQL = "INSERT INTO flashcard_progress (id, user_id, flashcard_id, total_attempts, correct_attempts, streak, last_reviewed_at) VALUES (?,?,?,?,?,?, strftime('%Y-%m-%dT%H:%M:%fZ','now'));"
             if sqlite3_prepare_v2(db, insertProgressSQL, -1, &stmt, nil) == SQLITE_OK {
                 sqlite3_bind_int64(stmt, 1, nextProgressId)
                 sqlite3_bind_int64(stmt, 2, userId)
@@ -318,7 +318,7 @@ public class DatabaseOperations {
         let newCorrect = correctAttempts + (quality == 1 ? 1 : 0)
         let newStreak = (quality == 1) ? (streak + 1) : 0
         
-        let updateProgressSQL = "UPDATE user_flashcard_progress SET total_attempts=?, correct_attempts=?, streak=?, last_reviewed_at=(strftime('%Y-%m-%dT%H:%M:%fZ','now')) WHERE id=?;"
+        let updateProgressSQL = "UPDATE flashcard_progress SET total_attempts=?, correct_attempts=?, streak=?, last_reviewed_at=(strftime('%Y-%m-%dT%H:%M:%fZ','now')) WHERE id=?;"
         if sqlite3_prepare_v2(db, updateProgressSQL, -1, &stmt, nil) == SQLITE_OK {
             sqlite3_bind_int64(stmt, 1, newTotal)
             sqlite3_bind_int64(stmt, 2, newCorrect)
@@ -351,9 +351,9 @@ public class DatabaseOperations {
                 COALESCE(SUM(total_attempts), 0) as total_attempts,
                 COALESCE(SUM(correct_attempts), 0) as correct_attempts,
                 COALESCE(AVG(avg_difficulty), 0.0) as avg_difficulty
-            FROM user_flashcard_progress ufp
-            JOIN flashcards f ON f.id = ufp.flashcard_id
-            WHERE ufp.user_id = ? AND f.set_id = ?;
+            FROM flashcard_progress p
+            JOIN flashcards f ON f.id = p.flashcard_id
+            WHERE p.user_id = ? AND f.set_id = ?;
         """
         if sqlite3_prepare_v2(db, setStatsSQL, -1, &stmt, nil) == SQLITE_OK {
             sqlite3_bind_int64(stmt, 1, userId)
@@ -375,9 +375,9 @@ public class DatabaseOperations {
                     WHEN next_due_at IS NULL OR next_due_at <= strftime('%Y-%m-%dT%H:%M:%fZ','now') 
                     THEN 1 ELSE 0 
                 END) as due_today
-            FROM user_flashcard_progress ufp
-            JOIN flashcards f ON f.id = ufp.flashcard_id
-            WHERE ufp.user_id = ? AND f.set_id = ?;
+            FROM flashcard_progress p
+            JOIN flashcards f ON f.id = p.flashcard_id
+            WHERE p.user_id = ? AND f.set_id = ?;
         """
         if sqlite3_prepare_v2(db, dueCardsSQL, -1, &stmt, nil) == SQLITE_OK {
             sqlite3_bind_int64(stmt, 1, userId)
@@ -388,9 +388,9 @@ public class DatabaseOperations {
             sqlite3_finalize(stmt)
         }
         
-        // Upsert into user_set_progress
+        // Upsert into set_progress
         let upsertSetProgressSQL = """
-            INSERT INTO user_set_progress (user_id, set_id, last_reviewed_at, total_attempts, correct_attempts, avg_difficulty, cards_due_today)
+            INSERT INTO set_progress (user_id, set_id, last_reviewed_at, total_attempts, correct_attempts, avg_difficulty, cards_due_today)
             VALUES (?,?,?,?,?,?,?)
             ON CONFLICT(user_id, set_id) DO UPDATE SET
                 last_reviewed_at=excluded.last_reviewed_at,

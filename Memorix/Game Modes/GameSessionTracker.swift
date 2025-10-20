@@ -129,7 +129,7 @@ public final class GameSessionTracker
         var _stmt: OpaquePointer?
         var _oldAvg: Double = 0.0
         var _count: Int64 = 0
-        let _selectSql = "SELECT IFNULL(\(_avgColumn),0.0), IFNULL(\(_countColumn),0) FROM user_set_progress WHERE user_id=? AND set_id=? LIMIT 1;"
+        let _selectSql = "SELECT IFNULL(\(_avgColumn),0.0), IFNULL(\(_countColumn),0) FROM set_progress WHERE user_id=? AND set_id=? LIMIT 1;"
         if sqlite3_prepare_v2(_db, _selectSql, -1, &_stmt, nil) == SQLITE_OK
         {
             sqlite3_bind_int64(_stmt, 1, sqlite3_int64(userId))
@@ -142,46 +142,85 @@ public final class GameSessionTracker
             sqlite3_finalize(_stmt)
         }
 
-        let _newCount = _count + 1
-        let _newAvg = ((_oldAvg * Double(_count)) + duration) / Double(_newCount)
-
-        let _updateSql = "UPDATE user_set_progress SET \(_avgColumn)=?, \(_countColumn)=?, last_reviewed_at=? WHERE user_id=? AND set_id=?;"
-        if sqlite3_prepare_v2(_db, _updateSql, -1, &_stmt, nil) == SQLITE_OK
+        // For Memory Ladder, only update average time - session counting is handled by LadderSessionDAO
+        if mode == .memoryLadder
         {
-            sqlite3_bind_double(_stmt, 1, _newAvg)
-            sqlite3_bind_int64(_stmt, 2, _newCount)
-            sqlite3_bind_text(
-                _stmt,
-                3,
-                (isoNow() as NSString).utf8String,
-                -1,
-                unsafeBitCast(-1, to: sqlite3_destructor_type.self)
-            )
-            sqlite3_bind_int64(_stmt, 4, sqlite3_int64(userId))
-            sqlite3_bind_int64(_stmt, 5, sqlite3_int64(setId))
-            _ = sqlite3_step(_stmt)
-            sqlite3_finalize(_stmt)
+            let _newAvg = ((_oldAvg * Double(_count)) + duration) / Double(_count + 1)
+            let _updateSql = "UPDATE set_progress SET \(_avgColumn)=?, last_reviewed_at=? WHERE user_id=? AND set_id=?;"
+            if sqlite3_prepare_v2(_db, _updateSql, -1, &_stmt, nil) == SQLITE_OK
+            {
+                sqlite3_bind_double(_stmt, 1, _newAvg)
+                sqlite3_bind_text(
+                    _stmt,
+                    2,
+                    (isoNow() as NSString).utf8String,
+                    -1,
+                    unsafeBitCast(-1, to: sqlite3_destructor_type.self)
+                )
+                sqlite3_bind_int64(_stmt, 3, sqlite3_int64(userId))
+                sqlite3_bind_int64(_stmt, 4, sqlite3_int64(setId))
+                _ = sqlite3_step(_stmt)
+                sqlite3_finalize(_stmt)
+            }
+        }
+        else
+        {
+            // For other game modes, update both average time and session count
+            let _newCount = _count + 1
+            let _newAvg = ((_oldAvg * Double(_count)) + duration) / Double(_newCount)
+
+            let _updateSql = "UPDATE set_progress SET \(_avgColumn)=?, \(_countColumn)=?, last_reviewed_at=? WHERE user_id=? AND set_id=?;"
+            if sqlite3_prepare_v2(_db, _updateSql, -1, &_stmt, nil) == SQLITE_OK
+            {
+                sqlite3_bind_double(_stmt, 1, _newAvg)
+                sqlite3_bind_int64(_stmt, 2, _newCount)
+                sqlite3_bind_text(
+                    _stmt,
+                    3,
+                    (isoNow() as NSString).utf8String,
+                    -1,
+                    unsafeBitCast(-1, to: sqlite3_destructor_type.self)
+                )
+                sqlite3_bind_int64(_stmt, 4, sqlite3_int64(userId))
+                sqlite3_bind_int64(_stmt, 5, sqlite3_int64(setId))
+                _ = sqlite3_step(_stmt)
+                sqlite3_finalize(_stmt)
+            }
         }
 
         #if DEBUG
-        print(
-            "[GameSessionTracker] End session user=\(userId) set=\(setId) " +
-            "mode=\(mode.rawValue) duration=\(String(format: "%.2f", duration))s → " +
-            "avg=\(String(format: "%.2f", _newAvg))s over \(_newCount) session(s)"
-        )
+        if mode == .memoryLadder
+        {
+            let _newAvg = ((_oldAvg * Double(_count)) + duration) / Double(_count + 1)
+            print(
+                "[GameSessionTracker] End session user=\(userId) set=\(setId) " +
+                "mode=\(mode.rawValue) duration=\(String(format: "%.2f", duration))s → " +
+                "avg=\(String(format: "%.2f", _newAvg))s (session count handled by LadderSessionDAO)"
+            )
+        }
+        else
+        {
+            let _newCount = _count + 1
+            let _newAvg = ((_oldAvg * Double(_count)) + duration) / Double(_newCount)
+            print(
+                "[GameSessionTracker] End session user=\(userId) set=\(setId) " +
+                "mode=\(mode.rawValue) duration=\(String(format: "%.2f", duration))s → " +
+                "avg=\(String(format: "%.2f", _newAvg))s over \(_newCount) session(s)"
+            )
+        }
         #endif
     }
 
-    // ensures a user_set_progress row exists for this user and set
+    // ensures a set_progress row exists for this user and set
     private func upsertUserSetProgressRow(db: OpaquePointer?, userId: Int, setId: Int)
     {
         let _nextId = DatabaseManager.nextAvailableId(
             db: db,
-            table: "user_set_progress"
+            table: "set_progress"
         ) ?? 1
         var _stmt: OpaquePointer?
         let _insertSql = """
-        INSERT INTO user_set_progress (id, user_id, set_id, last_reviewed_at)
+        INSERT INTO set_progress (id, user_id, set_id, last_reviewed_at)
         VALUES (?,?,?,?)
         ON CONFLICT(user_id, set_id) DO UPDATE SET last_reviewed_at=excluded.last_reviewed_at;
         """

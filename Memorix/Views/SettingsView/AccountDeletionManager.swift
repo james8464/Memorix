@@ -110,19 +110,55 @@ class AccountDeletionManager
             // Delete user flashcard progress
             try executeSQL(
                 db: db,
-                sql: "DELETE FROM user_flashcard_progress WHERE user_id = ?",
+                sql: "DELETE FROM flashcard_progress WHERE user_id = ?",
                 parameters: [userId]
             )
             
             // Delete user set progress
             try executeSQL(
                 db: db,
-                sql: "DELETE FROM user_set_progress WHERE user_id = ?",
+                sql: "DELETE FROM set_progress WHERE user_id = ?",
                 parameters: [userId]
             )
             
             // Get all flashcard set IDs for this user
             let _setIds = getFlashcardSetIds(db: db, userId: userId)
+            
+            // Delete Memory Ladder data for this user
+            // Delete ladder round items (references flashcards)
+            try executeSQL(
+                db: db,
+                sql: "DELETE FROM ladder_round_items WHERE flashcard_id IN (SELECT id FROM flashcards WHERE set_id IN (SELECT id FROM flashcard_sets WHERE user_id = ?))",
+                parameters: [userId]
+            )
+            
+            // Delete ladder rounds (references sessions)
+            try executeSQL(
+                db: db,
+                sql: "DELETE FROM ladder_rounds WHERE session_id IN (SELECT id FROM ladder_sessions WHERE user_id = ?)",
+                parameters: [userId]
+            )
+            
+            // Delete ladder sessions for this user
+            try executeSQL(
+                db: db,
+                sql: "DELETE FROM ladder_sessions WHERE user_id = ?",
+                parameters: [userId]
+            )
+            
+            // Delete user theta for this user
+            try executeSQL(
+                db: db,
+                sql: "DELETE FROM user_theta WHERE user_id = ?",
+                parameters: [userId]
+            )
+            
+            // Delete card difficulties for flashcards belonging to this user
+            try executeSQL(
+                db: db,
+                sql: "DELETE FROM card_difficulty WHERE flashcard_id IN (SELECT id FROM flashcards WHERE set_id IN (SELECT id FROM flashcard_sets WHERE user_id = ?))",
+                parameters: [userId]
+            )
             
             // Delete flashcards for each set
             for _setId in _setIds

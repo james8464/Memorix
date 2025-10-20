@@ -801,7 +801,7 @@ struct FlashcardReview: View
         _ = sqlite3_exec(_db, "PRAGMA foreign_keys = ON;", nil, nil, nil)
 
         var _stmt: OpaquePointer?
-        let _aggSQL = "SELECT total_attempts, correct_attempts, avg_difficulty FROM user_set_progress WHERE user_id=? AND set_id=? LIMIT 1;"
+        let _aggSQL = "SELECT total_attempts, correct_attempts, avg_difficulty FROM set_progress WHERE user_id=? AND set_id=? LIMIT 1;"
         if sqlite3_prepare_v2(_db, _aggSQL, -1, &_stmt, nil) == SQLITE_OK
         {
             sqlite3_bind_int64(_stmt, 1, sqlite3_int64(userId))
@@ -818,7 +818,7 @@ struct FlashcardReview: View
         let _tomorrowSQL =
         """
         SELECT COUNT(*)
-        FROM user_flashcard_progress p
+        FROM flashcard_progress p
         JOIN flashcards f ON f.id = p.flashcard_id
         WHERE p.user_id=? AND f.set_id=? AND date(p.next_due_at) = date('now','+1 day');
         """

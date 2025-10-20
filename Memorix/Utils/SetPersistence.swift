@@ -657,7 +657,7 @@ struct SetPersistence
                     var _tgtProg: (id: Int64, total: Int64, correct: Int64, streak: Int64, last: String?, next: String?)? = nil
 
                     var _pStmt: OpaquePointer?
-                    let _selProg = "SELECT id, total_attempts, correct_attempts, streak, last_reviewed_at, next_due_at FROM user_flashcard_progress WHERE user_id=? AND flashcard_id=? LIMIT 1;"
+                    let _selProg = "SELECT id, total_attempts, correct_attempts, streak, last_reviewed_at, next_due_at FROM flashcard_progress WHERE user_id=? AND flashcard_id=? LIMIT 1;"
                     if sqlite3_prepare_v2(_db, _selProg, -1, &_pStmt, nil) == SQLITE_OK
                     {
                         sqlite3_bind_int64(_pStmt, 1, sqlite3_int64(_userId))
@@ -702,7 +702,7 @@ struct SetPersistence
                         let _newLast: String? = maxISO8601(_t.last, _s.last)
                         let _newNext: String? = minISO8601(_t.next, _s.next)
                         var _uStmt: OpaquePointer?
-                        let _upd = "UPDATE user_flashcard_progress SET total_attempts=?, correct_attempts=?, streak=?, last_reviewed_at=?, next_due_at=? WHERE id=?;"
+                        let _upd = "UPDATE flashcard_progress SET total_attempts=?, correct_attempts=?, streak=?, last_reviewed_at=?, next_due_at=? WHERE id=?;"
                         if sqlite3_prepare_v2(_db, _upd, -1, &_uStmt, nil) == SQLITE_OK
                         {
                             sqlite3_bind_int64(_uStmt, 1, _newTotal)
@@ -743,7 +743,7 @@ struct SetPersistence
                         var _dStmt: OpaquePointer?
                         if sqlite3_prepare_v2(
                             _db,
-                            "DELETE FROM user_flashcard_progress WHERE id=?;",
+                            "DELETE FROM flashcard_progress WHERE id=?;",
                             -1,
                             &_dStmt,
                             nil
@@ -757,12 +757,12 @@ struct SetPersistence
                     else
                     {
                         var _iStmt: OpaquePointer?
-                        let _ins = "INSERT INTO user_flashcard_progress (id, user_id, flashcard_id, total_attempts, correct_attempts, streak, last_reviewed_at, next_due_at) VALUES (?,?,?,?,?,?,?,?);"
+                        let _ins = "INSERT INTO flashcard_progress (id, user_id, flashcard_id, total_attempts, correct_attempts, streak, last_reviewed_at, next_due_at) VALUES (?,?,?,?,?,?,?,?);"
                         if sqlite3_prepare_v2(_db, _ins, -1, &_iStmt, nil) == SQLITE_OK
                         {
                             let _nextId = DatabaseManager.nextAvailableId(
                                 db: _db,
-                                table: "user_flashcard_progress"
+                                table: "flashcard_progress"
                             ) ?? 1
                             sqlite3_bind_int64(_iStmt, 1, sqlite3_int64(_nextId))
                             sqlite3_bind_int64(_iStmt, 2, sqlite3_int64(_userId))
@@ -804,7 +804,7 @@ struct SetPersistence
                         var _dStmt2: OpaquePointer?
                         if sqlite3_prepare_v2(
                             _db,
-                            "DELETE FROM user_flashcard_progress WHERE id=?;",
+                            "DELETE FROM flashcard_progress WHERE id=?;",
                             -1,
                             &_dStmt2,
                             nil
@@ -822,7 +822,7 @@ struct SetPersistence
             var _delStmt: OpaquePointer?
             if sqlite3_prepare_v2(
                 _db,
-                "DELETE FROM user_set_progress WHERE set_id=?;",
+                "DELETE FROM set_progress WHERE set_id=?;",
                 -1,
                 &_delStmt,
                 nil
@@ -851,7 +851,7 @@ struct SetPersistence
         var _totalAttempts: Int64 = 0
         var _correctAttempts: Int64 = 0
         var _stmtAgg: OpaquePointer?
-        let _aggSql = "SELECT COALESCE(SUM(p.total_attempts),0), COALESCE(SUM(p.correct_attempts),0) FROM user_flashcard_progress p JOIN flashcards f ON f.id = p.flashcard_id WHERE p.user_id=? AND f.set_id=?;"
+        let _aggSql = "SELECT COALESCE(SUM(p.total_attempts),0), COALESCE(SUM(p.correct_attempts),0) FROM flashcard_progress p JOIN flashcards f ON f.id = p.flashcard_id WHERE p.user_id=? AND f.set_id=?;"
         if sqlite3_prepare_v2(_db, _aggSql, -1, &_stmtAgg, nil) == SQLITE_OK
         {
             sqlite3_bind_int64(_stmtAgg, 1, sqlite3_int64(_userId))
@@ -871,7 +871,7 @@ struct SetPersistence
         var _existingId: Int64 = 0
         if sqlite3_prepare_v2(
             _db,
-            "SELECT id FROM user_set_progress WHERE user_id=? AND set_id=? LIMIT 1;",
+            "SELECT id FROM set_progress WHERE user_id=? AND set_id=? LIMIT 1;",
             -1,
             &_checkStmt,
             nil
@@ -888,7 +888,7 @@ struct SetPersistence
         if _existingId != 0
         {
             var _updStmt: OpaquePointer?
-            let _upd = "UPDATE user_set_progress SET total_attempts=?, correct_attempts=?, avg_difficulty=?, updated_at=(strftime('%Y-%m-%dT%H:%M:%fZ','now')) WHERE id=?;"
+            let _upd = "UPDATE set_progress SET total_attempts=?, correct_attempts=?, avg_difficulty=?, updated_at=(strftime('%Y-%m-%dT%H:%M:%fZ','now')) WHERE id=?;"
             if sqlite3_prepare_v2(_db, _upd, -1, &_updStmt, nil) == SQLITE_OK
             {
                 sqlite3_bind_int64(_updStmt, 1, _totalAttempts)
@@ -904,9 +904,9 @@ struct SetPersistence
             var _insStmt: OpaquePointer?
             let _nextId = DatabaseManager.nextAvailableId(
                 db: _db,
-                table: "user_set_progress"
+                table: "set_progress"
             ) ?? 1
-            let _ins = "INSERT INTO user_set_progress (id, user_id, set_id, total_attempts, correct_attempts, avg_difficulty, updated_at) VALUES (?,?,?,?,?,?, strftime('%Y-%m-%dT%H:%M:%fZ','now'));"
+            let _ins = "INSERT INTO set_progress (id, user_id, set_id, total_attempts, correct_attempts, avg_difficulty, updated_at) VALUES (?,?,?,?,?,?, strftime('%Y-%m-%dT%H:%M:%fZ','now'));"
             if sqlite3_prepare_v2(_db, _ins, -1, &_insStmt, nil) == SQLITE_OK
             {
                 sqlite3_bind_int64(_insStmt, 1, sqlite3_int64(_nextId))

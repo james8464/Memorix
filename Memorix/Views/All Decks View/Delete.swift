@@ -170,6 +170,7 @@ extension AllDecksActions
                 deleteFlashcardSetRecord(filePath: url.path)
                 si_deleteSetNode(fileURL: url)
                 AllDecksActions.notifyDataChanged()
+                Sound.delete()
             }
             catch
             {
@@ -226,18 +227,43 @@ extension AllDecksActions
         if setId != 0 {
             // Delete progress rows referencing flashcards of this set
             var dStmt: OpaquePointer?
-            let delProg = "DELETE FROM user_flashcard_progress WHERE flashcard_id IN (SELECT id FROM flashcards WHERE set_id=?);"
+            let delProg = "DELETE FROM flashcard_progress WHERE flashcard_id IN (SELECT id FROM flashcards WHERE set_id=?);"
             if sqlite3_prepare_v2(db, delProg, -1, &dStmt, nil) == SQLITE_OK {
                 sqlite3_bind_int64(dStmt, 1, setId)
                 _ = sqlite3_step(dStmt)
                 sqlite3_finalize(dStmt)
             }
             // Delete per-set aggregates
-            if sqlite3_prepare_v2(db, "DELETE FROM user_set_progress WHERE set_id=?;", -1, &dStmt, nil) == SQLITE_OK {
+            if sqlite3_prepare_v2(db, "DELETE FROM set_progress WHERE set_id=?;", -1, &dStmt, nil) == SQLITE_OK {
                 sqlite3_bind_int64(dStmt, 1, setId)
                 _ = sqlite3_step(dStmt)
                 sqlite3_finalize(dStmt)
             }
+            
+            // Delete Memory Ladder data for this set
+            // Delete ladder round items (references flashcards)
+            if sqlite3_prepare_v2(db, "DELETE FROM ladder_round_items WHERE flashcard_id IN (SELECT id FROM flashcards WHERE set_id=?);", -1, &dStmt, nil) == SQLITE_OK {
+                sqlite3_bind_int64(dStmt, 1, setId)
+                _ = sqlite3_step(dStmt)
+                sqlite3_finalize(dStmt)
+            }
+            
+            // Delete ladder rounds (references sessions)
+            if sqlite3_prepare_v2(db, "DELETE FROM ladder_rounds WHERE session_id IN (SELECT id FROM ladder_sessions WHERE set_id=?);", -1, &dStmt, nil) == SQLITE_OK {
+                sqlite3_bind_int64(dStmt, 1, setId)
+                _ = sqlite3_step(dStmt)
+                sqlite3_finalize(dStmt)
+            }
+            
+            // Delete ladder sessions for this set
+            if sqlite3_prepare_v2(db, "DELETE FROM ladder_sessions WHERE set_id=?;", -1, &dStmt, nil) == SQLITE_OK {
+                sqlite3_bind_int64(dStmt, 1, setId)
+                _ = sqlite3_step(dStmt)
+                sqlite3_finalize(dStmt)
+            }
+            
+            // Note: card_difficulty table removed - difficulty now stored in flashcard_progress.avg_difficulty
+            
             // Delete flashcards for this set
             if sqlite3_prepare_v2(db, "DELETE FROM flashcards WHERE set_id=?;", -1, &dStmt, nil) == SQLITE_OK {
                 sqlite3_bind_int64(dStmt, 1, setId)
@@ -425,7 +451,7 @@ extension AllDecksActions
 
         // 1) Delete per-flashcard progress for flashcards whose set's file_path matches the prefix
         var stmt: OpaquePointer?
-        var sql = "DELETE FROM user_flashcard_progress WHERE flashcard_id IN (SELECT f.id FROM flashcards f JOIN flashcard_sets s ON s.id = f.set_id WHERE s.file_path LIKE ?);"
+        var sql = "DELETE FROM flashcard_progress WHERE flashcard_id IN (SELECT f.id FROM flashcards f JOIN flashcard_sets s ON s.id = f.set_id WHERE s.file_path LIKE ?);"
         if sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK {
             sqlite3_bind_text(stmt, 1, (likePrefix as NSString).utf8String, -1, SQLITE_TRANSIENT)
             _ = sqlite3_step(stmt)
@@ -434,12 +460,41 @@ extension AllDecksActions
 
         // 2) Delete per-set aggregates
         stmt = nil
-        sql = "DELETE FROM user_set_progress WHERE set_id IN (SELECT id FROM flashcard_sets WHERE file_path LIKE ?);"
+        sql = "DELETE FROM set_progress WHERE set_id IN (SELECT id FROM flashcard_sets WHERE file_path LIKE ?);"
         if sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK {
             sqlite3_bind_text(stmt, 1, (likePrefix as NSString).utf8String, -1, SQLITE_TRANSIENT)
             _ = sqlite3_step(stmt)
             sqlite3_finalize(stmt)
         }
+
+        // 2.5) Delete Memory Ladder data for matching sets
+        // Delete ladder round items (references flashcards)
+        stmt = nil
+        sql = "DELETE FROM ladder_round_items WHERE flashcard_id IN (SELECT f.id FROM flashcards f JOIN flashcard_sets s ON s.id = f.set_id WHERE s.file_path LIKE ?);"
+        if sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK {
+            sqlite3_bind_text(stmt, 1, (likePrefix as NSString).utf8String, -1, SQLITE_TRANSIENT)
+            _ = sqlite3_step(stmt)
+            sqlite3_finalize(stmt)
+        }
+        
+        // Delete ladder rounds (references sessions)
+        stmt = nil
+        sql = "DELETE FROM ladder_rounds WHERE session_id IN (SELECT id FROM ladder_sessions WHERE set_id IN (SELECT id FROM flashcard_sets WHERE file_path LIKE ?));"
+        if sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK {
+            sqlite3_bind_text(stmt, 1, (likePrefix as NSString).utf8String, -1, SQLITE_TRANSIENT)
+            _ = sqlite3_step(stmt)
+            sqlite3_finalize(stmt)
+        }
+        
+        // Delete ladder sessions for matching sets
+        stmt = nil
+        sql = "DELETE FROM ladder_sessions WHERE set_id IN (SELECT id FROM flashcard_sets WHERE file_path LIKE ?);"
+        if sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK {
+            sqlite3_bind_text(stmt, 1, (likePrefix as NSString).utf8String, -1, SQLITE_TRANSIENT)
+            _ = sqlite3_step(stmt)
+            sqlite3_finalize(stmt)
+        }
+        
 
         // 3) Delete flashcards for matching sets
         stmt = nil
@@ -476,7 +531,7 @@ extension AllDecksActions
           UNION ALL
           SELECT f.id FROM folders f JOIN subfolders s ON f.parent_id = s.id
         )
-        DELETE FROM user_flashcard_progress
+        DELETE FROM flashcard_progress
         WHERE flashcard_id IN (
           SELECT fc.id
           FROM flashcards fc
@@ -499,7 +554,7 @@ extension AllDecksActions
           UNION ALL
           SELECT f.id FROM folders f JOIN subfolders s ON f.parent_id = s.id
         )
-        DELETE FROM user_set_progress
+        DELETE FROM set_progress
         WHERE set_id IN (
           SELECT s.id FROM flashcard_sets s WHERE s.folder_id IN (SELECT id FROM subfolders)
         );

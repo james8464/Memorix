@@ -554,7 +554,7 @@ class QuizViewModel: ObservableObject
         var avgTimeTakenQuiz: Double = 0.0
 
         var statement: OpaquePointer?
-        let sql = "SELECT total_attempts, correct_attempts, avg_difficulty, sessions_count_quiz, avg_time_taken_quiz FROM user_set_progress WHERE user_id=? AND set_id=? LIMIT 1;"
+        let sql = "SELECT total_attempts, correct_attempts, avg_difficulty, sessions_count_quiz, avg_time_taken_quiz FROM set_progress WHERE user_id=? AND set_id=? LIMIT 1;"
         
         if sqlite3_prepare_v2(database, sql, -1, &statement, nil) == SQLITE_OK 
         {

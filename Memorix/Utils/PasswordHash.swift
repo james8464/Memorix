@@ -85,7 +85,4 @@ public struct PasswordHash
     }
 }
 
-// MARK: - Quick examples (can be removed or kept for reference)
-// let stored = PasswordHash.hash(password: "hunter2")
-// let ok = PasswordHash.verify(password: "hunter2", stored: stored)
-// let nope = PasswordHash.verify(password: "wrong", stored: stored)
+
