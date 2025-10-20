@@ -72,7 +72,6 @@ final class LadderSessionDao
     // creates a session for user and set if none is open
     func startSession(userId: Int, setId: Int)
     {
-        print("ladderSessionDao: startSession called - userId=\(userId), setId=\(setId)")
         logLadderRoundsColumnsOnce()
         DatabaseManager.databaseQueue.async
         {
@@ -100,14 +99,7 @@ final class LadderSessionDao
             let _sqlCheck = "SELECT name FROM sqlite_master WHERE type='table' AND name='ladder_sessions';"
             if sqlite3_prepare_v2(_db, _sqlCheck, -1, &_stmt, nil) == SQLITE_OK
             {
-                if sqlite3_step(_stmt) == SQLITE_ROW
-                {
-                    print("ladderSessionDao: ladder_sessions table exists")
-                }
-                else
-                {
-                    print("ladderSessionDao: ladder_sessions table does not exist!")
-                }
+                _ = sqlite3_step(_stmt)
                 sqlite3_finalize(_stmt)
             }
             let _sqlSelect = "SELECT id FROM ladder_sessions WHERE user_id=? AND set_id=? AND ended_at IS NULL LIMIT 1;"
@@ -119,18 +111,11 @@ final class LadderSessionDao
                 if sqlite3_step(_stmt) == SQLITE_ROW
                 {
                     _existingId = sqlite3_column_int64(_stmt, 0)
-                    print("ladderSessionDao: found existing session id=\(_existingId)")
-                }
-                else
-                {
-                    print("ladderSessionDao: no existing session found")
                 }
                 sqlite3_finalize(_stmt)
             }
-            else { print("[DAO ERROR] ladderSessionDao: failed to prepare select statement") }
             if _existingId != 0
             {
-                print("ladderSessionDao: session already exists, not creating new one")
                 return
             }
             let _sqlInsert = "INSERT INTO ladder_sessions (user_id, set_id, started_at, total_rounds, highest_level_reached, total_score) VALUES (?, ?, ?, 0, 1, 0.0);"
@@ -140,23 +125,8 @@ final class LadderSessionDao
                 sqlite3_bind_int64(_stmt, 1, sqlite3_int64(userId))
                 sqlite3_bind_int64(_stmt, 2, sqlite3_int64(setId))
                 sqlite3_bind_text(_stmt, 3, (_now as NSString).utf8String, -1, sqliteTransient)
-                let _result = sqlite3_step(_stmt)
-                if _result == SQLITE_DONE
-                {
-                    let _newId = sqlite3_last_insert_rowid(_db)
-                    print("ladderSessionDao: created new session id=\(_newId)")
-                }
-                else
-                {
-                    let _msg = String(cString: sqlite3_errmsg(_db))
-                    print("[DAO ERROR] ladderSessionDao: failed to insert session result=\(_result), error=\(_msg)")
-                }
+                _ = sqlite3_step(_stmt)
                 sqlite3_finalize(_stmt)
-            }
-            else
-            {
-                let _msg = String(cString: sqlite3_errmsg(_db))
-                print("[DAO ERROR] ladderSessionDao: failed to prepare insert statement - error=\(_msg)")
             }
         }
     }
@@ -164,7 +134,6 @@ final class LadderSessionDao
     // updates session stats for a round after it finishes
     func recordRound(userId: Int, setId: Int, currentLevel: Int, roundScore: Double)
     {
-        print("ladderSessionDao: recordRound called - userId=\(userId), setId=\(setId), level=\(currentLevel), score=\(roundScore)")
         DatabaseManager.databaseQueue.async
         {
             do
@@ -203,21 +172,16 @@ final class LadderSessionDao
                     _totalRounds = Int(sqlite3_column_int64(_stmt, 1))
                     _highestLevel = Int(sqlite3_column_int64(_stmt, 2))
                     _totalScore = sqlite3_column_double(_stmt, 3)
-                    print("ladderSessionDao: found session id=\(_rowId), rounds=\(_totalRounds), highest=\(_highestLevel), score=\(_totalScore)")
                 }
-                else { print("ladderSessionDao: no active session found") }
                 sqlite3_finalize(_stmt)
             }
-            else { print("[DAO ERROR] ladderSessionDao: failed to prepare select statement") }
             if _rowId == 0
             {
-                print("ladderSessionDao: no session to update")
                 return
             }
             let _newRounds = _totalRounds + 1
             let _newHighest = max(_highestLevel, currentLevel)
             let _newScore = _totalScore + roundScore
-            print("ladderSessionDao: updating session - newRounds=\(_newRounds), newHighest=\(_newHighest), newScore=\(_newScore)")
             let _sqlUpdate = "UPDATE ladder_sessions SET total_rounds=?, highest_level_reached=?, total_score=? WHERE id=?;"
             if sqlite3_prepare_v2(_db, _sqlUpdate, -1, &_stmt, nil) == SQLITE_OK
             {
@@ -225,22 +189,8 @@ final class LadderSessionDao
                 sqlite3_bind_int64(_stmt, 2, sqlite3_int64(_newHighest))
                 sqlite3_bind_double(_stmt, 3, _newScore)
                 sqlite3_bind_int64(_stmt, 4, _rowId)
-                let _result = sqlite3_step(_stmt)
-                if _result == SQLITE_DONE
-                {
-                    print("ladderSessionDao: successfully updated session")
-                }
-                else
-                {
-                    let _msg = String(cString: sqlite3_errmsg(_db))
-                    print("[DAO ERROR] ladderSessionDao: failed to update session result=\(_result), error=\(_msg)")
-                }
+                _ = sqlite3_step(_stmt)
                 sqlite3_finalize(_stmt)
-            }
-            else
-            {
-                let _msg = String(cString: sqlite3_errmsg(_db))
-                print("[DAO ERROR] ladderSessionDao: failed to prepare update statement error=\(_msg)")
             }
         }
     }

@@ -137,6 +137,7 @@ extension MemoryLadder
             DispatchQueue.main.async
             {
                 self.availableCards = _cards
+                self.allAvailableCards = _cards
                 self.isLoading = false
             }
         }
@@ -152,7 +153,6 @@ extension MemoryLadder
     // starts a new batch of cards for a round
     func generateNewBatch()
     {
-        print("[generateNewBatch] Starting new batch - currentSessionId=\(currentSessionId?.description ?? "nil")")
         let _level = currentLevelData
         let _requestedBatchSize = min(
             _level.batchSize,
@@ -166,7 +166,6 @@ extension MemoryLadder
                 for: _userId,
                 setId: _setId
             )
-            print("[ML] SM2 snapshot count=\(sm2Snapshots.count)")
         }
 
         totalMsBudget = Double(_requestedBatchSize) *
@@ -181,7 +180,6 @@ extension MemoryLadder
         let _uniqueCards = _selectedCards.filter { card in
             guard let id = card.flashcardId else { return true }
             if _seenIds.contains(id) {
-                print("[ML] Skipping duplicate flashcard_id=\(id)")
                 return false
             }
             _seenIds.insert(id)
@@ -235,6 +233,31 @@ extension MemoryLadder
         timeRemaining = currentLevelData.timeLimit
         currentCardStartTime = Date()
         startTimer()
+        generateAnswerOptions()
+    }
+    
+    // generates 4 answer options for the current card (Quiz-style)
+    private func generateAnswerOptions()
+    {
+        guard let currentCard = currentCard else { return }
+        
+        let correctAnswer = currentCard.flashcard.definition
+        
+        // Get all available definitions as wrong answers
+        var wrongAnswers = allAvailableCards
+            .map { $0.definition }
+            .filter { $0 != correctAnswer }
+        
+        wrongAnswers.shuffle()
+        
+        // Create four options: 3 wrong + 1 correct
+        var fourOptions = Array(wrongAnswers.prefix(3))
+        fourOptions.append(correctAnswer)
+        fourOptions.shuffle()
+        
+        answerOptions = fourOptions
+        selectedAnswerIndex = nil
+        isAnswerCorrect = nil
     }
 
     // starts the countdown timer for user input on the current card
@@ -393,6 +416,26 @@ extension MemoryLadder
             endRound()
         }
     }
+    
+    // handles multiple choice answer selection (Quiz-style)
+    func selectAnswerOption(index: Int)
+    {
+        guard selectedAnswerIndex == nil else { return }
+        
+        selectedAnswerIndex = index
+        
+        guard let currentCard = currentCard else { return }
+        
+        let chosenAnswer = answerOptions[index]
+        let isCorrect = chosenAnswer == currentCard.flashcard.definition
+        
+        isAnswerCorrect = isCorrect
+        
+        // Auto-advance after 0.3 seconds
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
+            self.submitAnswer(isCorrect: isCorrect)
+        }
+    }
 
     // updates the numeric score for the current batch/round
     func updateRoundScore()
@@ -488,13 +531,11 @@ extension MemoryLadder
                         self.currentRoundId = _roundId
                         self.hasPersistedThisRound = true
                         self.showResults = true
-                        print("[ML] Round persisted OK — sessionId=\(_sessionId) roundId=\(_roundId); enabling Next Round")
                     case .failure(let _error):
                         self.saveErrorMessage = _error.message
                         self.showSaveError = true
                         self.hasPersistedThisRound = false
                         self.showResults = false
-                        print("[ML] Save failed: \(self.saveErrorMessage)")
                 }
             }
         }
@@ -726,8 +767,8 @@ extension MemoryLadder
             switch _result
             {
             case .success(_): break
-            case .failure(let _error):
-                print("[abortRound] ❌ Failed to persist aborted round: \(_error.message)")
+            case .failure(_):
+                break
             }
         }
     }

@@ -58,6 +58,12 @@ struct MemoryLadder: View
     @State var showLevelDetailSheet: Bool = false
     @State var selectedLevel: LadderLevel? = nil
     
+    // MARK: - Multiple Choice State (Quiz-style)
+    @State var answerOptions: [String] = []
+    @State var selectedAnswerIndex: Int? = nil
+    @State var isAnswerCorrect: Bool? = nil
+    @State var allAvailableCards: [Flashcard] = []
+    
     // MARK: - Rasch Prediction Properties
     @State var userTheta: Double = 0.0
     @State var cardDifficulty: [Int: Double] = [:]
@@ -177,10 +183,15 @@ struct MemoryLadder: View
                     {
                         Image(systemName: "xmark")
                             .font(.system(size: 16, weight: .semibold))
-                            .foregroundColor(AppColors.primaryText)
+                            .foregroundStyle(AppColors.primaryText)
                             .frame(width: 34, height: 34)
                     }
                     .buttonStyle(.plain)
+                    
+                    Text(set.name)
+                        .font(.system(size: 24, weight: .semibold))
+                        .foregroundStyle(AppColors.primaryText)
+                    
                     Spacer()
                 }
                 .padding(.horizontal, 20)
@@ -190,8 +201,6 @@ struct MemoryLadder: View
         }
         .onAppear 
         {
-            print("MemoryLadder: initializing for set \(set.name)")
-            
             loadGameData()
             
             DispatchQueue.main.async 
@@ -515,16 +524,12 @@ struct MemoryLadder: View
                         Spacer()
                         Button("Retry Save") 
                         {
-                            print("[Results] Retry Save tapped")
                             guard let _summary = roundSummary else 
                             {
-                                print("[Results] Retry aborted: no roundSummary available")
                                 return
                             }
                             
                             let _levelUsed = currentLevel
-                            print("[Results] Starting retry persistence - level=\(_levelUsed)")
-                            
                             showSaveError = false
                             hasPersistedThisRound = false
                             persistRoundTransactionally(summary: _summary, levelUsed: _levelUsed)
@@ -594,10 +599,8 @@ struct MemoryLadder: View
             {
                 Button("Next Round") 
                 {
-                    print("[Results] Next Round tapped")
                     guard hasPersistedThisRound else 
                     {
-                        print("[Results] Next Round blocked: round not persisted yet")
                         return
                     }
                     showResults = false
@@ -609,7 +612,6 @@ struct MemoryLadder: View
                 
                 Button("View Ladder") 
                 {
-                    print("[MemoryLadder] Returning to ladder view after results")
                     showResults = false
                     
                     timer?.invalidate()
@@ -655,7 +657,6 @@ struct MemoryLadder: View
     {
         guard let _userId = sessionUserId else 
         {
-            print("MemoryLadder: Missing userId, cannot update flashcard progress")
             return
         }
         
@@ -666,11 +667,8 @@ struct MemoryLadder: View
         
         guard !_answeredCards.isEmpty else 
         {
-            print("MemoryLadder: No answered cards to update")
             return
         }
-        
-        print("MemoryLadder: Batch updating flashcard progress for \(_answeredCards.count) cards")
 
         let _scheduler = SM2Scheduler()
         
@@ -690,11 +688,7 @@ struct MemoryLadder: View
                 evaluation: _evaluation, 
                 skipSetProgressUpdate: true
             )
-            
-            print("MemoryLadder: Updated flashcard_id=\(_flashcardId), quality=\(_quality)")
         }
-        
-        print("MemoryLadder: Batch flashcard progress update completed for \(_answeredCards.count) cards")
     }
     
     // updates set-level progress statistics
@@ -820,8 +814,6 @@ struct MemoryLadder: View
             sqlite3_bind_int64(_stmt, 7, _dueToday)
             _ = sqlite3_step(_stmt)
             sqlite3_finalize(_stmt)
-            
-            print("[MemoryLadder] Updated set progress general fields: total_attempts=\(_setTotalAttempts), correct_attempts=\(_setCorrectAttempts), avg_difficulty=\(String(format: "%.2f", _setAvgDifficulty)), due_today=\(_dueToday)")
         }
     }
     
@@ -927,10 +919,7 @@ struct MemoryLadder: View
             sqlite3_bind_int64(_stmt, 4, sqlite3_int64(_newSessionsCount))
             sqlite3_bind_text(_stmt, 5, (_now as NSString).utf8String, -1, SQLITE_TRANSIENT)
             
-            if sqlite3_step(_stmt) == SQLITE_DONE 
-            {
-                print("[MemoryLadder] Updated set progress: avg_time=\(String(format: "%.2f", _newAvgTimeTaken)), sessions=\(_newSessionsCount)")
-            }
+            _ = sqlite3_step(_stmt)
             sqlite3_finalize(_stmt)
         }
     }
