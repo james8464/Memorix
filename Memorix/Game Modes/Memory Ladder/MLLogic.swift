@@ -206,7 +206,7 @@ extension MemoryLadder
         let _uniqueIds = Set(_ids)
         if _ids.count != _uniqueIds.count
         {
-            print("ASSERT FAIL: Duplicate card IDs found in orderedBatch. IDs: \(_ids)")
+            // Duplicate card IDs found in orderedBatch
         }
 
         currentCardIndex = 0
@@ -215,16 +215,6 @@ extension MemoryLadder
         roundAborted = false
 
         activateCurrentCard()
-
-        #if DEBUG_MEMORY_LADDER
-        if let _data = collectDeveloperData()
-        {
-            DispatchQueue.main.async
-            {
-                self.developerData = _data
-            }
-        }
-        #endif
     }
 
     // activates timer for the currently displayed card
@@ -391,10 +381,6 @@ extension MemoryLadder
             timeLimit: currentLevelData.timeLimit
         )
         
-        // Debug logging for time adjustment
-        print("[MemoryLadder] Time adjustment: sm2Quality=\(_quality), " +
-              "time=\(String(format: "%.1f", _responseTime))s/\(String(format: "%.1f", currentLevelData.timeLimit))s, " +
-              "adjusted=\(String(format: "%.1f", _adjustedDifficulty))")
         _currentCard.isCorrect = _correct
         _currentCard.responseTime = _responseTime
         _currentCard.sm2Quality = _quality
@@ -477,15 +463,6 @@ extension MemoryLadder
         roundResult = _summary.result
         let _levelUsed = currentLevel
 
-        #if DEBUG_MEMORY_LADDER
-        if let _data = collectDeveloperData()
-        {
-            DispatchQueue.main.async
-            {
-                self.developerData = _data
-            }
-        }
-        #endif
 
         switch roundResult
         {
@@ -502,9 +479,6 @@ extension MemoryLadder
             default: break
         }
 
-        #if DEBUG
-        verifyRoundIntegrity()
-        #endif
 
         persistRoundTransactionally(
             summary: _summary,
@@ -564,64 +538,6 @@ extension MemoryLadder
         }
     }
 
-    #if DEBUG
-    // checks consistency and data integrity of round results for debugging
-    private func verifyRoundIntegrity()
-    {
-        guard let _summary = roundSummary
-        else
-        {
-            print("ASSERT FAIL: No round summary available for verification")
-            return
-        }
-
-        let _answered = orderedBatch.filter
-        {
-            $0.isCorrect != nil
-        }
-        let _expected = orderedBatch.count
-        if _answered.count != _expected
-        {
-            print("ASSERT FAIL: Expected \(_expected) answered cards, got \(_answered.count)")
-        }
-
-        let _ids = orderedBatch.compactMap { $0.flashcardId }
-        let _uniqueIds = Set(_ids)
-        if _ids.count != _uniqueIds.count
-        {
-            print("ASSERT FAIL: Duplicate card IDs found in batch. IDs: \(_ids)")
-        }
-
-        let _unanswered = orderedBatch.filter
-        {
-            $0.isCorrect == nil
-        }
-        if !_unanswered.isEmpty
-        {
-            print("ASSERT FAIL: \(_unanswered.count) cards remain unanswered")
-        }
-
-        let _expectedResult: RoundResult
-
-        if _summary.accuracy >= 0.85 && _summary.compositeScore >= 0.75
-        {
-            _expectedResult = .promote
-        }
-        else if _summary.accuracy <= 0.6
-        {
-            _expectedResult = .demote
-        }
-        else
-        {
-            _expectedResult = .hold
-        }
-
-        if roundResult != _expectedResult
-        {
-            print("ASSERT FAIL: Promotion decision mismatch. Expected: \(_expectedResult), Got: \(String(describing: roundResult))")
-        }
-    }
-    #endif
 
     struct Sm2Snapshot
     {
@@ -797,105 +713,6 @@ extension MemoryLadder
         }
     }
 
-    #if DEBUG_MEMORY_LADDER
-    // creates developer overlay metrics for this round with scoring/statistics details
-    func collectDeveloperData() -> DeveloperOverlayData?
-    {
-        guard !orderedBatch.isEmpty
-        else
-        {
-            return nil
-        }
-
-        let _cardInfo = orderedBatch.enumerated().map
-        { (_index, _card) in
-            let _flashcardId = _card.flashcardId  // Use cached flashcardId instead of querying DB
-            let _predicted = predictedP(for: _card.flashcard)
-            let _urgency = calculateUrgency(for: _card.flashcard, id: _flashcardId)
-            let _gap = calculateGapToTarget(for: _card.flashcard, id: _flashcardId)
-            let _stability = calculateStability(for: _card.flashcard, id: _flashcardId)
-            let _novelty = calculateNovelty(for: _card.flashcard, id: _flashcardId)
-            let _totalScore = calculateCardScore(for: _card.flashcard, id: _flashcardId).score
-
-            return DeveloperOverlayData.CardDebugInfo(
-                term: _card.flashcard.term,
-                definition: _card.flashcard.definition,
-                predictedP: _predicted,
-                urgency: _urgency,
-                gap: _gap,
-                stability: _stability,
-                novelty: _novelty,
-                totalScore: _totalScore,
-                orderInRound: _index + 1,
-                difficulty: _card.difficulty
-            )
-        }
-
-        let _scoringWeights = DeveloperOverlayData.ScoringWeights(
-            urgency: scoringWeights.urgency,
-            gap: scoringWeights.gap,
-            stability: scoringWeights.stability,
-            novelty: scoringWeights.novelty
-        )
-
-        let _promotionWeights = DeveloperOverlayData.PromotionWeights(
-            accuracy: promotionWeights.accuracy,
-            timing: promotionWeights.timing,
-            consistency: promotionWeights.consistency
-        )
-
-        var _roundMetrics: DeveloperOverlayData.RoundMetrics? = nil
-        if let _summary = roundSummary
-        {
-            _roundMetrics = DeveloperOverlayData.RoundMetrics(
-                accuracy: _summary.accuracy,
-                averageResponseTime: _summary.averageResponseTime,
-                stdResponseTime: _summary.stdResponseTime,
-                compositeScore: _summary.compositeScore,
-                result: String(describing: _summary.result),
-                cardsAnswered: _summary.cardsAnswered,
-                cardsCorrect: _summary.cardsCorrect,
-                timeBudget: _summary.timeBudget,
-                promotionThreshold: 0.75,
-                demotionThreshold: 0.6
-            )
-        }
-
-        return DeveloperOverlayData(
-            roundNumber: currentLevel,
-            level: currentLevel,
-            userTheta: userTheta,
-            targetProbability: targetProbability,
-            scoringWeights: _scoringWeights,
-            promotionWeights: _promotionWeights,
-            selectedCards: _cardInfo,
-            roundMetrics: _roundMetrics,
-            timestamp: ISO8601DateFormatter().string(from: Date())
-        )
-    }
-
-    // outputs developer overlay data as a JSON string
-    func exportDeveloperDataAsJson() -> String?
-    {
-        guard let _data = collectDeveloperData()
-        else
-        {
-            return nil
-        }
-
-        do
-        {
-            let _encoder = JSONEncoder()
-            _encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-            let _jsonData = try _encoder.encode(_data)
-            return String(data: _jsonData, encoding: .utf8)
-        }
-        catch
-        {
-            return nil
-        }
-    }
-    #endif
 
     // fully ends a session/game and ensures all state is cleanly exited
     func endGame()
