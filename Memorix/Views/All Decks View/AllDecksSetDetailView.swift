@@ -79,12 +79,8 @@ struct SetDetailView: View
                     if let term = model.firstTerm, let def = model.firstDefinition, (model.cardsCount ?? 0) > 0
                     {
                         Text(term)
-                            .font(.title2.weight(.bold))
-                            .foregroundStyle(.white)
                             .multilineTextAlignment(.center)
                         Text(def)
-                            .font(.body)
-                            .foregroundStyle(Color.white.opacity(0.85))
                             .multilineTextAlignment(.center)
                     }
                     else if (model.cardsCount ?? 0) == 0
@@ -229,8 +225,8 @@ final class SetDetailModel: ObservableObject
     @Published var folderName: String?
     @Published var filePath: String?
     @Published var relativePath: String?
-    @Published var firstTerm: String?
-    @Published var firstDefinition: String?
+    @Published var firstTerm: AttributedString?
+    @Published var firstDefinition: AttributedString?
 
     // loads set details from disk and database
     func load(for set: FlashcardSet)
@@ -260,8 +256,22 @@ final class SetDetailModel: ObservableObject
             {
                 let termKeys = ["term", "front", "question", "prompt"]
                 let defKeys = ["definition", "back", "answer", "response"]
-                firstTerm = termKeys.compactMap { key in first[key] as? String }.first
-                firstDefinition = defKeys.compactMap { key in first[key] as? String }.first
+                if let termString = termKeys.compactMap({ key in first[key] as? String }).first,
+                   let defString = defKeys.compactMap({ key in first[key] as? String }).first
+                {
+                    firstTerm = MarkupParser.parseSavedMarkup(
+                        termString,
+                        defaultFontSize: 24,
+                        defaultFontWeight: .bold,
+                        defaultTextColor: .white
+                    )
+                    firstDefinition = MarkupParser.parseSavedMarkup(
+                        defString,
+                        defaultFontSize: 18,
+                        defaultFontWeight: .regular,
+                        defaultTextColor: Color.white.opacity(0.85)
+                    )
+                }
             }
         }
         do { _ = try DatabaseManager.ensureDatabaseExists() } catch { return }
