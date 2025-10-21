@@ -232,7 +232,7 @@ extension AllDecksActions
                     break
                 }
             }
-            var _updateSql = "UPDATE folders SET parent_id=?, updated_at=(strftime('%Y-%m-%dT%H:%M:%fZ','now')) WHERE id=?;"
+            let _updateSql = "UPDATE folders SET parent_id=?, updated_at=(strftime('%Y-%m-%dT%H:%M:%fZ','now')) WHERE id=?;"
             var _stmt: OpaquePointer?
             if sqlite3_prepare_v2(_db, _updateSql, -1, &_stmt, nil) == SQLITE_OK
             {

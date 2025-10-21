@@ -268,18 +268,18 @@ final class LadderSessionDao
                 let _result = sqlite3_step(_stmt)
                 if _result == SQLITE_DONE
                 {
-                    let _roundId = _nextId
+                    let _ = _nextId
                 }
                 else
                 {
-                    let _msg = String(cString: sqlite3_errmsg(_db))
+                    let _ = String(cString: sqlite3_errmsg(_db))
                 }
                 sqlite3_finalize(_stmt)
             }
             else
             {
-                let _msg = String(cString: sqlite3_errmsg(_db))
-                // print("[DAO ERROR] ladderSessionDao: failed to prepare insert statement error=\(_msg)")
+                let _ = String(cString: sqlite3_errmsg(_db))
+                // print("[DAO ERROR] ladderSessionDao: failed to prepare insert statement error=\(_)")
             }
         }
     }
@@ -324,8 +324,8 @@ final class LadderSessionDao
         }
         else
         {
-            let _msg = String(cString: sqlite3_errmsg(_db))
-            // print("[DAO ERROR] ladderSessionDao: failed to prepare select statement error=\(_msg)")
+            let _ = String(cString: sqlite3_errmsg(_db))
+            // print("[DAO ERROR] ladderSessionDao: failed to prepare select statement error=\(_)")
             return nil
         }
         if _rowId == 0
@@ -348,16 +348,16 @@ final class LadderSessionDao
             }
             else
             {
-                let _msg = String(cString: sqlite3_errmsg(_db))
-                // print("[DAO ERROR] ladderSessionDao: failed to end session result=\(_result), error=\(_msg)")
+                let _ = String(cString: sqlite3_errmsg(_db))
+                // print("[DAO ERROR] ladderSessionDao: failed to end session result=\(_result), error=\(_)")
                 sqlite3_finalize(_stmt)
                 return nil
             }
         }
         else
         {
-            let _msg = String(cString: sqlite3_errmsg(_db))
-            // print("[DAO ERROR] ladderSessionDao: failed to prepare update statement error=\(_msg)")
+            let _ = String(cString: sqlite3_errmsg(_db))
+            // print("[DAO ERROR] ladderSessionDao: failed to prepare update statement error=\(_)")
             return nil
         }
     }
@@ -416,15 +416,15 @@ final class LadderSessionDao
                 }
                 else
                 {
-                    let _msg = String(cString: sqlite3_errmsg(_db))
-                    // print("[DAO ERROR] ladderSessionDao: failed to end session result=\(_result), error=\(_msg)")
+                    let _ = String(cString: sqlite3_errmsg(_db))
+                    // print("[DAO ERROR] ladderSessionDao: failed to end session result=\(_result), error=\(_)")
                 }
                 sqlite3_finalize(_stmt)
             }
             else
             {
-                let _msg = String(cString: sqlite3_errmsg(_db))
-                // print("[DAO ERROR] ladderSessionDao: failed to prepare update statement error=\(_msg)")
+                let _ = String(cString: sqlite3_errmsg(_db))
+                // print("[DAO ERROR] ladderSessionDao: failed to prepare update statement error=\(_)")
             }
         }
     }
@@ -485,10 +485,10 @@ final class LadderSessionDao
             if sqlite3_step(_stmt) == SQLITE_ROW
             {
                 _sessionId = sqlite3_column_int64(_stmt, 0)
-                let _totalRounds = sqlite3_column_int64(_stmt, 1)
-                let _highestLevel = sqlite3_column_int64(_stmt, 2)
-                let _totalScore = sqlite3_column_double(_stmt, 3)
-                // print("[dao] found existing session: id=\(_sessionId), rounds=\(_totalRounds), highest=\(_highestLevel), score=\(_totalScore)")
+                let _ = sqlite3_column_int64(_stmt, 1)
+                let _ = sqlite3_column_int64(_stmt, 2)
+                let _ = sqlite3_column_double(_stmt, 3)
+                // print("[dao] found existing session: id=\(_sessionId), rounds=\(_), highest=\(_), score=\(_)")
             }
             sqlite3_finalize(_stmt)
         }
@@ -544,8 +544,8 @@ final class LadderSessionDao
             sqlite3_bind_int64(_stmt, 3, _sessionId)
             if sqlite3_step(_stmt) == SQLITE_DONE
             {
-                let _changes = sqlite3_changes(_db)
-                // print("[dao] updated session id=\(_sessionId), changes=\(_changes)")
+                let _ = sqlite3_changes(_db)
+                // print("[dao] updated session id=\(_sessionId), changes=\(_)")
             }
             else
             {
@@ -774,8 +774,8 @@ final class LadderSessionDao
             sqlite3_bind_int64(_stmt, 7, _dueToday)
             if sqlite3_step(_stmt) == SQLITE_DONE
             {
-                let _changes = sqlite3_changes(_db)
-                // print("[dao] updated set_progress: attempts=\(_setTotalAttempts), correct=\(_setCorrectAttempts), difficulty=\(String(format: "%.2f", _setAvgDifficulty)), due=\(_dueToday), changes=\(_changes)")
+                let _ = sqlite3_changes(_db)
+                // print("[dao] updated set_progress: attempts=\(_setTotalAttempts), correct=\(_setCorrectAttempts), difficulty=\(String(format: "%.2f", _setAvgDifficulty)), due=\(_dueToday), changes=\(_)")
             }
             else
             {
@@ -874,8 +874,8 @@ final class LadderSessionDao
         }
         else
         {
-            let _msg = String(cString: sqlite3_errmsg(_db))
-            // print("[DAO ERROR] failed to query existing theta: \(_msg)")
+            let _ = String(cString: sqlite3_errmsg(_db))
+            // print("[DAO ERROR] failed to query existing theta: \(_)")
             return false
         }
         let _lambda = 0.5  // Learning rate λ=0.5
@@ -895,16 +895,16 @@ final class LadderSessionDao
             }
             else
             {
-                let _msg = String(cString: sqlite3_errmsg(_db))
-                // print("[DAO ERROR] failed to update user_theta: \(_msg)")
+                let _ = String(cString: sqlite3_errmsg(_db))
+                // print("[DAO ERROR] failed to update user_theta: \(_)")
                 sqlite3_finalize(_stmt)
                 return false
             }
         }
         else
         {
-            let _msg = String(cString: sqlite3_errmsg(_db))
-            // print("[DAO ERROR] failed to prepare theta update: \(_msg)")
+            let _ = String(cString: sqlite3_errmsg(_db))
+            // print("[DAO ERROR] failed to prepare theta update: \(_)")
             return false
         }
     }
@@ -1129,8 +1129,10 @@ final class LadderSessionDao
         let _newDifficulty: Double
         if _recordExists && _existingDifficulty > 0.0
         {
-            // Simple average: (old + new) / 2
-            _newDifficulty = (_existingDifficulty + timeAdjustedDifficulty) / 2.0
+            // EMA: new = α * new_value + (1-α) * old_value
+            // α = 0.3 for responsive tracking
+            let alpha: Double = 0.3
+            _newDifficulty = alpha * timeAdjustedDifficulty + (1.0 - alpha) * _existingDifficulty
         }
         else
         {
@@ -1149,19 +1151,19 @@ final class LadderSessionDao
             
             if sqlite3_step(_stmt) == SQLITE_DONE
             {
-                // print("[MemoryLadder] Updated flashcard_progress.avg_difficulty for card \(flashcardId): \(String(format: "%.6f", _newDifficulty)) (was: \(String(format: "%.6f", _existingDifficulty)))")
+                // print("[MemoryLadder] Updated flashcard_progress.avg_difficulty for card \(flashcardId): \(String(format: "%.6f", _newDifficulty)) (was: \(String(format: "%.6f", _existingDifficulty)), EMA α=0.3)")
             }
             else
             {
-                let _msg = String(cString: sqlite3_errmsg(_db))
-                // print("[DAO ERROR] Failed to update flashcard_progress.avg_difficulty: \(_msg)")
+                let _ = String(cString: sqlite3_errmsg(_db))
+                // print("[DAO ERROR] Failed to update flashcard_progress.avg_difficulty: \(_)")
             }
             sqlite3_finalize(_stmt)
         }
         else
         {
-            let _msg = String(cString: sqlite3_errmsg(_db))
-            // print("[DAO ERROR] Failed to prepare flashcard_progress update: \(_msg)")
+            let _ = String(cString: sqlite3_errmsg(_db))
+            // print("[DAO ERROR] Failed to prepare flashcard_progress update: \(_)")
         }
     }
 

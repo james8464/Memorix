@@ -372,16 +372,26 @@ extension MemoryLadder {
     private var topBar: some View {
         HStack(spacing: 12) {
             Button(action: { 
+                // Allow exit if: game not started, game ended, or round successfully persisted
+                guard !gameStarted || gameEnded || hasPersistedThisRound else 
+                {
+                    return
+                }
                 endSession()
                 // Go back to ladder view (not AllDecksView)
                 gameStarted = false
             }) {
                 Image(systemName: "xmark")
                     .font(.system(size: 16, weight: .semibold))
-                    .foregroundStyle(AppColors.primaryText)
+                    .foregroundStyle(
+                        (!gameStarted || gameEnded || hasPersistedThisRound) ? 
+                        AppColors.primaryText : 
+                        AppColors.primaryText.opacity(0.3)
+                    )
                     .frame(width: 34, height: 34)
             }
             .buttonStyle(.plain)
+            .disabled(!(!gameStarted || gameEnded || hasPersistedThisRound))
             
             Text(set.name)
                 .font(.system(size: 24, weight: .semibold))

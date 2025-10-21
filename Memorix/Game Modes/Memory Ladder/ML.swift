@@ -320,15 +320,11 @@ struct MemoryLadder: View
                         Spacer()
                         Button("Retry Save") 
                         {
-                            guard let _summary = roundSummary else 
-                            {
-                                return
-                            }
-                            
-                            let _levelUsed = currentLevel
                             showSaveError = false
                             hasPersistedThisRound = false
-                            persistRoundTransactionally(summary: _summary, levelUsed: _levelUsed)
+                            Task {
+                                await retrySaveRound()
+                            }
                         }
                         .buttonStyle(PrimaryButtonStyle())
                     }
@@ -408,6 +404,10 @@ struct MemoryLadder: View
                 
                 Button("View Ladder") 
                 {
+                    guard hasPersistedThisRound else 
+                    {
+                        return
+                    }
                     showResults = false
                     
                     timer?.invalidate()
@@ -422,6 +422,7 @@ struct MemoryLadder: View
                     showLevelDetailSheet = false
                 }
                 .buttonStyle(SecondaryButtonStyle())
+                .disabled(!hasPersistedThisRound)
                 
             }
             .padding(.top, 8)

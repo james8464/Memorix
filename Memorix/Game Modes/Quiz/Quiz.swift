@@ -230,9 +230,10 @@ class QuizViewModel: ObservableObject
                     
                     if self.setId != 0 
                     {
+                        let currentSetId = self.setId
                         DispatchQueue.main.async 
                         {
-                            GameSessionTracker.shared.startSession(userId: userId, setId: Int(self.setId), mode: .quiz)
+                            GameSessionTracker.shared.startSession(userId: userId, setId: Int(currentSetId), mode: .quiz)
                         }
                     }
                 }
@@ -369,7 +370,7 @@ class QuizViewModel: ObservableObject
         } 
         else 
         {
-            var allCards = session.cards
+            let allCards = session.cards
             let correctAnswer = question.plainDefinition
             
             // Get wrong answers (distractors)

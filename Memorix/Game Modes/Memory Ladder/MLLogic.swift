@@ -408,12 +408,10 @@ extension MemoryLadder
             isAnswerCorrect = nil
             answerOptions = []
             
-            // Show results immediately for the last question
-            DispatchQueue.main.async {
-                self.showResults = true
+            // End round and persist data - results will show only on successful save
+            Task {
+                await endRound()
             }
-            
-            endRound()
         }
     }
     
@@ -456,7 +454,7 @@ extension MemoryLadder
     }
 
     // finalises a round and processes promotion/demotion logic
-    func endRound()
+    func endRound() async
     {
         let _summary = calculateRoundSummary()
         roundSummary = _summary
@@ -479,15 +477,14 @@ extension MemoryLadder
             default: break
         }
 
-
-        persistRoundTransactionally(
+        await persistRoundTransactionally(
             summary: _summary,
             levelUsed: _levelUsed
         )
     }
 
     // persists all round data in a single atomic database transaction
-    func persistRoundTransactionally(summary: RoundSummary, levelUsed: Int)
+    func persistRoundTransactionally(summary: RoundSummary, levelUsed: Int) async
     {
         // Guard against duplicate persistence
         guard !hasPersistedThisRound else
@@ -499,7 +496,7 @@ extension MemoryLadder
               let _setId = sessionSetId
         else
         {
-            DispatchQueue.main.async
+            await MainActor.run
             {
                 self.saveErrorMessage = "Missing user or set ID"
                 self.showSaveError = true
@@ -508,34 +505,60 @@ extension MemoryLadder
             return
         }
 
-        DatabaseManager.databaseQueue.async
-        {
-            let _result = LadderSessionDao.shared.persistRoundTransactionally(
-                userId: _userId,
-                setId: _setId,
-                level: levelUsed,
-                summary: summary,
-                cards: self.orderedBatch
-            )
-
-            DispatchQueue.main.async
+        // Call DAO synchronously on background queue
+        let _result = await withCheckedContinuation { continuation in
+            DatabaseManager.databaseQueue.async
             {
-                switch _result
-                {
-                    case .success(let _ids):
-                        let (_sessionId, _roundId) = _ids
-                        self.currentSessionId = _sessionId
-                        self.currentRoundId = _roundId
-                        self.hasPersistedThisRound = true
-                        self.showResults = true
-                    case .failure(let _error):
-                        self.saveErrorMessage = _error.message
-                        self.showSaveError = true
-                        self.hasPersistedThisRound = false
-                        // Don't hide results on database failure - user should still see their performance
-                }
+                let result = LadderSessionDao.shared.persistRoundTransactionally(
+                    userId: _userId,
+                    setId: _setId,
+                    level: levelUsed,
+                    summary: summary,
+                    cards: self.orderedBatch
+                )
+                continuation.resume(returning: result)
             }
         }
+
+        await MainActor.run
+        {
+            switch _result
+            {
+                case .success(let _ids):
+                    let (_sessionId, _roundId) = _ids
+                    self.currentSessionId = _sessionId
+                    self.currentRoundId = _roundId
+                    self.hasPersistedThisRound = true
+                    self.showResults = true
+                case .failure(let _error):
+                    self.saveErrorMessage = _error.message
+                    self.showSaveError = true
+                    self.hasPersistedThisRound = false
+                    // Don't show results on database failure - user should retry
+            }
+        }
+    }
+
+    // retries saving the round data after a failed attempt
+    func retrySaveRound() async
+    {
+        guard let _summary = roundSummary,
+              let _userId = sessionUserId,
+              let _setId = sessionSetId
+        else
+        {
+            await MainActor.run
+            {
+                self.saveErrorMessage = "Cannot retry: missing round data"
+                self.showSaveError = true
+            }
+            return
+        }
+
+        await persistRoundTransactionally(
+            summary: _summary,
+            levelUsed: currentLevel
+        )
     }
 
 

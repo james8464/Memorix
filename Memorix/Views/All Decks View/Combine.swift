@@ -76,7 +76,7 @@ fileprivate extension AllDecksActions
     // merge cards from multiple source set files into the target set file
     static func cb_combineSets(into targetURL: URL, from sources: [URL]) throws
     {
-        var targetDict = try cb_readSetJSON(at: targetURL)
+        let targetDict = try cb_readSetJSON(at: targetURL)
         var targetCards = (targetDict["cards"] as? [[String: Any]]) ?? []
 
         for src in sources

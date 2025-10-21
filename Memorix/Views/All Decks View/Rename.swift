@@ -72,7 +72,6 @@ extension AllDecksActions
                 )
                 return
             }
-            let _isDir: ObjCBool = false
             let _destUrl = _parentUrl
                 .appendingPathComponent(_trimmed, isDirectory: true)
             if FileOperations.fileExists(at: _destUrl)
@@ -182,7 +181,6 @@ extension AllDecksActions
                 )
                 return
             }
-            let _isDir: ObjCBool = false
             let _destUrl = _parentUrl
                 .appendingPathComponent(_trimmed)
                 .appendingPathExtension("json")
