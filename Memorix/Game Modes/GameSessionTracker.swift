@@ -119,8 +119,8 @@ public final class GameSessionTracker
             _avgColumn = "avg_time_taken_blocks"
             _countColumn = "sessions_count_blocks"
         case .memoryLadder:
-            _avgColumn = "avg_time_taken_memoryLadder"
-            _countColumn = "sessions_count_memory_ladder"
+            _avgColumn = "avg_time_taken_ML"
+            _countColumn = "sessions_count_ML"
         case .ticTacToe:
             _avgColumn = "avg_time_taken_TicTacToe"
             _countColumn = "sessions_count_TicTacToe"

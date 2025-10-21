@@ -171,18 +171,10 @@ struct MemoryLadder: View
                     .font(.title2)
                     .foregroundColor(AppColors.primaryText)
             } 
-            else if !gameStarted 
-            {
-                gameStartView
-            } 
-            else if gameEnded 
-            {
-                gameEndView
-            } 
-            else 
-            {
-                gameView
-            }
+            else if !gameStarted {gameStartView}
+            else if gameEnded {gameEndView}
+            else {gameView}
+
             
         }
         .onAppear 
@@ -764,7 +756,7 @@ struct MemoryLadder: View
             sqlite3_finalize(stmt)
         }
         
-        let selectSQL = "SELECT avg_time_taken_memoryLadder FROM set_progress WHERE user_id=? AND set_id=? LIMIT 1;"
+        let selectSQL = "SELECT avg_time_taken_ML FROM set_progress WHERE user_id=? AND set_id=? LIMIT 1;"
         
         var existingAvgTimeTaken = 0.0
         var existingRecordFound = false
@@ -790,11 +782,11 @@ struct MemoryLadder: View
         
         let upsertSQL = """
             INSERT INTO set_progress (
-                user_id, set_id, avg_time_taken_memoryLadder, sessions_count_memory_ladder, last_reviewed_at
+                user_id, set_id, avg_time_taken_ML, sessions_count_ML, last_reviewed_at
             ) VALUES (?, ?, ?, ?, ?)
             ON CONFLICT(user_id, set_id) DO UPDATE SET
-                avg_time_taken_memoryLadder = excluded.avg_time_taken_memoryLadder,
-                sessions_count_memory_ladder = excluded.sessions_count_memory_ladder,
+                avg_time_taken_ML = excluded.avg_time_taken_ML,
+                sessions_count_ML = excluded.sessions_count_ML,
                 last_reviewed_at = excluded.last_reviewed_at
         """
         
