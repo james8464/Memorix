@@ -45,6 +45,8 @@ struct NewCardsView: View
     @State private var showClearDataConfirmation = false
     @State private var clearDataMessage = ""
     @State private var showClearDataResult = false
+    
+    @State private var lastAutoAddTime: Date = Date.distantPast
 
     init(editingSet: FlashcardSet? = nil, onBack: (() -> Void)? = nil)
     {
@@ -119,7 +121,15 @@ struct NewCardsView: View
                         superscriptActionTrigger: superscriptActionTick,
                         onChanged: { 
                             isSaved = false 
-                        }
+                        },
+                        onAutoAdd: index == drafts.count - 1 ? { 
+                            if shouldAutoAddCard() {
+                                lastAutoAddTime = Date()
+                                addDraft()
+                            }
+                        } : nil,
+                        isLastCard: index == drafts.count - 1,
+                        isBlank: isBlank
                     )
                     .onDrop(of: [UTType.plainText], isTargeted: nil) { providers in
                         handleDrop(providers: providers, targetIndex: index)
@@ -1104,6 +1114,29 @@ struct NewCardsView: View
         drafts.append(.init(term: applyEditorDefaults(AttributedString("")), definition: applyEditorDefaults(AttributedString(""))))
         isSaved = false
     }
+    
+    // check if we should auto-add a new card
+    private func shouldAutoAddCard() -> Bool
+    {
+        // Only auto-add if we have at least 3 cards (minimum) and all previous cards have content
+        guard drafts.count >= 3 else { return false }
+        
+        // Prevent rapid-fire auto-adds (debounce for 1 second)
+        let now = Date()
+        if now.timeIntervalSince(lastAutoAddTime) < 1.0 {
+            return false
+        }
+        
+        // Check if all cards except the last one have content in either term or definition
+        for i in 0..<(drafts.count - 1) {
+            let draft = drafts[i]
+            if isBlank(draft.term) && isBlank(draft.definition) {
+                return false
+            }
+        }
+        
+        return true
+    }
 
     // delete a draft row
     private func deleteDraft(at index: Int)
@@ -1248,6 +1281,9 @@ private struct CardDraftRow: View
     let subscriptActionTrigger: Int
     let superscriptActionTrigger: Int
     var onChanged: (() -> Void)? = nil
+    var onAutoAdd: (() -> Void)? = nil
+    var isLastCard: Bool = false
+    let isBlank: (AttributedString) -> Bool
     @FocusState private var focused: Field?
     private enum Field { case term, def }
     @State private var termSelection = AttributedTextSelection()
@@ -1269,7 +1305,12 @@ private struct CardDraftRow: View
                     .frame(minHeight: 28)
                     .font(.system(size: 18))
                     .focused($focused, equals: .term)
-                    .onChange(of: term) { _, _ in onChanged?() }
+                    .onChange(of: term) { _, newValue in 
+                        onChanged?()
+                        if isLastCard && !isBlank(newValue) {
+                            onAutoAdd?()
+                        }
+                    }
             }
             .padding(16)
             DashedAttachmentBox(onTap: { openMediaPicker(for: "term") }, imagePath: termPreviewPath)
@@ -1287,7 +1328,12 @@ private struct CardDraftRow: View
                     .frame(minHeight: 28)
                     .font(.system(size: 18))
                     .focused($focused, equals: .def)
-                    .onChange(of: definition) { _, _ in onChanged?() }
+                    .onChange(of: definition) { _, newValue in 
+                        onChanged?()
+                        if isLastCard && !isBlank(newValue) {
+                            onAutoAdd?()
+                        }
+                    }
             }
             .padding(16)
             .onChange(of: boldActionTrigger) { _, _ in

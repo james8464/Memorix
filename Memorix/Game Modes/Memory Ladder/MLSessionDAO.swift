@@ -763,39 +763,19 @@ final class LadderSessionDao
             print("[DAO ERROR] failed to compute due counts: \(_msg)")
             return rollback(_msg: "failed to compute due counts: \(_msg)")
         }
-        var _existingAvgTime: Double = 0.0
-        var _existingSessionsCount: Int = 0
-        let _sqlMLS = "SELECT avg_time_taken_memoryLadder, sessions_count_memory_ladder FROM set_progress WHERE user_id=? AND set_id=? LIMIT 1;"
-        if sqlite3_prepare_v2(_db, _sqlMLS, -1, &_stmt, nil) == SQLITE_OK
-        {
-            sqlite3_bind_int64(_stmt, 1, sqlite3_int64(userId))
-            sqlite3_bind_int64(_stmt, 2, sqlite3_int64(setId))
-            if sqlite3_step(_stmt) == SQLITE_ROW
-            {
-                _existingAvgTime = sqlite3_column_double(_stmt, 0)
-                _existingSessionsCount = Int(sqlite3_column_int64(_stmt, 1))
-            }
-            sqlite3_finalize(_stmt)
-        }
-        let _responseTimes = _answeredCards.compactMap { $0.responseTime }
-        let _avgTimeTaken = _responseTimes.isEmpty ? 0.0 : _responseTimes.reduce(0, +) / Double(_responseTimes.count)
-        let _newSessionsCount = _existingSessionsCount + 1
-        let _newAvgTime = _existingSessionsCount > 0
-            ? (_existingAvgTime * Double(_existingSessionsCount) + _avgTimeTaken) / Double(_newSessionsCount)
-            : _avgTimeTaken
+        // Session counting is now handled in ML.swift updateUserSetProgress()
+        // This function only handles round persistence, not session counting
         let _sqlUpsert = """
             INSERT INTO set_progress (
                 user_id, set_id, last_reviewed_at, total_attempts, correct_attempts,
-                avg_difficulty, cards_due_today, avg_time_taken_memoryLadder, sessions_count_memory_ladder
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                avg_difficulty, cards_due_today
+            ) VALUES (?, ?, ?, ?, ?, ?, ?)
             ON CONFLICT(user_id, set_id) DO UPDATE SET
                 last_reviewed_at=excluded.last_reviewed_at,
                 total_attempts=excluded.total_attempts,
                 correct_attempts=excluded.correct_attempts,
                 avg_difficulty=excluded.avg_difficulty,
-                cards_due_today=excluded.cards_due_today,
-                avg_time_taken_memoryLadder=excluded.avg_time_taken_memoryLadder,
-                sessions_count_memory_ladder=excluded.sessions_count_memory_ladder;
+                cards_due_today=excluded.cards_due_today;
         """
         if sqlite3_prepare_v2(_db, _sqlUpsert, -1, &_stmt, nil) == SQLITE_OK
         {
@@ -807,8 +787,6 @@ final class LadderSessionDao
             sqlite3_bind_int64(_stmt, 5, _setCorrectAttempts)
             sqlite3_bind_double(_stmt, 6, _setAvgDifficulty)
             sqlite3_bind_int64(_stmt, 7, _dueToday)
-            sqlite3_bind_double(_stmt, 8, _newAvgTime)
-            sqlite3_bind_int64(_stmt, 9, sqlite3_int64(_newSessionsCount))
             if sqlite3_step(_stmt) == SQLITE_DONE
             {
                 let _changes = sqlite3_changes(_db)

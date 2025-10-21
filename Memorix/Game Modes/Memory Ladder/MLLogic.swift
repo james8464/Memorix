@@ -421,6 +421,12 @@ extension MemoryLadder
             selectedAnswerIndex = nil
             isAnswerCorrect = nil
             answerOptions = []
+            
+            // Show results immediately for the last question
+            DispatchQueue.main.async {
+                self.showResults = true
+            }
+            
             endRound()
         }
     }
@@ -552,7 +558,7 @@ extension MemoryLadder
                         self.saveErrorMessage = _error.message
                         self.showSaveError = true
                         self.hasPersistedThisRound = false
-                        self.showResults = false
+                        // Don't hide results on database failure - user should still see their performance
                 }
             }
         }

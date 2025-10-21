@@ -423,6 +423,17 @@ extension MemoryLadder {
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
+                
+                // Level
+                VStack(alignment: .trailing, spacing: 2) {
+                    Text("\(currentLevel)")
+                        .monospacedDigit()
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundStyle(AppColors.accentColor)
+                    Text("Level")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
                 .padding(.vertical, 6)
                 .padding(.horizontal, 10)
                 .background(

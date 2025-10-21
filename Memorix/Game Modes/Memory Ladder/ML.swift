@@ -140,6 +140,22 @@ struct MemoryLadder: View
         }
     }
     
+    // gets the button text based on the round result
+    var buttonText: String 
+    {
+        switch roundResult 
+        {
+        case .promote:
+            return "Next Round"
+        case .demote:
+            return "Continue"
+        case .hold:
+            return "Try Again"
+        case .none:
+            return "Next Round"
+        }
+    }
+    
     // MARK: - Main Body
     
     var body: some View 
@@ -567,7 +583,7 @@ struct MemoryLadder: View
             
             HStack(spacing: 12) 
             {
-                Button("Next Round") 
+                Button(buttonText) 
                 {
                     guard hasPersistedThisRound else 
                     {
@@ -597,13 +613,6 @@ struct MemoryLadder: View
                 }
                 .buttonStyle(SecondaryButtonStyle())
                 
-                Button("Exit") 
-                {
-                    showResults = false
-                    endSession()
-                    onBack?() ?? dismiss()
-                }
-                .buttonStyle(SecondaryButtonStyle())
             }
             .padding(.top, 8)
         }
@@ -741,10 +750,23 @@ struct MemoryLadder: View
         
         var stmt: OpaquePointer?
         
-        let selectSQL = "SELECT avg_time_taken_memoryLadder, sessions_count_memory_ladder FROM set_progress WHERE user_id=? AND set_id=? LIMIT 1;"
+        // Count actual sessions from ladder_sessions table
+        let countSQL = "SELECT COUNT(*) FROM ladder_sessions WHERE user_id=? AND set_id=?;"
+        var actualSessionsCount = 0
+        
+        if sqlite3_prepare_v2(db, countSQL, -1, &stmt, nil) == SQLITE_OK {
+            sqlite3_bind_int64(stmt, 1, sqlite3_int64(userId))
+            sqlite3_bind_int64(stmt, 2, sqlite3_int64(setId))
+            
+            if sqlite3_step(stmt) == SQLITE_ROW {
+                actualSessionsCount = Int(sqlite3_column_int64(stmt, 0))
+            }
+            sqlite3_finalize(stmt)
+        }
+        
+        let selectSQL = "SELECT avg_time_taken_memoryLadder FROM set_progress WHERE user_id=? AND set_id=? LIMIT 1;"
         
         var existingAvgTimeTaken = 0.0
-        var existingSessionsCount = 0
         var existingRecordFound = false
         
         if sqlite3_prepare_v2(db, selectSQL, -1, &stmt, nil) == SQLITE_OK {
@@ -753,17 +775,15 @@ struct MemoryLadder: View
             
             if sqlite3_step(stmt) == SQLITE_ROW {
                 existingAvgTimeTaken = sqlite3_column_double(stmt, 0)
-                existingSessionsCount = Int(sqlite3_column_int64(stmt, 1))
                 existingRecordFound = true
             }
             sqlite3_finalize(stmt)
         }
         
-        let newSessionsCount = existingSessionsCount + 1
         let newAvgTimeTaken: Double
         
-        if existingRecordFound && existingSessionsCount > 0 {
-            newAvgTimeTaken = (existingAvgTimeTaken * Double(existingSessionsCount) + avgTimeTaken) / Double(newSessionsCount)
+        if existingRecordFound && actualSessionsCount > 1 {
+            newAvgTimeTaken = (existingAvgTimeTaken * Double(actualSessionsCount - 1) + avgTimeTaken) / Double(actualSessionsCount)
         } else {
             newAvgTimeTaken = avgTimeTaken
         }
@@ -784,7 +804,7 @@ struct MemoryLadder: View
             sqlite3_bind_int64(stmt, 1, sqlite3_int64(userId))
             sqlite3_bind_int64(stmt, 2, sqlite3_int64(setId))
             sqlite3_bind_double(stmt, 3, newAvgTimeTaken)
-            sqlite3_bind_int64(stmt, 4, sqlite3_int64(newSessionsCount))
+            sqlite3_bind_int64(stmt, 4, sqlite3_int64(actualSessionsCount))
             sqlite3_bind_text(stmt, 5, (now as NSString).utf8String, -1, SQLITE_TRANSIENT)
             
             _ = sqlite3_step(stmt)
@@ -827,23 +847,15 @@ struct MemoryLadder: View
         
         // Time adjustment factor (maximum 0.5 points on 1-5 scale)
         let maxAdjustment = 0.5
-        let timeAdjustmentFactor = maxAdjustment
         
-        // Sigmoid transformation for smooth, bounded adjustment
-        // sigmoid(x) = 1 / (1 + exp(-8x)) where x = timeRatio - 0.5
-        // This creates a smooth curve that:
-        // - Gives negative adjustment for fast responses (timeRatio < 0.5)
-        // - Gives positive adjustment for slow responses (timeRatio > 0.5)
-        // - Is steep around 0.5 for responsiveness
-        let sigmoidInput = 8.0 * (timeRatio - 0.5)
-        let sigmoidValue = 1.0 / (1.0 + exp(-sigmoidInput))
-        
-        // Calculate time adjustment (-1.0 to +1.0, then scaled)
-        let timeAdjustment = (sigmoidValue - 0.5) * 2.0  // Maps [0,1] to [-1,1]
-        let scaledAdjustment = timeAdjustment * timeAdjustmentFactor
+        // Linear time-based adjustment:
+        // - timeRatio = 0.0 (instant) → adjustment = 0.0 → difficulty = baseDifficulty
+        // - timeRatio = 1.0 (100% time) → adjustment = -0.5 → difficulty = baseDifficulty - 0.5
+        // This creates a direct linear relationship where penalty grows with time used
+        let timeAdjustment = -maxAdjustment * timeRatio 
         
         // Apply adjustment to base difficulty
-        let adjustedDifficulty = baseDifficulty + scaledAdjustment
+        let adjustedDifficulty = baseDifficulty + timeAdjustment
         
         // Clamp to valid range [1.0, 5.0]
         return max(1.0, min(5.0, adjustedDifficulty))
