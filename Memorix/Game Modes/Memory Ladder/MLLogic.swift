@@ -12,23 +12,23 @@ extension MemoryLadder
     {
         isLoading = true
 
-        guard let _username = UserSession.currentUsername
+        guard let username = UserSession.currentUsername
         else
         {
             isLoading = false
             return
         }
 
-        guard let _root = UserSession.getCurrentUserRoot()
+        guard let root = UserSession.getCurrentUserRoot()
         else
         {
             isLoading = false
             return
         }
 
-        guard let _setUrl = AllDecksActions.findSetFileURL(
+        guard let setUrl = AllDecksActions.findSetFileURL(
             named: set.name,
-            under: _root
+            under: root
         )
         else
         {
@@ -38,8 +38,8 @@ extension MemoryLadder
 
         DispatchQueue.global(qos: .userInitiated).async
         {
-            let _cards = MarkupParser.loadFlashcardsFromJSON(
-                fileURL: _setUrl
+            let cards = MarkupParser.loadFlashcardsFromJSON(
+                fileURL: setUrl
             )
 
             do
@@ -51,10 +51,10 @@ extension MemoryLadder
                 return
             }
 
-            var _db: OpaquePointer?
+            var db: OpaquePointer?
             guard sqlite3_open(
                 DatabaseManager.databaseURL.path,
-                &_db
+                &db
             ) == SQLITE_OK
             else
             {
@@ -63,70 +63,70 @@ extension MemoryLadder
 
             defer
             {
-                if let _db
+                if let db
                 {
-                    sqlite3_close(_db)
+                    sqlite3_close(db)
                 }
             }
 
             _ = sqlite3_exec(
-                _db,
+                db,
                 "PRAGMA foreign_keys = ON;",
                 nil,
                 nil,
                 nil
             )
 
-            if let _userId = dbUserId(
-                for: _username,
-                db: _db
+            if let userId = dbUserId(
+                for: username,
+                db: db
             )
             {
-                var _setId: Int64 = 0
-                var _stmt: OpaquePointer?
-                let _setSql =
+                var setId: Int64 = 0
+                var stmt: OpaquePointer?
+                let setSql =
                     "SELECT id FROM flashcard_sets WHERE user_id=? AND file_path=? LIMIT 1;"
 
                 if sqlite3_prepare_v2(
-                    _db,
-                    _setSql,
+                    db,
+                    setSql,
                     -1,
-                    &_stmt,
+                    &stmt,
                     nil
                 ) == SQLITE_OK
                 {
                     sqlite3_bind_int64(
-                        _stmt,
+                        stmt,
                         1,
-                        sqlite3_int64(_userId)
+                        sqlite3_int64(userId)
                     )
                     sqlite3_bind_text(
-                        _stmt,
+                        stmt,
                         2,
-                        (_setUrl.path as NSString).utf8String,
+                        (setUrl.path as NSString).utf8String,
                         -1,
                         sqliteTransient
                     )
-                    if sqlite3_step(_stmt) == SQLITE_ROW
+                    if sqlite3_step(stmt) == SQLITE_ROW
                     {
-                        _setId = sqlite3_column_int64(_stmt, 0)
+                        setId = sqlite3_column_int64(stmt, 0)
                     }
-                    sqlite3_finalize(_stmt)
+                    sqlite3_finalize(stmt)
                 }
 
-                if _setId != 0
+                if setId != 0
                 {
                     GameSessionTracker.shared.startSession(
-                        userId: _userId,
-                        setId: Int(_setId),
+                        userId: userId,
+                        setId: Int(setId),
                         mode: .memoryLadder
                     )
 
                     DispatchQueue.main.async
                     {
-                        self.sessionStarted = true
-                        self.sessionUserId = _userId
-                        self.sessionSetId = Int(_setId)
+                        // Session started
+                        self.sessionUserId = userId
+                        self.sessionSetId = Int(setId)
                         self.sessionEnded = false
 
                         // Session will be created/updated by persistRoundTransactionally() on first round
@@ -136,8 +136,8 @@ extension MemoryLadder
 
             DispatchQueue.main.async
             {
-                self.availableCards = _cards
-                self.allAvailableCards = _cards
+                self.availableCards = cards
+                self.allAvailableCards = cards
                 self.isLoading = false
             }
         }
@@ -211,7 +211,7 @@ extension MemoryLadder
 
         currentCardIndex = 0
         showingFront = true
-        userAnswer = ""
+        // userAnswer removed - using multiple choice now
         roundAborted = false
 
         activateCurrentCard()
@@ -372,16 +372,7 @@ extension MemoryLadder
             ? Date().timeIntervalSince(currentCardStartTime!)
             : 0.0
 
-        let _correct =
-            isCorrect ??
-            (
-                userAnswer.lowercased().trimmingCharacters(
-                    in: .whitespacesAndNewlines
-                ) ==
-                _card.flashcard.definition.lowercased().trimmingCharacters(
-                    in: .whitespacesAndNewlines
-                )
-            )
+        let _correct = isCorrect ?? false
 
         let _budgetMs = Int(currentLevelData.timeLimit * 1000)
         let _elapsedMs = Int(_responseTime * 1000)
@@ -421,11 +412,15 @@ extension MemoryLadder
         {
             currentCardIndex += 1
             showingFront = true
-            userAnswer = ""
+            // userAnswer removed - using multiple choice now
             activateCurrentCard()
         }
         else
         {
+            // Clear answer state before ending round
+            selectedAnswerIndex = nil
+            isAnswerCorrect = nil
+            answerOptions = []
             endRound()
         }
     }
@@ -447,6 +442,9 @@ extension MemoryLadder
         // Auto-advance after 0.3 seconds
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
             self.submitAnswer(isCorrect: isCorrect)
+            // Reset state after submission to ensure clean round ending
+            self.selectedAnswerIndex = nil
+            self.isAnswerCorrect = nil
         }
     }
 
@@ -628,9 +626,9 @@ extension MemoryLadder
     }
 
     // loads and returns SM-2 progress data for a user and flashcard set
-    private func prefetchSm2(for userId: Int, setId: Int) -> [Int: Sm2Snapshot]
+    private func prefetchSm2(for userId: Int, setId: Int) -> [Int: Any]
     {
-        var _snapshots: [Int: Sm2Snapshot] = [:]
+        var _snapshots: [Int: Any] = [:]
 
         do
         {
@@ -721,12 +719,12 @@ extension MemoryLadder
                 flashcardIds[_cacheKey] = _flashcardId
             }
 
-            _snapshots[_flashcardId] = Sm2Snapshot(
-                nextDueAt: _nextDueAt,
-                intervalDays: _intervalDays,
-                easeFactor: _easeFactor,
-                lastReviewed: _lastReviewed
-            )
+            _snapshots[_flashcardId] = [
+                "nextDueAt": _nextDueAt,
+                "intervalDays": _intervalDays,
+                "easeFactor": _easeFactor,
+                "lastReviewed": _lastReviewed
+            ]
         }
         sqlite3_finalize(_stmt)
         return _snapshots
@@ -912,11 +910,11 @@ extension MemoryLadder
         timeRemaining = 0
         gameStarted = false
         gameEnded = false
-        userAnswer = ""
-        showAnswer = false
+        // userAnswer removed - using multiple choice now
+        // showAnswer removed - using multiple choice now
         isCorrect = false
         roundScore = 0
-        showRoundResult = false
+        // showRoundResult removed - using showResults now
         roundResult = .hold
         roundSummary = nil
         totalMsBudget = 0
@@ -929,7 +927,7 @@ extension MemoryLadder
     // ends the memory ladder session and updates session/end in db
     func endSession()
     {
-        if sessionStarted && !sessionEnded
+        if !sessionEnded
         {
             GameSessionTracker.shared.endSession(
                 userId: sessionUserId ?? 0,
@@ -1040,7 +1038,7 @@ extension MemoryLadder
         return _flashcardId
     }
 
-    private struct ScoredCard
+    struct ScoredCard
     {
         let flashcard: Flashcard
         let score: Double
@@ -1136,8 +1134,8 @@ extension MemoryLadder
         }
 
         let _now: Double = Date().timeIntervalSince1970
-        let _due: Double = _snapshot.nextDueAt
-        let _interval: Double = Double(_snapshot.intervalDays)
+        let _due: Double = (_snapshot as? [String: Any])?["nextDueAt"] as? Double ?? 0.0
+        let _interval: Double = (_snapshot as? [String: Any])?["intervalDays"] as? Double ?? 0.0
 
         if _due <= _now
         {
@@ -1167,7 +1165,7 @@ extension MemoryLadder
         {
             return 0
         }
-        let _interval = _snapshot.intervalDays
+        let _interval = (_snapshot as? [String: Any])?["intervalDays"] as? Double ?? 0.0
         return min(1.0, _interval / 365.0)
     }
 
@@ -1180,7 +1178,7 @@ extension MemoryLadder
         {
             return 1.0
         }
-        let _last = _snapshot.lastReviewed
+        let _last = (_snapshot as? [String: Any])?["lastReviewed"] as? Double ?? 0.0
         let _now = Date().timeIntervalSince1970
         let _days = (_now - _last) / (24 * 3600)
         return min(1.0, _days / 7.0)
@@ -1352,54 +1350,5 @@ func dbUserId(for username: String, db: OpaquePointer?) -> Int?
     return nil
 }
 
-// MARK: - Time-Adjusted Difficulty Calculation
-
-/// Calculates time-adjusted difficulty using a sophisticated mathematical formula
-/// that considers response time relative to available time without drastically changing base difficulty
-/// 
-/// - Parameters:
-///   - sm2Quality: The SM2 quality score (1-5) where 5=perfect, 1=blackout
-///   - responseTime: Time taken by user to answer (seconds)
-///   - timeLimit: Total time available for the question (seconds)
-/// - Returns: Adjusted difficulty value (1.0-5.0 scale where 5=easy, 1=hard)
-private func calculateTimeAdjustedDifficulty(
-    sm2Quality: Int,
-    responseTime: TimeInterval,
-    timeLimit: TimeInterval
-) -> Double {
-    // Handle edge cases
-    guard timeLimit > 0, responseTime >= 0 else {
-        return Double(sm2Quality)
-    }
-    
-    // Use SM2 quality as base difficulty (1-5 scale)
-    let baseDifficulty = Double(sm2Quality)
-    
-    // Calculate time ratio (0.0 = instant, 1.0 = used all time, >1.0 = overtime)
-    let timeRatio = responseTime / timeLimit
-    
-    // Time adjustment factor (maximum 0.5 points on 1-5 scale)
-    let maxAdjustment = 0.5
-    let timeAdjustmentFactor = maxAdjustment
-    
-    // Sigmoid transformation for smooth, bounded adjustment
-    // sigmoid(x) = 1 / (1 + exp(-8x)) where x = timeRatio - 0.5
-    // This creates a smooth curve that:
-    // - Gives negative adjustment for fast responses (timeRatio < 0.5)
-    // - Gives positive adjustment for slow responses (timeRatio > 0.5)
-    // - Is steep around 0.5 for responsiveness
-    let sigmoidInput = 8.0 * (timeRatio - 0.5)
-    let sigmoidValue = 1.0 / (1.0 + exp(-sigmoidInput))
-    
-    // Calculate time adjustment (-1.0 to +1.0, then scaled)
-    let timeAdjustment = (sigmoidValue - 0.5) * 2.0  // Maps [0,1] to [-1,1]
-    let scaledAdjustment = timeAdjustment * timeAdjustmentFactor
-    
-    // Apply adjustment to base difficulty
-    let adjustedDifficulty = baseDifficulty + scaledAdjustment
-    
-    // Clamp to valid range [1.0, 5.0]
-    return max(1.0, min(5.0, adjustedDifficulty))
-}
 
 

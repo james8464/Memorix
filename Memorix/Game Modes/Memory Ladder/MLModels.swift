@@ -91,6 +91,67 @@ struct RoundSummary {
     }
 }
 
+// MARK: - RoundSummary Extensions (Encapsulation - Tell, Don't Ask)
+
+extension RoundSummary {
+    /// Determines the round result based on composite score and thresholds
+    /// Follows Tell, Don't Ask principle - object handles its own logic
+    func determineResult(promotionThreshold: Double = 0.7, demotionThreshold: Double = 0.3) -> RoundResult {
+        if compositeScore >= promotionThreshold {
+            return .promote
+        } else if compositeScore <= demotionThreshold {
+            return .demote
+        } else {
+            return .hold
+        }
+    }
+    
+    /// Calculates composite score using weighted factors
+    /// Follows Encapsulation - behavior is contained within the object
+    func compositeScore(weights: (accuracy: Double, timing: Double, consistency: Double) = (1.0, 0.5, 0.3)) -> Double {
+        let timingScore = max(0.0, 1.0 - (averageResponseTime / timeBudget))
+        let consistencyScore = max(0.0, 1.0 - (stdResponseTime / averageResponseTime))
+        
+        return (accuracy * weights.accuracy) + 
+               (timingScore * weights.timing) + 
+               (consistencyScore * weights.consistency)
+    }
+    
+    /// Returns a human-readable performance description
+    func performanceDescription() -> String {
+        switch result {
+        case .promote:
+            return "Excellent performance! You've been promoted to the next level."
+        case .demote:
+            return "Keep practicing! You've been moved to an easier level."
+        case .hold:
+            return "Good work! You'll continue at the same level."
+        }
+    }
+    
+    /// Calculates efficiency score (accuracy vs time used)
+    func efficiencyScore() -> Double {
+        let timeUsed = averageResponseTime / timeBudget
+        return accuracy * (1.0 - timeUsed)
+    }
+}
+
+// MARK: - LadderCard Extensions (DRY Principle)
+
+extension LadderCard {
+    /// Maps SM2 quality score to Evaluation for scheduler updates
+    /// Follows DRY principle - centralized evaluation mapping
+    static func evaluationFromQuality(_ quality: Int) -> Evaluation {
+        switch quality {
+        case 5: return Evaluation(score: .perfect)
+        case 4: return Evaluation(score: .good)
+        case 3: return Evaluation(score: .hard)
+        case 2: return Evaluation(score: .nearMiss)
+        default: return Evaluation(score: .blackout)
+        }
+    }
+}
+
 // MARK: - Database Models
 
 /// Represents a complete Memory Ladder session

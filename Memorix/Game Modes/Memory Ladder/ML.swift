@@ -26,32 +26,33 @@ struct MemoryLadder: View
     @State var availableCards: [Flashcard] = []
     @State var showingFront: Bool = true
     @State var isLoading: Bool = true
-    @State var sessionStarted: Bool = false
+    
+    // MARK: - Session State
     @State var sessionUserId: Int? = nil
     @State var sessionSetId: Int? = nil
     @State var currentSessionId: Int64? = nil
     @State var currentRoundId: Int64? = nil
     @State var sessionEnded: Bool = false
+    
+    // MARK: - Scoring State
     @State var roundScore: Double = 0.0
     @State var totalScore: Double = 0.0
-    @State var totalCardsAnswered: Int = 0
+    @State var roundResult: RoundResult? = nil
+    @State var roundSummary: RoundSummary? = nil
+    @State var hasPersistedThisRound: Bool = false
+    
+    // MARK: - Timer State
     @State var timer: Timer? = nil
     @State var timeRemaining: TimeInterval = 0
     @State var isTimerRunning: Bool = false
     @State var currentCardStartTime: Date? = nil
-    @State var showRoundResult: Bool = false
-    @State var roundResult: RoundResult? = nil
-    @State var showResults: Bool = false
-    @State var roundSummary: RoundSummary? = nil
-    @State var hasPersistedThisRound: Bool = false
-    @State var showSaveError: Bool = false
-    @State var saveErrorMessage: String = ""
     
     // MARK: - UI State
+    @State var showResults: Bool = false
+    @State var showSaveError: Bool = false
+    @State var saveErrorMessage: String = ""
     @State var gameStarted: Bool = false
     @State var gameEnded: Bool = false
-    @State var userAnswer: String = ""
-    @State var showAnswer: Bool = false
     @State var isCorrect: Bool? = nil
     @State var levelOffsets: [CGSize] = []
     @State var hoveredNodeId: Int? = nil
@@ -64,25 +65,21 @@ struct MemoryLadder: View
     @State var isAnswerCorrect: Bool? = nil
     @State var allAvailableCards: [Flashcard] = []
     
-    // MARK: - Rasch Prediction Properties
+    // MARK: - Algorithm Properties
     @State var userTheta: Double = 0.0
     @State var cardDifficulty: [Int: Double] = [:]
-    
-    // MARK: - Scoring Algorithm Properties
     @State var targetProbability: Double = 0.7
     @State var scoringWeights: (urgency: Double, gap: Double, stability: Double, novelty: Double) = (1.0, 1.0, 1.0, 1.0)
-    
-    // MARK: - Promotion Scoring Properties
     @State var promotionWeights: (accuracy: Double, timing: Double, consistency: Double) = (1.0, 0.5, 0.3)
     
-    // MARK: - Time Budget and Background State
+    // MARK: - Background State
+    @State var isBackgrounded: Bool = false
+    @State var pauseTimestamp: Date? = nil
+    @State var sm2Snapshots: [Int: Any] = [:]
+    @State var flashcardIds: [String: Int] = [:]
     @State var totalMsBudget: Double = 0.0
     @State var effectiveBatchSize: Int = 0
-    @State var isBackgrounded: Bool = false
     @State var roundAborted: Bool = false
-    @State var pauseTimestamp: Date? = nil
-    @State var sm2Snapshots: [Int: Sm2Snapshot] = [:]
-    @State var flashcardIds: [String: Int] = [:]  // Cache: "term|definition" -> flashcardId
     
     // MARK: - Developer Overlay
     #if DEBUG_MEMORY_LADDER
@@ -590,7 +587,6 @@ struct MemoryLadder: View
                     timer?.invalidate()
                     isTimerRunning = false
                     showingFront = true
-                    userAnswer = ""
                     isCorrect = nil
                     currentBatch.removeAll()
                     orderedBatch.removeAll()
@@ -625,50 +621,11 @@ struct MemoryLadder: View
     
     // MARK: - Database Updates
     
-    // batch updates flashcard progress for all answered cards in the round
-    func updateAllFlashcardProgress(for cards: [LadderCard]) 
-    {
-        guard let _userId = sessionUserId else 
-        {
-            return
-        }
-        
-        let _answeredCards = cards.filter 
-        { 
-            $0.isCorrect != nil && $0.sm2Quality != nil && $0.flashcardId != nil 
-        }
-        
-        guard !_answeredCards.isEmpty else 
-        {
-            return
-        }
-
-        let _scheduler = SM2Scheduler()
-        
-        for _card in _answeredCards 
-        {
-            guard let _flashcardId = _card.flashcardId,
-                  let _quality = _card.sm2Quality else 
-            {
-                continue
-            }
-            
-            let _evaluation = evaluationFromQuality(_quality)
-            
-            _scheduler.updateProgressSync(
-                for: _flashcardId, 
-                userId: _userId, 
-                evaluation: _evaluation, 
-                skipSetProgressUpdate: true
-            )
-        }
-    }
-    
-    // updates set-level progress statistics
+    // Updates set-level progress statistics
     func updateSetProgress() 
     {
-        guard let _userId = sessionUserId,
-              let _setId = sessionSetId else 
+        guard let userId = sessionUserId,
+              let setId = sessionSetId else 
         { 
             return 
         }
@@ -682,46 +639,39 @@ struct MemoryLadder: View
             return 
         }
         
-        var _db: OpaquePointer?
-        guard sqlite3_open(DatabaseManager.databaseURL.path, &_db) == SQLITE_OK else 
+        var db: OpaquePointer?
+        guard sqlite3_open(DatabaseManager.databaseURL.path, &db) == SQLITE_OK else 
         { 
             return 
         }
         defer 
         { 
-            if let _db 
+            if let db 
             { 
-                sqlite3_close(_db) 
+                sqlite3_close(db) 
             } 
         }
-        _ = sqlite3_exec(_db, "PRAGMA foreign_keys = ON;", nil, nil, nil)
+        _ = sqlite3_exec(db, "PRAGMA foreign_keys = ON;", nil, nil, nil)
         
-        updateSetProgressGeneralFields(db: _db, userId: _userId, setId: _setId)
+        // Update set progress with aggregated data
+        updateSetProgressStats(userId: userId, setId: setId, db: db)
         
-        let _avgTimeTaken = calculateAverageTimeTaken()
-        upsertUserSetProgress(
-            db: _db,
-            userId: _userId,
-            setId: _setId,
-            avgTimeTaken: _avgTimeTaken
-        )
+        // Update average time taken
+        let avgTimeTaken = calculateAverageTimeTaken()
+        updateUserSetProgress(userId: userId, setId: setId, avgTimeTaken: avgTimeTaken, db: db)
     }
     
-    // updates the general aggregated fields in set_progress by aggregating from flashcard_progress
-    private func updateSetProgressGeneralFields(db: OpaquePointer?, userId: Int, setId: Int) 
-    {
-        guard let _db = db else 
-        { 
-            return 
-        }
+    // Updates set progress statistics from flashcard_progress data
+    private func updateSetProgressStats(userId: Int, setId: Int, db: OpaquePointer?) {
+        guard let db = db else { return }
         
-        var _stmt: OpaquePointer?
+        var stmt: OpaquePointer?
         
-        var _setTotalAttempts: Int64 = 0
-        var _setCorrectAttempts: Int64 = 0
-        var _setAvgDifficulty: Double = 0.0
+        var setTotalAttempts: Int64 = 0
+        var setCorrectAttempts: Int64 = 0
+        var setAvgDifficulty: Double = 0.0
         
-        let _aggSQL = """
+        let aggSQL = """
             SELECT 
                 IFNULL(SUM(total_attempts),0),
                 IFNULL(SUM(correct_attempts),0),
@@ -731,22 +681,19 @@ struct MemoryLadder: View
             WHERE p.user_id=? AND f.set_id=?;
         """
         
-        if sqlite3_prepare_v2(_db, _aggSQL, -1, &_stmt, nil) == SQLITE_OK 
-        {
-            sqlite3_bind_int64(_stmt, 1, sqlite3_int64(userId))
-            sqlite3_bind_int64(_stmt, 2, sqlite3_int64(setId))
-            if sqlite3_step(_stmt) == SQLITE_ROW 
-            {
-                _setTotalAttempts = sqlite3_column_int64(_stmt, 0)
-                _setCorrectAttempts = sqlite3_column_int64(_stmt, 1)
-                _setAvgDifficulty = sqlite3_column_double(_stmt, 2)
-                print("[MemoryLadder] Updated set_progress avg_difficulty to \(_setAvgDifficulty) using flashcard_progress values (now includes time-adjusted difficulties)")
+        if sqlite3_prepare_v2(db, aggSQL, -1, &stmt, nil) == SQLITE_OK {
+            sqlite3_bind_int64(stmt, 1, sqlite3_int64(userId))
+            sqlite3_bind_int64(stmt, 2, sqlite3_int64(setId))
+            if sqlite3_step(stmt) == SQLITE_ROW {
+                setTotalAttempts = sqlite3_column_int64(stmt, 0)
+                setCorrectAttempts = sqlite3_column_int64(stmt, 1)
+                setAvgDifficulty = sqlite3_column_double(stmt, 2)
             }
-            sqlite3_finalize(_stmt)
+            sqlite3_finalize(stmt)
         }
         
-        var _dueToday: Int64 = 0
-        let _dueSQL = """
+        var dueToday: Int64 = 0
+        let dueSQL = """
             SELECT 
                 SUM(CASE WHEN p.next_due_at IS NULL OR date(p.next_due_at) = date('now') THEN 1 ELSE 0 END) AS due_today
             FROM flashcard_progress p
@@ -754,18 +701,16 @@ struct MemoryLadder: View
             WHERE p.user_id=? AND f.set_id=?;
         """
         
-        if sqlite3_prepare_v2(_db, _dueSQL, -1, &_stmt, nil) == SQLITE_OK 
-        {
-            sqlite3_bind_int64(_stmt, 1, sqlite3_int64(userId))
-            sqlite3_bind_int64(_stmt, 2, sqlite3_int64(setId))
-            if sqlite3_step(_stmt) == SQLITE_ROW 
-            {
-                _dueToday = sqlite3_column_int64(_stmt, 0)
+        if sqlite3_prepare_v2(db, dueSQL, -1, &stmt, nil) == SQLITE_OK {
+            sqlite3_bind_int64(stmt, 1, sqlite3_int64(userId))
+            sqlite3_bind_int64(stmt, 2, sqlite3_int64(setId))
+            if sqlite3_step(stmt) == SQLITE_ROW {
+                dueToday = sqlite3_column_int64(stmt, 0)
             }
-            sqlite3_finalize(_stmt)
+            sqlite3_finalize(stmt)
         }
         
-        let _upsertSQL = """
+        let upsertSQL = """
             INSERT INTO set_progress (user_id, set_id, last_reviewed_at, total_attempts, correct_attempts, avg_difficulty, cards_due_today)
             VALUES (?,?,?,?,?,?,?)
             ON CONFLICT(user_id, set_id) DO UPDATE SET
@@ -776,104 +721,54 @@ struct MemoryLadder: View
                 cards_due_today=excluded.cards_due_today;
         """
         
-        if sqlite3_prepare_v2(_db, _upsertSQL, -1, &_stmt, nil) == SQLITE_OK 
-        {
-            let _now = ISO8601DateFormatter().string(from: Date())
-            sqlite3_bind_int64(_stmt, 1, sqlite3_int64(userId))
-            sqlite3_bind_int64(_stmt, 2, sqlite3_int64(setId))
-            sqlite3_bind_text(_stmt, 3, (_now as NSString).utf8String, -1, SQLITE_TRANSIENT)
-            sqlite3_bind_int64(_stmt, 4, _setTotalAttempts)
-            sqlite3_bind_int64(_stmt, 5, _setCorrectAttempts)
-            sqlite3_bind_double(_stmt, 6, _setAvgDifficulty)
-            sqlite3_bind_int64(_stmt, 7, _dueToday)
-            _ = sqlite3_step(_stmt)
-            sqlite3_finalize(_stmt)
+        if sqlite3_prepare_v2(db, upsertSQL, -1, &stmt, nil) == SQLITE_OK {
+            let now = ISO8601DateFormatter().string(from: Date())
+            sqlite3_bind_int64(stmt, 1, sqlite3_int64(userId))
+            sqlite3_bind_int64(stmt, 2, sqlite3_int64(setId))
+            sqlite3_bind_text(stmt, 3, (now as NSString).utf8String, -1, SQLITE_TRANSIENT)
+            sqlite3_bind_int64(stmt, 4, setTotalAttempts)
+            sqlite3_bind_int64(stmt, 5, setCorrectAttempts)
+            sqlite3_bind_double(stmt, 6, setAvgDifficulty)
+            sqlite3_bind_int64(stmt, 7, dueToday)
+            _ = sqlite3_step(stmt)
+            sqlite3_finalize(stmt)
         }
     }
     
-    // calculates average difficulty for the round using time-adjusted difficulties
-    private func calculateAverageDifficulty() -> Double 
-    {
-        let _answeredCards = orderedBatch.filter 
-        { 
-            $0.isCorrect != nil 
-        }
-        guard !_answeredCards.isEmpty else 
-        { 
-            return 0.0 
-        }
+    // Updates user set progress with average time taken
+    private func updateUserSetProgress(userId: Int, setId: Int, avgTimeTaken: Double, db: OpaquePointer?) {
+        guard let db = db else { return }
         
-        let _totalDifficulty = _answeredCards.reduce(0.0) 
-        { sum, card in
-            return sum + card.difficulty  // Use the time-adjusted difficulty
-        }
+        var stmt: OpaquePointer?
         
-        return _totalDifficulty / Double(_answeredCards.count)
-    }
-    
-    // calculates average time taken for the round
-    func calculateAverageTimeTaken() -> Double 
-    {
-        let _responseTimes = orderedBatch.compactMap 
-        { 
-            $0.responseTime 
-        }
-        guard !_responseTimes.isEmpty else 
-        { 
-            return 0.0 
-        }
+        let selectSQL = "SELECT avg_time_taken_memoryLadder, sessions_count_memory_ladder FROM set_progress WHERE user_id=? AND set_id=? LIMIT 1;"
         
-        return _responseTimes.reduce(0, +) / Double(_responseTimes.count)
-    }
-    
-    // upserts set_progress record with memory ladder specific fields only
-    private func upsertUserSetProgress(
-        db: OpaquePointer?,
-        userId: Int,
-        setId: Int,
-        avgTimeTaken: Double
-    ) 
-    {
-        guard let _db = db else 
-        { 
-            return 
-        }
+        var existingAvgTimeTaken = 0.0
+        var existingSessionsCount = 0
+        var existingRecordFound = false
         
-        var _stmt: OpaquePointer?
-        
-        let _selectSQL = "SELECT avg_time_taken_memoryLadder, sessions_count_memory_ladder FROM set_progress WHERE user_id=? AND set_id=? LIMIT 1;"
-        
-        var _existingAvgTimeTaken = 0.0
-        var _existingSessionsCount = 0
-        var _existingRecordFound = false
-        
-        if sqlite3_prepare_v2(_db, _selectSQL, -1, &_stmt, nil) == SQLITE_OK 
-        {
-            sqlite3_bind_int64(_stmt, 1, sqlite3_int64(userId))
-            sqlite3_bind_int64(_stmt, 2, sqlite3_int64(setId))
+        if sqlite3_prepare_v2(db, selectSQL, -1, &stmt, nil) == SQLITE_OK {
+            sqlite3_bind_int64(stmt, 1, sqlite3_int64(userId))
+            sqlite3_bind_int64(stmt, 2, sqlite3_int64(setId))
             
-            if sqlite3_step(_stmt) == SQLITE_ROW 
-            {
-                _existingAvgTimeTaken = sqlite3_column_double(_stmt, 0)
-                _existingSessionsCount = Int(sqlite3_column_int64(_stmt, 1))
-                _existingRecordFound = true
+            if sqlite3_step(stmt) == SQLITE_ROW {
+                existingAvgTimeTaken = sqlite3_column_double(stmt, 0)
+                existingSessionsCount = Int(sqlite3_column_int64(stmt, 1))
+                existingRecordFound = true
             }
-            sqlite3_finalize(_stmt)
+            sqlite3_finalize(stmt)
         }
         
-        let _newSessionsCount = _existingSessionsCount + 1
-        let _newAvgTimeTaken: Double
+        let newSessionsCount = existingSessionsCount + 1
+        let newAvgTimeTaken: Double
         
-        if _existingRecordFound && _existingSessionsCount > 0 
-        {
-            _newAvgTimeTaken = (_existingAvgTimeTaken * Double(_existingSessionsCount) + avgTimeTaken) / Double(_newSessionsCount)
-        } 
-        else 
-        {
-            _newAvgTimeTaken = avgTimeTaken
+        if existingRecordFound && existingSessionsCount > 0 {
+            newAvgTimeTaken = (existingAvgTimeTaken * Double(existingSessionsCount) + avgTimeTaken) / Double(newSessionsCount)
+        } else {
+            newAvgTimeTaken = avgTimeTaken
         }
         
-        let _upsertSQL = """
+        let upsertSQL = """
             INSERT INTO set_progress (
                 user_id, set_id, avg_time_taken_memoryLadder, sessions_count_memory_ladder, last_reviewed_at
             ) VALUES (?, ?, ?, ?, ?)
@@ -883,36 +778,82 @@ struct MemoryLadder: View
                 last_reviewed_at = excluded.last_reviewed_at
         """
         
-        if sqlite3_prepare_v2(_db, _upsertSQL, -1, &_stmt, nil) == SQLITE_OK 
-        {
-            let _now = ISO8601DateFormatter().string(from: Date())
+        if sqlite3_prepare_v2(db, upsertSQL, -1, &stmt, nil) == SQLITE_OK {
+            let now = ISO8601DateFormatter().string(from: Date())
             
-            sqlite3_bind_int64(_stmt, 1, sqlite3_int64(userId))
-            sqlite3_bind_int64(_stmt, 2, sqlite3_int64(setId))
-            sqlite3_bind_double(_stmt, 3, _newAvgTimeTaken)
-            sqlite3_bind_int64(_stmt, 4, sqlite3_int64(_newSessionsCount))
-            sqlite3_bind_text(_stmt, 5, (_now as NSString).utf8String, -1, SQLITE_TRANSIENT)
+            sqlite3_bind_int64(stmt, 1, sqlite3_int64(userId))
+            sqlite3_bind_int64(stmt, 2, sqlite3_int64(setId))
+            sqlite3_bind_double(stmt, 3, newAvgTimeTaken)
+            sqlite3_bind_int64(stmt, 4, sqlite3_int64(newSessionsCount))
+            sqlite3_bind_text(stmt, 5, (now as NSString).utf8String, -1, SQLITE_TRANSIENT)
             
-            _ = sqlite3_step(_stmt)
-            sqlite3_finalize(_stmt)
+            _ = sqlite3_step(stmt)
+            sqlite3_finalize(stmt)
         }
     }
     
+    // Calculates average time taken from current batch
+    private func calculateAverageTimeTaken() -> Double {
+        let responseTimes = orderedBatch.compactMap { $0.responseTime }
+        guard !responseTimes.isEmpty else { return 0.0 }
+        return responseTimes.reduce(0, +) / Double(responseTimes.count)
+    }
+    
+    // MARK: - Time-Adjusted Difficulty Calculation
+    
+    /// Calculates time-adjusted difficulty using a sophisticated mathematical formula
+    /// that considers response time relative to available time without drastically changing base difficulty
+    /// 
+    /// - Parameters:
+    ///   - sm2Quality: The SM2 quality score (1-5) where 5=perfect, 1=blackout
+    ///   - responseTime: Time taken by user to answer (seconds)
+    ///   - timeLimit: Total time available for the question (seconds)
+    /// - Returns: Adjusted difficulty value (1.0-5.0 scale where 5=easy, 1=hard)
+    func calculateTimeAdjustedDifficulty(
+        sm2Quality: Int,
+        responseTime: TimeInterval,
+        timeLimit: TimeInterval
+    ) -> Double {
+        // Handle edge cases
+        guard timeLimit > 0, responseTime >= 0 else {
+            return Double(sm2Quality)
+        }
+        
+        // Use SM2 quality as base difficulty (1-5 scale)
+        let baseDifficulty = Double(sm2Quality)
+        
+        // Calculate time ratio (0.0 = instant, 1.0 = used all time, >1.0 = overtime)
+        let timeRatio = responseTime / timeLimit
+        
+        // Time adjustment factor (maximum 0.5 points on 1-5 scale)
+        let maxAdjustment = 0.5
+        let timeAdjustmentFactor = maxAdjustment
+        
+        // Sigmoid transformation for smooth, bounded adjustment
+        // sigmoid(x) = 1 / (1 + exp(-8x)) where x = timeRatio - 0.5
+        // This creates a smooth curve that:
+        // - Gives negative adjustment for fast responses (timeRatio < 0.5)
+        // - Gives positive adjustment for slow responses (timeRatio > 0.5)
+        // - Is steep around 0.5 for responsiveness
+        let sigmoidInput = 8.0 * (timeRatio - 0.5)
+        let sigmoidValue = 1.0 / (1.0 + exp(-sigmoidInput))
+        
+        // Calculate time adjustment (-1.0 to +1.0, then scaled)
+        let timeAdjustment = (sigmoidValue - 0.5) * 2.0  // Maps [0,1] to [-1,1]
+        let scaledAdjustment = timeAdjustment * timeAdjustmentFactor
+        
+        // Apply adjustment to base difficulty
+        let adjustedDifficulty = baseDifficulty + scaledAdjustment
+        
+        // Clamp to valid range [1.0, 5.0]
+        return max(1.0, min(5.0, adjustedDifficulty))
+    }
+    
+    
     // maps sm-2 quality score to evaluation for scheduler updates
+    // Uses centralized method from LadderCard extension (DRY principle)
     private func evaluationFromQuality(_ q: Int) -> Evaluation 
     {
-        switch q 
-        {
-        case 5: 
-            return Evaluation(score: .perfect)
-        case 4: 
-            return Evaluation(score: .good)
-        case 3: 
-            return Evaluation(score: .hard)
-        case 2: 
-            return Evaluation(score: .nearMiss)
-        default: 
-            return Evaluation(score: .blackout)
-        }
+        return LadderCard.evaluationFromQuality(q)
     }
 }
