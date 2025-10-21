@@ -627,9 +627,22 @@ struct NewCardsView: View
                 sqlite3_finalize(stmt)
             }
             
+            // 5. Delete TicTacToe sessions (cascade will handle ttt_games)
+            let deleteTTTSessionsSQL = "DELETE FROM ttt_sessions WHERE user_id = ? AND set_id = ?;"
+            if sqlite3_prepare_v2(db, deleteTTTSessionsSQL, -1, &stmt, nil) == SQLITE_OK {
+                sqlite3_bind_int64(stmt, 1, userId)
+                sqlite3_bind_int64(stmt, 2, setId)
+                if sqlite3_step(stmt) == SQLITE_DONE {
+                    let tttDeleted = Int(sqlite3_changes(db))
+                    deletedItems += tttDeleted
+                    print("🗑️ Deleted \(tttDeleted) TicTacToe session(s)")
+                }
+                sqlite3_finalize(stmt)
+            }
+            
             DispatchQueue.main.async {
                 Sound.delete()
-                clearDataMessage = "Game data has been cleared for this set."
+                clearDataMessage = "Game data has been cleared for this set (including TicTacToe sessions and games)."
                 showClearDataResult = true
             }
         }

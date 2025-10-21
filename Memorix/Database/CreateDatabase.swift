@@ -451,7 +451,8 @@ public enum DatabaseManager
                 }
             }
             sqlite3_finalize(_pragmaStmt)
-            print("[DB] ladder_rounds columns: \(_cols)")
+            // Debug print removed - only needed during migration development
+            // print("[DB] ladder_rounds columns: \(_cols)")
         }
 
         let _createLadderRoundItemsSQL = 
@@ -498,6 +499,54 @@ public enum DatabaseManager
         // Note: card difficulty is now stored in flashcard_progress.avg_difficulty
 
         // Note: Calibration indexes are no longer needed as we use existing tables
+
+        // TicTacToe tables for advanced AI and adaptive learning
+        let _createTTTSessionsSQL = 
+        """
+        CREATE TABLE IF NOT EXISTS ttt_sessions (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            set_id INTEGER NOT NULL REFERENCES flashcard_sets(id) ON DELETE CASCADE,
+            started_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+            ended_at TEXT,
+            total_games INTEGER DEFAULT 0,
+            last_ai_depth INTEGER,
+            last_ai_tau REAL
+        );
+        """
+        try exec(db: _db, sql: _createTTTSessionsSQL)
+
+        let _createTTTGamesSQL = 
+        """
+        CREATE TABLE IF NOT EXISTS ttt_games (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            session_id INTEGER NOT NULL REFERENCES ttt_sessions(id) ON DELETE CASCADE,
+            started_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+            ended_at TEXT,
+            result TEXT NOT NULL CHECK (result IN ('win','loss','draw')),
+            ai_depth INTEGER NOT NULL,
+            ai_tau REAL NOT NULL,
+            human_accuracy REAL,
+            avg_q_time REAL,
+            moves_total INTEGER,
+            remediation_count INTEGER DEFAULT 0
+        );
+        """
+        try exec(db: _db, sql: _createTTTGamesSQL)
+
+        // TicTacToe indexes
+        try exec(
+            db: _db,
+            sql: "CREATE INDEX IF NOT EXISTS idx_ttt_sessions_user ON ttt_sessions(user_id);"
+        )
+        try exec(
+            db: _db,
+            sql: "CREATE INDEX IF NOT EXISTS idx_ttt_sessions_set ON ttt_sessions(set_id);"
+        )
+        try exec(
+            db: _db,
+            sql: "CREATE INDEX IF NOT EXISTS idx_ttt_games_session ON ttt_games(session_id);"
+        )
 
         try syncUserFoldersWithDatabase(db: _db)
     }

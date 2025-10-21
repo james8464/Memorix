@@ -172,15 +172,17 @@ class TicTacToeGameEngine: ObservableObject
         _gameMode = gameMode
     }
     
-    /// Makes an AI move (simple strategy)
-    func makeAIMove(gameMode: TicTacToeGameMode)
+    /// Makes an AI move with adaptive difficulty
+    func makeAIMove(gameMode: TicTacToeGameMode, aiEngine: TicTacToeAIEngine, depth: Int, tau: Double)
     {
         guard gameMode == .playerVsComputer && _currentPlayer == .o && _gameState == .playing else
         {
             return
         }
         
-        let aiMove = getBestMove()
+        print("🤖 AI MOVE: depth=\(depth) tau=\(tau)")
+        let aiMove = aiEngine.getBestMove(board: _board, depth: depth, tau: tau, player: .o)
+        print("🤖 AI CHOSE: (\(aiMove.row),\(aiMove.column))")
         _ = makeMove(at: aiMove)
     }
     
@@ -409,7 +411,26 @@ struct TicTacToeView: View
     // Flashcard progress tracking
     private let _scheduler = SM2Scheduler()
     @State private var _database: OpaquePointer?
-    @State private var _answeredQuestions: [(question: Flashcard, isCorrect: Bool)] = []
+    
+    // Advanced AI and adaptive learning state
+    @State private var _aiEngine = TicTacToeAIEngine()
+    @State private var _questionSelector = TTTQuestionSelector()
+    @State private var _userTheta: Double = 0.0
+    @State private var _sm2Snapshots: [Int: SM2Snapshot] = [:]
+    @State private var _flashcardIdMapping: [String: Int] = [:]
+    @State private var _currentAIConfig: TTTAIConfig = TTTAIConfig(depth: 4, tau: 0.5)
+    
+    // Game tracking for persistence
+    @State private var _currentSessionId: Int64? = nil
+    @State private var _gameStats = TTTGameStats()
+    @State private var _gameMoves: [TTTMove] = []
+    @State private var _currentMoveStartTime: Date? = nil
+    @State private var _wasRemediationRequired = false
+    
+    // Error handling
+    @State private var _showSaveError = false
+    @State private var _saveErrorMessage = ""
+    @State private var _lastCommitStatus = "pending"
     
     init(set: FlashcardSet, gameMode: TicTacToeGameMode, onBack: @escaping () -> Void) {
         self.set = set
@@ -464,6 +485,15 @@ struct TicTacToeView: View
             {
                 _gameEngine.resetGame()
                 _gameResetTrigger += 1
+                
+                // Reset game tracking state
+                _gameStats = TTTGameStats()
+                _gameMoves.removeAll()
+                _lastCommitStatus = "pending"
+                _showSaveError = false
+                
+                // Clear AI transposition cache for new game
+                _aiEngine.clearCache()
             }
             Button("Exit", role: .cancel)
             {
@@ -479,6 +509,12 @@ struct TicTacToeView: View
         }
         .onDisappear
         {
+            // End TTT session
+            if let userId = _sessionUserId, let setId = _sessionSetId
+            {
+                TTTSessionDAO.shared.endSession(userId: userId, setId: setId)
+            }
+            
             if _sessionStarted, !_sessionEnded, let userId = _sessionUserId, let setId = _sessionSetId
             {
                 GameSessionTracker.shared.endSession(userId: userId, setId: setId, mode: .ticTacToe)
@@ -743,17 +779,98 @@ struct TicTacToeView: View
         return cards[randomIndex]
     }
     
-    // Show the question popup
+    // Show the question popup with adaptive question selection
     private func displayQuestionPopup()
     {
-        guard let question = getRandomFlashcard() else { return }
-        _currentQuestion = question
+        guard let position = _pendingMove else { return }
+        
+        // Calculate tactical score for this position
+        let tacticalScore = _questionSelector.calculateTacticalScore(
+            board: _gameEngine.board,
+            position: position,
+            player: _gameEngine.currentPlayer
+        )
+        
+        // Load all flashcards
+        let allFlashcards = loadCardsFromSet()
+        
+        // Create flashcard-id tuples
+        let allCandidates: [(flashcard: Flashcard, flashcardId: Int)] = allFlashcards.compactMap { flashcard in
+            guard let flashcardId = _questionSelector.getFlashcardId(flashcard: flashcard, mapping: _flashcardIdMapping) else {
+                return nil
+            }
+            return (flashcard: flashcard, flashcardId: flashcardId)
+        }
+        
+        // Get remediation cards
+        let remediationCandidates = _questionSelector.getRemediationCards(
+            allCards: allCandidates,
+            sm2Data: _sm2Snapshots
+        )
+        
+        // Determine question selection strategy
+        let selectedCandidate: (flashcard: Flashcard, flashcardId: Int)?
+        
+        // High-value squares (tactical score >= 2) require remediation first
+        if tacticalScore >= 2 && !remediationCandidates.isEmpty {
+            // Remediation mode: select from struggle cards with harder target P
+            selectedCandidate = _questionSelector.selectFlashcard(
+                candidates: remediationCandidates,
+                sm2Data: _sm2Snapshots,
+                userTheta: _userTheta,
+                targetP: 0.55  // Harder questions for remediation
+            )
+            _wasRemediationRequired = true
+            
+            #if DEBUG_TTT
+            print("[TTT][REMEDIATION] tactical=\(tacticalScore) remediationCards=\(remediationCandidates.count) selected=\(selectedCandidate?.flashcardId ?? -1)")
+            #endif
+        } else {
+            // Normal adaptive selection based on tactical score
+            let targetP = _questionSelector.tacticalScoreToTargetP(tacticalScore: tacticalScore)
+            selectedCandidate = _questionSelector.selectFlashcard(
+                candidates: allCandidates,
+                sm2Data: _sm2Snapshots,
+                userTheta: _userTheta,
+                targetP: targetP
+            )
+            _wasRemediationRequired = false
+            
+            #if DEBUG_TTT
+            print("[TTT][SELECT] pos=(\(position.row),\(position.column)) tactical=\(tacticalScore) targetP=\(String(format: "%.2f", targetP)) selected=\(selectedCandidate?.flashcardId ?? -1)")
+            #endif
+        }
+        
+        // Fallback to random if adaptive selection fails
+        guard let candidate = selectedCandidate else {
+            // Fallback: use random selection
+            print("🎲 FALLBACK: Using random question selection (no SM2 data)")
+            guard let randomFlashcard = getRandomFlashcard() else { return }
+            _currentQuestion = randomFlashcard
+            _userAnswer = ""
+            _isAnswerCorrect = nil
+            _isWaitingForDelay = false
+            _isAnimatingOut = false
+            _isAnimatingIn = false
+            _showQuestionPopup = true
+            _currentMoveStartTime = Date()
+            
+            withAnimation(.easeOut(duration: 0.3)) {
+                _isAnimatingIn = true
+            }
+            return
+        }
+        
+        // Use selected flashcard
+        print("🎯 ADAPTIVE: Selected card \(candidate.flashcardId) for tactical score \(tacticalScore)")
+        _currentQuestion = candidate.flashcard
         _userAnswer = ""
         _isAnswerCorrect = nil
         _isWaitingForDelay = false
         _isAnimatingOut = false
         _isAnimatingIn = false
         _showQuestionPopup = true
+        _currentMoveStartTime = Date()
         
         // Start entrance animation
         withAnimation(.easeOut(duration: 0.3)) {
@@ -764,11 +881,24 @@ struct TicTacToeView: View
     // Check if user's answer is correct
     private func checkAnswer() 
     {
-        guard let question = _currentQuestion else { return }
+        guard let question = _currentQuestion, let position = _pendingMove else { return }
         let userAnswerTrimmed = _userAnswer.trimmingCharacters(in: .whitespacesAndNewlines)
         let correctAnswer = question.plainDefinition
         
         _isAnswerCorrect = userAnswerTrimmed.lowercased() == correctAnswer.lowercased()
+        
+        // Calculate response time
+        let responseTime = _currentMoveStartTime.map { Date().timeIntervalSince($0) } ?? 0.0
+        
+        // Get flashcard ID for tracking
+        let flashcardId = _questionSelector.getFlashcardId(flashcard: question, mapping: _flashcardIdMapping)
+        
+        // Calculate tactical score for this position
+        let tacticalScore = _questionSelector.calculateTacticalScore(
+            board: _gameEngine.board,
+            position: position,
+            player: _gameEngine.currentPlayer
+        )
         
         // Track the answered question for database updates
         // Only track Player X's questions in player vs player mode
@@ -778,7 +908,20 @@ struct TicTacToeView: View
         
         if shouldTrackQuestion
         {
-            _answeredQuestions.append((question: question, isCorrect: _isAnswerCorrect == true))
+            // Create TTTMove for persistence
+            let move = TTTMove(
+                position: position,
+                flashcardId: flashcardId,
+                isCorrect: _isAnswerCorrect,
+                responseTime: responseTime,
+                tacticalScore: tacticalScore,
+                predictedP: flashcardId.flatMap { _sm2Snapshots[$0] }.map { _questionSelector.predictedProbability(theta: _userTheta, difficulty: $0.avgDifficulty) },
+                targetP: _wasRemediationRequired ? 0.55 : _questionSelector.tacticalScoreToTargetP(tacticalScore: tacticalScore)
+            )
+            _gameMoves.append(move)
+            
+            // Update game stats
+            _gameStats.recordMove(isCorrect: _isAnswerCorrect == true, responseTime: responseTime, wasRemediation: _wasRemediationRequired)
         }
         
         if _isAnswerCorrect == true 
@@ -810,7 +953,7 @@ struct TicTacToeView: View
                         // If it's now the AI's turn, make the AI move immediately
                         if gameMode == .playerVsComputer && _gameEngine.currentPlayer == .o && _gameEngine.gameState == .playing
                         {
-                            _gameEngine.makeAIMove(gameMode: gameMode)
+                            _gameEngine.makeAIMove(gameMode: gameMode, aiEngine: _aiEngine, depth: _currentAIConfig.depth, tau: _currentAIConfig.tau)
                         }
                     }
                     
@@ -854,6 +997,9 @@ struct TicTacToeView: View
     // Setup database and session tracking
     private func setupDatabaseAndSession() 
     {
+        // DEBUG TEST - This should always appear
+        print("🔧 TTT DEBUG TEST - setupDatabaseAndSession called")
+        
         let setName = set.name
         
         do 
@@ -892,7 +1038,48 @@ struct TicTacToeView: View
             sqlite3_finalize(statement)
         }
         
-        // Start session tracking
+        // Fetch user theta for adaptive AI
+        if let userId = _sessionUserId, let setId = _sessionSetId {
+            let thetaSQL = "SELECT user_theta FROM set_progress WHERE user_id=? AND set_id=? LIMIT 1;"
+            if sqlite3_prepare_v2(_database, thetaSQL, -1, &statement, nil) == SQLITE_OK {
+                sqlite3_bind_int64(statement, 1, sqlite3_int64(userId))
+                sqlite3_bind_int64(statement, 2, sqlite3_int64(setId))
+                if sqlite3_step(statement) == SQLITE_ROW {
+                    _userTheta = sqlite3_column_double(statement, 0)
+                }
+                sqlite3_finalize(statement)
+            }
+            
+            #if DEBUG_TTT
+            print("[TTT][SETUP] User theta: \(String(format: "%.3f", _userTheta))")
+            #endif
+            
+            // Configure AI based on user theta
+            _currentAIConfig = TTTAIConfig.adaptive(userTheta: _userTheta)
+            
+            #if DEBUG_TTT
+            print("[TTT][SETUP] AI config: depth=\(_currentAIConfig.depth) tau=\(String(format: "%.2f", _currentAIConfig.tau))")
+            #endif
+            
+            // Prefetch SM2 data for adaptive question selection
+            _sm2Snapshots = _questionSelector.prefetchFlashcardData(userId: userId, setId: setId)
+            
+            // Load flashcards and create ID mapping
+            let flashcards = loadCardsFromSet()
+            _flashcardIdMapping = _questionSelector.createFlashcardIdMapping(userId: userId, setId: setId, flashcards: flashcards)
+            
+            // Start TTT session
+            _currentSessionId = TTTSessionDAO.shared.startSession(userId: userId, setId: setId)
+            
+            #if DEBUG_TTT
+            print("[TTT][SETUP] Session started: \(_currentSessionId ?? -1)")
+            #endif
+            
+            // Clear AI transposition cache for the first game
+            _aiEngine.clearCache()
+        }
+        
+        // Start legacy session tracking
         if let userId = _sessionUserId, let setId = _sessionSetId 
         {
             GameSessionTracker.shared.startSession(userId: userId, setId: setId, mode: .ticTacToe)
@@ -901,95 +1088,50 @@ struct TicTacToeView: View
         }
     }
     
-    // Ensure flashcard exists in database and return its ID
-    private func ensureFlashcardId(for question: Flashcard) -> Int64?
-    {
-        guard let database = self._database else 
-        {
-            return nil
-        }
-        guard let sessionSetId = self._sessionSetId else 
-        {
-            return nil
-        }
-        
-        var statement: OpaquePointer?
-        
-        // Get plain text versions for database operations
-        let term = question.plainTerm
-        let definition = question.plainDefinition
-        
-        guard !term.isEmpty, !definition.isEmpty else 
-        {
-            return nil
-        }
-        
-        var flashcardId: Int64 = 0
-        
-        // First, try to find existing flashcard
-        let findSQL = "SELECT id FROM flashcards WHERE set_id=? AND term=? AND definition=? LIMIT 1;"
-        if sqlite3_prepare_v2(database, findSQL, -1, &statement, nil) == SQLITE_OK 
-        {
-            sqlite3_bind_int64(statement, 1, Int64(sessionSetId))
-            sqlite3_bind_text(statement, 2, (term as NSString).utf8String, -1, SQLITE_TRANSIENT)
-            sqlite3_bind_text(statement, 3, (definition as NSString).utf8String, -1, SQLITE_TRANSIENT)
-            
-            if sqlite3_step(statement) == SQLITE_ROW 
-            {
-                flashcardId = sqlite3_column_int64(statement, 0)
-            }
-            sqlite3_finalize(statement)
-        }
-        
-        // If not found, create new flashcard
-        if flashcardId == 0 
-        {
-            let nextId = DatabaseManager.nextAvailableId(db: database, table: "flashcards") ?? 1
-            let insertSQL = "INSERT INTO flashcards (id, set_id, term, definition) VALUES (?,?,?,?);"
-            
-            if sqlite3_prepare_v2(database, insertSQL, -1, &statement, nil) == SQLITE_OK 
-            {
-                sqlite3_bind_int64(statement, 1, sqlite3_int64(nextId))
-                sqlite3_bind_int64(statement, 2, Int64(sessionSetId))
-                sqlite3_bind_text(statement, 3, (term as NSString).utf8String, -1, SQLITE_TRANSIENT)
-                sqlite3_bind_text(statement, 4, (definition as NSString).utf8String, -1, SQLITE_TRANSIENT)
-                
-                if sqlite3_step(statement) == SQLITE_DONE 
-                {
-                    flashcardId = sqlite3_int64(nextId)
-                }
-                sqlite3_finalize(statement)
-            }
-        }
-        
-        return flashcardId == 0 ? nil : flashcardId
-    }
     
-    // Commit all answered questions to the database
-    private func commitAnsweredQuestions() 
-    {
-        guard let userId = _sessionUserId else { return }
-        
-        for (question, isCorrect) in _answeredQuestions 
-        {
-            let score: Score = isCorrect ? .good : .blackout
-            let evaluation = Evaluation(score: score)
-            
-            if let flashcardId = ensureFlashcardId(for: question) 
-            {
-                _scheduler.updateProgress(for: Int(flashcardId), userId: userId, evaluation: evaluation)
-            }
-        }
-        
-        // Clear the answered questions array
-        _answeredQuestions.removeAll()
-    }
     
     // Finish the game and update database
     private func finishGame() 
     {
-        // Commit all answered questions to the database
-        commitAnsweredQuestions()
+        // Determine result
+        let result: String
+        switch _gameEngine.gameState {
+        case .won(let player, _):
+            result = (player == .x) ? "win" : "loss"
+        case .draw:
+            result = "draw"
+        default:
+            result = "draw"
+        }
+        
+        // Persist game using DAO
+        if let userId = _sessionUserId, let setId = _sessionSetId {
+            let persistResult = TTTSessionDAO.shared.persistGame(
+                userId: userId,
+                setId: setId,
+                gameStats: _gameStats,
+                moves: _gameMoves,
+                result: result,
+                aiDepth: _currentAIConfig.depth,
+                aiTau: _currentAIConfig.tau
+            )
+            
+            switch persistResult {
+            case .success(let ids):
+                _lastCommitStatus = "success"
+                #if DEBUG_TTT
+                print("[TTT][FINISH] Game persisted successfully - session=\(ids.sessionId) game=\(ids.gameId)")
+                writeGameAnalyticsToJSON(gameId: ids.gameId, stats: _gameStats, aiConfig: _currentAIConfig, result: result)
+                #endif
+            case .failure(let error):
+                _lastCommitStatus = "failed"
+                _showSaveError = true
+                _saveErrorMessage = error.message
+                #if DEBUG_TTT
+                print("[TTT][ERROR] Game persistence failed: \(error.message)")
+                #endif
+            }
+        }
         
         // End session tracking
         if _sessionStarted, !_sessionEnded, let userId = _sessionUserId, let setId = _sessionSetId 
@@ -998,6 +1140,41 @@ struct TicTacToeView: View
             _sessionEnded = true
         }
     }
+    
+    // MARK: - Debug Analytics
+    
+    #if DEBUG_TTT
+    private func writeGameAnalyticsToJSON(gameId: Int64, stats: TTTGameStats, aiConfig: TTTAIConfig, result: String) {
+        let analytics: [String: Any] = [
+            "gameId": gameId,
+            "timestamp": ISO8601DateFormatter().string(from: Date()),
+            "userTheta": _userTheta,
+            "aiDepth": aiConfig.depth,
+            "aiTau": aiConfig.tau,
+            "questionsAsked": stats.totalMoves,
+            "accuracy": stats.humanAccuracy,
+            "avgQuestionTime": stats.avgQuestionTime,
+            "result": result,
+            "prunedNodes": _aiEngine.lastPrunedCount,
+            "cacheHits": _aiEngine.lastCacheHits,
+            "remediationTriggered": stats.remediationRequiredCount,
+            "commitStatus": _lastCommitStatus
+        ]
+        
+        let tempDir = FileManager.default.temporaryDirectory
+        let fileName = "ttt_game_\(gameId)_\(Date().timeIntervalSince1970).json"
+        let fileURL = tempDir.appendingPathComponent("memorix_ttt_logs").appendingPathComponent(fileName)
+        
+        do {
+            try FileManager.default.createDirectory(at: fileURL.deletingLastPathComponent(), withIntermediateDirectories: true)
+            let jsonData = try JSONSerialization.data(withJSONObject: analytics, options: .prettyPrinted)
+            try jsonData.write(to: fileURL)
+            print("[TTT][JSON] Analytics written to \(fileURL.path)")
+        } catch {
+            print("[TTT][JSON ERROR] Failed to write analytics: \(error)")
+        }
+    }
+    #endif
     
     // MARK: - Question Popup UI
     

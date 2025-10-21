@@ -1,0 +1,497 @@
+//
+//  TTTSessionDAO.swift
+//  Memorix
+//
+//  Data Access Object for TicTacToe session and game persistence with ACID transactions
+//
+
+import Foundation
+import SQLite3
+
+fileprivate let SQLITE_TRANSIENT = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
+
+/// Persistence error types
+enum TTTPersistenceError: Error {
+    case databaseError(String)
+    
+    var message: String {
+        switch self {
+        case .databaseError(let msg):
+            return msg
+        }
+    }
+}
+
+/// Data Access Object for TicTacToe sessions and games
+final class TTTSessionDAO {
+    
+    static let shared = TTTSessionDAO()
+    
+    private init() {}
+    
+    // MARK: - Session Management
+    
+    /// Start or get existing open session for user and set
+    func startSession(userId: Int, setId: Int) -> Int64? {
+        do {
+            _ = try DatabaseManager.ensureDatabaseExists()
+        } catch {
+            print("[TTT][DAO ERROR] Database ensure failed: \(error)")
+            return nil
+        }
+        
+        var db: OpaquePointer?
+        guard sqlite3_open(DatabaseManager.databaseURL.path, &db) == SQLITE_OK else {
+            print("[TTT][DAO ERROR] Failed to open database")
+            return nil
+        }
+        defer { if let db { sqlite3_close(db) } }
+        
+        _ = sqlite3_exec(db, "PRAGMA foreign_keys = ON;", nil, nil, nil)
+        
+        var stmt: OpaquePointer?
+        
+        // Check for existing open session
+        let selectSQL = "SELECT id FROM ttt_sessions WHERE user_id=? AND set_id=? AND ended_at IS NULL LIMIT 1;"
+        var existingId: Int64 = 0
+        
+        if sqlite3_prepare_v2(db, selectSQL, -1, &stmt, nil) == SQLITE_OK {
+            sqlite3_bind_int64(stmt, 1, sqlite3_int64(userId))
+            sqlite3_bind_int64(stmt, 2, sqlite3_int64(setId))
+            if sqlite3_step(stmt) == SQLITE_ROW {
+                existingId = sqlite3_column_int64(stmt, 0)
+            }
+            sqlite3_finalize(stmt)
+        }
+        
+        if existingId != 0 {
+            #if DEBUG_TTT
+            print("[TTT][DAO] Found existing open session: \(existingId)")
+            #endif
+            return existingId
+        }
+        
+        // Create new session
+        let nextId = DatabaseManager.nextAvailableId(db: db, table: "ttt_sessions") ?? 1
+        let insertSQL = "INSERT INTO ttt_sessions (id, user_id, set_id, started_at, total_games) VALUES (?, ?, ?, ?, 0);"
+        
+        if sqlite3_prepare_v2(db, insertSQL, -1, &stmt, nil) == SQLITE_OK {
+            let now = ISO8601DateFormatter().string(from: Date())
+            sqlite3_bind_int64(stmt, 1, nextId)
+            sqlite3_bind_int64(stmt, 2, sqlite3_int64(userId))
+            sqlite3_bind_int64(stmt, 3, sqlite3_int64(setId))
+            sqlite3_bind_text(stmt, 4, (now as NSString).utf8String, -1, SQLITE_TRANSIENT)
+            
+            if sqlite3_step(stmt) == SQLITE_DONE {
+                sqlite3_finalize(stmt)
+                #if DEBUG_TTT
+                print("[TTT][DAO] Created new session: \(nextId)")
+                #endif
+                return nextId
+            }
+            sqlite3_finalize(stmt)
+        }
+        
+        print("[TTT][DAO ERROR] Failed to create session")
+        return nil
+    }
+    
+    /// End the active session for user and set
+    func endSession(userId: Int, setId: Int) {
+        DatabaseManager.databaseQueue.async {
+            do {
+                _ = try DatabaseManager.ensureDatabaseExists()
+            } catch {
+                print("[TTT][DAO ERROR] Database ensure failed: \(error)")
+                return
+            }
+            
+            var db: OpaquePointer?
+            guard sqlite3_open(DatabaseManager.databaseURL.path, &db) == SQLITE_OK else {
+                print("[TTT][DAO ERROR] Failed to open database")
+                return
+            }
+            defer { if let db { sqlite3_close(db) } }
+            
+            _ = sqlite3_exec(db, "PRAGMA foreign_keys = ON;", nil, nil, nil)
+            
+            var stmt: OpaquePointer?
+            
+            // Find open session
+            let selectSQL = "SELECT id FROM ttt_sessions WHERE user_id=? AND set_id=? AND ended_at IS NULL LIMIT 1;"
+            var sessionId: Int64 = 0
+            
+            if sqlite3_prepare_v2(db, selectSQL, -1, &stmt, nil) == SQLITE_OK {
+                sqlite3_bind_int64(stmt, 1, sqlite3_int64(userId))
+                sqlite3_bind_int64(stmt, 2, sqlite3_int64(setId))
+                if sqlite3_step(stmt) == SQLITE_ROW {
+                    sessionId = sqlite3_column_int64(stmt, 0)
+                }
+                sqlite3_finalize(stmt)
+            }
+            
+            guard sessionId != 0 else {
+                #if DEBUG_TTT
+                print("[TTT][DAO] No open session to end")
+                #endif
+                return
+            }
+            
+            // Update session end time
+            let updateSQL = "UPDATE ttt_sessions SET ended_at=? WHERE id=?;"
+            if sqlite3_prepare_v2(db, updateSQL, -1, &stmt, nil) == SQLITE_OK {
+                let now = ISO8601DateFormatter().string(from: Date())
+                sqlite3_bind_text(stmt, 1, (now as NSString).utf8String, -1, SQLITE_TRANSIENT)
+                sqlite3_bind_int64(stmt, 2, sessionId)
+                
+                if sqlite3_step(stmt) == SQLITE_DONE {
+                    #if DEBUG_TTT
+                    print("[TTT][DAO] Ended session: \(sessionId)")
+                    #endif
+                }
+                sqlite3_finalize(stmt)
+            }
+        }
+    }
+    
+    // MARK: - Transactional Game Persistence
+    
+    /// Persist a complete game with all moves in a single ACID transaction
+    func persistGame(
+        userId: Int,
+        setId: Int,
+        gameStats: TTTGameStats,
+        moves: [TTTMove],
+        result: String,
+        aiDepth: Int,
+        aiTau: Double
+    ) -> Result<(sessionId: Int64, gameId: Int64), TTTPersistenceError> {
+        
+        do {
+            _ = try DatabaseManager.ensureDatabaseExists()
+        } catch {
+            return .failure(.databaseError("Database initialization failed: \(error.localizedDescription)"))
+        }
+        
+        var db: OpaquePointer?
+        guard sqlite3_open(DatabaseManager.databaseURL.path, &db) == SQLITE_OK else {
+            return .failure(.databaseError("Failed to open database"))
+        }
+        defer { if let db { sqlite3_close(db) } }
+        
+        _ = sqlite3_exec(db, "PRAGMA foreign_keys = ON;", nil, nil, nil)
+        
+        // BEGIN TRANSACTION
+        if sqlite3_exec(db, "BEGIN TRANSACTION;", nil, nil, nil) != SQLITE_OK {
+            let msg = String(cString: sqlite3_errmsg(db))
+            return .failure(.databaseError("Failed to begin transaction: \(msg)"))
+        }
+        
+        func rollback(_ msg: String) -> Result<(sessionId: Int64, gameId: Int64), TTTPersistenceError> {
+            _ = sqlite3_exec(db, "ROLLBACK;", nil, nil, nil)
+            print("[TTT][DAO ERROR] \(msg)")
+            return .failure(.databaseError(msg))
+        }
+        
+        var stmt: OpaquePointer?
+        
+        // 1. Get or create session
+        var sessionId: Int64 = 0
+        let selectSessionSQL = "SELECT id FROM ttt_sessions WHERE user_id=? AND set_id=? AND ended_at IS NULL LIMIT 1;"
+        
+        if sqlite3_prepare_v2(db, selectSessionSQL, -1, &stmt, nil) == SQLITE_OK {
+            sqlite3_bind_int64(stmt, 1, sqlite3_int64(userId))
+            sqlite3_bind_int64(stmt, 2, sqlite3_int64(setId))
+            if sqlite3_step(stmt) == SQLITE_ROW {
+                sessionId = sqlite3_column_int64(stmt, 0)
+            }
+            sqlite3_finalize(stmt)
+        } else {
+            return rollback("Failed to query session")
+        }
+        
+        // Create session if not found
+        if sessionId == 0 {
+            let nextId = DatabaseManager.nextAvailableId(db: db, table: "ttt_sessions") ?? 1
+            let insertSessionSQL = "INSERT INTO ttt_sessions (id, user_id, set_id, started_at, total_games) VALUES (?, ?, ?, ?, 0);"
+            
+            if sqlite3_prepare_v2(db, insertSessionSQL, -1, &stmt, nil) == SQLITE_OK {
+                let now = ISO8601DateFormatter().string(from: Date())
+                sqlite3_bind_int64(stmt, 1, nextId)
+                sqlite3_bind_int64(stmt, 2, sqlite3_int64(userId))
+                sqlite3_bind_int64(stmt, 3, sqlite3_int64(setId))
+                sqlite3_bind_text(stmt, 4, (now as NSString).utf8String, -1, SQLITE_TRANSIENT)
+                
+                if sqlite3_step(stmt) == SQLITE_DONE {
+                    sessionId = nextId
+                } else {
+                    sqlite3_finalize(stmt)
+                    return rollback("Failed to create session")
+                }
+                sqlite3_finalize(stmt)
+            } else {
+                return rollback("Failed to prepare session insert")
+            }
+        }
+        
+        // 2. Update session stats
+        let updateSessionSQL = """
+            UPDATE ttt_sessions 
+            SET total_games = total_games + 1, last_ai_depth = ?, last_ai_tau = ? 
+            WHERE id = ?;
+        """
+        
+        if sqlite3_prepare_v2(db, updateSessionSQL, -1, &stmt, nil) == SQLITE_OK {
+            sqlite3_bind_int64(stmt, 1, sqlite3_int64(aiDepth))
+            sqlite3_bind_double(stmt, 2, aiTau)
+            sqlite3_bind_int64(stmt, 3, sessionId)
+            
+            if sqlite3_step(stmt) != SQLITE_DONE {
+                sqlite3_finalize(stmt)
+                return rollback("Failed to update session")
+            }
+            sqlite3_finalize(stmt)
+        } else {
+            return rollback("Failed to prepare session update")
+        }
+        
+        // 3. Insert game record
+        let nextGameId = DatabaseManager.nextAvailableId(db: db, table: "ttt_games") ?? 1
+        let insertGameSQL = """
+            INSERT INTO ttt_games 
+            (id, session_id, started_at, ended_at, result, ai_depth, ai_tau, human_accuracy, avg_q_time, moves_total, remediation_count)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+        """
+        
+        var gameId: Int64 = 0
+        if sqlite3_prepare_v2(db, insertGameSQL, -1, &stmt, nil) == SQLITE_OK {
+            let now = ISO8601DateFormatter().string(from: Date())
+            sqlite3_bind_int64(stmt, 1, nextGameId)
+            sqlite3_bind_int64(stmt, 2, sessionId)
+            sqlite3_bind_text(stmt, 3, (now as NSString).utf8String, -1, SQLITE_TRANSIENT)
+            sqlite3_bind_text(stmt, 4, (now as NSString).utf8String, -1, SQLITE_TRANSIENT)
+            sqlite3_bind_text(stmt, 5, (result as NSString).utf8String, -1, SQLITE_TRANSIENT)
+            sqlite3_bind_int64(stmt, 6, sqlite3_int64(aiDepth))
+            sqlite3_bind_double(stmt, 7, aiTau)
+            sqlite3_bind_double(stmt, 8, gameStats.humanAccuracy)
+            sqlite3_bind_double(stmt, 9, gameStats.avgQuestionTime)
+            sqlite3_bind_int64(stmt, 10, sqlite3_int64(gameStats.totalMoves))
+            sqlite3_bind_int64(stmt, 11, sqlite3_int64(gameStats.remediationRequiredCount))
+            
+            if sqlite3_step(stmt) == SQLITE_DONE {
+                gameId = nextGameId
+            } else {
+                sqlite3_finalize(stmt)
+                return rollback("Failed to insert game")
+            }
+            sqlite3_finalize(stmt)
+        } else {
+            return rollback("Failed to prepare game insert")
+        }
+        
+        // 4. Update flashcard progress using SM2Scheduler for each answered question
+        let scheduler = SM2Scheduler()
+        var flashcardsUpdated = 0
+        
+        for move in moves {
+            guard let flashcardId = move.flashcardId,
+                  let isCorrect = move.isCorrect else {
+                continue
+            }
+            
+            // Map correctness to SM2 evaluation
+            let evaluation: Evaluation
+            if isCorrect {
+                evaluation = Evaluation(score: .good)
+            } else {
+                evaluation = Evaluation(score: .blackout)
+            }
+            
+            // Update progress using existing connection (skip set_progress update, we'll do it in bulk)
+            scheduler.updateProgressWithConnection(
+                db: db,
+                for: flashcardId,
+                userId: userId,
+                evaluation: evaluation,
+                skipSetProgressUpdate: true
+            )
+            
+            flashcardsUpdated += 1
+        }
+        
+        // 5. Update set_progress aggregates
+        var setTotalAttempts: Int64 = 0
+        var setCorrectAttempts: Int64 = 0
+        var setAvgDifficulty: Double = 0.0
+        var dueToday: Int64 = 0
+        
+        let aggSQL = """
+            SELECT 
+                IFNULL(SUM(total_attempts),0),
+                IFNULL(SUM(correct_attempts),0),
+                IFNULL(AVG(NULLIF(avg_difficulty,0.0)),0.0)
+            FROM flashcard_progress p
+            JOIN flashcards f ON f.id = p.flashcard_id
+            WHERE p.user_id=? AND f.set_id=?;
+        """
+        
+        if sqlite3_prepare_v2(db, aggSQL, -1, &stmt, nil) == SQLITE_OK {
+            sqlite3_bind_int64(stmt, 1, sqlite3_int64(userId))
+            sqlite3_bind_int64(stmt, 2, sqlite3_int64(setId))
+            if sqlite3_step(stmt) == SQLITE_ROW {
+                setTotalAttempts = sqlite3_column_int64(stmt, 0)
+                setCorrectAttempts = sqlite3_column_int64(stmt, 1)
+                setAvgDifficulty = sqlite3_column_double(stmt, 2)
+            }
+            sqlite3_finalize(stmt)
+        } else {
+            return rollback("Failed to aggregate flashcard progress")
+        }
+        
+        let dueSQL = """
+            SELECT 
+                SUM(CASE WHEN p.next_due_at IS NULL OR date(p.next_due_at) = date('now') THEN 1 ELSE 0 END) AS due_today
+            FROM flashcard_progress p
+            JOIN flashcards f ON f.id = p.flashcard_id
+            WHERE p.user_id=? AND f.set_id=?;
+        """
+        
+        if sqlite3_prepare_v2(db, dueSQL, -1, &stmt, nil) == SQLITE_OK {
+            sqlite3_bind_int64(stmt, 1, sqlite3_int64(userId))
+            sqlite3_bind_int64(stmt, 2, sqlite3_int64(setId))
+            if sqlite3_step(stmt) == SQLITE_ROW {
+                dueToday = sqlite3_column_int64(stmt, 0)
+            }
+            sqlite3_finalize(stmt)
+        } else {
+            return rollback("Failed to compute due counts")
+        }
+        
+        let upsertSQL = """
+            INSERT INTO set_progress (user_id, set_id, last_reviewed_at, total_attempts, correct_attempts, avg_difficulty, cards_due_today)
+            VALUES (?,?,?,?,?,?,?)
+            ON CONFLICT(user_id, set_id) DO UPDATE SET
+                last_reviewed_at=excluded.last_reviewed_at,
+                total_attempts=excluded.total_attempts,
+                correct_attempts=excluded.correct_attempts,
+                avg_difficulty=excluded.avg_difficulty,
+                cards_due_today=excluded.cards_due_today;
+        """
+        
+        if sqlite3_prepare_v2(db, upsertSQL, -1, &stmt, nil) == SQLITE_OK {
+            let now = ISO8601DateFormatter().string(from: Date())
+            sqlite3_bind_int64(stmt, 1, sqlite3_int64(userId))
+            sqlite3_bind_int64(stmt, 2, sqlite3_int64(setId))
+            sqlite3_bind_text(stmt, 3, (now as NSString).utf8String, -1, SQLITE_TRANSIENT)
+            sqlite3_bind_int64(stmt, 4, setTotalAttempts)
+            sqlite3_bind_int64(stmt, 5, setCorrectAttempts)
+            sqlite3_bind_double(stmt, 6, setAvgDifficulty)
+            sqlite3_bind_int64(stmt, 7, dueToday)
+            
+            if sqlite3_step(stmt) != SQLITE_DONE {
+                sqlite3_finalize(stmt)
+                return rollback("Failed to update set_progress")
+            }
+            sqlite3_finalize(stmt)
+        } else {
+            return rollback("Failed to prepare set_progress upsert")
+        }
+        
+        // 6. Update user theta based on game performance (optional calibration)
+        if !moves.isEmpty {
+            let _ = updateUserThetaFromGame(db: db!, userId: userId, setId: setId, moves: moves)
+        }
+        
+        // 7. COMMIT
+        if sqlite3_exec(db, "COMMIT;", nil, nil, nil) != SQLITE_OK {
+            let msg = String(cString: sqlite3_errmsg(db))
+            return rollback("Failed to commit: \(msg)")
+        }
+        
+        #if DEBUG_TTT
+        print("[TTT][COMMIT OK] session=\(sessionId) game=\(gameId) result=\(result) acc=\(String(format: "%.2f", gameStats.humanAccuracy)) avgT=\(String(format: "%.2f", gameStats.avgQuestionTime)) moves=\(gameStats.totalMoves)")
+        #endif
+        
+        return .success((sessionId: sessionId, gameId: gameId))
+    }
+    
+    // MARK: - User Theta Calibration
+    
+    /// Update user theta based on game performance using Rasch model errors
+    /// Similar to Memory Ladder's approach: exponential moving average on signed errors
+    private func updateUserThetaFromGame(db: OpaquePointer, userId: Int, setId: Int, moves: [TTTMove]) -> Bool {
+        // Get current theta
+        var currentTheta: Double = 0.0
+        var stmt: OpaquePointer?
+        let selectSQL = "SELECT user_theta FROM set_progress WHERE user_id=? AND set_id=? LIMIT 1;"
+        
+        if sqlite3_prepare_v2(db, selectSQL, -1, &stmt, nil) == SQLITE_OK {
+            sqlite3_bind_int64(stmt, 1, sqlite3_int64(userId))
+            sqlite3_bind_int64(stmt, 2, sqlite3_int64(setId))
+            
+            if sqlite3_step(stmt) == SQLITE_ROW {
+                currentTheta = sqlite3_column_double(stmt, 0)
+            }
+            sqlite3_finalize(stmt)
+        }
+        
+        // Calculate signed errors for each move
+        var signedErrors: [Double] = []
+        
+        for move in moves {
+            // Get flashcard difficulty
+            var difficulty: Double = 2.5 // Default for new cards
+            var diffStmt: OpaquePointer?
+            let diffSQL = "SELECT avg_difficulty FROM flashcard_progress WHERE flashcard_id=? LIMIT 1;"
+            
+            if sqlite3_prepare_v2(db, diffSQL, -1, &diffStmt, nil) == SQLITE_OK {
+                sqlite3_bind_int64(diffStmt, 1, sqlite3_int64(move.flashcardId ?? 0))
+                
+                if sqlite3_step(diffStmt) == SQLITE_ROW {
+                    difficulty = sqlite3_column_double(diffStmt, 0)
+                }
+                sqlite3_finalize(diffStmt)
+            }
+            
+            // Calculate predicted probability using Rasch model
+            let predictedP = 1.0 / (1.0 + exp(-(currentTheta - difficulty)))
+            
+            // Calculate signed error: actual - predicted
+            let actual = (move.isCorrect ?? false) ? 1.0 : 0.0
+            let signedError = actual - predictedP
+            signedErrors.append(signedError)
+        }
+        
+        guard !signedErrors.isEmpty else { return true }
+        
+        // Calculate mean signed error
+        let meanError = signedErrors.reduce(0, +) / Double(signedErrors.count)
+        
+        // Update theta using exponential moving average (λ=0.5)
+        let lambda = 0.5
+        var newTheta = currentTheta * (1 - lambda) + meanError * lambda
+        newTheta = max(-3.0, min(3.0, newTheta)) // Clamp to reasonable range
+        
+        // Update in database
+        var updateStmt: OpaquePointer?
+        let updateSQL = "UPDATE set_progress SET user_theta=? WHERE user_id=? AND set_id=?;"
+        
+        if sqlite3_prepare_v2(db, updateSQL, -1, &updateStmt, nil) == SQLITE_OK {
+            sqlite3_bind_double(updateStmt, 1, newTheta)
+            sqlite3_bind_int64(updateStmt, 2, sqlite3_int64(userId))
+            sqlite3_bind_int64(updateStmt, 3, sqlite3_int64(setId))
+            
+            if sqlite3_step(updateStmt) == SQLITE_DONE {
+                sqlite3_finalize(updateStmt)
+                #if DEBUG_TTT
+                print("[TTT][THETA] Updated user_theta: \(String(format: "%.3f", currentTheta)) → \(String(format: "%.3f", newTheta)) (Δ=\(String(format: "%.3f", newTheta - currentTheta)))")
+                #endif
+                return true
+            }
+            sqlite3_finalize(updateStmt)
+        }
+        
+        return false
+    }
+}
+
