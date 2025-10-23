@@ -4,69 +4,40 @@ import SQLite3
 
 fileprivate let sqlLiteTransient = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
 
+
 struct BlocksView : View
 {
     // main state and flashcard/game objects
-    let set : FlashcardSet
-    var onBack : ( ( ) -> Void )? = nil
-    @Environment( \.dismiss )
-    private var _dismiss
-    @State
-    private var _grid :
-        [ [ Color? ] ] = Array(
-            repeating: Array( repeating : nil, count : 10 ),
-            count : 10
-        )
-    @State
-    private var _availableBlocks : [ BlockShape? ] = Array(
-        repeating : nil,
-        count : 3
-    )
-    @State
-    private var _shakeBlockHolder = false
-    @State
-    private var _clearingCells : Set< GridPosition > = [ ]
-    @StateObject
-    private var _gameState = GameStateManager.shared
-    @State
-    private var _showResults = false
-    @State
-    private var _gameOver = false
-    @State
-    private var _blocksPlaced = 0
-    @State
-    private var _linesCleared = 0
-    @State
-    private var _sessionStarted = false
-    @State
-    private var _sessionUserId : Int? = nil
-    @State
-    private var _sessionSetId : Int? = nil
-    @State
-    private var _sessionEnded = false
-    @State
-    private var _gameStartTime : Date = Date( )
-    @State
-    private var _summaryData : BlocksSummary? = nil
-    private let _scheduler = SM2Scheduler( )
-    @State
-    private var _database : OpaquePointer?
-    @State
-    private var _answeredQuestions : [ ( question : Flashcard, isCorrect : Bool ) ] = [ ]
-    @State
-    private var _showQuestionPopup = false
-    @State
-    private var _currentQuestion : Flashcard?
-    @State
-    private var _userAnswer = ""
-    @State
-    private var _isAnswerCorrect : Bool?
-    @State
-    private var _isWaitingForDelay = false
-    @State
-    private var _isAnimatingOut = false
-    @State
-    private var _isAnimatingIn = false
+    let set: FlashcardSet
+    var onBack: (() -> Void)? = nil
+    @Environment(\.dismiss) private var _dismiss
+    @State private var _grid: [[Color?]] = Array(repeating: Array(repeating: nil, count: 10), count: 10)
+    @State private var _availableBlocks: [BlockShape?] = Array(repeating: nil, count: 3)
+    @State private var _shakeBlockHolder = false
+    @State private var _clearingCells: Set<GridPosition> = []
+    @StateObject private var _gameState = GameStateManager.shared
+    @State private var _showResults = false
+    @State private var _gameOver = false
+    @State private var _blocksPlaced = 0
+    @State private var _linesCleared = 0
+    @State private var _sessionStarted = false
+    @State private var _sessionUserId: Int? = nil
+    @State private var _sessionSetId: Int? = nil
+    @State private var _sessionEnded = false
+    @State private var _gameStartTime: Date = Date()
+    @State private var _summaryData: BlocksSummary? = nil
+    private let _scheduler = SM2Scheduler()
+    @State private var _database: OpaquePointer?
+    @State private var _answeredQuestions: [(question: Flashcard, isCorrect: Bool)] = []
+    @State private var _showQuestionPopup = false
+    @State private var _currentQuestion: Flashcard?
+    @State private var _userAnswer = ""
+    @State private var _isAnswerCorrect: Bool?
+    @State private var _isAnswerAlmost = false
+    @State private var _isWaitingForDelay = false
+    @State private var _isAnimatingOut = false
+    @State private var _isAnimatingIn = false
+    
 
     // returns board background colour
     private var backgroundColor : Color
@@ -155,6 +126,7 @@ struct BlocksView : View
         _currentQuestion = _question
         _userAnswer = ""
         _isAnswerCorrect = nil
+        _isAnswerAlmost = false
         _isWaitingForDelay = false
         _isAnimatingOut = false
         _isAnimatingIn = false
@@ -172,44 +144,59 @@ struct BlocksView : View
         else { return }
         let _given = _userAnswer.trimmingCharacters( in : .whitespacesAndNewlines )
         let _correct = _question.plainDefinition
-        _isAnswerCorrect = _given.lowercased( ) == _correct.lowercased( )
+        
+        // Simple exact match check
+        _isAnswerCorrect = _given.lowercased().trimmingCharacters(in: .whitespacesAndNewlines) == _correct.lowercased().trimmingCharacters(in: .whitespacesAndNewlines)
+        
+        // Record the question result
         _answeredQuestions.append( ( question : _question, isCorrect : _isAnswerCorrect == true ) )
+        
         if _isAnswerCorrect == true
         {
-            Sound.correctAnswerBlocks( )
-            _isWaitingForDelay = true
-            DispatchQueue.main.asyncAfter(
-                deadline : .now( ) + 0.5
-            )
-            {
-                withAnimation( .easeInOut( duration : 0.3 ) )
-                {
-                    _isAnimatingOut = true
-                }
-                DispatchQueue.main.asyncAfter(
-                    deadline : .now( ) + 0.3
-                )
-                {
-                    _showQuestionPopup = false
-                    _isAnimatingOut = false
-                    generateNewBlocks( )
-                    _isWaitingForDelay = false
-                }
-            }
+            proceedWithCorrectAnswer()
         }
         else
         {
-            _isWaitingForDelay = true
+            proceedWithIncorrectAnswer()
+        }
+    }
+    
+    // Proceed with correct answer animation and logic
+    private func proceedWithCorrectAnswer() {
+        Sound.correctAnswerBlocks( )
+        _isWaitingForDelay = true
+        DispatchQueue.main.asyncAfter(
+            deadline : .now( ) + 0.5
+        )
+        {
+            withAnimation( .easeInOut( duration : 0.3 ) )
+            {
+                _isAnimatingOut = true
+            }
             DispatchQueue.main.asyncAfter(
-                deadline : .now( ) + 1.0
+                deadline : .now( ) + 0.3
             )
             {
-                showNewQuestion( )
+                _showQuestionPopup = false
+                _isAnimatingOut = false
+                generateNewBlocks( )
                 _isWaitingForDelay = false
             }
         }
     }
-
+    
+    // Proceed with incorrect answer flow
+    private func proceedWithIncorrectAnswer() {
+        _isWaitingForDelay = true
+        DispatchQueue.main.asyncAfter(
+            deadline : .now( ) + 1.0
+        )
+        {
+            showNewQuestion( )
+            _isWaitingForDelay = false
+        }
+    }
+    
     // loads a fresh question for popup after incorrect answer
     private func showNewQuestion( )
     {
@@ -223,6 +210,7 @@ struct BlocksView : View
         _currentQuestion = _question
         _userAnswer = ""
         _isAnswerCorrect = nil
+        _isAnswerAlmost = false
         _isAnimatingIn = false
         withAnimation( .easeOut( duration : 0.3 ) )
         {
@@ -502,6 +490,92 @@ struct BlocksView : View
             )
         }
     }
+    
+    private func formatSessionDuration() -> String
+    {
+        let duration = Date().timeIntervalSince(_gameStartTime)
+        let minutes = Int(duration) / 60
+        let seconds = Int(duration) % 60
+        
+        if minutes > 0 {
+            return "\(minutes)m \(seconds)s"
+        } else {
+            return "\(seconds)s"
+        }
+    }
+    
+    private func endSession( )
+    {
+        guard _sessionStarted, !_sessionEnded else { return }
+        guard let _userId = _sessionUserId, let _setId = _sessionSetId else { return }
+        
+        DispatchQueue.global( qos : .userInitiated ).async
+        {
+            // Commit all answered questions
+            for ( _question, _isCorrect ) in _answeredQuestions
+            {
+                let _score : Score = _isCorrect ? .good : .blackout
+                guard let _db = self._database else { continue }
+                
+                // Find or create flashcard
+                var _stmt : OpaquePointer?
+                var _flashcardId : Int64 = 0
+                
+                let _plainTerm = _question.plainTerm
+                let _plainDef = _question.plainDefinition
+                
+                let _findSQL = "SELECT id FROM flashcards WHERE set_id=? AND term=? AND definition=? LIMIT 1;"
+                if sqlite3_prepare_v2( _db, _findSQL, -1, &_stmt, nil ) == SQLITE_OK
+                {
+                    sqlite3_bind_int64( _stmt, 1, sqlite3_int64( _setId ) )
+                    sqlite3_bind_text( _stmt, 2, ( _plainTerm as NSString ).utf8String, -1, sqlLiteTransient )
+                    sqlite3_bind_text( _stmt, 3, ( _plainDef as NSString ).utf8String, -1, sqlLiteTransient )
+                    if sqlite3_step( _stmt ) == SQLITE_ROW
+                    {
+                        _flashcardId = sqlite3_column_int64( _stmt, 0 )
+                    }
+                    sqlite3_finalize( _stmt )
+                }
+                
+                if _flashcardId == 0
+                {
+                    let _nextFlashId = DatabaseManager.nextAvailableId( db : _db, table : "flashcards" ) ?? 1
+                    let _insFlash = "INSERT INTO flashcards (id, set_id, term, definition) VALUES (?,?,?,?);"
+                    if sqlite3_prepare_v2( _db, _insFlash, -1, &_stmt, nil ) == SQLITE_OK
+                    {
+                        sqlite3_bind_int64( _stmt, 1, _nextFlashId )
+                        sqlite3_bind_int64( _stmt, 2, sqlite3_int64( _setId ) )
+                        sqlite3_bind_text( _stmt, 3, ( _plainTerm as NSString ).utf8String, -1, sqlLiteTransient )
+                        sqlite3_bind_text( _stmt, 4, ( _plainDef as NSString ).utf8String, -1, sqlLiteTransient )
+                        if sqlite3_step( _stmt ) == SQLITE_DONE { _flashcardId = _nextFlashId }
+                        sqlite3_finalize( _stmt )
+                    }
+                }
+                
+                if _flashcardId != 0
+                {
+                    _scheduler.updateProgress(
+                        for : Int( _flashcardId ),
+                        userId : _userId,
+                        evaluation : Evaluation( score : _score )
+                    )
+                }
+            }
+            
+            GameSessionTracker.shared.endSession(
+                userId : _userId,
+                setId : _setId,
+                mode : .blocks
+            )
+            
+            DispatchQueue.main.async
+            {
+                self._sessionEnded = true
+            }
+        }
+        
+        loadAndPresentSummary( )
+    }
 
     // builds main game UI
     var body : some View
@@ -546,6 +620,25 @@ struct BlocksView : View
                                 .fill( Color.clear )
                                 .glassEffect( .regular, in : .rect( cornerRadius : 10 ) )
                         )
+                    Button( "End Session" )
+                    {
+                        if _sessionStarted && !_sessionEnded
+                        {
+                            endSession( )
+                        }
+                        _showResults = true
+                    }
+                    .buttonStyle( .plain )
+                    .padding( .horizontal, 12 )
+                    .padding( .vertical, 6 )
+                    .background(
+                        RoundedRectangle( cornerRadius : 8, style : .continuous )
+                            .fill( AppColors.errorColor.opacity( 0.2 ) )
+                    )
+                    .overlay(
+                        RoundedRectangle( cornerRadius : 8, style : .continuous )
+                            .stroke( AppColors.errorColor, lineWidth : 1 )
+                    )
                 }
                 Spacer( minLength : 8 )
                 BoardView(
@@ -650,8 +743,6 @@ struct BlocksView : View
         let _totalBlocksPlaced = _summaryData?.totalBlocksPlaced ?? _blocksPlaced
         let _totalLinesCleared = _summaryData?.totalLinesCleared ?? _linesCleared
         let _finalScore = _summaryData?.finalScore ?? _gameState.getScore( )
-        let _sessionsCount = _summaryData?.sessionsCountBlocks ?? 0
-        let _avgTime = _summaryData?.avgTimeTakenBlocks ?? 0.0
         VStack( spacing : 12 )
         {
             Text( "Game Over" )
@@ -691,18 +782,10 @@ struct BlocksView : View
             }
             HStack
             {
-                Text( "Total Sessions" )
+                Text( "Session Duration" )
                     .foregroundStyle( AppColors.secondaryText )
                 Spacer( )
-                Text( "\(_sessionsCount)" )
-                    .foregroundStyle( AppColors.primaryText )
-            }
-            HStack
-            {
-                Text( "Avg Time/Session" )
-                    .foregroundStyle( AppColors.secondaryText )
-                Spacer( )
-                Text( String( format : "%.1fs", _avgTime ) )
+                Text( formatSessionDuration() )
                     .foregroundStyle( AppColors.primaryText )
             }
             Button( "Done" )
@@ -819,16 +902,26 @@ struct BlocksView : View
                                     )
                                         .font( .caption.weight( .semibold ) )
                                         .foregroundStyle(
-                                            _isCorrect
-                                                ? AppColors.successColor
-                                                : AppColors.errorColor
+                                            _isCorrect && _isAnswerAlmost
+                                                ? Color.orange
+                                                : _isCorrect
+                                                    ? AppColors.successColor
+                                                    : AppColors.errorColor
                                         )
-                                    Text( _isCorrect ? "Correct!" : "Not quite right" )
+                                    Text(
+                                        _isCorrect && _isAnswerAlmost
+                                            ? "Close enough"
+                                            : _isCorrect
+                                                ? "Correct!"
+                                                : "Not quite right"
+                                    )
                                         .font( .caption.weight( .medium ) )
                                         .foregroundStyle(
-                                            _isCorrect
-                                                ? AppColors.successColor
-                                                : AppColors.errorColor
+                                            _isCorrect && _isAnswerAlmost
+                                                ? Color.orange
+                                                : _isCorrect
+                                                    ? AppColors.successColor
+                                                    : AppColors.errorColor
                                         )
                                 }
                                 .transition(
@@ -927,6 +1020,10 @@ struct BlocksView : View
     {
         if let _isCorrect = _isAnswerCorrect
         {
+            if _isCorrect && _isAnswerAlmost
+            {
+                return Color.orange.opacity(0.15)
+            }
             return _isCorrect
                 ? AppColors.successBackground
                 : AppColors.errorBackground
@@ -939,6 +1036,10 @@ struct BlocksView : View
     {
         if let _isCorrect = _isAnswerCorrect
         {
+            if _isCorrect && _isAnswerAlmost
+            {
+                return Color.orange
+            }
             return _isCorrect
                 ? AppColors.successColor
                 : AppColors.errorColor
@@ -951,6 +1052,10 @@ struct BlocksView : View
     {
         if let _isCorrect = _isAnswerCorrect
         {
+            if _isCorrect && _isAnswerAlmost
+            {
+                return Color.orange.opacity(0.8)
+            }
             return _isCorrect
                 ? AppColors.successBorder
                 : AppColors.errorBorder
@@ -965,6 +1070,10 @@ struct BlocksView : View
         {
             if _isAnswerCorrect == true
             {
+                if _isAnswerAlmost
+                {
+                    return "Close enough! Getting new blocks..."
+                }
                 return "Correct! Getting new blocks..."
             }
             else
@@ -974,6 +1083,10 @@ struct BlocksView : View
         }
         else if let _isCorrect = _isAnswerCorrect
         {
+            if _isCorrect && _isAnswerAlmost
+            {
+                return "Close enough!"
+            }
             return _isCorrect ? "Correct!" : "Submit Answer"
         }
         return "Submit Answer"
@@ -1001,4 +1114,3 @@ struct BlocksView : View
     }
 
 }
-

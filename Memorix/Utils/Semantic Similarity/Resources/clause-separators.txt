@@ -1,0 +1,7 @@
+# Clause separators for splitting text into clauses
+# One separator per line
+# These characters are used to split text into separate clauses
+
+\n
+;
+.

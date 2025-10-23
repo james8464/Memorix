@@ -78,6 +78,16 @@ public enum SoundSettings {
         }
     }
     
+    /// Testing game mode sounds
+    public static var testingSoundsEnabled: Bool {
+        get {
+            return UserSettingsManager.shared.settings.testingSoundsEnabled
+        }
+        set {
+            UserSettingsManager.shared.settings.testingSoundsEnabled = newValue
+        }
+    }
+    
     // MARK: - Helper Methods
     
     /// Check if a specific game mode sound should play
@@ -95,6 +105,8 @@ public enum SoundSettings {
             return memoryLadderSoundsEnabled
         case .flashcardReview:
             return flashcardReviewSoundsEnabled
+        case .testing:
+            return testingSoundsEnabled
         }
     }
     
@@ -113,6 +125,7 @@ public enum SoundGameMode: String, CaseIterable {
     case ticTacToe = "TicTacToe"
     case memoryLadder = "Memory Ladder"
     case flashcardReview = "Flashcard Review"
+    case testing = "Testing"
     
     public var displayName: String {
         return self.rawValue
@@ -130,6 +143,8 @@ public enum SoundGameMode: String, CaseIterable {
             return "brain.head.profile"
         case .flashcardReview:
             return "rectangle.stack"
+        case .testing:
+            return "pencil.and.outline"
         }
     }
 }

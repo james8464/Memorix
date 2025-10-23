@@ -108,6 +108,9 @@ public enum AppColors
     /// Error border (more transparent)
     public static let errorBorder = Color.red.opacity(0.3)
     
+    /// Warning/Attention color (amber)
+    public static let warningColor = Color.orange
+    
     /// Default button background
     public static let buttonBackground = Color.blue.opacity(0.3)
     
@@ -234,3 +237,4 @@ public enum AppColors
         }
     }
 }
+

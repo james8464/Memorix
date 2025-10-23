@@ -21,6 +21,7 @@ public enum HomeSection {
     case blocks
     case ticTacToe
     case memoryLadder
+    case testing
 }
 
 struct ContentView: View {
@@ -53,17 +54,77 @@ struct ContentView: View {
     @State private var blocksSet: FlashcardSet? = nil
     @State private var ticTacToeSet: FlashcardSet? = nil
     @State private var memoryLadderSet: FlashcardSet? = nil
+    @State private var testingSet: FlashcardSet? = nil
 
     @State private var showQuizOptions: Bool = false
     @State private var pendingQuizSet: FlashcardSet? = nil
     @State private var quizShuffle: Bool = true
     @State private var quizIncludeTermToDef: Bool = true
     @State private var quizIncludeDefToTerm: Bool = true
+    @State private var quizAllowTypedAnswers: Bool = true
+    @State private var quizAllowMultipleChoice: Bool = false
     @State private var quizQuestionCountText: String = ""
 
     @State private var showTicTacToeOptions: Bool = false
     @State private var pendingTicTacToeSet: FlashcardSet? = nil
     @State private var ticTacToeGameMode: TicTacToeGameMode = .playerVsPlayer
+
+    // gets card count from database for a flashcard set
+    private func getCardCountFromDatabase(for set: FlashcardSet) -> Int {
+        guard let username = UserSession.currentUsername else { return 0 }
+        guard let setURL = UserSession.getSetURL(for: set.name) else { return 0 }
+        
+        do {
+            _ = try DatabaseManager.ensureDatabaseExists()
+        } catch {
+            return 0
+        }
+        
+        var db: OpaquePointer?
+        guard sqlite3_open(DatabaseManager.databaseURL.path, &db) == SQLITE_OK else { return 0 }
+        defer { sqlite3_close(db) }
+        
+        // Get user ID
+        var userId: Int64 = 0
+        var stmt: OpaquePointer?
+        let userSQL = "SELECT id FROM users WHERE username=? LIMIT 1;"
+        if sqlite3_prepare_v2(db, userSQL, -1, &stmt, nil) == SQLITE_OK {
+            sqlite3_bind_text(stmt, 1, (username as NSString).utf8String, -1, unsafeBitCast(-1, to: sqlite3_destructor_type.self))
+            if sqlite3_step(stmt) == SQLITE_ROW {
+                userId = sqlite3_column_int64(stmt, 0)
+            }
+            sqlite3_finalize(stmt)
+        }
+        
+        guard userId != 0 else { return 0 }
+        
+        // Get set ID
+        var setId: Int64 = 0
+        let setSQL = "SELECT id FROM flashcard_sets WHERE user_id=? AND file_path=? LIMIT 1;"
+        if sqlite3_prepare_v2(db, setSQL, -1, &stmt, nil) == SQLITE_OK {
+            sqlite3_bind_int64(stmt, 1, userId)
+            sqlite3_bind_text(stmt, 2, (setURL.path as NSString).utf8String, -1, unsafeBitCast(-1, to: sqlite3_destructor_type.self))
+            if sqlite3_step(stmt) == SQLITE_ROW {
+                setId = sqlite3_column_int64(stmt, 0)
+            }
+            sqlite3_finalize(stmt)
+        }
+        
+        guard setId != 0 else { return 0 }
+        
+        // Count flashcards
+        var count: Int = 0
+        let countSQL = "SELECT COUNT(*) FROM flashcards WHERE set_id=?;"
+        if sqlite3_prepare_v2(db, countSQL, -1, &stmt, nil) == SQLITE_OK {
+            sqlite3_bind_int64(stmt, 1, setId)
+            if sqlite3_step(stmt) == SQLITE_ROW {
+                count = Int(sqlite3_column_int(stmt, 0))
+            }
+            sqlite3_finalize(stmt)
+        }
+        
+        return count
+    }
 
     var body: some View {
         ZStack {
@@ -84,11 +145,14 @@ struct ContentView: View {
                     blocksSet: $blocksSet,
                     ticTacToeSet: $ticTacToeSet,
                     memoryLadderSet: $memoryLadderSet,
+                    testingSet: $testingSet,
                     showQuizOptions: $showQuizOptions,
                     pendingQuizSet: $pendingQuizSet,
                     quizShuffle: $quizShuffle,
                     quizIncludeTermToDef: $quizIncludeTermToDef,
                     quizIncludeDefToTerm: $quizIncludeDefToTerm,
+                    quizAllowTypedAnswers: $quizAllowTypedAnswers,
+                    quizAllowMultipleChoice: $quizAllowMultipleChoice,
                     quizQuestionCountText: $quizQuestionCountText,
                     showTicTacToeOptions: $showTicTacToeOptions,
                     pendingTicTacToeSet: $pendingTicTacToeSet,
@@ -151,12 +215,21 @@ struct ContentView: View {
         )
         { _notification in
             if let _set = _notification.object as? FlashcardSet {
+                // Get card count from database
+                let cardCount = getCardCountFromDatabase(for: _set)
+                
+                if cardCount == 0 {
+                    // Show error - set has no cards
+                    return
+                }
+                
                 pendingQuizSet = _set
-                // Reset quiz options to defaults
                 quizShuffle = true
                 quizIncludeTermToDef = true
                 quizIncludeDefToTerm = true
-                quizQuestionCountText = "10" // Default value
+                quizAllowTypedAnswers = true
+                quizAllowMultipleChoice = false
+                quizQuestionCountText = "\(min(10, cardCount))"
                 showQuizOptions = true
             }
         }
@@ -196,6 +269,18 @@ struct ContentView: View {
                 }
             }
         }
+        .onReceive(
+            NotificationCenter.default.publisher(
+                for: .startTestingMode
+            )
+        ) { _notification in
+            if let _set = _notification.object as? FlashcardSet {
+                testingSet = _set
+                withAnimation(.easeInOut(duration: 0.2)) {
+                    selectedSection = .testing
+                }
+            }
+        }
         .onChange(of: currentScreen)
         { _, newScreen in
             // Reset to overview section whenever user logs in
@@ -220,9 +305,12 @@ struct ContentView: View {
         .sheet(isPresented: $showQuizOptions) {
             QuizOptionsSheet(
                 deckName: pendingQuizSet?.name ?? "",
+                flashcardSet: pendingQuizSet,
                 shuffle: $quizShuffle,
                 includeTermToDef: $quizIncludeTermToDef,
                 includeDefToTerm: $quizIncludeDefToTerm,
+                allowTypedAnswers: $quizAllowTypedAnswers,
+                allowMultipleChoice: $quizAllowMultipleChoice,
                 questionCountText: $quizQuestionCountText,
                 onCancel: {
                     showQuizOptions = false
@@ -235,6 +323,8 @@ struct ContentView: View {
                         shuffle: quizShuffle,
                         includeTermToDef: quizIncludeTermToDef,
                         includeDefToTerm: quizIncludeDefToTerm,
+                        allowTypedAnswers: quizAllowTypedAnswers,
+                        allowMultipleChoice: quizAllowMultipleChoice,
                         questionCount: requestedCount
                     ) {
                         quizSession = session
@@ -308,6 +398,8 @@ struct ContentView: View {
         shuffle: Bool = true,
         includeTermToDef: Bool = true,
         includeDefToTerm: Bool = true,
+        allowTypedAnswers: Bool = true,
+        allowMultipleChoice: Bool = true,
         questionCount: Int? = nil
     ) -> QuizSession? {
         guard let username = UserSession.currentUsername else { return nil }
@@ -366,7 +458,9 @@ struct ContentView: View {
             setName: set.name,
             userId: resolvedUserId,
             cards: finalCards,
-            totalQuestions: total
+            totalQuestions: total,
+            allowTypedAnswers: allowTypedAnswers,
+            allowMultipleChoice: allowMultipleChoice
         )
     }
 }

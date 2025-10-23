@@ -1,0 +1,11 @@
+# Negation words that flip polarity
+# One word per line
+# These words reverse the meaning of polarity cues
+
+not
+no
+never
+none
+nothing
+nowhere
+nobody

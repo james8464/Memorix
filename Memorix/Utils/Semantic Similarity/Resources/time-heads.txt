@@ -1,0 +1,7 @@
+# Time-related head terms
+# One term per line
+# These terms are equivalent to speed (time down = speed up)
+
+time
+latency
+duration

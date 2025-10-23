@@ -548,6 +548,7 @@ public enum DatabaseManager
             sql: "CREATE INDEX IF NOT EXISTS idx_ttt_games_session ON ttt_games(session_id);"
         )
 
+
         try syncUserFoldersWithDatabase(db: _db)
     }
 

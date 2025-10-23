@@ -5,6 +5,7 @@ import SQLite3
 // SQLite constant for transient data
 fileprivate let SQLITE_TRANSIENT = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
 
+
 // MARK: - Game Models
 
 /// Represents a player in the Tic Tac Toe game
@@ -396,10 +397,14 @@ struct TicTacToeView: View
     @State private var _currentQuestion: Flashcard?
     @State private var _userAnswer = ""
     @State private var _isAnswerCorrect: Bool?
+    @State private var _isAnswerAlmost = false
     @State private var _isWaitingForDelay = false
     @State private var _isAnimatingOut = false
     @State private var _isAnimatingIn = false
     @State private var _pendingMove: TicTacToePosition?
+    
+    // Smart Answer Matching state
+    @State private var _currentFlashcardId: Int?
     
     // Database and session tracking state
     @State private var _sessionStarted = false
@@ -470,6 +475,7 @@ struct TicTacToeView: View
                         .animation(.easeOut(duration: 0.3), value: _isAnimatingIn)
                 }
             }
+            
         }
         .onChange(of: _gameEngine.gameState)
         { _, newState in
@@ -849,6 +855,7 @@ struct TicTacToeView: View
             _currentQuestion = randomFlashcard
             _userAnswer = ""
             _isAnswerCorrect = nil
+            _isAnswerAlmost = false
             _isWaitingForDelay = false
             _isAnimatingOut = false
             _isAnimatingIn = false
@@ -866,6 +873,7 @@ struct TicTacToeView: View
         _currentQuestion = candidate.flashcard
         _userAnswer = ""
         _isAnswerCorrect = nil
+        _isAnswerAlmost = false
         _isWaitingForDelay = false
         _isAnimatingOut = false
         _isAnimatingIn = false
@@ -878,14 +886,15 @@ struct TicTacToeView: View
         }
     }
     
-    // Check if user's answer is correct
+    // Check if user's answer is correct using SmartAnswerMatcher
     private func checkAnswer() 
     {
         guard let question = _currentQuestion, let position = _pendingMove else { return }
         let userAnswerTrimmed = _userAnswer.trimmingCharacters(in: .whitespacesAndNewlines)
         let correctAnswer = question.plainDefinition
         
-        _isAnswerCorrect = userAnswerTrimmed.lowercased() == correctAnswer.lowercased()
+        // Simple exact match check
+        _isAnswerCorrect = userAnswerTrimmed.lowercased().trimmingCharacters(in: .whitespacesAndNewlines) == correctAnswer.lowercased().trimmingCharacters(in: .whitespacesAndNewlines)
         
         // Calculate response time
         let responseTime = _currentMoveStartTime.map { Date().timeIntervalSince($0) } ?? 0.0
@@ -924,50 +933,10 @@ struct TicTacToeView: View
             _gameStats.recordMove(isCorrect: _isAnswerCorrect == true, responseTime: responseTime, wasRemediation: _wasRemediationRequired)
         }
         
-        if _isAnswerCorrect == true 
-        {
-            // Play correct answer sound
-            Sound.correctAnswerTicTacToe()
-            
-            // Correct answer - wait 0.5 seconds then animate out and make the move
-            _isWaitingForDelay = true
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) 
-            {
-                // Start exit animation
-                withAnimation(.easeInOut(duration: 0.3)) {
-                    _isAnimatingOut = true
-                }
-                
-                // Close popup and make the move after animation completes
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) 
-                {
-                    _showQuestionPopup = false
-                    _isAnimatingOut = false
-                    
-                    // Make the pending move
-                    if let pendingMove = _pendingMove
-                    {
-                        _ = _gameEngine.makeMove(at: pendingMove)
-                        _pendingMove = nil
-                        
-                        // If it's now the AI's turn, make the AI move immediately
-                        if gameMode == .playerVsComputer && _gameEngine.currentPlayer == .o && _gameEngine.gameState == .playing
-                        {
-                            _gameEngine.makeAIMove(gameMode: gameMode, aiEngine: _aiEngine, depth: _currentAIConfig.depth, tau: _currentAIConfig.tau)
-                        }
-                    }
-                    
-                    _isWaitingForDelay = false
-                }
-            }
+        if _isAnswerCorrect == true {
+            proceedWithCorrectAnswer()
         } else {
-            // Wrong answer - wait 1 second then automatically load new question
-            _isWaitingForDelay = true
-            DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) 
-            {
-                showNewQuestion()
-                _isWaitingForDelay = false
-            }
+            proceedWithIncorrectAnswer()
         }
     }
     
@@ -984,6 +953,7 @@ struct TicTacToeView: View
         _currentQuestion = question
         _userAnswer = ""
         _isAnswerCorrect = nil
+        _isAnswerAlmost = false
         _isAnimatingIn = false
         
         // Start entrance animation for new question
@@ -1176,6 +1146,53 @@ struct TicTacToeView: View
     }
     #endif
     
+    // MARK: - Almost Dialog Handlers
+    
+    /// Proceed with correct answer animation and game logic
+    private func proceedWithCorrectAnswer() {
+        // Play correct answer sound
+        Sound.correctAnswerTicTacToe()
+        
+        // Correct answer - wait 0.5 seconds then animate out and make the move
+        _isWaitingForDelay = true
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
+            // Start exit animation
+            withAnimation(.easeInOut(duration: 0.3)) {
+                _isAnimatingOut = true
+            }
+            
+            // Close popup and make the move after animation completes
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
+                _showQuestionPopup = false
+                _isAnimatingOut = false
+                
+                // Make the pending move
+                if let pendingMove = _pendingMove {
+                    _ = _gameEngine.makeMove(at: pendingMove)
+                    _pendingMove = nil
+                    
+                    // If it's now the AI's turn, make the AI move immediately
+                    if gameMode == .playerVsComputer && _gameEngine.currentPlayer == .o && _gameEngine.gameState == .playing {
+                        _gameEngine.makeAIMove(gameMode: gameMode, aiEngine: _aiEngine, depth: _currentAIConfig.depth, tau: _currentAIConfig.tau)
+                    }
+                }
+                
+                _isWaitingForDelay = false
+            }
+        }
+    }
+    
+    /// Proceed with incorrect answer flow
+    private func proceedWithIncorrectAnswer() {
+        // Wrong answer - wait 1 second then automatically load new question
+        _isWaitingForDelay = true
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) {
+            showNewQuestion()
+            _isWaitingForDelay = false
+        }
+    }
+    
+    
     // MARK: - Question Popup UI
     
     private var questionPopupView: some View
@@ -1240,11 +1257,29 @@ struct TicTacToeView: View
                                 {
                                     Image(systemName: isCorrect ? "checkmark.circle.fill" : "xmark.circle.fill")
                                         .font(.caption.weight(.semibold))
-                                        .foregroundStyle(isCorrect ? AppColors.successColor : AppColors.errorColor)
+                                        .foregroundStyle(
+                                            isCorrect && _isAnswerAlmost
+                                                ? Color.orange
+                                                : isCorrect
+                                                    ? AppColors.successColor
+                                                    : AppColors.errorColor
+                                        )
                                     
-                                    Text(isCorrect ? "Correct!" : "Not quite right")
+                                    Text(
+                                        isCorrect && _isAnswerAlmost
+                                            ? "Close enough"
+                                            : isCorrect
+                                                ? "Correct!"
+                                                : "Not quite right"
+                                    )
                                         .font(.caption.weight(.medium))
-                                        .foregroundStyle(isCorrect ? AppColors.successColor : AppColors.errorColor)
+                                        .foregroundStyle(
+                                            isCorrect && _isAnswerAlmost
+                                                ? Color.orange
+                                                : isCorrect
+                                                    ? AppColors.successColor
+                                                    : AppColors.errorColor
+                                        )
                                 }
                                 .transition(.opacity.combined(with: .scale(scale: 0.9)))
                             }
@@ -1305,6 +1340,10 @@ struct TicTacToeView: View
     {
         if let isCorrect = _isAnswerCorrect 
         {
+            if isCorrect && _isAnswerAlmost
+            {
+                return Color.orange.opacity(0.15)
+            }
             return isCorrect ? AppColors.successBackground : AppColors.errorBackground
         }
         return AppColors.inputBackground
@@ -1314,6 +1353,10 @@ struct TicTacToeView: View
     {
         if let isCorrect = _isAnswerCorrect 
         {
+            if isCorrect && _isAnswerAlmost
+            {
+                return Color.orange
+            }
             return isCorrect ? AppColors.successColor : AppColors.errorColor
         }
         return AppColors.subtleText
@@ -1323,6 +1366,10 @@ struct TicTacToeView: View
     {
         if let isCorrect = _isAnswerCorrect 
         {
+            if isCorrect && _isAnswerAlmost
+            {
+                return Color.orange.opacity(0.8)
+            }
             return isCorrect ? AppColors.successBorder : AppColors.errorBorder
         }
         return AppColors.buttonBackground
@@ -1336,6 +1383,10 @@ struct TicTacToeView: View
         }
         else if let isCorrect = _isAnswerCorrect 
         {
+            if isCorrect && _isAnswerAlmost
+            {
+                return "Close enough!"
+            }
             return isCorrect ? "Correct!" : "Submit Answer"
         }
         return "Submit Answer"

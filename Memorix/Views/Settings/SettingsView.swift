@@ -70,6 +70,9 @@ struct SettingsView: View
                 // Sound Effects Section
                 soundEffectsSection
                 
+                // Advanced Settings Section
+                advancedSettingsSection
+                
                 // Account Actions Section
                 accountActionsSection
                 
@@ -611,6 +614,30 @@ struct SettingsView: View
         .animation(.easeInOut(duration: 0.3), value: settingsManager.settings.soundEffectsEnabled)
     }
     
+    // MARK: - Advanced Settings Section
+    
+    private var advancedSettingsSection: some View
+    {
+        VStack(alignment: .leading, spacing: 16)
+        {
+            sectionHeader(title: "Advanced", icon: "gearshape.2")
+            
+            VStack(spacing: 12)
+            {
+            }
+        }
+        .padding(20)
+        .background(
+            RoundedRectangle(cornerRadius: 20, style: .continuous)
+                .fill(AppColors.clear)
+                .glassEffect(.regular, in: .rect(cornerRadius: 20))
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 20, style: .continuous)
+                .stroke(AppColors.borderColor, lineWidth: 1)
+        )
+    }
+    
     // MARK: - Account Actions Section
     
     private var accountActionsSection: some View
@@ -879,6 +906,8 @@ struct SettingsView: View
             return $settingsManager.settings.memoryLadderSoundsEnabled
         case .flashcardReview:
             return $settingsManager.settings.flashcardReviewSoundsEnabled
+        case .testing:
+            return $settingsManager.settings.testingSoundsEnabled
         }
     }
     

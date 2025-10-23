@@ -1,0 +1,7 @@
+# Speed-related head terms
+# One term per line
+# These terms are equivalent to time (speed up = time down)
+
+speed
+performance
+execution

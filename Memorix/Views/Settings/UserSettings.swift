@@ -24,6 +24,8 @@ struct UserSettings: Codable {
     var ticTacToeSoundsEnabled: Bool = true
     var memoryLadderSoundsEnabled: Bool = true
     var flashcardReviewSoundsEnabled: Bool = true
+    var testingSoundsEnabled: Bool = true
+    
     
     // Default initializer
     init() {}

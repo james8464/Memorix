@@ -4,11 +4,15 @@ import Foundation
 // Quiz options popup sheet
 struct QuizOptionsSheet: View {
     let deckName: String
+    let flashcardSet: FlashcardSet?
     @Binding var shuffle: Bool
     @Binding var includeTermToDef: Bool
     @Binding var includeDefToTerm: Bool
+    @Binding var allowTypedAnswers: Bool
+    @Binding var allowMultipleChoice: Bool
     @Binding var questionCountText: String
-    @State private var validationError: String? = nil
+    @State private var showValidationAlert: Bool = false
+    @State private var validationMessage: String = ""
     @State private var isLoading: Bool = false
     var onCancel: () -> Void
     var onStart: (Int) -> Void
@@ -83,6 +87,43 @@ struct QuizOptionsSheet: View {
 
                 Divider().overlay(Color.white.opacity(0.08))
 
+                // Answer type section
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("Answer Types")
+                        .font(.headline)
+                        .foregroundStyle(.primary)
+                        .padding(.horizontal, 12)
+                        .padding(.top, 10)
+
+                    HStack {
+                        Label("Typed Answers", systemImage: "keyboard")
+                        Spacer()
+                        Toggle("", isOn: $allowTypedAnswers)
+                            .labelsHidden()
+                            .toggleStyle(.switch)
+                    }
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 6)
+
+                    HStack {
+                        Label("Multiple Choice", systemImage: "list.bullet")
+                        Spacer()
+                        Toggle("", isOn: $allowMultipleChoice)
+                            .labelsHidden()
+                            .toggleStyle(.switch)
+                    }
+                    .padding(.horizontal, 12)
+                    .padding(.bottom, 10)
+
+                    Text("Select at least one answer type.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .padding(.horizontal, 12)
+                        .padding(.bottom, 10)
+                }
+
+                Divider().overlay(Color.white.opacity(0.08))
+
                 // Count section
                 VStack(alignment: .leading, spacing: 8) {
                     Text("Number of Questions")
@@ -102,16 +143,6 @@ struct QuizOptionsSheet: View {
                     Text("Enter the number of questions you want to answer.")
                         .font(.caption)
                         .foregroundStyle(.secondary)
-                    if let validationError {
-                        HStack(spacing: 6) {
-                            Image(systemName: "exclamationmark.triangle.fill")
-                                .foregroundStyle(Color.orange)
-                            Text(validationError)
-                        }
-                        .font(.caption)
-                        .foregroundStyle(Color.orange)
-                        .padding(.top, 2)
-                    }
                 }
                 .padding(12)
             }
@@ -146,73 +177,68 @@ struct QuizOptionsSheet: View {
         .frame(maxWidth: 400)
         .background(
             RoundedRectangle(cornerRadius: 20, style: .continuous)
-                .fill(.regularMaterial)
+                .fill(Color.clear)
+                .glassEffect(.regular, in: .rect(cornerRadius: 20))
         )
         .overlay(
             RoundedRectangle(cornerRadius: 20, style: .continuous)
-                .stroke(Color.white.opacity(0.12), lineWidth: 1)
+                .stroke(AppColors.strongBorderColor, lineWidth: 1)
         )
+        .alert("Validation Error", isPresented: $showValidationAlert) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(validationMessage)
+        }
     }
     
     private func startQuiz() {
-        // Clear previous validation errors
-        validationError = nil
-        
         // Validate input format
         guard let requestedCount = Int(questionCountText), requestedCount > 0 else {
-            validationError = "Please enter a valid number of questions (at least 1)."
+            validationMessage = "Please enter a valid number of questions (at least 1)."
+            Sound.error()
+            showValidationAlert = true
             return
         }
         
         // Validate directions
         if !(includeTermToDef || includeDefToTerm) {
-            validationError = "Select at least one question direction."
+            validationMessage = "Select at least one question direction."
+            Sound.error()
+            showValidationAlert = true
             return
         }
         
-        // Show loading state
-        isLoading = true
-        
-        // Validate against actual card count asynchronously
-        validateAndStartQuiz(requestedCount: requestedCount)
-    }
-    
-    private func validateAndStartQuiz(requestedCount: Int) {
-        // Get the card count using the same approach as SetDetailModel
-        DispatchQueue.global(qos: .userInitiated).async {
-            let cardCount = getCardCountForSet()
-            
-            DispatchQueue.main.async {
-                isLoading = false
-                
-                if cardCount == 0 {
-                    validationError = "This set appears to be empty or could not be loaded."
-                    return
-                }
-                
-                if requestedCount > cardCount {
-                    validationError = "You only have \(cardCount) card\(cardCount == 1 ? "" : "s") in this set."
-                    return
-                }
-                
-                // All validation passed, start the quiz
-                onStart(requestedCount)
-            }
+        // Validate answer types
+        if !(allowTypedAnswers || allowMultipleChoice) {
+            validationMessage = "Select at least one answer type."
+            Sound.error()
+            showValidationAlert = true
+            return
         }
+        
+        // Validate against reasonable maximum (1000 cards should be enough for any set)
+        if requestedCount > 1000 {
+            validationMessage = "Please enter a number of questions between 1 and 1000."
+            Sound.error()
+            showValidationAlert = true
+            return
+        }
+        
+        // Start the quiz
+        onStart(requestedCount)
     }
     
-    private func getCardCountForSet() -> Int {
-        guard let setURL = UserSession.getSetURL(for: deckName) else { return 0 }
-        return MarkupParser.getCardCount(from: setURL)
-    }
 }
 
 #Preview {
     QuizOptionsSheet(
         deckName: "Sample Deck",
+        flashcardSet: FlashcardSet(name: "Sample Deck"),
         shuffle: .constant(true),
         includeTermToDef: .constant(true),
         includeDefToTerm: .constant(true),
+        allowTypedAnswers: .constant(true),
+        allowMultipleChoice: .constant(false),
         questionCountText: .constant("10"),
         onCancel: {},
         onStart: { _ in }

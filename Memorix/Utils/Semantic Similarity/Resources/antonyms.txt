@@ -1,0 +1,8 @@
+# Antonym pairs for contradiction detection
+# Format: word1 <-> word2
+# One pair per line
+# These are very specific scientific pairs only
+
+oxidation <-> reduction
+acid <-> base
+positive <-> negative

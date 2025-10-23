@@ -128,7 +128,7 @@ struct SetDetailView: View
                 }
                 .font(.subheadline)
             }
-            let gameModes = ["Flashcard", "Quiz", "Blocks", "Memory Ladder", "Tic Tac Toe"]
+            let gameModes = ["Flashcard", "Quiz", "Blocks", "Memory Ladder", "Tic Tac Toe", "Testing"]
             LazyVGrid(
                 columns: [
                     GridItem(.flexible(minimum: 120), spacing: 12),
@@ -160,6 +160,8 @@ struct SetDetailView: View
                                 // Show error message
                                 showMemoryLadderError = true
                             }
+                        } else if title == "Testing" {
+                            NotificationCenter.default.post(name: .startTestingMode, object: set)
                         }
                     })
                     {
@@ -371,4 +373,5 @@ extension Notification.Name {
     static let startBlocksMode = Notification.Name("startBlocksMode")
     static let startTicTacToeMode = Notification.Name("startTicTacToeMode")
     static let startMemoryLadderMode = Notification.Name("startMemoryLadderMode")
+    static let startTestingMode = Notification.Name("startTestingMode")
 }

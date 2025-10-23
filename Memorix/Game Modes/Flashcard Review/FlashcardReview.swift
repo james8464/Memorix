@@ -274,7 +274,6 @@ struct FlashcardReview: View
             .buttonStyle(.plain)
             .disabled(!hasCards || currentIndex == 0)
             .opacity(!hasCards || currentIndex == 0 ? 0.5 : 1.0)
-            .keyboardShortcut(.leftArrow, modifiers: [])
 
             Button(action: flip)
             {
@@ -286,7 +285,6 @@ struct FlashcardReview: View
             .buttonStyle(.plain)
             .disabled(!hasCards)
             .opacity(!hasCards ? 0.5 : 1.0)
-            .keyboardShortcut(.space, modifiers: [])
 
             Button(action: nextCard)
             {
@@ -297,14 +295,13 @@ struct FlashcardReview: View
             }
             .buttonStyle(.plain)
             .disabled(
-                !hasCards || currentIndex >= cards.count - 1 || !isCurrentCardSelected
+                !hasCards || !isCurrentCardSelected
             )
             .opacity(
-                !hasCards || currentIndex >= cards.count - 1 || !isCurrentCardSelected
+                !hasCards || !isCurrentCardSelected
                 ? 0.5
                 : 1.0
             )
-            .keyboardShortcut(.rightArrow, modifiers: [])
         }
         .padding(.vertical, 10)
         .padding(.horizontal, 12)
@@ -513,12 +510,7 @@ struct FlashcardReview: View
         )
         .overlay(
             RoundedRectangle(cornerRadius: 20, style: .continuous)
-                .stroke(AppColors.strongBorderColor, lineWidth: 1)
-        )
-        .padding()
-        .background(
-            AppColors.background
-                .ignoresSafeArea()
+                .stroke(AppColors.borderColor, lineWidth: 1)
         )
     }
 
@@ -545,6 +537,19 @@ struct FlashcardReview: View
     private func nextCard()
     {
         guard hasCards else { return }
+        
+        // Check if we're trying to advance from the last card
+        if currentIndex == cards.count - 1
+        {
+            // If all cards are scored, commit session and show results
+            if !sessionCommitted && selections.allSatisfy({ $0 != nil })
+            {
+                commitSession()
+            }
+            return
+        }
+        
+        // Otherwise, advance to next card
         if currentIndex < cards.count - 1
         {
             currentIndex += 1
@@ -652,10 +657,7 @@ struct FlashcardReview: View
         }
         guard selections.indices.contains(currentIndex) else { return }
         selections[currentIndex] = score
-        if !sessionCommitted && selections.allSatisfy({ $0 != nil })
-        {
-            commitSession()
-        }
+        // Removed auto-commit - will commit when user advances from last card
     }
 
     // commits the session results to the database using SM-2 scheduling
@@ -753,12 +755,50 @@ struct FlashcardReview: View
                 self.sessionEnded = true
                 // Play session complete sound
                 Sound.flashcardReviewComplete()
+                self.showBasicSummary()
             }
-            self.computeAndPresentSummary(userId: _userId, setId: Int(_setId))
         }
     }
 
     // MARK: - Summary Computation
+    // shows basic summary using current session data
+    private func showBasicSummary()
+    {
+        let totalReviewed = sessionScores.count
+        let correctCount = sessionScores.filter { $0 == .good || $0 == .perfect || $0 == .hard }.count
+        let percentCorrect = totalReviewed > 0 ? Double(correctCount) / Double(totalReviewed) : 0.0
+        
+        // Calculate average difficulty from scores
+        let avgDiff: Double
+        if totalReviewed > 0 {
+            let diffSum = sessionScores.reduce(0.0) { sum, score in
+                switch score {
+                case .perfect: return sum + 5.0
+                case .good: return sum + 4.0
+                case .hard: return sum + 3.0
+                case .blackout: return sum + 1.0
+                case .nearMiss: return sum + 2.0
+                }
+            }
+            avgDiff = diffSum / Double(totalReviewed)
+        } else {
+            avgDiff = 0.0
+        }
+        
+        // Count scheduled for tomorrow - SM-2 reschedules ALL cards, including failures (interval=1)
+        let tomorrowCount = totalReviewed  // All reviewed cards are scheduled
+        
+        DispatchQueue.main.async {
+            self.summaryData = SessionSummary(
+                totalReviewed: totalReviewed,
+                percentCorrect: percentCorrect,
+                averageDifficulty: avgDiff,
+                scheduledTomorrow: tomorrowCount
+            )
+            self.showSummary = true
+        }
+    }
+    
     // computes and presents the session summary values from the database
     private func computeAndPresentSummary(userId: Int, setId: Int)
     {
