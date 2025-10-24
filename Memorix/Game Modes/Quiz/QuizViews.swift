@@ -19,6 +19,7 @@ struct QuizView: View
 
     @StateObject private var viewModel: QuizViewModel
     @Environment(\.dismiss) private var dismiss
+    @State private var hoveringCard: Bool = false
 
     init(
         session: QuizSession,
@@ -41,15 +42,16 @@ struct QuizView: View
                 .padding(.top, 20)
                 .padding(.bottom, 8)
             
-            ScrollView
+            Spacer()
+            
+            VStack(spacing: 32)
             {
-                VStack(spacing: 8)
-                {
-                    questionCardView()
-                    answerOptionsView()
-                }
-                .padding(.horizontal, 20)
+                questionCardView()
+                answerOptionsView()
             }
+            .padding(.horizontal, 20)
+            
+            Spacer()
             
             navigationControlsView()
                 .padding(.horizontal, 20)
@@ -130,11 +132,6 @@ struct QuizView: View
                 .fill(Color.clear)
                 .glassEffect(.regular, in: .rect(cornerRadius: 20))
         )
-        .overlay(
-            RoundedRectangle(cornerRadius: 20, style: .continuous)
-                .stroke(AppColors.strongBorderColor, lineWidth: 1)
-        )
-        .padding()
     }
 
     // MARK: - Header View
@@ -184,11 +181,14 @@ struct QuizView: View
         {
             ZStack 
             {
-                RoundedRectangle(cornerRadius: 24, style: .continuous)
+                RoundedRectangle(cornerRadius: 22, style: .continuous)
                     .fill(Color.clear)
-                    .glassEffect(.regular, in: .rect(cornerRadius: 24))
+                    .glassEffect(
+                        .regular.interactive(),
+                        in: .rect(cornerRadius: 22)
+                    )
                     .overlay(
-                        RoundedRectangle(cornerRadius: 24, style: .continuous)
+                        RoundedRectangle(cornerRadius: 22, style: .continuous)
                             .stroke(AppColors.borderColor, lineWidth: 1)
                     )
                 VStack(spacing: 12) 
@@ -201,11 +201,25 @@ struct QuizView: View
                         .accessibilityLabel("Term: \(question.term)")
                     Spacer(minLength: 0)
                 }
-                .padding(20)
+                .padding(.vertical, 40)
+                .padding(.horizontal, 20)
             }
-            .frame(maxWidth: .infinity)
             .frame(maxWidth: 820)
-            .frame(minHeight: 240, maxHeight: 320)
+            .frame(height: 420)
+            .shadow(
+                color: AppColors.textShadowColor,
+                radius: 20,
+                x: 0,
+                y: 12
+            )
+            .scaleEffect(hoveringCard ? 1.02 : 1.0)
+            .onHover
+            { _inside in
+                withAnimation(.spring(response: 0.35, dampingFraction: 0.85))
+                {
+                    hoveringCard = _inside
+                }
+            }
             .animation(.default, value: viewModel.currentQuestionIndex)
         } 
         else 

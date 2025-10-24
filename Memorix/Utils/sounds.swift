@@ -217,7 +217,7 @@ public enum Sound
              return
          }
          playMacSound(
-             name: "Tink"
+             name: "Hero"
          )
      }
 

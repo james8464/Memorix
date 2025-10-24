@@ -405,6 +405,10 @@ struct TicTacToeView: View
     
     // Smart Answer Matching state
     @State private var _currentFlashcardId: Int?
+    @State private var _matchResult: EvaluationResult?
+    @State private var _showAlmostModal = false
+    @State private var _almostModalProcessed = false
+    @State private var _showDebugScores = false
     
     // Database and session tracking state
     @State private var _sessionStarted = false
@@ -467,6 +471,11 @@ struct TicTacToeView: View
             
             // Question popup overlay
             Group {
+                if _showAlmostModal {
+                    almostModalView
+                        .transition(.opacity.combined(with: .scale(scale: 0.9)))
+                }
+                
                 if _showQuestionPopup {
                     questionPopupView
                         .scaleEffect(_isAnimatingOut ? 0.8 : (_isAnimatingIn ? 1.0 : 0.8))
@@ -886,15 +895,19 @@ struct TicTacToeView: View
         }
     }
     
-    // Check if user's answer is correct using SmartAnswerMatcher
+    // Check if user's answer is correct using AnswerEvaluator
     private func checkAnswer() 
     {
         guard let question = _currentQuestion, let position = _pendingMove else { return }
         let userAnswerTrimmed = _userAnswer.trimmingCharacters(in: .whitespacesAndNewlines)
         let correctAnswer = question.plainDefinition
         
-        // Simple exact match check
-        _isAnswerCorrect = userAnswerTrimmed.lowercased().trimmingCharacters(in: .whitespacesAndNewlines) == correctAnswer.lowercased().trimmingCharacters(in: .whitespacesAndNewlines)
+        // Use semantic similarity for answer evaluation
+        let result = AnswerEvaluator.evaluate(
+            userAnswer: userAnswerTrimmed,
+            canonicalAnswers: [correctAnswer]
+        )
+        _matchResult = result
         
         // Calculate response time
         let responseTime = _currentMoveStartTime.map { Date().timeIntervalSince($0) } ?? 0.0
@@ -915,27 +928,60 @@ struct TicTacToeView: View
         let shouldTrackQuestion = (gameMode == .playerVsComputer) || 
                                  (gameMode == .playerVsPlayer && _gameEngine.currentPlayer == .x)
         
-        if shouldTrackQuestion
+        // Handle different evaluation results
+        switch result.decision
         {
-            // Create TTTMove for persistence
-            let move = TTTMove(
-                position: position,
-                flashcardId: flashcardId,
-                isCorrect: _isAnswerCorrect,
-                responseTime: responseTime,
-                tacticalScore: tacticalScore,
-                predictedP: flashcardId.flatMap { _sm2Snapshots[$0] }.map { _questionSelector.predictedProbability(theta: _userTheta, difficulty: $0.avgDifficulty) },
-                targetP: _wasRemediationRequired ? 0.55 : _questionSelector.tacticalScoreToTargetP(tacticalScore: tacticalScore)
-            )
-            _gameMoves.append(move)
+        case .correct:
+            _isAnswerCorrect = true
             
-            // Update game stats
-            _gameStats.recordMove(isCorrect: _isAnswerCorrect == true, responseTime: responseTime, wasRemediation: _wasRemediationRequired)
-        }
-        
-        if _isAnswerCorrect == true {
+            if shouldTrackQuestion
+            {
+                // Create TTTMove for persistence
+                let move = TTTMove(
+                    position: position,
+                    flashcardId: flashcardId,
+                    isCorrect: true,
+                    responseTime: responseTime,
+                    tacticalScore: tacticalScore,
+                    predictedP: flashcardId.flatMap { _sm2Snapshots[$0] }.map { _questionSelector.predictedProbability(theta: _userTheta, difficulty: $0.avgDifficulty) },
+                    targetP: _wasRemediationRequired ? 0.55 : _questionSelector.tacticalScoreToTargetP(tacticalScore: tacticalScore)
+                )
+                _gameMoves.append(move)
+                
+                // Update game stats
+                _gameStats.recordMove(isCorrect: true, responseTime: responseTime, wasRemediation: _wasRemediationRequired)
+            }
+            
             proceedWithCorrectAnswer()
-        } else {
+            
+        case .almost:
+            // Show blocking modal for user to Accept/Reject
+            _isAnswerCorrect = nil
+            _almostModalProcessed = false
+            _showAlmostModal = true
+            return
+            
+        case .incorrect:
+            _isAnswerCorrect = false
+            
+            if shouldTrackQuestion
+            {
+                // Create TTTMove for persistence
+                let move = TTTMove(
+                    position: position,
+                    flashcardId: flashcardId,
+                    isCorrect: false,
+                    responseTime: responseTime,
+                    tacticalScore: tacticalScore,
+                    predictedP: flashcardId.flatMap { _sm2Snapshots[$0] }.map { _questionSelector.predictedProbability(theta: _userTheta, difficulty: $0.avgDifficulty) },
+                    targetP: _wasRemediationRequired ? 0.55 : _questionSelector.tacticalScoreToTargetP(tacticalScore: tacticalScore)
+                )
+                _gameMoves.append(move)
+                
+                // Update game stats
+                _gameStats.recordMove(isCorrect: false, responseTime: responseTime, wasRemediation: _wasRemediationRequired)
+            }
+            
             proceedWithIncorrectAnswer()
         }
     }
@@ -1192,6 +1238,102 @@ struct TicTacToeView: View
         }
     }
     
+    // MARK: - Almost Dialog Handlers
+    
+    /// Handle user accepting "Almost" answer
+    private func acceptAlmostAnswer() {
+        guard _almostModalProcessed == false, let question = _currentQuestion, let position = _pendingMove else { return }
+        
+        _isAnswerCorrect = true
+        _isAnswerAlmost = true
+        _almostModalProcessed = true
+        _showAlmostModal = false
+        
+        // Calculate response time
+        let responseTime = _currentMoveStartTime.map { Date().timeIntervalSince($0) } ?? 0.0
+        
+        // Get flashcard ID for tracking
+        let flashcardId = _questionSelector.getFlashcardId(flashcard: question, mapping: _flashcardIdMapping)
+        
+        // Calculate tactical score for this position
+        let tacticalScore = _questionSelector.calculateTacticalScore(
+            board: _gameEngine.board,
+            position: position,
+            player: _gameEngine.currentPlayer
+        )
+        
+        // Track as correct
+        let shouldTrackQuestion = (gameMode == .playerVsComputer) || 
+                                 (gameMode == .playerVsPlayer && _gameEngine.currentPlayer == .x)
+        
+        if shouldTrackQuestion
+        {
+            // Create TTTMove for persistence
+            let move = TTTMove(
+                position: position,
+                flashcardId: flashcardId,
+                isCorrect: true,
+                responseTime: responseTime,
+                tacticalScore: tacticalScore,
+                predictedP: flashcardId.flatMap { _sm2Snapshots[$0] }.map { _questionSelector.predictedProbability(theta: _userTheta, difficulty: $0.avgDifficulty) },
+                targetP: _wasRemediationRequired ? 0.55 : _questionSelector.tacticalScoreToTargetP(tacticalScore: tacticalScore)
+            )
+            _gameMoves.append(move)
+            
+            // Update game stats
+            _gameStats.recordMove(isCorrect: true, responseTime: responseTime, wasRemediation: _wasRemediationRequired)
+        }
+        
+        proceedWithCorrectAnswer()
+    }
+    
+    /// Handle user rejecting "Almost" answer
+    private func rejectAlmostAnswer() {
+        guard _almostModalProcessed == false, let question = _currentQuestion, let position = _pendingMove else { return }
+        
+        _isAnswerCorrect = false
+        _isAnswerAlmost = false
+        _almostModalProcessed = true
+        _showAlmostModal = false
+        
+        // Calculate response time
+        let responseTime = _currentMoveStartTime.map { Date().timeIntervalSince($0) } ?? 0.0
+        
+        // Get flashcard ID for tracking
+        let flashcardId = _questionSelector.getFlashcardId(flashcard: question, mapping: _flashcardIdMapping)
+        
+        // Calculate tactical score for this position
+        let tacticalScore = _questionSelector.calculateTacticalScore(
+            board: _gameEngine.board,
+            position: position,
+            player: _gameEngine.currentPlayer
+        )
+        
+        // Track as incorrect
+        let shouldTrackQuestion = (gameMode == .playerVsComputer) || 
+                                 (gameMode == .playerVsPlayer && _gameEngine.currentPlayer == .x)
+        
+        if shouldTrackQuestion
+        {
+            // Create TTTMove for persistence
+            let move = TTTMove(
+                position: position,
+                flashcardId: flashcardId,
+                isCorrect: false,
+                responseTime: responseTime,
+                tacticalScore: tacticalScore,
+                predictedP: flashcardId.flatMap { _sm2Snapshots[$0] }.map { _questionSelector.predictedProbability(theta: _userTheta, difficulty: $0.avgDifficulty) },
+                targetP: _wasRemediationRequired ? 0.55 : _questionSelector.tacticalScoreToTargetP(tacticalScore: tacticalScore)
+            )
+            _gameMoves.append(move)
+            
+            // Update game stats
+            _gameStats.recordMove(isCorrect: false, responseTime: responseTime, wasRemediation: _wasRemediationRequired)
+        }
+        
+        proceedWithIncorrectAnswer()
+    }
+    
     
     // MARK: - Question Popup UI
     
@@ -1407,6 +1549,182 @@ struct TicTacToeView: View
             return isCorrect ? "checkmark.circle.fill" : "arrow.right.circle.fill"
         }
         return "arrow.right.circle.fill"
+    }
+    
+    // MARK: - Almost Modal View
+    
+    /// Blocking modal for "Almost" decision (user must Accept or Reject)
+    @ViewBuilder private var almostModalView: some View
+    {
+        ZStack
+        {
+            // Dimmed background
+            Color.black.opacity(0.4)
+                .ignoresSafeArea()
+                .onTapGesture { /* Prevent dismissal by tapping outside */ }
+            
+            VStack(spacing: 0)
+            {
+                VStack(spacing: 16)
+                {
+                    // Icon and title
+                    VStack(spacing: 8)
+                    {
+                        Image(systemName: "questionmark.circle")
+                            .font(.system(size: 36, weight: .medium))
+                            .foregroundStyle(Color.orange)
+                        Text("Almost Correct")
+                            .font(.title2.weight(.semibold))
+                            .foregroundStyle(AppColors.primaryText)
+                    }
+                    
+                    // Explanation
+                    VStack(spacing: 12)
+                    {
+                        Text("Your answer is close to the expected answer.")
+                            .font(.subheadline.weight(.medium))
+                            .foregroundStyle(AppColors.tertiaryText)
+                            .multilineTextAlignment(.center)
+                        
+                        // Show user answer
+                        VStack(spacing: 8)
+                        {
+                            Text("Your answer:")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(AppColors.tertiaryText)
+                            Text(_userAnswer)
+                                .font(.body.weight(.medium))
+                                .foregroundStyle(AppColors.primaryText)
+                                .padding(.horizontal, 12)
+                                .padding(.vertical, 8)
+                                .background(
+                                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                        .fill(Color.orange.opacity(0.15))
+                                )
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                        .stroke(Color.orange.opacity(0.3), lineWidth: 1)
+                                )
+                        }
+                        
+                        // Show expected answer
+                        VStack(spacing: 8)
+                        {
+                            Text("Expected answer:")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(AppColors.tertiaryText)
+                            if let question = _currentQuestion
+                            {
+                                Text(question.plainDefinition)
+                                    .font(.body.weight(.medium))
+                                    .foregroundStyle(AppColors.primaryText)
+                                    .padding(.horizontal, 12)
+                                    .padding(.vertical, 8)
+                                    .background(
+                                        RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                            .fill(AppColors.successBackground)
+                                    )
+                                    .overlay(
+                                        RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                            .stroke(AppColors.successColor.opacity(0.3), lineWidth: 1)
+                                    )
+                            }
+                        }
+                        
+                        // Show similarity score
+                        if let result = _matchResult
+                        {
+                            VStack(spacing: 8) {
+                                // User-friendly similarity display
+                                let similarityPercent = Int(result.score * 100)
+                                let thresholdCrossed = result.score >= 0.72 ? "Correct" : result.score >= 0.62 ? "Almost" : "Incorrect"
+                                Text("Similarity: \(similarityPercent)% (\(thresholdCrossed))")
+                                    .font(.caption.weight(.medium))
+                                    .foregroundStyle(AppColors.tertiaryText)
+                                
+                                // Debug scores section (if enabled)
+                                #if DEBUG
+                                if _showDebugScores {
+                                    DisclosureGroup("Debug Scores", isExpanded: .constant(true)) {
+                                        VStack(alignment: .leading, spacing: 4) {
+                                            ForEach(result.reasons, id: \.self) { reason in
+                                                Text(reason)
+                                                    .font(.system(.caption, design: .monospaced))
+                                                    .foregroundStyle(AppColors.tertiaryText)
+                                            }
+                                        }
+                                        .padding(.top, 8)
+                                    }
+                                    .font(.caption.weight(.medium))
+                                    .foregroundStyle(AppColors.tertiaryText)
+                                }
+                                #endif
+                            }
+                        }
+                    }
+                }
+                .padding(.top, 24)
+                .padding(.horizontal, 24)
+                .padding(.bottom, 16)
+                
+                // Action buttons
+                VStack(spacing: 12)
+                {
+                    // Accept button
+                    Button(action: { acceptAlmostAnswer() })
+                    {
+                        HStack(spacing: 8)
+                        {
+                            Image(systemName: "checkmark.circle.fill")
+                                .font(.system(size: 16, weight: .semibold))
+                            Text("Accept as Correct")
+                                .font(.body.weight(.semibold))
+                        }
+                        .foregroundStyle(.white)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 14)
+                        .background(
+                            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                .fill(AppColors.successColor)
+                        )
+                    }
+                    .buttonStyle(.plain)
+                    
+                    // Reject button
+                    Button(action: { rejectAlmostAnswer() })
+                    {
+                        HStack(spacing: 8)
+                        {
+                            Image(systemName: "xmark.circle.fill")
+                                .font(.system(size: 16, weight: .semibold))
+                            Text("This is Wrong")
+                                .font(.body.weight(.semibold))
+                        }
+                        .foregroundStyle(.white)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 14)
+                        .background(
+                            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                .fill(AppColors.errorColor)
+                        )
+                    }
+                    .buttonStyle(.plain)
+                }
+                .padding(.horizontal, 24)
+                .padding(.bottom, 24)
+            }
+            .background(
+                RoundedRectangle(cornerRadius: 24, style: .continuous)
+                    .fill(Color.clear)
+                    .glassEffect(.regular, in: .rect(cornerRadius: 24))
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 24, style: .continuous)
+                    .stroke(AppColors.strongBorderColor, lineWidth: 1)
+            )
+            .frame(maxWidth: 440)
+            .shadow(color: AppColors.shadowColor, radius: 20, x: 0, y: 10)
+        }
     }
 }
 

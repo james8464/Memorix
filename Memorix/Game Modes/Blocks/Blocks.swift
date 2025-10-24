@@ -37,6 +37,9 @@ struct BlocksView : View
     @State private var _isWaitingForDelay = false
     @State private var _isAnimatingOut = false
     @State private var _isAnimatingIn = false
+    @State private var _matchResult: EvaluationResult?
+    @State private var _showAlmostModal = false
+    @State private var _almostModalProcessed = false
     
 
     // returns board background colour
@@ -145,18 +148,31 @@ struct BlocksView : View
         let _given = _userAnswer.trimmingCharacters( in : .whitespacesAndNewlines )
         let _correct = _question.plainDefinition
         
-        // Simple exact match check
-        _isAnswerCorrect = _given.lowercased().trimmingCharacters(in: .whitespacesAndNewlines) == _correct.lowercased().trimmingCharacters(in: .whitespacesAndNewlines)
+        // Use semantic similarity for answer evaluation
+        let result = AnswerEvaluator.evaluate(
+            userAnswer: _given,
+            canonicalAnswers: [_correct]
+        )
+        _matchResult = result
         
-        // Record the question result
-        _answeredQuestions.append( ( question : _question, isCorrect : _isAnswerCorrect == true ) )
-        
-        if _isAnswerCorrect == true
+        // Handle different evaluation results
+        switch result.decision
         {
+        case .correct:
+            _isAnswerCorrect = true
+            _answeredQuestions.append( ( question : _question, isCorrect : true ) )
             proceedWithCorrectAnswer()
-        }
-        else
-        {
+            
+        case .almost:
+            // Show blocking modal for user to Accept/Reject
+            _isAnswerCorrect = nil
+            _almostModalProcessed = false
+            _showAlmostModal = true
+            return
+            
+        case .incorrect:
+            _isAnswerCorrect = false
+            _answeredQuestions.append( ( question : _question, isCorrect : false ) )
             proceedWithIncorrectAnswer()
         }
     }
@@ -216,6 +232,35 @@ struct BlocksView : View
         {
             _isAnimatingIn = true
         }
+    }
+    
+    // Handle user accepting "Almost" answer
+    private func acceptAlmostAnswer() {
+        guard _almostModalProcessed == false else { return }
+        guard let _question = _currentQuestion else { return }
+        
+        _isAnswerCorrect = true
+        _isAnswerAlmost = true
+        _almostModalProcessed = true
+        _showAlmostModal = false
+        _answeredQuestions.append((question: _question, isCorrect: true))
+        
+        Sound.correctAnswerBlocks()
+        proceedWithCorrectAnswer()
+    }
+    
+    // Handle user rejecting "Almost" answer
+    private func rejectAlmostAnswer() {
+        guard _almostModalProcessed == false else { return }
+        guard let _question = _currentQuestion else { return }
+        
+        _isAnswerCorrect = false
+        _isAnswerAlmost = false
+        _almostModalProcessed = true
+        _showAlmostModal = false
+        _answeredQuestions.append((question: _question, isCorrect: false))
+        
+        proceedWithIncorrectAnswer()
     }
 
     // ensures card is present in DB and returns its id
@@ -708,6 +753,12 @@ struct BlocksView : View
         .overlay(
             Group
             {
+                if _showAlmostModal
+                {
+                    almostModalView
+                        .transition(.opacity.combined(with: .scale(scale: 0.9)))
+                }
+                
                 if _showQuestionPopup
                 {
                     questionPopupView
@@ -1111,6 +1162,164 @@ struct BlocksView : View
             return _isCorrect ? "checkmark.circle.fill" : "paperplane.fill"
         }
         return "paperplane.fill"
+    }
+    
+    // MARK: - Almost Modal View
+    
+    /// Blocking modal for "Almost" decision (user must Accept or Reject)
+    @ViewBuilder private var almostModalView: some View
+    {
+        ZStack
+        {
+            // Dimmed background
+            Color.black.opacity(0.4)
+                .ignoresSafeArea()
+                .onTapGesture { /* Prevent dismissal by tapping outside */ }
+            
+            VStack(spacing: 0)
+            {
+                VStack(spacing: 16)
+                {
+                    // Icon and title
+                    VStack(spacing: 8)
+                    {
+                        Image(systemName: "questionmark.circle")
+                            .font(.system(size: 36, weight: .medium))
+                            .foregroundStyle(Color.orange)
+                        Text("Almost Correct")
+                            .font(.title2.weight(.semibold))
+                            .foregroundStyle(AppColors.primaryText)
+                    }
+                    
+                    // Explanation
+                    VStack(spacing: 12)
+                    {
+                        Text("Your answer is close to the expected answer.")
+                            .font(.subheadline.weight(.medium))
+                            .foregroundStyle(AppColors.tertiaryText)
+                            .multilineTextAlignment(.center)
+                        
+                        // Show user answer
+                        VStack(spacing: 8)
+                        {
+                            Text("Your answer:")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(AppColors.tertiaryText)
+                            Text(_userAnswer)
+                                .font(.body.weight(.medium))
+                                .foregroundStyle(AppColors.primaryText)
+                                .padding(.horizontal, 12)
+                                .padding(.vertical, 8)
+                                .background(
+                                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                        .fill(Color.orange.opacity(0.15))
+                                )
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                        .stroke(Color.orange.opacity(0.3), lineWidth: 1)
+                                )
+                        }
+                        
+                        // Show expected answer
+                        VStack(spacing: 8)
+                        {
+                            Text("Expected answer:")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(AppColors.tertiaryText)
+                            if let _question = _currentQuestion
+                            {
+                                Text(_question.plainDefinition)
+                                    .font(.body.weight(.medium))
+                                    .foregroundStyle(AppColors.primaryText)
+                                    .padding(.horizontal, 12)
+                                    .padding(.vertical, 8)
+                                    .background(
+                                        RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                            .fill(AppColors.successBackground)
+                                    )
+                                    .overlay(
+                                        RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                            .stroke(AppColors.successColor.opacity(0.3), lineWidth: 1)
+                                    )
+                            }
+                        }
+                        
+                        // Show similarity score
+                        if let result = _matchResult
+                        {
+                            VStack(spacing: 8) {
+                                // User-friendly similarity display
+                                let similarityPercent = Int(result.score * 100)
+                                let thresholdCrossed = result.score >= 0.72 ? "Correct" : result.score >= 0.62 ? "Almost" : "Incorrect"
+                                Text("Similarity: \(similarityPercent)% (\(thresholdCrossed))")
+                                    .font(.caption.weight(.medium))
+                                    .foregroundStyle(AppColors.tertiaryText)
+                            }
+                        }
+                    }
+                }
+                .padding(.top, 24)
+                .padding(.horizontal, 24)
+                .padding(.bottom, 16)
+                
+                // Action buttons
+                VStack(spacing: 12)
+                {
+                    // Accept button
+                    Button(action: { acceptAlmostAnswer() })
+                    {
+                        HStack(spacing: 8)
+                        {
+                            Image(systemName: "checkmark.circle.fill")
+                                .font(.system(size: 16, weight: .semibold))
+                            Text("Accept as Correct")
+                                .font(.body.weight(.semibold))
+                        }
+                        .foregroundStyle(.white)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 14)
+                        .background(
+                            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                .fill(AppColors.successColor)
+                        )
+                    }
+                    .buttonStyle(.plain)
+                    
+                    // Reject button
+                    Button(action: { rejectAlmostAnswer() })
+                    {
+                        HStack(spacing: 8)
+                        {
+                            Image(systemName: "xmark.circle.fill")
+                                .font(.system(size: 16, weight: .semibold))
+                            Text("This is Wrong")
+                                .font(.body.weight(.semibold))
+                        }
+                        .foregroundStyle(.white)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 14)
+                        .background(
+                            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                .fill(AppColors.errorColor)
+                        )
+                    }
+                    .buttonStyle(.plain)
+                }
+                .padding(.horizontal, 24)
+                .padding(.bottom, 24)
+            }
+            .background(
+                RoundedRectangle(cornerRadius: 24, style: .continuous)
+                    .fill(Color.clear)
+                    .glassEffect(.regular, in: .rect(cornerRadius: 24))
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 24, style: .continuous)
+                    .stroke(AppColors.strongBorderColor, lineWidth: 1)
+            )
+            .frame(maxWidth: 440)
+            .shadow(color: AppColors.shadowColor, radius: 20, x: 0, y: 10)
+        }
     }
 
 }
