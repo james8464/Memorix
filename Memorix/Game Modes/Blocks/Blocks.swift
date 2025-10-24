@@ -11,35 +11,35 @@ struct BlocksView : View
     let set: FlashcardSet
     var onBack: (() -> Void)? = nil
     @Environment(\.dismiss) private var _dismiss
-    @State private var _grid: [[Color?]] = Array(repeating: Array(repeating: nil, count: 10), count: 10)
-    @State private var _availableBlocks: [BlockShape?] = Array(repeating: nil, count: 3)
-    @State private var _shakeBlockHolder = false
-    @State private var _clearingCells: Set<GridPosition> = []
-    @StateObject private var _gameState = GameStateManager.shared
-    @State private var _showResults = false
-    @State private var _gameOver = false
-    @State private var _blocksPlaced = 0
-    @State private var _linesCleared = 0
-    @State private var _sessionStarted = false
-    @State private var _sessionUserId: Int? = nil
-    @State private var _sessionSetId: Int? = nil
-    @State private var _sessionEnded = false
-    @State private var _gameStartTime: Date = Date()
-    @State private var _summaryData: BlocksSummary? = nil
-    private let _scheduler = SM2Scheduler()
-    @State private var _database: OpaquePointer?
-    @State private var _answeredQuestions: [(question: Flashcard, isCorrect: Bool)] = []
-    @State private var _showQuestionPopup = false
-    @State private var _currentQuestion: Flashcard?
-    @State private var _userAnswer = ""
-    @State private var _isAnswerCorrect: Bool?
-    @State private var _isAnswerAlmost = false
-    @State private var _isWaitingForDelay = false
-    @State private var _isAnimatingOut = false
-    @State private var _isAnimatingIn = false
-    @State private var _matchResult: EvaluationResult?
-    @State private var _showAlmostModal = false
-    @State private var _almostModalProcessed = false
+    @State private var grid: [[Color?]] = Array(repeating: Array(repeating: nil, count: 10), count: 10)
+    @State private var availableBlocks: [BlockShape?] = Array(repeating: nil, count: 3)
+    @State private var shakeBlockHolder = false
+    @State private var clearingCells: Set<GridPosition> = []
+    @StateObject private var gameState = GameStateManager.shared
+    @State private var showResults = false
+    @State private var gameOver = false
+    @State private var blocksPlaced = 0
+    @State private var linesCleared = 0
+    @State private var sessionStarted = false
+    @State private var sessionUserId: Int? = nil
+    @State private var sessionSetId: Int? = nil
+    @State private var sessionEnded = false
+    @State private var gameStartTime: Date = Date()
+    @State private var summaryData: BlocksSummary? = nil
+    private let scheduler = SM2Scheduler()
+    @State private var database: OpaquePointer?
+    @State private var answeredQuestions: [(question: Flashcard, isCorrect: Bool)] = []
+    @State private var showQuestionPopup = false
+    @State private var currentQuestion: Flashcard?
+    @State private var userAnswer = ""
+    @State private var isAnswerCorrect: Bool?
+    @State private var isAnswerAlmost = false
+    @State private var isWaitingForDelay = false
+    @State private var isAnimatingOut = false
+    @State private var isAnimatingIn = false
+    @State private var matchResult: EvaluationResult?
+    @State private var showAlmostModal = false
+    @State private var almostModalProcessed = false
     
 
     // returns board background colour
@@ -65,31 +65,55 @@ struct BlocksView : View
     {
         .accentColor
     }
+    
+    // returns animation scale for question popup
+    private var animationScale: CGFloat {
+        if isAnimatingOut {
+            return 0.8
+        } else if isAnimatingIn {
+            return 1.0
+        } else {
+            return 0.8
+        }
+    }
+    
+    // returns animation opacity for question popup
+    private var animationOpacity: Double {
+        if isAnimatingOut {
+            return 0.0
+        } else if isAnimatingIn {
+            return 1.0
+        } else {
+            return 0.0
+        }
+    }
 
+    // MARK: - Game Logic
+    
     // generates new block shapes as required
     // counts empty block slots, generates for empty slots only
     private func generateNewBlocks( )
     {
-        let _emptySlots = _availableBlocks.enumerated( ).compactMap
+        let emptySlots = availableBlocks.enumerated( ).compactMap
         {
             idx, block in block == nil ? idx : nil
         }
-        if _emptySlots.count == 3
+        if emptySlots.count == 3
         {
-            let _newBlocks = generateRandomBlocksWithUniqueColors( count : 3 )
-            for ( idx, block ) in _newBlocks.enumerated( )
+            let newBlocks = generateRandomBlocksWithUniqueColors( count : 3 )
+            for ( idx, block ) in newBlocks.enumerated( )
             {
-                _availableBlocks[ idx ] = block
+                availableBlocks[ idx ] = block
             }
         }
         else
         {
-            var _existingColors = _availableBlocks.compactMap { $0?.color }
-            for idx in _emptySlots
+            var existingColors = availableBlocks.compactMap { $0?.color }
+            for idx in emptySlots
             {
-                let _newBlock = generateBlockWithUniqueColor( excluding : _existingColors )
-                _availableBlocks[ idx ] = _newBlock
-                _existingColors.append( _newBlock.color )
+                let newBlock = generateBlockWithUniqueColor( excluding : existingColors )
+                availableBlocks[ idx ] = newBlock
+                existingColors.append( newBlock.color )
             }
         }
     }
@@ -97,82 +121,84 @@ struct BlocksView : View
     // shows question popup when all blocks placed
     private func checkIfAllBlocksUsed( )
     {
-        if _availableBlocks.allSatisfy( { $0 == nil } )
+        if availableBlocks.allSatisfy( { $0 == nil } )
         {
             displayQuestionPopup( )
         }
     }
 
+    // MARK: - Flashcard Management
+    
     // loads all flashcards for current set
     private func loadCardsFromSet( ) -> [ Flashcard ]
     {
-        guard let _setUrl = UserSession.getSetURL( for : set.name )
+        guard let setUrl = UserSession.getSetURL( for : set.name )
         else { return [ ] }
-        return MarkupParser.loadFlashcardsFromJSON( fileURL : _setUrl )
+        return MarkupParser.loadFlashcardsFromJSON( fileURL : setUrl )
     }
 
     // fetches a random flashcard for quiz
     private func getRandomFlashcard( ) -> Flashcard?
     {
-        let _cards = loadCardsFromSet( )
-        guard !_cards.isEmpty
+        let cards = loadCardsFromSet( )
+        guard !cards.isEmpty
         else { return nil }
-        let _index = Int.random( in : 0..<_cards.count )
-        return _cards[ _index ]
+        let index = Int.random( in : 0..<cards.count )
+        return cards[ index ]
     }
 
     // shows the short popup quiz
     private func displayQuestionPopup( )
     {
-        guard let _question = getRandomFlashcard( )
+        guard let question = getRandomFlashcard( )
         else { return }
-        _currentQuestion = _question
-        _userAnswer = ""
-        _isAnswerCorrect = nil
-        _isAnswerAlmost = false
-        _isWaitingForDelay = false
-        _isAnimatingOut = false
-        _isAnimatingIn = false
-        _showQuestionPopup = true
+        currentQuestion = question
+        userAnswer = ""
+        isAnswerCorrect = nil
+        isAnswerAlmost = false
+        isWaitingForDelay = false
+        isAnimatingOut = false
+        isAnimatingIn = false
+        showQuestionPopup = true
         withAnimation( .easeOut( duration : 0.3 ) )
         {
-            _isAnimatingIn = true
+            isAnimatingIn = true
         }
     }
 
     // evaluates the answer for current question
     private func checkAnswer( )
     {
-        guard let _question = _currentQuestion
+        guard let question = currentQuestion
         else { return }
-        let _given = _userAnswer.trimmingCharacters( in : .whitespacesAndNewlines )
-        let _correct = _question.plainDefinition
+        let given = userAnswer.trimmingCharacters( in : .whitespacesAndNewlines )
+        let correct = question.plainDefinition
         
         // Use semantic similarity for answer evaluation
         let result = AnswerEvaluator.evaluate(
-            userAnswer: _given,
-            canonicalAnswers: [_correct]
+            userAnswer: given,
+            canonicalAnswers: [correct]
         )
-        _matchResult = result
+        matchResult = result
         
         // Handle different evaluation results
         switch result.decision
         {
         case .correct:
-            _isAnswerCorrect = true
-            _answeredQuestions.append( ( question : _question, isCorrect : true ) )
+            isAnswerCorrect = true
+            answeredQuestions.append( ( question : question, isCorrect : true ) )
             proceedWithCorrectAnswer()
             
         case .almost:
             // Show blocking modal for user to Accept/Reject
-            _isAnswerCorrect = nil
-            _almostModalProcessed = false
-            _showAlmostModal = true
+            isAnswerCorrect = nil
+            almostModalProcessed = false
+            showAlmostModal = true
             return
             
         case .incorrect:
-            _isAnswerCorrect = false
-            _answeredQuestions.append( ( question : _question, isCorrect : false ) )
+            isAnswerCorrect = false
+            answeredQuestions.append( ( question : question, isCorrect : false ) )
             proceedWithIncorrectAnswer()
         }
     }
@@ -180,70 +206,70 @@ struct BlocksView : View
     // Proceed with correct answer animation and logic
     private func proceedWithCorrectAnswer() {
         Sound.correctAnswerBlocks( )
-        _isWaitingForDelay = true
+        isWaitingForDelay = true
         DispatchQueue.main.asyncAfter(
             deadline : .now( ) + 0.5
         )
         {
             withAnimation( .easeInOut( duration : 0.3 ) )
             {
-                _isAnimatingOut = true
+                isAnimatingOut = true
             }
             DispatchQueue.main.asyncAfter(
                 deadline : .now( ) + 0.3
             )
             {
-                _showQuestionPopup = false
-                _isAnimatingOut = false
+                showQuestionPopup = false
+                isAnimatingOut = false
                 generateNewBlocks( )
-                _isWaitingForDelay = false
+                isWaitingForDelay = false
             }
         }
     }
     
     // Proceed with incorrect answer flow
     private func proceedWithIncorrectAnswer() {
-        _isWaitingForDelay = true
+        isWaitingForDelay = true
         DispatchQueue.main.asyncAfter(
             deadline : .now( ) + 1.0
         )
         {
             showNewQuestion( )
-            _isWaitingForDelay = false
+            isWaitingForDelay = false
         }
     }
     
     // loads a fresh question for popup after incorrect answer
     private func showNewQuestion( )
     {
-        guard let _question = getRandomFlashcard( )
+        guard let question = getRandomFlashcard( )
         else
         {
-            _showQuestionPopup = false
+            showQuestionPopup = false
             checkForGameOver( )
             return
         }
-        _currentQuestion = _question
-        _userAnswer = ""
-        _isAnswerCorrect = nil
-        _isAnswerAlmost = false
-        _isAnimatingIn = false
+        currentQuestion = question
+        userAnswer = ""
+        isAnswerCorrect = nil
+        isAnswerAlmost = false
+        isAnimatingIn = false
         withAnimation( .easeOut( duration : 0.3 ) )
         {
-            _isAnimatingIn = true
+            isAnimatingIn = true
         }
     }
     
     // Handle user accepting "Almost" answer
     private func acceptAlmostAnswer() {
-        guard _almostModalProcessed == false else { return }
-        guard let _question = _currentQuestion else { return }
+        guard almostModalProcessed == false else { return }
+        guard let question = currentQuestion else { return }
         
-        _isAnswerCorrect = true
-        _isAnswerAlmost = true
-        _almostModalProcessed = true
-        _showAlmostModal = false
-        _answeredQuestions.append((question: _question, isCorrect: true))
+        isAnswerCorrect = true
+        isAnswerAlmost = true
+        almostModalProcessed = true
+        showAlmostModal = false
+        answeredQuestions.append((question: question, isCorrect: true))
         
         Sound.correctAnswerBlocks()
         proceedWithCorrectAnswer()
@@ -251,107 +277,109 @@ struct BlocksView : View
     
     // Handle user rejecting "Almost" answer
     private func rejectAlmostAnswer() {
-        guard _almostModalProcessed == false else { return }
-        guard let _question = _currentQuestion else { return }
+        guard almostModalProcessed == false else { return }
+        guard let question = currentQuestion else { return }
         
-        _isAnswerCorrect = false
-        _isAnswerAlmost = false
-        _almostModalProcessed = true
-        _showAlmostModal = false
-        _answeredQuestions.append((question: _question, isCorrect: false))
+        isAnswerCorrect = false
+        isAnswerAlmost = false
+        almostModalProcessed = true
+        showAlmostModal = false
+        answeredQuestions.append((question: question, isCorrect: false))
         
         proceedWithIncorrectAnswer()
     }
 
+    // MARK: - Database Operations
+    
     // ensures card is present in DB and returns its id
     private func ensureFlashcardId( for question : Flashcard ) -> Int64?
     {
-        guard let _db = self._database
+        guard let db = self.database
         else { return nil }
-        guard let _setId = self._sessionSetId
+        guard let setId = self.sessionSetId
         else { return nil }
-        var _stmt : OpaquePointer?
-        let _term = question.plainTerm
-        let _def = question.plainDefinition
-        guard !_term.isEmpty, !_def.isEmpty
+        var statement : OpaquePointer?
+        let term = question.plainTerm
+        let definition = question.plainDefinition
+        guard !term.isEmpty, !definition.isEmpty
         else { return nil }
-        var _flashcardId : Int64 = 0
-        let _sqlFind = "SELECT id FROM flashcards WHERE set_id=? AND term=? AND definition=? LIMIT 1;"
-        if sqlite3_prepare_v2( _db, _sqlFind, -1, &_stmt, nil ) == SQLITE_OK
+        var flashcardId : Int64 = 0
+        let sqlFind = "SELECT id FROM flashcards WHERE set_id=? AND term=? AND definition=? LIMIT 1;"
+        if sqlite3_prepare_v2( db, sqlFind, -1, &statement, nil ) == SQLITE_OK
         {
-            sqlite3_bind_int64( _stmt, 1, Int64( _setId ) )
-            sqlite3_bind_text( _stmt, 2, (_term as NSString).utf8String, -1, sqlLiteTransient )
-            sqlite3_bind_text( _stmt, 3, (_def as NSString).utf8String, -1, sqlLiteTransient )
-            if sqlite3_step( _stmt ) == SQLITE_ROW
+            sqlite3_bind_int64( statement, 1, Int64( setId ) )
+            sqlite3_bind_text( statement, 2, (term as NSString).utf8String, -1, sqlLiteTransient )
+            sqlite3_bind_text( statement, 3, (definition as NSString).utf8String, -1, sqlLiteTransient )
+            if sqlite3_step( statement ) == SQLITE_ROW
             {
-                _flashcardId = sqlite3_column_int64( _stmt, 0 )
+                flashcardId = sqlite3_column_int64( statement, 0 )
             }
-            sqlite3_finalize( _stmt )
+            sqlite3_finalize( statement )
         }
-        if _flashcardId == 0
+        if flashcardId == 0
         {
-            let _nextId = DatabaseManager.nextAvailableId(
-                db : _db,
+            let nextId = DatabaseManager.nextAvailableId(
+                db : db,
                 table : "flashcards"
             ) ?? 1
-            let _insertSql = "INSERT INTO flashcards (id, set_id, term, definition) VALUES (?,?,?,?);"
-            if sqlite3_prepare_v2( _db, _insertSql, -1, &_stmt, nil ) == SQLITE_OK
+            let insertSql = "INSERT INTO flashcards (id, set_id, term, definition) VALUES (?,?,?,?);"
+            if sqlite3_prepare_v2( db, insertSql, -1, &statement, nil ) == SQLITE_OK
             {
-                sqlite3_bind_int64( _stmt, 1, sqlite3_int64( _nextId ) )
-                sqlite3_bind_int64( _stmt, 2, Int64( _setId ) )
-                sqlite3_bind_text( _stmt, 3, (_term as NSString).utf8String, -1, sqlLiteTransient )
-                sqlite3_bind_text( _stmt, 4, (_def as NSString).utf8String, -1, sqlLiteTransient )
-                if sqlite3_step( _stmt ) == SQLITE_DONE
+                sqlite3_bind_int64( statement, 1, sqlite3_int64( nextId ) )
+                sqlite3_bind_int64( statement, 2, Int64( setId ) )
+                sqlite3_bind_text( statement, 3, (term as NSString).utf8String, -1, sqlLiteTransient )
+                sqlite3_bind_text( statement, 4, (definition as NSString).utf8String, -1, sqlLiteTransient )
+                if sqlite3_step( statement ) == SQLITE_DONE
                 {
-                    _flashcardId = sqlite3_int64( _nextId )
+                    flashcardId = sqlite3_int64( nextId )
                 }
-                sqlite3_finalize( _stmt )
+                sqlite3_finalize( statement )
             }
         }
-        return _flashcardId == 0 ? nil : _flashcardId
+        return flashcardId == 0 ? nil : flashcardId
     }
 
     // commits flashcard progress to DB
     private func commitAnsweredQuestions( )
     {
-        guard let _userId = _sessionUserId else { return }
-        for ( _question, _isCorrect ) in _answeredQuestions
+        guard let userId = sessionUserId else { return }
+        for ( question, isCorrect ) in answeredQuestions
         {
-            let _score : Score = _isCorrect ? .good : .blackout
-            let _evaluation = Evaluation( score : _score )
-            if let _flashcardId = ensureFlashcardId( for : _question )
+            let score : Score = isCorrect ? .good : .blackout
+            let evaluation = Evaluation( score : score )
+            if let flashcardId = ensureFlashcardId( for : question )
             {
-                _scheduler.updateProgress(
-                    for : Int( _flashcardId ),
-                    userId : _userId,
-                    evaluation : _evaluation
+                scheduler.updateProgress(
+                    for : Int( flashcardId ),
+                    userId : userId,
+                    evaluation : evaluation
                 )
             }
         }
-        _answeredQuestions.removeAll( )
+        answeredQuestions.removeAll( )
     }
 
     // detects if there is any way to place a block
     private func canPlaceAnyBlock( ) -> Bool
     {
-        for _block in _availableBlocks
+        for block in availableBlocks
         {
-            if let _block = _block
+            if let block = block
             {
-                for _row in 0..<10
+                for row in 0..<10
                 {
-                    for _col in 0..<10
+                    for col in 0..<10
                     {
-                        for _cell in _block.cells
+                        for cell in block.cells
                         {
-                            let _canPlace = canPlaceBlockAtPosition(
-                                block : _block,
-                                targetRow : _row,
-                                targetCol : _col,
-                                anchorRow : _cell.row,
-                                anchorCol : _cell.col
+                            let canPlace = canPlaceBlockAtPosition(
+                                block : block,
+                                targetRow : row,
+                                targetCol : col,
+                                anchorRow : cell.row,
+                                anchorCol : cell.col
                             )
-                            if _canPlace
+                            if canPlace
                             {
                                 return true
                             }
@@ -372,15 +400,15 @@ struct BlocksView : View
         anchorCol : Int
     ) -> Bool
     {
-        for _cell in block.cells
+        for cell in block.cells
         {
-            let _finalRow = targetRow + (_cell.row - anchorRow)
-            let _finalCol = targetCol + (_cell.col - anchorCol)
-            if _finalRow >= 10 || _finalCol >= 10 || _finalRow < 0 || _finalCol < 0
+            let finalRow = targetRow + (cell.row - anchorRow)
+            let finalCol = targetCol + (cell.col - anchorCol)
+            if finalRow >= 10 || finalCol >= 10 || finalRow < 0 || finalCol < 0
             {
                 return false
             }
-            if _grid[ _finalRow ][ _finalCol ] != nil
+            if grid[ finalRow ][ finalCol ] != nil
             {
                 return false
             }
@@ -391,9 +419,9 @@ struct BlocksView : View
     // checks for game end, displays result if needed
     private func checkForGameOver( )
     {
-        if !canPlaceAnyBlock( ) && !_showQuestionPopup
+        if !canPlaceAnyBlock( ) && !showQuestionPopup
         {
-            _gameOver = true
+            gameOver = true
             finishGame( )
         }
     }
@@ -401,7 +429,7 @@ struct BlocksView : View
     // initialises database access and session
     private func setupDatabaseAndSession( )
     {
-        let _setName = set.name
+        let setName = set.name
         do
         {
             _ = try DatabaseManager.ensureDatabaseExists( )
@@ -410,37 +438,37 @@ struct BlocksView : View
         {
             return
         }
-        var _db : OpaquePointer?
-        guard sqlite3_open( DatabaseManager.databaseURL.path, &_db ) == SQLITE_OK
+        var db : OpaquePointer?
+        guard sqlite3_open( DatabaseManager.databaseURL.path, &db ) == SQLITE_OK
         else { return }
-        self._database = _db
-        if let _username = UserSession.currentUsername
+        self.database = db
+        if let username = UserSession.currentUsername
         {
-            _sessionUserId = SetPersistence.dbUserId(
-                for : _username,
-                db : _db
+            sessionUserId = SetPersistence.dbUserId(
+                for : username,
+                db : db
             )
         }
-        var _stmt : OpaquePointer?
-        let _sql = "SELECT id FROM flashcard_sets WHERE name=? LIMIT 1;"
-        if sqlite3_prepare_v2( _database, _sql, -1, &_stmt, nil ) == SQLITE_OK
+        var statement : OpaquePointer?
+        let sql = "SELECT id FROM flashcard_sets WHERE name=? LIMIT 1;"
+        if sqlite3_prepare_v2( database, sql, -1, &statement, nil ) == SQLITE_OK
         {
-            sqlite3_bind_text( _stmt, 1, ( _setName as NSString ).utf8String, -1, sqlLiteTransient )
-            if sqlite3_step( _stmt ) == SQLITE_ROW
+            sqlite3_bind_text( statement, 1, ( setName as NSString ).utf8String, -1, sqlLiteTransient )
+            if sqlite3_step( statement ) == SQLITE_ROW
             {
-                _sessionSetId = Int( sqlite3_column_int64( _stmt, 0 ) )
+                sessionSetId = Int( sqlite3_column_int64( statement, 0 ) )
             }
-            sqlite3_finalize( _stmt )
+            sqlite3_finalize( statement )
         }
-        if let _userId = _sessionUserId, let _setId = _sessionSetId
+        if let userId = sessionUserId, let setId = sessionSetId
         {
             GameSessionTracker.shared.startSession(
-                userId : _userId,
-                setId : _setId,
+                userId : userId,
+                setId : setId,
                 mode : .blocks
             )
-            _sessionStarted = true
-            _gameStartTime = Date( )
+            sessionStarted = true
+            gameStartTime = Date( )
         }
     }
 
@@ -448,23 +476,23 @@ struct BlocksView : View
     private func finishGame( )
     {
         commitAnsweredQuestions( )
-        if _sessionStarted, !_sessionEnded, let _userId = _sessionUserId, let _setId = _sessionSetId
+        if sessionStarted, !sessionEnded, let userId = sessionUserId, let setId = sessionSetId
         {
             GameSessionTracker.shared.endSession(
-                userId : _userId,
-                setId : _setId,
+                userId : userId,
+                setId : setId,
                 mode : .blocks
             )
-            _sessionEnded = true
+            sessionEnded = true
         }
         loadAndPresentSummary( )
-        _showResults = true
+        showResults = true
     }
 
     // queries DB for user statistics and populates summary
     private func loadAndPresentSummary( )
     {
-        guard let _userId = _sessionUserId, let _setId = _sessionSetId
+        guard let userId = sessionUserId, let setId = sessionSetId
         else
         {
             showBasicSummary( )
@@ -479,8 +507,8 @@ struct BlocksView : View
             showBasicSummary( )
             return
         }
-        var _db : OpaquePointer?
-        guard sqlite3_open( DatabaseManager.databaseURL.path, &_db ) == SQLITE_OK
+        var db : OpaquePointer?
+        guard sqlite3_open( DatabaseManager.databaseURL.path, &db ) == SQLITE_OK
         else
         {
             showBasicSummary( )
@@ -488,35 +516,35 @@ struct BlocksView : View
         }
         defer
         {
-            if let _db
+            if let db
             {
-                sqlite3_close( _db )
+                sqlite3_close( db )
             }
         }
-        _ = sqlite3_exec( _db, "PRAGMA foreign_keys = ON;", nil, nil, nil )
-        var _sessionsCountBlocks : Int = 0
-        var _avgTimeTakenBlocks : Double = 0.0
-        var _stmt : OpaquePointer?
-        let _sql = "SELECT sessions_count_blocks, avg_time_taken_blocks FROM set_progress WHERE user_id=? AND set_id=? LIMIT 1;"
-        if sqlite3_prepare_v2( _db, _sql, -1, &_stmt, nil ) == SQLITE_OK
+        _ = sqlite3_exec( db, "PRAGMA foreign_keys = ON;", nil, nil, nil )
+        var sessionsCountBlocks : Int = 0
+        var avgTimeTakenBlocks : Double = 0.0
+        var statement : OpaquePointer?
+        let sql = "SELECT sessions_count_blocks, avg_time_taken_blocks FROM set_progress WHERE user_id=? AND set_id=? LIMIT 1;"
+        if sqlite3_prepare_v2( db, sql, -1, &statement, nil ) == SQLITE_OK
         {
-            sqlite3_bind_int64( _stmt, 1, sqlite3_int64( _userId ) )
-            sqlite3_bind_int64( _stmt, 2, sqlite3_int64( _setId ) )
-            if sqlite3_step( _stmt ) == SQLITE_ROW
+            sqlite3_bind_int64( statement, 1, sqlite3_int64( userId ) )
+            sqlite3_bind_int64( statement, 2, sqlite3_int64( setId ) )
+            if sqlite3_step( statement ) == SQLITE_ROW
             {
-                _sessionsCountBlocks = Int( sqlite3_column_int64( _stmt, 0 ) )
-                _avgTimeTakenBlocks = sqlite3_column_double( _stmt, 1 )
+                sessionsCountBlocks = Int( sqlite3_column_int64( statement, 0 ) )
+                avgTimeTakenBlocks = sqlite3_column_double( statement, 1 )
             }
-            sqlite3_finalize( _stmt )
+            sqlite3_finalize( statement )
         }
         DispatchQueue.main.async
         {
-            self._summaryData = BlocksSummary(
-                totalBlocksPlaced : self._blocksPlaced,
-                totalLinesCleared : self._linesCleared,
-                finalScore : self._gameState.getScore( ),
-                sessionsCountBlocks : _sessionsCountBlocks,
-                avgTimeTakenBlocks : _avgTimeTakenBlocks
+            self.summaryData = BlocksSummary(
+                totalBlocksPlaced : self.blocksPlaced,
+                totalLinesCleared : self.linesCleared,
+                finalScore : self.gameState.getScore( ),
+                sessionsCountBlocks : sessionsCountBlocks,
+                avgTimeTakenBlocks : avgTimeTakenBlocks
             )
         }
     }
@@ -526,10 +554,10 @@ struct BlocksView : View
     {
         DispatchQueue.main.async
         {
-            self._summaryData = BlocksSummary(
-                totalBlocksPlaced : self._blocksPlaced,
-                totalLinesCleared : self._linesCleared,
-                finalScore : self._gameState.getScore( ),
+            self.summaryData = BlocksSummary(
+                totalBlocksPlaced : self.blocksPlaced,
+                totalLinesCleared : self.linesCleared,
+                finalScore : self.gameState.getScore( ),
                 sessionsCountBlocks : 0,
                 avgTimeTakenBlocks : 0.0
             )
@@ -538,7 +566,7 @@ struct BlocksView : View
     
     private func formatSessionDuration() -> String
     {
-        let duration = Date().timeIntervalSince(_gameStartTime)
+        let duration = Date().timeIntervalSince(gameStartTime)
         let minutes = Int(duration) / 60
         let seconds = Int(duration) % 60
         
@@ -551,85 +579,113 @@ struct BlocksView : View
     
     private func endSession( )
     {
-        guard _sessionStarted, !_sessionEnded else { return }
-        guard let _userId = _sessionUserId, let _setId = _sessionSetId else { return }
+        guard sessionStarted, !sessionEnded else { return }
+        guard let _ = sessionUserId, let _ = sessionSetId else { return }
         
-        DispatchQueue.global( qos : .userInitiated ).async
-        {
-            // Commit all answered questions
-            for ( _question, _isCorrect ) in _answeredQuestions
-            {
-                let _score : Score = _isCorrect ? .good : .blackout
-                guard let _db = self._database else { continue }
-                
-                // Find or create flashcard
-                var _stmt : OpaquePointer?
-                var _flashcardId : Int64 = 0
-                
-                let _plainTerm = _question.plainTerm
-                let _plainDef = _question.plainDefinition
-                
-                let _findSQL = "SELECT id FROM flashcards WHERE set_id=? AND term=? AND definition=? LIMIT 1;"
-                if sqlite3_prepare_v2( _db, _findSQL, -1, &_stmt, nil ) == SQLITE_OK
-                {
-                    sqlite3_bind_int64( _stmt, 1, sqlite3_int64( _setId ) )
-                    sqlite3_bind_text( _stmt, 2, ( _plainTerm as NSString ).utf8String, -1, sqlLiteTransient )
-                    sqlite3_bind_text( _stmt, 3, ( _plainDef as NSString ).utf8String, -1, sqlLiteTransient )
-                    if sqlite3_step( _stmt ) == SQLITE_ROW
-                    {
-                        _flashcardId = sqlite3_column_int64( _stmt, 0 )
-                    }
-                    sqlite3_finalize( _stmt )
-                }
-                
-                if _flashcardId == 0
-                {
-                    let _nextFlashId = DatabaseManager.nextAvailableId( db : _db, table : "flashcards" ) ?? 1
-                    let _insFlash = "INSERT INTO flashcards (id, set_id, term, definition) VALUES (?,?,?,?);"
-                    if sqlite3_prepare_v2( _db, _insFlash, -1, &_stmt, nil ) == SQLITE_OK
-                    {
-                        sqlite3_bind_int64( _stmt, 1, _nextFlashId )
-                        sqlite3_bind_int64( _stmt, 2, sqlite3_int64( _setId ) )
-                        sqlite3_bind_text( _stmt, 3, ( _plainTerm as NSString ).utf8String, -1, sqlLiteTransient )
-                        sqlite3_bind_text( _stmt, 4, ( _plainDef as NSString ).utf8String, -1, sqlLiteTransient )
-                        if sqlite3_step( _stmt ) == SQLITE_DONE { _flashcardId = _nextFlashId }
-                        sqlite3_finalize( _stmt )
-                    }
-                }
-                
-                if _flashcardId != 0
-                {
-                    _scheduler.updateProgress(
-                        for : Int( _flashcardId ),
-                        userId : _userId,
-                        evaluation : Evaluation( score : _score )
-                    )
-                }
-            }
-            
-            GameSessionTracker.shared.endSession(
-                userId : _userId,
-                setId : _setId,
-                mode : .blocks
-            )
-            
-            DispatchQueue.main.async
-            {
-                self._sessionEnded = true
-            }
+        Task {
+            await commitAnsweredQuestionsInBackground()
+            await endSessionInBackground()
         }
         
         loadAndPresentSummary( )
     }
+    
+    // Helper method to commit questions in background
+    private func commitAnsweredQuestionsInBackground() async {
+        guard let database = database else { return }
+        
+        for (question, isCorrect) in answeredQuestions {
+            let score: Score = isCorrect ? .good : .blackout
+            let evaluation = Evaluation(score: score)
+            
+            if let flashcardId = await findOrCreateFlashcard(question: question, database: database) {
+                scheduler.updateProgress(
+                    for: Int(flashcardId),
+                    userId: sessionUserId!,
+                    evaluation: evaluation
+                )
+            }
+        }
+    }
+    
+    // Helper method to end session in background
+    private func endSessionInBackground() async {
+        guard let userId = sessionUserId, let setId = sessionSetId else { return }
+        
+        GameSessionTracker.shared.endSession(
+            userId: userId,
+            setId: setId,
+            mode: .blocks
+        )
+        
+        await MainActor.run {
+            sessionEnded = true
+        }
+    }
+    
+    // Helper method to find or create flashcard
+    private func findOrCreateFlashcard(question: Flashcard, database: OpaquePointer) async -> Int64? {
+        guard let setId = sessionSetId else { return nil }
+        
+        let term = question.plainTerm
+        let definition = question.plainDefinition
+        
+        // First try to find existing flashcard
+        if let existingId = await findFlashcard(term: term, definition: definition, setId: setId, database: database) {
+            return existingId
+        }
+        
+        // Create new flashcard if not found
+        return await createFlashcard(term: term, definition: definition, setId: setId, database: database)
+    }
+    
+    // Helper method to find existing flashcard
+    private func findFlashcard(term: String, definition: String, setId: Int, database: OpaquePointer) async -> Int64? {
+        var statement: OpaquePointer?
+        let sql = "SELECT id FROM flashcards WHERE set_id=? AND term=? AND definition=? LIMIT 1;"
+        
+        guard sqlite3_prepare_v2(database, sql, -1, &statement, nil) == SQLITE_OK else { return nil }
+        
+        sqlite3_bind_int64(statement, 1, sqlite3_int64(setId))
+        sqlite3_bind_text(statement, 2, (term as NSString).utf8String, -1, sqlLiteTransient)
+        sqlite3_bind_text(statement, 3, (definition as NSString).utf8String, -1, sqlLiteTransient)
+        
+        var flashcardId: Int64 = 0
+        if sqlite3_step(statement) == SQLITE_ROW {
+            flashcardId = sqlite3_column_int64(statement, 0)
+        }
+        
+        sqlite3_finalize(statement)
+        return flashcardId == 0 ? nil : flashcardId
+    }
+    
+    // Helper method to create new flashcard
+    private func createFlashcard(term: String, definition: String, setId: Int, database: OpaquePointer) async -> Int64? {
+        guard let nextId = DatabaseManager.nextAvailableId(db: database, table: "flashcards") else { return nil }
+        
+        var statement: OpaquePointer?
+        let sql = "INSERT INTO flashcards (id, set_id, term, definition) VALUES (?,?,?,?);"
+        
+        guard sqlite3_prepare_v2(database, sql, -1, &statement, nil) == SQLITE_OK else { return nil }
+        
+        sqlite3_bind_int64(statement, 1, nextId)
+        sqlite3_bind_int64(statement, 2, sqlite3_int64(setId))
+        sqlite3_bind_text(statement, 3, (term as NSString).utf8String, -1, sqlLiteTransient)
+        sqlite3_bind_text(statement, 4, (definition as NSString).utf8String, -1, sqlLiteTransient)
+        
+        let result = sqlite3_step(statement) == SQLITE_DONE
+        sqlite3_finalize(statement)
+        
+        return result ? nextId : nil
+    }
 
+    // MARK: - UI Components
+    
     // builds main game UI
     var body : some View
     {
-        ZStack
+        VStack( spacing : 18 )
         {
-            backgroundColor.ignoresSafeArea()
-            VStack( spacing : 18 )
-            {
                 HStack( spacing : 12 )
                 {
                     Button(
@@ -652,7 +708,7 @@ struct BlocksView : View
                         .font( .system( size : 24, weight : .semibold ) )
                         .foregroundStyle( .white )
                     Spacer( )
-                    Text( "Score: \( _gameState.getScore( ) )" )
+                    Text( "Score: \( gameState.getScore( ) )" )
                         .font( .system( size : 18, weight : .semibold ) )
                         .foregroundStyle( .white.opacity( 0.85 ) )
                         .padding( .vertical, 6 )
@@ -667,11 +723,11 @@ struct BlocksView : View
                         )
                     Button( "End Session" )
                     {
-                        if _sessionStarted && !_sessionEnded
+                        if sessionStarted && !sessionEnded
                         {
                             endSession( )
                         }
-                        _showResults = true
+                        showResults = true
                     }
                     .buttonStyle( .plain )
                     .padding( .horizontal, 12 )
@@ -687,101 +743,84 @@ struct BlocksView : View
                 }
                 Spacer( minLength : 8 )
                 BoardView(
-                    grid: $_grid,
-                    availableBlocks: $_availableBlocks,
+                    grid: $grid,
+                    availableBlocks: $availableBlocks,
                     boardColor: boardColor,
                     cellEmptyColor: cellEmptyColor,
                     cellFilledColor: cellFilledColor,
-                    onPlacementFailed: { _shakeBlockHolder = true },
-                    clearingCells: $_clearingCells,
+                    onPlacementFailed: { shakeBlockHolder = true },
+                    clearingCells: $clearingCells,
                     onBlockPlaced: {
-                        _blocksPlaced += 1
+                        blocksPlaced += 1
                         checkIfAllBlocksUsed()
                         checkForGameOver()
                     },
                     onLinesCleared: { count in
-                        _linesCleared += count
+                        linesCleared += count
                     }
                 )
                     .frame( width : 520, height : 520 )
                     .padding( .horizontal, 0 )
                 BlockHolder(
                     cellCornerRadius: 6,
-                    availableBlocks: $_availableBlocks,
-                    shake: $_shakeBlockHolder
+                    availableBlocks: $availableBlocks,
+                    shake: $shakeBlockHolder
                 )
                     .padding( .top, 8 )
                     .frame( width : 520 )
                 Spacer( minLength : 8 )
             }
             .padding( 20 )
-        }
         .navigationTitle( "Blocks" )
         .onAppear
         {
             setupDatabaseAndSession( )
-            let _allEmpty = _availableBlocks.allSatisfy { $0 == nil }
-            if _allEmpty
+            let allEmpty = availableBlocks.allSatisfy { $0 == nil }
+            if allEmpty
             {
-                let _initialBlocks = generateRandomBlocksWithUniqueColors( count : 3 )
-                for ( idx, block ) in _initialBlocks.enumerated( )
+                let initialBlocks = generateRandomBlocksWithUniqueColors( count : 3 )
+                for ( idx, block ) in initialBlocks.enumerated( )
                 {
-                    _availableBlocks[ idx ] = block
+                    availableBlocks[ idx ] = block
                 }
             }
         }
-        .sheet( isPresented : $_showResults )
+        .sheet( isPresented : $showResults )
         {
             resultsSheetView
         }
         .onDisappear
         {
-            if _sessionStarted, !_sessionEnded, let _userId = _sessionUserId, let _setId = _sessionSetId
+            if sessionStarted, !sessionEnded, let userId = sessionUserId, let setId = sessionSetId
             {
                 GameSessionTracker.shared.endSession(
-                    userId : _userId,
-                    setId : _setId,
+                    userId : userId,
+                    setId : setId,
                     mode : .blocks
                 )
-                _sessionEnded = true
+                sessionEnded = true
             }
-            if let _db = _database {
-                sqlite3_close(_db)
-                self._database = nil
+            if let db = database {
+                sqlite3_close(db)
+                self.database = nil
             }
         }
         .overlay(
             Group
             {
-                if _showAlmostModal
+                if showAlmostModal
                 {
                     almostModalView
                         .transition(.opacity.combined(with: .scale(scale: 0.9)))
                 }
                 
-                if _showQuestionPopup
+                if showQuestionPopup
                 {
                     questionPopupView
-                        .scaleEffect(
-                            _isAnimatingOut
-                                ? 0.8
-                                : (
-                                    _isAnimatingIn
-                                        ? 1.0
-                                        : 0.8
-                                )
-                        )
-                        .opacity(
-                            _isAnimatingOut
-                                ? 0.0
-                                : (
-                                    _isAnimatingIn
-                                        ? 1.0
-                                        : 0.0
-                                )
-                        )
-                        .animation( .easeInOut( duration : 0.3 ), value : _isAnimatingOut )
-                        .animation( .easeOut( duration : 0.3 ), value : _isAnimatingIn )
+                        .scaleEffect(animationScale)
+                        .opacity(animationOpacity)
+                        .animation( .easeInOut( duration : 0.3 ), value : isAnimatingOut )
+                        .animation( .easeOut( duration : 0.3 ), value : isAnimatingIn )
                 }
             }
         )
@@ -791,9 +830,9 @@ struct BlocksView : View
     @ViewBuilder
     private var resultsSheetView : some View
     {
-        let _totalBlocksPlaced = _summaryData?.totalBlocksPlaced ?? _blocksPlaced
-        let _totalLinesCleared = _summaryData?.totalLinesCleared ?? _linesCleared
-        let _finalScore = _summaryData?.finalScore ?? _gameState.getScore( )
+        let totalBlocksPlaced = summaryData?.totalBlocksPlaced ?? blocksPlaced
+        let totalLinesCleared = summaryData?.totalLinesCleared ?? linesCleared
+        let finalScore = summaryData?.finalScore ?? gameState.getScore( )
         VStack( spacing : 12 )
         {
             Text( "Game Over" )
@@ -804,7 +843,7 @@ struct BlocksView : View
                 Text( "Final Score" )
                     .foregroundStyle( AppColors.secondaryText )
                 Spacer( )
-                Text( "\(_finalScore)" )
+                Text( "\(finalScore)" )
                     .foregroundStyle( AppColors.primaryText )
             }
             HStack
@@ -812,7 +851,7 @@ struct BlocksView : View
                 Text( "Blocks Placed" )
                     .foregroundStyle( AppColors.secondaryText )
                 Spacer( )
-                Text( "\(_totalBlocksPlaced)" )
+                Text( "\(totalBlocksPlaced)" )
                     .foregroundStyle( AppColors.primaryText )
             }
             HStack
@@ -820,7 +859,7 @@ struct BlocksView : View
                 Text( "Lines Cleared" )
                     .foregroundStyle( AppColors.secondaryText )
                 Spacer( )
-                Text( "\(_totalLinesCleared)" )
+                Text( "\(totalLinesCleared)" )
                     .foregroundStyle( AppColors.primaryText )
             }
             HStack
@@ -828,7 +867,7 @@ struct BlocksView : View
                 Text( "Blocks Remaining" )
                     .foregroundStyle( AppColors.secondaryText )
                 Spacer( )
-                Text( "\(_availableBlocks.compactMap { $0 }.count)" )
+                Text( "\(availableBlocks.compactMap { $0 }.count)" )
                     .foregroundStyle( AppColors.primaryText )
             }
             HStack
@@ -841,7 +880,7 @@ struct BlocksView : View
             }
             Button( "Done" )
             {
-                _showResults = false
+                showResults = false
                 if let onBack
                 { onBack( ) }
                 else
@@ -870,7 +909,7 @@ struct BlocksView : View
         {
             VStack( spacing : 0 )
             {
-                if let _question = _currentQuestion
+                if let question = currentQuestion
                 {
                     VStack( spacing : 16 )
                     {
@@ -888,7 +927,7 @@ struct BlocksView : View
                             Text( "What is the definition of:" )
                                 .font( .subheadline.weight( .medium ) )
                                 .foregroundStyle( AppColors.tertiaryText )
-                            Text( _question.formattedTerm )
+                            Text( question.formattedTerm )
                                 .multilineTextAlignment( .center )
                                 .lineLimit( 4 )
                                 .minimumScaleFactor( 0.7 )
@@ -905,7 +944,7 @@ struct BlocksView : View
                         {
                             TextField(
                                 "Type your answer here...",
-                                text: $_userAnswer
+                                text: $userAnswer
                             )
                                 .textFieldStyle( .plain )
                                 .font( .body )
@@ -927,50 +966,50 @@ struct BlocksView : View
                                         )
                                 )
                                 .disabled(
-                                    _isAnswerCorrect != nil
-                                    || _isWaitingForDelay
+                                    isAnswerCorrect != nil
+                                    || isWaitingForDelay
                                 )
                                 .onSubmit
                                 {
-                                    if _isAnswerCorrect == nil
-                                        && !_isWaitingForDelay
+                                    if isAnswerCorrect == nil
+                                        && !isWaitingForDelay
                                     {
                                         checkAnswer( )
                                     }
                                 }
                                 .animation(
                                     .easeInOut( duration : 0.2 ),
-                                    value : _isAnswerCorrect
+                                    value : isAnswerCorrect
                                 )
-                            if let _isCorrect = _isAnswerCorrect
+                            if let isCorrect = isAnswerCorrect
                             {
                                 HStack( spacing : 6 )
                                 {
                                     Image(
-                                        systemName : _isCorrect
+                                        systemName : isCorrect
                                             ? "checkmark.circle.fill"
                                             : "xmark.circle.fill"
                                     )
                                         .font( .caption.weight( .semibold ) )
                                         .foregroundStyle(
-                                            _isCorrect && _isAnswerAlmost
+                                            isCorrect && isAnswerAlmost
                                                 ? Color.orange
-                                                : _isCorrect
+                                                : isCorrect
                                                     ? AppColors.successColor
                                                     : AppColors.errorColor
                                         )
                                     Text(
-                                        _isCorrect && _isAnswerAlmost
+                                        isCorrect && isAnswerAlmost
                                             ? "Close enough"
-                                            : _isCorrect
+                                            : isCorrect
                                                 ? "Correct!"
                                                 : "Not quite right"
                                     )
                                         .font( .caption.weight( .medium ) )
                                         .foregroundStyle(
-                                            _isCorrect && _isAnswerAlmost
+                                            isCorrect && isAnswerAlmost
                                                 ? Color.orange
-                                                : _isCorrect
+                                                : isCorrect
                                                     ? AppColors.successColor
                                                     : AppColors.errorColor
                                         )
@@ -988,8 +1027,8 @@ struct BlocksView : View
                             Button(
                                 action :
                                 {
-                                    if _isAnswerCorrect == nil
-                                        && !_isWaitingForDelay
+                                    if isAnswerCorrect == nil
+                                        && !isWaitingForDelay
                                     {
                                         checkAnswer( )
                                     }
@@ -1016,17 +1055,17 @@ struct BlocksView : View
                             }
                             .buttonStyle( .plain )
                             .disabled(
-                                _isAnswerCorrect != nil
-                                || _isWaitingForDelay
+                                isAnswerCorrect != nil
+                                || isWaitingForDelay
                             )
                             .opacity(
-                                _isAnswerCorrect == nil
-                                    || _isWaitingForDelay
+                                isAnswerCorrect == nil
+                                    || isWaitingForDelay
                                     ? 1.0 : 0.6
                             )
                             .animation(
                                 .easeInOut( duration : 0.2 ),
-                                value : _isAnswerCorrect
+                                value : isAnswerCorrect
                             )
                         }
                     }
@@ -1062,106 +1101,72 @@ struct BlocksView : View
                 response : 0.4,
                 dampingFraction : 0.8
             ),
-            value : _showQuestionPopup
+            value : showQuestionPopup
         )
     }
 
+    // MARK: - Computed Properties
+    
     // returns popup background colour based on answer
     private var answerFieldBackgroundColor : Color
     {
-        if let _isCorrect = _isAnswerCorrect
-        {
-            if _isCorrect && _isAnswerAlmost
-            {
-                return Color.orange.opacity(0.15)
-            }
-            return _isCorrect
-                ? AppColors.successBackground
-                : AppColors.errorBackground
+        guard let isCorrect = isAnswerCorrect else {
+            return AppColors.inputBackground
         }
-        return AppColors.inputBackground
+        
+        if isCorrect && isAnswerAlmost {
+            return Color.orange.opacity(0.15)
+        }
+        
+        return isCorrect ? AppColors.successBackground : AppColors.errorBackground
     }
 
     // returns popup border colour based on answer
     private var answerFieldBorderColor : Color
     {
-        if let _isCorrect = _isAnswerCorrect
-        {
-            if _isCorrect && _isAnswerAlmost
-            {
-                return Color.orange
-            }
-            return _isCorrect
-                ? AppColors.successColor
-                : AppColors.errorColor
+        guard let isCorrect = isAnswerCorrect else {
+            return AppColors.subtleText
         }
-        return AppColors.subtleText
+        
+        if isCorrect && isAnswerAlmost {
+            return Color.orange
+        }
+        
+        return isCorrect ? AppColors.successColor : AppColors.errorColor
     }
 
     // returns button background colour according to answer correctness
     private var submitButtonBackgroundColor : Color
     {
-        if let _isCorrect = _isAnswerCorrect
-        {
-            if _isCorrect && _isAnswerAlmost
-            {
-                return Color.orange.opacity(0.8)
-            }
-            return _isCorrect
-                ? AppColors.successBorder
-                : AppColors.errorBorder
+        guard let isCorrect = isAnswerCorrect else {
+            return AppColors.buttonBackground
         }
-        return AppColors.buttonBackground
+        
+        if isCorrect && isAnswerAlmost {
+            return Color.orange.opacity(0.8)
+        }
+        
+        return isCorrect ? AppColors.successBorder : AppColors.errorBorder
     }
 
     // decides popup button label
     private var submitButtonText : String
     {
-        if _isWaitingForDelay
-        {
-            if _isAnswerCorrect == true
-            {
-                if _isAnswerAlmost
-                {
-                    return "Close enough! Getting new blocks..."
-                }
-                return "Correct! Getting new blocks..."
-            }
-            else
-            {
-                return "Submit Answer"
-            }
-        }
-        else if let _isCorrect = _isAnswerCorrect
-        {
-            if _isCorrect && _isAnswerAlmost
-            {
-                return "Close enough!"
-            }
-            return _isCorrect ? "Correct!" : "Submit Answer"
-        }
         return "Submit Answer"
     }
 
     // decides popup button icon
     private var submitButtonIcon : String
     {
-        if _isWaitingForDelay
-        {
-            if _isAnswerCorrect == true
-            {
-                return "checkmark.circle.fill"
-            }
-            else
-            {
-                return "paperplane.fill"
-            }
+        if isWaitingForDelay {
+            return isAnswerCorrect == true ? "checkmark.circle.fill" : "paperplane.fill"
         }
-        else if let _isCorrect = _isAnswerCorrect
-        {
-            return _isCorrect ? "checkmark.circle.fill" : "paperplane.fill"
+        
+        guard let isCorrect = isAnswerCorrect else {
+            return "paperplane.fill"
         }
-        return "paperplane.fill"
+        
+        return isCorrect ? "checkmark.circle.fill" : "paperplane.fill"
     }
     
     // MARK: - Almost Modal View
@@ -1205,7 +1210,7 @@ struct BlocksView : View
                             Text("Your answer:")
                                 .font(.caption.weight(.semibold))
                                 .foregroundStyle(AppColors.tertiaryText)
-                            Text(_userAnswer)
+                            Text(userAnswer)
                                 .font(.body.weight(.medium))
                                 .foregroundStyle(AppColors.primaryText)
                                 .padding(.horizontal, 12)
@@ -1226,9 +1231,9 @@ struct BlocksView : View
                             Text("Expected answer:")
                                 .font(.caption.weight(.semibold))
                                 .foregroundStyle(AppColors.tertiaryText)
-                            if let _question = _currentQuestion
+                            if let question = currentQuestion
                             {
-                                Text(_question.plainDefinition)
+                                Text(question.plainDefinition)
                                     .font(.body.weight(.medium))
                                     .foregroundStyle(AppColors.primaryText)
                                     .padding(.horizontal, 12)
@@ -1245,7 +1250,7 @@ struct BlocksView : View
                         }
                         
                         // Show similarity score
-                        if let result = _matchResult
+                        if let result = matchResult
                         {
                             VStack(spacing: 8) {
                                 // User-friendly similarity display

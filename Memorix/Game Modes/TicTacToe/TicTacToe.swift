@@ -452,9 +452,6 @@ struct TicTacToeView: View
     {
         ZStack
         {
-            AppColors.background
-                .ignoresSafeArea()
-            
             VStack(spacing: 18)
             {
                 // Top bar with back button and set name
@@ -484,7 +481,6 @@ struct TicTacToeView: View
                         .animation(.easeOut(duration: 0.3), value: _isAnimatingIn)
                 }
             }
-            
         }
         .onChange(of: _gameEngine.gameState)
         { _, newState in

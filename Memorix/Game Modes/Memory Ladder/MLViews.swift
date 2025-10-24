@@ -313,19 +313,15 @@ extension MemoryLadder {
     // MARK: - Main Game View (Matches FlashcardReview Design)
     
     var gameView: some View {
-        ZStack {
-            AppColors.background
-                .ignoresSafeArea()
-            VStack(spacing: 18) {
-                topBar
-                Spacer(minLength: 8)
-                cardArea
-                controls
-                progressButtons
-                Spacer(minLength: 8)
-            }
-            .padding(20)
+        VStack(spacing: 18) {
+            topBar
+            Spacer(minLength: 8)
+            cardArea
+            controls
+            progressButtons
+            Spacer(minLength: 8)
         }
+        .padding(20)
     }
     
     var ladderView: some View {

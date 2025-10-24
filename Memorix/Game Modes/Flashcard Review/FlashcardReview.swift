@@ -51,21 +51,16 @@ struct FlashcardReview: View
 
     var body: some View
     {
-        ZStack
+        VStack(spacing: 18)
         {
-            AppColors.background
-                .ignoresSafeArea()
-            VStack(spacing: 18)
-            {
-                topBar
-                Spacer(minLength: 8)
-                cardArea
-                controls
-                progressButtons
-                Spacer(minLength: 8)
-            }
-            .padding(20)
+            topBar
+            Spacer(minLength: 8)
+            cardArea
+            controls
+            progressButtons
+            Spacer(minLength: 8)
         }
+        .padding(20)
         .onAppear { loadCards() }
         .onChange(of: set.id) { _, _ in loadCards() }
         .sheet(isPresented: $showSummary)
