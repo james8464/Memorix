@@ -28,25 +28,16 @@ extension AllDecksActions
         {
         case .folder(let folder):
             // Build the exact path to the folder being deleted using the selection path
-            #if DEBUG
-            print("[AllDecksActions] Attempting to delete folder: \(folder.name)")
-            print("[AllDecksActions] Selection path: \(selectionPath.map { $0.name })")
-            print("[AllDecksActions] Root path: \(root.path)")
-            #endif
+            // -- debug messages removed --
             
             // Build the exact path using the selection path instead of searching by name
             let folderURL = buildFolderURL(from: selectionPath, under: root)
             guard let url = folderURL else
             {
-                #if DEBUG
-                print("[AllDecksActions] Folder not found for deletion: \(folder.name)")
-                print("[AllDecksActions] Could not build folder path from selection")
-                #endif
+                // -- debug messages removed --
                 return
             }
-            #if DEBUG
-            print("[AllDecksActions] Found folder URL: \(url.path)")
-            #endif
+            // -- debug messages removed --
 
             if url.standardizedFileURL == root.standardizedFileURL
             {
@@ -58,9 +49,7 @@ extension AllDecksActions
             do
             {
                 try fileManager.removeItem(at: url)
-                #if DEBUG
-                print("[AllDecksActions] Deleted folder at: \(url.path)")
-                #endif
+                // -- debug messages removed --
                 dbDeleteFolderHierarchy(at: url)
                 si_deleteFolderSubtree(folderURL: url)
                 AllDecksActions.notifyDataChanged()
@@ -68,27 +57,21 @@ extension AllDecksActions
             }
             catch
             {
-                #if DEBUG
-                print("[AllDecksActions] Failed to delete folder: \(error.localizedDescription)")
-                #endif
+                // -- debug messages removed --
             }
 
         case .set(let set):
             // For sets, we can still use the name-based search since sets have unique names
             guard let url = findSetFileURL(named: set.name, under: root) else
             {
-                #if DEBUG
-                print("[AllDecksActions] Set not found for deletion: \(set.name)")
-                #endif
+                // -- debug messages removed --
                 return
             }
 
             do
             {
                 try fileManager.removeItem(at: url)
-                #if DEBUG
-                print("[AllDecksActions] Deleted set at: \(url.path)")
-                #endif
+                // -- debug messages removed --
                 deleteFlashcardSetRecord(filePath: url.path)
                 si_deleteSetNode(fileURL: url)
                 AllDecksActions.notifyDataChanged()
@@ -96,9 +79,7 @@ extension AllDecksActions
             }
             catch
             {
-                #if DEBUG
-                print("[AllDecksActions] Failed to delete set: \(error.localizedDescription)")
-                #endif
+                // -- debug messages removed --
             }
         }
     }
@@ -120,9 +101,7 @@ extension AllDecksActions
         case .folder(let folder):
             guard let url = findFolderURL(named: folder.name, under: root) else
             {
-                #if DEBUG
-                print("[AllDecksActions] Folder not found for deletion: \(folder.name)")
-                #endif
+                // -- debug messages removed --
                 return
             }
 
@@ -136,9 +115,7 @@ extension AllDecksActions
             do
             {
                 try fileManager.removeItem(at: url)
-                #if DEBUG
-                print("[AllDecksActions] Deleted folder at: \(url.path)")
-                #endif
+                // -- debug messages removed --
                 dbDeleteFolderHierarchy(at: url)
                 si_deleteFolderSubtree(folderURL: url)
                 AllDecksActions.notifyDataChanged()
@@ -146,26 +123,20 @@ extension AllDecksActions
             }
             catch
             {
-                #if DEBUG
-                print("[AllDecksActions] Failed to delete folder: \(error.localizedDescription)")
-                #endif
+                // -- debug messages removed --
             }
 
         case .set(let set):
             guard let url = findSetFileURL(named: set.name, under: root) else
             {
-                #if DEBUG
-                print("[AllDecksActions] Set file not found for deletion: \(set.name)")
-                #endif
+                // -- debug messages removed --
                 return
             }
 
             do
             {
                 try fileManager.removeItem(at: url)
-                #if DEBUG
-                print("[AllDecksActions] Deleted set file at: \(url.path)")
-                #endif
+                // -- debug messages removed --
                 deleteFlashcardSetRecord(filePath: url.path)
                 si_deleteSetNode(fileURL: url)
                 AllDecksActions.notifyDataChanged()
@@ -173,9 +144,7 @@ extension AllDecksActions
             }
             catch
             {
-                #if DEBUG
-                print("[AllDecksActions] Failed to delete set file: \(error.localizedDescription)")
-                #endif
+                // -- debug messages removed --
             }
         }
     }
@@ -192,22 +161,14 @@ extension AllDecksActions
         }
         catch
         {
-            #if DEBUG
-            print("[AllDecksActions] DB ensure failed: \(error.localizedDescription)")
-            #endif
+            // -- debug messages removed --
             return
         }
 
         var db: OpaquePointer? = nil
         if sqlite3_open(DatabaseManager.databaseURL.path, &db) != SQLITE_OK
         {
-            #if DEBUG
-            if let dbUnwrapped = db
-            {
-                let errorMessage = String(cString: sqlite3_errmsg(dbUnwrapped))
-                print("[AllDecksActions] DB open error: \(errorMessage)")
-            }
-            #endif
+            // -- debug messages removed --
             return
         }
 
@@ -276,10 +237,7 @@ extension AllDecksActions
                 sqlite3_finalize(dStmt)
             }
         } else {
-            #if DEBUG
-            let errorMessage = String(cString: sqlite3_errmsg(db))
-            print("[AllDecksActions] Could not resolve set id for path: \(filePath) — \(errorMessage)")
-            #endif
+            // -- debug messages removed --
         }
     }
 }
@@ -321,9 +279,6 @@ extension AllDecksActions
         var isDirectory: ObjCBool = false
         if fileManager.fileExists(atPath: directPath.path, isDirectory: &isDirectory) && isDirectory.boolValue
         {
-            #if DEBUG
-            print("[AllDecksActions] findFolderInHierarchy - Found direct child: \(directPath.path)")
-            #endif
             return directPath
         }
         
@@ -346,9 +301,7 @@ extension AllDecksActions
                 {
                     if item.lastPathComponent == folderName
                     {
-                        #if DEBUG
-                        print("[AllDecksActions] findFolderRecursively - Found: \(item.path)")
-                        #endif
+                        // -- debug messages removed --
                         return item
                     }
                     
@@ -360,9 +313,7 @@ extension AllDecksActions
                 }
             }
         } catch {
-            #if DEBUG
-            print("[AllDecksActions] findFolderRecursively - Error reading directory \(directory.path): \(error)")
-            #endif
+            // -- debug messages removed --
         }
         
         return nil
