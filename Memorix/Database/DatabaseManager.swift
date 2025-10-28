@@ -388,7 +388,7 @@ public class DatabaseOperations {
             sqlite3_finalize(stmt)
         }
         
-        // Upsert into set_progress
+        // Simple upsert for set_progress - only update SM2Scheduler columns
         let upsertSetProgressSQL = """
             INSERT INTO set_progress (user_id, set_id, last_reviewed_at, total_attempts, correct_attempts, avg_difficulty, cards_due_today)
             VALUES (?,?,?,?,?,?,?)

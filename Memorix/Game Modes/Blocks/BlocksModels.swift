@@ -4,16 +4,8 @@ import Foundation
 // MARK: - Colors
 
 // Get a random color for blocks
-private func getRandomBlockColor() -> Color 
-{
-    if let randomColor = AppColors.blockColors.randomElement()
-    {
-        return randomColor
-    }
-    else
-    {
-        return AppColors.defaultBlockColor
-    }
+private func getRandomBlockColor() -> Color {
+    AppColors.blockColors.randomElement() ?? AppColors.defaultBlockColor
 }
 
 // MARK: - Block Shapes
@@ -44,59 +36,41 @@ enum BlockShapeType: String, CaseIterable
     case corner = "block11"
     case step = "block12"
     
-    var description: String 
-    {
-        switch self 
-        {
-        case .single: 
-            return "Single square block"
-        case .twoHorizontal: 
-            return "Two-block shape (2x1 horizontal)"
-        case .threeHorizontal: 
-            return "Three-block line (3x1 horizontal)"
-        case .fourHorizontal: 
-            return "Four-block line (4x1 horizontal)"
-        case .fiveHorizontal: 
-            return "Five-block line (5x1 horizontal)"
-        case .lShape: 
-            return "L-shape (3 blocks)"
-        case .tShape: 
-            return "T-shape (4 blocks)"
-        case .square: 
-            return "2x2 square (4 blocks)"
-        case .zShape: 
-            return "Z-shape (4 blocks)"
-        case .plusShape: 
-            return "Plus-shape (5 blocks)"
-        case .corner: 
-            return "Corner shape (3 blocks)"
-        case .step: 
-            return "Step shape (3 blocks)"
+    var description: String {
+        switch self {
+        case .single: return "Single square block"
+        case .twoHorizontal: return "Two-block shape (2x1 horizontal)"
+        case .threeHorizontal: return "Three-block line (3x1 horizontal)"
+        case .fourHorizontal: return "Four-block line (4x1 horizontal)"
+        case .fiveHorizontal: return "Five-block line (5x1 horizontal)"
+        case .lShape: return "L-shape (3 blocks)"
+        case .tShape: return "T-shape (4 blocks)"
+        case .square: return "2x2 square (4 blocks)"
+        case .zShape: return "Z-shape (4 blocks)"
+        case .plusShape: return "Plus-shape (5 blocks)"
+        case .corner: return "Corner shape (3 blocks)"
+        case .step: return "Step shape (3 blocks)"
         }
     }
 }
 
 // One cell in a block shape
-struct BlockCell: Equatable, Hashable 
-{
+struct BlockCell: Equatable, Hashable {
     let row: Int
     let col: Int
     
-    init(_ row: Int, _ col: Int) 
-    {
+    init(_ row: Int, _ col: Int) {
         self.row = row
         self.col = col
     }
 }
 
 // A position in the grid for animations
-struct GridPosition: Equatable, Hashable 
-{
+struct GridPosition: Equatable, Hashable {
     let row: Int
     let col: Int
     
-    init(_ row: Int, _ col: Int) 
-    {
+    init(_ row: Int, _ col: Int) {
         self.row = row
         self.col = col
     }
@@ -105,25 +79,21 @@ struct GridPosition: Equatable, Hashable
 // MARK: - Block Shape Classes
 
 // Base class for all block shapes
-class BaseBlockShape: BlockShape 
-{
+class BaseBlockShape: BlockShape {
     let id = UUID()
     let color: Color
     let shapeType: BlockShapeType
     
     // Each shape must say what cells it has
-    var cells: [BlockCell] 
-    {
+    var cells: [BlockCell] {
         fatalError("Subclasses must implement cells")
     }
     
-    var dragPayload: String 
-    {
-        return shapeType.rawValue
+    var dragPayload: String {
+        shapeType.rawValue
     }
     
-    init(shapeType: BlockShapeType) 
-    {
+    init(shapeType: BlockShapeType) {
         self.shapeType = shapeType
         self.color = getRandomBlockColor()
     }

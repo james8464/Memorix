@@ -1,6 +1,5 @@
 import Foundation
 import SwiftUI
-import SwiftUI
 
 // MARK: - Game State
 
@@ -14,38 +13,30 @@ class GameStateManager: ObservableObject
     @Published private var score: Int = 0
     private var linesCleared: Int = 0
     
-    func getScore() -> Int 
-    { 
-        return score 
+    func getScore() -> Int { 
+        score 
     }
     
-    func getLinesCleared() -> Int 
-    { 
-        return linesCleared 
+    func getLinesCleared() -> Int { 
+        linesCleared 
     }
     
-    func addScore(_ points: Int) 
-    {
+    func addScore(_ points: Int) {
         score += points
     }
     
     // Add points for placing a piece (1 point per square)
-    func placePiece(_ block: BlockShape) 
-    {
-        let points = block.cells.count
-        addScore(points)
+    func placePiece(_ block: BlockShape) {
+        addScore(block.cells.count)
     }
     
     // Add points for clearing lines (10 points per line)
-    func clearLines(_ count: Int) 
-    {
+    func clearLines(_ count: Int) {
         linesCleared += count
-        let points = count * 10
-        addScore(points)
+        addScore(count * 10)
     }
     
-    func reset() 
-    {
+    func reset() {
         score = 0
         linesCleared = 0
     }

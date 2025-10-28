@@ -53,7 +53,10 @@ public final class SM2Scheduler
             }
             var _db: OpaquePointer?
             guard sqlite3_open(DatabaseManager.databaseURL.path, &_db) == SQLITE_OK else { return }
-        defer { if let _db { sqlite3_close(_db) } }
+            defer { if let _db { sqlite3_close(_db) } }
+            
+            // Set busy timeout to handle locking gracefully
+            sqlite3_busy_timeout(_db, 5000) // 5 second timeout
         
         updateProgressWithConnection(
             db: _db,
@@ -65,7 +68,7 @@ public final class SM2Scheduler
     }
     
     // Version that uses an existing database connection (for transactional operations)
-    internal func updateProgressWithConnection(
+    public func updateProgressWithConnection(
         db: OpaquePointer?,
         for flashcardId: Int,
         userId: Int,
@@ -118,28 +121,62 @@ public final class SM2Scheduler
 
         if _rowId == 0
         {
-            // create a new row if missing
-            let _nextProgId = DatabaseManager.nextAvailableId(
-                db: _db,
-                table: "flashcard_progress"
-            ) ?? 1
-            let _insertSQL =
-            "INSERT INTO flashcard_progress (id, user_id, flashcard_id, interval_days, ease_factor, streak, last_reviewed_at, total_attempts, correct_attempts, avg_difficulty) " +
-            "VALUES (?,?,?,?,?,?, strftime('%Y-%m-%dT%H:%M:%fZ','now'), 0, 0, 0.0);"
-            if sqlite3_prepare_v2(_db, _insertSQL, -1, &_stmt, nil) == SQLITE_OK
-            {
-                sqlite3_bind_int64(_stmt, 1, _nextProgId)
-                sqlite3_bind_int64(_stmt, 2, sqlite3_int64(userId))
-                sqlite3_bind_int64(_stmt, 3, sqlite3_int64(flashcardId))
-                sqlite3_bind_int64(_stmt, 4, 0)
-                sqlite3_bind_double(_stmt, 5, 2.5)
-                sqlite3_bind_int64(_stmt, 6, 0)
-                _ = sqlite3_step(_stmt)
-                sqlite3_finalize(_stmt)
-                #if DEBUG
-                print("[SM2Scheduler] Created new progress record for flashcardId=\(flashcardId), userId=\(userId), progressId=\(_nextProgId)")
-                #endif
+            // create a new row if missing - with retry mechanism
+            var _insertSuccess = false
+            var _retryCount = 0
+            let _maxRetries = 3
+            
+            while !_insertSuccess && _retryCount < _maxRetries {
+                let _nextProgId = DatabaseManager.nextAvailableId(
+                    db: _db,
+                    table: "flashcard_progress"
+                ) ?? 1
+                let _insertSQL =
+                "INSERT INTO flashcard_progress (id, user_id, flashcard_id, interval_days, ease_factor, streak, last_reviewed_at, total_attempts, correct_attempts, avg_difficulty) " +
+                "VALUES (?,?,?,?,?,?, strftime('%Y-%m-%dT%H:%M:%fZ','now'), 0, 0, 0.0);"
+                
+                if sqlite3_prepare_v2(_db, _insertSQL, -1, &_stmt, nil) == SQLITE_OK
+                {
+                    sqlite3_bind_int64(_stmt, 1, _nextProgId)
+                    sqlite3_bind_int64(_stmt, 2, sqlite3_int64(userId))
+                    sqlite3_bind_int64(_stmt, 3, sqlite3_int64(flashcardId))
+                    sqlite3_bind_int64(_stmt, 4, 0)
+                    sqlite3_bind_double(_stmt, 5, 2.5)
+                    sqlite3_bind_int64(_stmt, 6, 0)
+                    
+                    let insertResult = sqlite3_step(_stmt)
+                    sqlite3_finalize(_stmt)
+                    
+                    if insertResult == SQLITE_DONE {
+                        _insertSuccess = true
+                        #if DEBUG
+                        print("[SM2Scheduler] Created new progress record for flashcardId=\(flashcardId), userId=\(userId), progressId=\(_nextProgId)")
+                        #endif
+                    } else {
+                        let error = String(cString: sqlite3_errmsg(_db))
+                        print("[SM2Scheduler ERROR] Failed to create flashcard_progress record (attempt \(_retryCount + 1)): \(error)")
+                        _retryCount += 1
+                        if _retryCount < _maxRetries {
+                            // Brief delay before retry
+                            usleep(100000) // 100ms delay
+                        }
+                    }
+                } else {
+                    let error = String(cString: sqlite3_errmsg(_db))
+                    print("[SM2Scheduler ERROR] Failed to prepare flashcard_progress INSERT (attempt \(_retryCount + 1)): \(error)")
+                    _retryCount += 1
+                    if _retryCount < _maxRetries {
+                        usleep(100000) // 100ms delay
+                    }
+                }
             }
+            
+            // If all retries failed, continue with existing record or skip this flashcard
+            if !_insertSuccess {
+                print("[SM2Scheduler ERROR] All retries failed for flashcardId=\(flashcardId), userId=\(userId) - skipping this flashcard")
+                return
+            }
+            
             // re-fetch id and defaults
             if sqlite3_prepare_v2(_db, _selectSQL, -1, &_stmt, nil) == SQLITE_OK
             {
@@ -154,9 +191,23 @@ public final class SM2Scheduler
                     _totalAttemptsBefore = sqlite3_column_int64(_stmt, 4)
                     _correctAttemptsBefore = sqlite3_column_int64(_stmt, 5)
                     _oldAvgDifficulty = sqlite3_column_double(_stmt, 6)
+                    print("[SM2Scheduler] Successfully re-fetched new record - rowId=\(_rowId)")
+                } else {
+                    print("[SM2Scheduler ERROR] Failed to re-fetch newly created record")
+                    return // Exit early if re-fetch failed
                 }
                 sqlite3_finalize(_stmt)
+            } else {
+                let error = String(cString: sqlite3_errmsg(_db))
+                print("[SM2Scheduler ERROR] Failed to prepare re-fetch SELECT: \(error)")
+                return // Exit early if prepare failed
             }
+        }
+        
+        // Ensure we have a valid rowId before proceeding
+        guard _rowId != 0 else {
+            print("[SM2Scheduler ERROR] No valid rowId found, aborting update")
+            return
         }
         guard _rowId != 0 else { return }
 
@@ -286,7 +337,9 @@ public final class SM2Scheduler
                 sqlite3_finalize(_stmt)
             }
 
-            // upsert into set_progress
+            // Simple upsert for set_progress - only update SM2Scheduler columns
+            print("[SM2Scheduler] About to upsert set_progress - user_id=\(userId), set_id=\(_setIdForFlashcard), total_attempts=\(_setTotalAttempts), correct_attempts=\(_setCorrectAttempts), avg_difficulty=\(String(format: "%.2f", _setAvgDifficulty)), due_today=\(_dueToday)")
+            
             let _upsertSQL =
             """
             INSERT INTO set_progress (user_id, set_id, last_reviewed_at, total_attempts, correct_attempts, avg_difficulty, cards_due_today)
@@ -307,8 +360,12 @@ public final class SM2Scheduler
                 sqlite3_bind_int64(_stmt, 5, _setCorrectAttempts)
                 sqlite3_bind_double(_stmt, 6, _setAvgDifficulty)
                 sqlite3_bind_int64(_stmt, 7, _dueToday)
-                _ = sqlite3_step(_stmt)
+                let result = sqlite3_step(_stmt)
+                print("[SM2Scheduler] set_progress upsert result=\(result) (SQLITE_DONE=\(SQLITE_DONE))")
                 sqlite3_finalize(_stmt)
+            } else {
+                let error = String(cString: sqlite3_errmsg(_db))
+                print("[SM2Scheduler ERROR] Failed to prepare set_progress upsert: \(error)")
             }
             #if DEBUG
             let _setAvgStr = String(format: "%.2f", _setAvgDifficulty)
@@ -341,6 +398,9 @@ public final class SM2Scheduler
         var _db: OpaquePointer?
         guard sqlite3_open(DatabaseManager.databaseURL.path, &_db) == SQLITE_OK else { return [] }
         defer { if let _db { sqlite3_close(_db) } }
+        
+        // Set busy timeout to handle locking gracefully
+        sqlite3_busy_timeout(_db, 5000) // 5 second timeout
         _ = sqlite3_exec(_db, "PRAGMA foreign_keys = ON;", nil, nil, nil)
 
         let _sql =
@@ -402,6 +462,9 @@ public final class SM2Scheduler
         var _db: OpaquePointer?
         guard sqlite3_open(DatabaseManager.databaseURL.path, &_db) == SQLITE_OK else { return [] }
         defer { if let _db { sqlite3_close(_db) } }
+        
+        // Set busy timeout to handle locking gracefully
+        sqlite3_busy_timeout(_db, 5000) // 5 second timeout
         _ = sqlite3_exec(_db, "PRAGMA foreign_keys = ON;", nil, nil, nil)
 
         let _sql =

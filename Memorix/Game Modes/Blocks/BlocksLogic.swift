@@ -73,14 +73,7 @@ func generateRandomBlocks(count: Int = 3) -> [BlockShape]
     let shuffledTypes = allTypes.shuffled()
     let selectedTypes = Array(shuffledTypes.prefix(count))
     
-    var blocks: [BlockShape] = []
-    for type in selectedTypes
-    {
-        let block = createBlock(ofType: type)
-        blocks.append(block)
-    }
-    
-    return blocks
+    return selectedTypes.map { createBlock(ofType: $0) }
 }
 
 // Generate random block shapes with unique colors
@@ -94,31 +87,24 @@ func generateRandomBlocksWithUniqueColors(count: Int = 3) -> [BlockShape]
     let availableColors = AppColors.blockColors.shuffled()
     let selectedColors = Array(availableColors.prefix(count))
     
-    var blocks: [BlockShape] = []
-    for (index, type) in selectedTypes.enumerated()
-    {
-        let block = createBlockWithColor(ofType: type, color: selectedColors[index])
-        blocks.append(block)
+    return selectedTypes.enumerated().map { index, type in
+        createBlockWithColor(ofType: type, color: selectedColors[index])
     }
-    
-    return blocks
 }
 
 // Generate a single block with a unique color (excluding specified colors)
 func generateBlockWithUniqueColor(excluding excludedColors: [Color]) -> BlockShape 
 {
-    let allTypes = BlockShapeType.allCases
-    let randomType = allTypes.randomElement() ?? .single
+    let randomType = BlockShapeType.allCases.randomElement() ?? .single
     
     // Get available colors (excluding the ones already used)
     let availableColors = AppColors.blockColors.filter { color in
         !excludedColors.contains { excludedColor in
-            // Compare colors by their RGB components since Color doesn't conform to Equatable
             color.description == excludedColor.description
         }
     }
     
-    // If no colors are available (shouldn't happen with 10 colors), fall back to any color
+    // If no colors are available, fall back to any color
     let selectedColor = availableColors.randomElement() ?? AppColors.defaultBlockColor
     
     return createBlockWithColor(ofType: randomType, color: selectedColor)

@@ -18,70 +18,34 @@ struct BoardView: View
     private let cellCornerRadius: CGFloat = 6
 
     // Clear any row or column that is fully filled
-    private func clearCompletedLines() 
-    {
+    private func clearCompletedLines() {
         let gridSize = 10
 
         // Find rows to clear
-        var rowsToClear: [Int] = []
-        for row in 0..<gridSize 
-        {
-            var isRowFull = true
-            for col in 0..<gridSize 
-            {
-                if grid[row][col] == nil 
-                {
-                    isRowFull = false
-                    break
-                }
-            }
-            if isRowFull 
-            { 
-                rowsToClear.append(row) 
-            }
+        let rowsToClear = (0..<gridSize).filter { row in
+            (0..<gridSize).allSatisfy { col in grid[row][col] != nil }
         }
 
         // Find columns to clear
-        var colsToClear: [Int] = []
-        for col in 0..<gridSize 
-        {
-            var isColFull = true
-            for row in 0..<gridSize 
-            {
-                if grid[row][col] == nil 
-                {
-                    isColFull = false
-                    break
-                }
-            }
-            if isColFull 
-            { 
-                colsToClear.append(col) 
-            }
+        let colsToClear = (0..<gridSize).filter { col in
+            (0..<gridSize).allSatisfy { row in grid[row][col] != nil }
         }
 
         // If there are lines to clear, animate them
-        let hasRowsToClear = !rowsToClear.isEmpty
-        let hasColsToClear = !colsToClear.isEmpty
-        if hasRowsToClear || hasColsToClear 
-        {
+        if !rowsToClear.isEmpty || !colsToClear.isEmpty {
             // Mark cells for clearing animation
             var cellsToClear: Set<GridPosition> = []
             
             // Add row cells
-            for row in rowsToClear 
-            {
-                for col in 0..<gridSize 
-                {
+            for row in rowsToClear {
+                for col in 0..<gridSize {
                     cellsToClear.insert(GridPosition(row, col))
                 }
             }
             
             // Add column cells
-            for col in colsToClear 
-            {
-                for row in 0..<gridSize 
-                {
+            for col in colsToClear {
+                for row in 0..<gridSize {
                     cellsToClear.insert(GridPosition(row, col))
                 }
             }
@@ -90,22 +54,17 @@ struct BoardView: View
             clearingCells = cellsToClear
             
             // Clear the cells after animation delay
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) 
-            {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
                 // Clear rows
-                for row in rowsToClear 
-                {
-                    for col in 0..<gridSize 
-                    {
+                for row in rowsToClear {
+                    for col in 0..<gridSize {
                         grid[row][col] = nil
                     }
                 }
 
                 // Clear columns
-                for col in colsToClear 
-                {
-                    for row in 0..<gridSize 
-                    {
+                for col in colsToClear {
+                    for row in 0..<gridSize {
                         grid[row][col] = nil
                     }
                 }
@@ -177,15 +136,11 @@ struct BoardView: View
     }
     
     // Handle dropping a block on the grid
-    private func handleBlockDrop(providers: [NSItemProvider], targetRow: Int, targetCol: Int) -> Bool
-    {
-        guard let provider = providers.first else 
-        { 
-            return false 
-        }
+    private func handleBlockDrop(providers: [NSItemProvider], targetRow: Int, targetCol: Int) -> Bool {
+        guard let provider = providers.first else { return false }
         
-                                            _ = provider.loadObject(ofClass: String.self) { str, _ in
-                                                guard let payload = str else { return }
+        _ = provider.loadObject(ofClass: String.self) { str, _ in
+            guard let payload = str else { return }
 
             // Expected payload format: "block:<uuid>:<dragPayload>:<dragSubRow>:<dragSubCol>"
             let parts = payload.split(separator: ":")
@@ -193,71 +148,58 @@ struct BoardView: View
                   parts[0] == "block",
                   let draggedBlockId = UUID(uuidString: String(parts[1])),
                   let draggedSubRow = Int(parts[3]),
-                  let draggedSubCol = Int(parts[4]) else 
-            {
-                                                    return
-                                                }
+                  let draggedSubCol = Int(parts[4]) else { return }
 
-                                                // Find the matching block shape by id
+            // Find the matching block shape by id
             if let blockIndex = availableBlocks.firstIndex(where: { $0?.id == draggedBlockId }),
-               let block = availableBlocks[blockIndex] 
-            {
-                                                    // Check if all cells can be placed
+               let block = availableBlocks[blockIndex] {
+                
                 let canPlace = canPlaceBlock(block: block, targetRow: targetRow, targetCol: targetCol, draggedSubRow: draggedSubRow, draggedSubCol: draggedSubCol)
                 
-                if canPlace 
-                {
-                    DispatchQueue.main.async 
-                    {
-                                                            // Place all cells of the block with their color
+                if canPlace {
+                    DispatchQueue.main.async {
+                        // Place all cells of the block with their color
                         placeBlock(block: block, targetRow: targetRow, targetCol: targetCol, draggedSubRow: draggedSubRow, draggedSubCol: draggedSubCol)
-                                                            
-                                                            // Add score for placing the piece
+                        
+                        // Add score for placing the piece
                         GameStateManager.shared.placePiece(block)
-                                                            
-                                                            // Play block placement sound
-                                                            Sound.blockPlaced()
-                                                            
-                                                            // Clear any completed lines created by this placement
-                                                            clearCompletedLines()
+                        
+                        // Play block placement sound
+                        Sound.blockPlaced()
+                        
+                        // Clear any completed lines created by this placement
+                        clearCompletedLines()
 
-                                                            // Remove the used block by setting it to nil
+                        // Remove the used block by setting it to nil
                         availableBlocks[blockIndex] = nil
-                                                            
+                        
                         // Notify that a block was placed
                         onBlockPlaced()
-                                                        }
-                } 
-                else 
-                {
-                                                        // Placement failed - trigger shake animation
-                    DispatchQueue.main.async 
-                    {
-                                                            onPlacementFailed()
-                                                        }
-                                                    }
-                                                }
-                                            }
-                                            return true
-                                        }
+                    }
+                } else {
+                    // Placement failed - trigger shake animation
+                    DispatchQueue.main.async {
+                        onPlacementFailed()
+                    }
+                }
+            }
+        }
+        return true
+    }
     
     // Check if a block can be placed at the target location
-    private func canPlaceBlock(block: BlockShape, targetRow: Int, targetCol: Int, draggedSubRow: Int, draggedSubCol: Int) -> Bool
-    {
-        for cell in block.cells 
-        {
+    private func canPlaceBlock(block: BlockShape, targetRow: Int, targetCol: Int, draggedSubRow: Int, draggedSubCol: Int) -> Bool {
+        for cell in block.cells {
             let targetRowForCell = targetRow + (cell.row - draggedSubRow)
             let targetColForCell = targetCol + (cell.col - draggedSubCol)
             
             // Check if position is within grid bounds
-            if targetRowForCell >= 10 || targetColForCell >= 10 || targetRowForCell < 0 || targetColForCell < 0 
-            {
-                                        return false
-                                    }
+            if targetRowForCell >= 10 || targetColForCell >= 10 || targetRowForCell < 0 || targetColForCell < 0 {
+                return false
+            }
             
             // Check if position is already filled
-            if grid[targetRowForCell][targetColForCell] != nil 
-            {
+            if grid[targetRowForCell][targetColForCell] != nil {
                 return false
             }
         }
@@ -265,10 +207,8 @@ struct BoardView: View
     }
     
     // Place a block at the target location
-    private func placeBlock(block: BlockShape, targetRow: Int, targetCol: Int, draggedSubRow: Int, draggedSubCol: Int)
-    {
-        for cell in block.cells 
-        {
+    private func placeBlock(block: BlockShape, targetRow: Int, targetCol: Int, draggedSubRow: Int, draggedSubCol: Int) {
+        for cell in block.cells {
             let targetRowForCell = targetRow + (cell.row - draggedSubRow)
             let targetColForCell = targetCol + (cell.col - draggedSubCol)
             grid[targetRowForCell][targetColForCell] = block.color
@@ -276,13 +216,11 @@ struct BoardView: View
     }
 }
 
-struct DragPreviewShape: View 
-{
+struct DragPreviewShape: View {
     let block: BlockShape
     let cellCornerRadius: CGFloat
     
-    var body: some View 
-    {
+    var body: some View {
         let cellSize: CGFloat = 35
         let spacing: CGFloat = 2
         
@@ -319,13 +257,11 @@ struct DragPreviewShape: View
     }
 }
 
-struct BlockShapeView: View 
-{
+struct BlockShapeView: View {
     let block: BlockShape
     let cellCornerRadius: CGFloat
     
-    var body: some View 
-    {
+    var body: some View {
         GeometryReader { geometry in
             let cellSize: CGFloat = 35
             let spacing: CGFloat = 2
@@ -371,58 +307,43 @@ struct BlockShapeView: View
     }
 }
 
-struct BlockHolder: View 
-{
+struct BlockHolder: View {
     var cellCornerRadius: CGFloat
     @Binding var availableBlocks: [BlockShape?]
     @Binding var shake: Bool
 
-    var body: some View 
-    {
+    var body: some View {
         // Keep spacing symmetric under the board (520pt wide)
         let holderWidth: CGFloat = 520
         let holderHeight: CGFloat = 90
         let slotSpacing: CGFloat = 120 // spacing between slot centers
 
-        return HStack(spacing: slotSpacing) 
-        {
+        return HStack(spacing: slotSpacing) {
             // Left slot
-            Group 
-            {
-                if let block = availableBlocks[0] 
-                {
+            Group {
+                if let block = availableBlocks[0] {
                     BlockShapeView(block: block, cellCornerRadius: cellCornerRadius)
-                } 
-                else 
-                {
+                } else {
                     Color.clear.frame(minWidth: 75, minHeight: 50)
                 }
             }
             .frame(maxWidth: .infinity)
 
             // Middle slot (anchored to center of holder)
-            Group 
-            {
-                if let block = availableBlocks[1] 
-                {
+            Group {
+                if let block = availableBlocks[1] {
                     BlockShapeView(block: block, cellCornerRadius: cellCornerRadius)
-                } 
-                else 
-                {
+                } else {
                     Color.clear.frame(minWidth: 75, minHeight: 50)
                 }
             }
             .frame(maxWidth: .infinity)
 
             // Right slot
-            Group 
-            {
-                if let block = availableBlocks[2] 
-                {
+            Group {
+                if let block = availableBlocks[2] {
                     BlockShapeView(block: block, cellCornerRadius: cellCornerRadius)
-                } 
-                else 
-                {
+                } else {
                     Color.clear.frame(minWidth: 75, minHeight: 50)
                 }
             }
@@ -433,11 +354,9 @@ struct BlockHolder: View
         .offset(x: shake ? -5 : 0)
         .animation(.easeInOut(duration: 0.1).repeatCount(3, autoreverses: true), value: shake)
         .onChange(of: shake) { _, newValue in
-            if newValue 
-            {
+            if newValue {
                 // Reset shake after animation completes
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) 
-                {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
                     shake = false
                 }
             }

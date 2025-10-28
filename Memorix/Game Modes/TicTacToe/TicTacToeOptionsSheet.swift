@@ -40,9 +40,7 @@ struct TicTacToeOptionsSheet: View {
                         .padding(.top, 10)
 
                     // Player vs Player option
-                    Button(action: {
-                        gameMode = .playerVsPlayer
-                    }) {
+                    Button(action: { gameMode = .playerVsPlayer }) {
                         HStack {
                             Image(systemName: "person.2.fill")
                                 .foregroundStyle(AppColors.primaryText)
@@ -77,9 +75,7 @@ struct TicTacToeOptionsSheet: View {
                     .buttonStyle(.plain)
 
                     // Player vs Computer option
-                    Button(action: {
-                        gameMode = .playerVsComputer
-                    }) {
+                    Button(action: { gameMode = .playerVsComputer }) {
                         HStack {
                             Image(systemName: "laptopcomputer")
                                 .foregroundStyle(AppColors.primaryText)

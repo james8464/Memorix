@@ -24,6 +24,9 @@ struct FlashcardReview: View
 
     @State private var selections: [Score?] = []
     @State private var sessionCommitted: Bool = false
+    
+    @State private var sessionStartTime: Date? = nil
+    @State private var questionStartTime: Date? = nil
 
     @State private var sessionScores: [Score] = []
     @State private var sessionReviewedFlashcardIds: [Int] = []
@@ -71,6 +74,7 @@ struct FlashcardReview: View
         {
             if sessionStarted, !sessionEnded, let _uid = sessionUserId, let _sid = sessionSetId
             {
+                print("[FlashcardReview] onDisappear ending session user=\(_uid) set=\(_sid)")
                 GameSessionTracker.shared.endSession(
                     userId: _uid,
                     setId: _sid,
@@ -525,6 +529,7 @@ struct FlashcardReview: View
         {
             currentIndex -= 1
             showingFront = true
+            questionStartTime = Date()
         }
     }
 
@@ -532,6 +537,9 @@ struct FlashcardReview: View
     private func nextCard()
     {
         guard hasCards else { return }
+        
+        // Record per-card response time start for averaging
+        // (We only need aggregate average, so we will compute duration from questionStartTime)
         
         // Check if we're trying to advance from the last card
         if currentIndex == cards.count - 1
@@ -549,6 +557,7 @@ struct FlashcardReview: View
         {
             currentIndex += 1
             showingFront = true
+            questionStartTime = Date()
         }
     }
 
@@ -695,50 +704,80 @@ struct FlashcardReview: View
             }
             guard _setId != 0 else { return }
 
+            if let _start = self.sessionStartTime {
+                let dur = Date().timeIntervalSince(_start)
+                print("[FlashcardReview] Committing session. user=\(_userId) set=\(Int(_setId)) duration=\(String(format: "%.2f", dur))s")
+            } else {
+                print("[FlashcardReview] Committing session. user=\(_userId) set=\(Int(_setId)) duration=unknown (no sessionStartTime)")
+            }
+
             let _scheduler = SM2Scheduler()
-            for (_index, _pair) in cards.enumerated()
+        for (_index, _pair) in cards.enumerated()
+        {
+            guard _index < selections.count, let _score = selections[_index] else {
+                continue
+            }
+            let _rawTerm = String(_pair.term.characters)
+            let _rawDef = String(_pair.definition.characters)
+            let _plainTerm = MarkupParser.stripMarkup(_rawTerm).trimmingCharacters(in: .whitespacesAndNewlines)
+            let _plainDef = MarkupParser.stripMarkup(_rawDef).trimmingCharacters(in: .whitespacesAndNewlines)
+            if _plainTerm.isEmpty || _plainDef.isEmpty {
+                continue
+            }
+
+            var _flashcardId: Int64 = 0
+
+            // Try to find existing flashcard
+            let _findFlashSQL = "SELECT id FROM flashcards WHERE set_id=? AND term=? AND definition=? LIMIT 1;"
+            if sqlite3_prepare_v2(_db, _findFlashSQL, -1, &_stmt, nil) == SQLITE_OK
             {
-                guard _index < selections.count, let _score = selections[_index] else { continue }
-                let _plainTerm = String(_pair.term.characters)
-                    .trimmingCharacters(in: .whitespacesAndNewlines)
-                let _plainDef = String(_pair.definition.characters)
-                    .trimmingCharacters(in: .whitespacesAndNewlines)
-                if _plainTerm.isEmpty || _plainDef.isEmpty { continue }
-                var _flashcardId: Int64 = 0
-                let _findFlashSQL = "SELECT id FROM flashcards WHERE set_id=? AND term=? AND definition=? LIMIT 1;"
-                if sqlite3_prepare_v2(_db, _findFlashSQL, -1, &_stmt, nil) == SQLITE_OK
+                sqlite3_bind_int64(_stmt, 1, _setId)
+                sqlite3_bind_text(_stmt, 2, (_plainTerm as NSString).utf8String, -1, SQLITE_TRANSIENT)
+                sqlite3_bind_text(_stmt, 3, (_plainDef as NSString).utf8String, -1, SQLITE_TRANSIENT)
+                if sqlite3_step(_stmt) == SQLITE_ROW {
+                    _flashcardId = sqlite3_column_int64(_stmt, 0)
+                }
+                sqlite3_finalize(_stmt)
+            }
+
+            // If not found, create new flashcard
+            if _flashcardId == 0
+            {
+                let _nextFlashId = DatabaseManager.nextAvailableId(db: _db, table: "flashcards") ?? 1
+                let _insFlash = "INSERT INTO flashcards (id, set_id, term, definition) VALUES (?,?,?,?);"
+                if sqlite3_prepare_v2(_db, _insFlash, -1, &_stmt, nil) == SQLITE_OK
                 {
-                    sqlite3_bind_int64(_stmt, 1, _setId)
-                    sqlite3_bind_text(_stmt, 2, (_plainTerm as NSString).utf8String, -1, SQLITE_TRANSIENT)
-                    sqlite3_bind_text(_stmt, 3, (_plainDef as NSString).utf8String, -1, SQLITE_TRANSIENT)
-                    if sqlite3_step(_stmt) == SQLITE_ROW { _flashcardId = sqlite3_column_int64(_stmt, 0) }
+                    sqlite3_bind_int64(_stmt, 1, _nextFlashId)
+                    sqlite3_bind_int64(_stmt, 2, _setId)
+                    sqlite3_bind_text(_stmt, 3, (_plainTerm as NSString).utf8String, -1, SQLITE_TRANSIENT)
+                    sqlite3_bind_text(_stmt, 4, (_plainDef as NSString).utf8String, -1, SQLITE_TRANSIENT)
+                    let insertResult = sqlite3_step(_stmt)
                     sqlite3_finalize(_stmt)
-                }
-                if _flashcardId == 0
-                {
-                    let _nextFlashId = DatabaseManager.nextAvailableId(db: _db, table: "flashcards") ?? 1
-                    let _insFlash = "INSERT INTO flashcards (id, set_id, term, definition) VALUES (?,?,?,?);"
-                    if sqlite3_prepare_v2(_db, _insFlash, -1, &_stmt, nil) == SQLITE_OK
-                    {
-                        sqlite3_bind_int64(_stmt, 1, _nextFlashId)
-                        sqlite3_bind_int64(_stmt, 2, _setId)
-                        sqlite3_bind_text(_stmt, 3, (_plainTerm as NSString).utf8String, -1, SQLITE_TRANSIENT)
-                        sqlite3_bind_text(_stmt, 4, (_plainDef as NSString).utf8String, -1, SQLITE_TRANSIENT)
-                        if sqlite3_step(_stmt) == SQLITE_DONE { _flashcardId = _nextFlashId }
-                        sqlite3_finalize(_stmt)
+
+                    if insertResult == SQLITE_DONE {
+                        _flashcardId = _nextFlashId
                     }
-                }
-                if _flashcardId != 0
-                {
-                    _scheduler.updateProgress(
-                        for: Int(_flashcardId),
-                        userId: _userId,
-                        evaluation: Evaluation(score: _score)
-                    )
                 }
             }
 
-            GameSessionTracker.shared.endSession(
+            // Update progress if we have a valid flashcard ID
+            if _flashcardId != 0
+            {
+                _scheduler.updateProgressWithConnection(
+                    db: _db,
+                    for: Int(_flashcardId),
+                    userId: _userId,
+                    evaluation: Evaluation(score: _score)
+                )
+            }
+        }
+
+            // Removed the entire set_progress update block here (per instructions)
+
+            // End session tracking AFTER all SM2Scheduler updates are complete
+            // Use the same database connection to avoid locking conflicts
+            GameSessionTracker.shared.endSessionWithConnection(
+                db: _db,
                 userId: _userId,
                 setId: Int(_setId),
                 mode: .flashcard
@@ -955,6 +994,7 @@ struct FlashcardReview: View
                             self.sessionUserId = _uid
                             self.sessionSetId = Int(_setId)
                             self.sessionEnded = false
+                            print("[FlashcardReview] Session started for user=\(_uid) set=\(Int(_setId)) at \(ISO8601DateFormatter().string(from: Date()))")
                         }
                     }
                 }
@@ -971,6 +1011,9 @@ struct FlashcardReview: View
                 self.showSummary = false
                 self.summaryData = nil
                 self.isLoading = false
+                
+                self.sessionStartTime = Date()
+                self.questionStartTime = Date()
             }
         }
     }

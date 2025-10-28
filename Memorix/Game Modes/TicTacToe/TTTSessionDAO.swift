@@ -16,8 +16,7 @@ enum TTTPersistenceError: Error {
     
     var message: String {
         switch self {
-        case .databaseError(let msg):
-            return msg
+        case .databaseError(let msg): return msg
         }
     }
 }

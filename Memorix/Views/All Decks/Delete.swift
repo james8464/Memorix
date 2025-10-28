@@ -27,21 +27,20 @@ extension AllDecksActions
         switch node
         {
         case .folder(let folder):
-            // Build the exact path to the folder being deleted
-            // We need to find where this folder is located in the hierarchy
+            // Build the exact path to the folder being deleted using the selection path
             #if DEBUG
             print("[AllDecksActions] Attempting to delete folder: \(folder.name)")
             print("[AllDecksActions] Selection path: \(selectionPath.map { $0.name })")
             print("[AllDecksActions] Root path: \(root.path)")
             #endif
             
-            // Find the folder by searching through the hierarchy
-            let folderURL = findFolderInHierarchy(named: folder.name, under: root)
+            // Build the exact path using the selection path instead of searching by name
+            let folderURL = buildFolderURL(from: selectionPath, under: root)
             guard let url = folderURL else
             {
                 #if DEBUG
                 print("[AllDecksActions] Folder not found for deletion: \(folder.name)")
-                print("[AllDecksActions] Could not locate folder in file system")
+                print("[AllDecksActions] Could not build folder path from selection")
                 #endif
                 return
             }
@@ -287,6 +286,30 @@ extension AllDecksActions
 
 extension AllDecksActions
 {
+    // Builds the exact folder URL from the selection path
+    fileprivate static func buildFolderURL(from selectionPath: [Node], under root: URL) -> URL?
+    {
+        // Start with the root URL
+        var currentURL = root
+        
+        // Skip the first element (root folder) since it's already included in the root URL
+        // Walk through the remaining selection path to build the exact path
+        for node in selectionPath.dropFirst()
+        {
+            currentURL = currentURL.appendingPathComponent(node.name, isDirectory: true)
+        }
+        
+        // Verify the path exists and is a directory
+        let fileManager = FileManager.default
+        var isDirectory: ObjCBool = false
+        if fileManager.fileExists(atPath: currentURL.path, isDirectory: &isDirectory) && isDirectory.boolValue
+        {
+            return currentURL
+        }
+        
+        return nil
+    }
+    
     // Finds a folder by name in the hierarchy, returning the first match
     // This is a temporary solution - ideally we should pass the exact path
     fileprivate static func findFolderInHierarchy(named folderName: String, under root: URL) -> URL?

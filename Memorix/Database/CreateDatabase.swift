@@ -350,6 +350,7 @@ public enum DatabaseManager
         """
         try exec(db: _db, sql: _createUserSetProgressSQL)
         
+        
         // Note: user_theta column is now included in the main CREATE TABLE statement above
 
         // helpful indexes for set_progress

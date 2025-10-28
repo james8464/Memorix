@@ -53,7 +53,6 @@ class TicTacToeAIEngine {
         #endif
         
         guard !emptyPositions.isEmpty else {
-            // Fallback: return first empty position (should never happen)
             #if DEBUG_TTT
             print("🧠 AI ENGINE: No empty positions, using fallback")
             #endif

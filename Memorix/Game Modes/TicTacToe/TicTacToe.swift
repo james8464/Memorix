@@ -14,25 +14,17 @@ enum TicTacToePlayer: String, CaseIterable
     case x = "X"
     case o = "O"
     
-    var color: Color
-    {
-        switch self
-        {
-        case .x:
-            return AppColors.ticTacToeXColor
-        case .o:
-            return AppColors.ticTacToeOColor
+    var color: Color {
+        switch self {
+        case .x: return AppColors.ticTacToeXColor
+        case .o: return AppColors.ticTacToeOColor
         }
     }
     
-    var indicatorColor: Color
-    {
-        switch self
-        {
-        case .x:
-            return AppColors.ticTacToePlayerXIndicator
-        case .o:
-            return AppColors.ticTacToePlayerOIndicator
+    var indicatorColor: Color {
+        switch self {
+        case .x: return AppColors.ticTacToePlayerXIndicator
+        case .o: return AppColors.ticTacToePlayerOIndicator
         }
     }
 }
@@ -43,8 +35,7 @@ struct TicTacToePosition: Equatable
     let row: Int
     let column: Int
     
-    init(_ row: Int, _ column: Int)
-    {
+    init(_ row: Int, _ column: Int) {
         self.row = row
         self.column = column
     }
@@ -95,44 +86,21 @@ class TicTacToeGameEngine: ObservableObject
     
     // MARK: - Public Interface
     
-    var board: [[TicTacToeCellState]]
-    {
-        return _board
-    }
+    var board: [[TicTacToeCellState]] { _board }
+    var currentPlayer: TicTacToePlayer { _currentPlayer }
+    var gameState: TicTacToeGameState { _gameState }
+    var moveCount: Int { _moveCount }
     
-    var currentPlayer: TicTacToePlayer
-    {
-        return _currentPlayer
-    }
-    
-    var gameState: TicTacToeGameState
-    {
-        return _gameState
-    }
-    
-    var moveCount: Int
-    {
-        return _moveCount
-    }
-    
-    var isGameOver: Bool
-    {
-        switch _gameState
-        {
-        case .playing:
-            return false
-        case .won, .draw:
-            return true
+    var isGameOver: Bool {
+        switch _gameState {
+        case .playing: return false
+        case .won, .draw: return true
         }
     }
     
     /// Attempts to make a move at the specified position
-    func makeMove(at position: TicTacToePosition) -> Bool
-    {
-        guard isValidMove(at: position) else
-        {
-            return false
-        }
+    func makeMove(at position: TicTacToePosition) -> Bool {
+        guard isValidMove(at: position) else { return false }
         
         _board[position.row][position.column] = .occupied(_currentPlayer)
         _moveCount += 1
@@ -142,10 +110,8 @@ class TicTacToeGameEngine: ObservableObject
         
         checkGameState()
         
-        if _gameState == .playing
-        {
+        if _gameState == .playing {
             switchPlayer()
-            
             // AI move will be handled by the view
         }
         
@@ -153,33 +119,21 @@ class TicTacToeGameEngine: ObservableObject
     }
     
     /// Resets the game to initial state
-    func resetGame()
-    {
-        _board = Array(
-            repeating: Array(
-                repeating: .empty,
-                count: _boardSize
-            ),
-            count: _boardSize
-        )
+    func resetGame() {
+        _board = Array(repeating: Array(repeating: .empty, count: _boardSize), count: _boardSize)
         _currentPlayer = .x
         _gameState = .playing
         _moveCount = 0
     }
     
     /// Sets the game mode (for initialization after creation)
-    func setGameMode(_ gameMode: TicTacToeGameMode)
-    {
+    func setGameMode(_ gameMode: TicTacToeGameMode) {
         _gameMode = gameMode
     }
     
     /// Makes an AI move with adaptive difficulty
-    func makeAIMove(gameMode: TicTacToeGameMode, aiEngine: TicTacToeAIEngine, depth: Int, tau: Double)
-    {
-        guard gameMode == .playerVsComputer && _currentPlayer == .o && _gameState == .playing else
-        {
-            return
-        }
+    func makeAIMove(gameMode: TicTacToeGameMode, aiEngine: TicTacToeAIEngine, depth: Int, tau: Double) {
+        guard gameMode == .playerVsComputer && _currentPlayer == .o && _gameState == .playing else { return }
         
         print("🤖 AI MOVE: depth=\(depth) tau=\(tau)")
         let aiMove = aiEngine.getBestMove(board: _board, depth: depth, tau: tau, player: .o)
@@ -188,25 +142,15 @@ class TicTacToeGameEngine: ObservableObject
     }
     
     /// Gets the best move for the AI using a simple strategy
-    private func getBestMove() -> TicTacToePosition
-    {
+    private func getBestMove() -> TicTacToePosition {
         // First, try to win
-        if let winningMove = findWinningMove(for: .o)
-        {
-            return winningMove
-        }
+        if let winningMove = findWinningMove(for: .o) { return winningMove }
         
         // Then, try to block the player from winning
-        if let blockingMove = findWinningMove(for: .x)
-        {
-            return blockingMove
-        }
+        if let blockingMove = findWinningMove(for: .x) { return blockingMove }
         
         // If center is available, take it
-        if _board[1][1] == .empty
-        {
-            return TicTacToePosition(1, 1)
-        }
+        if _board[1][1] == .empty { return TicTacToePosition(1, 1) }
         
         // Take any available corner
         let corners = [
@@ -214,12 +158,8 @@ class TicTacToeGameEngine: ObservableObject
             TicTacToePosition(2, 0), TicTacToePosition(2, 2)
         ]
         
-        for corner in corners
-        {
-            if _board[corner.row][corner.column] == .empty
-            {
-                return corner
-            }
+        for corner in corners {
+            if _board[corner.row][corner.column] == .empty { return corner }
         }
         
         // Take any available edge
@@ -228,12 +168,8 @@ class TicTacToeGameEngine: ObservableObject
             TicTacToePosition(1, 2), TicTacToePosition(2, 1)
         ]
         
-        for edge in edges
-        {
-            if _board[edge.row][edge.column] == .empty
-            {
-                return edge
-            }
+        for edge in edges {
+            if _board[edge.row][edge.column] == .empty { return edge }
         }
         
         // Fallback (should never reach here in a valid game)
@@ -241,8 +177,7 @@ class TicTacToeGameEngine: ObservableObject
     }
     
     /// Finds a winning move for the specified player
-    private func findWinningMove(for player: TicTacToePlayer) -> TicTacToePosition?
-    {
+    private func findWinningMove(for player: TicTacToePlayer) -> TicTacToePosition? {
         // Check all possible lines
         let lines = [
             // Rows
@@ -258,25 +193,22 @@ class TicTacToeGameEngine: ObservableObject
             [TicTacToePosition(0, 2), TicTacToePosition(1, 1), TicTacToePosition(2, 0)]
         ]
         
-        for line in lines
-        {
+        for line in lines {
             let playerCount = line.filter { position in
-                if case .occupied(let p) = _board[position.row][position.column]
-                {
+                if case .occupied(let p) = _board[position.row][position.column] {
                     return p == player
                 }
                 return false
             }.count
             
             let emptyCount = line.filter { position in
-                return _board[position.row][position.column] == .empty
+                _board[position.row][position.column] == .empty
             }.count
             
             // If this line has 2 of the player's pieces and 1 empty, return the empty position
-            if playerCount == 2 && emptyCount == 1
-            {
+            if playerCount == 2 && emptyCount == 1 {
                 return line.first { position in
-                    return _board[position.row][position.column] == .empty
+                    _board[position.row][position.column] == .empty
                 }
             }
         }
@@ -286,70 +218,46 @@ class TicTacToeGameEngine: ObservableObject
     
     // MARK: - Private Methods
     
-    private func isValidMove(at position: TicTacToePosition) -> Bool
-    {
+    private func isValidMove(at position: TicTacToePosition) -> Bool {
         guard position.row >= 0 && position.row < _boardSize &&
-              position.column >= 0 && position.column < _boardSize else
-        {
-            return false
-        }
+              position.column >= 0 && position.column < _boardSize else { return false }
         
         return _board[position.row][position.column] == .empty
     }
     
-    private func switchPlayer()
-    {
+    private func switchPlayer() {
         _currentPlayer = _currentPlayer == .x ? .o : .x
     }
     
-    private func checkGameState()
-    {
-        if let winner = checkForWinner()
-        {
+    private func checkGameState() {
+        if let winner = checkForWinner() {
             _gameState = .won(winner.player, winner.positions)
-        }
-        else if _moveCount >= _boardSize * _boardSize
-        {
+        } else if _moveCount >= _boardSize * _boardSize {
             _gameState = .draw
         }
     }
     
-    private func checkForWinner() -> (player: TicTacToePlayer, positions: [TicTacToePosition])?
-    {
+    private func checkForWinner() -> (player: TicTacToePlayer, positions: [TicTacToePosition])? {
         // Check rows
-        for row in 0..<_boardSize
-        {
-            if let winner = checkLine(
-                positions: (0..<_boardSize).map { TicTacToePosition(row, $0) }
-            )
-            {
+        for row in 0..<_boardSize {
+            if let winner = checkLine(positions: (0..<_boardSize).map { TicTacToePosition(row, $0) }) {
                 return winner
             }
         }
         
         // Check columns
-        for column in 0..<_boardSize
-        {
-            if let winner = checkLine(
-                positions: (0..<_boardSize).map { TicTacToePosition($0, column) }
-            )
-            {
+        for column in 0..<_boardSize {
+            if let winner = checkLine(positions: (0..<_boardSize).map { TicTacToePosition($0, column) }) {
                 return winner
             }
         }
         
         // Check diagonals
         let diagonal1 = (0..<_boardSize).map { TicTacToePosition($0, $0) }
-        if let winner = checkLine(positions: diagonal1)
-        {
-            return winner
-        }
+        if let winner = checkLine(positions: diagonal1) { return winner }
         
         let diagonal2 = (0..<_boardSize).map { TicTacToePosition($0, _boardSize - 1 - $0) }
-        if let winner = checkLine(positions: diagonal2)
-        {
-            return winner
-        }
+        if let winner = checkLine(positions: diagonal2) { return winner }
         
         return nil
     }

@@ -751,10 +751,8 @@ final class LadderSessionDao
         // Session counting is now handled in ML.swift updateUserSetProgress()
         // This function only handles round persistence, not session counting
         let _sqlUpsert = """
-            INSERT INTO set_progress (
-                user_id, set_id, last_reviewed_at, total_attempts, correct_attempts,
-                avg_difficulty, cards_due_today
-            ) VALUES (?, ?, ?, ?, ?, ?, ?)
+            INSERT INTO set_progress (user_id, set_id, last_reviewed_at, total_attempts, correct_attempts, avg_difficulty, cards_due_today)
+            VALUES (?,?,?,?,?,?,?)
             ON CONFLICT(user_id, set_id) DO UPDATE SET
                 last_reviewed_at=excluded.last_reviewed_at,
                 total_attempts=excluded.total_attempts,

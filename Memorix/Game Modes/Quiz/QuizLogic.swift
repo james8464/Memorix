@@ -145,20 +145,15 @@ class QuizViewModel: ObservableObject
                             let setId = sqlite3_column_int64(statement, 0)
                             DispatchQueue.main.async 
                             { 
-                                self.setId = setId 
+                                self.setId = setId
+                                if setId != 0 && !self.sessionStarted
+                                {
+                                    GameSessionTracker.shared.startSession(userId: userId, setId: Int(setId), mode: .quiz)
+                                    self.sessionStarted = true
+                                }
                             }
                         }
                         sqlite3_finalize(statement)
-                    }
-                    
-                    if self.setId != 0 && !self.sessionStarted
-                    {
-                        let currentSetId = self.setId
-                        DispatchQueue.main.async 
-                        {
-                            GameSessionTracker.shared.startSession(userId: userId, setId: Int(currentSetId), mode: .quiz)
-                        }
-                        self.sessionStarted = true
                     }
                 }
             }
@@ -542,8 +537,20 @@ class QuizViewModel: ObservableObject
             return 
         }
         
+        // Get database connection for session tracking
+        var _db: OpaquePointer?
+        guard sqlite3_open(DatabaseManager.databaseURL.path, &_db) == SQLITE_OK else
+        {
+            return
+        }
+        defer { sqlite3_close(_db) }
+        _ = sqlite3_exec(_db, "PRAGMA foreign_keys = ON;", nil, nil, nil)
+        
+        
         for (questionIndex, question) in self.questionOrder.enumerated() 
         {
+            var processed = false
+            
             // Check if we have a typed answer for this question
             if questionIndex < self.typedAnswers.count && !self.typedAnswers[questionIndex].isEmpty
             {
@@ -554,13 +561,19 @@ class QuizViewModel: ObservableObject
                 if let flashcardId = ensureFlashcardId(for: question) 
                 {
                     let evaluation = Evaluation(score: score)
-                    print("[Quiz] commitSession - Processing question \(questionIndex): typed='\(self.typedAnswers[questionIndex])' correct=\(isCorrect)")
-                    self.scheduler.updateProgress(for: Int(flashcardId), userId: userId, evaluation: evaluation)
+                    self.scheduler.updateProgressWithConnection(
+                        db: _db,
+                        for: Int(flashcardId),
+                        userId: userId,
+                        evaluation: evaluation
+                    )
+                    processed = true
                 }
             }
+            
             // Check if we have a multiple choice selection for this question
-            else if questionIndex < self.userSelections.count, 
-                    let selectedIndex = self.userSelections[questionIndex]
+            if !processed && questionIndex < self.userSelections.count, 
+               let selectedIndex = self.userSelections[questionIndex]
             {
                 let options = (questionIndex < self.optionsForEachQuestion.count ? self.optionsForEachQuestion[questionIndex] : nil)
                 let selectedAnswer = (options?.indices.contains(selectedIndex) == true) ? options![selectedIndex] : nil
@@ -571,9 +584,27 @@ class QuizViewModel: ObservableObject
                 if let flashcardId = ensureFlashcardId(for: question) 
                 {
                     let evaluation = Evaluation(score: score)
-                    self.scheduler.updateProgress(for: Int(flashcardId), userId: userId, evaluation: evaluation)
+                    self.scheduler.updateProgressWithConnection(
+                        db: _db,
+                        for: Int(flashcardId),
+                        userId: userId,
+                        evaluation: evaluation
+                    )
                 }
             }
+        }
+        
+        // End session tracking AFTER all SM2Scheduler updates are complete
+        // Use the same database connection to avoid locking conflicts
+        if self.sessionStarted && !self.sessionEnded
+        {
+            GameSessionTracker.shared.endSessionWithConnection(
+                db: _db,
+                userId: userId,
+                setId: Int(self.setId),
+                mode: .quiz
+            )
+            self.sessionEnded = true
         }
     }
 
@@ -581,12 +612,6 @@ class QuizViewModel: ObservableObject
     func finishQuiz()
     {
         self.commitSession()
-        
-        if let userId = self.userId, self.setId != 0 && self.sessionStarted && !self.sessionEnded
-        {
-            GameSessionTracker.shared.endSession(userId: userId, setId: Int(self.setId), mode: .quiz)
-            self.sessionEnded = true
-        }
         
         self.showSummary = true
         self.showBasicSummary()
