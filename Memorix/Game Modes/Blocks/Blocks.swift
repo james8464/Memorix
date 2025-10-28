@@ -26,7 +26,10 @@ struct BlocksView : View
     @State private var sessionEnded = false
     @State private var gameStartTime: Date = Date()
     @State private var summaryData: BlocksSummary? = nil
+    @State private var highScore: Int = 0
+    @State private var isNewHighScore: Bool = false
     private let scheduler = SM2Scheduler()
+    private let blocksDAO = BlocksSessionDAO.shared
     @State private var database: OpaquePointer?
     @State private var answeredQuestions: [(question: Flashcard, isCorrect: Bool)] = []
     @State private var showQuestionPopup = false
@@ -462,6 +465,12 @@ struct BlocksView : View
         }
         if let userId = sessionUserId, let setId = sessionSetId
         {
+            // Start Blocks session using DAO
+            _ = blocksDAO.startSession(userId: userId, setId: setId)
+            
+            // Load high score
+            highScore = blocksDAO.getHighScore(userId: userId, setId: setId)
+            
             GameSessionTracker.shared.startSession(
                 userId : userId,
                 setId : setId,
@@ -478,6 +487,28 @@ struct BlocksView : View
         commitAnsweredQuestions( )
         if sessionStarted, !sessionEnded, let userId = sessionUserId, let setId = sessionSetId
         {
+            // Complete the Blocks session with final stats
+            let finalScore = gameState.getScore()
+            let result = blocksDAO.completeSession(
+                userId: userId,
+                setId: setId,
+                finalScore: finalScore,
+                blocksPlaced: blocksPlaced,
+                linesCleared: linesCleared
+            )
+            
+            switch result {
+            case .success(let sessionId):
+                print("[Blocks] Session completed successfully: \(sessionId)")
+                // Update high score if this is a new record
+                if finalScore > highScore {
+                    highScore = finalScore
+                    isNewHighScore = true
+                }
+            case .failure(let error):
+                print("[Blocks] Failed to complete session: \(error.message)")
+            }
+            
             GameSessionTracker.shared.endSession(
                 userId : userId,
                 setId : setId,
@@ -580,7 +611,29 @@ struct BlocksView : View
     private func endSession( )
     {
         guard sessionStarted, !sessionEnded else { return }
-        guard let _ = sessionUserId, let _ = sessionSetId else { return }
+        guard let userId = sessionUserId, let setId = sessionSetId else { return }
+        
+        // Complete the Blocks session with current stats
+        let currentScore = gameState.getScore()
+        let result = blocksDAO.completeSession(
+            userId: userId,
+            setId: setId,
+            finalScore: currentScore,
+            blocksPlaced: blocksPlaced,
+            linesCleared: linesCleared
+        )
+        
+        switch result {
+        case .success(let sessionId):
+            print("[Blocks] Session ended successfully: \(sessionId)")
+            // Update high score if this is a new record
+            if currentScore > highScore {
+                highScore = currentScore
+                isNewHighScore = true
+            }
+        case .failure(let error):
+            print("[Blocks] Failed to end session: \(error.message)")
+        }
         
         Task {
             await commitAnsweredQuestionsInBackground()
@@ -708,9 +761,17 @@ struct BlocksView : View
                         .font( .system( size : 24, weight : .semibold ) )
                         .foregroundStyle( .white )
                     Spacer( )
-                    Text( "Score: \( gameState.getScore( ) )" )
-                        .font( .system( size : 18, weight : .semibold ) )
-                        .foregroundStyle( .white.opacity( 0.85 ) )
+                    HStack( spacing : 12 )
+                    {
+                        VStack( spacing : 2 )
+                        {
+                            Text( "Score" )
+                                .font( .system( size : 12, weight : .medium ) )
+                                .foregroundStyle( .white.opacity( 0.7 ) )
+                            Text( "\( gameState.getScore( ) )" )
+                                .font( .system( size : 18, weight : .semibold ) )
+                                .foregroundStyle( .white )
+                        }
                         .padding( .vertical, 6 )
                         .padding( .horizontal, 10 )
                         .background(
@@ -721,6 +782,27 @@ struct BlocksView : View
                                 .fill( Color.clear )
                                 .glassEffect( .regular, in : .rect( cornerRadius : 10 ) )
                         )
+                        
+                        VStack( spacing : 2 )
+                        {
+                            Text( "High Score" )
+                                .font( .system( size : 12, weight : .medium ) )
+                                .foregroundStyle( .white.opacity( 0.7 ) )
+                            Text( "\( highScore )" )
+                                .font( .system( size : 18, weight : .semibold ) )
+                                .foregroundStyle( highScore > 0 ? AppColors.successColor : .white.opacity( 0.6 ) )
+                        }
+                        .padding( .vertical, 6 )
+                        .padding( .horizontal, 10 )
+                        .background(
+                            RoundedRectangle(
+                                cornerRadius : 10,
+                                style : .continuous
+                            )
+                                .fill( Color.clear )
+                                .glassEffect( .regular, in : .rect( cornerRadius : 10 ) )
+                        )
+                    }
                     Button( "End Session" )
                     {
                         if sessionStarted && !sessionEnded
@@ -793,6 +875,23 @@ struct BlocksView : View
         {
             if sessionStarted, !sessionEnded, let userId = sessionUserId, let setId = sessionSetId
             {
+                // Complete the Blocks session with current stats
+                let currentScore = gameState.getScore()
+                let result = blocksDAO.completeSession(
+                    userId: userId,
+                    setId: setId,
+                    finalScore: currentScore,
+                    blocksPlaced: blocksPlaced,
+                    linesCleared: linesCleared
+                )
+                
+                switch result {
+                case .success(let sessionId):
+                    print("[Blocks] Session completed on disappear: \(sessionId)")
+                case .failure(let error):
+                    print("[Blocks] Failed to complete session on disappear: \(error.message)")
+                }
+                
                 GameSessionTracker.shared.endSession(
                     userId : userId,
                     setId : setId,
@@ -845,6 +944,46 @@ struct BlocksView : View
                 Spacer( )
                 Text( "\(finalScore)" )
                     .foregroundStyle( AppColors.primaryText )
+            }
+            HStack
+            {
+                Text( "High Score" )
+                    .foregroundStyle( AppColors.secondaryText )
+                Spacer( )
+                HStack( spacing : 4 )
+                {
+                    if isNewHighScore
+                    {
+                        Image( systemName : "star.fill" )
+                            .font( .system( size : 14, weight : .semibold ) )
+                            .foregroundStyle( AppColors.successColor )
+                    }
+                    Text( "\(highScore)" )
+                        .foregroundStyle( highScore > 0 ? AppColors.successColor : AppColors.primaryText )
+                }
+            }
+            if isNewHighScore
+            {
+                HStack
+                {
+                    Image( systemName : "trophy.fill" )
+                        .font( .system( size : 16, weight : .semibold ) )
+                        .foregroundStyle( AppColors.successColor )
+                    Text( "New High Score!" )
+                        .font( .system( size : 16, weight : .semibold ) )
+                        .foregroundStyle( AppColors.successColor )
+                    Spacer( )
+                }
+                .padding( .vertical, 8 )
+                .padding( .horizontal, 12 )
+                .background(
+                    RoundedRectangle( cornerRadius : 8, style : .continuous )
+                        .fill( AppColors.successColor.opacity( 0.1 ) )
+                )
+                .overlay(
+                    RoundedRectangle( cornerRadius : 8, style : .continuous )
+                        .stroke( AppColors.successColor.opacity( 0.3 ), lineWidth : 1 )
+                )
             }
             HStack
             {

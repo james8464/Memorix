@@ -549,6 +549,36 @@ public enum DatabaseManager
             sql: "CREATE INDEX IF NOT EXISTS idx_ttt_games_session ON ttt_games(session_id);"
         )
 
+        // Blocks tables for session tracking and high scores
+        let _createBlocksSessionsSQL = 
+        """
+        CREATE TABLE IF NOT EXISTS blocks_sessions (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            set_id INTEGER NOT NULL REFERENCES flashcard_sets(id) ON DELETE CASCADE,
+            started_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+            ended_at TEXT,
+            score INTEGER DEFAULT 0,
+            blocks_placed INTEGER DEFAULT 0,
+            lines_cleared INTEGER DEFAULT 0
+        );
+        """
+        try exec(db: _db, sql: _createBlocksSessionsSQL)
+
+        // Blocks indexes
+        try exec(
+            db: _db,
+            sql: "CREATE INDEX IF NOT EXISTS idx_blocks_sessions_user ON blocks_sessions(user_id);"
+        )
+        try exec(
+            db: _db,
+            sql: "CREATE INDEX IF NOT EXISTS idx_blocks_sessions_set ON blocks_sessions(set_id);"
+        )
+        try exec(
+            db: _db,
+            sql: "CREATE INDEX IF NOT EXISTS idx_blocks_sessions_score ON blocks_sessions(user_id, set_id, score);"
+        )
+
 
         try syncUserFoldersWithDatabase(db: _db)
     }
