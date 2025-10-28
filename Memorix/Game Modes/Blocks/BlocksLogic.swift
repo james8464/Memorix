@@ -83,9 +83,20 @@ func generateRandomBlocksWithUniqueColors(count: Int = 3) -> [BlockShape]
     let shuffledTypes = allTypes.shuffled()
     let selectedTypes = Array(shuffledTypes.prefix(count))
     
-    // Get unique colors for the blocks
+    // Get unique colors for the blocks - ensure we have enough colors
     let availableColors = AppColors.blockColors.shuffled()
-    let selectedColors = Array(availableColors.prefix(count))
+    var selectedColors: [Color] = []
+    
+    // Ensure we get unique colors by taking from the shuffled array
+    for i in 0..<min(count, availableColors.count) {
+        selectedColors.append(availableColors[i])
+    }
+    
+    // If we need more colors than available, cycle through them
+    while selectedColors.count < count {
+        let colorIndex = selectedColors.count % availableColors.count
+        selectedColors.append(availableColors[colorIndex])
+    }
     
     return selectedTypes.enumerated().map { index, type in
         createBlockWithColor(ofType: type, color: selectedColors[index])
@@ -97,15 +108,19 @@ func generateBlockWithUniqueColor(excluding excludedColors: [Color]) -> BlockSha
 {
     let randomType = BlockShapeType.allCases.randomElement() ?? .single
     
-    // Get available colors (excluding the ones already used)
-    let availableColors = AppColors.blockColors.filter { color in
-        !excludedColors.contains { excludedColor in
-            color.description == excludedColor.description
-        }
-    }
+    // Get available colors by using a simple approach - just pick a random color
+    // that's different from the excluded ones by using index-based selection
+    let allColors = AppColors.blockColors
+    var selectedColor = allColors.randomElement() ?? AppColors.defaultBlockColor
     
-    // If no colors are available, fall back to any color
-    let selectedColor = availableColors.randomElement() ?? AppColors.defaultBlockColor
+    // Try to find a color that's not in the excluded list
+    // We'll use a simple approach: pick a random color and if it matches any excluded color,
+    // try a different one (up to 10 attempts)
+    var attempts = 0
+    while excludedColors.contains(selectedColor) && attempts < 10 {
+        selectedColor = allColors.randomElement() ?? AppColors.defaultBlockColor
+        attempts += 1
+    }
     
     return createBlockWithColor(ofType: randomType, color: selectedColor)
 }

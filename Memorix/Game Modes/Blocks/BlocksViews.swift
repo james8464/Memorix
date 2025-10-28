@@ -10,12 +10,34 @@ struct BoardView: View
     var cellFilledColor: Color
     var onPlacementFailed: () -> Void
     @Binding var clearingCells: Set<GridPosition>
+    @Binding var currentHint: HintSuggestion?
     var onBlockPlaced: () -> Void
     var onLinesCleared: (Int) -> Void
 
     // Corner radius for the board and cells
     private let boardCornerRadius: CGFloat = 16
     private let cellCornerRadius: CGFloat = 6
+    
+    // Check if a cell is part of the current hint
+    private func isHintCell(row: Int, col: Int) -> Bool {
+        guard let hint = currentHint else { return false }
+        
+        // Calculate if this cell would be filled by the hint placement
+        for cell in hint.move.block.cells {
+            let targetRow = hint.move.targetRow + (cell.row - hint.move.anchorRow)
+            let targetCol = hint.move.targetCol + (cell.col - hint.move.anchorCol)
+            if targetRow == row && targetCol == col {
+                return true
+            }
+        }
+        return false
+    }
+    
+    // Get the hint color for highlighting
+    private func getHintColor() -> Color {
+        guard let hint = currentHint else { return Color.yellow }
+        return hint.move.block.color
+    }
 
     // Clear any row or column that is fully filled
     private func clearCompletedLines() {
@@ -107,6 +129,7 @@ struct BoardView: View
                                 let cellColor = grid[row][col]
                                 let isFilled = cellColor != nil
                                 let isClearing = clearingCells.contains(GridPosition(row, col))
+                                let isHint = isHintCell(row: row, col: col)
                                 
                                 RoundedRectangle(cornerRadius: cellCornerRadius, style: .continuous)
                                     .fill(isFilled ? (cellColor ?? cellFilledColor) : cellEmptyColor)
@@ -115,9 +138,25 @@ struct BoardView: View
                                         RoundedRectangle(cornerRadius: cellCornerRadius, style: .continuous)
                                             .stroke(AppColors.inputBorder, lineWidth: 1)
                                     )
-                                    .scaleEffect(isClearing ? 0.1 : 1.0)
+                                    .overlay(
+                                        // Hint highlighting overlay
+                                        Group {
+                                            if isHint {
+                                                RoundedRectangle(cornerRadius: cellCornerRadius, style: .continuous)
+                                                    .fill(getHintColor().opacity(0.3))
+                                                    .overlay(
+                                                        RoundedRectangle(cornerRadius: cellCornerRadius, style: .continuous)
+                                                            .stroke(getHintColor(), lineWidth: 2)
+                                                    )
+                                                    .scaleEffect(1.05)
+                                                    .animation(.easeInOut(duration: 0.8).repeatForever(autoreverses: true), value: isHint)
+                                            }
+                                        }
+                                    )
+                                    .scaleEffect(isClearing ? 0.1 : (isHint ? 1.05 : 1.0))
                                     .opacity(isClearing ? 0.0 : 1.0)
                                     .animation(.easeInOut(duration: 0.3), value: isClearing)
+                                    .animation(isHint ? .easeInOut(duration: 0.8).repeatForever(autoreverses: true) : .easeOut(duration: 0.2), value: isHint)
                                     .onDrop(of: ["public.text"], isTargeted: nil) { providers in
                                         return handleBlockDrop(providers: providers, targetRow: row, targetCol: col)
                                     }
@@ -260,6 +299,7 @@ struct DragPreviewShape: View {
 struct BlockShapeView: View {
     let block: BlockShape
     let cellCornerRadius: CGFloat
+    let isHintBlock: Bool
     
     var body: some View {
         GeometryReader { geometry in
@@ -288,6 +328,23 @@ struct BlockShapeView: View {
                             RoundedRectangle(cornerRadius: cellCornerRadius, style: .continuous)
                                 .stroke(Color.primary.opacity(0.1), lineWidth: 1)
                         )
+                        .overlay(
+                            // Hint highlighting for suggested block
+                            Group {
+                                if isHintBlock {
+                                    RoundedRectangle(cornerRadius: cellCornerRadius, style: .continuous)
+                                        .fill(block.color.opacity(0.2))
+                                        .overlay(
+                                            RoundedRectangle(cornerRadius: cellCornerRadius, style: .continuous)
+                                                .stroke(block.color, lineWidth: 2)
+                                        )
+                                        .scaleEffect(1.1)
+                                        .animation(.easeInOut(duration: 0.8).repeatForever(autoreverses: true), value: isHintBlock)
+                                }
+                            }
+                        )
+                        .scaleEffect(isHintBlock ? 1.05 : 1.0)
+                        .animation(isHintBlock ? .easeInOut(duration: 0.8).repeatForever(autoreverses: true) : .easeOut(duration: 0.2), value: isHintBlock)
                         .position(
                             x: CGFloat(relativeCol) * (cellSize + spacing) + cellSize / 2,
                             y: CGFloat(relativeRow) * (cellSize + spacing) + cellSize / 2
@@ -311,6 +368,7 @@ struct BlockHolder: View {
     var cellCornerRadius: CGFloat
     @Binding var availableBlocks: [BlockShape?]
     @Binding var shake: Bool
+    @Binding var currentHint: HintSuggestion?
 
     var body: some View {
         // Keep spacing symmetric under the board (520pt wide)
@@ -322,7 +380,11 @@ struct BlockHolder: View {
             // Left slot
             Group {
                 if let block = availableBlocks[0] {
-                    BlockShapeView(block: block, cellCornerRadius: cellCornerRadius)
+                    BlockShapeView(
+                        block: block, 
+                        cellCornerRadius: cellCornerRadius,
+                        isHintBlock: currentHint?.move.blockIndex == 0
+                    )
                 } else {
                     Color.clear.frame(minWidth: 75, minHeight: 50)
                 }
@@ -332,7 +394,11 @@ struct BlockHolder: View {
             // Middle slot (anchored to center of holder)
             Group {
                 if let block = availableBlocks[1] {
-                    BlockShapeView(block: block, cellCornerRadius: cellCornerRadius)
+                    BlockShapeView(
+                        block: block, 
+                        cellCornerRadius: cellCornerRadius,
+                        isHintBlock: currentHint?.move.blockIndex == 1
+                    )
                 } else {
                     Color.clear.frame(minWidth: 75, minHeight: 50)
                 }
@@ -342,7 +408,11 @@ struct BlockHolder: View {
             // Right slot
             Group {
                 if let block = availableBlocks[2] {
-                    BlockShapeView(block: block, cellCornerRadius: cellCornerRadius)
+                    BlockShapeView(
+                        block: block, 
+                        cellCornerRadius: cellCornerRadius,
+                        isHintBlock: currentHint?.move.blockIndex == 2
+                    )
                 } else {
                     Color.clear.frame(minWidth: 75, minHeight: 50)
                 }

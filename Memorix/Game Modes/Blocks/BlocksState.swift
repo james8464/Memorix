@@ -12,6 +12,8 @@ class GameStateManager: ObservableObject
     
     @Published private var score: Int = 0
     private var linesCleared: Int = 0
+    @Published private var hintsRemaining: Int = 3
+    @Published private var currentHint: HintSuggestion? = nil
     
     func getScore() -> Int { 
         score 
@@ -39,6 +41,32 @@ class GameStateManager: ObservableObject
     func reset() {
         score = 0
         linesCleared = 0
+        hintsRemaining = 3
+        currentHint = nil
+    }
+    
+    // MARK: - Hint Management
+    
+    func getHintsRemaining() -> Int {
+        return hintsRemaining
+    }
+    
+    func useHint() {
+        if hintsRemaining > 0 {
+            hintsRemaining -= 1
+        }
+    }
+    
+    func setCurrentHint(_ hint: HintSuggestion?) {
+        currentHint = hint
+    }
+    
+    func getCurrentHint() -> HintSuggestion? {
+        return currentHint
+    }
+    
+    func clearHint() {
+        currentHint = nil
     }
 }
 

@@ -156,6 +156,19 @@ public enum Sound
         )
     }
 
+    // plays sound when hint is activated in blocks game
+    public static func hintActivated()
+    {
+        guard shouldPlayBlocksSound()
+        else
+        {
+            return
+        }
+        playMacSound(
+            name: "Ping"
+        )
+    }
+
     // plays sound for move in tic tac toe
     public static func ticTacToeMove()
     {

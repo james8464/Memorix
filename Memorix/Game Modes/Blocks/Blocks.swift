@@ -43,6 +43,9 @@ struct BlocksView : View
     @State private var matchResult: EvaluationResult?
     @State private var showAlmostModal = false
     @State private var almostModalProcessed = false
+    @State private var hintsRemaining: Int = 3
+    @State private var currentHint: HintSuggestion? = nil
+    @State private var showHintAnimation: Bool = false
     
 
     // returns board background colour
@@ -428,6 +431,37 @@ struct BlocksView : View
             finishGame( )
         }
     }
+    
+    // MARK: - Hint System
+    
+    // Request a hint for the best block placement
+    private func requestHint() {
+        guard hintsRemaining > 0 else { return }
+        
+        let engine = HintEngine()
+        let boardState = BoardState(copying: grid)
+        
+        if let suggestion = engine.findBestPlacement(
+            board: boardState,
+            availableBlocks: availableBlocks
+        ) {
+            currentHint = suggestion
+            hintsRemaining -= 1
+            showHintAnimation = true
+            gameState.setCurrentHint(suggestion)
+            gameState.useHint()
+            Sound.hintActivated()
+        }
+    }
+    
+    // Clear the current hint
+    private func clearHint() {
+        withAnimation(.easeOut(duration: 0.2)) {
+            currentHint = nil
+            showHintAnimation = false
+        }
+        gameState.clearHint()
+    }
 
     // initialises database access and session
     private func setupDatabaseAndSession( )
@@ -803,6 +837,30 @@ struct BlocksView : View
                                 .glassEffect( .regular, in : .rect( cornerRadius : 10 ) )
                         )
                     }
+                    Button( action: { requestHint() } )
+                    {
+                        HStack( spacing : 6 )
+                        {
+                            Image( systemName : "lightbulb.fill" )
+                                .font( .system( size : 14, weight : .semibold ) )
+                            Text( "Hint (\(hintsRemaining))" )
+                                .font( .system( size : 14, weight : .semibold ) )
+                        }
+                    }
+                    .buttonStyle( .plain )
+                    .padding( .horizontal, 12 )
+                    .padding( .vertical, 6 )
+                    .background(
+                        RoundedRectangle( cornerRadius : 8, style : .continuous )
+                            .fill( hintsRemaining == 0 ? AppColors.subtleText.opacity( 0.2 ) : AppColors.accentColor.opacity( 0.2 ) )
+                    )
+                    .overlay(
+                        RoundedRectangle( cornerRadius : 8, style : .continuous )
+                            .stroke( hintsRemaining == 0 ? AppColors.subtleText : AppColors.accentColor, lineWidth : 1 )
+                    )
+                    .disabled( hintsRemaining == 0 || currentHint != nil )
+                    .opacity( hintsRemaining == 0 ? 0.4 : 1.0 )
+                    
                     Button( "End Session" )
                     {
                         if sessionStarted && !sessionEnded
@@ -832,8 +890,10 @@ struct BlocksView : View
                     cellFilledColor: cellFilledColor,
                     onPlacementFailed: { shakeBlockHolder = true },
                     clearingCells: $clearingCells,
+                    currentHint: $currentHint,
                     onBlockPlaced: {
                         blocksPlaced += 1
+                        clearHint()  // Clear hint when block is placed
                         checkIfAllBlocksUsed()
                         checkForGameOver()
                     },
@@ -846,7 +906,8 @@ struct BlocksView : View
                 BlockHolder(
                     cellCornerRadius: 6,
                     availableBlocks: $availableBlocks,
-                    shake: $shakeBlockHolder
+                    shake: $shakeBlockHolder,
+                    currentHint: $currentHint
                 )
                     .padding( .top, 8 )
                     .frame( width : 520 )
