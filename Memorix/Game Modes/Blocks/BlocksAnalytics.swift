@@ -166,6 +166,23 @@ struct BlocksSessionSummary {
     let duration: TimeInterval?
 }
 
+/// Detailed information for a single Blocks session
+struct BlocksSessionDetail {
+    let sessionId: Int64
+    let score: Int
+    let blocksPlaced: Int
+    let linesCleared: Int
+    let hintsUsed: Int
+    let questionsCorrect: Int
+    let questionsTotal: Int
+    let startDate: Date
+    let endDate: Date?
+    let duration: TimeInterval?
+    let placementData: String?
+    let accuracy: Double
+    let hintsEfficiency: Double
+}
+
 // MARK: - Heat Map Visualization Helper
 
 /// Helper for generating heat map visualization data

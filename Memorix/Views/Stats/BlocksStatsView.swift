@@ -49,11 +49,19 @@ func getUserIdAndSetId() -> (userId: Int64, setId: Int64)? {
 }
 
 struct BlocksStatsView: View {
+    let selectedSetId: Int?
     @State private var analyticsData: BlocksAnalyticsData?
+    @State private var allSessions: [BlocksSessionSummary] = []
     @State private var isLoading = true
     @State private var errorMessage: String?
+    @State private var showSessionDetail = false
+    @State private var selectedSessionDetail: BlocksSessionDetail? = nil
     
     private let blocksDAO = BlocksSessionDAO.shared
+    
+    init(selectedSetId: Int? = nil) {
+        self.selectedSetId = selectedSetId
+    }
     
     var body: some View {
         ScrollView {
@@ -230,17 +238,23 @@ struct BlocksStatsView: View {
                         }
                     }
                     
-                    // Recent Sessions
-                    if !data.recentSessions.isEmpty {
+                    // All Sessions
+                    if !allSessions.isEmpty {
                         VStack(alignment: .leading, spacing: 12) {
-                            Text("Recent Sessions")
+                            Text("All Sessions")
                                 .font(.title2)
                                 .fontWeight(.semibold)
                                 .padding(.horizontal)
                             
                             LazyVStack(spacing: 8) {
-                                ForEach(data.recentSessions.prefix(5), id: \.sessionId) { session in
-                                    SessionRowView(session: session)
+                                ForEach(allSessions, id: \.sessionId) { session in
+                                    Button(action: {
+                                        presentSessionDetail(sessionId: session.sessionId)
+                                    }) {
+                                        SessionRowView(session: session)
+                                    }
+                                    .buttonStyle(SessionRowButtonStyle())
+                                    .contentShape(Rectangle())
                                 }
                             }
                             .padding(.horizontal)
@@ -253,23 +267,35 @@ struct BlocksStatsView: View {
         .onAppear {
             loadAnalyticsData()
         }
+        .onChange(of: selectedSetId) { _ in
+            loadAnalyticsData()
+        }
+        .sheet(isPresented: $showSessionDetail) {
+            if let detail = selectedSessionDetail {
+                BlocksSessionDetailView(sessionDetail: detail, isPresented: $showSessionDetail)
+                    .frame(width: 800, height: 600)
+            }
+        }
     }
     
     private func loadAnalyticsData() {
         isLoading = true
         errorMessage = nil
         
-        guard let ids = getUserIdAndSetId() else {
-            errorMessage = "No user logged in or no sets found"
+        guard let userId = getUserIdAndSetId()?.userId else {
+            errorMessage = "No user logged in"
             isLoading = false
             return
         }
         
         DispatchQueue.global(qos: .userInitiated).async {
-            let data = self.blocksDAO.getAnalyticsData(userId: Int(ids.userId), setId: Int(ids.setId))
+            let setId = self.selectedSetId ?? Int(getUserIdAndSetId()?.setId ?? 0)
+            let data = self.blocksDAO.getAnalyticsData(userId: Int(userId), setId: setId)
+            let sessions = self.blocksDAO.getAllSessions(userId: Int(userId), setId: setId)
             
             DispatchQueue.main.async {
                 self.analyticsData = data
+                self.allSessions = sessions
                 self.isLoading = false
                 
                 if data == nil {
@@ -278,9 +304,33 @@ struct BlocksStatsView: View {
             }
         }
     }
+    
+    private func presentSessionDetail(sessionId: Int64) {
+        DispatchQueue.global(qos: .userInitiated).async {
+            let detail = self.blocksDAO.getSessionDetail(sessionId: sessionId)
+            DispatchQueue.main.async {
+                self.selectedSessionDetail = detail
+                self.showSessionDetail = true
+            }
+        }
+    }
 }
 
 // MARK: - Supporting Views
+
+struct SessionRowButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed ? 0.98 : 1.0)
+            .opacity(configuration.isPressed ? 0.8 : 1.0)
+            .background(
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .fill(configuration.isPressed ? AppColors.selectionBackground : Color.clear)
+                    .opacity(configuration.isPressed ? 1.0 : 0.0)
+            )
+            .animation(.easeInOut(duration: 0.1), value: configuration.isPressed)
+    }
+}
 
 struct StatCard: View {
     let title: String
@@ -299,16 +349,24 @@ struct StatCard: View {
             }
             
             Text(value)
-                .font(.title)
+                .font(.title2)
                 .fontWeight(.bold)
+                .foregroundColor(AppColors.primaryText)
             
             Text(title)
                 .font(.caption)
-                .foregroundColor(.secondary)
+                .foregroundColor(AppColors.textOpacity70)
         }
         .padding()
-        .background(Color(NSColor.controlBackgroundColor))
-        .cornerRadius(12)
+        .background(
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                .fill(Color.clear)
+                .glassEffect(.regular, in: .rect(cornerRadius: 16))
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                .stroke(AppColors.borderColor, lineWidth: 1)
+        )
     }
 }
 
@@ -472,10 +530,11 @@ struct SessionRowView: View {
                 Text("Score: \(session.score)")
                     .font(.headline)
                     .fontWeight(.semibold)
+                    .foregroundColor(AppColors.primaryText)
                 
                 Text(dateFormatter.string(from: session.sessionDate))
                     .font(.caption)
-                    .foregroundColor(.secondary)
+                    .foregroundColor(AppColors.textOpacity70)
             }
             
             Spacer()
@@ -484,29 +543,226 @@ struct SessionRowView: View {
                 HStack(spacing: 12) {
                     Label("\(session.blocksPlaced)", systemImage: "square.grid.3x3")
                         .font(.caption)
-                        .foregroundColor(.secondary)
+                        .foregroundColor(AppColors.textOpacity70)
                     
                     Label("\(session.linesCleared)", systemImage: "minus.rectangle")
                         .font(.caption)
-                        .foregroundColor(.secondary)
+                        .foregroundColor(AppColors.textOpacity70)
                     
                     if session.hintsUsed > 0 {
                         Label("\(session.hintsUsed)", systemImage: "lightbulb")
                             .font(.caption)
-                            .foregroundColor(.secondary)
+                            .foregroundColor(AppColors.textOpacity70)
                     }
                 }
                 
                 if let duration = session.duration {
                     Text(durationFormatter.string(from: duration) ?? "")
                         .font(.caption2)
-                        .foregroundColor(.secondary)
+                        .foregroundColor(AppColors.textOpacity70)
                 }
             }
         }
         .padding()
-        .background(Color(NSColor.controlBackgroundColor))
-        .cornerRadius(8)
+        .background(
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .fill(Color.clear)
+                .glassEffect(.regular, in: .rect(cornerRadius: 12))
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .stroke(AppColors.borderColor, lineWidth: 1)
+        )
+    }
+}
+
+// MARK: - Session Detail Views
+
+struct BlocksSessionDetailView: View {
+    let sessionDetail: BlocksSessionDetail
+    @Binding var isPresented: Bool
+    
+    private var dateFormatter: DateFormatter {
+        let formatter = DateFormatter()
+        formatter.dateStyle = .medium
+        formatter.timeStyle = .short
+        return formatter
+    }
+    
+    private var durationFormatter: DateComponentsFormatter {
+        let formatter = DateComponentsFormatter()
+        formatter.allowedUnits = [.hour, .minute, .second]
+        formatter.unitsStyle = .abbreviated
+        return formatter
+    }
+    
+    var body: some View {
+        VStack(spacing: 0) {
+            // Header bar
+            HStack {
+                Text("Session Details")
+                    .font(.title2)
+                    .fontWeight(.bold)
+                    .foregroundColor(AppColors.primaryText)
+                
+                Spacer()
+                
+                Button(action: { isPresented = false }) {
+                    Image(systemName: "xmark.circle.fill")
+                        .font(.title2)
+                        .foregroundColor(AppColors.textOpacity70)
+                }
+                .buttonStyle(.plain)
+            }
+            .padding()
+            .background(AppColors.cardBackground)
+            
+            Divider()
+                .background(AppColors.dividerColor)
+            
+            ScrollView {
+                VStack(alignment: .leading, spacing: 20) {
+                    // Session ID
+                    HStack {
+                        Text("Session ID: \(sessionDetail.sessionId)")
+                            .font(.subheadline)
+                            .foregroundColor(AppColors.textOpacity70)
+                    }
+                    .padding(.horizontal)
+                    .padding(.top, 8)
+                    
+                    // Basic Stats
+                    LazyVGrid(columns: [
+                        GridItem(.flexible(), spacing: 12),
+                        GridItem(.flexible(), spacing: 12)
+                    ], spacing: 12) {
+                        StatCard(
+                            title: "Score",
+                            value: "\(sessionDetail.score)",
+                            icon: "star.fill",
+                            color: .yellow
+                        )
+                        
+                        StatCard(
+                            title: "Blocks Placed",
+                            value: "\(sessionDetail.blocksPlaced)",
+                            icon: "square.stack.3d.up.fill",
+                            color: .blue
+                        )
+                        
+                        StatCard(
+                            title: "Lines Cleared",
+                            value: "\(sessionDetail.linesCleared)",
+                            icon: "line.horizontal.3.decrease.circle.fill",
+                            color: .green
+                        )
+                        
+                        StatCard(
+                            title: "Hints Used",
+                            value: "\(sessionDetail.hintsUsed)",
+                            icon: "lightbulb.fill",
+                            color: .orange
+                        )
+                        
+                        StatCard(
+                            title: "Accuracy",
+                            value: String(format: "%.1f%%", sessionDetail.accuracy * 100),
+                            icon: "target",
+                            color: .purple
+                        )
+                        
+                        StatCard(
+                            title: "Hints Efficiency",
+                            value: String(format: "%.2f", sessionDetail.hintsEfficiency),
+                            icon: "chart.bar.fill",
+                            color: .cyan
+                        )
+                    }
+                    .padding(.horizontal)
+                    
+                    // Session Info
+                    VStack(alignment: .leading, spacing: 12) {
+                        Text("Session Information")
+                            .font(.title3)
+                            .fontWeight(.semibold)
+                            .foregroundColor(AppColors.primaryText)
+                            .padding(.horizontal)
+                        
+                        VStack(alignment: .leading, spacing: 12) {
+                            InfoRowView(label: "Started", value: dateFormatter.string(from: sessionDetail.startDate))
+                            
+                            if let endDate = sessionDetail.endDate {
+                                InfoRowView(label: "Ended", value: dateFormatter.string(from: endDate))
+                            }
+                            
+                            if let duration = sessionDetail.duration {
+                                InfoRowView(label: "Duration", value: durationFormatter.string(from: duration) ?? "")
+                            }
+                            
+                            InfoRowView(label: "Questions", value: "\(sessionDetail.questionsCorrect)/\(sessionDetail.questionsTotal)")
+                        }
+                        .padding()
+                        .background(
+                            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                                .fill(Color.clear)
+                                .glassEffect(.regular, in: .rect(cornerRadius: 16))
+                        )
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                                .stroke(AppColors.borderColor, lineWidth: 1)
+                        )
+                        .padding(.horizontal)
+                    }
+                    
+                    // Placement Data (if available)
+                    if let placementData = sessionDetail.placementData, !placementData.isEmpty {
+                        VStack(alignment: .leading, spacing: 12) {
+                            Text("Placement Data")
+                                .font(.title3)
+                                .fontWeight(.semibold)
+                                .foregroundColor(AppColors.primaryText)
+                                .padding(.horizontal)
+                            
+                            Text(placementData)
+                                .font(.caption)
+                                .foregroundColor(AppColors.textOpacity70)
+                                .padding()
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .background(
+                                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                        .fill(AppColors.cardBackground)
+                                )
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                        .stroke(AppColors.borderColor, lineWidth: 1)
+                                )
+                                .padding(.horizontal)
+                        }
+                    }
+                }
+                .padding(.vertical)
+            }
+        }
+        .background(AppColors.background)
+    }
+    
+    private struct InfoRowView: View {
+        let label: String
+        let value: String
+        
+        var body: some View {
+            HStack {
+                Text(label)
+                    .font(.subheadline)
+                    .fontWeight(.medium)
+                    .foregroundColor(AppColors.textOpacity85)
+                    .frame(width: 100, alignment: .leading)
+                Spacer()
+                Text(value)
+                    .font(.subheadline)
+                    .foregroundColor(AppColors.primaryText)
+            }
+        }
     }
 }
 

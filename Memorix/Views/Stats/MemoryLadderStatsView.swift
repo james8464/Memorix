@@ -1,10 +1,18 @@
 import SwiftUI
 import Foundation
+import SQLite3
+
+fileprivate let SQLITE_TRANSIENT = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
 
 struct MemoryLadderStatsView: View {
+    let selectedSetId: Int?
+    
     @State private var analyticsData: MLAnalyticsData?
+    @State private var allSessions: [MLSessionSummary] = []
     @State private var isLoading = true
     @State private var errorMessage: String?
+    @State private var showSessionDetail = false
+    @State private var selectedSessionDetail: MLSessionDetail?
     
     private let mlDAO = LadderSessionDao.shared
     
@@ -126,17 +134,22 @@ struct MemoryLadderStatsView: View {
                         .padding(.horizontal)
                     }
                     
-                    // Recent Sessions
-                    if !data.recentSessions.isEmpty {
+                    // All Sessions
+                    if !allSessions.isEmpty {
                         VStack(alignment: .leading, spacing: 12) {
-                            Text("Recent Sessions")
+                            Text("All Sessions")
                                 .font(.title2)
                                 .fontWeight(.semibold)
                                 .padding(.horizontal)
                             
                             LazyVStack(spacing: 8) {
-                                ForEach(data.recentSessions.prefix(5), id: \.sessionId) { session in
-                                    MLSessionRowView(session: session)
+                                ForEach(allSessions, id: \.sessionId) { session in
+                                    Button(action: {
+                                        presentSessionDetail(sessionId: session.sessionId)
+                                    }) {
+                                        MLSessionRowView(session: session)
+                                    }
+                                    .buttonStyle(SessionRowButtonStyle())
                                 }
                             }
                             .padding(.horizontal)
@@ -148,6 +161,15 @@ struct MemoryLadderStatsView: View {
         }
         .onAppear {
             loadAnalyticsData()
+        }
+        .onChange(of: selectedSetId) { _ in
+            loadAnalyticsData()
+        }
+        .sheet(isPresented: $showSessionDetail) {
+            if let sessionDetail = selectedSessionDetail {
+                MLSessionDetailView(session: sessionDetail, isPresented: $showSessionDetail)
+                    .frame(width: 800, height: 600)
+            }
         }
     }
     
@@ -163,14 +185,58 @@ struct MemoryLadderStatsView: View {
         
         DispatchQueue.global(qos: .userInitiated).async {
             let data = self.mlDAO.getAnalyticsData(userId: Int(ids.userId), setId: Int(ids.setId))
+            let sessions = self.mlDAO.getAllSessions(userId: Int(ids.userId), setId: Int(ids.setId))
             
             DispatchQueue.main.async {
                 self.analyticsData = data
+                self.allSessions = sessions
                 self.isLoading = false
                 
                 if data == nil {
                     self.errorMessage = "No analytics data available"
                 }
+            }
+        }
+    }
+    
+    private func getUserIdAndSetId() -> (userId: Int64, setId: Int64)? {
+        guard let username = UserSession.currentUsername else { return nil }
+        
+        do {
+            _ = try DatabaseManager.ensureDatabaseExists()
+            var db: OpaquePointer?
+            guard sqlite3_open(DatabaseManager.databaseURL.path, &db) == SQLITE_OK else {
+                return nil
+            }
+            defer { sqlite3_close(db) }
+            
+            var userId: Int64 = 0
+            var stmt: OpaquePointer?
+            let userSQL = "SELECT id FROM users WHERE username = ? LIMIT 1;"
+            if sqlite3_prepare_v2(db, userSQL, -1, &stmt, nil) == SQLITE_OK {
+                sqlite3_bind_text(stmt, 1, username, -1, SQLITE_TRANSIENT)
+                if sqlite3_step(stmt) == SQLITE_ROW {
+                    userId = sqlite3_column_int64(stmt, 0)
+                }
+                sqlite3_finalize(stmt)
+            }
+            
+            let setId = selectedSetId ?? 1 // Default to set 1 if no specific set selected
+            return (userId: userId, setId: Int64(setId))
+        } catch {
+            return nil
+        }
+    }
+    
+    private func presentSessionDetail(sessionId: Int64) {
+        guard let ids = getUserIdAndSetId() else { return }
+        
+        DispatchQueue.global(qos: .userInitiated).async {
+            let detail = self.mlDAO.getSessionDetail(sessionId: sessionId)
+            
+            DispatchQueue.main.async {
+                self.selectedSessionDetail = detail
+                self.showSessionDetail = true
             }
         }
     }
@@ -199,10 +265,11 @@ struct MLSessionRowView: View {
                 Text("Level \(session.highestLevel)")
                     .font(.headline)
                     .fontWeight(.semibold)
+                    .foregroundColor(AppColors.primaryText)
                 
                 Text(dateFormatter.string(from: session.sessionDate))
                     .font(.caption)
-                    .foregroundColor(.secondary)
+                    .foregroundColor(AppColors.textOpacity70)
             }
             
             Spacer()
@@ -211,22 +278,245 @@ struct MLSessionRowView: View {
                 HStack(spacing: 12) {
                     Label("\(session.totalRounds)", systemImage: "arrow.counterclockwise")
                         .font(.caption)
-                        .foregroundColor(.secondary)
+                        .foregroundColor(AppColors.textOpacity70)
                     
                     Label(String(format: "%.0f", session.totalScore), systemImage: "star")
                         .font(.caption)
-                        .foregroundColor(.secondary)
+                        .foregroundColor(AppColors.textOpacity70)
                 }
                 
                 if let duration = session.duration {
                     Text(durationFormatter.string(from: duration) ?? "")
                         .font(.caption2)
-                        .foregroundColor(.secondary)
+                        .foregroundColor(AppColors.textOpacity70)
                 }
             }
         }
         .padding()
-        .background(Color(NSColor.controlBackgroundColor))
-        .cornerRadius(8)
+        .background(
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .fill(Color.clear)
+                .glassEffect(.regular, in: .rect(cornerRadius: 12))
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .stroke(AppColors.borderColor, lineWidth: 1)
+        )
+    }
+}
+
+// MARK: - Session Detail View
+struct MLSessionDetailView: View {
+    let session: MLSessionDetail
+    @Binding var isPresented: Bool
+    
+    var body: some View {
+        VStack(spacing: 0) {
+            // Header bar
+            HStack {
+                Text("Session Details")
+                    .font(.title2)
+                    .fontWeight(.bold)
+                    .foregroundColor(AppColors.primaryText)
+                
+                Spacer()
+                
+                Button(action: { isPresented = false }) {
+                    Image(systemName: "xmark.circle.fill")
+                        .font(.title2)
+                        .foregroundColor(AppColors.textOpacity70)
+                }
+                .buttonStyle(.plain)
+            }
+            .padding()
+            .background(AppColors.cardBackground)
+            
+            Divider()
+                .background(AppColors.dividerColor)
+            
+            ScrollView {
+                VStack(alignment: .leading, spacing: 20) {
+                    // Session ID
+                    HStack {
+                        Text("Session ID: \(session.sessionId)")
+                            .font(.subheadline)
+                            .foregroundColor(AppColors.textOpacity70)
+                    }
+                    .padding(.horizontal)
+                    .padding(.top, 8)
+                    
+                    // Performance Metrics
+                    VStack(alignment: .leading, spacing: 12) {
+                        Text("Performance")
+                            .font(.title3)
+                            .fontWeight(.semibold)
+                            .foregroundColor(AppColors.primaryText)
+                            .padding(.horizontal)
+                        
+                        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: 2), spacing: 12) {
+                            MetricCard(title: "Highest Level", value: "\(session.highestLevel)", color: .purple)
+                            MetricCard(title: "Total Rounds", value: "\(session.totalRounds)", color: .blue)
+                            MetricCard(title: "Total Score", value: String(format: "%.1f", session.totalScore), color: .green)
+                            MetricCard(title: "Average Score", value: String(format: "%.1f", session.totalScore / Double(session.totalRounds)), color: .orange)
+                        }
+                        .padding(.horizontal)
+                    }
+                    
+                    // Session Info
+                    VStack(alignment: .leading, spacing: 12) {
+                        Text("Session Info")
+                            .font(.title3)
+                            .fontWeight(.semibold)
+                            .foregroundColor(AppColors.primaryText)
+                            .padding(.horizontal)
+                        
+                        VStack(alignment: .leading, spacing: 12) {
+                            InfoRow(label: "Started", value: dateFormatter.string(from: session.startDate))
+                            InfoRow(label: "Ended", value: session.endDate.map(dateFormatter.string) ?? "In Progress")
+                            if let duration = session.duration {
+                                InfoRow(label: "Duration", value: durationFormatter.string(from: duration) ?? "")
+                            }
+                            InfoRow(label: "Total Score", value: String(format: "%.1f", session.totalScore))
+                        }
+                        .padding()
+                        .background(
+                            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                                .fill(Color.clear)
+                                .glassEffect(.regular, in: .rect(cornerRadius: 16))
+                        )
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                                .stroke(AppColors.borderColor, lineWidth: 1)
+                        )
+                        .padding(.horizontal)
+                    }
+                    
+                    // Individual Rounds
+                    if !session.rounds.isEmpty {
+                        VStack(alignment: .leading, spacing: 12) {
+                            Text("Rounds (\(session.rounds.count))")
+                                .font(.title3)
+                                .fontWeight(.semibold)
+                                .foregroundColor(AppColors.primaryText)
+                                .padding(.horizontal)
+                            
+                            ForEach(session.rounds, id: \.roundId) { round in
+                                RoundRowView(round: round)
+                                    .padding(.horizontal)
+                            }
+                        }
+                    }
+                }
+                .padding(.vertical)
+            }
+        }
+        .background(AppColors.background)
+    }
+    
+    private var dateFormatter: DateFormatter {
+        let formatter = DateFormatter()
+        formatter.dateStyle = .short
+        formatter.timeStyle = .short
+        return formatter
+    }
+    
+    private var durationFormatter: DateComponentsFormatter {
+        let formatter = DateComponentsFormatter()
+        formatter.allowedUnits = [.minute, .second]
+        formatter.unitsStyle = .abbreviated
+        return formatter
+    }
+}
+
+// MARK: - Supporting Views
+fileprivate struct MetricCard: View {
+    let title: String
+    let value: String
+    let color: Color
+    
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(title)
+                .font(.caption)
+                .foregroundColor(AppColors.textOpacity70)
+            Text(value)
+                .font(.title2)
+                .fontWeight(.bold)
+                .foregroundColor(color)
+        }
+        .padding()
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                .fill(Color.clear)
+                .glassEffect(.regular, in: .rect(cornerRadius: 16))
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                .stroke(AppColors.borderColor, lineWidth: 1)
+        )
+    }
+}
+
+fileprivate struct InfoRow: View {
+    let label: String
+    let value: String
+    
+    var body: some View {
+        HStack {
+            Text(label)
+                .font(.subheadline)
+                .fontWeight(.medium)
+                .foregroundColor(AppColors.textOpacity85)
+                .frame(width: 100, alignment: .leading)
+            Spacer()
+            Text(value)
+                .font(.subheadline)
+                .foregroundColor(AppColors.primaryText)
+        }
+    }
+}
+
+fileprivate struct RoundRowView: View {
+    let round: MLRoundSummary
+    
+    var body: some View {
+        HStack {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Round \(round.roundId)")
+                    .font(.subheadline)
+                    .fontWeight(.medium)
+                    .foregroundColor(AppColors.primaryText)
+                
+                Text("Level: \(round.level) • Accuracy: \(String(format: "%.1f%%", round.accuracy * 100))")
+                    .font(.caption)
+                    .foregroundColor(round.accuracy >= 0.8 ? AppColors.successColor : round.accuracy >= 0.6 ? AppColors.warningColor : AppColors.errorColor)
+            }
+            
+            Spacer()
+            
+            if let duration = round.duration {
+                Text(durationFormatter.string(from: duration) ?? "")
+                    .font(.caption)
+                    .foregroundColor(AppColors.textOpacity70)
+            }
+        }
+        .padding()
+        .background(
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .fill(Color.clear)
+                .glassEffect(.regular, in: .rect(cornerRadius: 12))
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .stroke(AppColors.borderColor, lineWidth: 1)
+        )
+    }
+    
+    private var durationFormatter: DateComponentsFormatter {
+        let formatter = DateComponentsFormatter()
+        formatter.allowedUnits = [.minute, .second]
+        formatter.unitsStyle = .abbreviated
+        return formatter
     }
 }

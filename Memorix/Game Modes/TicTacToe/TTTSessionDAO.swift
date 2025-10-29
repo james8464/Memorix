@@ -657,5 +657,231 @@ final class TTTSessionDAO {
             recentSessions: recentSessions
         )
     }
+    
+    /// Get all sessions for a user and set
+    func getAllSessions(userId: Int, setId: Int) -> [TTTSessionSummary] {
+        do {
+            _ = try DatabaseManager.ensureDatabaseExists()
+        } catch {
+            print("[TTT][DAO ERROR] Database ensure failed: \(error)")
+            return []
+        }
+        
+        var db: OpaquePointer?
+        guard sqlite3_open(DatabaseManager.databaseURL.path, &db) == SQLITE_OK else {
+            print("[TTT][DAO ERROR] Failed to open database")
+            return []
+        }
+        defer { if let db { sqlite3_close(db) } }
+        
+        _ = sqlite3_exec(db, "PRAGMA foreign_keys = ON;", nil, nil, nil)
+        
+        var stmt: OpaquePointer?
+        var sessions: [TTTSessionSummary] = []
+        
+        let sessionsSQL = """
+            SELECT 
+                id,
+                total_games,
+                started_at,
+                ended_at,
+                last_ai_depth,
+                last_ai_tau
+            FROM ttt_sessions 
+            WHERE user_id=? AND set_id=? AND ended_at IS NOT NULL
+            ORDER BY started_at DESC;
+        """
+        
+        if sqlite3_prepare_v2(db, sessionsSQL, -1, &stmt, nil) == SQLITE_OK {
+            sqlite3_bind_int64(stmt, 1, sqlite3_int64(userId))
+            sqlite3_bind_int64(stmt, 2, sqlite3_int64(setId))
+            
+            while sqlite3_step(stmt) == SQLITE_ROW {
+                let sessionId = sqlite3_column_int64(stmt, 0)
+                let totalGames = Int(sqlite3_column_int64(stmt, 1))
+                
+                var startDate = Date()
+                if let startStr = sqlite3_column_text(stmt, 2) {
+                    let startString = String(cString: startStr)
+                    if let date = ISO8601DateFormatter().date(from: startString) {
+                        startDate = date
+                    }
+                }
+                
+                var endDate: Date?
+                var duration: TimeInterval?
+                if let endStr = sqlite3_column_text(stmt, 3) {
+                    let endString = String(cString: endStr)
+                    if let date = ISO8601DateFormatter().date(from: endString) {
+                        endDate = date
+                        duration = date.timeIntervalSince(startDate)
+                    }
+                }
+                
+                let aiDepth = sqlite3_column_int64(stmt, 4) > 0 ? Int(sqlite3_column_int64(stmt, 4)) : nil
+                let aiTau = sqlite3_column_double(stmt, 5)
+                
+                sessions.append(TTTSessionSummary(
+                    sessionId: sessionId,
+                    totalGames: totalGames,
+                    sessionDate: startDate,
+                    duration: duration,
+                    aiDepth: aiDepth,
+                    aiTau: aiTau > 0 ? aiTau : nil
+                ))
+            }
+            sqlite3_finalize(stmt)
+        }
+        
+        return sessions
+    }
+    
+    /// Get detailed information for a specific session
+    func getSessionDetail(sessionId: Int64) -> TTTSessionDetail? {
+        do {
+            _ = try DatabaseManager.ensureDatabaseExists()
+        } catch {
+            print("[TTT][DAO ERROR] Database ensure failed: \(error)")
+            return nil
+        }
+        
+        var db: OpaquePointer?
+        guard sqlite3_open(DatabaseManager.databaseURL.path, &db) == SQLITE_OK else {
+            print("[TTT][DAO ERROR] Failed to open database")
+            return nil
+        }
+        defer { if let db { sqlite3_close(db) } }
+        
+        _ = sqlite3_exec(db, "PRAGMA foreign_keys = ON;", nil, nil, nil)
+        
+        var stmt: OpaquePointer?
+        
+        // Get session info
+        let sessionSQL = """
+            SELECT 
+                total_games,
+                started_at,
+                ended_at,
+                last_ai_depth,
+                last_ai_tau
+            FROM ttt_sessions 
+            WHERE id=?;
+        """
+        
+        var totalGames: Int = 0
+        var startDate = Date()
+        var endDate: Date?
+        var duration: TimeInterval?
+        var aiDepth: Int?
+        var aiTau: Double?
+        
+        if sqlite3_prepare_v2(db, sessionSQL, -1, &stmt, nil) == SQLITE_OK {
+            sqlite3_bind_int64(stmt, 1, sessionId)
+            
+            if sqlite3_step(stmt) == SQLITE_ROW {
+                totalGames = Int(sqlite3_column_int64(stmt, 0))
+                
+                if let startStr = sqlite3_column_text(stmt, 1) {
+                    let startString = String(cString: startStr)
+                    if let date = ISO8601DateFormatter().date(from: startString) {
+                        startDate = date
+                    }
+                }
+                
+                if let endStr = sqlite3_column_text(stmt, 2) {
+                    let endString = String(cString: endStr)
+                    if let date = ISO8601DateFormatter().date(from: endString) {
+                        endDate = date
+                        duration = date.timeIntervalSince(startDate)
+                    }
+                }
+                
+                let depth = sqlite3_column_int64(stmt, 3)
+                aiDepth = depth > 0 ? Int(depth) : nil
+                let tau = sqlite3_column_double(stmt, 4)
+                aiTau = tau > 0 ? tau : nil
+            }
+            sqlite3_finalize(stmt)
+        }
+        
+        // Get games for this session
+        let gamesSQL = """
+            SELECT 
+                id,
+                result,
+                ai_depth,
+                ai_tau,
+                human_accuracy,
+                avg_q_time,
+                moves_total,
+                remediation_count,
+                started_at,
+                ended_at
+            FROM ttt_games 
+            WHERE session_id=?
+            ORDER BY started_at ASC;
+        """
+        
+        var games: [TTTGameSummary] = []
+        
+        if sqlite3_prepare_v2(db, gamesSQL, -1, &stmt, nil) == SQLITE_OK {
+            sqlite3_bind_int64(stmt, 1, sessionId)
+            
+            while sqlite3_step(stmt) == SQLITE_ROW {
+                let gameId = sqlite3_column_int64(stmt, 0)
+                let result = String(cString: sqlite3_column_text(stmt, 1))
+                let gameAiDepth = Int(sqlite3_column_int64(stmt, 2))
+                let gameAiTau = sqlite3_column_double(stmt, 3)
+                let humanAccuracy = sqlite3_column_double(stmt, 4)
+                let avgQuestionTime = sqlite3_column_double(stmt, 5)
+                let movesTotal = Int(sqlite3_column_int64(stmt, 6))
+                let remediationCount = Int(sqlite3_column_int64(stmt, 7))
+                
+                var gameStartDate = Date()
+                if let startStr = sqlite3_column_text(stmt, 8) {
+                    let startString = String(cString: startStr)
+                    if let date = ISO8601DateFormatter().date(from: startString) {
+                        gameStartDate = date
+                    }
+                }
+                
+                var gameEndDate: Date?
+                var gameDuration: TimeInterval?
+                if let endStr = sqlite3_column_text(stmt, 9) {
+                    let endString = String(cString: endStr)
+                    if let date = ISO8601DateFormatter().date(from: endString) {
+                        gameEndDate = date
+                        gameDuration = date.timeIntervalSince(gameStartDate)
+                    }
+                }
+                
+                games.append(TTTGameSummary(
+                    gameId: gameId,
+                    result: result,
+                    aiDepth: gameAiDepth,
+                    aiTau: gameAiTau,
+                    humanAccuracy: humanAccuracy,
+                    avgQuestionTime: avgQuestionTime,
+                    movesTotal: movesTotal,
+                    remediationCount: remediationCount,
+                    startDate: gameStartDate,
+                    endDate: gameEndDate,
+                    duration: gameDuration
+                ))
+            }
+            sqlite3_finalize(stmt)
+        }
+        
+        return TTTSessionDetail(
+            sessionId: sessionId,
+            totalGames: totalGames,
+            startDate: startDate,
+            endDate: endDate,
+            duration: duration,
+            aiDepth: aiDepth,
+            aiTau: aiTau,
+            games: games
+        )
+    }
 }
 

@@ -1305,5 +1305,268 @@ final class LadderSessionDao
             recentSessions: _recentSessions
         )
     }
+    
+    /// Get all sessions for a user and set
+    func getAllSessions(userId: Int, setId: Int) -> [MLSessionSummary]
+    {
+        do
+        {
+            _ = try DatabaseManager.ensureDatabaseExists()
+        }
+        catch
+        {
+            print("[ML][DAO ERROR] Database ensure failed: \(error)")
+            return []
+        }
+        
+        var _db: OpaquePointer?
+        guard sqlite3_open(DatabaseManager.databaseURL.path, &_db) == SQLITE_OK else
+        {
+            print("[ML][DAO ERROR] Failed to open database")
+            return []
+        }
+        defer { if let _db { sqlite3_close(_db) } }
+        
+        _ = sqlite3_exec(_db, "PRAGMA foreign_keys = ON;", nil, nil, nil)
+        
+        var _stmt: OpaquePointer?
+        var _sessions: [MLSessionSummary] = []
+        
+        let _sessionsSQL = """
+            SELECT 
+                id,
+                total_rounds,
+                highest_level_reached,
+                total_score,
+                started_at,
+                ended_at
+            FROM ladder_sessions
+            WHERE user_id=? AND set_id=? AND ended_at IS NOT NULL
+            ORDER BY started_at DESC;
+        """
+        
+        if sqlite3_prepare_v2(_db, _sessionsSQL, -1, &_stmt, nil) == SQLITE_OK
+        {
+            sqlite3_bind_int64(_stmt, 1, sqlite3_int64(userId))
+            sqlite3_bind_int64(_stmt, 2, sqlite3_int64(setId))
+            
+            while sqlite3_step(_stmt) == SQLITE_ROW
+            {
+                let _sessionId = sqlite3_column_int64(_stmt, 0)
+                let _rounds = Int(sqlite3_column_int64(_stmt, 1))
+                let _level = Int(sqlite3_column_int64(_stmt, 2))
+                let _score = sqlite3_column_double(_stmt, 3)
+                
+                var _startDate = Date()
+                if let _startStr = sqlite3_column_text(_stmt, 4)
+                {
+                    let _startString = String(cString: _startStr)
+                    if let _date = ISO8601DateFormatter().date(from: _startString)
+                    {
+                        _startDate = _date
+                    }
+                }
+                
+                var _endDate: Date?
+                var _duration: TimeInterval?
+                if let _endStr = sqlite3_column_text(_stmt, 5)
+                {
+                    let _endString = String(cString: _endStr)
+                    if let _date = ISO8601DateFormatter().date(from: _endString)
+                    {
+                        _endDate = _date
+                        _duration = _date.timeIntervalSince(_startDate)
+                    }
+                }
+                
+                _sessions.append(MLSessionSummary(
+                    sessionId: _sessionId,
+                    totalRounds: _rounds,
+                    highestLevel: _level,
+                    totalScore: _score,
+                    sessionDate: _startDate,
+                    duration: _duration
+                ))
+            }
+            sqlite3_finalize(_stmt)
+        }
+        
+        return _sessions
+    }
+    
+    /// Get detailed information for a specific session
+    func getSessionDetail(sessionId: Int64) -> MLSessionDetail?
+    {
+        do
+        {
+            _ = try DatabaseManager.ensureDatabaseExists()
+        }
+        catch
+        {
+            print("[ML][DAO ERROR] Database ensure failed: \(error)")
+            return nil
+        }
+        
+        var _db: OpaquePointer?
+        guard sqlite3_open(DatabaseManager.databaseURL.path, &_db) == SQLITE_OK else
+        {
+            print("[ML][DAO ERROR] Failed to open database")
+            return nil
+        }
+        defer { if let _db { sqlite3_close(_db) } }
+        
+        _ = sqlite3_exec(_db, "PRAGMA foreign_keys = ON;", nil, nil, nil)
+        
+        var _stmt: OpaquePointer?
+        
+        // Get session info
+        let _sessionSQL = """
+            SELECT 
+                total_rounds,
+                highest_level_reached,
+                total_score,
+                started_at,
+                ended_at
+            FROM ladder_sessions 
+            WHERE id=?;
+        """
+        
+        var _totalRounds: Int = 0
+        var _highestLevel: Int = 1
+        var _totalScore: Double = 0.0
+        var _startDate = Date()
+        var _endDate: Date?
+        var _duration: TimeInterval?
+        
+        if sqlite3_prepare_v2(_db, _sessionSQL, -1, &_stmt, nil) == SQLITE_OK
+        {
+            sqlite3_bind_int64(_stmt, 1, sessionId)
+            
+            if sqlite3_step(_stmt) == SQLITE_ROW
+            {
+                _totalRounds = Int(sqlite3_column_int64(_stmt, 0))
+                _highestLevel = Int(sqlite3_column_int64(_stmt, 1))
+                _totalScore = sqlite3_column_double(_stmt, 2)
+                
+                if let _startStr = sqlite3_column_text(_stmt, 3)
+                {
+                    let _startString = String(cString: _startStr)
+                    if let _date = ISO8601DateFormatter().date(from: _startString)
+                    {
+                        _startDate = _date
+                    }
+                }
+                
+                if let _endStr = sqlite3_column_text(_stmt, 4)
+                {
+                    let _endString = String(cString: _endStr)
+                    if let _date = ISO8601DateFormatter().date(from: _endString)
+                    {
+                        _endDate = _date
+                        _duration = _date.timeIntervalSince(_startDate)
+                    }
+                }
+            }
+            sqlite3_finalize(_stmt)
+        }
+        
+        // Get rounds for this session
+        let _roundsSQL = """
+            SELECT 
+                id,
+                level,
+                score,
+                started_at,
+                ended_at
+            FROM ladder_rounds 
+            WHERE session_id=?
+            ORDER BY started_at ASC;
+        """
+        
+        var _rounds: [MLRoundSummary] = []
+        
+        if sqlite3_prepare_v2(_db, _roundsSQL, -1, &_stmt, nil) == SQLITE_OK
+        {
+            sqlite3_bind_int64(_stmt, 1, sessionId)
+            
+            while sqlite3_step(_stmt) == SQLITE_ROW
+            {
+                let _roundId = sqlite3_column_int64(_stmt, 0)
+                let _level = Int(sqlite3_column_int64(_stmt, 1))
+                let _score = sqlite3_column_double(_stmt, 2)
+                
+                var _roundStartDate = Date()
+                if let _startStr = sqlite3_column_text(_stmt, 3)
+                {
+                    let _startString = String(cString: _startStr)
+                    if let _date = ISO8601DateFormatter().date(from: _startString)
+                    {
+                        _roundStartDate = _date
+                    }
+                }
+                
+                var _roundEndDate: Date?
+                var _roundDuration: TimeInterval?
+                if let _endStr = sqlite3_column_text(_stmt, 4)
+                {
+                    let _endString = String(cString: _endStr)
+                    if let _date = ISO8601DateFormatter().date(from: _endString)
+                    {
+                        _roundEndDate = _date
+                        _roundDuration = _date.timeIntervalSince(_roundStartDate)
+                    }
+                }
+                
+                // Get round items for accuracy calculation
+                let _itemsSQL = """
+                    SELECT COUNT(*) as total, SUM(CASE WHEN is_correct = 1 THEN 1 ELSE 0 END) as correct
+                    FROM ladder_round_items 
+                    WHERE round_id=?;
+                """
+                
+                var _itemsStmt: OpaquePointer?
+                var _cardsAnswered = 0
+                var _correctAnswers = 0
+                
+                if sqlite3_prepare_v2(_db, _itemsSQL, -1, &_itemsStmt, nil) == SQLITE_OK
+                {
+                    sqlite3_bind_int64(_itemsStmt, 1, _roundId)
+                    
+                    if sqlite3_step(_itemsStmt) == SQLITE_ROW
+                    {
+                        _cardsAnswered = Int(sqlite3_column_int64(_itemsStmt, 0))
+                        _correctAnswers = Int(sqlite3_column_int64(_itemsStmt, 1))
+                    }
+                    sqlite3_finalize(_itemsStmt)
+                }
+                
+                let _accuracy = _cardsAnswered > 0 ? Double(_correctAnswers) / Double(_cardsAnswered) : 0.0
+                
+                _rounds.append(MLRoundSummary(
+                    roundId: _roundId,
+                    level: _level,
+                    score: _score,
+                    startDate: _roundStartDate,
+                    endDate: _roundEndDate,
+                    duration: _roundDuration,
+                    cardsAnswered: _cardsAnswered,
+                    correctAnswers: _correctAnswers,
+                    accuracy: _accuracy
+                ))
+            }
+            sqlite3_finalize(_stmt)
+        }
+        
+        return MLSessionDetail(
+            sessionId: sessionId,
+            totalRounds: _totalRounds,
+            highestLevel: _highestLevel,
+            totalScore: _totalScore,
+            startDate: _startDate,
+            endDate: _endDate,
+            duration: _duration,
+            rounds: _rounds
+        )
+    }
 
 }

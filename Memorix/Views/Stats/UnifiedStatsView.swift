@@ -4,6 +4,9 @@ import Foundation
 /// Unified Stats View that displays analytics for all game modes
 struct UnifiedStatsView: View {
     @State private var selectedTab: GameModeTab = .blocks
+    @State private var selectedSetId: Int? = nil
+    @State private var availableSets: [FlashcardSetInfo] = []
+    @State private var isLoadingSets = true
     
     enum GameModeTab: String, CaseIterable {
         case blocks = "Blocks"
@@ -21,6 +24,36 @@ struct UnifiedStatsView: View {
     
     var body: some View {
         VStack(spacing: 0) {
+            // Set selector
+            HStack {
+                Text("Flashcard Set:")
+                    .font(.headline)
+                    .foregroundColor(AppColors.primaryText)
+                
+                Picker("Select Set", selection: $selectedSetId) {
+                    Text("All Sets").tag(nil as Int?)
+                    ForEach(availableSets, id: \.id) { set in
+                        Text(set.name).tag(set.id as Int?)
+                    }
+                }
+                .pickerStyle(.menu)
+                .frame(maxWidth: 200)
+                
+                Spacer()
+                
+                if isLoadingSets {
+                    ProgressView()
+                        .scaleEffect(0.8)
+                        .tint(AppColors.primaryText)
+                }
+            }
+            .padding(.horizontal)
+            .padding(.vertical, 8)
+            .background(AppColors.cardBackground)
+            
+            Divider()
+                .background(AppColors.dividerColor)
+            
             // Tab selector
             HStack(spacing: 0) {
                 ForEach(GameModeTab.allCases, id: \.self) { tab in
@@ -35,29 +68,56 @@ struct UnifiedStatsView: View {
                         }
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 12)
-                        .background(selectedTab == tab ? Color.accentColor.opacity(0.2) : Color.clear)
-                        .foregroundColor(selectedTab == tab ? .accentColor : .secondary)
+                        .background(
+                            RoundedRectangle(cornerRadius: selectedTab == tab ? 12 : 0, style: .continuous)
+                                .fill(selectedTab == tab ? AppColors.accentColorLight : Color.clear)
+                        )
+                        .foregroundColor(selectedTab == tab ? AppColors.accentColor : AppColors.textOpacity70)
                     }
                     .buttonStyle(.plain)
                 }
             }
-            .background(Color(NSColor.controlBackgroundColor))
-            .cornerRadius(8)
             .padding(.horizontal)
-            .padding(.top)
+            .padding(.top, 8)
+            .background(
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .fill(Color.clear)
+                    .glassEffect(.regular, in: .rect(cornerRadius: 12))
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .stroke(AppColors.borderColor, lineWidth: 1)
+            )
+            .padding(.horizontal)
             
             Divider()
+                .background(AppColors.dividerColor)
             
             // Content for selected tab
             Group {
                 switch selectedTab {
                 case .blocks:
-                    BlocksStatsView()
+                    BlocksStatsView(selectedSetId: selectedSetId)
                 case .ticTacToe:
-                    TicTacToeStatsView()
+                    TicTacToeStatsView(selectedSetId: selectedSetId)
                 case .memoryLadder:
-                    MemoryLadderStatsView()
+                    MemoryLadderStatsView(selectedSetId: selectedSetId)
                 }
+            }
+        }
+        .onAppear {
+            loadAvailableSets()
+        }
+    }
+    
+    private func loadAvailableSets() {
+        isLoadingSets = true
+        DispatchQueue.global(qos: .userInitiated).async {
+            let sets = FlashcardSetManager.shared.getAllSets()
+            DispatchQueue.main.async {
+                self.availableSets = sets
+                self.selectedSetId = sets.first?.id
+                self.isLoadingSets = false
             }
         }
     }
