@@ -159,6 +159,7 @@ struct MemoryLadderStatsView: View {
             }
             .padding(.vertical)
         }
+        .scrollIndicators(.hidden)
         .onAppear {
             loadAnalyticsData()
         }
@@ -409,6 +410,7 @@ struct MLSessionDetailView: View {
                 }
                 .padding(.vertical)
             }
+            .scrollIndicators(.hidden)
         }
         .background(AppColors.background)
     }

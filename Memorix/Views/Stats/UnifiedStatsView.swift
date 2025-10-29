@@ -17,7 +17,7 @@ struct UnifiedStatsView: View {
             switch self {
             case .blocks: return "square.grid.3x3"
             case .ticTacToe: return "gamecontroller"
-            case .memoryLadder: return "ladder"
+            case .memoryLadder: return "brain.head.profile"
             }
         }
     }
