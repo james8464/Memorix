@@ -1164,5 +1164,146 @@ final class LadderSessionDao
             // print("[DAO ERROR] Failed to prepare flashcard_progress update: \(_)")
         }
     }
+    
+    // MARK: - Analytics Queries
+    
+    /// Get comprehensive analytics data for Memory Ladder sessions
+    func getAnalyticsData(userId: Int, setId: Int) -> MLAnalyticsData?
+    {
+        do
+        {
+            _ = try DatabaseManager.ensureDatabaseExists()
+        }
+        catch
+        {
+            print("[ML][DAO ERROR] Database ensure failed: \(error)")
+            return nil
+        }
+        
+        var _db: OpaquePointer?
+        guard sqlite3_open(DatabaseManager.databaseURL.path, &_db) == SQLITE_OK else
+        {
+            print("[ML][DAO ERROR] Failed to open database")
+            return nil
+        }
+        defer { if let _db { sqlite3_close(_db) } }
+        
+        _ = sqlite3_exec(_db, "PRAGMA foreign_keys = ON;", nil, nil, nil)
+        
+        var _stmt: OpaquePointer?
+        
+        // Get aggregated stats
+        let _statsSQL = """
+            SELECT 
+                COUNT(*) as total_sessions,
+                SUM(total_rounds) as total_rounds,
+                MAX(highest_level_reached) as highest_level,
+                AVG(CAST(highest_level_reached AS REAL)) as avg_level,
+                SUM(total_score) as total_score,
+                AVG(total_score) as avg_score
+            FROM ladder_sessions 
+            WHERE user_id=? AND set_id=? AND ended_at IS NOT NULL;
+        """
+        
+        var _totalSessions: Int = 0
+        var _totalRounds: Int = 0
+        var _highestLevel: Int = 1
+        var _avgLevel: Double = 1.0
+        var _totalScore: Double = 0.0
+        var _avgScore: Double = 0.0
+        
+        if sqlite3_prepare_v2(_db, _statsSQL, -1, &_stmt, nil) == SQLITE_OK
+        {
+            sqlite3_bind_int64(_stmt, 1, sqlite3_int64(userId))
+            sqlite3_bind_int64(_stmt, 2, sqlite3_int64(setId))
+            
+            if sqlite3_step(_stmt) == SQLITE_ROW
+            {
+                _totalSessions = Int(sqlite3_column_int64(_stmt, 0))
+                _totalRounds = Int(sqlite3_column_int64(_stmt, 1))
+                _highestLevel = Int(sqlite3_column_int64(_stmt, 2))
+                _avgLevel = sqlite3_column_double(_stmt, 3)
+                _totalScore = sqlite3_column_double(_stmt, 4)
+                _avgScore = sqlite3_column_double(_stmt, 5)
+            }
+            sqlite3_finalize(_stmt)
+        }
+        
+        guard _totalSessions > 0 else { return nil }
+        
+        // Get recent sessions
+        let _recentSessionsSQL = """
+            SELECT 
+                id,
+                total_rounds,
+                highest_level_reached,
+                total_score,
+                started_at,
+                ended_at
+            FROM ladder_sessions
+            WHERE user_id=? AND set_id=? AND ended_at IS NOT NULL
+            ORDER BY started_at DESC
+            LIMIT 10;
+        """
+        
+        var _recentSessions: [MLSessionSummary] = []
+        
+        if sqlite3_prepare_v2(_db, _recentSessionsSQL, -1, &_stmt, nil) == SQLITE_OK
+        {
+            sqlite3_bind_int64(_stmt, 1, sqlite3_int64(userId))
+            sqlite3_bind_int64(_stmt, 2, sqlite3_int64(setId))
+            
+            while sqlite3_step(_stmt) == SQLITE_ROW
+            {
+                let _sessionId = sqlite3_column_int64(_stmt, 0)
+                let _rounds = Int(sqlite3_column_int64(_stmt, 1))
+                let _level = Int(sqlite3_column_int64(_stmt, 2))
+                let _score = sqlite3_column_double(_stmt, 3)
+                
+                var _startDate = Date()
+                if let _startStr = sqlite3_column_text(_stmt, 4)
+                {
+                    let _startString = String(cString: _startStr)
+                    if let _date = ISO8601DateFormatter().date(from: _startString)
+                    {
+                        _startDate = _date
+                    }
+                }
+                
+                var _endDate: Date?
+                if let _endStr = sqlite3_column_text(_stmt, 5)
+                {
+                    let _endString = String(cString: _endStr)
+                    _endDate = ISO8601DateFormatter().date(from: _endString)
+                }
+                
+                var _duration: TimeInterval?
+                if let _end = _endDate
+                {
+                    _duration = _end.timeIntervalSince(_startDate)
+                }
+                
+                _recentSessions.append(MLSessionSummary(
+                    sessionId: _sessionId,
+                    totalRounds: _rounds,
+                    highestLevel: _level,
+                    totalScore: _score,
+                    sessionDate: _startDate,
+                    duration: _duration
+                ))
+            }
+            sqlite3_finalize(_stmt)
+        }
+        
+        return MLAnalyticsData(
+            totalSessions: _totalSessions,
+            totalRounds: _totalRounds,
+            highestLevelReached: _highestLevel,
+            averageLevel: _avgLevel,
+            totalScore: _totalScore,
+            averageScore: _avgScore,
+            recentSessions: _recentSessions
+        )
+    }
 
 }

@@ -492,5 +492,170 @@ final class TTTSessionDAO {
         
         return false
     }
+    
+    // MARK: - Analytics Queries
+    
+    /// Get comprehensive analytics data for TicTacToe sessions
+    func getAnalyticsData(userId: Int, setId: Int) -> TTTAnalyticsData? {
+        do {
+            _ = try DatabaseManager.ensureDatabaseExists()
+        } catch {
+            print("[TTT][DAO ERROR] Database ensure failed: \(error)")
+            return nil
+        }
+        
+        var db: OpaquePointer?
+        guard sqlite3_open(DatabaseManager.databaseURL.path, &db) == SQLITE_OK else {
+            print("[TTT][DAO ERROR] Failed to open database")
+            return nil
+        }
+        defer { if let db { sqlite3_close(db) } }
+        
+        _ = sqlite3_exec(db, "PRAGMA foreign_keys = ON;", nil, nil, nil)
+        
+        var stmt: OpaquePointer?
+        
+        // Get aggregated stats from sessions
+        let statsSQL = """
+            SELECT 
+                COUNT(*) as total_sessions,
+                SUM(total_games) as total_games
+            FROM ttt_sessions 
+            WHERE user_id=? AND set_id=? AND ended_at IS NOT NULL;
+        """
+        
+        var totalSessions: Int = 0
+        var totalGames: Int = 0
+        
+        if sqlite3_prepare_v2(db, statsSQL, -1, &stmt, nil) == SQLITE_OK {
+            sqlite3_bind_int64(stmt, 1, sqlite3_int64(userId))
+            sqlite3_bind_int64(stmt, 2, sqlite3_int64(setId))
+            
+            if sqlite3_step(stmt) == SQLITE_ROW {
+                totalSessions = Int(sqlite3_column_int64(stmt, 0))
+                totalGames = Int(sqlite3_column_int64(stmt, 1))
+            }
+            sqlite3_finalize(stmt)
+        }
+        
+        guard totalSessions > 0 else { return nil }
+        
+        // Get game statistics
+        let gamesSQL = """
+            SELECT 
+                COUNT(*) as total_games,
+                SUM(CASE WHEN result='win' THEN 1 ELSE 0 END) as wins,
+                SUM(CASE WHEN result='loss' THEN 1 ELSE 0 END) as losses,
+                SUM(CASE WHEN result='draw' THEN 1 ELSE 0 END) as draws,
+                AVG(human_accuracy) as avg_accuracy,
+                AVG(avg_q_time) as avg_question_time,
+                AVG(moves_total) as avg_moves,
+                AVG(ai_depth) as avg_ai_depth,
+                AVG(remediation_count) as avg_remediation
+            FROM ttt_games 
+            WHERE session_id IN (
+                SELECT id FROM ttt_sessions WHERE user_id=? AND set_id=? AND ended_at IS NOT NULL
+            );
+        """
+        
+        var wins: Int = 0
+        var losses: Int = 0
+        var draws: Int = 0
+        var avgAccuracy: Double = 0.0
+        var avgQuestionTime: Double = 0.0
+        var avgMoves: Double = 0.0
+        var avgAIDepth: Double = 0.0
+        var avgRemediation: Double = 0.0
+        
+        if sqlite3_prepare_v2(db, gamesSQL, -1, &stmt, nil) == SQLITE_OK {
+            sqlite3_bind_int64(stmt, 1, sqlite3_int64(userId))
+            sqlite3_bind_int64(stmt, 2, sqlite3_int64(setId))
+            
+            if sqlite3_step(stmt) == SQLITE_ROW {
+                wins = Int(sqlite3_column_int64(stmt, 1))
+                losses = Int(sqlite3_column_int64(stmt, 2))
+                draws = Int(sqlite3_column_int64(stmt, 3))
+                avgAccuracy = sqlite3_column_double(stmt, 4)
+                avgQuestionTime = sqlite3_column_double(stmt, 5)
+                avgMoves = sqlite3_column_double(stmt, 6)
+                avgAIDepth = sqlite3_column_double(stmt, 7)
+                avgRemediation = sqlite3_column_double(stmt, 8)
+            }
+            sqlite3_finalize(stmt)
+        }
+        
+        // Get recent sessions
+        let recentSessionsSQL = """
+            SELECT 
+                s.id,
+                s.total_games,
+                s.started_at,
+                s.ended_at,
+                s.last_ai_depth,
+                s.last_ai_tau
+            FROM ttt_sessions s
+            WHERE s.user_id=? AND s.set_id=? AND s.ended_at IS NOT NULL
+            ORDER BY s.started_at DESC
+            LIMIT 10;
+        """
+        
+        var recentSessions: [TTTSessionSummary] = []
+        
+        if sqlite3_prepare_v2(db, recentSessionsSQL, -1, &stmt, nil) == SQLITE_OK {
+            sqlite3_bind_int64(stmt, 1, sqlite3_int64(userId))
+            sqlite3_bind_int64(stmt, 2, sqlite3_int64(setId))
+            
+            while sqlite3_step(stmt) == SQLITE_ROW {
+                let sessionId = sqlite3_column_int64(stmt, 0)
+                let games = Int(sqlite3_column_int64(stmt, 1))
+                
+                var startDate = Date()
+                if let startStr = sqlite3_column_text(stmt, 2) {
+                    let startString = String(cString: startStr)
+                    if let date = ISO8601DateFormatter().date(from: startString) {
+                        startDate = date
+                    }
+                }
+                
+                var endDate: Date?
+                if let endStr = sqlite3_column_text(stmt, 3) {
+                    let endString = String(cString: endStr)
+                    endDate = ISO8601DateFormatter().date(from: endString)
+                }
+                
+                var duration: TimeInterval?
+                if let end = endDate {
+                    duration = end.timeIntervalSince(startDate)
+                }
+                
+                let aiDepth = sqlite3_column_int64(stmt, 4) > 0 ? Int(sqlite3_column_int64(stmt, 4)) : nil
+                let aiTau = sqlite3_column_double(stmt, 5)
+                
+                recentSessions.append(TTTSessionSummary(
+                    sessionId: sessionId,
+                    totalGames: games,
+                    sessionDate: startDate,
+                    duration: duration,
+                    aiDepth: aiDepth,
+                    aiTau: aiTau > 0 ? aiTau : nil
+                ))
+            }
+            sqlite3_finalize(stmt)
+        }
+        
+        return TTTAnalyticsData(
+            totalSessions: totalSessions,
+            totalGames: totalGames,
+            wins: wins,
+            losses: losses,
+            draws: draws,
+            averageAccuracy: avgAccuracy,
+            averageQuestionTime: avgQuestionTime,
+            averageMoves: avgMoves,
+            averageAIDepth: avgAIDepth,
+            averageRemediation: avgRemediation,
+            recentSessions: recentSessions
+        )
+    }
 }
 

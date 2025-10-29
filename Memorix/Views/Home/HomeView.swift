@@ -275,10 +275,7 @@ struct HomeView: View
             )
 
         case .stats:
-            Text("Stats")
-                .font(.title)
-                .foregroundStyle(AppColors.primaryText)
-                .padding()
+            UnifiedStatsView()
 
         case .achievements:
             AchievementsView()

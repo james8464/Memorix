@@ -46,6 +46,7 @@ struct BlocksView : View
     @State private var hintsRemaining: Int = 3
     @State private var currentHint: HintSuggestion? = nil
     @State private var showHintAnimation: Bool = false
+    @State private var placementTracker = PlacementTracker()
     
 
     // returns board background colour
@@ -523,12 +524,17 @@ struct BlocksView : View
         {
             // Complete the Blocks session with final stats
             let finalScore = gameState.getScore()
+            let placementJSON = placementTracker.toJSON()
             let result = blocksDAO.completeSession(
                 userId: userId,
                 setId: setId,
                 finalScore: finalScore,
                 blocksPlaced: blocksPlaced,
-                linesCleared: linesCleared
+                linesCleared: linesCleared,
+                hintsUsed: 3 - hintsRemaining,
+                questionsCorrect: answeredQuestions.filter { $0.isCorrect }.count,
+                questionsTotal: answeredQuestions.count,
+                placementData: placementJSON
             )
             
             switch result {
@@ -649,12 +655,17 @@ struct BlocksView : View
         
         // Complete the Blocks session with current stats
         let currentScore = gameState.getScore()
+        let placementJSON = placementTracker.toJSON()
         let result = blocksDAO.completeSession(
             userId: userId,
             setId: setId,
             finalScore: currentScore,
             blocksPlaced: blocksPlaced,
-            linesCleared: linesCleared
+            linesCleared: linesCleared,
+            hintsUsed: 3 - hintsRemaining,
+            questionsCorrect: answeredQuestions.filter { $0.isCorrect }.count,
+            questionsTotal: answeredQuestions.count,
+            placementData: placementJSON
         )
         
         switch result {
@@ -899,7 +910,8 @@ struct BlocksView : View
                     },
                     onLinesCleared: { count in
                         linesCleared += count
-                    }
+                    },
+                    placementTracker: placementTracker
                 )
                     .frame( width : 520, height : 520 )
                     .padding( .horizontal, 0 )
@@ -918,6 +930,7 @@ struct BlocksView : View
         .onAppear
         {
             setupDatabaseAndSession( )
+            placementTracker.clear() // Reset placement tracking for new session
             let allEmpty = availableBlocks.allSatisfy { $0 == nil }
             if allEmpty
             {
@@ -938,12 +951,17 @@ struct BlocksView : View
             {
                 // Complete the Blocks session with current stats
                 let currentScore = gameState.getScore()
+                let placementJSON = placementTracker.toJSON()
                 let result = blocksDAO.completeSession(
                     userId: userId,
                     setId: setId,
                     finalScore: currentScore,
                     blocksPlaced: blocksPlaced,
-                    linesCleared: linesCleared
+                    linesCleared: linesCleared,
+                    hintsUsed: 3 - hintsRemaining,
+                    questionsCorrect: answeredQuestions.filter { $0.isCorrect }.count,
+                    questionsTotal: answeredQuestions.count,
+                    placementData: placementJSON
                 )
                 
                 switch result {

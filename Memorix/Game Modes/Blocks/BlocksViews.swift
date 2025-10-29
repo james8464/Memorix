@@ -13,6 +13,7 @@ struct BoardView: View
     @Binding var currentHint: HintSuggestion?
     var onBlockPlaced: () -> Void
     var onLinesCleared: (Int) -> Void
+    var placementTracker: PlacementTracker
 
     // Corner radius for the board and cells
     private let boardCornerRadius: CGFloat = 16
@@ -199,6 +200,13 @@ struct BoardView: View
                     DispatchQueue.main.async {
                         // Place all cells of the block with their color
                         placeBlock(block: block, targetRow: targetRow, targetCol: targetCol, draggedSubRow: draggedSubRow, draggedSubCol: draggedSubCol)
+                        
+                        // Track placement for analytics
+                        for cell in block.cells {
+                            let finalRow = targetRow + (cell.row - draggedSubRow)
+                            let finalCol = targetCol + (cell.col - draggedSubCol)
+                            placementTracker.recordPlacement(row: finalRow, col: finalCol, blockType: block.shapeType)
+                        }
                         
                         // Add score for placing the piece
                         GameStateManager.shared.placePiece(block)

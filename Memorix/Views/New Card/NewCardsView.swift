@@ -640,9 +640,22 @@ struct NewCardsView: View
                 sqlite3_finalize(stmt)
             }
             
+            // 6. Delete Blocks sessions
+            let deleteBlocksSessionsSQL = "DELETE FROM blocks_sessions WHERE user_id = ? AND set_id = ?;"
+            if sqlite3_prepare_v2(db, deleteBlocksSessionsSQL, -1, &stmt, nil) == SQLITE_OK {
+                sqlite3_bind_int64(stmt, 1, userId)
+                sqlite3_bind_int64(stmt, 2, setId)
+                if sqlite3_step(stmt) == SQLITE_DONE {
+                    let blocksDeleted = Int(sqlite3_changes(db))
+                    deletedItems += blocksDeleted
+                    print("🗑️ Deleted \(blocksDeleted) Blocks session(s)")
+                }
+                sqlite3_finalize(stmt)
+            }
+            
             DispatchQueue.main.async {
                 Sound.delete()
-                clearDataMessage = "Game data has been cleared for this set (including TicTacToe sessions and games)."
+                clearDataMessage = "Game data has been cleared for this set."
                 showClearDataResult = true
             }
         }

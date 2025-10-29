@@ -560,7 +560,11 @@ public enum DatabaseManager
             ended_at TEXT,
             score INTEGER DEFAULT 0,
             blocks_placed INTEGER DEFAULT 0,
-            lines_cleared INTEGER DEFAULT 0
+            lines_cleared INTEGER DEFAULT 0,
+            hints_used INTEGER DEFAULT 0,
+            questions_correct INTEGER DEFAULT 0,
+            questions_total INTEGER DEFAULT 0,
+            placement_data TEXT
         );
         """
         try exec(db: _db, sql: _createBlocksSessionsSQL)
@@ -579,6 +583,40 @@ public enum DatabaseManager
             sql: "CREATE INDEX IF NOT EXISTS idx_blocks_sessions_score ON blocks_sessions(user_id, set_id, score);"
         )
 
+        // -- Migration: Add analytics columns to blocks_sessions
+        // Check if analytics columns exist
+        var _blocksPragmaStmt: OpaquePointer?
+        var _hasHintsUsed = false
+        var _hasQuestionsCorrect = false
+        var _hasQuestionsTotal = false
+        var _hasPlacementData = false
+        
+        if sqlite3_prepare_v2(_db, "PRAGMA table_info(blocks_sessions);", -1, &_blocksPragmaStmt, nil) == SQLITE_OK {
+            while sqlite3_step(_blocksPragmaStmt) == SQLITE_ROW {
+                if let cname = sqlite3_column_text(_blocksPragmaStmt, 1) {
+                    let columnName = String(cString: cname)
+                    if columnName == "hints_used" { _hasHintsUsed = true }
+                    if columnName == "questions_correct" { _hasQuestionsCorrect = true }
+                    if columnName == "questions_total" { _hasQuestionsTotal = true }
+                    if columnName == "placement_data" { _hasPlacementData = true }
+                }
+            }
+            sqlite3_finalize(_blocksPragmaStmt)
+        }
+        
+        // Add missing analytics columns
+        if !_hasHintsUsed {
+            try exec(db: _db, sql: "ALTER TABLE blocks_sessions ADD COLUMN hints_used INTEGER DEFAULT 0;")
+        }
+        if !_hasQuestionsCorrect {
+            try exec(db: _db, sql: "ALTER TABLE blocks_sessions ADD COLUMN questions_correct INTEGER DEFAULT 0;")
+        }
+        if !_hasQuestionsTotal {
+            try exec(db: _db, sql: "ALTER TABLE blocks_sessions ADD COLUMN questions_total INTEGER DEFAULT 0;")
+        }
+        if !_hasPlacementData {
+            try exec(db: _db, sql: "ALTER TABLE blocks_sessions ADD COLUMN placement_data TEXT;")
+        }
 
         try syncUserFoldersWithDatabase(db: _db)
     }
