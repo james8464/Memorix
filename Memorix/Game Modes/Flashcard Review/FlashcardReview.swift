@@ -774,6 +774,41 @@ struct FlashcardReview: View
 
             // Removed the entire set_progress update block here (per instructions)
 
+            // Persist session summary in flashcard_review_sessions
+            let startedISO = self.sessionStartTime.map { ISO8601DateFormatter().string(from: $0) } ?? ISO8601DateFormatter().string(from: Date())
+            let endedISO = ISO8601DateFormatter().string(from: Date())
+            let durationSec = self.sessionStartTime.map { Int(Date().timeIntervalSince($0)) }
+            let reviewed = _chosenScores.count
+            let correct = _chosenScores.filter { $0 == .perfect || $0 == .good || $0 == .hard }.count
+            let incorrect = reviewed - correct
+            // Average difficulty as used in summary mapping
+            let avgDifficulty: Double = {
+                guard reviewed > 0 else { return 0.0 }
+                let sum = _chosenScores.reduce(0.0) { acc, s in
+                    switch s {
+                    case .perfect: return acc + 5.0
+                    case .good: return acc + 4.0
+                    case .hard: return acc + 3.0
+                    case .nearMiss: return acc + 2.0
+                    case .blackout: return acc + 1.0
+                    }
+                }
+                return sum / Double(reviewed)
+            }()
+            let scheduledTomorrow = reviewed // per summary assumptions
+            FRSessionDAO.shared.insertSession(
+                userId: _userId,
+                setId: Int(_setId),
+                startedAtISO: startedISO,
+                endedAtISO: endedISO,
+                durationSec: durationSec,
+                cardsReviewed: reviewed,
+                correct: correct,
+                incorrect: incorrect,
+                avgDifficulty: avgDifficulty,
+                scheduledTomorrow: scheduledTomorrow
+            )
+
             // End session tracking AFTER all SM2Scheduler updates are complete
             // Use the same database connection to avoid locking conflicts
             GameSessionTracker.shared.endSessionWithConnection(

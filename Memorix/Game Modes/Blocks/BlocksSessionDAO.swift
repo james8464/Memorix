@@ -469,11 +469,13 @@ final class BlocksSessionDAO {
         var stmt: OpaquePointer?
         var heatMap = Array(repeating: Array(repeating: 0, count: 10), count: 10)
         
-        let selectSQL = "SELECT placement_data FROM blocks_sessions WHERE user_id=? AND set_id=? AND ended_at IS NOT NULL AND placement_data IS NOT NULL;"
+        let selectSQL = setId == 0
+            ? "SELECT placement_data FROM blocks_sessions WHERE user_id=? AND ended_at IS NOT NULL AND placement_data IS NOT NULL;"
+            : "SELECT placement_data FROM blocks_sessions WHERE user_id=? AND set_id=? AND ended_at IS NOT NULL AND placement_data IS NOT NULL;"
         
         if sqlite3_prepare_v2(db, selectSQL, -1, &stmt, nil) == SQLITE_OK {
             sqlite3_bind_int64(stmt, 1, sqlite3_int64(userId))
-            sqlite3_bind_int64(stmt, 2, sqlite3_int64(setId))
+            if setId != 0 { sqlite3_bind_int64(stmt, 2, sqlite3_int64(setId)) }
             
             while sqlite3_step(stmt) == SQLITE_ROW {
                 if let jsonData = sqlite3_column_text(stmt, 0) {
@@ -515,7 +517,19 @@ final class BlocksSessionDAO {
         var stmt: OpaquePointer?
         
         // Get aggregated stats
-        let statsSQL = """
+        let statsSQL = setId == 0 ? """
+            SELECT 
+                COUNT(*) as total_sessions,
+                AVG(score) as avg_score,
+                MAX(score) as best_score,
+                SUM(blocks_placed) as total_blocks,
+                SUM(lines_cleared) as total_lines,
+                SUM(hints_used) as total_hints,
+                SUM(questions_correct) as total_correct,
+                SUM(questions_total) as total_questions
+            FROM blocks_sessions 
+            WHERE user_id=? AND ended_at IS NOT NULL;
+        """ : """
             SELECT 
                 COUNT(*) as total_sessions,
                 AVG(score) as avg_score,
@@ -540,7 +554,7 @@ final class BlocksSessionDAO {
         
         if sqlite3_prepare_v2(db, statsSQL, -1, &stmt, nil) == SQLITE_OK {
             sqlite3_bind_int64(stmt, 1, sqlite3_int64(userId))
-            sqlite3_bind_int64(stmt, 2, sqlite3_int64(setId))
+            if setId != 0 { sqlite3_bind_int64(stmt, 2, sqlite3_int64(setId)) }
             
             if sqlite3_step(stmt) == SQLITE_ROW {
                 totalSessions = Int(sqlite3_column_int64(stmt, 0))
@@ -559,7 +573,12 @@ final class BlocksSessionDAO {
         let heatMapData = getPlacementHeatMapData(userId: userId, setId: setId)
         
         // Get score progression (last 20 sessions)
-        let progressionSQL = """
+        let progressionSQL = setId == 0 ? """
+            SELECT score FROM blocks_sessions 
+            WHERE user_id=? AND ended_at IS NOT NULL 
+            ORDER BY ended_at DESC 
+            LIMIT 20;
+        """ : """
             SELECT score FROM blocks_sessions 
             WHERE user_id=? AND set_id=? AND ended_at IS NOT NULL 
             ORDER BY ended_at DESC 
@@ -569,7 +588,7 @@ final class BlocksSessionDAO {
         var scoreProgression: [Int] = []
         if sqlite3_prepare_v2(db, progressionSQL, -1, &stmt, nil) == SQLITE_OK {
             sqlite3_bind_int64(stmt, 1, sqlite3_int64(userId))
-            sqlite3_bind_int64(stmt, 2, sqlite3_int64(setId))
+            if setId != 0 { sqlite3_bind_int64(stmt, 2, sqlite3_int64(setId)) }
             
             while sqlite3_step(stmt) == SQLITE_ROW {
                 scoreProgression.append(Int(sqlite3_column_int64(stmt, 0)))
@@ -578,7 +597,14 @@ final class BlocksSessionDAO {
         }
         
         // Get recent sessions
-        let recentSQL = """
+        let recentSQL = setId == 0 ? """
+            SELECT id, score, blocks_placed, lines_cleared, hints_used, 
+                   questions_correct, questions_total, started_at, ended_at
+            FROM blocks_sessions 
+            WHERE user_id=? AND ended_at IS NOT NULL 
+            ORDER BY ended_at DESC 
+            LIMIT 10;
+        """ : """
             SELECT id, score, blocks_placed, lines_cleared, hints_used, 
                    questions_correct, questions_total, started_at, ended_at
             FROM blocks_sessions 
@@ -590,7 +616,7 @@ final class BlocksSessionDAO {
         var recentSessions: [BlocksSessionSummary] = []
         if sqlite3_prepare_v2(db, recentSQL, -1, &stmt, nil) == SQLITE_OK {
             sqlite3_bind_int64(stmt, 1, sqlite3_int64(userId))
-            sqlite3_bind_int64(stmt, 2, sqlite3_int64(setId))
+            if setId != 0 { sqlite3_bind_int64(stmt, 2, sqlite3_int64(setId)) }
             
             while sqlite3_step(stmt) == SQLITE_ROW {
                 let sessionId = sqlite3_column_int64(stmt, 0)
@@ -661,7 +687,21 @@ final class BlocksSessionDAO {
         var stmt: OpaquePointer?
         var sessions: [BlocksSessionSummary] = []
         
-        let sessionsSQL = """
+        let sessionsSQL = setId == 0 ? """
+            SELECT 
+                id,
+                score,
+                blocks_placed,
+                lines_cleared,
+                hints_used,
+                questions_correct,
+                questions_total,
+                started_at,
+                ended_at
+            FROM blocks_sessions 
+            WHERE user_id=? AND ended_at IS NOT NULL
+            ORDER BY started_at DESC;
+        """ : """
             SELECT 
                 id,
                 score,
@@ -679,7 +719,7 @@ final class BlocksSessionDAO {
         
         if sqlite3_prepare_v2(db, sessionsSQL, -1, &stmt, nil) == SQLITE_OK {
             sqlite3_bind_int64(stmt, 1, sqlite3_int64(userId))
-            sqlite3_bind_int64(stmt, 2, sqlite3_int64(setId))
+            if setId != 0 { sqlite3_bind_int64(stmt, 2, sqlite3_int64(setId)) }
             
             while sqlite3_step(stmt) == SQLITE_ROW {
                 let sessionId = sqlite3_column_int64(stmt, 0)

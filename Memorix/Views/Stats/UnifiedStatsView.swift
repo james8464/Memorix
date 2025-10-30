@@ -12,12 +12,16 @@ struct UnifiedStatsView: View {
         case blocks = "Blocks"
         case ticTacToe = "TicTacToe"
         case memoryLadder = "Memory Ladder"
+        case quiz = "Quiz"
+        case flashcardReview = "Review"
         
         var icon: String {
             switch self {
             case .blocks: return "square.grid.3x3"
             case .ticTacToe: return "gamecontroller"
             case .memoryLadder: return "brain.head.profile"
+            case .quiz: return "doc.on.clipboard"
+            case .flashcardReview: return "rectangle.stack"
             }
         }
     }
@@ -45,8 +49,13 @@ struct UnifiedStatsView: View {
                     TicTacToeStatsView(selectedSetId: selectedSetId)
                 case .memoryLadder:
                     MemoryLadderStatsView(selectedSetId: selectedSetId)
+                case .quiz:
+                    QuizStatsView(selectedSetId: selectedSetId)
+                case .flashcardReview:
+                    FlashcardReviewStatsView(selectedSetId: selectedSetId)
                 }
             }
+            .id("\(selectedTab.rawValue)-\(selectedSetId?.description ?? "all")")
         }
         .padding(.top, 8)
         .onAppear {
@@ -60,7 +69,8 @@ struct UnifiedStatsView: View {
             let sets = FlashcardSetManager.shared.getAllSets()
             DispatchQueue.main.async {
                 self.availableSets = sets
-                self.selectedSetId = sets.first?.id
+                // Default to "All Sets" (nil)
+                self.selectedSetId = nil
                 self.isLoadingSets = false
             }
         }

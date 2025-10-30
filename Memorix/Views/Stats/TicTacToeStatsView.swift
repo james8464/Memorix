@@ -20,10 +20,7 @@ struct TicTacToeStatsView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
-                if analyticsData == nil && errorMessage == nil && allSessions.isEmpty {
-                    ProgressView("Loading analytics...")
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-                } else if let error = errorMessage {
+                if let error = errorMessage {
                     StatsEmptyStateView(
                         title: "Unable to load analytics",
                         message: error,
@@ -128,6 +125,14 @@ struct TicTacToeStatsView: View {
                             .padding(.horizontal)
                         }
                     }
+                } else {
+                    StatsEmptyStateView(
+                        title: "Unable to load analytics",
+                        message: "No analytics data available",
+                        icon: "exclamationmark.triangle",
+                        actionTitle: nil,
+                        action: nil
+                    )
                 }
             }
             .padding(.vertical)

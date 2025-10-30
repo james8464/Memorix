@@ -152,6 +152,26 @@ class QuizViewModel: ObservableObject
                                     self.sessionStarted = true
                                 }
                             }
+                        } else {
+                            sqlite3_finalize(statement)
+                            // Fallback: match by set name if file_path lookup fails
+                            let byNameSQL = "SELECT id FROM flashcard_sets WHERE user_id=? AND name=? LIMIT 1;"
+                            if sqlite3_prepare_v2(database, byNameSQL, -1, &statement, nil) == SQLITE_OK {
+                                sqlite3_bind_int64(statement, 1, sqlite3_int64(userId))
+                                sqlite3_bind_text(statement, 2, (setName as NSString).utf8String, -1, unsafeBitCast(-1, to: sqlite3_destructor_type.self))
+                                if sqlite3_step(statement) == SQLITE_ROW {
+                                    let setId = sqlite3_column_int64(statement, 0)
+                                    DispatchQueue.main.async {
+                                        self.setId = setId
+                                        if setId != 0 && !self.sessionStarted {
+                                            GameSessionTracker.shared.startSession(userId: userId, setId: Int(setId), mode: .quiz)
+                                            self.sessionStarted = true
+                                        }
+                                    }
+                                }
+                                sqlite3_finalize(statement)
+                            }
+                            return
                         }
                         sqlite3_finalize(statement)
                     }
@@ -532,11 +552,46 @@ class QuizViewModel: ObservableObject
         { 
             return 
         }
-        guard let userId = self.userId, self.setId != 0 else 
-        { 
-            return 
+
+        // Resolve userId and setId robustly (mirror Flashcard Review flow)
+        var resolvedUserId: Int = self.userId ?? 0
+        var resolvedSetId: Int64 = self.setId
+        if resolvedUserId == 0 || resolvedSetId == 0 {
+            if let username = UserSession.currentUsername {
+                do { _ = try DatabaseManager.ensureDatabaseExists() } catch { }
+                var db: OpaquePointer?
+                if sqlite3_open(DatabaseManager.databaseURL.path, &db) == SQLITE_OK {
+                    defer { if let db { sqlite3_close(db) } }
+                    _ = sqlite3_exec(db, "PRAGMA foreign_keys = ON;", nil, nil, nil)
+                    var stmt: OpaquePointer?
+                    if sqlite3_prepare_v2(db, "SELECT id FROM users WHERE username=? LIMIT 1;", -1, &stmt, nil) == SQLITE_OK {
+                        sqlite3_bind_text(stmt, 1, (username as NSString).utf8String, -1, unsafeBitCast(-1, to: sqlite3_destructor_type.self))
+                        if sqlite3_step(stmt) == SQLITE_ROW { resolvedUserId = Int(sqlite3_column_int64(stmt, 0)) }
+                        sqlite3_finalize(stmt)
+                    }
+                    if resolvedUserId != 0 && resolvedSetId == 0 {
+                        if let setURL = UserSession.getSetURL(for: self.session.setName) {
+                            if sqlite3_prepare_v2(db, "SELECT id FROM flashcard_sets WHERE user_id=? AND file_path=? LIMIT 1;", -1, &stmt, nil) == SQLITE_OK {
+                                sqlite3_bind_int64(stmt, 1, sqlite3_int64(resolvedUserId))
+                                sqlite3_bind_text(stmt, 2, (setURL.path as NSString).utf8String, -1, unsafeBitCast(-1, to: sqlite3_destructor_type.self))
+                                if sqlite3_step(stmt) == SQLITE_ROW { resolvedSetId = sqlite3_column_int64(stmt, 0) }
+                                sqlite3_finalize(stmt)
+                            }
+                        }
+                        if resolvedSetId == 0 {
+                            if sqlite3_prepare_v2(db, "SELECT id FROM flashcard_sets WHERE user_id=? AND name=? LIMIT 1;", -1, &stmt, nil) == SQLITE_OK {
+                                sqlite3_bind_int64(stmt, 1, sqlite3_int64(resolvedUserId))
+                                sqlite3_bind_text(stmt, 2, (self.session.setName as NSString).utf8String, -1, unsafeBitCast(-1, to: sqlite3_destructor_type.self))
+                                if sqlite3_step(stmt) == SQLITE_ROW { resolvedSetId = sqlite3_column_int64(stmt, 0) }
+                                sqlite3_finalize(stmt)
+                            }
+                        }
+                    }
+                }
+            }
         }
-        
+        guard resolvedUserId != 0 && resolvedSetId != 0 else { return }
+
         // Get database connection for session tracking
         var _db: OpaquePointer?
         guard sqlite3_open(DatabaseManager.databaseURL.path, &_db) == SQLITE_OK else
@@ -564,7 +619,7 @@ class QuizViewModel: ObservableObject
                     self.scheduler.updateProgressWithConnection(
                         db: _db,
                         for: Int(flashcardId),
-                        userId: userId,
+                        userId: resolvedUserId,
                         evaluation: evaluation
                     )
                     processed = true
@@ -587,7 +642,7 @@ class QuizViewModel: ObservableObject
                     self.scheduler.updateProgressWithConnection(
                         db: _db,
                         for: Int(flashcardId),
-                        userId: userId,
+                        userId: resolvedUserId,
                         evaluation: evaluation
                     )
                 }
@@ -596,12 +651,44 @@ class QuizViewModel: ObservableObject
         
         // End session tracking AFTER all SM2Scheduler updates are complete
         // Use the same database connection to avoid locking conflicts
-        if self.sessionStarted && !self.sessionEnded
+        if !self.sessionEnded
         {
+            // Persist session summary in quiz_sessions
+            let startedISO = ISO8601DateFormatter().string(from: self.sessionStartTime)
+            let endedISO = ISO8601DateFormatter().string(from: Date())
+            let durationSec = Int(Date().timeIntervalSince(self.sessionStartTime))
+
+            let totalQuestions = self.questionOrder.count
+            let correctCount = self.answerCorrectness.compactMap { $0 }.filter { $0 }.count
+            let typedCount = self.typedAnswers.filter { !$0.isEmpty }.count
+            let usedMC = self.userSelections.contains { $0 != nil }
+            let usedTyped = typedCount > 0
+            let mode: String = (usedMC && usedTyped) ? "mixed" : (usedTyped ? "typed" : "multiple_choice")
+            let almostAccepted = 0 // Not tracked granularly yet
+
+            let ok = QuizSessionDAO.shared.insertSessionWithConnection(
+                db: _db,
+                userId: resolvedUserId,
+                setId: Int(resolvedSetId),
+                startedAtISO: startedISO,
+                endedAtISO: endedISO,
+                durationSec: durationSec,
+                questionsTotal: totalQuestions,
+                questionsCorrect: correctCount,
+                mode: mode,
+                almostAccepted: almostAccepted,
+                typedAnswers: typedCount
+            )
+            #if DEBUG
+            if !ok {
+                print("[Quiz][ERROR] Failed to insert quiz_sessions row user=\(resolvedUserId) set=\(resolvedSetId) total=\(totalQuestions) correct=\(correctCount) mode=\(mode)")
+            }
+            #endif
+
             GameSessionTracker.shared.endSessionWithConnection(
                 db: _db,
-                userId: userId,
-                setId: Int(self.setId),
+                userId: resolvedUserId,
+                setId: Int(resolvedSetId),
                 mode: .quiz
             )
             self.sessionEnded = true
@@ -722,3 +809,4 @@ class QuizViewModel: ObservableObject
         }
     }
 }
+

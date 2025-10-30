@@ -40,8 +40,7 @@ func getUserIdAndSetId() -> (userId: Int64, setId: Int64)? {
             sqlite3_finalize(stmt)
         }
         
-        guard setId != 0 else { return nil }
-        
+        // Return userId even if no set exists yet (setId may be 0)
         return (userId, setId)
     } catch {
         return nil
@@ -64,10 +63,7 @@ struct BlocksStatsView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
-                if analyticsData == nil && errorMessage == nil && allSessions.isEmpty && (selectedSessionDetail == nil) && errorMessage == nil && analyticsData == nil && allSessions.isEmpty {
-                    ProgressView("Loading analytics...")
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-                } else if let error = errorMessage {
+                if let error = errorMessage {
                     StatsEmptyStateView(
                         title: "Unable to load analytics",
                         message: error,
@@ -249,6 +245,14 @@ struct BlocksStatsView: View {
                             .padding(.horizontal)
                         }
                     }
+                } else {
+                    StatsEmptyStateView(
+                        title: "Unable to load analytics",
+                        message: "No analytics data available",
+                        icon: "exclamationmark.triangle",
+                        actionTitle: nil,
+                        action: nil
+                    )
                 }
             }
             .padding(.vertical)
@@ -272,21 +276,26 @@ struct BlocksStatsView: View {
     private func loadAnalyticsData() {
         errorMessage = nil
         
-        guard let userId = getUserIdAndSetId()?.userId else {
+        guard let ids = getUserIdAndSetId() else {
             errorMessage = "No user logged in"
             return
         }
+        let userId = ids.userId
+        let resolvedSetId = self.selectedSetId ?? 0 // nil means All Sets, aggregate across sets
         
         DispatchQueue.global(qos: .userInitiated).async {
-            let setId = self.selectedSetId ?? Int(getUserIdAndSetId()?.setId ?? 0)
-            let data = self.blocksDAO.getAnalyticsData(userId: Int(userId), setId: setId)
-            let sessions = self.blocksDAO.getAllSessions(userId: Int(userId), setId: setId)
+            let data = self.blocksDAO.getAnalyticsData(userId: Int(userId), setId: resolvedSetId)
+            let sessions = self.blocksDAO.getAllSessions(userId: Int(userId), setId: resolvedSetId)
             
             DispatchQueue.main.async {
                 self.analyticsData = data
                 self.allSessions = sessions
                 
-                if data == nil {
+                if let d = data, d.totalSessions == 0 {
+                    self.analyticsData = nil
+                    self.allSessions = []
+                    self.errorMessage = "No analytics data available"
+                } else if data == nil {
                     self.errorMessage = "No analytics data available"
                 }
             }

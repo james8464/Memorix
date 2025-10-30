@@ -45,14 +45,14 @@ class AccountDeletionManager
                 sqlite3_close(_database)
             }
             
+            // Ensure foreign keys are enforced on this connection
+            _ = sqlite3_exec(_database, "PRAGMA foreign_keys = ON;", nil, nil, nil)
+
             // Delete all user data from database
             try deleteUserData(from: _database, userId: userId)
             
             // Delete user folder from file system
             try deleteUserFolder(username: username)
-            
-            // Use centralized database operation to delete the user
-            _ = DatabaseOperations.deleteUser(userData.id)
             
             // Play success sound
             Sound.success()
@@ -102,109 +102,13 @@ class AccountDeletionManager
         userId: Int64
     ) throws
     {
-        // Start transaction
+        // Ensure foreign key cascades are enforced, then start transaction
+        _ = sqlite3_exec(db, "PRAGMA foreign_keys = ON;", nil, nil, nil)
         try executeSQL(db: db, sql: "BEGIN TRANSACTION")
         
         do
         {
-            // Delete user flashcard progress
-            try executeSQL(
-                db: db,
-                sql: "DELETE FROM flashcard_progress WHERE user_id = ?",
-                parameters: [userId]
-            )
-            
-            // Delete user set progress
-            try executeSQL(
-                db: db,
-                sql: "DELETE FROM set_progress WHERE user_id = ?",
-                parameters: [userId]
-            )
-            
-            // Get all flashcard set IDs for this user
-            let _setIds = getFlashcardSetIds(db: db, userId: userId)
-            
-            // Delete Memory Ladder data for this user
-            // Delete ladder round items (references flashcards)
-            try executeSQL(
-                db: db,
-                sql: "DELETE FROM ladder_round_items WHERE flashcard_id IN (SELECT id FROM flashcards WHERE set_id IN (SELECT id FROM flashcard_sets WHERE user_id = ?))",
-                parameters: [userId]
-            )
-            
-            // Delete ladder rounds (references sessions)
-            try executeSQL(
-                db: db,
-                sql: "DELETE FROM ladder_rounds WHERE session_id IN (SELECT id FROM ladder_sessions WHERE user_id = ?)",
-                parameters: [userId]
-            )
-            
-            // Delete ladder sessions for this user
-            try executeSQL(
-                db: db,
-                sql: "DELETE FROM ladder_sessions WHERE user_id = ?",
-                parameters: [userId]
-            )
-            
-            // Delete user theta for this user
-            try executeSQL(
-                db: db,
-                sql: "DELETE FROM user_theta WHERE user_id = ?",
-                parameters: [userId]
-            )
-            
-            // Delete card difficulties for flashcards belonging to this user
-            try executeSQL(
-                db: db,
-                sql: "DELETE FROM card_difficulty WHERE flashcard_id IN (SELECT id FROM flashcards WHERE set_id IN (SELECT id FROM flashcard_sets WHERE user_id = ?))",
-                parameters: [userId]
-            )
-            
-            // Delete flashcards for each set
-            for _setId in _setIds
-            {
-                try executeSQL(
-                    db: db,
-                    sql: "DELETE FROM flashcards WHERE set_id = ?",
-                    parameters: [_setId]
-                )
-            }
-            
-            // Delete flashcard sets
-            try executeSQL(
-                db: db,
-                sql: "DELETE FROM flashcard_sets WHERE user_id = ?",
-                parameters: [userId]
-            )
-            
-            // Delete folders
-            try executeSQL(
-                db: db,
-                sql: "DELETE FROM folders WHERE user_id = ?",
-                parameters: [userId]
-            )
-            
-            // Get all search node IDs for this user
-            let _searchNodeIds = getSearchNodeIds(db: db, userId: userId)
-            
-            // Delete search edges that reference these nodes
-            for _nodeId in _searchNodeIds
-            {
-                try executeSQL(
-                    db: db,
-                    sql: "DELETE FROM search_edges WHERE parent_id = ? OR child_id = ?",
-                    parameters: [_nodeId, _nodeId]
-                )
-            }
-            
-            // Delete search nodes
-            try executeSQL(
-                db: db,
-                sql: "DELETE FROM search_nodes WHERE user_id = ?",
-                parameters: [userId]
-            )
-            
-            // Finally delete the user
+            // Delete the user; ON DELETE CASCADE will remove all related rows across tables
             try executeSQL(
                 db: db,
                 sql: "DELETE FROM users WHERE id = ?",

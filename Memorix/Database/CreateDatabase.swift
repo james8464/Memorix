@@ -618,6 +618,70 @@ public enum DatabaseManager
             try exec(db: _db, sql: "ALTER TABLE blocks_sessions ADD COLUMN placement_data TEXT;")
         }
 
+        // Quiz sessions table (session-level summaries)
+        let _createQuizSessionsSQL =
+        """
+        CREATE TABLE IF NOT EXISTS quiz_sessions (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            set_id INTEGER NOT NULL REFERENCES flashcard_sets(id) ON DELETE CASCADE,
+            started_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+            ended_at TEXT,
+            duration_sec INTEGER,
+            questions_total INTEGER NOT NULL DEFAULT 0,
+            questions_correct INTEGER NOT NULL DEFAULT 0,
+            mode TEXT NOT NULL DEFAULT 'multiple_choice',
+            almost_accepted INTEGER NOT NULL DEFAULT 0,
+            typed_answers INTEGER NOT NULL DEFAULT 0
+        );
+        """
+        try exec(db: _db, sql: _createQuizSessionsSQL)
+
+        try exec(
+            db: _db,
+            sql: "CREATE INDEX IF NOT EXISTS idx_quiz_sessions_user ON quiz_sessions(user_id);"
+        )
+        try exec(
+            db: _db,
+            sql: "CREATE INDEX IF NOT EXISTS idx_quiz_sessions_set ON quiz_sessions(set_id);"
+        )
+        try exec(
+            db: _db,
+            sql: "CREATE INDEX IF NOT EXISTS idx_quiz_sessions_user_set_started ON quiz_sessions(user_id, set_id, started_at);"
+        )
+
+        // Flashcard Review sessions table (session-level summaries)
+        let _createFRSessionsSQL =
+        """
+        CREATE TABLE IF NOT EXISTS flashcard_review_sessions (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            set_id INTEGER NOT NULL REFERENCES flashcard_sets(id) ON DELETE CASCADE,
+            started_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+            ended_at TEXT,
+            duration_sec INTEGER,
+            cards_reviewed INTEGER NOT NULL DEFAULT 0,
+            correct INTEGER NOT NULL DEFAULT 0,
+            incorrect INTEGER NOT NULL DEFAULT 0,
+            avg_difficulty REAL DEFAULT 0.0,
+            scheduled_tomorrow INTEGER NOT NULL DEFAULT 0
+        );
+        """
+        try exec(db: _db, sql: _createFRSessionsSQL)
+
+        try exec(
+            db: _db,
+            sql: "CREATE INDEX IF NOT EXISTS idx_fr_sessions_user ON flashcard_review_sessions(user_id);"
+        )
+        try exec(
+            db: _db,
+            sql: "CREATE INDEX IF NOT EXISTS idx_fr_sessions_set ON flashcard_review_sessions(set_id);"
+        )
+        try exec(
+            db: _db,
+            sql: "CREATE INDEX IF NOT EXISTS idx_fr_sessions_user_set_started ON flashcard_review_sessions(user_id, set_id, started_at);"
+        )
+
         try syncUserFoldersWithDatabase(db: _db)
     }
 

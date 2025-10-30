@@ -22,6 +22,7 @@ public class DatabaseOperations {
         }
         
         defer { sqlite3_close(db) }
+        _ = sqlite3_exec(db, "PRAGMA foreign_keys = ON;", nil, nil, nil)
         
         let query = "INSERT INTO users (username, password) VALUES (?, ?)"
         var statement: OpaquePointer?
@@ -61,6 +62,7 @@ public class DatabaseOperations {
         }
         
         defer { sqlite3_close(db) }
+        _ = sqlite3_exec(db, "PRAGMA foreign_keys = ON;", nil, nil, nil)
         
         let query = "SELECT id, password FROM users WHERE username = ?"
         var statement: OpaquePointer?
@@ -94,6 +96,7 @@ public class DatabaseOperations {
         }
         
         defer { sqlite3_close(db) }
+        _ = sqlite3_exec(db, "PRAGMA foreign_keys = ON;", nil, nil, nil)
         
         let query = "UPDATE users SET password = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE username = ?"
         var statement: OpaquePointer?
@@ -130,6 +133,7 @@ public class DatabaseOperations {
         }
         
         defer { sqlite3_close(db) }
+        _ = sqlite3_exec(db, "PRAGMA foreign_keys = ON;", nil, nil, nil)
         
         let query = "DELETE FROM users WHERE id = ?"
         var statement: OpaquePointer?

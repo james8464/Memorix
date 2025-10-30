@@ -19,10 +19,7 @@ struct MemoryLadderStatsView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
-                if isLoading {
-                    ProgressView("Loading analytics...")
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-                } else if let error = errorMessage {
+                if let error = errorMessage {
                     StatsEmptyStateView(
                         title: "Unable to load analytics",
                         message: error,
@@ -146,6 +143,14 @@ struct MemoryLadderStatsView: View {
                             .padding(.horizontal)
                         }
                     }
+                } else {
+                    StatsEmptyStateView(
+                        title: "Unable to load analytics",
+                        message: "No analytics data available",
+                        icon: "exclamationmark.triangle",
+                        actionTitle: nil,
+                        action: nil
+                    )
                 }
             }
             .padding(.vertical)
