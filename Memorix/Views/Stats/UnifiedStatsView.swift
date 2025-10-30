@@ -94,7 +94,18 @@ private struct SetPickerPill: View {
                 .font(.headline)
                 .foregroundColor(AppColors.textOpacity85)
             
-            Picker("Select Set", selection: $selectedSetId) {
+            // wrap picker mutations in an explicit animation so content crossfades
+            let animatedSelection = Binding<Int?>(
+                get: { selectedSetId },
+                set: { _new in
+                    withAnimation(.easeInOut(duration: 0.22))
+                    {
+                        selectedSetId = _new
+                    }
+                }
+            )
+
+            Picker("Select Set", selection: animatedSelection) {
                 Text("All Sets").tag(nil as Int?)
                 ForEach(availableSets, id: \.id) { set in
                     Text(set.name).tag(set.id as Int?)
