@@ -384,34 +384,7 @@ struct HomeView: View
                     .padding()
             }
             
-        case .testing:
-            if let _set = testingSet {
-                TestingView(
-                    session: TestingSession(
-                        deckName: _set.name,
-                        setName: _set.name,
-                        userId: nil,
-                        cards: loadTestingCards(from: _set)
-                    ),
-                    onBack: {
-                        withAnimation(.easeInOut(duration: 0.2)) {
-                            selectedSection = .allDecks
-                            testingSet = nil
-                        }
-                    },
-                    onDone: {
-                        withAnimation(.easeInOut(duration: 0.2)) {
-                            selectedSection = .allDecks
-                            testingSet = nil
-                        }
-                    }
-                )
-            } else {
-                Text("No set selected")
-                    .font(.title)
-                    .foregroundStyle(AppColors.primaryText)
-                    .padding()
-            }
+        
         }
     }
 
@@ -712,69 +685,7 @@ struct HomeView: View
         }
     }
     
-    // Load flashcards for testing mode
-    private func loadTestingCards(from set: FlashcardSet) -> [TestingFlashcard] {
-        guard let setURL = UserSession.getSetURL(for: set.name) else { return [] }
-        
-        let loadedCards = MarkupParser.loadFlashcardsWithMarkup(fileURL: setURL)
-        
-        // Get flashcard IDs from database
-        var flashcardIds: [String: Int] = [:]
-        do {
-            _ = try DatabaseManager.ensureDatabaseExists()
-            var db: OpaquePointer?
-            guard sqlite3_open(DatabaseManager.databaseURL.path, &db) == SQLITE_OK else { return [] }
-            defer { sqlite3_close(db) }
-            
-            // Get set ID first
-            guard let username = UserSession.currentUsername else { return [] }
-            var setId: Int64 = 0
-            var stmt: OpaquePointer?
-            let setSQL = "SELECT id FROM flashcard_sets WHERE user_id=(SELECT id FROM users WHERE username=?) AND file_path=? LIMIT 1;"
-            if sqlite3_prepare_v2(db, setSQL, -1, &stmt, nil) == SQLITE_OK {
-                sqlite3_bind_text(stmt, 1, (username as NSString).utf8String, -1, SQLITE_TRANSIENT)
-                sqlite3_bind_text(stmt, 2, (setURL.path as NSString).utf8String, -1, SQLITE_TRANSIENT)
-                if sqlite3_step(stmt) == SQLITE_ROW {
-                    setId = sqlite3_column_int64(stmt, 0)
-                }
-                sqlite3_finalize(stmt)
-            }
-            
-            if setId != 0 {
-                // Get flashcard IDs
-                let flashcardSQL = "SELECT id, term, definition FROM flashcards WHERE set_id=?;"
-                if sqlite3_prepare_v2(db, flashcardSQL, -1, &stmt, nil) == SQLITE_OK {
-                    sqlite3_bind_int64(stmt, 1, setId)
-                    while sqlite3_step(stmt) == SQLITE_ROW {
-                        let id = Int(sqlite3_column_int64(stmt, 0))
-                        if let termCString = sqlite3_column_text(stmt, 1),
-                           let defCString = sqlite3_column_text(stmt, 2) {
-                            let term = String(cString: termCString)
-                            let definition = String(cString: defCString)
-                            let key = "\(term)|\(definition)"
-                            flashcardIds[key] = id
-                        }
-                    }
-                    sqlite3_finalize(stmt)
-                }
-            }
-        } catch {
-            // If database fails, continue without IDs
-        }
-        
-        return loadedCards.map { card in
-            let term = String(card.0.characters)
-            let definition = String(card.1.characters)
-            let key = "\(term)|\(definition)"
-            let flashcardId = flashcardIds[key]
-            
-            return TestingFlashcard(
-                term: term,
-                definition: definition,
-                flashcardId: flashcardId
-            )
-        }
-    }
+    
 }
 
 extension Notification.Name

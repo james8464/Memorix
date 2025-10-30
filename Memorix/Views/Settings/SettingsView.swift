@@ -906,8 +906,7 @@ struct SettingsView: View
             return $settingsManager.settings.memoryLadderSoundsEnabled
         case .flashcardReview:
             return $settingsManager.settings.flashcardReviewSoundsEnabled
-        case .testing:
-            return $settingsManager.settings.testingSoundsEnabled
+        
         }
     }
     
