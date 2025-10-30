@@ -23,22 +23,13 @@ struct MemoryLadderStatsView: View {
                     ProgressView("Loading analytics...")
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else if let error = errorMessage {
-                    VStack(spacing: 16) {
-                        Image(systemName: "exclamationmark.triangle")
-                            .font(.system(size: 48))
-                            .foregroundColor(.orange)
-                        Text("Unable to load analytics")
-                            .font(.title2)
-                            .fontWeight(.semibold)
-                        Text(error)
-                            .foregroundColor(.secondary)
-                            .multilineTextAlignment(.center)
-                        Button("Retry") {
-                            loadAnalyticsData()
-                        }
-                        .buttonStyle(.borderedProminent)
-                    }
-                    .padding()
+                    StatsEmptyStateView(
+                        title: "Unable to load analytics",
+                        message: error,
+                        icon: "exclamationmark.triangle",
+                        actionTitle: nil,
+                        action: nil
+                    )
                 } else if let data = analyticsData {
                     // Header
                     VStack(alignment: .leading, spacing: 8) {
@@ -312,105 +303,73 @@ struct MLSessionDetailView: View {
     @Binding var isPresented: Bool
     
     var body: some View {
-        VStack(spacing: 0) {
-            // Header bar
+        SessionDetailContainer(title: "Memory Ladder Session Details", isPresented: $isPresented) {
             HStack {
-                Text("Session Details")
-                    .font(.title2)
-                    .fontWeight(.bold)
+                Text("Session ID: \(session.sessionId)")
+                    .font(.subheadline)
+                    .foregroundColor(AppColors.textOpacity70)
+            }
+            .padding(.horizontal)
+            .padding(.top, 8)
+            
+            VStack(alignment: .leading, spacing: 12) {
+                Text("Performance")
+                    .font(.title3)
+                    .fontWeight(.semibold)
                     .foregroundColor(AppColors.primaryText)
-                
-                Spacer()
-                
-                Button(action: { isPresented = false }) {
-                    Image(systemName: "xmark.circle.fill")
-                        .font(.title2)
-                        .foregroundColor(AppColors.textOpacity70)
-                }
-                .buttonStyle(.plain)
-            }
-            .padding()
-            .background(AppColors.cardBackground)
-            
-            Divider()
-                .background(AppColors.dividerColor)
-            
-            ScrollView {
-                VStack(alignment: .leading, spacing: 20) {
-                    // Session ID
-                    HStack {
-                        Text("Session ID: \(session.sessionId)")
-                            .font(.subheadline)
-                            .foregroundColor(AppColors.textOpacity70)
-                    }
                     .padding(.horizontal)
-                    .padding(.top, 8)
-                    
-                    // Performance Metrics
-                    VStack(alignment: .leading, spacing: 12) {
-                        Text("Performance")
-                            .font(.title3)
-                            .fontWeight(.semibold)
-                            .foregroundColor(AppColors.primaryText)
-                            .padding(.horizontal)
-                        
-                        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: 2), spacing: 12) {
-                            MetricCard(title: "Highest Level", value: "\(session.highestLevel)", color: .purple)
-                            MetricCard(title: "Total Rounds", value: "\(session.totalRounds)", color: .blue)
-                            MetricCard(title: "Total Score", value: String(format: "%.1f", session.totalScore), color: .green)
-                            MetricCard(title: "Average Score", value: String(format: "%.1f", session.totalScore / Double(session.totalRounds)), color: .orange)
-                        }
-                        .padding(.horizontal)
+                
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: 2), spacing: 12) {
+                    MetricCard(title: "Highest Level", value: "\(session.highestLevel)", color: .purple)
+                    MetricCard(title: "Total Rounds", value: "\(session.totalRounds)", color: .blue)
+                    MetricCard(title: "Total Score", value: String(format: "%.1f", session.totalScore), color: .green)
+                    MetricCard(title: "Average Score", value: String(format: "%.1f", session.totalScore / Double(session.totalRounds)), color: .orange)
+                }
+                .padding(.horizontal)
+            }
+            
+            VStack(alignment: .leading, spacing: 12) {
+                Text("Session Info")
+                    .font(.title3)
+                    .fontWeight(.semibold)
+                    .foregroundColor(AppColors.primaryText)
+                    .padding(.horizontal)
+                
+                VStack(alignment: .leading, spacing: 12) {
+                    InfoRow(label: "Started", value: dateFormatter.string(from: session.startDate))
+                    InfoRow(label: "Ended", value: session.endDate.map(dateFormatter.string) ?? "In Progress")
+                    if let duration = session.duration {
+                        InfoRow(label: "Duration", value: durationFormatter.string(from: duration) ?? "")
                     }
-                    
-                    // Session Info
-                    VStack(alignment: .leading, spacing: 12) {
-                        Text("Session Info")
-                            .font(.title3)
-                            .fontWeight(.semibold)
-                            .foregroundColor(AppColors.primaryText)
-                            .padding(.horizontal)
-                        
-                        VStack(alignment: .leading, spacing: 12) {
-                            InfoRow(label: "Started", value: dateFormatter.string(from: session.startDate))
-                            InfoRow(label: "Ended", value: session.endDate.map(dateFormatter.string) ?? "In Progress")
-                            if let duration = session.duration {
-                                InfoRow(label: "Duration", value: durationFormatter.string(from: duration) ?? "")
-                            }
-                            InfoRow(label: "Total Score", value: String(format: "%.1f", session.totalScore))
-                        }
-                        .padding()
-                        .background(
-                            RoundedRectangle(cornerRadius: 16, style: .continuous)
-                                .fill(Color.clear)
-                                .glassEffect(.regular, in: .rect(cornerRadius: 16))
-                        )
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 16, style: .continuous)
-                                .stroke(AppColors.borderColor, lineWidth: 1)
-                        )
+                    InfoRow(label: "Total Score", value: String(format: "%.1f", session.totalScore))
+                }
+                .padding()
+                .background(
+                    RoundedRectangle(cornerRadius: 16, style: .continuous)
+                        .fill(Color.clear)
+                        .glassEffect(.regular, in: .rect(cornerRadius: 16))
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: 16, style: .continuous)
+                        .stroke(AppColors.borderColor, lineWidth: 1)
+                )
+                .padding(.horizontal)
+            }
+            
+            if !session.rounds.isEmpty {
+                VStack(alignment: .leading, spacing: 12) {
+                    Text("Rounds (\(session.rounds.count))")
+                        .font(.title3)
+                        .fontWeight(.semibold)
+                        .foregroundColor(AppColors.primaryText)
                         .padding(.horizontal)
-                    }
                     
-                    // Individual Rounds
-                    if !session.rounds.isEmpty {
-                        VStack(alignment: .leading, spacing: 12) {
-                            Text("Rounds (\(session.rounds.count))")
-                                .font(.title3)
-                                .fontWeight(.semibold)
-                                .foregroundColor(AppColors.primaryText)
-                                .padding(.horizontal)
-                            
-                            ForEach(session.rounds, id: \.roundId) { round in
-                                RoundRowView(round: round)
-                                    .padding(.horizontal)
-                            }
-                        }
+                    ForEach(session.rounds, id: \.roundId) { round in
+                        RoundRowView(round: round)
+                            .padding(.horizontal)
                     }
                 }
-                .padding(.vertical)
             }
-            .scrollIndicators(.hidden)
         }
         .background(AppColors.background)
     }

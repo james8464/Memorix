@@ -24,22 +24,13 @@ struct TicTacToeStatsView: View {
                     ProgressView("Loading analytics...")
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else if let error = errorMessage {
-                    VStack(spacing: 16) {
-                        Image(systemName: "exclamationmark.triangle")
-                            .font(.system(size: 48))
-                            .foregroundColor(.orange)
-                        Text("Unable to load analytics")
-                            .font(.title2)
-                            .fontWeight(.semibold)
-                        Text(error)
-                            .foregroundColor(.secondary)
-                            .multilineTextAlignment(.center)
-                        Button("Retry") {
-                            loadAnalyticsData()
-                        }
-                        .buttonStyle(.borderedProminent)
-                    }
-                    .padding()
+                    StatsEmptyStateView(
+                        title: "Unable to load analytics",
+                        message: error,
+                        icon: "exclamationmark.triangle",
+                        actionTitle: nil,
+                        action: nil
+                    )
                 } else if let data = analyticsData {
                     // Header
                     VStack(alignment: .leading, spacing: 8) {
@@ -324,113 +315,68 @@ struct TTTSessionDetailView: View {
     @Binding var isPresented: Bool
     
     var body: some View {
-        ZStack(alignment: .topTrailing) {
-            AppColors.background
-                .edgesIgnoringSafeArea(.all)
+        SessionDetailContainer(title: "TicTacToe Session Details", isPresented: $isPresented) {
+            let gamesPlayed = session.games.count
+            let wins = session.games.filter { $0.result == "win" }.count
+            let losses = session.games.filter { $0.result == "loss" }.count
+            let draws = session.games.filter { $0.result == "draw" }.count
+            let winRate = gamesPlayed == 0 ? 0.0 : Double(wins) / Double(gamesPlayed) * 100.0
+            let avgAccuracy = session.games.isEmpty ? 0.0 : session.games.map { $0.humanAccuracy }.reduce(0, +) / Double(session.games.count)
+            let aiDepthString = session.aiDepth.map { String($0) } ?? "N/A"
             
-            RoundedRectangle(cornerRadius: 24, style: .continuous)
-                .fill(Color.clear)
-                .glassEffect(.regular, in: .rect(cornerRadius: 24))
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 16), count: 2), spacing: 16) {
+                TTTStatCard(title: "Games Played", value: "\(gamesPlayed)", icon: "gamecontroller.fill", color: .blue)
+                TTTStatCard(title: "Wins", value: "\(wins)", icon: "crown.fill", color: .yellow)
+                TTTStatCard(title: "Losses", value: "\(losses)", icon: "xmark.circle.fill", color: .red)
+                TTTStatCard(title: "Draws", value: "\(draws)", icon: "equal.circle.fill", color: .gray)
+                TTTStatCard(title: "Win Rate", value: String(format: "%.1f%%", winRate), icon: "percent", color: .purple)
+                TTTStatCard(title: "Avg Accuracy", value: String(format: "%.1f%%", avgAccuracy * 100), icon: "target", color: .cyan)
+                TTTStatCard(title: "AI Depth", value: aiDepthString, icon: "brain", color: .mint)
+            }
+            .padding(.horizontal)
+            
+            VStack(alignment: .leading, spacing: 16) {
+                Text("Session Information")
+                    .font(.title3)
+                    .fontWeight(.semibold)
+                    .foregroundColor(AppColors.primaryText)
+                    .padding(.horizontal)
+                
+                VStack(spacing: 12) {
+                    InfoRowView(label: "Started", value: dateFormatter.string(from: session.startDate))
+                    InfoRowView(label: "Ended", value: session.endDate.map(dateFormatter.string) ?? "In Progress")
+                    if let duration = session.duration {
+                        InfoRowView(label: "Duration", value: durationFormatter.string(from: duration) ?? "")
+                    }
+                    InfoRowView(label: "AI Depth", value: aiDepthString)
+                }
+                .padding()
+                .background(
+                    RoundedRectangle(cornerRadius: 24, style: .continuous)
+                        .fill(Color.clear)
+                        .glassEffect(.regular, in: .rect(cornerRadius: 24))
+                )
                 .overlay(
                     RoundedRectangle(cornerRadius: 24, style: .continuous)
                         .stroke(AppColors.borderColor, lineWidth: 1)
                 )
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .padding(.horizontal)
+            }
             
-            ScrollView(showsIndicators: false) {
-                VStack(alignment: .leading, spacing: 24) {
-                    // Header
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text("TicTacToe Session Details")
-                            .font(.largeTitle)
-                            .fontWeight(.bold)
-                            .foregroundColor(AppColors.primaryText)
-                        
-                        Text("Detailed performance and game info for this session")
-                            .font(.subheadline)
-                            .foregroundColor(AppColors.textOpacity70)
-                    }
-                    .padding(.horizontal)
-                    
-                    // Calculate metrics outside LazyVGrid for reuse
-                    let gamesPlayed = session.games.count
-                    let wins = session.games.filter { $0.result == "win" }.count
-                    let losses = session.games.filter { $0.result == "loss" }.count
-                    let draws = session.games.filter { $0.result == "draw" }.count
-                    let winRate = gamesPlayed == 0 ? 0.0 : Double(wins) / Double(gamesPlayed) * 100.0
-                    let avgAccuracy = session.games.isEmpty ? 0.0 : session.games.map { $0.humanAccuracy }.reduce(0, +) / Double(session.games.count)
-                    let aiDepthString = session.aiDepth.map { String($0) } ?? "N/A"
-                    
-                    // Stat Cards
-                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 16), count: 2), spacing: 16) {
-                        TTTStatCard(title: "Games Played", value: "\(gamesPlayed)", icon: "gamecontroller.fill", color: .blue)
-                        TTTStatCard(title: "Wins", value: "\(wins)", icon: "crown.fill", color: .yellow)
-                        TTTStatCard(title: "Losses", value: "\(losses)", icon: "xmark.circle.fill", color: .red)
-                        TTTStatCard(title: "Draws", value: "\(draws)", icon: "equal.circle.fill", color: .gray)
-                        TTTStatCard(title: "Win Rate", value: String(format: "%.1f%%", winRate), icon: "percent", color: .purple)
-                        TTTStatCard(title: "Avg Accuracy", value: String(format: "%.1f%%", avgAccuracy * 100), icon: "target", color: .cyan)
-                        TTTStatCard(title: "AI Depth", value: aiDepthString, icon: "brain", color: .mint)
-                    }
-                    .padding(.horizontal)
-                    
-                    // Session Info Section
-                    VStack(alignment: .leading, spacing: 16) {
-                        Text("Session Information")
-                            .font(.title3)
-                            .fontWeight(.semibold)
-                            .foregroundColor(AppColors.primaryText)
-                            .padding(.horizontal)
-                        
-                        VStack(spacing: 12) {
-                            InfoRowView(label: "Started", value: dateFormatter.string(from: session.startDate))
-                            InfoRowView(label: "Ended", value: session.endDate.map(dateFormatter.string) ?? "In Progress")
-                            if let duration = session.duration {
-                                InfoRowView(label: "Duration", value: durationFormatter.string(from: duration) ?? "")
-                            }
-                            InfoRowView(label: "AI Depth", value: aiDepthString)
-                        }
-                        .padding()
-                        .background(
-                            RoundedRectangle(cornerRadius: 24, style: .continuous)
-                                .fill(Color.clear)
-                                .glassEffect(.regular, in: .rect(cornerRadius: 24))
-                        )
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 24, style: .continuous)
-                                .stroke(AppColors.borderColor, lineWidth: 1)
-                        )
+            if !session.games.isEmpty {
+                VStack(alignment: .leading, spacing: 16) {
+                    Text("Games (\(session.games.count))")
+                        .font(.title3)
+                        .fontWeight(.semibold)
+                        .foregroundColor(AppColors.primaryText)
                         .padding(.horizontal)
-                    }
                     
-                    // Individual Games Section
-                    if !session.games.isEmpty {
-                        VStack(alignment: .leading, spacing: 16) {
-                            Text("Games (\(session.games.count))")
-                                .font(.title3)
-                                .fontWeight(.semibold)
-                                .foregroundColor(AppColors.primaryText)
-                                .padding(.horizontal)
-                            
-                            ForEach(session.games, id: \.gameId) { game in
-                                GameRow(game: game)
-                                    .padding(.horizontal)
-                            }
-                        }
+                    ForEach(session.games, id: \.gameId) { game in
+                        GameRow(game: game)
+                            .padding(.horizontal)
                     }
-                    
-                    Spacer(minLength: 20)
                 }
-                .padding(.vertical, 20)
             }
-            
-            Button(action: { isPresented = false }) {
-                Image(systemName: "xmark")
-                    .foregroundColor(AppColors.textOpacity85)
-                    .font(.title2)
-                    .padding(12)
-            }
-            .buttonStyle(.plain)
-            .padding([.top, .trailing], 12)
         }
         .frame(width: 800, height: 600)
     }

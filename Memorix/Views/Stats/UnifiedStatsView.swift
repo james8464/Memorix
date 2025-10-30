@@ -23,75 +23,18 @@ struct UnifiedStatsView: View {
     }
     
     var body: some View {
-        VStack(spacing: 0) {
-            // Set selector
-            HStack {
-                Text("Flashcard Set:")
-                    .font(.headline)
-                    .foregroundColor(AppColors.primaryText)
+        VStack(spacing: 16) {
+            // Toolbar area
+            HStack(spacing: 12) {
+                SetPickerPill(availableSets: availableSets,
+                              selectedSetId: $selectedSetId,
+                              isLoading: isLoadingSets)
                 
-                Picker("Select Set", selection: $selectedSetId) {
-                    Text("All Sets").tag(nil as Int?)
-                    ForEach(availableSets, id: \.id) { set in
-                        Text(set.name).tag(set.id as Int?)
-                    }
-                }
-                .pickerStyle(.menu)
-                .frame(maxWidth: 200)
+                Spacer(minLength: 8)
                 
-                Spacer()
-                
-                if isLoadingSets {
-                    ProgressView()
-                        .scaleEffect(0.8)
-                        .tint(AppColors.primaryText)
-                }
+                LiquidGlassTabBar(selection: $selectedTab, tabs: GameModeTab.allCases)
             }
             .padding(.horizontal)
-            .padding(.vertical, 8)
-            .background(AppColors.cardBackground)
-            
-            Divider()
-                .background(AppColors.dividerColor)
-            
-            // Tab selector
-            HStack(spacing: 0) {
-                ForEach(GameModeTab.allCases, id: \.self) { tab in
-                    Button(action: {
-                        selectedTab = tab
-                    }) {
-                        VStack(spacing: 8) {
-                            Image(systemName: tab.icon)
-                                .font(.title2)
-                            Text(tab.rawValue)
-                                .font(.caption)
-                        }
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 12)
-                        .background(
-                            RoundedRectangle(cornerRadius: selectedTab == tab ? 12 : 0, style: .continuous)
-                                .fill(selectedTab == tab ? AppColors.accentColorLight : Color.clear)
-                        )
-                        .foregroundColor(selectedTab == tab ? AppColors.accentColor : AppColors.textOpacity70)
-                    }
-                    .buttonStyle(.plain)
-                }
-            }
-            .padding(.horizontal)
-            .padding(.top, 8)
-            .background(
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .fill(Color.clear)
-                    .glassEffect(.regular, in: .rect(cornerRadius: 12))
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .stroke(AppColors.borderColor, lineWidth: 1)
-            )
-            .padding(.horizontal)
-            
-            Divider()
-                .background(AppColors.dividerColor)
             
             // Content for selected tab
             Group {
@@ -105,6 +48,7 @@ struct UnifiedStatsView: View {
                 }
             }
         }
+        .padding(.top, 8)
         .onAppear {
             loadAvailableSets()
         }
@@ -120,5 +64,103 @@ struct UnifiedStatsView: View {
                 self.isLoadingSets = false
             }
         }
+    }
+}
+
+// MARK: - Set Picker Pill
+private struct SetPickerPill: View {
+    let availableSets: [FlashcardSetInfo]
+    @Binding var selectedSetId: Int?
+    let isLoading: Bool
+    
+    var body: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "square.stack.3d.up")
+                .font(.headline)
+                .foregroundColor(AppColors.textOpacity85)
+            
+            Picker("Select Set", selection: $selectedSetId) {
+                Text("All Sets").tag(nil as Int?)
+                ForEach(availableSets, id: \.id) { set in
+                    Text(set.name).tag(set.id as Int?)
+                }
+            }
+            .labelsHidden()
+            .pickerStyle(.menu)
+            .frame(minWidth: 160)
+            
+            if isLoading {
+                ProgressView()
+                    .scaleEffect(0.8)
+                    .tint(AppColors.textOpacity85)
+            }
+        }
+        .padding(.vertical, 8)
+        .padding(.horizontal, 12)
+        .background(
+            Capsule(style: .continuous)
+                .fill(Color.clear)
+                .glassEffect(.regular, in: .capsule)
+        )
+        .overlay(
+            Capsule(style: .continuous)
+                .stroke(AppColors.borderColor, lineWidth: 1)
+        )
+    }
+}
+
+// MARK: - Liquid Glass Tab Bar
+private struct LiquidGlassTabBar: View {
+    @Binding var selection: UnifiedStatsView.GameModeTab
+    let tabs: [UnifiedStatsView.GameModeTab]
+    
+    var body: some View {
+        GeometryReader { proxy in
+            let width = proxy.size.width
+            let segment = max((width - 12) / CGFloat(max(tabs.count, 1)), 44)
+            let index = CGFloat(tabs.firstIndex(of: selection) ?? 0)
+            
+            ZStack(alignment: .leading) {
+                // Glass container
+                Capsule(style: .continuous)
+                    .fill(AppColors.cardBackground.opacity(0.12))
+                    .glassEffect(.regular, in: .capsule)
+                    .overlay(
+                        Capsule(style: .continuous)
+                            .stroke(AppColors.borderColor, lineWidth: 1)
+                    )
+                
+                // Animated selection pill
+                Capsule(style: .continuous)
+                    .fill(AppColors.accentColorLight)
+                    .frame(width: segment - 8, height: 32)
+                    .offset(x: 6 + index * segment)
+                    .shadow(color: AppColors.accentColor.opacity(0.12), radius: 8, x: 0, y: 2)
+                    .animation(.interpolatingSpring(stiffness: 220, damping: 24), value: selection)
+                
+                // Tabs
+                HStack(spacing: 0) {
+                    ForEach(Array(tabs.enumerated()), id: \.offset) { item in
+                        let tab = item.element
+                        Button {
+                            selection = tab
+                        } label: {
+                            HStack(spacing: 6) {
+                                Image(systemName: tab.icon)
+                                    .font(.body)
+                                Text(tab.rawValue)
+                                    .font(.callout)
+                            }
+                            .frame(width: segment, height: 44)
+                            .contentShape(Rectangle())
+                            .foregroundColor(selection == tab ? AppColors.accentColor : AppColors.textOpacity85)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+            }
+        }
+        .frame(height: 44)
+        .padding(6)
     }
 }

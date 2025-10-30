@@ -68,22 +68,13 @@ struct BlocksStatsView: View {
                     ProgressView("Loading analytics...")
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else if let error = errorMessage {
-                    VStack(spacing: 16) {
-                        Image(systemName: "exclamationmark.triangle")
-                            .font(.system(size: 48))
-                            .foregroundColor(.orange)
-                        Text("Unable to load analytics")
-                            .font(.title2)
-                            .fontWeight(.semibold)
-                        Text(error)
-                            .foregroundColor(.secondary)
-                            .multilineTextAlignment(.center)
-                        Button("Retry") {
-                            loadAnalyticsData()
-                        }
-                        .buttonStyle(.borderedProminent)
-                    }
-                    .padding()
+                    StatsEmptyStateView(
+                        title: "Unable to load analytics",
+                        message: error,
+                        icon: "exclamationmark.triangle",
+                        actionTitle: nil,
+                        action: nil
+                    )
                 } else if let data = analyticsData {
                     // Header
                     VStack(alignment: .leading, spacing: 8) {
@@ -317,14 +308,11 @@ struct BlocksStatsView: View {
 struct SessionRowButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .scaleEffect(configuration.isPressed ? 0.98 : 1.0)
-            .opacity(configuration.isPressed ? 0.8 : 1.0)
             .background(
                 RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .fill(configuration.isPressed ? AppColors.selectionBackground : Color.clear)
-                    .opacity(configuration.isPressed ? 1.0 : 0.0)
+                    .fill(AppColors.selectionBackground)
+                    .opacity(configuration.isPressed ? 0.08 : 0.0)
             )
-            .animation(.easeInOut(duration: 0.1), value: configuration.isPressed)
     }
 }
 
@@ -593,174 +581,153 @@ struct BlocksSessionDetailView: View {
     }
     
     var body: some View {
-        ZStack(alignment: .topTrailing) {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 20) {
-                    // Session ID (subtle, small text)
-                    HStack {
-                        Text("Session ID: \(sessionDetail.sessionId)")
-                            .font(.subheadline)
-                            .foregroundColor(AppColors.textOpacity70)
-                    }
-                    .padding(.horizontal)
-                    .padding(.top, 8)
-                    
-                    // Basic Stats
-                    LazyVGrid(columns: [
-                        GridItem(.flexible(), spacing: 12),
-                        GridItem(.flexible(), spacing: 12)
-                    ], spacing: 12) {
-                        StatCard(
-                            title: "Score",
-                            value: "\(sessionDetail.score)",
-                            icon: "star.fill",
-                            color: .yellow
-                        )
-                        
-                        StatCard(
-                            title: "Blocks Placed",
-                            value: "\(sessionDetail.blocksPlaced)",
-                            icon: "square.grid.3x3.fill",
-                            color: .purple
-                        )
-                        
-                        StatCard(
-                            title: "Lines Cleared",
-                            value: "\(sessionDetail.linesCleared)",
-                            icon: "minus.rectangle.fill",
-                            color: .orange
-                        )
-                        
-                        StatCard(
-                            title: "Hints Used",
-                            value: "\(sessionDetail.hintsUsed)",
-                            icon: "lightbulb.fill",
-                            color: .cyan
-                        )
-                        
-                        StatCard(
-                            title: "Accuracy",
-                            value: String(format: "%.1f%%", sessionDetail.accuracy * 100),
-                            icon: "target",
-                            color: .purple
-                        )
-                        
-                        StatCard(
-                            title: "Hints Efficiency",
-                            value: String(format: "%.2f", sessionDetail.hintsEfficiency),
-                            icon: "chart.bar.fill",
-                            color: .cyan
-                        )
-                    }
-                    .padding(.horizontal)
-                    
-                // Session Info
-                VStack(alignment: .leading, spacing: 12) {
-                    Text("Session Information")
-                        .font(.title3)
-                        .fontWeight(.semibold)
-                        .foregroundColor(AppColors.primaryText)
-                        .padding(.horizontal)
-                    
-                    VStack(alignment: .leading, spacing: 12) {
-                        InfoRowView(label: "Started", value: dateFormatter.string(from: sessionDetail.startDate))
-                        
-                        if let endDate = sessionDetail.endDate {
-                            InfoRowView(label: "Ended", value: dateFormatter.string(from: endDate))
-                        }
-                        
-                        if let duration = sessionDetail.duration {
-                            InfoRowView(label: "Duration", value: durationFormatter.string(from: duration) ?? "")
-                        }
-                        
-                        InfoRowView(label: "Questions", value: "\(sessionDetail.questionsCorrect)/\(sessionDetail.questionsTotal)")
-                    }
-                    .padding()
-                    .background(
-                        RoundedRectangle(cornerRadius: 16, style: .continuous)
-                            .fill(Color.clear)
-                            .glassEffect(.regular, in: .rect(cornerRadius: 16))
-                    )
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 16, style: .continuous)
-                            .stroke(AppColors.borderColor, lineWidth: 1)
-                    )
-                    .padding(.horizontal)
-                }
-                
-                // Placement Heat Map (if available)
-                if let placementDataJSON = sessionDetail.placementData, !placementDataJSON.isEmpty {
-                    if let tracker = PlacementTracker.fromJSON(placementDataJSON) {
-                        let heatMapData = tracker.getHeatMapData()
-                        let maxValue = heatMapData.flatMap { $0 }.max() ?? 1
-                        
-                        if maxValue > 0 {
-                            VStack(alignment: .leading, spacing: 12) {
-                                Text("Placement Heat Map")
-                                    .font(.title3)
-                                    .fontWeight(.semibold)
-                                    .foregroundColor(AppColors.primaryText)
-                                    .padding(.horizontal)
-                                
-                                HeatMapView(heatMapData: heatMapData)
-                                    .padding(.horizontal)
-                                
-                                // Heat Map Legend
-                                HStack(spacing: 8) {
-                                    Text("Low")
-                                        .font(.caption)
-                                        .foregroundColor(AppColors.textOpacity70)
-                                    
-                                    Rectangle()
-                                        .fill(
-                                            LinearGradient(
-                                                colors: [
-                                                    Color.blue.opacity(0.3),
-                                                    Color.yellow.opacity(0.6),
-                                                    Color.red.opacity(0.8)
-                                                ],
-                                                startPoint: .leading,
-                                                endPoint: .trailing
-                                            )
-                                        )
-                                        .frame(height: 16)
-                                        .cornerRadius(8)
-                                    
-                                    Text("High")
-                                        .font(.caption)
-                                        .foregroundColor(AppColors.textOpacity70)
-                                }
-                                .padding(.horizontal)
-                                .padding(.bottom, 8)
-                            }
-                            .padding(.vertical, 8)
-                            .background(
-                                RoundedRectangle(cornerRadius: 16, style: .continuous)
-                                    .fill(Color.clear)
-                                    .glassEffect(.regular, in: .rect(cornerRadius: 16))
-                            )
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 16, style: .continuous)
-                                    .stroke(AppColors.borderColor, lineWidth: 1)
-                            )
-                            .padding(.horizontal)
-                        }
-                    }
-                }
-                }
-                .padding(.vertical)
-            }
-            .scrollIndicators(.never)
-            
-            // Close button (top-right)
-            Button(action: { isPresented = false }) {
-                Image(systemName: "xmark.circle.fill")
-                    .font(.title2)
+        SessionDetailContainer(title: "Blocks Session Details", isPresented: $isPresented) {
+            HStack {
+                Text("Session ID: \(sessionDetail.sessionId)")
+                    .font(.subheadline)
                     .foregroundColor(AppColors.textOpacity70)
-                    .background(Circle().fill(AppColors.cardBackground).glassEffect(.regular))
             }
-            .buttonStyle(.plain)
-            .padding()
+            .padding(.horizontal)
+            .padding(.top, 8)
+            
+            LazyVGrid(columns: [
+                GridItem(.flexible(), spacing: 12),
+                GridItem(.flexible(), spacing: 12)
+            ], spacing: 12) {
+                StatCard(
+                    title: "Score",
+                    value: "\(sessionDetail.score)",
+                    icon: "star.fill",
+                    color: .yellow
+                )
+                
+                StatCard(
+                    title: "Blocks Placed",
+                    value: "\(sessionDetail.blocksPlaced)",
+                    icon: "square.grid.3x3.fill",
+                    color: .purple
+                )
+                
+                StatCard(
+                    title: "Lines Cleared",
+                    value: "\(sessionDetail.linesCleared)",
+                    icon: "minus.rectangle.fill",
+                    color: .orange
+                )
+                
+                StatCard(
+                    title: "Hints Used",
+                    value: "\(sessionDetail.hintsUsed)",
+                    icon: "lightbulb.fill",
+                    color: .cyan
+                )
+                
+                StatCard(
+                    title: "Accuracy",
+                    value: String(format: "%.1f%%", sessionDetail.accuracy * 100),
+                    icon: "target",
+                    color: .purple
+                )
+                
+                StatCard(
+                    title: "Hints Efficiency",
+                    value: String(format: "%.2f", sessionDetail.hintsEfficiency),
+                    icon: "chart.bar.fill",
+                    color: .cyan
+                )
+            }
+            .padding(.horizontal)
+            
+            VStack(alignment: .leading, spacing: 12) {
+                Text("Session Information")
+                    .font(.title3)
+                    .fontWeight(.semibold)
+                    .foregroundColor(AppColors.primaryText)
+                    .padding(.horizontal)
+                
+                VStack(alignment: .leading, spacing: 12) {
+                    InfoRowView(label: "Started", value: dateFormatter.string(from: sessionDetail.startDate))
+                    
+                    if let endDate = sessionDetail.endDate {
+                        InfoRowView(label: "Ended", value: dateFormatter.string(from: endDate))
+                    }
+                    
+                    if let duration = sessionDetail.duration {
+                        InfoRowView(label: "Duration", value: durationFormatter.string(from: duration) ?? "")
+                    }
+                    
+                    InfoRowView(label: "Questions", value: "\(sessionDetail.questionsCorrect)/\(sessionDetail.questionsTotal)")
+                }
+                .padding()
+                .background(
+                    RoundedRectangle(cornerRadius: 16, style: .continuous)
+                        .fill(Color.clear)
+                        .glassEffect(.regular, in: .rect(cornerRadius: 16))
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: 16, style: .continuous)
+                        .stroke(AppColors.borderColor, lineWidth: 1)
+                )
+                .padding(.horizontal)
+            }
+            
+            if let placementDataJSON = sessionDetail.placementData, !placementDataJSON.isEmpty {
+                if let tracker = PlacementTracker.fromJSON(placementDataJSON) {
+                    let heatMapData = tracker.getHeatMapData()
+                    let maxValue = heatMapData.flatMap { $0 }.max() ?? 1
+                    
+                    if maxValue > 0 {
+                        VStack(alignment: .leading, spacing: 12) {
+                            Text("Placement Heat Map")
+                                .font(.title3)
+                                .fontWeight(.semibold)
+                                .foregroundColor(AppColors.primaryText)
+                                .padding(.horizontal)
+                            
+                            HeatMapView(heatMapData: heatMapData)
+                                .padding(.horizontal)
+                            
+                            HStack(spacing: 8) {
+                                Text("Low")
+                                    .font(.caption)
+                                    .foregroundColor(AppColors.textOpacity70)
+                                
+                                Rectangle()
+                                    .fill(
+                                        LinearGradient(
+                                            colors: [
+                                                Color.blue.opacity(0.3),
+                                                Color.yellow.opacity(0.6),
+                                                Color.red.opacity(0.8)
+                                            ],
+                                            startPoint: .leading,
+                                            endPoint: .trailing
+                                        )
+                                    )
+                                    .frame(height: 16)
+                                    .cornerRadius(8)
+                                
+                                Text("High")
+                                    .font(.caption)
+                                    .foregroundColor(AppColors.textOpacity70)
+                            }
+                            .padding(.horizontal)
+                            .padding(.bottom, 8)
+                        }
+                        .padding(.vertical, 8)
+                        .background(
+                            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                                .fill(Color.clear)
+                                .glassEffect(.regular, in: .rect(cornerRadius: 16))
+                        )
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                                .stroke(AppColors.borderColor, lineWidth: 1)
+                        )
+                        .padding(.horizontal)
+                    }
+                }
+            }
         }
         .frame(maxWidth: .infinity)
         .background(AppColors.background)
