@@ -4,19 +4,21 @@ import SQLite3
 
 fileprivate let SQLITE_TRANSIENT = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
 
-struct MemoryLadderStatsView: View {
+struct MemoryLadderStatsView: View
+{
     let selectedSetId: Int?
-    
+
     @State private var analyticsData: MLAnalyticsData?
     @State private var allSessions: [MLSessionSummary] = []
     @State private var isLoading = true
     @State private var errorMessage: String?
     @State private var showSessionDetail = false
     @State private var selectedSessionDetail: MLSessionDetail?
-    
-    private let mlDAO = LadderSessionDao.shared
-    
-    var body: some View {
+
+    private let mlDao = LadderSessionDao.shared
+
+    var body: some View
+    {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
                 if let error = errorMessage {
@@ -41,10 +43,14 @@ struct MemoryLadderStatsView: View {
                     .padding(.horizontal)
                     
                     // Statistics Cards
-                    LazyVGrid(columns: [
-                        GridItem(.flexible()),
-                        GridItem(.flexible())
-                    ], spacing: 16) {
+                    LazyVGrid(
+                        columns: [
+                            GridItem(.flexible()),
+                            GridItem(.flexible())
+                        ],
+                        spacing: 16
+                    )
+                    {
                         StatCard(
                             title: "Total Sessions",
                             value: "\(data.totalSessions)",
@@ -90,14 +96,17 @@ struct MemoryLadderStatsView: View {
                     .padding(.horizontal)
                     
                     // Level Progression
-                    VStack(alignment: .leading, spacing: 12) {
+                    VStack(alignment: .leading, spacing: 12)
+                    {
                         Text("Level Achievement")
                             .font(.title2)
                             .fontWeight(.semibold)
                         .padding(.horizontal)
                         
-                        HStack {
-                            VStack(alignment: .leading) {
+                        HStack
+                        {
+                            VStack(alignment: .leading)
+                            {
                                 Text("Highest Level")
                                     .font(.headline)
                                 Text("Level \(data.highestLevelReached)")
@@ -108,7 +117,8 @@ struct MemoryLadderStatsView: View {
                             
                             Spacer()
                             
-                            VStack(alignment: .trailing) {
+                            VStack(alignment: .trailing)
+                            {
                                 Text("Average Level")
                                     .font(.headline)
                                 Text(String(format: "%.1f", data.averageLevel))
@@ -123,18 +133,23 @@ struct MemoryLadderStatsView: View {
                     }
                     
                     // All Sessions
-                    if !allSessions.isEmpty {
-                        VStack(alignment: .leading, spacing: 12) {
+                    if !allSessions.isEmpty
+                    {
+                        VStack(alignment: .leading, spacing: 12)
+                        {
                             Text("All Sessions")
                                 .font(.title2)
                                 .fontWeight(.semibold)
                                 .padding(.horizontal)
                             
-                            LazyVStack(spacing: 8) {
+                            LazyVStack(spacing: 8)
+                            {
                                 ForEach(allSessions, id: \.sessionId) { session in
-                                    Button(action: {
+                                    Button(action:
+                                    {
                                         presentSessionDetail(sessionId: session.sessionId)
-                                    }) {
+                                    })
+                                    {
                                         MLSessionRowView(session: session)
                                     }
                                     .buttonStyle(SessionRowButtonStyle())
@@ -156,84 +171,108 @@ struct MemoryLadderStatsView: View {
             .padding(.vertical)
         }
         .scrollIndicators(.hidden)
-        .onAppear {
+        .onAppear
+        {
             loadAnalyticsData()
         }
-        .onChange(of: selectedSetId) { _ in
+        .onChange(of: selectedSetId)
+        {
             loadAnalyticsData()
         }
-        .sheet(isPresented: $showSessionDetail) {
-            if let sessionDetail = selectedSessionDetail {
-                MLSessionDetailView(session: sessionDetail, isPresented: $showSessionDetail)
-                    .frame(width: 800, height: 600)
+        .sheet(isPresented: $showSessionDetail)
+        {
+            if let _detail = selectedSessionDetail
+            {
+                MLSessionDetailView(
+                    session: _detail,
+                    isPresented: $showSessionDetail
+                )
+                .frame(width: 800, height: 600)
             }
         }
     }
     
-    private func loadAnalyticsData() {
+    // loads memory ladder analytics and session summaries for the current user
+    private func loadAnalyticsData()
+    {
         isLoading = true
         errorMessage = nil
-        
-        guard let ids = getUserIdAndSetId() else {
+
+        guard let _ids = getUserIdAndSetId() else
+        {
             errorMessage = "No user logged in or no sets found"
             isLoading = false
             return
         }
-        
-        DispatchQueue.global(qos: .userInitiated).async {
-            let data = self.mlDAO.getAnalyticsData(userId: Int(ids.userId), setId: Int(ids.setId))
-            let sessions = self.mlDAO.getAllSessions(userId: Int(ids.userId), setId: Int(ids.setId))
-            
-            DispatchQueue.main.async {
-                self.analyticsData = data
-                self.allSessions = sessions
-                self.isLoading = false
-                
-                if data == nil {
-                    self.errorMessage = "No analytics data available"
+
+        DispatchQueue.global(qos: .userInitiated).async
+        {
+            let _data = mlDao.getAnalyticsData(
+                userId: Int(_ids.userId),
+                setId: Int(_ids.setId)
+            )
+
+            let _sessions = mlDao.getAllSessions(
+                userId: Int(_ids.userId),
+                setId: Int(_ids.setId)
+            )
+
+            DispatchQueue.main.async
+            {
+                analyticsData = _data
+                allSessions = _sessions
+                isLoading = false
+
+                if _data == nil
+                {
+                    errorMessage = "No analytics data available"
                 }
             }
         }
     }
     
-    private func getUserIdAndSetId() -> (userId: Int64, setId: Int64)? {
-        guard let username = UserSession.currentUsername else { return nil }
-        
-        do {
+    // resolves current user id and a set id to scope ladder analytics
+    private func getUserIdAndSetId() -> (userId: Int64, setId: Int64)?
+    {
+        guard let _username = UserSession.currentUsername else { return nil }
+
+        do
+        {
             _ = try DatabaseManager.ensureDatabaseExists()
-            var db: OpaquePointer?
-            guard sqlite3_open(DatabaseManager.databaseURL.path, &db) == SQLITE_OK else {
-                return nil
+
+            var _db: OpaquePointer?
+            guard sqlite3_open(DatabaseManager.databaseURL.path, &_db) == SQLITE_OK else { return nil }
+            defer { sqlite3_close(_db) }
+
+            var _userId: Int64 = 0
+            var _stmt: OpaquePointer?
+
+            let _userSql = "SELECT id FROM users WHERE username = ? LIMIT 1;"
+            if sqlite3_prepare_v2(_db, _userSql, -1, &_stmt, nil) == SQLITE_OK
+            {
+                sqlite3_bind_text(_stmt, 1, _username, -1, SQLITE_TRANSIENT)
+                if sqlite3_step(_stmt) == SQLITE_ROW { _userId = sqlite3_column_int64(_stmt, 0) }
+                sqlite3_finalize(_stmt)
             }
-            defer { sqlite3_close(db) }
-            
-            var userId: Int64 = 0
-            var stmt: OpaquePointer?
-            let userSQL = "SELECT id FROM users WHERE username = ? LIMIT 1;"
-            if sqlite3_prepare_v2(db, userSQL, -1, &stmt, nil) == SQLITE_OK {
-                sqlite3_bind_text(stmt, 1, username, -1, SQLITE_TRANSIENT)
-                if sqlite3_step(stmt) == SQLITE_ROW {
-                    userId = sqlite3_column_int64(stmt, 0)
-                }
-                sqlite3_finalize(stmt)
-            }
-            
-            let setId = selectedSetId ?? 1 // Default to set 1 if no specific set selected
-            return (userId: userId, setId: Int64(setId))
-        } catch {
-            return nil
+
+            // when no specific set is chosen, pass through the selectedSetId (or 1 as legacy default)
+            let _setId = selectedSetId ?? 1
+            return (userId: _userId, setId: Int64(_setId))
         }
+        catch { return nil }
     }
     
-    private func presentSessionDetail(sessionId: Int64) {
-        guard let ids = getUserIdAndSetId() else { return }
-        
-        DispatchQueue.global(qos: .userInitiated).async {
-            let detail = self.mlDAO.getSessionDetail(sessionId: sessionId)
-            
-            DispatchQueue.main.async {
-                self.selectedSessionDetail = detail
-                self.showSessionDetail = true
+    // fetches a ladder session and opens the detail sheet
+    private func presentSessionDetail(sessionId: Int64)
+    {
+        DispatchQueue.global(qos: .userInitiated).async
+        {
+            let _detail = mlDao.getSessionDetail(sessionId: sessionId)
+
+            DispatchQueue.main.async
+            {
+                selectedSessionDetail = _detail
+                showSessionDetail = true
             }
         }
     }

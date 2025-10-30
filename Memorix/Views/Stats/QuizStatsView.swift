@@ -1,16 +1,18 @@
 import SwiftUI
 import Foundation
 
-struct QuizStatsView: View {
+struct QuizStatsView: View
+{
     let selectedSetId: Int?
     @State private var analyticsData: QuizAnalyticsData?
     @State private var allSessions: [QuizSessionSummary] = []
     @State private var errorMessage: String?
     @State private var selectedSessionDetail: QuizSessionDetail? = nil
 
-    private let dao = QuizSessionDAO.shared
+    private let quizDao = QuizSessionDAO.shared
 
-    var body: some View {
+    var body: some View
+    {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
                 if let error = errorMessage {
@@ -32,7 +34,11 @@ struct QuizStatsView: View {
                     }
                     .padding(.horizontal)
 
-                    LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 16) {
+                    LazyVGrid(
+                        columns: [GridItem(.flexible()), GridItem(.flexible())],
+                        spacing: 16
+                    )
+                    {
                         StatCard(title: "Total Sessions", value: "\(data.totalSessions)", icon: "doc.on.clipboard", color: .blue)
                         StatCard(title: "Total Questions", value: "\(data.totalQuestions)", icon: "list.number", color: .green)
                         StatCard(title: "Correct", value: "\(data.totalCorrect)", icon: "checkmark.circle.fill", color: .teal)
@@ -40,16 +46,23 @@ struct QuizStatsView: View {
                     }
                     .padding(.horizontal)
 
-                    if !allSessions.isEmpty {
-                        VStack(alignment: .leading, spacing: 12) {
+                    if !allSessions.isEmpty
+                    {
+                        VStack(alignment: .leading, spacing: 12)
+                        {
                             Text("All Sessions")
                                 .font(.title2)
                                 .fontWeight(.semibold)
                                 .padding(.horizontal)
 
-                            LazyVStack(spacing: 8) {
+                            LazyVStack(spacing: 8)
+                            {
                                 ForEach(allSessions, id: \.sessionId) { session in
-                                    Button(action: { presentSessionDetail(sessionId: session.sessionId) }) {
+                                    Button(action:
+                                    {
+                                        presentSessionDetail(sessionId: session.sessionId)
+                                    })
+                                    {
                                         HStack {
                                             VStack(alignment: .leading, spacing: 4) {
                                                 Text("\(session.questionsTotal) questions")
@@ -61,7 +74,14 @@ struct QuizStatsView: View {
                                                     .foregroundColor(AppColors.textOpacity70)
                                             }
                                             Spacer()
-                                            Text(String(format: "%.0f%%", session.questionsTotal > 0 ? Double(session.questionsCorrect) / Double(session.questionsTotal) * 100 : 0))
+                                            Text(
+                                                String(
+                                                    format: "%.0f%%",
+                                                    session.questionsTotal > 0
+                                                        ? Double(session.questionsCorrect) / Double(session.questionsTotal) * 100
+                                                        : 0
+                                                )
+                                            )
                                                 .font(.caption)
                                                 .foregroundColor(AppColors.textOpacity70)
                                         }
@@ -95,26 +115,66 @@ struct QuizStatsView: View {
             .padding(.vertical)
         }
         .scrollIndicators(.never)
-        .onAppear { loadAnalyticsData() }
-        .onChange(of: selectedSetId) { _ in loadAnalyticsData() }
-        .sheet(item: $selectedSessionDetail) { detail in
-            QuizSessionDetailView(session: detail, isPresented: Binding(get: { selectedSessionDetail != nil }, set: { if !$0 { selectedSessionDetail = nil } }))
-                .frame(width: 800, height: 600)
+        .onAppear
+        {
+            loadAnalyticsData()
+        }
+        .onChange(of: selectedSetId)
+        {
+            loadAnalyticsData()
+        }
+        .sheet(item: $selectedSessionDetail)
+        { detail in
+            QuizSessionDetailView(
+                session: detail,
+                isPresented: Binding(
+                    get: { selectedSessionDetail != nil },
+                    set: { if !$0 { selectedSessionDetail = nil } }
+                )
+            )
+            .frame(width: 800, height: 600)
         }
     }
 
-    private func loadAnalyticsData() {
+    // loads quiz analytics and recent sessions for the chosen set scope
+    private func loadAnalyticsData()
+    {
         errorMessage = nil
-        guard let ids = getUserIdAndSetId() else { errorMessage = "No user logged in"; return }
-        let setId = selectedSetId ?? 0 // nil means All Sets, aggregate across sets
-        self.analyticsData = dao.getAnalyticsData(userId: Int(ids.userId), setId: setId)
-        self.allSessions = dao.getAllSessions(userId: Int(ids.userId), setId: setId)
-        if let data = analyticsData, data.totalSessions == 0 { errorMessage = "No analytics data available"; self.analyticsData = nil; self.allSessions = [] }
-        else if analyticsData == nil { errorMessage = "No analytics data available" }
+
+        guard let _ids = getUserIdAndSetId() else
+        {
+            errorMessage = "No user logged in"
+            return
+        }
+
+        let _setId = selectedSetId ?? 0   // nil means All Sets
+
+        analyticsData = quizDao.getAnalyticsData(
+            userId: Int(_ids.userId),
+            setId: _setId
+        )
+
+        allSessions = quizDao.getAllSessions(
+            userId: Int(_ids.userId),
+            setId: _setId
+        )
+
+        if let _data = analyticsData, _data.totalSessions == 0
+        {
+            errorMessage = "No analytics data available"
+            analyticsData = nil
+            allSessions = []
+        }
+        else if analyticsData == nil
+        {
+            errorMessage = "No analytics data available"
+        }
     }
 
-    private func presentSessionDetail(sessionId: Int64) {
-        self.selectedSessionDetail = dao.getSessionDetail(sessionId: sessionId)
+    // fetches a quiz session and opens the detail sheet
+    private func presentSessionDetail(sessionId: Int64)
+    {
+        selectedSessionDetail = quizDao.getSessionDetail(sessionId: sessionId)
     }
 }
 extension QuizSessionDetail: Identifiable { var id: Int64 { sessionId } }

@@ -5,58 +5,60 @@ import SQLite3
 // provide SQLITE_TRANSIENT for Swift SQLite3 bindings
 fileprivate let SQLITE_TRANSIENT = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
 
-/// Helper function to get userId and setId from database
-func getUserIdAndSetId() -> (userId: Int64, setId: Int64)? {
-    guard let username = UserSession.currentUsername else { return nil }
-    
-    do {
+// gets the current user id and a sensible set id (0 means none found)
+func getUserIdAndSetId() -> (userId: Int64, setId: Int64)?
+{
+    guard let _username = UserSession.currentUsername else { return nil }
+
+    do
+    {
         _ = try DatabaseManager.ensureDatabaseExists()
-        var db: OpaquePointer?
-        guard sqlite3_open(DatabaseManager.databaseURL.path, &db) == SQLITE_OK else {
-            return nil
+
+        var _db: OpaquePointer?
+        guard sqlite3_open(DatabaseManager.databaseURL.path, &_db) == SQLITE_OK else { return nil }
+        defer { sqlite3_close(_db) }
+
+        var _userId: Int64 = 0
+        var _stmt: OpaquePointer?
+
+        let _userSql = "SELECT id FROM users WHERE username = ? LIMIT 1;"
+        if sqlite3_prepare_v2(_db, _userSql, -1, &_stmt, nil) == SQLITE_OK
+        {
+            sqlite3_bind_text(_stmt, 1, (_username as NSString).utf8String, -1, SQLITE_TRANSIENT)
+            if sqlite3_step(_stmt) == SQLITE_ROW { _userId = sqlite3_column_int64(_stmt, 0) }
+            sqlite3_finalize(_stmt)
         }
-        defer { sqlite3_close(db) }
-        
-        var userId: Int64 = 0
-        var stmt: OpaquePointer?
-        let userSQL = "SELECT id FROM users WHERE username = ? LIMIT 1;"
-        if sqlite3_prepare_v2(db, userSQL, -1, &stmt, nil) == SQLITE_OK {
-            sqlite3_bind_text(stmt, 1, (username as NSString).utf8String, -1, SQLITE_TRANSIENT)
-            if sqlite3_step(stmt) == SQLITE_ROW {
-                userId = sqlite3_column_int64(stmt, 0)
-            }
-            sqlite3_finalize(stmt)
+
+        guard _userId != 0 else { return nil }
+
+        var _setId: Int64 = 0
+        let _setSql = "SELECT id FROM flashcard_sets WHERE user_id = ? ORDER BY id DESC LIMIT 1;"
+        if sqlite3_prepare_v2(_db, _setSql, -1, &_stmt, nil) == SQLITE_OK
+        {
+            sqlite3_bind_int64(_stmt, 1, _userId)
+            if sqlite3_step(_stmt) == SQLITE_ROW { _setId = sqlite3_column_int64(_stmt, 0) }
+            sqlite3_finalize(_stmt)
         }
-        
-        guard userId != 0 else { return nil }
-        
-        var setId: Int64 = 0
-        let setSQL = "SELECT id FROM flashcard_sets WHERE user_id = ? ORDER BY id DESC LIMIT 1;"
-        if sqlite3_prepare_v2(db, setSQL, -1, &stmt, nil) == SQLITE_OK {
-            sqlite3_bind_int64(stmt, 1, userId)
-            if sqlite3_step(stmt) == SQLITE_ROW {
-                setId = sqlite3_column_int64(stmt, 0)
-            }
-            sqlite3_finalize(stmt)
-        }
-        
-        // Return userId even if no set exists yet (setId may be 0)
-        return (userId, setId)
-    } catch {
-        return nil
+
+        // return even if there is no set yet – caller treats 0 as ‘All Sets’
+        return (_userId, _setId)
     }
+    catch { return nil }
 }
 
-struct BlocksStatsView: View {
+struct BlocksStatsView: View
+{
     let selectedSetId: Int?
+
     @State private var analyticsData: BlocksAnalyticsData?
     @State private var allSessions: [BlocksSessionSummary] = []
     @State private var errorMessage: String?
     @State private var selectedSessionDetail: BlocksSessionDetail? = nil
-    
-    private let blocksDAO = BlocksSessionDAO.shared
-    
-    init(selectedSetId: Int? = nil) {
+
+    private let blocksDao = BlocksSessionDAO.shared
+
+    init(selectedSetId: Int? = nil)
+    {
         self.selectedSetId = selectedSetId
     }
     
@@ -176,7 +178,8 @@ struct BlocksStatsView: View {
                     }
                     
                     // Question Performance
-                    if data.totalQuestionsAsked > 0 {
+                    if data.totalQuestionsAsked > 0
+                    {
                         VStack(alignment: .leading, spacing: 12) {
                             Text("Question Performance")
                                 .font(.title2)
@@ -211,7 +214,8 @@ struct BlocksStatsView: View {
                     }
                     
                     // Score Progression Chart
-                    if data.scoreProgression.count > 1 {
+                    if data.scoreProgression.count > 1
+                    {
                         VStack(alignment: .leading, spacing: 12) {
                             Text("Score Progression")
                                 .font(.title2)
@@ -224,7 +228,8 @@ struct BlocksStatsView: View {
                     }
                     
                     // All Sessions
-                    if !allSessions.isEmpty {
+                    if !allSessions.isEmpty
+                    {
                         VStack(alignment: .leading, spacing: 12) {
                             Text("All Sessions")
                                 .font(.title2)
@@ -258,11 +263,13 @@ struct BlocksStatsView: View {
             .padding(.vertical)
         }
         .scrollIndicators(.never)
-        .onAppear {
-            loadAnalyticsData()
+        .onAppear
+        {
+            loadAnalytics()
         }
-        .onChange(of: selectedSetId) { _ in
-            loadAnalyticsData()
+        .onChange(of: selectedSetId)
+        {
+            loadAnalytics()
         }
         .sheet(item: $selectedSessionDetail) { detail in
             BlocksSessionDetailView(sessionDetail: detail, isPresented: Binding(
@@ -273,40 +280,50 @@ struct BlocksStatsView: View {
         }
     }
     
-    private func loadAnalyticsData() {
-        errorMessage = nil
-        
-        guard let ids = getUserIdAndSetId() else {
+    // loads blocks analytics and recent sessions for a user and set scope
+    private func loadAnalytics()
+    {
+        errorMessage = nil   // quick reset, we’ll replace with a fresh one
+
+        guard let _ids = getUserIdAndSetId() else {
             errorMessage = "No user logged in"
             return
         }
-        let userId = ids.userId
-        let resolvedSetId = self.selectedSetId ?? 0 // nil means All Sets, aggregate across sets
-        
-        DispatchQueue.global(qos: .userInitiated).async {
-            let data = self.blocksDAO.getAnalyticsData(userId: Int(userId), setId: resolvedSetId)
-            let sessions = self.blocksDAO.getAllSessions(userId: Int(userId), setId: resolvedSetId)
-            
-            DispatchQueue.main.async {
-                self.analyticsData = data
-                self.allSessions = sessions
-                
-                if let d = data, d.totalSessions == 0 {
-                    self.analyticsData = nil
-                    self.allSessions = []
-                    self.errorMessage = "No analytics data available"
-                } else if data == nil {
-                    self.errorMessage = "No analytics data available"
+
+        let _userId = _ids.userId
+        let _setScope = selectedSetId ?? 0   // nil means ‘All Sets’
+
+        DispatchQueue.global(qos: .userInitiated).async
+        {
+            let _data = blocksDao.getAnalyticsData(userId: Int(_userId), setId: _setScope)
+            let _sessions = blocksDao.getAllSessions(userId: Int(_userId), setId: _setScope)
+
+            DispatchQueue.main.async
+            {
+                analyticsData = _data
+                allSessions = _sessions
+
+                // if there’s no content, surface a friendly empty state
+                if let _d = _data, _d.totalSessions == 0 {
+                    analyticsData = nil
+                    allSessions = []
+                    errorMessage = "No analytics data available"
+                } else if _data == nil {
+                    errorMessage = "No analytics data available"
                 }
             }
         }
     }
     
-    private func presentSessionDetail(sessionId: Int64) {
-        DispatchQueue.global(qos: .userInitiated).async {
-            let detail = self.blocksDAO.getSessionDetail(sessionId: sessionId)
-            DispatchQueue.main.async {
-                self.selectedSessionDetail = detail
+    // fetches a specific blocks session and opens the detail sheet
+    private func presentSessionDetail(sessionId: Int64)
+    {
+        DispatchQueue.global(qos: .userInitiated).async
+        {
+            let _detail = blocksDao.getSessionDetail(sessionId: sessionId)
+            DispatchQueue.main.async
+            {
+                selectedSessionDetail = _detail
             }
         }
     }
@@ -314,8 +331,11 @@ struct BlocksStatsView: View {
 
 // MARK: - Supporting Views
 
-struct SessionRowButtonStyle: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
+// simple press feedback for list rows
+struct SessionRowButtonStyle: ButtonStyle
+{
+    func makeBody(configuration: Configuration) -> some View
+    {
         configuration.label
             .background(
                 RoundedRectangle(cornerRadius: 12, style: .continuous)
@@ -325,13 +345,16 @@ struct SessionRowButtonStyle: ButtonStyle {
     }
 }
 
-struct StatCard: View {
+// small stat card used across the blocks dashboard
+struct StatCard: View
+{
     let title: String
     let value: String
     let icon: String
     let color: Color
-    
-    var body: some View {
+
+    var body: some View
+    {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
                 Image(systemName: icon)
@@ -363,17 +386,22 @@ struct StatCard: View {
     }
 }
 
-struct HeatMapView: View {
+// renders a simple 10x10 heat map for placement density
+struct HeatMapView: View
+{
     let heatMapData: [[Int]]
+
     private let gridSize = 10
     private let cellSize: CGFloat = 25
     private let spacing: CGFloat = 2
-    
-    private var maxValue: Int {
+
+    private var maxValue: Int
+    {
         heatMapData.flatMap { $0 }.max() ?? 1
     }
-    
-    var body: some View {
+
+    var body: some View
+    {
         VStack(spacing: spacing) { // Changed spacing here to use spacing property
             // Column numbers
             HStack(spacing: spacing) {
@@ -399,15 +427,17 @@ struct HeatMapView: View {
                     
                     // Heat map cells
                     ForEach(0..<gridSize, id: \.self) { col in
-                        let value = heatMapData[row][col]
-                        let intensity = maxValue > 0 ? Double(value) / Double(maxValue) : 0.0
+                        let _value = heatMapData[row][col]
+                        let _intensity = maxValue > 0
+                            ? Double(_value) / Double(maxValue)
+                            : 0.0
                         
                         Rectangle()
-                            .fill(heatMapColor(intensity: intensity))
+                            .fill(heatMapColor(intensity: _intensity))
                             .frame(width: cellSize, height: cellSize)
                             .cornerRadius(2)
                             .overlay(
-                                Text(value > 0 ? "\(value)" : "")
+                                Text(_value > 0 ? "\(_value)" : "")
                                     .font(.caption2)
                                     .foregroundColor(.white)
                                     .fontWeight(.medium)
@@ -421,31 +451,44 @@ struct HeatMapView: View {
         .cornerRadius(12)
     }
     
-    private func heatMapColor(intensity: Double) -> Color {
-        if intensity == 0.0 {
+    private func heatMapColor(intensity: Double) -> Color
+    {
+        if intensity == 0.0
+        {
             return Color(NSColor.controlColor)
-        } else if intensity < 0.3 {
-            return Color.blue.opacity(0.3)
-        } else if intensity < 0.6 {
-            return Color.yellow.opacity(0.6)
-        } else {
-            return Color.red.opacity(0.8)
         }
+
+        if intensity < 0.3
+        {
+            return Color.blue.opacity(0.3)
+        }
+
+        if intensity < 0.6
+        {
+            return Color.yellow.opacity(0.6)
+        }
+
+        return Color.red.opacity(0.8)
     }
 }
 
-struct ScoreProgressionChart: View {
+// draws a simple line chart for score progression over time
+struct ScoreProgressionChart: View
+{
     let scores: [Int]
-    
-    private var maxScore: Int {
+
+    private var maxScore: Int
+    {
         scores.max() ?? 1
     }
-    
-    private var minScore: Int {
+
+    private var minScore: Int
+    {
         scores.min() ?? 0
     }
-    
-    var body: some View {
+
+    var body: some View
+    {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
                 Text("Last \(scores.count) sessions")
@@ -459,37 +502,35 @@ struct ScoreProgressionChart: View {
                     .foregroundColor(.secondary)
             }
             
-            GeometryReader { geometry in
-                Path { path in
+            GeometryReader { _geo in
+                Path { _path in
                     guard scores.count > 1 else { return }
-                    
-                    let width = geometry.size.width
-                    let height = geometry.size.height
-                    let stepX = width / CGFloat(scores.count - 1)
-                    
-                    let points = scores.enumerated().map { index, score in
-                        let x = CGFloat(index) * stepX
-                        let y = height - (CGFloat(score - minScore) / CGFloat(maxScore - minScore)) * height
-                        return CGPoint(x: x, y: y)
+
+                    let _width = _geo.size.width
+                    let _height = _geo.size.height
+                    let _stepX = _width / CGFloat(scores.count - 1)
+
+                    let _points = scores.enumerated().map { _idx, _score in
+                        let _x = CGFloat(_idx) * _stepX
+                        let _y = _height - (CGFloat(_score - minScore) / CGFloat(maxScore - minScore)) * _height
+                        return CGPoint(x: _x, y: _y)
                     }
-                    
-                    path.move(to: points[0])
-                    for point in points.dropFirst() {
-                        path.addLine(to: point)
-                    }
+
+                    _path.move(to: _points[0])
+                    for _pt in _points.dropFirst() { _path.addLine(to: _pt) }
                 }
                 .stroke(Color.blue, lineWidth: 2)
-                
-                // Add data points
-                ForEach(scores.indices, id: \.self) { index in
-                    let score = scores[index]
-                    let x = CGFloat(index) / CGFloat(scores.count - 1) * geometry.size.width
-                    let y = geometry.size.height - (CGFloat(score - minScore) / CGFloat(maxScore - minScore)) * geometry.size.height
-                    
+
+                // quick dots for legibility
+                ForEach(scores.indices, id: \.self) { _i in
+                    let _s = scores[_i]
+                    let _x = CGFloat(_i) / CGFloat(scores.count - 1) * _geo.size.width
+                    let _y = _geo.size.height - (CGFloat(_s - minScore) / CGFloat(maxScore - minScore)) * _geo.size.height
+
                     Circle()
                         .fill(Color.blue)
                         .frame(width: 6, height: 6)
-                        .position(x: x, y: y)
+                        .position(x: _x, y: _y)
                 }
             }
             .frame(height: 120)
@@ -500,24 +541,29 @@ struct ScoreProgressionChart: View {
     }
 }
 
-struct SessionRowView: View {
+// shows a compact summary row for a blocks session
+struct SessionRowView: View
+{
     let session: BlocksSessionSummary
-    
-    private var dateFormatter: DateFormatter {
-        let formatter = DateFormatter()
-        formatter.dateStyle = .short
-        formatter.timeStyle = .short
-        return formatter
+
+    private var dateFormatter: DateFormatter
+    {
+        let _f = DateFormatter()
+        _f.dateStyle = .short
+        _f.timeStyle = .short
+        return _f
     }
-    
-    private var durationFormatter: DateComponentsFormatter {
-        let formatter = DateComponentsFormatter()
-        formatter.allowedUnits = [.minute, .second]
-        formatter.unitsStyle = .abbreviated
-        return formatter
+
+    private var durationFormatter: DateComponentsFormatter
+    {
+        let _f = DateComponentsFormatter()
+        _f.allowedUnits = [.minute, .second]
+        _f.unitsStyle = .abbreviated
+        return _f
     }
-    
-    var body: some View {
+
+    var body: some View
+    {
         HStack {
             VStack(alignment: .leading, spacing: 4) {
                 Text("Score: \(session.score)")
@@ -571,25 +617,30 @@ struct SessionRowView: View {
 
 // MARK: - Session Detail Views
 
-struct BlocksSessionDetailView: View {
+// shows a fuller breakdown of a blocks session with contextual metrics
+struct BlocksSessionDetailView: View
+{
     let sessionDetail: BlocksSessionDetail
     @Binding var isPresented: Bool
-    
-    private var dateFormatter: DateFormatter {
-        let formatter = DateFormatter()
-        formatter.dateStyle = .medium
-        formatter.timeStyle = .short
-        return formatter
+
+    private var dateFormatter: DateFormatter
+    {
+        let _f = DateFormatter()
+        _f.dateStyle = .medium
+        _f.timeStyle = .short
+        return _f
     }
-    
-    private var durationFormatter: DateComponentsFormatter {
-        let formatter = DateComponentsFormatter()
-        formatter.allowedUnits = [.hour, .minute, .second]
-        formatter.unitsStyle = .abbreviated
-        return formatter
+
+    private var durationFormatter: DateComponentsFormatter
+    {
+        let _f = DateComponentsFormatter()
+        _f.allowedUnits = [.hour, .minute, .second]
+        _f.unitsStyle = .abbreviated
+        return _f
     }
-    
-    var body: some View {
+
+    var body: some View
+    {
         SessionDetailContainer(title: "Blocks Session Details", isPresented: $isPresented) {
             HStack {
                 Text("Session ID: \(sessionDetail.sessionId)")

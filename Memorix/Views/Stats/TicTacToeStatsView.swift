@@ -141,7 +141,7 @@ struct TicTacToeStatsView: View {
         .onAppear {
             loadAnalyticsData()
         }
-        .onChange(of: selectedSetId) { _ in
+        .onChange(of: selectedSetId) {
             loadAnalyticsData()
         }
         .sheet(item: $selectedSessionDetail) { detail in

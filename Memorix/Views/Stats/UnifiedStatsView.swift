@@ -56,6 +56,10 @@ struct UnifiedStatsView: View {
                 }
             }
             .id("\(selectedTab.rawValue)-\(selectedSetId?.description ?? "all")")
+            .transition(.opacity)
+            .contentTransition(.opacity)
+            .animation(.easeInOut(duration: 0.22), value: selectedTab)
+            .animation(.easeInOut(duration: 0.22), value: selectedSetId)
         }
         .padding(.top, 8)
         .onAppear {
@@ -63,6 +67,7 @@ struct UnifiedStatsView: View {
         }
     }
     
+    // gets the available sets then defaults the picker to All Sets
     private func loadAvailableSets() {
         isLoadingSets = true
         DispatchQueue.global(qos: .userInitiated).async {
@@ -153,7 +158,10 @@ private struct LiquidGlassTabBar: View {
                     ForEach(Array(tabs.enumerated()), id: \.offset) { item in
                         let tab = item.element
                         Button {
-                            selection = tab
+                            withAnimation(.easeInOut(duration: 0.22))
+                            {
+                                selection = tab
+                            }
                         } label: {
                             HStack(spacing: 6) {
                                 Image(systemName: tab.icon)

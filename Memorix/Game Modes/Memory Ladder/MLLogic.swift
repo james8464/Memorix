@@ -542,9 +542,7 @@ extension MemoryLadder
     // retries saving the round data after a failed attempt
     func retrySaveRound() async
     {
-        guard let _summary = roundSummary,
-              let _userId = sessionUserId,
-              let _setId = sessionSetId
+        guard let _summary = roundSummary
         else
         {
             await MainActor.run

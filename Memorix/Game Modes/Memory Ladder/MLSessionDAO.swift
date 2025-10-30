@@ -1367,14 +1367,12 @@ final class LadderSessionDao
                     }
                 }
                 
-                var _endDate: Date?
                 var _duration: TimeInterval?
                 if let _endStr = sqlite3_column_text(_stmt, 5)
                 {
                     let _endString = String(cString: _endStr)
                     if let _date = ISO8601DateFormatter().date(from: _endString)
                     {
-                        _endDate = _date
                         _duration = _date.timeIntervalSince(_startDate)
                     }
                 }

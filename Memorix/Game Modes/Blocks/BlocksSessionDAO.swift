@@ -738,12 +738,10 @@ final class BlocksSessionDAO {
                     }
                 }
                 
-                var endDate: Date?
                 var duration: TimeInterval?
                 if let endStr = sqlite3_column_text(stmt, 8) {
                     let endString = String(cString: endStr)
                     if let date = ISO8601DateFormatter().date(from: endString) {
-                        endDate = date
                         duration = date.timeIntervalSince(startDate)
                     }
                 }

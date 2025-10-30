@@ -26,7 +26,7 @@ extension AllDecksActions
 
         switch node
         {
-        case .folder(let folder):
+        case .folder(_):
             // Build the exact path to the folder being deleted using the selection path
             // -- debug messages removed --
             

@@ -21,7 +21,6 @@ public enum HomeSection {
     case blocks
     case ticTacToe
     case memoryLadder
-    case testing
 }
 
 struct ContentView: View {
