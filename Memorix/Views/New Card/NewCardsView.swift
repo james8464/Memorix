@@ -627,6 +627,32 @@ struct NewCardsView: View
                 sqlite3_finalize(stmt)
             }
             
+            // 4b. Delete Quiz sessions
+            let deleteQuizSessionsSQL = "DELETE FROM quiz_sessions WHERE user_id = ? AND set_id = ?;"
+            if sqlite3_prepare_v2(db, deleteQuizSessionsSQL, -1, &stmt, nil) == SQLITE_OK {
+                sqlite3_bind_int64(stmt, 1, userId)
+                sqlite3_bind_int64(stmt, 2, setId)
+                if sqlite3_step(stmt) == SQLITE_DONE {
+                    let quizDeleted = Int(sqlite3_changes(db))
+                    deletedItems += quizDeleted
+                    print("🗑️ Deleted \(quizDeleted) Quiz session(s)")
+                }
+                sqlite3_finalize(stmt)
+            }
+
+            // 4c. Delete Flashcard Review sessions
+            let deleteFRSessionsSQL = "DELETE FROM flashcard_review_sessions WHERE user_id = ? AND set_id = ?;"
+            if sqlite3_prepare_v2(db, deleteFRSessionsSQL, -1, &stmt, nil) == SQLITE_OK {
+                sqlite3_bind_int64(stmt, 1, userId)
+                sqlite3_bind_int64(stmt, 2, setId)
+                if sqlite3_step(stmt) == SQLITE_DONE {
+                    let frDeleted = Int(sqlite3_changes(db))
+                    deletedItems += frDeleted
+                    print("🗑️ Deleted \(frDeleted) Flashcard Review session(s)")
+                }
+                sqlite3_finalize(stmt)
+            }
+
             // 5. Delete TicTacToe sessions (cascade will handle ttt_games)
             let deleteTTTSessionsSQL = "DELETE FROM ttt_sessions WHERE user_id = ? AND set_id = ?;"
             if sqlite3_prepare_v2(db, deleteTTTSessionsSQL, -1, &stmt, nil) == SQLITE_OK {

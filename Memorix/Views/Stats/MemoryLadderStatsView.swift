@@ -48,7 +48,7 @@ struct MemoryLadderStatsView: View {
                         StatCard(
                             title: "Total Sessions",
                             value: "\(data.totalSessions)",
-                            icon: "ladder",
+                            icon: "rectangle.stack",
                             color: .blue
                         )
                         

@@ -224,6 +224,20 @@ extension AllDecksActions
             
             // Note: card_difficulty table removed - difficulty now stored in flashcard_progress.avg_difficulty
             
+            // Delete Quiz sessions for this set
+            if sqlite3_prepare_v2(db, "DELETE FROM quiz_sessions WHERE set_id=?;", -1, &dStmt, nil) == SQLITE_OK {
+                sqlite3_bind_int64(dStmt, 1, setId)
+                _ = sqlite3_step(dStmt)
+                sqlite3_finalize(dStmt)
+            }
+
+            // Delete Flashcard Review sessions for this set
+            if sqlite3_prepare_v2(db, "DELETE FROM flashcard_review_sessions WHERE set_id=?;", -1, &dStmt, nil) == SQLITE_OK {
+                sqlite3_bind_int64(dStmt, 1, setId)
+                _ = sqlite3_step(dStmt)
+                sqlite3_finalize(dStmt)
+            }
+
             // Delete flashcards for this set
             if sqlite3_prepare_v2(db, "DELETE FROM flashcards WHERE set_id=?;", -1, &dStmt, nil) == SQLITE_OK {
                 sqlite3_bind_int64(dStmt, 1, setId)
@@ -441,6 +455,24 @@ extension AllDecksActions
             sqlite3_finalize(stmt)
         }
 
+        // 2.1) Delete quiz sessions for matching sets
+        stmt = nil
+        sql = "DELETE FROM quiz_sessions WHERE set_id IN (SELECT id FROM flashcard_sets WHERE file_path LIKE ?);"
+        if sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK {
+            sqlite3_bind_text(stmt, 1, (likePrefix as NSString).utf8String, -1, SQLITE_TRANSIENT)
+            _ = sqlite3_step(stmt)
+            sqlite3_finalize(stmt)
+        }
+
+        // 2.2) Delete flashcard review sessions for matching sets
+        stmt = nil
+        sql = "DELETE FROM flashcard_review_sessions WHERE set_id IN (SELECT id FROM flashcard_sets WHERE file_path LIKE ?);"
+        if sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK {
+            sqlite3_bind_text(stmt, 1, (likePrefix as NSString).utf8String, -1, SQLITE_TRANSIENT)
+            _ = sqlite3_step(stmt)
+            sqlite3_finalize(stmt)
+        }
+
         // 2.5) Delete Memory Ladder data for matching sets
         // Delete ladder round items (references flashcards)
         stmt = nil
@@ -470,6 +502,10 @@ extension AllDecksActions
         }
         
 
+        // 3) Delete TicTacToe and Blocks sessions are handled by CASCADE when sets are deleted
+        //    (ttt_sessions.set_id → flashcard_sets.id ON DELETE CASCADE, blocks_sessions.set_id → flashcard_sets.id ON DELETE CASCADE)
+        // 3) Delete TicTacToe and Blocks sessions are handled by CASCADE when sets are deleted
+        //    (ttt_sessions.set_id → flashcard_sets.id ON DELETE CASCADE, blocks_sessions.set_id → flashcard_sets.id ON DELETE CASCADE)
         // 3) Delete flashcards for matching sets
         stmt = nil
         sql = "DELETE FROM flashcards WHERE set_id IN (SELECT id FROM flashcard_sets WHERE file_path LIKE ?);"

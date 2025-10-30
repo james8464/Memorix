@@ -72,9 +72,10 @@ struct FlashcardReview: View
         }
         .onDisappear
         {
-            if sessionStarted, !sessionEnded, let _uid = sessionUserId, let _sid = sessionSetId
+            // Only end and record the session if it was actually committed
+            if sessionCommitted, sessionStarted, !sessionEnded, let _uid = sessionUserId, let _sid = sessionSetId
             {
-                print("[FlashcardReview] onDisappear ending session user=\(_uid) set=\(_sid)")
+                print("[FlashcardReview] onDisappear (committed) ending session user=\(_uid) set=\(_sid)")
                 GameSessionTracker.shared.endSession(
                     userId: _uid,
                     setId: _sid,
