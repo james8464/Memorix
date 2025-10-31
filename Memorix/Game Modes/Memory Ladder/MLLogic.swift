@@ -771,24 +771,48 @@ extension MemoryLadder
     // ends the memory ladder session and updates session/end in db
     func endSession()
     {
-        if !sessionEnded
+        guard !sessionEnded else { return }
+        guard let _uid = sessionUserId, let _sid = sessionSetId else { return }
+        
+        sessionEnded = true
+        
+        // Open database connection
+        do
         {
-            GameSessionTracker.shared.endSession(
-                userId: sessionUserId ?? 0,
-                setId: sessionSetId ?? 0,
-                mode: .memoryLadder
-            )
-            sessionEnded = true
+            _ = try DatabaseManager.ensureDatabaseExists()
         }
-
-        if let _uid = sessionUserId,
-           let _sid = sessionSetId
+        catch
         {
-            _ = LadderSessionDao.shared.endActiveSession(
-                userId: _uid,
-                setId: _sid
-            )
+            return
         }
+        
+        var _db: OpaquePointer?
+        guard sqlite3_open(DatabaseManager.databaseURL.path, &_db) == SQLITE_OK else
+        {
+            return
+        }
+        defer { sqlite3_close(_db) }
+        _ = sqlite3_exec(_db, "PRAGMA foreign_keys = ON;", nil, nil, nil)
+        
+        // End the session in the database first (sets ended_at)
+        // Only proceed if session was actually ended
+        guard LadderSessionDao.shared.endActiveSessionWithConnection(
+            db: _db,
+            userId: _uid,
+            setId: _sid
+        ) != nil else
+        {
+            // No active session to end - user likely exited without starting
+            return
+        }
+        
+        // Then call GameSessionTracker which will check achievements
+        GameSessionTracker.shared.endSessionWithConnection(
+            db: _db,
+            userId: _uid,
+            setId: _sid,
+            mode: .memoryLadder
+        )
     }
 
     // resets all state and loads new set/session data for a deck

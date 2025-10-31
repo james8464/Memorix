@@ -320,6 +320,14 @@ public final class GameSessionTracker
             )
         }
         #endif
+
+        // evaluate achievements after session tracking is persisted
+        AchievementsService.shared.checkAndUnlock(
+            db: _db,
+            userId: userId,
+            setId: setId,
+            mode: mode.rawValue
+        )
     }
 
     // updates the running average response time using an existing database connection
@@ -413,6 +421,14 @@ public final class GameSessionTracker
             "mode=\(mode.rawValue) duration=\(String(format: "%.2f", duration))s"
         )
         #endif
+
+        // Check achievements after session tracking is persisted
+        AchievementsService.shared.checkAndUnlock(
+            db: _db,
+            userId: userId,
+            setId: setId,
+            mode: mode.rawValue
+        )
     }
 
 

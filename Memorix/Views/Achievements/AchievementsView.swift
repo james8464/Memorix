@@ -1,16 +1,223 @@
 import Foundation
 import SwiftUI
 import AppKit
+import SQLite3
 
-struct AchievementsView: View {
-    var body: some View {
-        VStack {
-            Text("Achievements")
-                .font(.title)
-                .foregroundStyle(AppColors.primaryText)
-                .padding()
+fileprivate let SQLITE_TRANSIENT = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
+
+struct AchievementsView: View
+{
+    @State private var earned: [AchievementRow] = []
+    @State private var locked: [AchievementRow] = []
+    @State private var filter: Filter = .all
+    
+    enum Filter: String, CaseIterable { case all = "All", earned = "Earned", locked = "Locked" }
+    
+    var body: some View
+    {
+        VStack(alignment: .leading, spacing: 16)
+        {
+            HStack
+            {
+                Text("Achievements")
+                    .font(.largeTitle)
+                    .fontWeight(.bold)
+                Spacer()
+                Picker("Filter", selection: $filter)
+                {
+                    ForEach(Filter.allCases, id: \.self) { f in
+                        Text(f.rawValue).tag(f)
+                    }
+                }
+                .pickerStyle(.segmented)
+                .frame(width: 260)
+            }
+            .padding(.horizontal)
+            
+            ScrollView
+            {
+                LazyVGrid(
+                    columns: [GridItem(.adaptive(minimum: 220, maximum: 320), spacing: 16)],
+                    spacing: 16
+                )
+                {
+                    if filter == .all || filter == .earned
+                    {
+                        ForEach(earned, id: \.key)
+                        { row in
+                            AchievementCard(row: row, isLocked: false)
+                        }
+                    }
+                    if filter == .all || filter == .locked
+                    {
+                        ForEach(locked, id: \.key)
+                        { row in
+                            AchievementCard(row: row, isLocked: true)
+                        }
+                    }
+                }
+                .padding(.horizontal)
+                .padding(.bottom, 12)
+            }
         }
-        .background(AppColors.background)
+        .onAppear { load() }
+    }
+    
+    // legacy helper no longer used but kept for clarity of filter behaviour
+    private func rowsToShow() -> [AchievementRow] { earned + locked }
+
+    // loads earned and remaining achievements for the current user
+    private func load()
+    {
+        guard let username = UserSession.currentUsername else { return }
+        do { _ = try DatabaseManager.ensureDatabaseExists() } catch { return }
+        var db: OpaquePointer?
+        guard sqlite3_open(DatabaseManager.databaseURL.path, &db) == SQLITE_OK else { return }
+        defer { if let d = db { sqlite3_close(d) } }
+        _ = sqlite3_exec(db, "PRAGMA foreign_keys = ON;", nil, nil, nil)
+        
+        // get user id
+        var uid: Int64 = 0
+        var stmt: OpaquePointer?
+        if sqlite3_prepare_v2(db, "SELECT id FROM users WHERE username=? LIMIT 1;", -1, &stmt, nil) == SQLITE_OK
+        {
+            sqlite3_bind_text(stmt, 1, (username as NSString).utf8String, -1, SQLITE_TRANSIENT)
+            if sqlite3_step(stmt) == SQLITE_ROW { uid = sqlite3_column_int64(stmt, 0) }
+            sqlite3_finalize(stmt)
+        }
+        guard uid != 0 else { return }
+        
+        // earned
+        var earnedRows: [AchievementRow] = []
+        let earnedSQL = """
+            SELECT a.key, a.title, a.description, a.icon, a.points, a.category
+            FROM achievements a
+            JOIN user_achievements ua ON ua.achievement_id = a.id
+            WHERE ua.user_id=?
+            ORDER BY ua.unlocked_at DESC, a.points DESC;
+        """
+        if sqlite3_prepare_v2(db, earnedSQL, -1, &stmt, nil) == SQLITE_OK
+        {
+            sqlite3_bind_int64(stmt, 1, uid)
+            while sqlite3_step(stmt) == SQLITE_ROW
+            {
+                earnedRows.append(AchievementRow.from(stmt))
+            }
+            sqlite3_finalize(stmt)
+        }
+        
+        // locked (remaining)
+        var lockedRows: [AchievementRow] = []
+        let lockedSQL = """
+            SELECT a.key, a.title, a.description, a.icon, a.points, a.category
+            FROM achievements a
+            WHERE a.id NOT IN (
+              SELECT achievement_id FROM user_achievements WHERE user_id=?
+            ) AND a.is_hidden=0
+            ORDER BY a.points DESC, a.title ASC;
+        """
+        if sqlite3_prepare_v2(db, lockedSQL, -1, &stmt, nil) == SQLITE_OK
+        {
+            sqlite3_bind_int64(stmt, 1, uid)
+            while sqlite3_step(stmt) == SQLITE_ROW
+            {
+                lockedRows.append(AchievementRow.from(stmt))
+            }
+            sqlite3_finalize(stmt)
+        }
+        
+        self.earned = earnedRows
+        self.locked = lockedRows
+    }
+}
+
+private struct AchievementRow
+{
+    let key: String
+    let title: String
+    let description: String
+    let icon: String
+    let points: Int
+    let category: String
+
+    static func from(_ stmt: OpaquePointer?) -> AchievementRow
+    {
+        let key = String(cString: sqlite3_column_text(stmt, 0))
+        let title = String(cString: sqlite3_column_text(stmt, 1))
+        let rawDesc = String(cString: sqlite3_column_text(stmt, 2))
+        let desc = capitaliseFirst(rawDesc)
+        let icon = String(cString: sqlite3_column_text(stmt, 3))
+        let pts = Int(sqlite3_column_int64(stmt, 4))
+        let cat = String(cString: sqlite3_column_text(stmt, 5))
+        return AchievementRow(key: key, title: title, description: desc, icon: icon, points: pts, category: cat)
+    }
+}
+
+// capitalises the first character of a sentence without affecting the rest
+private func capitaliseFirst(_ s: String) -> String
+{
+    guard let first = s.first else { return s }
+    return String(first).uppercased() + s.dropFirst()
+}
+
+private struct AchievementCard: View
+{
+    let row: AchievementRow
+    let isLocked: Bool
+
+    var body: some View
+    {
+        VStack(spacing: 12)
+        {
+            ZStack
+            {
+                Circle()
+                    .fill(Color.clear)
+                    .glassEffect(.regular, in: .circle)
+                    .overlay(Circle().stroke(AppColors.borderColor, lineWidth: 1))
+                    .frame(width: 140, height: 140)
+                Image(systemName: row.icon)
+                    .font(.system(size: 52, weight: .semibold))
+                    .foregroundColor(AppColors.accentColor)
+            }
+
+            VStack(alignment: .center, spacing: 6)
+            {
+                Text(row.title)
+                    .font(.title3)
+                    .fontWeight(.semibold)
+                    .foregroundColor(AppColors.primaryText)
+                    .multilineTextAlignment(.center)
+
+                Text(row.description)
+                    .font(.subheadline)
+                    .foregroundColor(AppColors.textOpacity70)
+                    .multilineTextAlignment(.center)
+            }
+
+            if row.points > 0
+            {
+                Text("\(row.points) pts")
+                    .font(.footnote)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 5)
+                    .background(Capsule().fill(AppColors.accentColor.opacity(0.12)))
+                    .overlay(Capsule().stroke(AppColors.borderColor, lineWidth: 1))
+            }
+        }
+        .padding(16)
+        .background(
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                .fill(Color.clear)
+                .glassEffect(.regular, in: .rect(cornerRadius: 16))
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                .stroke(AppColors.borderColor, lineWidth: 1)
+        )
+        .grayscale(isLocked ? 1.0 : 0.0)
+        .opacity(isLocked ? 0.55 : 1.0)
+        .frame(minHeight: 280)
     }
 }
 

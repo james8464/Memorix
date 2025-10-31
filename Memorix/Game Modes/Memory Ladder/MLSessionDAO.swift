@@ -285,8 +285,59 @@ final class LadderSessionDao
     }
 
 
-    // closes the currently active session for user and set, sets ended_at to now
-    @discardableResult
+    // ends active session using an existing database connection (for use with GameSessionTracker)
+    func endActiveSessionWithConnection(db: OpaquePointer?, userId: Int, setId: Int) -> Int64?
+    {
+        guard let _db = db else { return nil }
+        _ = sqlite3_exec(_db, "PRAGMA foreign_keys = ON;", nil, nil, nil)
+        var _stmt: OpaquePointer?
+        let _sqlSelect = "SELECT id FROM ladder_sessions WHERE user_id=? AND set_id=? AND ended_at IS NULL LIMIT 1;"
+        var _rowId: Int64 = 0
+        if sqlite3_prepare_v2(_db, _sqlSelect, -1, &_stmt, nil) == SQLITE_OK
+        {
+            sqlite3_bind_int64(_stmt, 1, sqlite3_int64(userId))
+            sqlite3_bind_int64(_stmt, 2, sqlite3_int64(setId))
+            if sqlite3_step(_stmt) == SQLITE_ROW
+            {
+                _rowId = sqlite3_column_int64(_stmt, 0)
+            }
+            sqlite3_finalize(_stmt)
+        }
+        else
+        {
+            let _ = String(cString: sqlite3_errmsg(_db))
+            return nil
+        }
+        if _rowId == 0
+        {
+            return nil
+        }
+        let _sqlUpdate = "UPDATE ladder_sessions SET ended_at=? WHERE id=?;"
+        if sqlite3_prepare_v2(_db, _sqlUpdate, -1, &_stmt, nil) == SQLITE_OK
+        {
+            let _now = ISO8601DateFormatter().string(from: Date())
+            sqlite3_bind_text(_stmt, 1, (_now as NSString).utf8String, -1, sqliteTransient)
+            sqlite3_bind_int64(_stmt, 2, _rowId)
+            let _result = sqlite3_step(_stmt)
+            if _result == SQLITE_DONE
+            {
+                sqlite3_finalize(_stmt)
+                return _rowId
+            }
+            else
+            {
+                let _ = String(cString: sqlite3_errmsg(_db))
+                sqlite3_finalize(_stmt)
+                return nil
+            }
+        }
+        else
+        {
+            let _ = String(cString: sqlite3_errmsg(_db))
+            return nil
+        }
+    }
+
     func endActiveSession(userId: Int, setId: Int) -> Int64?
     {
         do
@@ -1192,18 +1243,36 @@ final class LadderSessionDao
         
         var _stmt: OpaquePointer?
         
-        // Get aggregated stats
-        let _statsSQL = """
-            SELECT 
-                COUNT(*) as total_sessions,
-                SUM(total_rounds) as total_rounds,
-                MAX(highest_level_reached) as highest_level,
-                AVG(CAST(highest_level_reached AS REAL)) as avg_level,
-                SUM(total_score) as total_score,
-                AVG(total_score) as avg_score
-            FROM ladder_sessions 
-            WHERE user_id=? AND set_id=? AND ended_at IS NOT NULL;
-        """
+        // Get aggregated stats (setId == 0 means "All Sets")
+        let _statsSQL: String
+        if setId == 0
+        {
+            _statsSQL = """
+                SELECT 
+                    COUNT(*) as total_sessions,
+                    SUM(total_rounds) as total_rounds,
+                    MAX(highest_level_reached) as highest_level,
+                    AVG(CAST(highest_level_reached AS REAL)) as avg_level,
+                    SUM(total_score) as total_score,
+                    AVG(total_score) as avg_score
+                FROM ladder_sessions 
+                WHERE user_id=? AND ended_at IS NOT NULL;
+            """
+        }
+        else
+        {
+            _statsSQL = """
+                SELECT 
+                    COUNT(*) as total_sessions,
+                    SUM(total_rounds) as total_rounds,
+                    MAX(highest_level_reached) as highest_level,
+                    AVG(CAST(highest_level_reached AS REAL)) as avg_level,
+                    SUM(total_score) as total_score,
+                    AVG(total_score) as avg_score
+                FROM ladder_sessions 
+                WHERE user_id=? AND set_id=? AND ended_at IS NOT NULL;
+            """
+        }
         
         var _totalSessions: Int = 0
         var _totalRounds: Int = 0
@@ -1215,7 +1284,10 @@ final class LadderSessionDao
         if sqlite3_prepare_v2(_db, _statsSQL, -1, &_stmt, nil) == SQLITE_OK
         {
             sqlite3_bind_int64(_stmt, 1, sqlite3_int64(userId))
-            sqlite3_bind_int64(_stmt, 2, sqlite3_int64(setId))
+            if setId != 0
+            {
+                sqlite3_bind_int64(_stmt, 2, sqlite3_int64(setId))
+            }
             
             if sqlite3_step(_stmt) == SQLITE_ROW
             {
@@ -1229,29 +1301,50 @@ final class LadderSessionDao
             sqlite3_finalize(_stmt)
         }
         
-        guard _totalSessions > 0 else { return nil }
-        
-        // Get recent sessions
-        let _recentSessionsSQL = """
-            SELECT 
-                id,
-                total_rounds,
-                highest_level_reached,
-                total_score,
-                started_at,
-                ended_at
-            FROM ladder_sessions
-            WHERE user_id=? AND set_id=? AND ended_at IS NOT NULL
-            ORDER BY started_at DESC
-            LIMIT 10;
-        """
+        // Get recent sessions (setId == 0 means "All Sets")
+        let _recentSessionsSQL: String
+        if setId == 0
+        {
+            _recentSessionsSQL = """
+                SELECT 
+                    id,
+                    total_rounds,
+                    highest_level_reached,
+                    total_score,
+                    started_at,
+                    ended_at
+                FROM ladder_sessions
+                WHERE user_id=? AND ended_at IS NOT NULL
+                ORDER BY started_at DESC
+                LIMIT 10;
+            """
+        }
+        else
+        {
+            _recentSessionsSQL = """
+                SELECT 
+                    id,
+                    total_rounds,
+                    highest_level_reached,
+                    total_score,
+                    started_at,
+                    ended_at
+                FROM ladder_sessions
+                WHERE user_id=? AND set_id=? AND ended_at IS NOT NULL
+                ORDER BY started_at DESC
+                LIMIT 10;
+            """
+        }
         
         var _recentSessions: [MLSessionSummary] = []
         
         if sqlite3_prepare_v2(_db, _recentSessionsSQL, -1, &_stmt, nil) == SQLITE_OK
         {
             sqlite3_bind_int64(_stmt, 1, sqlite3_int64(userId))
-            sqlite3_bind_int64(_stmt, 2, sqlite3_int64(setId))
+            if setId != 0
+            {
+                sqlite3_bind_int64(_stmt, 2, sqlite3_int64(setId))
+            }
             
             while sqlite3_step(_stmt) == SQLITE_ROW
             {
@@ -1332,23 +1425,46 @@ final class LadderSessionDao
         var _stmt: OpaquePointer?
         var _sessions: [MLSessionSummary] = []
         
-        let _sessionsSQL = """
-            SELECT 
-                id,
-                total_rounds,
-                highest_level_reached,
-                total_score,
-                started_at,
-                ended_at
-            FROM ladder_sessions
-            WHERE user_id=? AND set_id=? AND ended_at IS NOT NULL
-            ORDER BY started_at DESC;
-        """
+        // setId == 0 means "All Sets"
+        let _sessionsSQL: String
+        if setId == 0
+        {
+            _sessionsSQL = """
+                SELECT 
+                    id,
+                    total_rounds,
+                    highest_level_reached,
+                    total_score,
+                    started_at,
+                    ended_at
+                FROM ladder_sessions
+                WHERE user_id=? AND ended_at IS NOT NULL
+                ORDER BY started_at DESC;
+            """
+        }
+        else
+        {
+            _sessionsSQL = """
+                SELECT 
+                    id,
+                    total_rounds,
+                    highest_level_reached,
+                    total_score,
+                    started_at,
+                    ended_at
+                FROM ladder_sessions
+                WHERE user_id=? AND set_id=? AND ended_at IS NOT NULL
+                ORDER BY started_at DESC;
+            """
+        }
         
         if sqlite3_prepare_v2(_db, _sessionsSQL, -1, &_stmt, nil) == SQLITE_OK
         {
             sqlite3_bind_int64(_stmt, 1, sqlite3_int64(userId))
-            sqlite3_bind_int64(_stmt, 2, sqlite3_int64(setId))
+            if setId != 0
+            {
+                sqlite3_bind_int64(_stmt, 2, sqlite3_int64(setId))
+            }
             
             while sqlite3_step(_stmt) == SQLITE_ROW
             {

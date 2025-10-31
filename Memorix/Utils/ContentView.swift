@@ -268,8 +268,71 @@ struct ContentView: View {
                 }
             }
         }
-        
-        
+        // Quiz options sheet
+        .sheet(isPresented: $showQuizOptions)
+        {
+            QuizOptionsSheet(
+                deckName: pendingQuizSet?.name ?? "",
+                flashcardSet: pendingQuizSet,
+                shuffle: $quizShuffle,
+                includeTermToDef: $quizIncludeTermToDef,
+                includeDefToTerm: $quizIncludeDefToTerm,
+                allowTypedAnswers: $quizAllowTypedAnswers,
+                allowMultipleChoice: $quizAllowMultipleChoice,
+                questionCountText: $quizQuestionCountText,
+                onCancel: {
+                    showQuizOptions = false
+                },
+                onStart: { _count in
+                    if let set = pendingQuizSet,
+                       let session = buildQuizSession(
+                            for: set,
+                            shuffle: quizShuffle,
+                            includeTermToDef: quizIncludeTermToDef,
+                            includeDefToTerm: quizIncludeDefToTerm,
+                            allowTypedAnswers: quizAllowTypedAnswers,
+                            allowMultipleChoice: quizAllowMultipleChoice,
+                            questionCount: _count
+                       )
+                    {
+                        quizSession = session
+                        withAnimation(.easeInOut(duration: 0.2))
+                        {
+                            selectedSection = .quiz
+                        }
+                    }
+                    showQuizOptions = false
+                }
+            )
+            .frame(maxWidth: 400)
+            .presentationCornerRadius(20)
+            .presentationBackground(.clear)
+        }
+        // TicTacToe options sheet
+        .sheet(isPresented: $showTicTacToeOptions)
+        {
+            TicTacToeOptionsSheet(
+                deckName: pendingTicTacToeSet?.name ?? "",
+                gameMode: $ticTacToeGameMode,
+                onCancel: {
+                    showTicTacToeOptions = false
+                },
+                onStart: {
+                    if let set = pendingTicTacToeSet
+                    {
+                        ticTacToeSet = set
+                        withAnimation(.easeInOut(duration: 0.2))
+                        {
+                            selectedSection = .ticTacToe
+                        }
+                    }
+                    showTicTacToeOptions = false
+                }
+            )
+            .frame(maxWidth: 400)
+            .presentationCornerRadius(20)
+            .presentationBackground(.clear)
+        }
     }
     
     // MARK: - Remember Me Functionality
@@ -374,4 +437,6 @@ struct ContentView: View {
         )
     }
 }
+
+// (no AppKit background hacks; use SwiftUI sheet styling)
 

@@ -197,33 +197,43 @@ struct MemoryLadderStatsView: View
     {
         isLoading = true
         errorMessage = nil
-
+        
         guard let _ids = getUserIdAndSetId() else
         {
-            errorMessage = "No user logged in or no sets found"
+            errorMessage = "No user logged in"
             isLoading = false
             return
         }
-
+        
+        let _userId = _ids.userId
+        let _setScope = selectedSetId ?? 0   // nil means 'All Sets'
+        
         DispatchQueue.global(qos: .userInitiated).async
         {
             let _data = mlDao.getAnalyticsData(
-                userId: Int(_ids.userId),
-                setId: Int(_ids.setId)
+                userId: Int(_userId),
+                setId: _setScope
             )
 
             let _sessions = mlDao.getAllSessions(
-                userId: Int(_ids.userId),
-                setId: Int(_ids.setId)
+                userId: Int(_userId),
+                setId: _setScope
             )
-
+            
             DispatchQueue.main.async
             {
                 analyticsData = _data
                 allSessions = _sessions
                 isLoading = false
-
-                if _data == nil
+                
+                // if there's no content, surface a friendly empty state
+                if let _d = _data, _d.totalSessions == 0
+                {
+                    analyticsData = nil
+                    allSessions = []
+                    errorMessage = "No analytics data available"
+                }
+                else if _data == nil
                 {
                     errorMessage = "No analytics data available"
                 }
@@ -235,7 +245,7 @@ struct MemoryLadderStatsView: View
     private func getUserIdAndSetId() -> (userId: Int64, setId: Int64)?
     {
         guard let _username = UserSession.currentUsername else { return nil }
-
+        
         do
         {
             _ = try DatabaseManager.ensureDatabaseExists()
@@ -243,7 +253,7 @@ struct MemoryLadderStatsView: View
             var _db: OpaquePointer?
             guard sqlite3_open(DatabaseManager.databaseURL.path, &_db) == SQLITE_OK else { return nil }
             defer { sqlite3_close(_db) }
-
+            
             var _userId: Int64 = 0
             var _stmt: OpaquePointer?
 
@@ -254,9 +264,11 @@ struct MemoryLadderStatsView: View
                 if sqlite3_step(_stmt) == SQLITE_ROW { _userId = sqlite3_column_int64(_stmt, 0) }
                 sqlite3_finalize(_stmt)
             }
-
-            // when no specific set is chosen, pass through the selectedSetId (or 1 as legacy default)
-            let _setId = selectedSetId ?? 1
+            
+            guard _userId != 0 else { return nil }
+            
+            // return even if there is no set yet – caller treats 0 as 'All Sets'
+            let _setId = selectedSetId ?? 0
             return (userId: _userId, setId: Int64(_setId))
         }
         catch { return nil }

@@ -177,7 +177,7 @@ struct QuizOptionsSheet: View {
         .frame(maxWidth: 400)
         .background(
             RoundedRectangle(cornerRadius: 20, style: .continuous)
-                .fill(Color.clear)
+                .fill(AppColors.background.opacity(0.85))
                 .glassEffect(.regular, in: .rect(cornerRadius: 20))
         )
         .overlay(
