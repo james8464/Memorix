@@ -95,7 +95,7 @@ final class TTTSessionDAO {
         return nil
     }
     
-    /// End the active session for user and set
+    /// End the active session for user and set (async version for onDisappear)
     func endSession(userId: Int, setId: Int) {
         DatabaseManager.databaseQueue.async {
             do {
@@ -114,42 +114,67 @@ final class TTTSessionDAO {
             
             _ = sqlite3_exec(db, "PRAGMA foreign_keys = ON;", nil, nil, nil)
             
-            var stmt: OpaquePointer?
-            
-            // Find open session
-            let selectSQL = "SELECT id FROM ttt_sessions WHERE user_id=? AND set_id=? AND ended_at IS NULL LIMIT 1;"
-            var sessionId: Int64 = 0
-            
-            if sqlite3_prepare_v2(db, selectSQL, -1, &stmt, nil) == SQLITE_OK {
-                sqlite3_bind_int64(stmt, 1, sqlite3_int64(userId))
-                sqlite3_bind_int64(stmt, 2, sqlite3_int64(setId))
-                if sqlite3_step(stmt) == SQLITE_ROW {
-                    sessionId = sqlite3_column_int64(stmt, 0)
-                }
-                sqlite3_finalize(stmt)
+            _ = self.endActiveSessionWithConnection(db: db, userId: userId, setId: setId)
+        }
+    }
+    
+    /// Ends active session using an existing database connection (for use with GameSessionTracker)
+    func endActiveSessionWithConnection(db: OpaquePointer?, userId: Int, setId: Int) -> Int64?
+    {
+        guard let _db = db else { return nil }
+        _ = sqlite3_exec(_db, "PRAGMA foreign_keys = ON;", nil, nil, nil)
+        
+        var _stmt: OpaquePointer?
+        let _sqlSelect = "SELECT id FROM ttt_sessions WHERE user_id=? AND set_id=? AND ended_at IS NULL LIMIT 1;"
+        var _rowId: Int64 = 0
+        
+        if sqlite3_prepare_v2(_db, _sqlSelect, -1, &_stmt, nil) == SQLITE_OK
+        {
+            sqlite3_bind_int64(_stmt, 1, sqlite3_int64(userId))
+            sqlite3_bind_int64(_stmt, 2, sqlite3_int64(setId))
+            if sqlite3_step(_stmt) == SQLITE_ROW
+            {
+                _rowId = sqlite3_column_int64(_stmt, 0)
             }
-            
-            guard sessionId != 0 else {
-                #if DEBUG_TTT
-                print("[TTT][DAO] No open session to end")
-                #endif
-                return
+            sqlite3_finalize(_stmt)
+        }
+        else
+        {
+            let _error = String(cString: sqlite3_errmsg(_db))
+            print("[TTT][DAO ERROR] Failed to prepare select: \(_error)")
+            return nil
+        }
+        
+        if _rowId == 0
+        {
+            return nil
+        }
+        
+        let _sqlUpdate = "UPDATE ttt_sessions SET ended_at=? WHERE id=?;"
+        if sqlite3_prepare_v2(_db, _sqlUpdate, -1, &_stmt, nil) == SQLITE_OK
+        {
+            let _now = ISO8601DateFormatter().string(from: Date())
+            sqlite3_bind_text(_stmt, 1, (_now as NSString).utf8String, -1, SQLITE_TRANSIENT)
+            sqlite3_bind_int64(_stmt, 2, _rowId)
+            let _result = sqlite3_step(_stmt)
+            if _result == SQLITE_DONE
+            {
+                sqlite3_finalize(_stmt)
+                return _rowId
             }
-            
-            // Update session end time
-            let updateSQL = "UPDATE ttt_sessions SET ended_at=? WHERE id=?;"
-            if sqlite3_prepare_v2(db, updateSQL, -1, &stmt, nil) == SQLITE_OK {
-                let now = ISO8601DateFormatter().string(from: Date())
-                sqlite3_bind_text(stmt, 1, (now as NSString).utf8String, -1, SQLITE_TRANSIENT)
-                sqlite3_bind_int64(stmt, 2, sessionId)
-                
-                if sqlite3_step(stmt) == SQLITE_DONE {
-                    #if DEBUG_TTT
-                    print("[TTT][DAO] Ended session: \(sessionId)")
-                    #endif
-                }
-                sqlite3_finalize(stmt)
+            else
+            {
+                let _error = String(cString: sqlite3_errmsg(_db))
+                print("[TTT][DAO ERROR] Failed to update session: \(_error)")
+                sqlite3_finalize(_stmt)
+                return nil
             }
+        }
+        else
+        {
+            let _error = String(cString: sqlite3_errmsg(_db))
+            print("[TTT][DAO ERROR] Failed to prepare update: \(_error)")
+            return nil
         }
     }
     

@@ -164,6 +164,8 @@ private struct AchievementCard: View
 {
     let row: AchievementRow
     let isLocked: Bool
+    
+    @State private var hoveringCard: Bool = false
 
     var body: some View
     {
@@ -218,6 +220,13 @@ private struct AchievementCard: View
         .grayscale(isLocked ? 1.0 : 0.0)
         .opacity(isLocked ? 0.55 : 1.0)
         .frame(minHeight: 280)
+        .contentShape(Rectangle())
+        .scaleEffect(hoveringCard ? 1.02 : 1.0)
+        .animation(.spring(response: 0.35, dampingFraction: 0.85), value: hoveringCard)
+        .onHover
+        { _inside in
+            hoveringCard = _inside
+        }
     }
 }
 

@@ -148,7 +148,37 @@ struct SetPersistence
             -1,
             _sqliteTransient
         )
-        _ = sqlite3_step(_stmt)
+        let _stepResult = sqlite3_step(_stmt)
+        
+        // Check for first set created achievement if insert was successful
+        // Use sqlite3_changes to verify a row was actually inserted (not ignored)
+        if _stepResult == SQLITE_DONE && sqlite3_changes(_db) > 0
+        {
+            // Check if this is the first set using the same database connection
+            var _checkStmt: OpaquePointer?
+            let _checkSql = "SELECT COUNT(1) FROM flashcard_sets WHERE user_id = ?;"
+            var _isFirstSet = false
+            if sqlite3_prepare_v2(_db, _checkSql, -1, &_checkStmt, nil) == SQLITE_OK
+            {
+                sqlite3_bind_int64(_checkStmt, 1, sqlite3_int64(_userId))
+                if sqlite3_step(_checkStmt) == SQLITE_ROW
+                {
+                    let _count = sqlite3_column_int64(_checkStmt, 0)
+                    _isFirstSet = (_count == 1)
+                }
+                sqlite3_finalize(_checkStmt)
+            }
+            
+            if _isFirstSet
+            {
+                // Unlock achievement directly using the same database connection
+                let _keys = OnboardingAchievements.shared.checkFirstSetCreated(db: _db, userId: Int(_userId))
+                if !_keys.isEmpty
+                {
+                    AchievementsService.shared.unlockAchievements(db: _db, userId: Int(_userId), keys: _keys)
+                }
+            }
+        }
 
         let _updateSql = "UPDATE flashcard_sets SET name=?, updated_at=(strftime('%Y-%m-%dT%H:%M:%fZ','now')) WHERE file_path=?;"
         var _stmt2: OpaquePointer?

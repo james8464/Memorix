@@ -522,10 +522,35 @@ struct BlocksView : View
         commitAnsweredQuestions( )
         if sessionStarted, !sessionEnded, let userId = sessionUserId, let setId = sessionSetId
         {
-            // Complete the Blocks session with final stats
+            sessionEnded = true // Mark as ended early to prevent re-entry
+            
+            // Open database connection
+            do
+            {
+                _ = try DatabaseManager.ensureDatabaseExists()
+            }
+            catch
+            {
+                loadAndPresentSummary()
+                showResults = true
+                return
+            }
+            
+            var _db: OpaquePointer?
+            guard sqlite3_open(DatabaseManager.databaseURL.path, &_db) == SQLITE_OK else
+            {
+                loadAndPresentSummary()
+                showResults = true
+                return
+            }
+            defer { sqlite3_close(_db) }
+            _ = sqlite3_exec(_db, "PRAGMA foreign_keys = ON;", nil, nil, nil)
+            
+            // Complete the Blocks session with final stats using the same DB connection
             let finalScore = gameState.getScore()
             let placementJSON = placementTracker.toJSON()
-            let result = blocksDAO.completeSession(
+            let result = blocksDAO.completeSessionWithConnection(
+                db: _db,
                 userId: userId,
                 setId: setId,
                 finalScore: finalScore,
@@ -545,16 +570,17 @@ struct BlocksView : View
                     highScore = finalScore
                     isNewHighScore = true
                 }
+                
+                // Then call GameSessionTracker which will check achievements
+                GameSessionTracker.shared.endSessionWithConnection(
+                    db: _db,
+                    userId: userId,
+                    setId: setId,
+                    mode: .blocks
+                )
             case .failure(let error):
                 print("[Blocks] Failed to complete session: \(error.message)")
             }
-            
-            GameSessionTracker.shared.endSession(
-                userId : userId,
-                setId : setId,
-                mode : .blocks
-            )
-            sessionEnded = true
         }
         loadAndPresentSummary( )
         showResults = true

@@ -160,6 +160,14 @@ struct ContentView: View {
             }
         }
         .animation(.easeInOut(duration: 0.2), value: currentScreen)
+        .onChange(of: currentScreen)
+        { oldValue, newValue in
+            // Reset selectedSection to overview when navigating to home after login or account creation
+            if newValue == .home && (oldValue == .login || oldValue == .createAccount)
+            {
+                selectedSection = .overview
+            }
+        }
         .onReceive(
             NotificationCenter.default.publisher(
                 for: .navigateToAllDecksRequested

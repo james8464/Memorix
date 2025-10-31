@@ -43,6 +43,12 @@ class LoginScreenViewModel: ObservableObject
                 } else {
                     LoginPersistenceManager.shared.clearLoginState()
                 }
+                
+                // Check for first login achievement
+                if let _userData = DatabaseOperations.getUserByUsername(_trimmedUser)
+                {
+                    AchievementsService.shared.checkFirstLogin(userId: _userData.id)
+                }
             }
             else
             {

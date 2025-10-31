@@ -34,6 +34,48 @@ final class FRSessionDAO {
     static let shared = FRSessionDAO()
     private init() {}
 
+    // Insert using an existing open DB connection (same transaction/connection as caller)
+    @discardableResult
+    func insertSessionWithConnection(
+        db: OpaquePointer?,
+        userId: Int,
+        setId: Int,
+        startedAtISO: String,
+        endedAtISO: String?,
+        durationSec: Int?,
+        cardsReviewed: Int,
+        correct: Int,
+        incorrect: Int,
+        avgDifficulty: Double,
+        scheduledTomorrow: Int
+    ) -> Bool {
+        guard let db = db else { return false }
+        _ = sqlite3_exec(db, "PRAGMA foreign_keys = ON;", nil, nil, nil)
+
+        var stmt: OpaquePointer?
+        let sql = """
+            INSERT INTO flashcard_review_sessions
+                (user_id, set_id, started_at, ended_at, duration_sec, cards_reviewed, correct, incorrect, avg_difficulty, scheduled_tomorrow)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+        """
+        if sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK {
+            sqlite3_bind_int64(stmt, 1, sqlite3_int64(userId))
+            sqlite3_bind_int64(stmt, 2, sqlite3_int64(setId))
+            sqlite3_bind_text(stmt, 3, (startedAtISO as NSString).utf8String, -1, SQLITE_TRANSIENT)
+            if let endedAtISO { sqlite3_bind_text(stmt, 4, (endedAtISO as NSString).utf8String, -1, SQLITE_TRANSIENT) } else { sqlite3_bind_null(stmt, 4) }
+            if let durationSec { sqlite3_bind_int64(stmt, 5, sqlite3_int64(durationSec)) } else { sqlite3_bind_null(stmt, 5) }
+            sqlite3_bind_int64(stmt, 6, sqlite3_int64(cardsReviewed))
+            sqlite3_bind_int64(stmt, 7, sqlite3_int64(correct))
+            sqlite3_bind_int64(stmt, 8, sqlite3_int64(incorrect))
+            sqlite3_bind_double(stmt, 9, avgDifficulty)
+            sqlite3_bind_int64(stmt, 10, sqlite3_int64(scheduledTomorrow))
+            let rc = sqlite3_step(stmt)
+            sqlite3_finalize(stmt)
+            return rc == SQLITE_DONE
+        }
+        return false
+    }
+    
     func insertSession(
         userId: Int,
         setId: Int,
@@ -53,26 +95,19 @@ final class FRSessionDAO {
             defer { sqlite3_close(db) }
             _ = sqlite3_exec(db, "PRAGMA foreign_keys = ON;", nil, nil, nil)
 
-            var stmt: OpaquePointer?
-            let sql = """
-                INSERT INTO flashcard_review_sessions
-                    (user_id, set_id, started_at, ended_at, duration_sec, cards_reviewed, correct, incorrect, avg_difficulty, scheduled_tomorrow)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
-            """
-            if sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK {
-                sqlite3_bind_int64(stmt, 1, sqlite3_int64(userId))
-                sqlite3_bind_int64(stmt, 2, sqlite3_int64(setId))
-                sqlite3_bind_text(stmt, 3, (startedAtISO as NSString).utf8String, -1, SQLITE_TRANSIENT)
-                if let endedAtISO { sqlite3_bind_text(stmt, 4, (endedAtISO as NSString).utf8String, -1, SQLITE_TRANSIENT) } else { sqlite3_bind_null(stmt, 4) }
-                if let durationSec { sqlite3_bind_int64(stmt, 5, sqlite3_int64(durationSec)) } else { sqlite3_bind_null(stmt, 5) }
-                sqlite3_bind_int64(stmt, 6, sqlite3_int64(cardsReviewed))
-                sqlite3_bind_int64(stmt, 7, sqlite3_int64(correct))
-                sqlite3_bind_int64(stmt, 8, sqlite3_int64(incorrect))
-                sqlite3_bind_double(stmt, 9, avgDifficulty)
-                sqlite3_bind_int64(stmt, 10, sqlite3_int64(scheduledTomorrow))
-                _ = sqlite3_step(stmt)
-                sqlite3_finalize(stmt)
-            }
+            _ = self.insertSessionWithConnection(
+                db: db,
+                userId: userId,
+                setId: setId,
+                startedAtISO: startedAtISO,
+                endedAtISO: endedAtISO,
+                durationSec: durationSec,
+                cardsReviewed: cardsReviewed,
+                correct: correct,
+                incorrect: incorrect,
+                avgDifficulty: avgDifficulty,
+                scheduledTomorrow: scheduledTomorrow
+            )
         }
     }
 

@@ -1053,11 +1053,48 @@ struct TicTacToeView: View
             }
         }
         
-        // End session tracking
+        // End session tracking (similar to Memory Ladder)
         if _sessionStarted, !_sessionEnded, let userId = _sessionUserId, let setId = _sessionSetId 
         {
-            GameSessionTracker.shared.endSession(userId: userId, setId: setId, mode: .ticTacToe)
-            _sessionEnded = true
+            _sessionEnded = true // Mark as ended early to prevent re-entry
+            
+            // Open database connection
+            do
+            {
+                _ = try DatabaseManager.ensureDatabaseExists()
+            }
+            catch
+            {
+                return
+            }
+            
+            var _db: OpaquePointer?
+            guard sqlite3_open(DatabaseManager.databaseURL.path, &_db) == SQLITE_OK else
+            {
+                return
+            }
+            defer { sqlite3_close(_db) }
+            _ = sqlite3_exec(_db, "PRAGMA foreign_keys = ON;", nil, nil, nil)
+            
+            // End the session in the database first (sets ended_at)
+            // Only proceed if session was actually ended
+            guard TTTSessionDAO.shared.endActiveSessionWithConnection(
+                db: _db,
+                userId: userId,
+                setId: setId
+            ) != nil else
+            {
+                // No active session to end - user likely exited without starting
+                return
+            }
+            
+            // Then call GameSessionTracker which will check achievements
+            GameSessionTracker.shared.endSessionWithConnection(
+                db: _db,
+                userId: userId,
+                setId: setId,
+                mode: .ticTacToe
+            )
         }
     }
     

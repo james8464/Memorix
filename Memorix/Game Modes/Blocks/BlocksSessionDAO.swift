@@ -294,8 +294,9 @@ final class BlocksSessionDAO {
     
     // MARK: - Transactional Session Completion
     
-    /// Complete a session with final stats in a single transaction
-    func completeSession(
+    /// Complete a session using an existing database connection (for use with GameSessionTracker)
+    func completeSessionWithConnection(
+        db: OpaquePointer?,
         userId: Int,
         setId: Int,
         finalScore: Int,
@@ -306,19 +307,9 @@ final class BlocksSessionDAO {
         questionsTotal: Int,
         placementData: String
     ) -> Result<Int64, BlocksPersistenceError> {
-        
-        do {
-            _ = try DatabaseManager.ensureDatabaseExists()
-        } catch {
-            return .failure(.databaseError("Database initialization failed: \(error.localizedDescription)"))
+        guard let db = db else {
+            return .failure(.databaseError("Database connection is nil"))
         }
-        
-        var db: OpaquePointer?
-        guard sqlite3_open(DatabaseManager.databaseURL.path, &db) == SQLITE_OK else {
-            return .failure(.databaseError("Failed to open database"))
-        }
-        defer { if let db { sqlite3_close(db) } }
-        
         _ = sqlite3_exec(db, "PRAGMA foreign_keys = ON;", nil, nil, nil)
         
         // BEGIN TRANSACTION
@@ -444,6 +435,45 @@ final class BlocksSessionDAO {
         #endif
         
         return .success(sessionId)
+    }
+    
+    /// Complete a session with final stats in a single transaction (opens its own DB connection)
+    func completeSession(
+        userId: Int,
+        setId: Int,
+        finalScore: Int,
+        blocksPlaced: Int,
+        linesCleared: Int,
+        hintsUsed: Int,
+        questionsCorrect: Int,
+        questionsTotal: Int,
+        placementData: String
+    ) -> Result<Int64, BlocksPersistenceError> {
+        
+        do {
+            _ = try DatabaseManager.ensureDatabaseExists()
+        } catch {
+            return .failure(.databaseError("Database initialization failed: \(error.localizedDescription)"))
+        }
+        
+        var db: OpaquePointer?
+        guard sqlite3_open(DatabaseManager.databaseURL.path, &db) == SQLITE_OK else {
+            return .failure(.databaseError("Failed to open database"))
+        }
+        defer { if let db { sqlite3_close(db) } }
+        
+        return completeSessionWithConnection(
+            db: db,
+            userId: userId,
+            setId: setId,
+            finalScore: finalScore,
+            blocksPlaced: blocksPlaced,
+            linesCleared: linesCleared,
+            hintsUsed: hintsUsed,
+            questionsCorrect: questionsCorrect,
+            questionsTotal: questionsTotal,
+            placementData: placementData
+        )
     }
     
     // MARK: - Analytics Queries

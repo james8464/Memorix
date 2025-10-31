@@ -8,6 +8,60 @@ final class AchievementsService
     static let shared = AchievementsService()
     private init() {}
 
+    // checks for first login achievement and unlocks if applicable
+    func checkFirstLogin(userId: Int)
+    {
+        do
+        {
+            _ = try DatabaseManager.ensureDatabaseExists()
+        }
+        catch
+        {
+            return
+        }
+        
+        var _db: OpaquePointer?
+        guard sqlite3_open(DatabaseManager.databaseURL.path, &_db) == SQLITE_OK else
+        {
+            return
+        }
+        defer { sqlite3_close(_db) }
+        _ = sqlite3_exec(_db, "PRAGMA foreign_keys = ON;", nil, nil, nil)
+        
+        let _keys = OnboardingAchievements.shared.checkFirstLogin(db: _db, userId: userId)
+        if !_keys.isEmpty
+        {
+            unlock(db: _db, userId: userId, keys: _keys)
+        }
+    }
+    
+    // checks for first set created achievement and unlocks if applicable
+    func checkFirstSetCreated(userId: Int)
+    {
+        do
+        {
+            _ = try DatabaseManager.ensureDatabaseExists()
+        }
+        catch
+        {
+            return
+        }
+        
+        var _db: OpaquePointer?
+        guard sqlite3_open(DatabaseManager.databaseURL.path, &_db) == SQLITE_OK else
+        {
+            return
+        }
+        defer { sqlite3_close(_db) }
+        _ = sqlite3_exec(_db, "PRAGMA foreign_keys = ON;", nil, nil, nil)
+        
+        let _keys = OnboardingAchievements.shared.checkFirstSetCreated(db: _db, userId: userId)
+        if !_keys.isEmpty
+        {
+            unlock(db: _db, userId: userId, keys: _keys)
+        }
+    }
+
     // checks rules after a session ends and unlocks any newly earned achievements
     func checkAndUnlock(db: OpaquePointer?, userId: Int, setId: Int, mode: String)
     {
@@ -272,9 +326,17 @@ final class AchievementsService
         return days
     }
 
+    /// Public method to unlock achievements (for use from SetPersistence with existing DB connection)
+    func unlockAchievements(db: OpaquePointer?, userId: Int, keys: [String])
+    {
+        unlock(db: db, userId: userId, keys: keys)
+    }
+    
     private func unlock(db: OpaquePointer?, userId: Int, keys: [String])
     {
         guard !keys.isEmpty else { return }
+
+        var _newlyUnlocked: [String] = []
 
         let sql = """
         INSERT OR IGNORE INTO user_achievements(user_id, achievement_id, unlocked_at)
@@ -292,7 +354,20 @@ final class AchievementsService
             sqlite3_clear_bindings(stmt)
             sqlite3_bind_int64(stmt, 1, sqlite3_int64(userId))
             sqlite3_bind_text(stmt, 2, (k as NSString).utf8String, -1, SQLITE_TRANSIENT)
-            _ = sqlite3_step(stmt)
+            let _result = sqlite3_step(stmt)
+            
+            // Check if this was actually inserted (not ignored due to already existing)
+            // SQLITE_DONE means the insert succeeded
+            if _result == SQLITE_DONE
+            {
+                _newlyUnlocked.append(k)
+            }
+        }
+        
+        // Notify about newly unlocked achievements
+        if !_newlyUnlocked.isEmpty
+        {
+            AchievementNotificationManager.shared.notifyAchievementsUnlocked(achievementKeys: _newlyUnlocked)
         }
     }
 }

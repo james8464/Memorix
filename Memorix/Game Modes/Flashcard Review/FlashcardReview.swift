@@ -797,7 +797,8 @@ struct FlashcardReview: View
                 return sum / Double(reviewed)
             }()
             let scheduledTomorrow = reviewed // per summary assumptions
-            FRSessionDAO.shared.insertSession(
+            FRSessionDAO.shared.insertSessionWithConnection(
+                db: _db,
                 userId: _userId,
                 setId: Int(_setId),
                 startedAtISO: startedISO,
