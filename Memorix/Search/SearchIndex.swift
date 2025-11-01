@@ -131,7 +131,7 @@ public final class SearchIndex
         ).joined(separator: " OR ")
         let _sql = 
         "SELECT n.id, n.type, n.name, LOWER(n.name), LOWER(IFNULL(n.keywords,'')) " +
-        "FROM search_nodes n WHERE n.user_id=? AND (" + _orClauses + ");"
+        "FROM search_nodes n WHERE n.user_id=? AND LOWER(n.name) != 'usersettings' AND (" + _orClauses + ");"
         var _stmt: OpaquePointer?
         guard sqlite3_prepare_v2(db, _sql, -1, &_stmt, nil) == SQLITE_OK else
         {
@@ -338,6 +338,11 @@ public final class SearchIndex
     ) throws -> Int64?
     {
         let _name = url.lastPathComponent
+        // Skip userSettings folder - should not be indexed
+        if _name.lowercased() == "usersettings"
+        {
+            return nil
+        }
         return try findOrCreateNodeInParent(
             userId: userId,
             type: "folder",
@@ -363,6 +368,13 @@ public final class SearchIndex
         ) else { return }
         for _item in _items
         {
+            // Skip userSettings folder/file - should not be indexed
+            let _itemName = _item.lastPathComponent
+            if _itemName.lowercased() == "usersettings" || _itemName.lowercased() == "usersettings.json"
+            {
+                continue
+            }
+            
             if (try? _item.resourceValues(forKeys: Set(_keys)).isDirectory) == true
             {
                 if let _folderId = try indexFolder(

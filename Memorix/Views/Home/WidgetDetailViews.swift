@@ -711,3 +711,163 @@ struct AchievementDetailView: View
     }
 }
 
+// MARK: - Due Cards Detail View
+
+struct DueCardsDetailView: View
+{
+    let sets: [DueCardSetInfo]
+    let onSelectSet: (String) -> Void
+    
+    @Environment(\.dismiss) private var dismiss
+    
+    var body: some View
+    {
+        ZStack(alignment: .topTrailing)
+        {
+            AppColors.background
+                .ignoresSafeArea()
+            
+            RoundedRectangle(cornerRadius: 24, style: .continuous)
+                .fill(Color.clear)
+                .glassEffect(.regular, in: .rect(cornerRadius: 24))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 24, style: .continuous)
+                        .stroke(AppColors.borderColor, lineWidth: 1)
+                )
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            
+            ScrollView(showsIndicators: false)
+            {
+                VStack(alignment: .leading, spacing: 24)
+                {
+                    // Header
+                    VStack(alignment: .leading, spacing: 8)
+                    {
+                        Text("Cards Due Today")
+                            .font(.title)
+                            .fontWeight(.bold)
+                            .foregroundStyle(AppColors.primaryText)
+                        
+                        Text("\(sets.map { $0.dueCount }.reduce(0, +)) cards across \(sets.count) set\(sets.count == 1 ? "" : "s")")
+                            .font(.body)
+                            .foregroundStyle(AppColors.textOpacity70)
+                    }
+                    .padding(.horizontal, 24)
+                    .padding(.top, 24)
+                    
+                    // Sets list
+                    if sets.isEmpty
+                    {
+                        VStack(spacing: 16)
+                        {
+                            Image(systemName: "checkmark.circle")
+                                .font(.system(size: 48, weight: .light))
+                                .foregroundStyle(AppColors.textOpacity60)
+                            
+                            Text("All caught up!")
+                                .font(.title3)
+                                .fontWeight(.semibold)
+                                .foregroundStyle(AppColors.primaryText)
+                            
+                            Text("No cards due today")
+                                .font(.body)
+                                .foregroundStyle(AppColors.textOpacity70)
+                        }
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 48)
+                    }
+                    else
+                    {
+                        VStack(alignment: .leading, spacing: 12)
+                        {
+                            Text("Sets with Due Cards")
+                                .font(.title2)
+                                .fontWeight(.semibold)
+                                .foregroundStyle(AppColors.primaryText)
+                                .padding(.horizontal, 24)
+                            
+                            VStack(spacing: 8)
+                            {
+                                ForEach(sets) { setInfo in
+                                    Button(action: {
+                                        onSelectSet(setInfo.name)
+                                    })
+                                    {
+                                        HStack(spacing: 16)
+                                        {
+                                            VStack(alignment: .leading, spacing: 4)
+                                            {
+                                                Text(setInfo.name)
+                                                    .font(.body)
+                                                    .fontWeight(.semibold)
+                                                    .foregroundStyle(AppColors.primaryText)
+                                                
+                                                Text("\(setInfo.dueCount) card\(setInfo.dueCount == 1 ? "" : "s") due")
+                                                    .font(.caption)
+                                                    .foregroundStyle(AppColors.textOpacity70)
+                                            }
+                                            
+                                            Spacer()
+                                            
+                                            Image(systemName: "chevron.right")
+                                                .font(.system(size: 12, weight: .semibold))
+                                                .foregroundStyle(AppColors.textOpacity60)
+                                        }
+                                        .padding(16)
+                                        .frame(maxWidth: .infinity, alignment: .leading)
+                                        .background(
+                                            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                                                .fill(Color.clear)
+                                                .glassEffect(.regular, in: .rect(cornerRadius: 16))
+                                        )
+                                        .overlay(
+                                            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                                                .stroke(AppColors.borderColor, lineWidth: 1)
+                                        )
+                                        .contentShape(Rectangle())
+                                    }
+                                    .buttonStyle(.plain)
+                                    .contentShape(Rectangle())
+                                    .padding(.horizontal, 24)
+                                }
+                            }
+                        }
+                        .padding(.vertical, 8)
+                    }
+                }
+                .padding(.bottom, 24)
+            }
+            
+            // Close button
+            Button(action: { dismiss() })
+            {
+                Image(systemName: "xmark")
+                    .foregroundStyle(AppColors.textOpacity85)
+                    .font(.system(size: 16, weight: .semibold))
+                    .frame(width: 28, height: 28)
+                    .background(
+                        Circle()
+                            .fill(AppColors.cardBackgroundLight)
+                            .glassEffect(.regular, in: .circle)
+                    )
+                    .overlay(
+                        Circle()
+                            .stroke(AppColors.borderColor, lineWidth: 1)
+                    )
+            }
+            .buttonStyle(.plain)
+            .padding([.top, .trailing], 16)
+        }
+        .frame(width: 600, height: 600)
+    }
+}
+
+// MARK: - Due Card Set Info
+
+struct DueCardSetInfo: Identifiable
+{
+    let id: Int
+    let name: String
+    let dueCount: Int
+}
+

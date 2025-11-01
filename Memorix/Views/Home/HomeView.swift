@@ -34,7 +34,9 @@ struct HomeView: View
     
     @State private var showStreakDetail = false
     @State private var showQuestionsDetail = false
+    @State private var showDueCardsDetail = false
     @State private var activeDays: Set<String> = []
+    @State private var setsWithDueCards: [DueCardSetInfo] = []
     
     @State private var hoveringStreak = false
     @State private var hoveringQuestions = false
@@ -415,33 +417,17 @@ struct HomeView: View
     {
         VStack(alignment: .leading, spacing: 12)
         {
-            HStack(spacing: 10)
-            {
-                Image(systemName: "square.grid.2x2")
-                    .imageScale(.large)
-                    .foregroundStyle(AppColors.textOpacity90)
-
-                Button
-                {
-                    withAnimation(.easeInOut(duration: 0.18))
-                    {
-                        selectedSection = .overview
-                    }
-                }
-                label:
-                {
-                    Text("Home")
-                        .font(.headline)
-                        .foregroundStyle(AppColors.primaryText)
-                }
-                .buttonStyle(.plain)
-            }
+            sidebarItem(
+                title: "Home",
+                systemImage: "square.grid.2x2",
+                target: .overview
+            )
             .padding(.bottom, 8)
 
             Divider()
                 .overlay(AppColors.highlightBackground)
 
-            VStack(alignment: .leading, spacing: 10)
+            VStack(alignment: .leading, spacing: 8)
             {
                 sidebarItem(
                     title: "All Decks",
@@ -469,7 +455,6 @@ struct HomeView: View
                     target: .account
                 )
             }
-            .font(.subheadline)
 
             Spacer()
         }
@@ -527,8 +512,9 @@ struct HomeView: View
                             : AppColors.textOpacity80
                     )
             }
-            .padding(.vertical, 8)
-            .padding(.horizontal, 10)
+            .font(.body)
+            .padding(.vertical, 10)
+            .padding(.horizontal, 12)
             .background(
                 RoundedRectangle(
                     cornerRadius: 12,
@@ -680,80 +666,54 @@ struct HomeView: View
     // overview dashboard content
     private var overviewContent: some View
     {
-        ScrollView
+        ZStack(alignment: .topLeading)
         {
-            VStack(alignment: .leading, spacing: 24)
+            ScrollView
             {
-                // header with search and profile
-                HStack(spacing: 16)
+                VStack(alignment: .leading, spacing: 32)
                 {
-                    VStack(alignment: .leading, spacing: 4)
+                    // header with title
+                    HStack(spacing: 24)
                     {
-                        Text("Dashboard")
-                            .font(.system(size: 36, weight: .bold))
-                            .foregroundStyle(AppColors.primaryText)
-                            .accessibilityAddTraits(.isHeader)
+                        VStack(alignment: .leading, spacing: 8)
+                        {
+                            Text("Dashboard")
+                                .font(.largeTitle)
+                                .fontWeight(.bold)
+                                .foregroundStyle(AppColors.primaryText)
+                            
+                            if let _username = UserSession.currentUsername
+                            {
+                                Text("Welcome back, \(_username)")
+                                    .font(.subheadline)
+                                    .foregroundStyle(AppColors.textOpacity70)
+                            }
+                        }
                         
-                        if let _username = UserSession.currentUsername
+                        Spacer()
+                        
+                        // Placeholder space for search bar and account button
+                        HStack(spacing: 16)
                         {
-                            Text("Welcome back, \(_username)")
-                                .font(.subheadline)
-                                .foregroundStyle(AppColors.textOpacity70)
+                            Color.clear
+                                .frame(width: 360, height: 40)
+                            
+                            Color.clear
+                                .frame(width: 100, height: 40) // Placeholder for account button
                         }
                     }
-                    
-                    Spacer()
-                    
-                    AppSearchBar
-                    { _hit in
-                        #if DEBUG
-                        print(
-                            "[HomeView] Selected search hit: \(_hit.name) [\(_hit.type)] score=\(_hit.score)"
-                        )
-                        #endif
-                    }
-                    .frame(maxWidth: 360)
-                    
-                    Button
-                    {
-                        withAnimation(.easeInOut(duration: 0.2))
-                        {
-                            selectedSection = .account
-                        }
-                    }
-                    label:
-                    {
-                        ProfilePill(
-                            username: UserSession.currentUsername ?? "guest"
-                        )
-                    }
-                    .buttonStyle(.plain)
-                }
-                .padding(.top, 0)
                 
-                // greeting card (thin, compact)
-                if isLoadingStats
-                {
-                    greetingCardPlaceholder
-                }
-                else if let _stats = dashboardStats
+                // Greeting card (time-based greeting with quick stats)
+                if let _stats = dashboardStats
                 {
                     greetingCard(stats: _stats)
                 }
-                else
-                {
-                    greetingCardPlaceholder
-                }
                 
-                // quick actions
+                // Quick actions
                 quickActionsSection
                 
-                // recent sets
-                if isLoadingStats
-                {
-                    recentSetsPlaceholder
-                }
-                else if recentSets.isEmpty
+                // Recent sets
+                if recentSets.isEmpty
                 {
                     emptySetsState
                 }
@@ -766,34 +726,62 @@ struct HomeView: View
                     recentSetsSection
                 }
                 
-                // widgets section (streak, questions, recent achievement)
-                if isLoadingStats
-                {
-                    widgetsPlaceholder
-                }
-                else if let _stats = dashboardStats
+                // Widgets section (streak, questions, recent achievement)
+                if let _stats = dashboardStats
                 {
                     widgetsSection(stats: _stats)
                 }
-                else
-                {
-                    widgetsPlaceholder
-                }
                 
-                Spacer(minLength: 24)
+                    Spacer(minLength: 32)
+                }
+                .padding(.horizontal, 24)
+                .padding(.vertical, 24)
             }
-            .padding(.horizontal, 20)
-            .padding(.vertical, 16)
+            .scrollIndicators(.never)
+            
+            // Search bar and account button overlaid at top level
+            HStack(spacing: 24)
+            {
+                Spacer()
+                
+                AppSearchBar
+                { _hit in
+                    #if DEBUG
+                    print(
+                        "[HomeView] Selected search hit: \(_hit.name) [\(_hit.type)] score=\(_hit.score)"
+                    )
+                    #endif
+                }
+                .frame(maxWidth: 360)
+                .zIndex(1000)
+                
+                Button
+                {
+                    withAnimation(.easeInOut(duration: 0.2))
+                    {
+                        selectedSection = .account
+                    }
+                }
+                label:
+                {
+                    ProfilePill(
+                        username: UserSession.currentUsername ?? "guest"
+                    )
+                }
+                .buttonStyle(.plain)
+            }
+            .padding(.horizontal, 24)
+            .padding(.top, 24)
+            .zIndex(1001)
         }
-        .scrollIndicators(.never)
     }
     
-    // greeting card with quick stats (compact, thin version)
+    // Greeting card with quick stats (compact, thin version)
     private func greetingCard(stats: DashboardStats) -> some View
     {
         HStack(alignment: .center, spacing: 16)
         {
-            // greeting icon
+            // Greeting icon
             ZStack
             {
                 Circle()
@@ -812,7 +800,7 @@ struct HomeView: View
                     .foregroundStyle(AppColors.accentColor)
             }
             
-            // greeting text
+            // Greeting text
             VStack(alignment: .leading, spacing: 4)
             {
                 Text(greetingText)
@@ -826,15 +814,24 @@ struct HomeView: View
             
             Spacer()
             
-            // compact stat pills
+            // Compact stat pills
             HStack(spacing: 16)
             {
-                statPill(
-                    title: "Due Today",
-                    value: "\(stats.dueToday)",
-                    icon: "clock.fill",
-                    color: .orange
-                )
+                Button
+                {
+                    loadSetsWithDueCards()
+                    showDueCardsDetail = true
+                }
+                label:
+                {
+                    statPill(
+                        title: "Due Today",
+                        value: "\(stats.dueToday)",
+                        icon: "clock.fill",
+                        color: .orange
+                    )
+                }
+                .buttonStyle(.plain)
                 
                 statPill(
                     title: "New",
@@ -843,12 +840,20 @@ struct HomeView: View
                     color: .blue
                 )
                 
-                statPill(
-                    title: "Streak",
-                    value: stats.streak > 0 ? "\(stats.streak)d" : "0d",
-                    icon: "flame.fill",
-                    color: stats.streak > 0 ? .red : AppColors.textOpacity60
-                )
+                Button
+                {
+                    showStreakDetail = true
+                }
+                label:
+                {
+                    statPill(
+                        title: "Streak",
+                        value: stats.streak > 0 ? "\(stats.streak)d" : "0d",
+                        icon: "flame.fill",
+                        color: stats.streak > 0 ? .red : AppColors.textOpacity60
+                    )
+                }
+                .buttonStyle(.plain)
             }
         }
         .padding(16)
@@ -872,51 +877,55 @@ struct HomeView: View
         )
     }
     
-    // placeholder for greeting card while loading
-    private var greetingCardPlaceholder: some View
+    // Time-based greeting text
+    private var greetingText: String
     {
-        HStack(alignment: .center, spacing: 16)
+        let _hour = Calendar.current.component(.hour, from: Date())
+        switch _hour
         {
-            Circle()
-                .frame(width: 58, height: 58)
-                .foregroundStyle(AppColors.cardBackgroundMedium)
-            
-            VStack(alignment: .leading, spacing: 6)
-            {
-                RoundedRectangle(cornerRadius: 8)
-                    .frame(width: 200, height: 18)
-                    .foregroundStyle(AppColors.cardBackgroundMedium)
-                
-                RoundedRectangle(cornerRadius: 8)
-                    .frame(width: 180, height: 14)
-                    .foregroundStyle(AppColors.cardBackgroundLight)
-            }
-            
-            Spacer()
-            
-            HStack(spacing: 16)
-            {
-                RoundedRectangle(cornerRadius: 12)
-                    .frame(width: 100, height: 60)
-                    .foregroundStyle(AppColors.cardBackgroundMedium)
-                
-                RoundedRectangle(cornerRadius: 12)
-                    .frame(width: 100, height: 60)
-                    .foregroundStyle(AppColors.cardBackgroundMedium)
-                
-                RoundedRectangle(cornerRadius: 12)
-                    .frame(width: 100, height: 60)
-                    .foregroundStyle(AppColors.cardBackgroundMedium)
-            }
+        case 5..<12: return "Good morning"
+        case 12..<17: return "Good afternoon"
+        case 17..<22: return "Good evening"
+        default: return "Good night"
         }
-        .padding(16)
+    }
+
+    // Renders a stat pill for quick stats
+    @ViewBuilder
+    private func statPill(
+        title: String,
+        value: String,
+        icon: String,
+        color: Color
+    ) -> some View
+    {
+        VStack(spacing: 6)
+        {
+            HStack(spacing: 6)
+            {
+                Image(systemName: icon)
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(color)
+                
+                Text(value)
+                    .font(.system(size: 20, weight: .bold))
+                    .foregroundStyle(AppColors.primaryText)
+            }
+            
+            Text(title)
+                .font(.caption)
+                .foregroundStyle(AppColors.textOpacity70)
+        }
+        .padding(.vertical, 12)
+        .padding(.horizontal, 16)
         .background(
-            RoundedRectangle(cornerRadius: 20, style: .continuous)
-                .fill(Color.clear)
-                .glassEffect(
-                    .regular,
-                    in: .rect(cornerRadius: 20)
-                )
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                .fill(AppColors.cardBackgroundLight)
+                .glassEffect(.regular, in: .rect(cornerRadius: 16))
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                .stroke(AppColors.borderColor, lineWidth: 1)
         )
     }
     
@@ -926,7 +935,8 @@ struct HomeView: View
         VStack(alignment: .leading, spacing: 16)
         {
             Text("Overview")
-                .font(.system(size: 22, weight: .semibold))
+                .font(.title2)
+                .fontWeight(.semibold)
                 .foregroundStyle(AppColors.primaryText)
             
             HStack(spacing: 16)
@@ -972,10 +982,6 @@ struct HomeView: View
                     }
                     .buttonStyle(.plain)
                 }
-                else
-                {
-                    achievementWidgetPlaceholder
-                }
             }
         }
         .sheet(isPresented: $showStreakDetail)
@@ -989,60 +995,44 @@ struct HomeView: View
                 totalMinutes: stats.totalMinutes
             )
         }
-    }
-    
-    // placeholder for widgets while loading
-    private var widgetsPlaceholder: some View
-    {
-        VStack(alignment: .leading, spacing: 16)
+        .sheet(isPresented: $showDueCardsDetail)
         {
-            RoundedRectangle(cornerRadius: 8)
-                .frame(width: 120, height: 24)
-                .foregroundStyle(AppColors.cardBackgroundMedium)
-            
-            HStack(spacing: 16)
-            {
-                RoundedRectangle(cornerRadius: 20)
-                    .frame(height: 180)
-                    .foregroundStyle(AppColors.cardBackgroundMedium)
-                
-                RoundedRectangle(cornerRadius: 20)
-                    .frame(height: 180)
-                    .foregroundStyle(AppColors.cardBackgroundMedium)
-                
-                RoundedRectangle(cornerRadius: 20)
-                    .frame(height: 180)
-                    .foregroundStyle(AppColors.cardBackgroundMedium)
+            DueCardsDetailView(sets: setsWithDueCards) { setName in
+                showDueCardsDetail = false
+                navigateToSet(setName: setName)
             }
         }
     }
     
-    // prominent streak widget
+    
+    // prominent streak widget - standardized per HIG
     private func streakWidget(days: Int) -> some View
     {
-        VStack(spacing: 12)
+        VStack(spacing: 16)
         {
             Image(systemName: "flame.fill")
-                .font(.system(size: 48, weight: .bold))
+                .font(.system(size: 44, weight: .bold))
                 .foregroundStyle(days > 0 ? .red : AppColors.textOpacity60)
             
-            VStack(spacing: 4)
+            VStack(spacing: 8)
             {
                 Text("\(days)")
-                    .font(.system(size: 36, weight: .bold))
+                    .font(.title)
+                    .fontWeight(.bold)
                     .foregroundStyle(AppColors.primaryText)
                 
                 Text(days == 1 ? "Day" : "Days")
-                    .font(.system(size: 14, weight: .medium))
+                    .font(.body)
                     .foregroundStyle(AppColors.textOpacity70)
                 
                 Text("Streak")
-                    .font(.system(size: 12, weight: .regular))
+                    .font(.caption)
                     .foregroundStyle(AppColors.textOpacity60)
             }
         }
         .frame(maxWidth: .infinity)
-        .frame(height: 180)
+        .frame(height: 200)
+        .padding(16)
         .background(
             RoundedRectangle(cornerRadius: 20, style: .continuous)
                 .fill(Color.clear)
@@ -1063,17 +1053,18 @@ struct HomeView: View
         )
         .contentShape(Rectangle())
         .scaleEffect(hoveringStreak ? 1.02 : 1.0)
-        .animation(.spring(response: 0.35, dampingFraction: 0.85), value: hoveringStreak)
+        .brightness(hoveringStreak ? 0.02 : 0.0)
+        .animation(.spring(response: 0.3, dampingFraction: 0.8), value: hoveringStreak)
         .onHover
         { _inside in
             hoveringStreak = _inside
         }
     }
     
-    // recent achievement widget (styled like achievement card)
+    // recent achievement widget - standardized per HIG
     private func achievementWidget(achievement: AchievementInfo) -> some View
     {
-        VStack(spacing: 12)
+        VStack(spacing: 16)
         {
             ZStack
             {
@@ -1081,23 +1072,24 @@ struct HomeView: View
                     .fill(Color.clear)
                     .glassEffect(.regular, in: .circle)
                     .overlay(Circle().stroke(AppColors.borderColor, lineWidth: 1))
-                    .frame(width: 100, height: 100)
+                    .frame(width: 88, height: 88)
                 
                 Image(systemName: achievement.icon)
-                    .font(.system(size: 40, weight: .semibold))
+                    .font(.system(size: 36, weight: .semibold))
                     .foregroundStyle(AppColors.accentColor)
             }
             
-            VStack(alignment: .center, spacing: 4)
+            VStack(alignment: .center, spacing: 8)
             {
                 Text(achievement.title)
-                    .font(.system(size: 15, weight: .semibold))
+                    .font(.body)
+                    .fontWeight(.semibold)
                     .foregroundStyle(AppColors.primaryText)
                     .multilineTextAlignment(.center)
                     .lineLimit(2)
                 
                 Text(achievement.description)
-                    .font(.system(size: 10, weight: .regular))
+                    .font(.caption)
                     .foregroundStyle(AppColors.textOpacity70)
                     .multilineTextAlignment(.center)
                     .lineLimit(2)
@@ -1106,17 +1098,16 @@ struct HomeView: View
             if achievement.points > 0
             {
                 Text("\(achievement.points) pts")
-                    .font(.footnote)
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 4)
+                    .font(.caption)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 6)
                     .background(Capsule().fill(AppColors.accentColor.opacity(0.12)))
                     .overlay(Capsule().stroke(AppColors.borderColor, lineWidth: 1))
             }
         }
         .frame(maxWidth: .infinity)
-        .frame(height: 180)
-        .padding(.horizontal, 12)
-        .padding(.vertical, 12)
+        .frame(height: 200)
+        .padding(16)
         .background(
             RoundedRectangle(cornerRadius: 20, style: .continuous)
                 .fill(Color.clear)
@@ -1137,74 +1128,45 @@ struct HomeView: View
         )
         .contentShape(Rectangle())
         .scaleEffect(hoveringAchievement ? 1.02 : 1.0)
-        .animation(.spring(response: 0.35, dampingFraction: 0.85), value: hoveringAchievement)
+        .brightness(hoveringAchievement ? 0.02 : 0.0)
+        .animation(.spring(response: 0.3, dampingFraction: 0.8), value: hoveringAchievement)
         .onHover
         { _inside in
             hoveringAchievement = _inside
         }
     }
     
-    // placeholder for achievement widget
-    private var achievementWidgetPlaceholder: some View
-    {
-        VStack(spacing: 12)
-        {
-            Circle()
-                .frame(width: 48, height: 48)
-                .foregroundStyle(AppColors.cardBackgroundMedium)
-            
-            VStack(spacing: 4)
-            {
-                RoundedRectangle(cornerRadius: 6)
-                    .frame(width: 120, height: 16)
-                    .foregroundStyle(AppColors.cardBackgroundMedium)
-                
-                RoundedRectangle(cornerRadius: 6)
-                    .frame(width: 100, height: 12)
-                    .foregroundStyle(AppColors.cardBackgroundLight)
-            }
-        }
-        .frame(maxWidth: .infinity)
-        .frame(height: 180)
-        .background(
-            RoundedRectangle(cornerRadius: 20, style: .continuous)
-                .fill(Color.clear)
-                .glassEffect(
-                    .regular,
-                    in: .rect(cornerRadius: 20)
-                )
-        )
-    }
-    
-    // stats widget (shows questions or time)
+    // stats widget (shows questions or time) - standardized per HIG
     private func statsWidget(questions: Int, minutes: Int) -> some View
     {
-        VStack(spacing: 12)
+        VStack(spacing: 16)
         {
             Image(systemName: "number.circle.fill")
-                .font(.system(size: 48, weight: .bold))
+                .font(.system(size: 44, weight: .bold))
                 .foregroundStyle(AppColors.accentColor)
             
-            VStack(spacing: 4)
+            VStack(spacing: 8)
             {
                 Text(formatNumber(questions))
-                    .font(.system(size: 32, weight: .bold))
+                    .font(.title)
+                    .fontWeight(.bold)
                     .foregroundStyle(AppColors.primaryText)
                 
                 Text("Questions")
-                    .font(.system(size: 14, weight: .medium))
+                    .font(.body)
                     .foregroundStyle(AppColors.textOpacity70)
                 
                 if minutes > 0
                 {
                     Text("\(formatTime(minutes)) played")
-                        .font(.system(size: 11, weight: .regular))
+                        .font(.caption)
                         .foregroundStyle(AppColors.textOpacity60)
                 }
             }
         }
         .frame(maxWidth: .infinity)
-        .frame(height: 180)
+        .frame(height: 200)
+        .padding(16)
         .background(
             RoundedRectangle(cornerRadius: 20, style: .continuous)
                 .fill(Color.clear)
@@ -1225,7 +1187,8 @@ struct HomeView: View
         )
         .contentShape(Rectangle())
         .scaleEffect(hoveringQuestions ? 1.02 : 1.0)
-        .animation(.spring(response: 0.35, dampingFraction: 0.85), value: hoveringQuestions)
+        .brightness(hoveringQuestions ? 0.02 : 0.0)
+        .animation(.spring(response: 0.3, dampingFraction: 0.8), value: hoveringQuestions)
         .onHover
         { _inside in
             hoveringQuestions = _inside
@@ -1271,85 +1234,24 @@ struct HomeView: View
         }
     }
     
-    // time-based greeting text
-    private var greetingText: String
-    {
-        let _hour = Calendar.current.component(.hour, from: Date())
-        switch _hour
-        {
-        case 5..<12: return "Good morning"
-        case 12..<17: return "Good afternoon"
-        case 17..<22: return "Good evening"
-        default: return "Good night"
-        }
-    }
 
-    // renders a stat pill for quick stats
-    @ViewBuilder
-    private func statPill(
-        title: String,
-        value: String,
-        icon: String,
-        color: Color
-    ) -> some View
-    {
-        VStack(spacing: 6)
-        {
-            HStack(spacing: 6)
-            {
-                Image(systemName: icon)
-                    .font(.system(size: 14, weight: .semibold))
-                    .foregroundStyle(color)
-                
-                Text(value)
-                    .font(.system(size: 20, weight: .bold))
-                    .foregroundStyle(AppColors.primaryText)
-            }
-            
-            Text(title)
-                .font(.caption)
-                .foregroundStyle(AppColors.textOpacity70)
-        }
-        .padding(.vertical, 12)
-        .padding(.horizontal, 16)
-        .background(
-            RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .fill(AppColors.cardBackgroundLight)
-                .glassEffect(.regular, in: .rect(cornerRadius: 16))
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .stroke(AppColors.borderColor, lineWidth: 1)
-        )
-    }
     
-    // quick actions section
+    // quick actions section - improved spacing per HIG
     private var quickActionsSection: some View
     {
-        VStack(alignment: .leading, spacing: 12)
+        VStack(alignment: .leading, spacing: 16)
         {
             Text("Quick Actions")
-                .font(.system(size: 22, weight: .semibold))
+                .font(.title2)
+                .fontWeight(.semibold)
                 .foregroundStyle(AppColors.primaryText)
             
-            HStack(spacing: 12)
+            HStack(spacing: 16)
             {
-                quickActionButton(
-                    title: "Review Now",
-                    systemImage: "play.fill",
-                    tint: AppColors.accentColor,
-                    action: {
-                        withAnimation(.easeInOut(duration: 0.2))
-                        {
-                            selectedSection = .allDecks
-                        }
-                    }
-                )
-                
                 quickActionButton(
                     title: "New Deck",
                     systemImage: "plus",
-                    tint: AppColors.gameModeBlue,
+                    tint: .blue,
                     action: {
                         withAnimation(.easeInOut(duration: 0.2))
                         {
@@ -1360,14 +1262,38 @@ struct HomeView: View
                 )
                 
                 quickActionButton(
-                    title: "Import",
-                    systemImage: "square.and.arrow.down",
-                    tint: AppColors.gameModePurple,
+                    title: "Stats",
+                    systemImage: "chart.bar",
+                    tint: .green,
                     action: {
-                        NotificationCenter.default.post(
-                            name: .navigateToNewCardsRequested,
-                            object: nil
-                        )
+                        withAnimation(.easeInOut(duration: 0.2))
+                        {
+                            selectedSection = .stats
+                        }
+                    }
+                )
+                
+                quickActionButton(
+                    title: "Achievements",
+                    systemImage: "trophy",
+                    tint: .yellow,
+                    action: {
+                        withAnimation(.easeInOut(duration: 0.2))
+                        {
+                            selectedSection = .achievements
+                        }
+                    }
+                )
+                
+                quickActionButton(
+                    title: "All Decks",
+                    systemImage: "tray.full",
+                    tint: .purple,
+                    action: {
+                        withAnimation(.easeInOut(duration: 0.2))
+                        {
+                            selectedSection = .allDecks
+                        }
                     }
                 )
                 
@@ -1376,7 +1302,7 @@ struct HomeView: View
         }
     }
 
-    // renders a quick action button
+    // renders a quick action button - no liquid glass effect
     @ViewBuilder
     private func quickActionButton(
         title: String,
@@ -1387,17 +1313,18 @@ struct HomeView: View
     {
         Button(action: action)
         {
-            HStack(spacing: 10)
+            HStack(spacing: 12)
             {
                 Image(systemName: systemImage)
                     .font(.system(size: 16, weight: .semibold))
                 
                 Text(title)
-                    .font(.system(size: 15, weight: .semibold))
+                    .font(.body)
+                    .fontWeight(.semibold)
             }
             .foregroundStyle(AppColors.primaryText)
-            .padding(.vertical, 12)
-            .padding(.horizontal, 20)
+            .padding(.vertical, 14)
+            .padding(.horizontal, 24)
             .background(
                 RoundedRectangle(cornerRadius: 16, style: .continuous)
                     .fill(tint.opacity(0.15))
@@ -1410,7 +1337,7 @@ struct HomeView: View
         .buttonStyle(.plain)
     }
     
-    // recent sets section
+    // recent sets section - improved spacing per HIG
     private var recentSetsSection: some View
     {
         VStack(alignment: .leading, spacing: 16)
@@ -1418,7 +1345,8 @@ struct HomeView: View
             HStack
             {
                 Text("Recent Sets")
-                    .font(.system(size: 22, weight: .semibold))
+                    .font(.title2)
+                    .fontWeight(.semibold)
                     .foregroundStyle(AppColors.primaryText)
                 
                 Spacer()
@@ -1433,7 +1361,7 @@ struct HomeView: View
                 label:
                 {
                     Text("View All")
-                        .font(.subheadline)
+                        .font(.body)
                         .foregroundStyle(AppColors.accentColor)
                 }
                 .buttonStyle(.plain)
@@ -1464,7 +1392,8 @@ struct HomeView: View
             HStack
             {
                 Text("Recent Sets")
-                    .font(.system(size: 22, weight: .semibold))
+                    .font(.title2)
+                    .fontWeight(.semibold)
                     .foregroundStyle(AppColors.primaryText)
                 
                 Spacer()
@@ -1479,7 +1408,7 @@ struct HomeView: View
                 label:
                 {
                     Text("View All")
-                        .font(.subheadline)
+                        .font(.body)
                         .foregroundStyle(AppColors.accentColor)
                 }
                 .buttonStyle(.plain)
@@ -1490,7 +1419,7 @@ struct HomeView: View
                 ForEach(recentSets, id: \.id)
                 { setInfo in
                     setCard(setInfo: setInfo)
-                        .frame(height: 140) // Match createSetCard height
+                        .frame(height: 140)
                 }
                 
                 // fill remaining space with suggestion card
@@ -1551,56 +1480,34 @@ struct HomeView: View
         .buttonStyle(.plain)
     }
     
-    // placeholder for recent sets while loading
-    private var recentSetsPlaceholder: some View
-    {
-        VStack(alignment: .leading, spacing: 16)
-        {
-            RoundedRectangle(cornerRadius: 8)
-                .frame(width: 120, height: 24)
-                .foregroundStyle(AppColors.cardBackgroundMedium)
-            
-            LazyVGrid(
-                columns: [
-                    GridItem(.flexible(), spacing: 16),
-                    GridItem(.flexible(), spacing: 16),
-                    GridItem(.flexible(), spacing: 16)
-                ],
-                spacing: 16
-            )
-            {
-                ForEach(0..<6, id: \.self)
-                { _ in
-                    RoundedRectangle(cornerRadius: 18)
-                        .frame(height: 140)
-                        .foregroundStyle(AppColors.cardBackgroundMedium)
-                }
-            }
-        }
-    }
     
-    // empty state when no sets exist
+    // empty state when no sets exist - improved per HIG
     private var emptySetsState: some View
     {
         VStack(alignment: .leading, spacing: 16)
         {
             Text("Recent Sets")
-                .font(.system(size: 22, weight: .semibold))
+                .font(.title2)
+                .fontWeight(.semibold)
                 .foregroundStyle(AppColors.primaryText)
             
-            VStack(spacing: 16)
+            VStack(spacing: 24)
             {
                 Image(systemName: "tray")
-                    .font(.system(size: 48, weight: .light))
+                    .font(.system(size: 56, weight: .light))
                     .foregroundStyle(AppColors.textOpacity60)
                 
-                Text("No sets yet")
-                    .font(.headline)
-                    .foregroundStyle(AppColors.textOpacity80)
-                
-                Text("Create your first deck to get started")
-                    .font(.subheadline)
-                    .foregroundStyle(AppColors.textOpacity60)
+                VStack(spacing: 8)
+                {
+                    Text("No sets yet")
+                        .font(.title3)
+                        .fontWeight(.semibold)
+                        .foregroundStyle(AppColors.primaryText)
+                    
+                    Text("Create your first deck to get started")
+                        .font(.body)
+                        .foregroundStyle(AppColors.textOpacity70)
+                }
                 
                 Button
                 {
@@ -1613,17 +1520,18 @@ struct HomeView: View
                 label:
                 {
                     Text("Create Deck")
-                        .font(.system(size: 15, weight: .semibold))
+                        .font(.body)
+                        .fontWeight(.semibold)
                         .foregroundStyle(AppColors.primaryText)
-                        .padding(.vertical, 10)
-                        .padding(.horizontal, 20)
+                        .padding(.vertical, 12)
+                        .padding(.horizontal, 24)
                         .background(
-                            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                            RoundedRectangle(cornerRadius: 16, style: .continuous)
                                 .fill(AppColors.accentColor.opacity(0.2))
-                                .glassEffect(.regular, in: .rect(cornerRadius: 14))
+                                .glassEffect(.regular, in: .rect(cornerRadius: 16))
                         )
                         .overlay(
-                            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                            RoundedRectangle(cornerRadius: 16, style: .continuous)
                                 .stroke(AppColors.accentColor.opacity(0.5), lineWidth: 1.5)
                         )
                 }
@@ -1631,6 +1539,7 @@ struct HomeView: View
             }
             .frame(maxWidth: .infinity)
             .padding(.vertical, 48)
+            .padding(.horizontal, 32)
             .background(
                 RoundedRectangle(cornerRadius: 20, style: .continuous)
                     .fill(Color.clear)
@@ -1643,92 +1552,193 @@ struct HomeView: View
         }
     }
     
-    // renders a set card in the recent grid
+    // renders a set card in the recent grid - improved per HIG
     @ViewBuilder
     private func setCard(setInfo: SetCardInfo) -> some View
     {
-        Button
+        SetCardView(setInfo: setInfo, onTap: { navigateToSet(setName: setInfo.name) })
+    }
+    
+    // Set card view with hover state
+    private struct SetCardView: View
+    {
+        let setInfo: SetCardInfo
+        let onTap: () -> Void
+        @State private var isHovered = false
+        
+        var body: some View
         {
-            navigateToSet(setName: setInfo.name)
-        }
-        label:
-        {
-            VStack(alignment: .leading, spacing: 10)
+            Button(action: onTap)
             {
-                HStack
+                VStack(alignment: .leading, spacing: 12)
                 {
-                    Text(setInfo.name)
-                        .font(.system(size: 16, weight: .semibold))
-                        .foregroundStyle(AppColors.primaryText)
-                        .lineLimit(1)
-                    
-                    Spacer()
-                    
-                    Image(systemName: "chevron.right")
-                        .font(.system(size: 12, weight: .semibold))
-                        .foregroundStyle(AppColors.textOpacity60)
-                }
-                
-                HStack(spacing: 12)
-                {
-                    if setInfo.due > 0
+                    HStack
                     {
-                        Label("\(setInfo.due) due", systemImage: "clock.fill")
-                            .font(.caption)
-                            .foregroundStyle(.orange)
-                    }
-                    
-                    if setInfo.new > 0
-                    {
-                        Label("\(setInfo.new) new", systemImage: "sparkles")
-                            .font(.caption)
-                            .foregroundStyle(.blue)
-                    }
-                    
-                    if setInfo.due == 0 && setInfo.new == 0
-                    {
-                        Text("Up to date")
-                            .font(.caption)
-                            .foregroundStyle(AppColors.textOpacity60)
-                    }
-                }
-                
-                if setInfo.progress > 0
-                {
-                    VStack(alignment: .leading, spacing: 4)
-                    {
-                        ProgressView(value: setInfo.progress)
-                            .tint(AppColors.accentColor)
-                            .progressViewStyle(.linear)
+                        Text(setInfo.name)
+                            .font(.body)
+                            .fontWeight(.semibold)
+                            .foregroundStyle(AppColors.primaryText)
+                            .lineLimit(1)
                         
-                        Text("\(Int(setInfo.progress * 100))% mastered")
-                            .font(.caption2)
+                        Spacer()
+                        
+                        Image(systemName: "chevron.right")
+                            .font(.system(size: 12, weight: .semibold))
+                            .foregroundStyle(AppColors.textOpacity60)
+                    }
+                    
+                    HStack(spacing: 12)
+                    {
+                        if setInfo.due > 0
+                        {
+                            Label("\(setInfo.due) due", systemImage: "clock.fill")
+                                .font(.caption)
+                                .foregroundStyle(.orange)
+                        }
+                        
+                        if setInfo.new > 0
+                        {
+                            Label("\(setInfo.new) new", systemImage: "sparkles")
+                                .font(.caption)
+                                .foregroundStyle(.blue)
+                        }
+                        
+                        if setInfo.due == 0 && setInfo.new == 0
+                        {
+                            Text("Up to date")
+                                .font(.caption)
+                                .foregroundStyle(AppColors.textOpacity60)
+                        }
+                    }
+                    
+                    if setInfo.progress > 0
+                    {
+                        VStack(alignment: .leading, spacing: 8)
+                        {
+                            ProgressView(value: setInfo.progress)
+                                .tint(AppColors.accentColor)
+                                .progressViewStyle(.linear)
+                            
+                            Text("\(Int(setInfo.progress * 100))% mastered")
+                                .font(.caption)
+                                .foregroundStyle(AppColors.textOpacity60)
+                        }
+                    }
+                    else
+                    {
+                        Text("Not started")
+                            .font(.caption)
                             .foregroundStyle(AppColors.textOpacity60)
                     }
                 }
-                else
+                .padding(16)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                .background(
+                    RoundedRectangle(cornerRadius: 18, style: .continuous)
+                        .fill(Color.clear)
+                        .glassEffect(
+                            .regular,
+                            in: .rect(cornerRadius: 18)
+                        )
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 18, style: .continuous)
+                                .stroke(AppColors.borderColor, lineWidth: 1)
+                        )
+                )
+                .contentShape(Rectangle())
+                .scaleEffect(isHovered ? 1.02 : 1.0)
+                .brightness(isHovered ? 0.02 : 0.0)
+                .animation(.spring(response: 0.3, dampingFraction: 0.8), value: isHovered)
+            }
+            .buttonStyle(.plain)
+            .contentShape(Rectangle())
+            .onHover { hovering in
+                isHovered = hovering
+            }
+        }
+    }
+    
+    // loads sets with due cards for the popup
+    private func loadSetsWithDueCards()
+    {
+        guard let _username = UserSession.currentUsername else { return }
+        
+        DispatchQueue.global(qos: .userInitiated).async
+        {
+            do
+            {
+                _ = try DatabaseManager.ensureDatabaseExists()
+                
+                var _db: OpaquePointer?
+                guard sqlite3_open(DatabaseManager.databaseURL.path, &_db) == SQLITE_OK else { return }
+                defer { sqlite3_close(_db) }
+                _ = sqlite3_exec(_db, "PRAGMA foreign_keys = ON;", nil, nil, nil)
+                
+                var _userId: Int64 = 0
+                var _stmt: OpaquePointer?
+                
+                // get user id
+                let _userSql = "SELECT id FROM users WHERE username = ? LIMIT 1;"
+                if sqlite3_prepare_v2(_db, _userSql, -1, &_stmt, nil) == SQLITE_OK
                 {
-                    Text("Not started")
-                        .font(.caption)
-                        .foregroundStyle(AppColors.textOpacity60)
+                    sqlite3_bind_text(_stmt, 1, (_username as NSString).utf8String, -1, SQLITE_TRANSIENT)
+                    if sqlite3_step(_stmt) == SQLITE_ROW { _userId = sqlite3_column_int64(_stmt, 0) }
+                    sqlite3_finalize(_stmt)
+                }
+                
+                guard _userId != 0 else { return }
+                
+                // get sets with due cards and count per set
+                var _sets: [DueCardSetInfo] = []
+                let _sql = """
+                    SELECT 
+                        s.id,
+                        s.name,
+                        COUNT(DISTINCT p.flashcard_id) as due_count
+                    FROM flashcard_sets s
+                    JOIN flashcards f ON f.set_id = s.id
+                    JOIN flashcard_progress p ON p.flashcard_id = f.id
+                    WHERE s.user_id = ? 
+                    AND p.user_id = ?
+                    AND (p.next_due_at IS NULL OR p.next_due_at <= strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+                    GROUP BY s.id, s.name
+                    HAVING due_count > 0
+                    ORDER BY due_count DESC, s.name COLLATE NOCASE;
+                """
+                
+                if sqlite3_prepare_v2(_db, _sql, -1, &_stmt, nil) == SQLITE_OK
+                {
+                    sqlite3_bind_int64(_stmt, 1, _userId)
+                    sqlite3_bind_int64(_stmt, 2, _userId)
+                    
+                    while sqlite3_step(_stmt) == SQLITE_ROW
+                    {
+                        let _setId = sqlite3_column_int64(_stmt, 0)
+                        let _name = String(cString: sqlite3_column_text(_stmt, 1))
+                        let _dueCount = sqlite3_column_int64(_stmt, 2)
+                        
+                        _sets.append(DueCardSetInfo(
+                            id: Int(_setId),
+                            name: _name,
+                            dueCount: Int(_dueCount)
+                        ))
+                    }
+                    sqlite3_finalize(_stmt)
+                }
+                
+                DispatchQueue.main.async
+                {
+                    self.setsWithDueCards = _sets
                 }
             }
-            .padding(16)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            .background(
-                RoundedRectangle(cornerRadius: 18, style: .continuous)
-                    .fill(Color.clear)
-                    .glassEffect(
-                        .regular,
-                        in: .rect(cornerRadius: 18)
-                    )
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 18, style: .continuous)
-                            .stroke(AppColors.borderColor, lineWidth: 1)
-                    )
-            )
+            catch
+            {
+                DispatchQueue.main.async
+                {
+                    self.setsWithDueCards = []
+                }
+            }
         }
-        .buttonStyle(.plain)
     }
     
     // navigates to a specific set in AllDecksView
