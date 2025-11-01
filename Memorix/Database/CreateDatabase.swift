@@ -714,6 +714,23 @@ public enum DatabaseManager
         try exec(db: _db, sql: "CREATE INDEX IF NOT EXISTS idx_user_achievements_user ON user_achievements(user_id);")
         try exec(db: _db, sql: "CREATE INDEX IF NOT EXISTS idx_user_achievements_ach ON user_achievements(achievement_id);")
 
+        // locked items table for password-protected sets and folders
+        let _createLockedItemsSQL =
+        """
+        CREATE TABLE IF NOT EXISTS locked_items (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            item_type TEXT NOT NULL CHECK (item_type IN ('set','folder')),
+            item_name TEXT NOT NULL,
+            password_hash TEXT NOT NULL,
+            locked_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+            UNIQUE(user_id, item_type, item_name)
+        );
+        """
+        try exec(db: _db, sql: _createLockedItemsSQL)
+        try exec(db: _db, sql: "CREATE INDEX IF NOT EXISTS idx_locked_items_user ON locked_items(user_id);")
+        try exec(db: _db, sql: "CREATE INDEX IF NOT EXISTS idx_locked_items_lookup ON locked_items(user_id, item_type, item_name);")
+
         // Seed the achievements catalogue (idempotent)
         try seedAchievements(db: _db)
 

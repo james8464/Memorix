@@ -14,33 +14,72 @@ private let SQLITE_TRANSIENT = unsafeBitCast(-1, to: sqlite3_destructor_type.sel
 extension AllDecksActions
 {
     // deletes the provided node from disk, database, and search index using the full selection path
-    static func delete(_ node: Node, selectionPath: [Node])
+    static func delete(_ node: Node, selectionPath: [Node], skipPasswordCheck: Bool = false)
     {
-        guard let root = resolveUserRoot() else
+        guard let root = resolveUserRoot(),
+              let username = UserSession.currentUsername
+        else
         {
             notImplemented("No current user session; cannot delete")
             return
         }
-
+        
+        if skipPasswordCheck
+        {
+            // Password already verified, proceed directly
+            performDelete(node: node, selectionPath: selectionPath, root: root)
+            return
+        }
+        
+        // Check if item is locked and require password
+        let itemType: String
+        let itemName: String
+        switch node
+        {
+        case .folder(let folder):
+            itemType = "folder"
+            itemName = folder.name
+        case .set(let set):
+            itemType = "set"
+            itemName = set.name
+        }
+        
+        // Require unlock before deletion
+        requireUnlockIfLocked(itemType: itemType, itemName: itemName, username: username)
+        {
+            performDelete(node: node, selectionPath: selectionPath, root: root)
+        }
+    }
+    
+    // performs the actual deletion after unlock verification
+    private static func performDelete(node: Node, selectionPath: [Node], root: URL)
+    {
+        print("[Delete] performDelete called")
+        print("[Delete] Node type: \(node.isFolder ? "folder" : "set"), name: \(node.name)")
+        print("[Delete] selectionPath count: \(selectionPath.count)")
+        print("[Delete] selectionPath: \(selectionPath.map { $0.name }.joined(separator: " -> "))")
+        print("[Delete] root: \(root.path)")
+        
         let fileManager = FileManager.default
 
         switch node
         {
         case .folder(_):
+            print("[Delete] Processing folder deletion")
             // Build the exact path to the folder being deleted using the selection path
-            // -- debug messages removed --
-            
-            // Build the exact path using the selection path instead of searching by name
             let folderURL = buildFolderURL(from: selectionPath, under: root)
             guard let url = folderURL else
             {
-                // -- debug messages removed --
+                print("[Delete] ERROR: Failed to build folder URL from selectionPath")
+                Sound.error()
+                rr_showInfo(title: "Delete Failed", message: "Could not locate the folder to delete.")
                 return
             }
-            // -- debug messages removed --
+            print("[Delete] Folder URL built successfully: \(url.path)")
 
             if url.standardizedFileURL == root.standardizedFileURL
             {
+                print("[Delete] ERROR: Attempted to delete root folder")
                 Sound.error()
                 rr_showInfo(title: "Not Allowed", message: "You can't delete your main user folder.")
                 return
@@ -48,38 +87,164 @@ extension AllDecksActions
 
             do
             {
+                // Check and remove folder attributes that might prevent deletion
+                var resourceValues = URLResourceValues()
+                resourceValues.isUserImmutable = false
+                var folderURL = url
+                try? folderURL.setResourceValues(resourceValues)
+                print("[Delete] Cleared immutable flag if present (folder)")
+                
+                // Also try to make folder writable via POSIX permissions
+                let folderPath = url.path
+                let attributes = try? FileManager.default.attributesOfItem(atPath: folderPath)
+                if let currentPerms = attributes?[.posixPermissions] as? NSNumber {
+                    let newPerms = currentPerms.uintValue | 0o200 // Add write permission for owner
+                    try? FileManager.default.setAttributes([.posixPermissions: NSNumber(value: newPerms)], ofItemAtPath: folderPath)
+                    print("[Delete] Updated POSIX permissions if needed (folder)")
+                }
+                
+                print("[Delete] Attempting to remove folder from filesystem: \(url.path)")
                 try fileManager.removeItem(at: url)
-                // -- debug messages removed --
+                print("[Delete] Folder removed from filesystem successfully")
+                
+                print("[Delete] Deleting folder from database...")
                 dbDeleteFolderHierarchy(at: url)
+                print("[Delete] Folder deleted from database")
+                
+                print("[Delete] Deleting folder from search index...")
                 si_deleteFolderSubtree(folderURL: url)
+                print("[Delete] Folder deleted from search index")
+                
                 AllDecksActions.notifyDataChanged()
                 Sound.delete()
+                print("[Delete] Folder deletion completed successfully")
             }
             catch
             {
-                // -- debug messages removed --
+                print("[Delete] ERROR: Failed to delete folder: \(error.localizedDescription)")
+                print("[Delete] Error details: \(error)")
+                Sound.error()
+                rr_showInfo(title: "Delete Failed", message: "Failed to delete folder: \(error.localizedDescription)")
             }
 
         case .set(let set):
-            // For sets, we can still use the name-based search since sets have unique names
-            guard let url = findSetFileURL(named: set.name, under: root) else
+            print("[Delete] Processing set deletion for: \(set.name)")
+            // Build the exact path to the set being deleted using the selection path
+            let setURL = buildSetURL(from: selectionPath, under: root)
+            
+            if let url = setURL
             {
-                // -- debug messages removed --
-                return
-            }
+                print("[Delete] Set URL built from selectionPath: \(url.path)")
+                
+                // Verify file exists
+                if fileManager.fileExists(atPath: url.path)
+                {
+                    print("[Delete] Set file exists at path, proceeding with deletion")
+                }
+                else
+                {
+                    print("[Delete] WARNING: Set file does not exist at expected path: \(url.path)")
+                    Sound.error()
+                    rr_showInfo(title: "Delete Failed", message: "Set file not found at expected location.")
+                    return
+                }
 
-            do
-            {
-                try fileManager.removeItem(at: url)
-                // -- debug messages removed --
-                deleteFlashcardSetRecord(filePath: url.path)
-                si_deleteSetNode(fileURL: url)
-                AllDecksActions.notifyDataChanged()
-                Sound.delete()
+                do
+                {
+                    // Check and remove file attributes that might prevent deletion
+                    var resourceValues = URLResourceValues()
+                    resourceValues.isUserImmutable = false
+                    var fileURL = url
+                    try? fileURL.setResourceValues(resourceValues)
+                    print("[Delete] Cleared immutable flag if present")
+                    
+                    // Also try to make file writable via POSIX permissions
+                    let filePath = url.path
+                    let attributes = try? FileManager.default.attributesOfItem(atPath: filePath)
+                    if let currentPerms = attributes?[.posixPermissions] as? NSNumber {
+                        let newPerms = currentPerms.uintValue | 0o200 // Add write permission for owner
+                        try? FileManager.default.setAttributes([.posixPermissions: NSNumber(value: newPerms)], ofItemAtPath: filePath)
+                        print("[Delete] Updated POSIX permissions if needed")
+                    }
+                    
+                    print("[Delete] Attempting to remove set file from filesystem: \(url.path)")
+                    try fileManager.removeItem(at: url)
+                    print("[Delete] Set file removed from filesystem successfully")
+                    
+                    print("[Delete] Deleting set from database...")
+                    deleteFlashcardSetRecord(filePath: url.path)
+                    print("[Delete] Set deleted from database")
+                    
+                    print("[Delete] Deleting set from search index...")
+                    si_deleteSetNode(fileURL: url)
+                    print("[Delete] Set deleted from search index")
+                    
+                    AllDecksActions.notifyDataChanged()
+                    Sound.delete()
+                    print("[Delete] Set deletion completed successfully")
+                }
+                catch
+                {
+                    print("[Delete] ERROR: Failed to delete set: \(error.localizedDescription)")
+                    print("[Delete] Error details: \(error)")
+                    Sound.error()
+                    rr_showInfo(title: "Delete Failed", message: "Failed to delete set: \(error.localizedDescription)")
+                }
             }
-            catch
+            else
             {
-                // -- debug messages removed --
+                print("[Delete] WARNING: Failed to build set URL from selectionPath, falling back to name-based search")
+                // Fallback to name-based search if selection path doesn't work
+                guard let fallbackUrl = findSetFileURL(named: set.name, under: root) else
+                {
+                    print("[Delete] ERROR: Could not find set file with name '\(set.name)' anywhere in root")
+                    Sound.error()
+                    rr_showInfo(title: "Delete Failed", message: "Could not locate the set file to delete.")
+                    return
+                }
+                print("[Delete] Found set file via fallback search: \(fallbackUrl.path)")
+                
+                do
+                {
+                    // Check and remove file attributes that might prevent deletion
+                    var resourceValues = URLResourceValues()
+                    resourceValues.isUserImmutable = false
+                    var fileURL = fallbackUrl
+                    try? fileURL.setResourceValues(resourceValues)
+                    print("[Delete] Cleared immutable flag if present (fallback)")
+                    
+                    // Also try to make file writable via POSIX permissions
+                    let filePath = fallbackUrl.path
+                    let attributes = try? FileManager.default.attributesOfItem(atPath: filePath)
+                    if let currentPerms = attributes?[.posixPermissions] as? NSNumber {
+                        let newPerms = currentPerms.uintValue | 0o200 // Add write permission for owner
+                        try? FileManager.default.setAttributes([.posixPermissions: NSNumber(value: newPerms)], ofItemAtPath: filePath)
+                        print("[Delete] Updated POSIX permissions if needed (fallback)")
+                    }
+                    
+                    print("[Delete] Attempting to remove set file from filesystem (fallback): \(fallbackUrl.path)")
+                    try fileManager.removeItem(at: fallbackUrl)
+                    print("[Delete] Set file removed from filesystem successfully (fallback)")
+                    
+                    print("[Delete] Deleting set from database (fallback)...")
+                    deleteFlashcardSetRecord(filePath: fallbackUrl.path)
+                    print("[Delete] Set deleted from database (fallback)")
+                    
+                    print("[Delete] Deleting set from search index (fallback)...")
+                    si_deleteSetNode(fileURL: fallbackUrl)
+                    print("[Delete] Set deleted from search index (fallback)")
+                    
+                    AllDecksActions.notifyDataChanged()
+                    Sound.delete()
+                    print("[Delete] Set deletion completed successfully (fallback)")
+                }
+                catch
+                {
+                    print("[Delete] ERROR: Failed to delete set (fallback): \(error.localizedDescription)")
+                    print("[Delete] Error details: \(error)")
+                    Sound.error()
+                    rr_showInfo(title: "Delete Failed", message: "Failed to delete set: \(error.localizedDescription)")
+                }
             }
         }
     }
@@ -88,65 +253,7 @@ extension AllDecksActions
     // deletes the provided node from disk, database, and search index
     static func delete(_ node: Node)
     {
-        guard let root = resolveUserRoot() else
-        {
-            notImplemented("No current user session; cannot delete")
-            return
-        }
-
-        let fileManager = FileManager.default
-
-        switch node
-        {
-        case .folder(let folder):
-            guard let url = findFolderURL(named: folder.name, under: root) else
-            {
-                // -- debug messages removed --
-                return
-            }
-
-            if url.standardizedFileURL == root.standardizedFileURL
-            {
-                Sound.error()
-                rr_showInfo(title: "Not Allowed", message: "You can't delete your main user folder.")
-                return
-            }
-
-            do
-            {
-                try fileManager.removeItem(at: url)
-                // -- debug messages removed --
-                dbDeleteFolderHierarchy(at: url)
-                si_deleteFolderSubtree(folderURL: url)
-                AllDecksActions.notifyDataChanged()
-                Sound.delete()
-            }
-            catch
-            {
-                // -- debug messages removed --
-            }
-
-        case .set(let set):
-            guard let url = findSetFileURL(named: set.name, under: root) else
-            {
-                // -- debug messages removed --
-                return
-            }
-
-            do
-            {
-                try fileManager.removeItem(at: url)
-                // -- debug messages removed --
-                deleteFlashcardSetRecord(filePath: url.path)
-                si_deleteSetNode(fileURL: url)
-                AllDecksActions.notifyDataChanged()
-                Sound.delete()
-            }
-            catch
-            {
-                // -- debug messages removed --
-            }
-        }
+        delete(node, selectionPath: [])
     }
 }
 
@@ -250,6 +357,21 @@ extension AllDecksActions
                 _ = sqlite3_step(dStmt)
                 sqlite3_finalize(dStmt)
             }
+            
+            // Delete locked_items record for this set
+            // Extract set name from file path (filename without extension)
+            let setName = URL(fileURLWithPath: filePath).deletingPathExtension().lastPathComponent
+            guard let username = UserSession.currentUsername,
+                  let userId = dbUserId(for: username, db: db) else { return }
+            
+            var lockStmt: OpaquePointer?
+            if sqlite3_prepare_v2(db, "DELETE FROM locked_items WHERE user_id=? AND item_type='set' AND item_name=?;", -1, &lockStmt, nil) == SQLITE_OK {
+                sqlite3_bind_int64(lockStmt, 1, Int64(userId))
+                sqlite3_bind_text(lockStmt, 2, (setName as NSString).utf8String, -1, SQLITE_TRANSIENT)
+                _ = sqlite3_step(lockStmt)
+                sqlite3_finalize(lockStmt)
+                print("[Delete] Deleted locked_items record for set: \(setName)")
+            }
         } else {
             // -- debug messages removed --
         }
@@ -280,6 +402,67 @@ extension AllDecksActions
         }
         
         return nil
+    }
+    
+    // Builds the exact set file URL from the selection path
+    fileprivate static func buildSetURL(from selectionPath: [Node], under root: URL) -> URL?
+    {
+        print("[Delete] buildSetURL called with selectionPath count: \(selectionPath.count)")
+        
+        guard !selectionPath.isEmpty else
+        {
+            print("[Delete] buildSetURL: selectionPath is empty, returning nil")
+            return nil
+        }
+        
+        // Start with the root URL
+        var currentURL = root
+        print("[Delete] buildSetURL: Starting from root: \(root.path)")
+        
+        // Build the path up to the parent folder (everything except the last node)
+        let parentPath = selectionPath.dropLast()
+        print("[Delete] buildSetURL: Parent path has \(parentPath.count) nodes (excluding root and set)")
+        
+        for node in parentPath.dropFirst() // Skip root
+        {
+            currentURL = currentURL.appendingPathComponent(node.name, isDirectory: true)
+            print("[Delete] buildSetURL: Added folder '\(node.name)' to path: \(currentURL.path)")
+        }
+        
+        // The last node should be the set
+        guard let lastNode = selectionPath.last,
+              case .set(let set) = lastNode
+        else
+        {
+            print("[Delete] buildSetURL: Last node is not a set or is nil")
+            if let last = selectionPath.last
+            {
+                print("[Delete] buildSetURL: Last node is: \(last.name), isFolder: \(last.isFolder)")
+            }
+            return nil
+        }
+        
+        print("[Delete] buildSetURL: Last node is set: \(set.name)")
+        
+        // Build the file URL with .json extension
+        let setURL = currentURL
+            .appendingPathComponent(set.name)
+            .appendingPathExtension("json")
+        
+        print("[Delete] buildSetURL: Built set URL: \(setURL.path)")
+        
+        // Verify the file exists
+        let fileManager = FileManager.default
+        if fileManager.fileExists(atPath: setURL.path)
+        {
+            print("[Delete] buildSetURL: File exists, returning URL")
+            return setURL
+        }
+        else
+        {
+            print("[Delete] buildSetURL: WARNING - File does not exist at path: \(setURL.path)")
+            return nil
+        }
     }
     
     // Finds a folder by name in the hierarchy, returning the first match
@@ -361,10 +544,71 @@ extension AllDecksActions
         if let folderId = folderId
         {
             _ = sqlite3_exec(db, "PRAGMA foreign_keys = ON;", nil, nil, nil)
+            
+            // Delete locked_items records for all items in the folder (recursively)
+            dbDeleteLockedItemsForFolder(folderURL: folderURL, username: username, userId: userId, db: db)
+            
             dbDeleteSetsUnderPath(prefixPath: folderPath, db: db)
             dbDeleteSetsUnderFolderId(folderId, db: db)
             dbDeleteFolderById(folderId, db: db)
         }
+    }
+    
+    // deletes all locked_items records for a folder and all its children recursively
+    fileprivate static func dbDeleteLockedItemsForFolder(folderURL: URL, username: String, userId: Int, db: OpaquePointer?)
+    {
+        let fileManager = FileManager.default
+        var allItems: [(type: String, name: String)] = []
+        
+        // Get the folder name itself
+        let folderName = folderURL.lastPathComponent
+        allItems.append((type: "folder", name: folderName))
+        
+        // Enumerate all items recursively in the folder
+        if let enumerator = fileManager.enumerator(
+            at: folderURL,
+            includingPropertiesForKeys: [.isDirectoryKey, .isRegularFileKey],
+            options: [.skipsHiddenFiles]
+        )
+        {
+            for case let url as URL in enumerator
+            {
+                // Skip userSettings
+                let itemName = url.lastPathComponent
+                if itemName.lowercased() == "usersettings" || itemName.lowercased() == "usersettings.json"
+                {
+                    continue
+                }
+                
+                let isDir = (try? url.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) ?? false
+                if isDir
+                {
+                    allItems.append((type: "folder", name: itemName))
+                }
+                else if url.pathExtension.lowercased() == "json"
+                {
+                    let setName = url.deletingPathExtension().lastPathComponent
+                    allItems.append((type: "set", name: setName))
+                }
+            }
+        }
+        
+        // Delete all locked_items records for these items
+        let deleteSQL = "DELETE FROM locked_items WHERE user_id=? AND item_type=? AND item_name=?;"
+        for item in allItems
+        {
+            var stmt: OpaquePointer?
+            if sqlite3_prepare_v2(db, deleteSQL, -1, &stmt, nil) == SQLITE_OK
+            {
+                sqlite3_bind_int64(stmt, 1, Int64(userId))
+                sqlite3_bind_text(stmt, 2, (item.type as NSString).utf8String, -1, SQLITE_TRANSIENT)
+                sqlite3_bind_text(stmt, 3, (item.name as NSString).utf8String, -1, SQLITE_TRANSIENT)
+                _ = sqlite3_step(stmt)
+                sqlite3_finalize(stmt)
+            }
+        }
+        
+        print("[Delete] Deleted \(allItems.count) locked_items record(s) for folder and its contents")
     }
 
     // get the user id for a username

@@ -530,6 +530,16 @@ fileprivate struct ColumnRow: View
                 .font(.system(size: 15, weight: .medium))
                 .foregroundStyle(Color.white.opacity(isSelected ? 1.0 : 0.95))
                 .lineLimit(1)
+            
+            // Show lock icon if item is locked
+            if let username = UserSession.currentUsername,
+               ItemLockManager.isLocked(itemType: isFolder ? "folder" : "set", itemName: node.name, username: username)
+            {
+                Image(systemName: "lock.fill")
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(Color.white.opacity(0.7))
+            }
+            
             Spacer()
             if isFolder
             {
@@ -575,7 +585,10 @@ fileprivate struct ColumnRow: View
         {
             Button("Delete", role: .destructive)
             {
-                AllDecksActions.delete(node, selectionPath: selectionPath)
+                // Password check is already done in the button that triggers showDeleteConfirm
+                print("[AllDecksView] Context menu delete called for: \(node.name)")
+                print("[AllDecksView] Context menu selectionPath count: \(selectionPath.count)")
+                AllDecksActions.delete(node, selectionPath: selectionPath, skipPasswordCheck: true)
             }
             Button("Cancel", role: .cancel) {}
         } message:
@@ -613,22 +626,52 @@ fileprivate struct ColumnRow: View
             }
         }
         Divider()
-        Button(action: { AllDecksActions.rename(node) })
+        Button(action: {
+            guard let username = UserSession.currentUsername else { return }
+            let itemType = isFolder ? "folder" : "set"
+            let itemName = node.name
+            AllDecksActions.requireUnlockIfLocked(itemType: itemType, itemName: itemName, username: username)
+            {
+                AllDecksActions.rename(node)
+            }
+        })
         {
             Label("Rename…", systemImage: "pencil")
         }
-        Button(action: { AllDecksActions.duplicate(node) })
+        Button(action: {
+            guard let username = UserSession.currentUsername else { return }
+            let itemType = isFolder ? "folder" : "set"
+            let itemName = node.name
+            AllDecksActions.requireUnlockIfLocked(itemType: itemType, itemName: itemName, username: username)
+            {
+                AllDecksActions.duplicate(node)
+            }
+        })
         {
             Label("Duplicate", systemImage: "plus.square.on.square")
         }
         if !isFolder {
-            Button(action: { AllDecksActions.combine(node) })
+            Button(action: {
+                guard let username = UserSession.currentUsername else { return }
+                AllDecksActions.requireUnlockIfLocked(itemType: "set", itemName: node.name, username: username)
+                {
+                    AllDecksActions.combine(node)
+                }
+            })
             {
                 Label("Combine", systemImage: "square.stack.3d.up")
             }
         }
         Divider()
-        Button(role: .destructive, action: { showDeleteConfirm = true })
+        Button(role: .destructive, action: {
+            guard let username = UserSession.currentUsername else { return }
+            let itemType = isFolder ? "folder" : "set"
+            let itemName = node.name
+            AllDecksActions.requireUnlockIfLocked(itemType: itemType, itemName: itemName, username: username)
+            {
+                showDeleteConfirm = true
+            }
+        })
         {
             Label("Delete", systemImage: "trash")
         }
@@ -674,7 +717,7 @@ fileprivate struct DetailPane: View
                     }
                     .padding()
                 case .set(let set):
-                    SetDetailView(set: set)
+                    SetDetailView(set: set, selectionPath: selectionPath)
                         .padding()
                 }
             }
@@ -780,16 +823,19 @@ fileprivate struct BottomToolbar: View
                 {
                     ForEach(rightSymbols, id: \.self)
                     { symbol in
-                        Button(action: {})
+                        Button(action: {
+                            handleAction(for: symbol)
+                        })
                         {
                             Image(systemName: symbol)
                                 .font(.system(size: 16, weight: .semibold))
-                                .foregroundStyle(Color.white)
+                                .foregroundStyle(selectedNode != nil ? Color.white : Color.white.opacity(0.5))
                                 .frame(width: 34, height: 34)
                                 .glassEffect()
                                 .glassEffectUnion(id: "toolbarCapsule", namespace: toolbarGlassNS)
                         }
                         .buttonStyle(.plain)
+                        .disabled(selectedNode == nil)
                         .accessibilityLabel(Text(symbol))
                     }
                 }
@@ -809,6 +855,79 @@ fileprivate struct BottomToolbar: View
                 .frame(height: 1),
             alignment: .top
         )
+        .background(ShareButtonHelper(
+            symbol: selectedSymbol,
+            set: selectedSet,
+            username: sessionUsername,
+            onShareTriggered: { selectedSymbol = nil }
+        ))
+    }
+    
+    // gets the selected set from the selection path
+    private var selectedSet: FlashcardSet?
+    {
+        guard let lastNode = selectionPath.last else { return nil }
+        if case .set(let set) = lastNode
+        {
+            return set
+        }
+        return nil
+    }
+    
+    // gets the selected node (set or folder)
+    private var selectedNode: Node?
+    {
+        return selectionPath.last
+    }
+    
+    @State private var selectedSymbol: String? = nil
+    
+    // handles action for a toolbar button symbol
+    private func handleAction(for symbol: String)
+    {
+        guard let lastNode = selectionPath.last else { return }
+        
+        switch symbol
+        {
+        case "square.and.arrow.up":
+            // Share - only works for sets
+            if let set = selectedSet
+            {
+                selectedSymbol = symbol
+            }
+        case "arrow.down.circle":
+            // Export - only works for sets
+            if let set = selectedSet
+            {
+                guard let username = sessionUsername else { return }
+                AllDecksActions.requireUnlockIfLocked(itemType: "set", itemName: set.name, username: username)
+                {
+                    AllDecksActions.exportSet(set.name, username: sessionUsername)
+                }
+            }
+        case "printer":
+            // Print - only works for sets
+            if let set = selectedSet
+            {
+                guard let username = sessionUsername else { return }
+                AllDecksActions.requireUnlockIfLocked(itemType: "set", itemName: set.name, username: username)
+                {
+                    AllDecksActions.printSet(set.name, username: sessionUsername)
+                }
+            }
+        case "lock":
+            // Lock/Unlock - works for both sets and folders
+            if case .set(let set) = lastNode
+            {
+                AllDecksActions.promptLockUnlock(itemType: "set", itemName: set.name, username: sessionUsername)
+            }
+            else if case .folder(let folder) = lastNode
+            {
+                AllDecksActions.promptLockUnlock(itemType: "folder", itemName: folder.name, username: sessionUsername)
+            }
+        default:
+            break
+        }
     }
 
     // determines the destination folder for new items based on selection
@@ -851,6 +970,39 @@ fileprivate struct BottomToolbar: View
             .glassEffect(.regular, in: .rect(cornerRadius: 14))
         }
         .buttonStyle(.plain)
+    }
+}
+
+// Helper view for triggering share picker with proper NSView context
+fileprivate struct ShareButtonHelper: NSViewRepresentable
+{
+    let symbol: String?
+    let set: FlashcardSet?
+    let username: String?
+    let onShareTriggered: () -> Void
+    
+    func makeNSView(context: Context) -> NSView
+    {
+        let view = NSView(frame: .zero)
+        return view
+    }
+    
+    func updateNSView(_ nsView: NSView, context: Context)
+    {
+        guard let symbol = symbol,
+              symbol == "square.and.arrow.up",
+              let set = set,
+              let fileURL = AllDecksActions.getSetFileURL(for: set.name, username: username),
+              FileManager.default.fileExists(atPath: fileURL.path)
+        else { return }
+        
+        DispatchQueue.main.async
+        {
+            let sharingPicker = NSSharingServicePicker(items: [fileURL])
+            let rect = NSRect(x: 0, y: 0, width: 34, height: 34)
+            sharingPicker.show(relativeTo: rect, of: nsView, preferredEdge: .minY)
+            onShareTriggered()
+        }
     }
 }
 

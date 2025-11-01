@@ -29,12 +29,31 @@ extension AllDecksActions
     // copies a node (folder or set) to the clipboard
     static func copy(_ node: Node)
     {
+        guard let username = UserSession.currentUsername else { return }
+        
+        // Check if item is locked and require password
+        let itemType: String
+        let itemName: String
         switch node
         {
-        case .folder(let _f):
-            _clipboard = .folder(name: _f.name)
-        case .set(let _s):
-            _clipboard = .set(name: _s.name)
+        case .folder(let folder):
+            itemType = "folder"
+            itemName = folder.name
+        case .set(let set):
+            itemType = "set"
+            itemName = set.name
+        }
+        
+        // Require unlock before copying
+        requireUnlockIfLocked(itemType: itemType, itemName: itemName, username: username)
+        {
+            switch node
+            {
+            case .folder(let _f):
+                _clipboard = .folder(name: _f.name)
+            case .set(let _s):
+                _clipboard = .set(name: _s.name)
+            }
         }
     }
 
@@ -56,14 +75,38 @@ extension AllDecksActions
         guard let _root = resolveUserRoot(),
               let _username = UserSession.currentUsername else { return }
         guard let _item = _clipboard else { return }
+        
+        // Check if source item in clipboard is locked and require password
+        let sourceItemType: String
+        let sourceItemName: String
+        switch _item
+        {
+        case .folder(let name):
+            sourceItemType = "folder"
+            sourceItemName = name
+        case .set(let name):
+            sourceItemType = "set"
+            sourceItemName = name
+        }
+        
+        // Require unlock before pasting (checking the source item, not the destination)
+        requireUnlockIfLocked(itemType: sourceItemType, itemName: sourceItemName, username: _username)
+        {
+            performPaste(into: node, item: _item, root: _root, username: _username)
+        }
+    }
+    
+    // performs the actual paste operation after unlock verification
+    private static func performPaste(into node: Node, item: ClipboardItem, root: URL, username: String)
+    {
 
         let _destFolderUrl: URL?
         switch node
         {
         case .folder(let _f):
-            _destFolderUrl = findFolderURL(named: _f.name, under: _root)
+            _destFolderUrl = findFolderURL(named: _f.name, under: root)
         case .set(let _s):
-            if let _setUrl = findSetFileURL(named: _s.name, under: _root)
+            if let _setUrl = findSetFileURL(named: _s.name, under: root)
             {
                 _destFolderUrl = _setUrl.deletingLastPathComponent()
             }
@@ -76,21 +119,21 @@ extension AllDecksActions
 
         do
         {
-            switch _item
+            switch item
             {
             case .folder(let _name):
                 try cp_pasteFolder(
                     named: _name,
                     to: _destination,
-                    underRoot: _root,
-                    username: _username
+                    underRoot: root,
+                    username: username
                 )
             case .set(let _name):
                 try cp_pasteSet(
                     named: _name,
                     to: _destination,
-                    underRoot: _root,
-                    username: _username
+                    underRoot: root,
+                    username: username
                 )
             }
         }

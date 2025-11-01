@@ -28,17 +28,43 @@ extension AllDecksActions
             }
             return
         }
-        guard let _root = rr_resolveUserRoot() else
+        guard let _root = rr_resolveUserRoot(),
+              let username = UserSession.currentUsername
+        else
         {
             notImplemented("No current user session; cannot rename")
             return
         }
+        
+        // Check if item is locked and require password
+        let itemType: String
+        let itemName: String
+        switch node
+        {
+        case .folder(let folder):
+            itemType = "folder"
+            itemName = folder.name
+        case .set(let set):
+            itemType = "set"
+            itemName = set.name
+        }
+        
+        // Require unlock before rename
+        requireUnlockIfLocked(itemType: itemType, itemName: itemName, username: username)
+        {
+            performRename(node: node, root: _root)
+        }
+    }
+    
+    // performs the actual rename after unlock verification
+    private static func performRename(node: Node, root: URL)
+    {
         switch node
         {
         case .folder(let folder):
             guard let _currentUrl = rr_findFolderURL(
                 named: folder.name,
-                under: _root
+                under: root
             ) else
             {
                 rr_showInfo(
@@ -47,7 +73,7 @@ extension AllDecksActions
                 )
                 return
             }
-            if _currentUrl.standardizedFileURL == _root.standardizedFileURL
+            if _currentUrl.standardizedFileURL == root.standardizedFileURL
             {
                 rr_showInfo(
                     title: "Not Allowed",
@@ -132,7 +158,7 @@ extension AllDecksActions
             }
             let _oldComponents = rr_relativeComponents(
                 of: _currentUrl,
-                under: _root
+                under: root
             )
             if let _folderId = rr_dbFindFolderId(
                 userId: _userId,
@@ -155,7 +181,7 @@ extension AllDecksActions
         case .set(let set):
             guard let _currentUrl = rr_findSetFileURL(
                 named: set.name,
-                under: _root
+                under: root
             ) else
             {
                 rr_showInfo(

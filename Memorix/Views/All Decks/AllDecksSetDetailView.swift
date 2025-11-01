@@ -7,9 +7,16 @@ import Combine
 struct SetDetailView: View
 {
     let set: FlashcardSet
+    let selectionPath: [Node]
     @StateObject private var model = SetDetailModel()
     @State private var showDeleteConfirm = false
     @State private var showMemoryLadderError = false
+    
+    init(set: FlashcardSet, selectionPath: [Node] = [])
+    {
+        self.set = set
+        self.selectionPath = selectionPath
+    }
 
     var body: some View
     {
@@ -26,10 +33,25 @@ struct SetDetailView: View
                     .lineLimit(2)
                     .multilineTextAlignment(.leading)
                     .fixedSize(horizontal: false, vertical: true)
+                
+                // Show lock icon if set is locked
+                if let username = UserSession.currentUsername,
+                   ItemLockManager.isLocked(itemType: "set", itemName: set.name, username: username)
+                {
+                    Image(systemName: "lock.fill")
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundStyle(Color.white.opacity(0.7))
+                }
                 Spacer()
                 HStack(spacing: 10)
                 {
-                    Button(action: { AllDecksActions.rename(.set(set)) })
+                    Button(action: {
+                        guard let username = UserSession.currentUsername else { return }
+                        AllDecksActions.requireUnlockIfLocked(itemType: "set", itemName: set.name, username: username)
+                        {
+                            AllDecksActions.rename(.set(set))
+                        }
+                    })
                     {
                         Label("Rename", systemImage: "pencil")
                             .font(.system(size: 15, weight: .semibold))
@@ -41,7 +63,11 @@ struct SetDetailView: View
                     .buttonStyle(.plain)
                     Button(action:
                     {
-                        NotificationCenter.default.post(name: .navigateToNewCardsRequested, object: set)
+                        guard let username = UserSession.currentUsername else { return }
+                        AllDecksActions.requireUnlockIfLocked(itemType: "set", itemName: set.name, username: username)
+                        {
+                            NotificationCenter.default.post(name: .navigateToNewCardsRequested, object: set)
+                        }
                     })
                     {
                         Label("Edit", systemImage: "square.and.pencil")
@@ -52,7 +78,13 @@ struct SetDetailView: View
                             .glassEffect(.regular, in: .rect(cornerRadius: 12))
                     }
                     .buttonStyle(.plain)
-                    Button(action: { showDeleteConfirm = true })
+                    Button(action: {
+                        guard let username = UserSession.currentUsername else { return }
+                        AllDecksActions.requireUnlockIfLocked(itemType: "set", itemName: set.name, username: username)
+                        {
+                            showDeleteConfirm = true
+                        }
+                    })
                     {
                         Image(systemName: "trash")
                             .font(.system(size: 15, weight: .semibold))
@@ -141,24 +173,31 @@ struct SetDetailView: View
                 ForEach(gameModes, id: \.self)
                 { title in
                     Button(action: {
-                        if title == "Flashcard" {
-                            NotificationCenter.default.post(name: .startFlashcardMode, object: set)
-                        } else if title == "Quiz" {
-                            NotificationCenter.default.post(name: .startQuizMode, object: set)
-                        } else if title == "Blocks" {
-                            NotificationCenter.default.post(name: .startBlocksMode, object: set)
-                        } else if title == "Tic Tac Toe" {
-                            NotificationCenter.default.post(name: .startTicTacToeMode, object: set)
-                        } else if title == "Memory Ladder" {
-                            // Check if set has at least 15 flashcards
-                            if let count = model.cardsCount, count >= 15 {
-                                NotificationCenter.default.post(name: .startMemoryLadderMode, object: set)
-                            } else {
-                                // Play error sound if system sounds are enabled
-                                Sound.error()
-                                
-                                // Show error message
-                                showMemoryLadderError = true
+                        guard let username = UserSession.currentUsername else { return }
+                        
+                        // Check if set is locked and require password before proceeding
+                        AllDecksActions.requireUnlockIfLocked(itemType: "set", itemName: set.name, username: username)
+                        {
+                            // Unlocked or not locked, proceed with game mode
+                            if title == "Flashcard" {
+                                NotificationCenter.default.post(name: .startFlashcardMode, object: set)
+                            } else if title == "Quiz" {
+                                NotificationCenter.default.post(name: .startQuizMode, object: set)
+                            } else if title == "Blocks" {
+                                NotificationCenter.default.post(name: .startBlocksMode, object: set)
+                            } else if title == "Tic Tac Toe" {
+                                NotificationCenter.default.post(name: .startTicTacToeMode, object: set)
+                            } else if title == "Memory Ladder" {
+                                // Check if set has at least 15 flashcards
+                                if let count = model.cardsCount, count >= 15 {
+                                    NotificationCenter.default.post(name: .startMemoryLadderMode, object: set)
+                                } else {
+                                    // Play error sound if system sounds are enabled
+                                    Sound.error()
+                                    
+                                    // Show error message
+                                    showMemoryLadderError = true
+                                }
                             }
                         }
                     })
@@ -183,7 +222,9 @@ struct SetDetailView: View
         {
             Button("Delete", role: .destructive)
             {
-                AllDecksActions.delete(.set(set))
+                // Password check is already done in the button that triggers showDeleteConfirm
+                print("[SetDetailView] Deleting set '\(set.name)' with selectionPath count: \(selectionPath.count)")
+                AllDecksActions.delete(.set(set), selectionPath: selectionPath, skipPasswordCheck: true)
             }
             Button("Cancel", role: .cancel) {}
         } message:
