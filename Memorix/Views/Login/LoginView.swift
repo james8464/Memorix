@@ -92,6 +92,7 @@ struct LoginView: View
     @FocusState private var focusedField: Field?
     @State private var cardAppear: Bool = false
     @State private var isPressed: Bool = false
+    @State private var isPasswordVisible: Bool = false
 
     private enum Field
     {
@@ -181,14 +182,31 @@ struct LoginView: View
                     {
                         focusedField = .password
                     }
-                    SecureField(
-                        "Password",
-                        text: $viewModel.password
-                    )
-                    .textFieldStyle(.plain)
-                    .textContentType(.password)
-                    .autocorrectionDisabled(true)
+                    Group
+                    {
+                        if isPasswordVisible
+                        {
+                            TextField(
+                                "Password",
+                                text: $viewModel.password
+                            )
+                            .textFieldStyle(.plain)
+                            .textContentType(.password)
+                            .autocorrectionDisabled(true)
+                        }
+                        else
+                        {
+                            SecureField(
+                                "Password",
+                                text: $viewModel.password
+                            )
+                            .textFieldStyle(.plain)
+                            .textContentType(.password)
+                            .autocorrectionDisabled(true)
+                        }
+                    }
                     .padding(.horizontal, 16)
+                    .padding(.trailing, 44) // Add trailing padding for the icon
                     .padding(.vertical, 16)
                     .background(
                         RoundedRectangle(
@@ -215,6 +233,24 @@ struct LoginView: View
                             .easeInOut(duration: 0.2),
                             value: focusedField
                         )
+                    )
+                    .overlay(
+                        // Password visibility toggle button
+                        HStack
+                        {
+                            Spacer()
+                            Button(action: {
+                                isPasswordVisible.toggle()
+                            })
+                            {
+                                Image(systemName: isPasswordVisible ? "eye.slash.fill" : "eye.fill")
+                                    .font(.system(size: 16))
+                                    .foregroundStyle(Color.white.opacity(0.7))
+                                    .frame(width: 24, height: 24)
+                            }
+                            .buttonStyle(.plain)
+                            .padding(.trailing, 16)
+                        }
                     )
                     .foregroundStyle(Color.white)
                     .focused($focusedField, equals: .password)
