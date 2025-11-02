@@ -42,6 +42,9 @@ struct HomeView: View
     @State private var hoveringQuestions = false
     @State private var hoveringAchievement = false
     
+    @StateObject private var settingsManager = UserSettingsManager.shared
+    @State private var homeContentDisplay: HomeContentOption = .recent
+    
     // renders the main home view
     var body: some View
     {
@@ -72,6 +75,7 @@ struct HomeView: View
         }
         .onAppear
         {
+            homeContentDisplay = settingsManager.settings.homeContentDisplay
             loadDashboardData()
         }
     }
@@ -82,13 +86,13 @@ struct HomeView: View
         DispatchQueue.global(qos: .userInitiated).async
         {
             let _stats = fetchDashboardStats()
-            let _recent = fetchRecentSets()
+            let _sets = fetchSets(option: homeContentDisplay)
             let _achievement = fetchRecentAchievement()
             
             DispatchQueue.main.async
             {
                 dashboardStats = _stats
-                recentSets = _recent
+                recentSets = _sets
                 recentAchievement = _achievement
                 if let _stats = _stats
                 {
@@ -248,8 +252,8 @@ struct HomeView: View
         }
     }
     
-    // fetches recent flashcard sets from database
-    private func fetchRecentSets() -> [SetCardInfo]
+    // fetches flashcard sets from database based on the selected option
+    private func fetchSets(option: HomeContentOption) -> [SetCardInfo]
     {
         guard let _username = UserSession.currentUsername else { return [] }
         
@@ -276,9 +280,12 @@ struct HomeView: View
             
             guard _userId != 0 else { return [] }
             
-            // get recent sets with their stats
-            var _sets: [SetCardInfo] = []
-            let _setsSql = """
+            // determine ORDER BY clause and SQL query based on option
+            let _setsSql: String
+            switch option
+            {
+            case .recent:
+                _setsSql = """
                 SELECT 
                     s.id,
                     s.name,
@@ -295,12 +302,69 @@ struct HomeView: View
                 ORDER BY s.updated_at DESC
                 LIMIT 6;
             """
+            case .oldest:
+                _setsSql = """
+                    SELECT 
+                        s.id,
+                        s.name,
+                        s.updated_at,
+                        COALESCE(sp.cards_due_today, 0) as due_today,
+                        COALESCE(sp.total_attempts, 0) as total_cards,
+                        (SELECT COUNT(*) FROM flashcards WHERE set_id = s.id) as card_count,
+                        (SELECT COUNT(*) FROM flashcard_progress p 
+                         JOIN flashcards f ON f.id = p.flashcard_id 
+                         WHERE f.set_id = s.id AND p.user_id = ? AND p.flashcard_id IS NOT NULL) as reviewed_count
+                    FROM flashcard_sets s
+                    LEFT JOIN set_progress sp ON sp.set_id = s.id AND sp.user_id = ?
+                    WHERE s.user_id = ?
+                    ORDER BY s.updated_at ASC
+                    LIMIT 6;
+                """
+            case .recommended:
+                // Recommended: prioritize sets with due cards, then by progress (less progress = more recommended)
+                _setsSql = """
+                    SELECT 
+                        s.id,
+                        s.name,
+                        s.updated_at,
+                        COALESCE(sp.cards_due_today, 0) as due_today,
+                        COALESCE(sp.total_attempts, 0) as total_cards,
+                        (SELECT COUNT(*) FROM flashcards WHERE set_id = s.id) as card_count,
+                        (SELECT COUNT(*) FROM flashcard_progress p 
+                         JOIN flashcards f ON f.id = p.flashcard_id 
+                         WHERE f.set_id = s.id AND p.user_id = ? AND p.flashcard_id IS NOT NULL) as reviewed_count
+                    FROM flashcard_sets s
+                    LEFT JOIN set_progress sp ON sp.set_id = s.id AND sp.user_id = ?
+                    WHERE s.user_id = ?
+                    ORDER BY COALESCE(sp.cards_due_today, 0) DESC, 
+                             (CASE WHEN (SELECT COUNT(*) FROM flashcards WHERE set_id = s.id) > 0 
+                              THEN (SELECT COUNT(*) FROM flashcard_progress p 
+                                    JOIN flashcards f ON f.id = p.flashcard_id 
+                                    WHERE f.set_id = s.id AND p.user_id = ? AND p.flashcard_id IS NOT NULL) * 1.0 / 
+                                   (SELECT COUNT(*) FROM flashcards WHERE set_id = s.id) 
+                              ELSE 0 END) ASC
+                    LIMIT 6;
+                """
+            }
+            
+            // get sets with their stats
+            var _sets: [SetCardInfo] = []
             
             if sqlite3_prepare_v2(_db, _setsSql, -1, &_stmt, nil) == SQLITE_OK
+            {
+                if option == .recommended
             {
                 sqlite3_bind_int64(_stmt, 1, _userId)
                 sqlite3_bind_int64(_stmt, 2, _userId)
                 sqlite3_bind_int64(_stmt, 3, _userId)
+                    sqlite3_bind_int64(_stmt, 4, _userId)
+                }
+                else
+                {
+                    sqlite3_bind_int64(_stmt, 1, _userId)
+                    sqlite3_bind_int64(_stmt, 2, _userId)
+                    sqlite3_bind_int64(_stmt, 3, _userId)
+                }
                 
                 while sqlite3_step(_stmt) == SQLITE_ROW
                 {
@@ -1344,10 +1408,46 @@ struct HomeView: View
         {
             HStack
             {
-                Text("Recent Sets")
-                    .font(.title2)
-                    .fontWeight(.semibold)
+                Menu
+                {
+                    ForEach(HomeContentOption.allCases, id: \.self) { option in
+                        Button(action: {
+                            homeContentDisplay = option
+                            settingsManager.settings.homeContentDisplay = option
+                            _ = settingsManager.saveSettings()
+                            loadDashboardData()
+                        })
+                        {
+                            HStack(spacing: 8)
+                            {
+                                Text(option.displayName)
+                                    .fixedSize()
+                                if homeContentDisplay == option
+                                {
+                                    Image(systemName: "checkmark")
+                                        .foregroundStyle(AppColors.accentColor)
+                                }
+                            }
+                            .frame(minWidth: 160, alignment: .leading)
+                        }
+                    }
+                }
+                label:
+                {
+                    HStack(spacing: 6)
+                    {
+                        Text(sectionTitle)
+                            .font(.title2)
+                            .fontWeight(.semibold)
                     .foregroundStyle(AppColors.primaryText)
+                        
+                        Image(systemName: "chevron.down")
+                            .font(.caption)
+                            .fontWeight(.semibold)
+                            .foregroundStyle(AppColors.textOpacity70)
+                    }
+                }
+                .buttonStyle(.plain)
                 
                 Spacer()
                 
@@ -1376,11 +1476,24 @@ struct HomeView: View
                 spacing: 16
             )
             {
-                ForEach(recentSets, id: \.id)
+                ForEach(Array(recentSets.prefix(6)), id: \.id)
                 { setInfo in
                     setCard(setInfo: setInfo)
                 }
             }
+        }
+    }
+    
+    private var sectionTitle: String
+    {
+        switch homeContentDisplay
+        {
+        case .recent:
+            return "Recent Sets"
+        case .recommended:
+            return "Recommended Sets"
+        case .oldest:
+            return "Oldest Sets"
         }
     }
     
@@ -1391,10 +1504,46 @@ struct HomeView: View
         {
             HStack
             {
-                Text("Recent Sets")
-                    .font(.title2)
-                    .fontWeight(.semibold)
+                Menu
+                {
+                    ForEach(HomeContentOption.allCases, id: \.self) { option in
+                        Button(action: {
+                            homeContentDisplay = option
+                            settingsManager.settings.homeContentDisplay = option
+                            _ = settingsManager.saveSettings()
+                            loadDashboardData()
+                        })
+                        {
+                            HStack(spacing: 8)
+                            {
+                                Text(option.displayName)
+                                    .fixedSize()
+                                if homeContentDisplay == option
+                                {
+                                    Image(systemName: "checkmark")
+                                        .foregroundStyle(AppColors.accentColor)
+                                }
+                            }
+                            .frame(minWidth: 160, alignment: .leading)
+                        }
+                    }
+                }
+                label:
+                {
+                    HStack(spacing: 6)
+                    {
+                        Text(sectionTitle)
+                            .font(.title2)
+                            .fontWeight(.semibold)
                     .foregroundStyle(AppColors.primaryText)
+                        
+                        Image(systemName: "chevron.down")
+                            .font(.caption)
+                            .fontWeight(.semibold)
+                            .foregroundStyle(AppColors.textOpacity70)
+                    }
+                }
+                .buttonStyle(.plain)
                 
                 Spacer()
                 
@@ -1416,21 +1565,21 @@ struct HomeView: View
             
             HStack(alignment: .top, spacing: 16)
             {
-                ForEach(recentSets, id: \.id)
+                ForEach(Array(recentSets.prefix(6)), id: \.id)
                 { setInfo in
                     setCard(setInfo: setInfo)
                         .frame(height: 140)
                 }
                 
-                // fill remaining space with suggestion card
-                if recentSets.count == 1
+                // fill remaining space with suggestion card (only if less than 6 sets)
+                if min(recentSets.count, 6) == 1
                 {
                     createSetCard
                         .frame(height: 140)
                     createSetCard
                         .frame(height: 140)
                 }
-                else if recentSets.count == 2
+                else if min(recentSets.count, 6) == 2
                 {
                     createSetCard
                         .frame(height: 140)
@@ -1611,24 +1760,24 @@ struct HomeView: View
                     }
                 }
                 
-                if setInfo.progress > 0
-                {
-                        VStack(alignment: .leading, spacing: 8)
+                VStack(alignment: .leading, spacing: 8)
                     {
                         ProgressView(value: setInfo.progress)
                             .tint(AppColors.accentColor)
                             .progressViewStyle(.linear)
                         
+                    if setInfo.progress > 0
+                    {
                         Text("\(Int(setInfo.progress * 100))% mastered")
-                                .font(.caption)
+                            .font(.caption)
                             .foregroundStyle(AppColors.textOpacity60)
-                    }
                 }
                 else
                 {
-                    Text("Not started")
+                        Text("0% mastered")
                         .font(.caption)
                         .foregroundStyle(AppColors.textOpacity60)
+                    }
                 }
             }
             .padding(16)

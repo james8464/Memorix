@@ -1,5 +1,8 @@
 import SwiftUI
 import AppKit
+import SQLite3
+
+fileprivate let SQLITE_TRANSIENT = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
 
 // MARK: - Username Validation Result
 
@@ -42,6 +45,9 @@ struct SettingsView: View
     @State private var showingLogoutAlert: Bool = false
     @State private var showingPasswordChangeSheet: Bool = false
     @State private var showingUsernameChangeSheet: Bool = false
+    @State private var showingTestNotificationAlert: Bool = false
+    @State private var testNotificationMessage: String = ""
+    @State private var testNotificationSuccess: Bool = false
     
     
     var body: some View
@@ -76,6 +82,22 @@ struct SettingsView: View
         .background(AppColors.background)
         .onAppear {
             settingsManager.loadSettings()
+            updateNotifications()
+        }
+        .onChange(of: settingsManager.settings.notificationsEnabled) { _, _ in
+            updateNotifications()
+        }
+        .onChange(of: settingsManager.settings.dailyStudyReminders) { _, _ in
+            updateNotifications()
+        }
+        .onChange(of: settingsManager.settings.streakReminders) { _, _ in
+            updateNotifications()
+        }
+        .onChange(of: settingsManager.settings.reminderTime) { _, _ in
+            updateNotifications()
+        }
+        .onChange(of: settingsManager.settings.weekendReminders) { _, _ in
+            updateNotifications()
         }
         .sheet(isPresented: $showingImagePicker) {
             ImagePickerView(selectedImage: $profileImage)
@@ -276,52 +298,6 @@ struct SettingsView: View
                 {
                     ForEach(ThemeOption.allCases, id: \.self) { option in
                         themeButton(option: option)
-                    }
-                }
-            }
-        }
-        .padding(16)
-        .background(
-            RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .fill(AppColors.clear)
-                .glassEffect(.regular, in: .rect(cornerRadius: 16))
-                .shadow(color: AppColors.textShadowColor, radius: 12, x: 0, y: 6)
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .stroke(AppColors.borderColor, lineWidth: 1)
-        )
-    }
-    
-    // MARK: - Content Preferences Section
-    
-    private var contentPreferencesSection: some View
-    {
-        VStack(alignment: .leading, spacing: 16)
-        {
-            sectionHeader(title: "Content Preferences", icon: "rectangle.grid.2x2")
-            
-            VStack(spacing: 16)
-            {
-                HStack(spacing: 12)
-                {
-                    Image(systemName: "house")
-                        .foregroundStyle(AppColors.textOpacity90)
-                        .frame(width: 16)
-                    
-                    Text("Home Content Display")
-                        .font(.body.weight(.medium))
-                        .foregroundStyle(AppColors.primaryText)
-                    
-                    Spacer()
-                }
-                .padding(.vertical, 8)
-                
-                // Home content selection buttons
-                HStack(spacing: 12)
-                {
-                    ForEach(HomeContentOption.allCases, id: \.self) { option in
-                        homeContentButton(option: option)
                     }
                 }
             }
@@ -548,6 +524,49 @@ struct SettingsView: View
                         insertion: .opacity.combined(with: .scale(scale: 0.95)).animation(.easeOut(duration: 0.2).delay(0.1)),
                         removal: .opacity.combined(with: .scale(scale: 0.95)).animation(.easeIn(duration: 0.15))
                     ))
+                    
+                    // Test notification button
+                    if settingsManager.settings.notificationsEnabled
+                    {
+                        Divider()
+                            .overlay(AppColors.dividerColor)
+                            .transition(.asymmetric(
+                                insertion: .opacity.combined(with: .scale(scale: 0.95)).animation(.easeOut(duration: 0.2).delay(0.1)),
+                                removal: .opacity.combined(with: .scale(scale: 0.95)).animation(.easeIn(duration: 0.15))
+                            ))
+                        
+                        Button(action: {
+                            testNotification()
+                        })
+                        {
+                            HStack(spacing: 12)
+                            {
+                                Image(systemName: "bell.badge")
+                                    .foregroundStyle(AppColors.textOpacity90)
+                                    .frame(width: 16)
+                                
+                                VStack(alignment: .leading, spacing: 2)
+                                {
+                                    Text("Test Notifications")
+                                        .font(.body.weight(.medium))
+                                        .foregroundStyle(AppColors.primaryText)
+                                    
+                                    Text("Send a test notification in 5 seconds")
+                                        .font(.subheadline)
+                                        .foregroundStyle(AppColors.textOpacity70)
+                                }
+                                
+                                Spacer()
+                            }
+                        }
+                        .buttonStyle(.plain)
+                        .frame(minHeight: 44)
+                        .padding(.vertical, 8)
+                        .transition(.asymmetric(
+                            insertion: .opacity.combined(with: .scale(scale: 0.95)).animation(.easeOut(duration: 0.2).delay(0.1)),
+                            removal: .opacity.combined(with: .scale(scale: 0.95)).animation(.easeIn(duration: 0.15))
+                        ))
+                    }
                 }
             }
         }
@@ -563,6 +582,15 @@ struct SettingsView: View
                 .stroke(AppColors.borderColor, lineWidth: 1)
         )
         .animation(.easeInOut(duration: 0.3), value: settingsManager.settings.notificationsEnabled)
+        .alert(
+            testNotificationSuccess ? "Test Notification Scheduled" : "Notification Error",
+            isPresented: $showingTestNotificationAlert
+        )
+        {
+            Button("OK") { }
+        } message: {
+            Text(testNotificationMessage)
+        }
     }
     
     // MARK: - Sound Effects Section
@@ -844,46 +872,6 @@ struct SettingsView: View
         .buttonStyle(.plain)
     }
     
-    private func homeContentButton(option: HomeContentOption) -> some View
-    {
-        Button(action: { 
-            settingsManager.settings.homeContentDisplay = option
-            _ = settingsManager.saveSettings()
-        })
-        {
-            HStack(spacing: 8)
-            {
-                Image(systemName: option.icon)
-                    .font(.system(size: 14, weight: .medium))
-                    .foregroundStyle(settingsManager.settings.homeContentDisplay == option ? AppColors.primaryText : AppColors.textOpacity75)
-                
-                Text(option.rawValue)
-                    .font(.system(size: 13, weight: .medium))
-                    .foregroundStyle(settingsManager.settings.homeContentDisplay == option ? AppColors.primaryText : AppColors.textOpacity75)
-            }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 8)
-            .background(
-                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .fill(AppColors.clear)
-                    .glassEffect(
-                        settingsManager.settings.homeContentDisplay == option ? .regular.interactive() : .regular,
-                        in: .rect(cornerRadius: 10)
-                    )
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .stroke(
-                        settingsManager.settings.homeContentDisplay == option ? AppColors.selectionBorder : AppColors.borderColor,
-                        lineWidth: settingsManager.settings.homeContentDisplay == option ? 1.5 : 1
-                    )
-            )
-            .scaleEffect(settingsManager.settings.homeContentDisplay == option ? 1.02 : 1.0)
-            .animation(.easeInOut(duration: 0.2), value: settingsManager.settings.homeContentDisplay)
-        }
-        .buttonStyle(.plain)
-    }
-    
     private func gameModeSoundToggleRow(gameMode: SoundGameMode) -> some View
     {
         HStack(spacing: 12)
@@ -935,6 +923,64 @@ struct SettingsView: View
         }
     }
     
+    // MARK: - Notification Management
+    
+    private func updateNotifications()
+    {
+        guard let username = UserSession.currentUsername,
+              let userId = getUserId(for: username)
+        else { return }
+        
+        NotificationScheduler.shared.updateScheduledNotifications(
+            settings: settingsManager.settings,
+            userId: userId
+        )
+    }
+    
+    private func getUserId(for username: String) -> Int?
+    {
+        do
+        {
+            _ = try DatabaseManager.ensureDatabaseExists()
+        }
+        catch
+        {
+            return nil
+        }
+        
+        var db: OpaquePointer?
+        guard sqlite3_open(DatabaseManager.databaseURL.path, &db) == SQLITE_OK else { return nil }
+        defer { sqlite3_close(db) }
+        _ = sqlite3_exec(db, "PRAGMA foreign_keys = ON;", nil, nil, nil)
+        
+        var stmt: OpaquePointer?
+        let sql = "SELECT id FROM users WHERE username=? LIMIT 1;"
+        
+        var userId: Int?
+        if sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK
+        {
+            sqlite3_bind_text(stmt, 1, (username as NSString).utf8String, -1, SQLITE_TRANSIENT)
+            if sqlite3_step(stmt) == SQLITE_ROW
+            {
+                userId = Int(sqlite3_column_int64(stmt, 0))
+            }
+            sqlite3_finalize(stmt)
+        }
+        
+        return userId
+    }
+    
+    private func testNotification()
+    {
+        NotificationScheduler.shared.scheduleTestNotification { success, message in
+            DispatchQueue.main.async
+            {
+                testNotificationSuccess = success
+                testNotificationMessage = message ?? "Unknown error"
+                showingTestNotificationAlert = true
+            }
+        }
+    }
 }
 
 // MARK: - Binding Extension
