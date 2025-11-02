@@ -157,14 +157,14 @@ private struct CalendarView: View
                 
                 // day headers - compact spacing (use indices to avoid duplicate IDs)
                 HStack(spacing: 0)
-                {
+                    {
                     let dayHeaders = ["S", "M", "T", "W", "T", "F", "S"]
                     ForEach(Array(dayHeaders.enumerated()), id: \.offset)
                     { index, day in
-                        Text(day)
+                            Text(day)
                             .font(.system(size: 12, weight: .semibold))
                             .foregroundStyle(AppColors.textOpacity80)
-                            .frame(maxWidth: .infinity)
+                                .frame(maxWidth: .infinity)
                             .padding(.vertical, 2)
                     }
                 }
@@ -175,24 +175,24 @@ private struct CalendarView: View
                     // calendar days (use index for unique IDs since empty cells have same day value)
                     ForEach(Array(_days.enumerated()), id: \.offset)
                     { index, dayInfo in
-                        CalendarDayView(
-                            day: dayInfo.day,
-                            isActive: dayInfo.isActive,
-                            isToday: dayInfo.isToday
-                        )
+                            CalendarDayView(
+                                day: dayInfo.day,
+                                isActive: dayInfo.isActive,
+                                isToday: dayInfo.isToday
+                            )
+                        }
                     }
                 }
-            }
             .padding(18)
-            .background(
+        .background(
                 RoundedRectangle(cornerRadius: 14, style: .continuous)
-                    .fill(Color.clear)
+                .fill(Color.clear)
                     .glassEffect(.regular, in: .rect(cornerRadius: 14))
-                    .overlay(
+                .overlay(
                         RoundedRectangle(cornerRadius: 14, style: .continuous)
-                            .stroke(AppColors.borderColor, lineWidth: 1)
-                    )
-            )
+                        .stroke(AppColors.borderColor, lineWidth: 1)
+                )
+        )
         }
         else
         {
@@ -448,10 +448,10 @@ struct QuestionsDetailView: View
             .padding([.top, .trailing], 16)
         }
         .frame(width: 700, height: 600)
-        .onAppear
-        {
-            loadBreakdown()
-        }
+            .onAppear
+            {
+                loadBreakdown()
+            }
     }
     
     private func loadBreakdown()

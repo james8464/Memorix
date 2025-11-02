@@ -47,12 +47,12 @@ extension AllDecksActions
         // Require unlock before copying
         requireUnlockIfLocked(itemType: itemType, itemName: itemName, username: username)
         {
-            switch node
-            {
-            case .folder(let _f):
-                _clipboard = .folder(name: _f.name)
-            case .set(let _s):
-                _clipboard = .set(name: _s.name)
+        switch node
+        {
+        case .folder(let _f):
+            _clipboard = .folder(name: _f.name)
+        case .set(let _s):
+            _clipboard = .set(name: _s.name)
             }
         }
     }

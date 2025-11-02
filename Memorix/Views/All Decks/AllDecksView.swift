@@ -804,63 +804,73 @@ fileprivate struct BottomToolbar: View
 {
     let sessionUsername: String?
     let selectionPath: [Node]
-    @Namespace private var toolbarGlassNS
-    private let rightSymbols: [String] = ["square.and.arrow.up", "arrow.down.circle", "printer", "lock"]
+    @State private var hoveredButton: String? = nil
+    
+    // Group actions logically per HIG
+    private let sharingActions: [String] = ["square.and.arrow.up", "arrow.down.circle"]
+    private let securityAction: String = "lock"
 
     var body: some View
     {
-        HStack(spacing: 12)
+        HStack(spacing: 16)
         {
+            // Creation actions group (left side)
             HStack(spacing: 12)
             {
-                toolbarTextButton(title: "New Folder", systemImage: "folder.badge.plus") { if let folderNode = destinationFolderNode() { AllDecksActions.newFolder(in: folderNode) } }
-                toolbarTextButton(title: "New Flashcard Set", systemImage: "doc.text.fill") { if let folderNode = destinationFolderNode() { AllDecksActions.newFlashcardSet(in: folderNode) } }
-            }
-            Spacer()
-            GlassEffectContainer(spacing: 8)
-            {
-                HStack(spacing: 8)
-                {
-                    ForEach(rightSymbols, id: \.self)
-                    { symbol in
-                        Button(action: {
-                            handleAction(for: symbol)
-                        })
-                        {
-                            Image(systemName: symbol)
-                                .font(.system(size: 16, weight: .semibold))
-                                .foregroundStyle(selectedNode != nil ? Color.white : Color.white.opacity(0.5))
-                                .frame(width: 34, height: 34)
-                                .glassEffect()
-                                .glassEffectUnion(id: "toolbarCapsule", namespace: toolbarGlassNS)
-                        }
-                        .buttonStyle(.plain)
-                        .disabled(selectedNode == nil)
-                        .accessibilityLabel(Text(symbol))
+                toolbarTextButton(
+                    title: "New Folder",
+                    systemImage: "folder.badge.plus"
+                ) {
+                    if let folderNode = destinationFolderNode() {
+                        AllDecksActions.newFolder(in: folderNode)
+                    }
+                }
+                
+                toolbarTextButton(
+                    title: "New Flashcard Set",
+                    systemImage: "doc.text.fill"
+                ) {
+                    if let folderNode = destinationFolderNode() {
+                        AllDecksActions.newFlashcardSet(in: folderNode)
                     }
                 }
             }
-            .padding(.horizontal, 6)
+            
+            Spacer()
+            
+            // Item actions group (right side)
+            HStack(spacing: 8)
+            {
+                // Sharing/Output actions group
+                GlassEffectContainer(spacing: 8)
+                {
+                    HStack(spacing: 8)
+                    {
+                        ForEach(Array(sharingActions.enumerated()), id: \.element)
+                        { index, symbol in
+                            toolbarIconButton(symbol: symbol)
+                        }
+                    }
+                }
+                .padding(.horizontal, 6)
+                
+                // Small gap before security action (visual separation)
+                Rectangle()
+                    .fill(Color.clear)
+                    .frame(width: 4)
+                
+                // Security action (separate grouping)
+                toolbarIconButton(symbol: securityAction)
+            }
         }
-        .padding(.horizontal, 4)
-        .padding(.vertical, 6)
+        .padding(.horizontal, 16)
+        .padding(.vertical, 12)
+        .frame(height: 48)
         .background(
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
                 .fill(Color.clear)
-                .glassEffect(.regular, in: .rect(cornerRadius: 14))
+                .glassEffect(.regular, in: .rect(cornerRadius: 16))
         )
-        .overlay(
-            Rectangle()
-                .fill(Color.white.opacity(0.08))
-                .frame(height: 1),
-            alignment: .top
-        )
-        .background(ShareButtonHelper(
-            symbol: selectedSymbol,
-            set: selectedSet,
-            username: sessionUsername,
-            onShareTriggered: { selectedSymbol = nil }
-        ))
     }
     
     // gets the selected set from the selection path
@@ -885,7 +895,12 @@ fileprivate struct BottomToolbar: View
     // handles action for a toolbar button symbol
     private func handleAction(for symbol: String)
     {
-        guard let lastNode = selectionPath.last else { return }
+        // Check if no item is selected
+        guard let lastNode = selectionPath.last else
+        {
+            showNoSelectionMessage(for: symbol)
+            return
+        }
         
         switch symbol
         {
@@ -894,6 +909,10 @@ fileprivate struct BottomToolbar: View
             if let set = selectedSet
             {
                 selectedSymbol = symbol
+            }
+            else
+            {
+                showNoSelectionMessage(for: symbol)
             }
         case "arrow.down.circle":
             // Export - only works for sets
@@ -905,15 +924,9 @@ fileprivate struct BottomToolbar: View
                     AllDecksActions.exportSet(set.name, username: sessionUsername)
                 }
             }
-        case "printer":
-            // Print - only works for sets
-            if let set = selectedSet
+            else
             {
-                guard let username = sessionUsername else { return }
-                AllDecksActions.requireUnlockIfLocked(itemType: "set", itemName: set.name, username: username)
-                {
-                    AllDecksActions.printSet(set.name, username: sessionUsername)
-                }
+                showNoSelectionMessage(for: symbol)
             }
         case "lock":
             // Lock/Unlock - works for both sets and folders
@@ -928,6 +941,39 @@ fileprivate struct BottomToolbar: View
         default:
             break
         }
+    }
+    
+    // shows an appropriate message when user tries to use an action without selecting an item
+    private func showNoSelectionMessage(for symbol: String)
+    {
+        Sound.error()
+        
+        let actionName: String
+        let message: String
+        
+        switch symbol
+        {
+        case "square.and.arrow.up":
+            actionName = "Share"
+            message = "Please select a flashcard set to share."
+        case "arrow.down.circle":
+            actionName = "Export"
+            message = "Please select a flashcard set to export."
+        case "lock":
+            actionName = "Lock"
+            message = "Please select a folder or flashcard set to lock."
+        default:
+            actionName = "Action"
+            message = "Please select an item first."
+        }
+        
+        let alert = NSAlert()
+        alert.alertStyle = .informational
+        alert.messageText = "No Item Selected"
+        alert.informativeText = message
+        alert.addButton(withTitle: "OK")
+        NSApp.activate(ignoringOtherApps: true)
+        _ = alert.runModal()
     }
 
     // determines the destination folder for new items based on selection
@@ -952,7 +998,7 @@ fileprivate struct BottomToolbar: View
         return nil
     }
 
-    // builds a toolbar button with text and an icon
+    // builds a toolbar button with text and an icon (for creation actions)
     @ViewBuilder
     private func toolbarTextButton(title: String, systemImage: String, action: @escaping () -> Void) -> some View
     {
@@ -961,15 +1007,91 @@ fileprivate struct BottomToolbar: View
             HStack(spacing: 8)
             {
                 Image(systemName: systemImage)
+                    .font(.system(size: 14, weight: .semibold))
                 Text(title)
+                    .font(.system(size: 14, weight: .semibold))
             }
-            .font(.system(size: 15, weight: .semibold))
-            .foregroundStyle(Color.white)
-            .padding(.vertical, 8)
-            .padding(.horizontal, 12)
-            .glassEffect(.regular, in: .rect(cornerRadius: 14))
+            .foregroundStyle(AppColors.primaryText)
+            .padding(.vertical, 10)
+            .padding(.horizontal, 16)
+            .background(
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .fill(AppColors.cardBackgroundLight)
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 12, style: .continuous)
+                            .stroke(AppColors.borderColor, lineWidth: 1)
+                    )
+            )
+            .scaleEffect(hoveredButton == title ? 1.02 : 1.0)
+            .brightness(hoveredButton == title ? 0.05 : 0.0)
         }
         .buttonStyle(.plain)
+        .onHover { isHovering in
+            withAnimation(.spring(response: 0.2, dampingFraction: 0.7))
+            {
+                hoveredButton = isHovering ? title : nil
+            }
+        }
+    }
+    
+    // builds a toolbar icon button (for item actions)
+    @ViewBuilder
+    private func toolbarIconButton(symbol: String) -> some View
+    {
+        let isEnabled = selectedNode != nil
+        let isHovered = hoveredButton == symbol
+        
+        Button(action: {
+            handleAction(for: symbol)
+        })
+        {
+            Image(systemName: symbol)
+                .font(.system(size: 16, weight: .semibold))
+                .foregroundStyle(isEnabled ? AppColors.primaryText : AppColors.textOpacity50)
+                .frame(width: 32, height: 32)
+                .background(
+                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        .fill(isEnabled ? AppColors.cardBackgroundLight : AppColors.cardBackground)
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                .stroke(
+                                    isEnabled ? AppColors.borderColor : AppColors.borderColor.opacity(0.5),
+                                    lineWidth: 1
+                                )
+                        )
+                )
+                .scaleEffect(isHovered && isEnabled ? 1.05 : 1.0)
+                .brightness(isHovered && isEnabled ? 0.08 : 0.0)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text(symbol))
+        .onHover { hovering in
+            if isEnabled
+            {
+                withAnimation(.spring(response: 0.2, dampingFraction: 0.7))
+                {
+                    hoveredButton = hovering ? symbol : nil
+                }
+            }
+        }
+        .background(
+            Group
+            {
+                // Only attach ShareButtonHelper to the share button
+                if symbol == "square.and.arrow.up"
+                {
+                    GeometryReader { geometry in
+                        ShareButtonHelper(
+                            symbol: selectedSymbol,
+                            set: selectedSet,
+                            username: sessionUsername,
+                            buttonFrame: geometry.frame(in: .global),
+                            onShareTriggered: { selectedSymbol = nil }
+                        )
+                    }
+                }
+            }
+        )
     }
 }
 
@@ -979,11 +1101,13 @@ fileprivate struct ShareButtonHelper: NSViewRepresentable
     let symbol: String?
     let set: FlashcardSet?
     let username: String?
+    let buttonFrame: CGRect
     let onShareTriggered: () -> Void
     
     func makeNSView(context: Context) -> NSView
     {
         let view = NSView(frame: .zero)
+        view.isHidden = true // Hide the helper view itself
         return view
     }
     
@@ -996,11 +1120,51 @@ fileprivate struct ShareButtonHelper: NSViewRepresentable
               FileManager.default.fileExists(atPath: fileURL.path)
         else { return }
         
-        DispatchQueue.main.async
+        // Wait a moment for layout to complete, then show the picker
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.1)
         {
+            guard let window = NSApplication.shared.keyWindow,
+                  let contentView = window.contentView else { return }
+            
+            // Get the NSView's actual frame after SwiftUI has laid it out
+            var finalRect: NSRect
+            
+            // Try to use the NSView's actual position in the view hierarchy
+            if let superview = nsView.superview,
+               nsView.frame.width > 0 && nsView.frame.height > 0
+            {
+                // Convert from the NSView's coordinate space to the contentView's coordinate space
+                let viewFrame = nsView.frame
+                let converted = superview.convert(viewFrame, to: contentView)
+                finalRect = NSRect(
+                    x: converted.origin.x,
+                    y: converted.origin.y,
+                    width: converted.width > 0 ? converted.width : buttonFrame.width,
+                    height: converted.height > 0 ? converted.height : buttonFrame.height
+                )
+            }
+            else
+            {
+                // Fallback: Use GeometryReader coordinates, converting from SwiftUI to AppKit
+                let screenFrame = NSScreen.main?.frame ?? .zero
+                let windowFrame = window.frame
+                
+                // Convert SwiftUI global (top-left origin) to AppKit window-relative (bottom-left origin)
+                let buttonX = buttonFrame.origin.x - windowFrame.origin.x
+                let buttonYInScreen = screenFrame.height - buttonFrame.origin.y - buttonFrame.height
+                let windowYInScreen = screenFrame.height - windowFrame.origin.y - windowFrame.height
+                let buttonY = buttonYInScreen - windowYInScreen
+                
+                finalRect = NSRect(
+                    x: buttonX,
+                    y: buttonY,
+                    width: buttonFrame.width,
+                    height: buttonFrame.height
+                )
+            }
+            
             let sharingPicker = NSSharingServicePicker(items: [fileURL])
-            let rect = NSRect(x: 0, y: 0, width: 34, height: 34)
-            sharingPicker.show(relativeTo: rect, of: nsView, preferredEdge: .minY)
+            sharingPicker.show(relativeTo: finalRect, of: contentView, preferredEdge: .minY)
             onShareTriggered()
         }
     }

@@ -65,8 +65,8 @@ struct SetDetailView: View
                     {
                         guard let username = UserSession.currentUsername else { return }
                         AllDecksActions.requireUnlockIfLocked(itemType: "set", itemName: set.name, username: username)
-                        {
-                            NotificationCenter.default.post(name: .navigateToNewCardsRequested, object: set)
+                    {
+                        NotificationCenter.default.post(name: .navigateToNewCardsRequested, object: set)
                         }
                     })
                     {
@@ -179,24 +179,24 @@ struct SetDetailView: View
                         AllDecksActions.requireUnlockIfLocked(itemType: "set", itemName: set.name, username: username)
                         {
                             // Unlocked or not locked, proceed with game mode
-                            if title == "Flashcard" {
-                                NotificationCenter.default.post(name: .startFlashcardMode, object: set)
-                            } else if title == "Quiz" {
-                                NotificationCenter.default.post(name: .startQuizMode, object: set)
-                            } else if title == "Blocks" {
-                                NotificationCenter.default.post(name: .startBlocksMode, object: set)
-                            } else if title == "Tic Tac Toe" {
-                                NotificationCenter.default.post(name: .startTicTacToeMode, object: set)
-                            } else if title == "Memory Ladder" {
-                                // Check if set has at least 15 flashcards
-                                if let count = model.cardsCount, count >= 15 {
-                                    NotificationCenter.default.post(name: .startMemoryLadderMode, object: set)
-                                } else {
-                                    // Play error sound if system sounds are enabled
-                                    Sound.error()
-                                    
-                                    // Show error message
-                                    showMemoryLadderError = true
+                        if title == "Flashcard" {
+                            NotificationCenter.default.post(name: .startFlashcardMode, object: set)
+                        } else if title == "Quiz" {
+                            NotificationCenter.default.post(name: .startQuizMode, object: set)
+                        } else if title == "Blocks" {
+                            NotificationCenter.default.post(name: .startBlocksMode, object: set)
+                        } else if title == "Tic Tac Toe" {
+                            NotificationCenter.default.post(name: .startTicTacToeMode, object: set)
+                        } else if title == "Memory Ladder" {
+                            // Check if set has at least 15 flashcards
+                            if let count = model.cardsCount, count >= 15 {
+                                NotificationCenter.default.post(name: .startMemoryLadderMode, object: set)
+                            } else {
+                                // Play error sound if system sounds are enabled
+                                Sound.error()
+                                
+                                // Show error message
+                                showMemoryLadderError = true
                                 }
                             }
                         }

@@ -23,7 +23,7 @@ extension AllDecksActions
             notImplemented("No current user session; cannot delete")
             return
         }
-        
+
         if skipPasswordCheck
         {
             // Password already verified, proceed directly
@@ -146,11 +146,11 @@ extension AllDecksActions
                     print("[Delete] WARNING: Set file does not exist at expected path: \(url.path)")
                     Sound.error()
                     rr_showInfo(title: "Delete Failed", message: "Set file not found at expected location.")
-                    return
-                }
+                return
+            }
 
-                do
-                {
+            do
+            {
                     // Check and remove file attributes that might prevent deletion
                     var resourceValues = URLResourceValues()
                     resourceValues.isUserImmutable = false
@@ -168,23 +168,23 @@ extension AllDecksActions
                     }
                     
                     print("[Delete] Attempting to remove set file from filesystem: \(url.path)")
-                    try fileManager.removeItem(at: url)
+                try fileManager.removeItem(at: url)
                     print("[Delete] Set file removed from filesystem successfully")
                     
                     print("[Delete] Deleting set from database...")
-                    deleteFlashcardSetRecord(filePath: url.path)
+                deleteFlashcardSetRecord(filePath: url.path)
                     print("[Delete] Set deleted from database")
                     
                     print("[Delete] Deleting set from search index...")
-                    si_deleteSetNode(fileURL: url)
+                si_deleteSetNode(fileURL: url)
                     print("[Delete] Set deleted from search index")
                     
-                    AllDecksActions.notifyDataChanged()
-                    Sound.delete()
+                AllDecksActions.notifyDataChanged()
+                Sound.delete()
                     print("[Delete] Set deletion completed successfully")
-                }
-                catch
-                {
+            }
+            catch
+            {
                     print("[Delete] ERROR: Failed to delete set: \(error.localizedDescription)")
                     print("[Delete] Error details: \(error)")
                     Sound.error()
@@ -192,16 +192,16 @@ extension AllDecksActions
                 }
             }
             else
-            {
+        {
                 print("[Delete] WARNING: Failed to build set URL from selectionPath, falling back to name-based search")
                 // Fallback to name-based search if selection path doesn't work
                 guard let fallbackUrl = findSetFileURL(named: set.name, under: root) else
-                {
+            {
                     print("[Delete] ERROR: Could not find set file with name '\(set.name)' anywhere in root")
-                    Sound.error()
+                Sound.error()
                     rr_showInfo(title: "Delete Failed", message: "Could not locate the set file to delete.")
-                    return
-                }
+                return
+            }
                 print("[Delete] Found set file via fallback search: \(fallbackUrl.path)")
                 
                 do
@@ -234,20 +234,20 @@ extension AllDecksActions
                     si_deleteSetNode(fileURL: fallbackUrl)
                     print("[Delete] Set deleted from search index (fallback)")
                     
-                    AllDecksActions.notifyDataChanged()
-                    Sound.delete()
+                AllDecksActions.notifyDataChanged()
+                Sound.delete()
                     print("[Delete] Set deletion completed successfully (fallback)")
-                }
-                catch
-                {
+            }
+            catch
+            {
                     print("[Delete] ERROR: Failed to delete set (fallback): \(error.localizedDescription)")
                     print("[Delete] Error details: \(error)")
                     Sound.error()
                     rr_showInfo(title: "Delete Failed", message: "Failed to delete set: \(error.localizedDescription)")
                 }
             }
+            }
         }
-    }
     
     // Legacy delete function for backward compatibility
     // deletes the provided node from disk, database, and search index

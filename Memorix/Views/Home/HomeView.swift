@@ -458,7 +458,7 @@ struct HomeView: View
 
             Spacer()
         }
-            .padding(16)
+        .padding(16)
         .frame(maxHeight: .infinity, alignment: .top)
         .frame(width: 240, alignment: .top)
         .background(
@@ -667,31 +667,31 @@ struct HomeView: View
     private var overviewContent: some View
     {
         ZStack(alignment: .topLeading)
+    {
+        ScrollView
         {
-            ScrollView
-            {
                 VStack(alignment: .leading, spacing: 32)
-                {
+            {
                     // header with title
                     HStack(spacing: 24)
-                    {
+                {
                         VStack(alignment: .leading, spacing: 8)
-                        {
-                            Text("Dashboard")
+                    {
+                        Text("Dashboard")
                                 .font(.largeTitle)
                                 .fontWeight(.bold)
-                                .foregroundStyle(AppColors.primaryText)
-                            
-                            if let _username = UserSession.currentUsername
-                            {
-                                Text("Welcome back, \(_username)")
-                                    .font(.subheadline)
-                                    .foregroundStyle(AppColors.textOpacity70)
-                            }
+                            .foregroundStyle(AppColors.primaryText)
+                        
+                        if let _username = UserSession.currentUsername
+                        {
+                            Text("Welcome back, \(_username)")
+                                .font(.subheadline)
+                                .foregroundStyle(AppColors.textOpacity70)
                         }
-                        
-                        Spacer()
-                        
+                    }
+                    
+                    Spacer()
+                    
                         // Placeholder space for search bar and account button
                         HStack(spacing: 16)
                         {
@@ -733,11 +733,11 @@ struct HomeView: View
                 }
                 
                     Spacer(minLength: 32)
-                }
+            }
                 .padding(.horizontal, 24)
                 .padding(.vertical, 24)
-            }
-            .scrollIndicators(.never)
+        }
+        .scrollIndicators(.never)
             
             // Search bar and account button overlaid at top level
             HStack(spacing: 24)
@@ -823,13 +823,13 @@ struct HomeView: View
                     showDueCardsDetail = true
                 }
                 label:
-                {
-                    statPill(
-                        title: "Due Today",
-                        value: "\(stats.dueToday)",
-                        icon: "clock.fill",
-                        color: .orange
-                    )
+            {
+                statPill(
+                    title: "Due Today",
+                    value: "\(stats.dueToday)",
+                    icon: "clock.fill",
+                    color: .orange
+                )
                 }
                 .buttonStyle(.plain)
                 
@@ -846,12 +846,12 @@ struct HomeView: View
                 }
                 label:
                 {
-                    statPill(
-                        title: "Streak",
-                        value: stats.streak > 0 ? "\(stats.streak)d" : "0d",
-                        icon: "flame.fill",
-                        color: stats.streak > 0 ? .red : AppColors.textOpacity60
-                    )
+                statPill(
+                    title: "Streak",
+                    value: stats.streak > 0 ? "\(stats.streak)d" : "0d",
+                    icon: "flame.fill",
+                    color: stats.streak > 0 ? .red : AppColors.textOpacity60
+                )
                 }
                 .buttonStyle(.plain)
             }
@@ -922,7 +922,7 @@ struct HomeView: View
             RoundedRectangle(cornerRadius: 16, style: .continuous)
                 .fill(AppColors.cardBackgroundLight)
                 .glassEffect(.regular, in: .rect(cornerRadius: 16))
-        )
+                )
         .overlay(
             RoundedRectangle(cornerRadius: 16, style: .continuous)
                 .stroke(AppColors.borderColor, lineWidth: 1)
@@ -1499,12 +1499,12 @@ struct HomeView: View
                 
                 VStack(spacing: 8)
                 {
-                    Text("No sets yet")
+                Text("No sets yet")
                         .font(.title3)
                         .fontWeight(.semibold)
                         .foregroundStyle(AppColors.primaryText)
-                    
-                    Text("Create your first deck to get started")
+                
+                Text("Create your first deck to get started")
                         .font(.body)
                         .foregroundStyle(AppColors.textOpacity70)
                 }
@@ -1557,7 +1557,7 @@ struct HomeView: View
     private func setCard(setInfo: SetCardInfo) -> some View
     {
         SetCardView(setInfo: setInfo, onTap: { navigateToSet(setName: setInfo.name) })
-    }
+        }
     
     // Set card view with hover state
     private struct SetCardView: View
@@ -1569,88 +1569,88 @@ struct HomeView: View
         var body: some View
         {
             Button(action: onTap)
-            {
+        {
                 VStack(alignment: .leading, spacing: 12)
+            {
+                HStack
                 {
-                    HStack
-                    {
-                        Text(setInfo.name)
+                    Text(setInfo.name)
                             .font(.body)
                             .fontWeight(.semibold)
-                            .foregroundStyle(AppColors.primaryText)
-                            .lineLimit(1)
-                        
-                        Spacer()
-                        
-                        Image(systemName: "chevron.right")
-                            .font(.system(size: 12, weight: .semibold))
-                            .foregroundStyle(AppColors.textOpacity60)
+                        .foregroundStyle(AppColors.primaryText)
+                        .lineLimit(1)
+                    
+                    Spacer()
+                    
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(AppColors.textOpacity60)
+                }
+                
+                HStack(spacing: 12)
+                {
+                    if setInfo.due > 0
+                    {
+                        Label("\(setInfo.due) due", systemImage: "clock.fill")
+                            .font(.caption)
+                            .foregroundStyle(.orange)
                     }
                     
-                    HStack(spacing: 12)
+                    if setInfo.new > 0
                     {
-                        if setInfo.due > 0
-                        {
-                            Label("\(setInfo.due) due", systemImage: "clock.fill")
-                                .font(.caption)
-                                .foregroundStyle(.orange)
-                        }
-                        
-                        if setInfo.new > 0
-                        {
-                            Label("\(setInfo.new) new", systemImage: "sparkles")
-                                .font(.caption)
-                                .foregroundStyle(.blue)
-                        }
-                        
-                        if setInfo.due == 0 && setInfo.new == 0
-                        {
-                            Text("Up to date")
-                                .font(.caption)
-                                .foregroundStyle(AppColors.textOpacity60)
-                        }
+                        Label("\(setInfo.new) new", systemImage: "sparkles")
+                            .font(.caption)
+                            .foregroundStyle(.blue)
                     }
                     
-                    if setInfo.progress > 0
+                    if setInfo.due == 0 && setInfo.new == 0
                     {
-                        VStack(alignment: .leading, spacing: 8)
-                        {
-                            ProgressView(value: setInfo.progress)
-                                .tint(AppColors.accentColor)
-                                .progressViewStyle(.linear)
-                            
-                            Text("\(Int(setInfo.progress * 100))% mastered")
-                                .font(.caption)
-                                .foregroundStyle(AppColors.textOpacity60)
-                        }
-                    }
-                    else
-                    {
-                        Text("Not started")
+                        Text("Up to date")
                             .font(.caption)
                             .foregroundStyle(AppColors.textOpacity60)
                     }
                 }
-                .padding(16)
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                .background(
-                    RoundedRectangle(cornerRadius: 18, style: .continuous)
-                        .fill(Color.clear)
-                        .glassEffect(
-                            .regular,
-                            in: .rect(cornerRadius: 18)
-                        )
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 18, style: .continuous)
-                                .stroke(AppColors.borderColor, lineWidth: 1)
-                        )
-                )
+                
+                if setInfo.progress > 0
+                {
+                        VStack(alignment: .leading, spacing: 8)
+                    {
+                        ProgressView(value: setInfo.progress)
+                            .tint(AppColors.accentColor)
+                            .progressViewStyle(.linear)
+                        
+                        Text("\(Int(setInfo.progress * 100))% mastered")
+                                .font(.caption)
+                            .foregroundStyle(AppColors.textOpacity60)
+                    }
+                }
+                else
+                {
+                    Text("Not started")
+                        .font(.caption)
+                        .foregroundStyle(AppColors.textOpacity60)
+                }
+            }
+            .padding(16)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .background(
+                RoundedRectangle(cornerRadius: 18, style: .continuous)
+                    .fill(Color.clear)
+                    .glassEffect(
+                        .regular,
+                        in: .rect(cornerRadius: 18)
+                    )
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 18, style: .continuous)
+                            .stroke(AppColors.borderColor, lineWidth: 1)
+                    )
+            )
                 .contentShape(Rectangle())
                 .scaleEffect(isHovered ? 1.02 : 1.0)
                 .brightness(isHovered ? 0.02 : 0.0)
                 .animation(.spring(response: 0.3, dampingFraction: 0.8), value: isHovered)
-            }
-            .buttonStyle(.plain)
+        }
+        .buttonStyle(.plain)
             .contentShape(Rectangle())
             .onHover { hovering in
                 isHovered = hovering
