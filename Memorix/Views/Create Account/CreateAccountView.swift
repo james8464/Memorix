@@ -240,25 +240,6 @@ struct CreateAccountView: View
     {
         VStack(spacing: 0)
         {
-            HStack
-            {
-                Button(action:
-                {
-                    withAnimation(.easeInOut(duration: 0.2))
-                    {
-                        currentScreen = .login
-                    }
-                })
-                {
-                    Label("Back", systemImage: "chevron.left")
-                }
-                .buttonStyle(.plain)
-
-                Spacer()
-            }
-            .padding(.top)
-            .padding(.horizontal)
-
             Spacer(minLength: 32)
 
             VStack(spacing: 28)

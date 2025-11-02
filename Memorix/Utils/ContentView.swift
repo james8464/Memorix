@@ -6,6 +6,7 @@ public enum AppScreen {
     case welcome
     case login
     case createAccount
+    case forgotPassword
     case home
 }
 
@@ -134,6 +135,8 @@ struct ContentView: View {
                 LoginView(currentScreen: $currentScreen).transition(.opacity)
             case .createAccount:
                 CreateAccountView(currentScreen: $currentScreen).transition(.opacity)
+            case .forgotPassword:
+                ForgotPasswordView(currentScreen: $currentScreen).transition(.opacity)
             case .home:
                 HomeView(
                     currentScreen: $currentScreen,

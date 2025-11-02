@@ -260,7 +260,7 @@ struct LoginView: View
                         viewModel.signIn()
                     }
                     
-                    // Remember Me checkbox
+                    // Remember Me checkbox and Forgot Password link
                     HStack {
                         Button(action: {
                             viewModel.rememberMe.toggle()
@@ -278,6 +278,18 @@ struct LoginView: View
                         .buttonStyle(.plain)
                         
                         Spacer()
+                        
+                        Button(action: {
+                            withAnimation(.easeInOut(duration: 0.2))
+                            {
+                                currentScreen = .forgotPassword
+                            }
+                        }) {
+                            Text("Forgot Password?")
+                                .font(.system(size: 14, weight: .medium))
+                                .foregroundColor(Color.accentColor.opacity(0.9))
+                        }
+                        .buttonStyle(.plain)
                     }
                     .padding(.top, 8)
                 }
