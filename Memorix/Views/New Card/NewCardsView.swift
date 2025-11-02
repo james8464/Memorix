@@ -82,10 +82,10 @@ struct NewCardsView: View
                 superscriptActionTick: $superscriptActionTick
             )
             .frame(width: 56)
-            .padding(.top, 12)
+            .padding(.top, 8)
 
-            VStack(alignment: .leading, spacing: 18) {
-                topBar.padding(.top, 4)
+            VStack(alignment: .leading, spacing: 24) {
+                topBar.padding(.top, 8)
                 headerRow
                 draftsSection
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
@@ -97,7 +97,7 @@ struct NewCardsView: View
 
     private var draftsSection: some View {
         ScrollView(.vertical) {
-            VStack(spacing: 12) {
+            VStack(spacing: 16) {
                 ForEach(drafts.indices, id: \.self) { index in
                     CardDraftRow(
                         term: $drafts[index].term,
@@ -137,17 +137,17 @@ struct NewCardsView: View
                 }
                 Button(action: { addDraft() }) {
                     Image(systemName: "plus")
-                        .font(.system(size: 18, weight: .bold))
-                        .foregroundStyle(Color.white)
+                        .font(.system(size: 18, weight: .semibold))
+                        .foregroundStyle(AppColors.primaryText)
                         .frame(width: 44, height: 44)
                 }
                 .buttonStyle(.plain)
                 .background(Circle().fill(Color.clear).glassEffect(.regular, in: .circle))
-                .overlay(Circle().stroke(Color.white.opacity(0.12), lineWidth: 1))
+                .overlay(Circle().stroke(AppColors.borderColor, lineWidth: 1))
                 .accessibilityLabel("Add flashcard")
                 Spacer(minLength: 8)
             }
-            .padding(.top, 4)
+            .padding(.top, 8)
             .frame(maxWidth: .infinity, alignment: .top)
         }
     }
@@ -246,7 +246,7 @@ struct NewCardsView: View
     // top bar with back button and new set button
     private var topBar: some View
     {
-        HStack(spacing: 12)
+        HStack(spacing: 16)
         {
             Button(action:
             {
@@ -261,8 +261,8 @@ struct NewCardsView: View
             })
             {
                 Image(systemName: "chevron.left")
-                    .font(.system(size: 18, weight: .semibold))
-                    .foregroundStyle(Color.white)
+                    .font(.system(size: 16, weight: .semibold))
+                    .foregroundStyle(AppColors.primaryText)
                     .frame(width: 44, height: 44)
                     .contentShape(Rectangle())
             }
@@ -285,18 +285,18 @@ struct NewCardsView: View
     // header row with set info and actions
     private var headerRow: some View
     {
-        HStack(alignment: .top, spacing: 16)
+        HStack(alignment: .top, spacing: 24)
         {
-            VStack(alignment: .leading, spacing: 12)
+            VStack(alignment: .leading, spacing: 16)
             {
                 TextField("Untitled Set", text: $setTitle)
                     .textFieldStyle(.plain)
-                    .font(.system(size: 28, weight: .bold))
-                    .foregroundStyle(.white)
+                    .font(.title.weight(.semibold))
+                    .foregroundStyle(AppColors.primaryText)
                     .autocorrectionDisabled(true)
                     .onChange(of: setTitle) { _, _ in isSaved = false }
 
-                VStack(alignment: .leading, spacing: 6)
+                VStack(alignment: .leading, spacing: 8)
                 {
                     infoRow(label: "Created on", value: "February 06, 2025")
                     infoRow(label: "Number of Flashcards", value: "\(cardCount)")
@@ -305,15 +305,15 @@ struct NewCardsView: View
 
                 DashedAttachmentBox()
                     .frame(height: 110)
-                    .padding(.top, 6)
+                    .padding(.top, 8)
             }
             .padding(16)
-            .frame(width: 520, alignment: .topLeading)
+            .frame(maxWidth: 520, alignment: .topLeading)
             .background(
-                RoundedRectangle(cornerRadius: 20)
+                RoundedRectangle(cornerRadius: 16)
                     .fill(Color.clear)
-                    .glassEffect(.regular, in: .rect(cornerRadius: 20))
-                    .shadow(color: Color.black.opacity(0.25), radius: 20, x: 0, y: 12)
+                    .glassEffect(.regular, in: .rect(cornerRadius: 16))
+                    .shadow(color: AppColors.textShadowColor, radius: 16, x: 0, y: 8)
             )
 
             VStack(spacing: 16)
@@ -322,8 +322,8 @@ struct NewCardsView: View
                 {
                     Text("Game modes")
                         .font(.title3.weight(.semibold))
-                        .foregroundStyle(.white)
-                    WrapHStack(spacing: 10, lineSpacing: 10)
+                        .foregroundStyle(AppColors.primaryText)
+                    WrapHStack(spacing: 8, lineSpacing: 8)
                     {
                         GlassPillButton(title: "Flashcard", systemImage: "square.on.square") {}
                         GlassPillButton(title: "Quiz", systemImage: "questionmark.circle") {}
@@ -333,10 +333,10 @@ struct NewCardsView: View
                 }
                 .padding(16)
                 .background(
-                    RoundedRectangle(cornerRadius: 20)
+                    RoundedRectangle(cornerRadius: 16)
                         .fill(Color.clear)
-                        .glassEffect(.regular, in: .rect(cornerRadius: 20))
-                        .shadow(color: Color.black.opacity(0.25), radius: 20, x: 0, y: 12)
+                        .glassEffect(.regular, in: .rect(cornerRadius: 16))
+                        .shadow(color: AppColors.textShadowColor, radius: 16, x: 0, y: 8)
                 )
 
                 VStack(alignment: .leading, spacing: 8)
@@ -344,7 +344,7 @@ struct NewCardsView: View
                     HStack {
                         Text("Actions")
                             .font(.title3.weight(.semibold))
-                            .foregroundStyle(.white)
+                            .foregroundStyle(AppColors.primaryText)
                         Spacer()
                         Menu {
                             Button("Share", systemImage: "square.and.arrow.up") { NewCardsActions.shareSet() }
@@ -357,23 +357,22 @@ struct NewCardsView: View
                             }
                         } label: {
                             Image(systemName: "line.3.horizontal")
-                                .font(.system(size: 16, weight: .semibold))
-                                .foregroundStyle(Color.white)
-                                .frame(width: 30, height: 30)
-                                .padding(6)
+                                .font(.system(size: 14, weight: .semibold))
+                                .foregroundStyle(AppColors.primaryText)
+                                .frame(width: 32, height: 32)
                                 .background(
-                                    RoundedRectangle(cornerRadius: 12, style: .continuous)
-                                        .fill(Color.white.opacity(0.06))
+                                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                        .fill(AppColors.cardBackgroundLight)
                                 )
                                 .overlay(
-                                    RoundedRectangle(cornerRadius: 12, style: .continuous)
-                                        .stroke(Color.white.opacity(0.12), lineWidth: 1)
+                                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                        .stroke(AppColors.borderColor, lineWidth: 1)
                                 )
                                 .accessibilityLabel("More actions")
                         }
                         .menuStyle(.borderlessButton)
                     }
-                    WrapHStack(spacing: 10, lineSpacing: 10)
+                    WrapHStack(spacing: 8, lineSpacing: 8)
                     {
                         GlassPillButton(title: "Save", systemImage: "square.and.arrow.down")
                         {
@@ -391,10 +390,10 @@ struct NewCardsView: View
                 }
                 .padding(16)
                 .background(
-                    RoundedRectangle(cornerRadius: 20)
+                    RoundedRectangle(cornerRadius: 16)
                         .fill(Color.clear)
-                        .glassEffect(.regular, in: .rect(cornerRadius: 20))
-                        .shadow(color: Color.black.opacity(0.25), radius: 20, x: 0, y: 12)
+                        .glassEffect(.regular, in: .rect(cornerRadius: 16))
+                        .shadow(color: AppColors.textShadowColor, radius: 16, x: 0, y: 8)
                 )
             }
         }
@@ -403,14 +402,14 @@ struct NewCardsView: View
     // info row for set details
     private func infoRow(label: String, value: String) -> some View
     {
-        HStack(alignment: .firstTextBaseline, spacing: 6)
+        HStack(alignment: .firstTextBaseline, spacing: 8)
         {
             Text("\(label):")
                 .font(.subheadline)
-                .foregroundStyle(.white.opacity(0.85))
+                .foregroundStyle(AppColors.textOpacity80)
             Text(value)
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(.white)
+                .font(.body.weight(.medium))
+                .foregroundStyle(AppColors.primaryText)
         }
         .accessibilityElement(children: .combine)
     }
@@ -1348,11 +1347,11 @@ private struct CardDraftRow: View
 
         HStack(spacing: 0)
         {
-            VStack(alignment: .leading, spacing: 6)
+            VStack(alignment: .leading, spacing: 8)
             {
                 Text("enter term here")
                     .font(.caption)
-                    .foregroundStyle(.white.opacity(0.6))
+                    .foregroundStyle(AppColors.textOpacity60)
                 TextEditor(text: $term, selection: $termSelection)
                     .frame(minHeight: 28)
                     .font(.system(size: 18))
@@ -1369,13 +1368,13 @@ private struct CardDraftRow: View
                 .frame(width: 92, height: 64)
                 .padding(.horizontal, 12)
             Divider()
-                .overlay(Color.white.opacity(0.12))
+                .overlay(AppColors.dividerColor)
                 .frame(height: 72)
-            VStack(alignment: .leading, spacing: 6)
+            VStack(alignment: .leading, spacing: 8)
             {
                 Text("enter definition here")
                     .font(.caption)
-                    .foregroundStyle(.white.opacity(0.6))
+                    .foregroundStyle(AppColors.textOpacity60)
                 TextEditor(text: $definition, selection: $defSelection)
                     .frame(minHeight: 28)
                     .font(.system(size: 18))
@@ -1453,16 +1452,17 @@ private struct CardDraftRow: View
                 }
             }
             Spacer(minLength: 8)
-            HStack(spacing: 10)
+            HStack(spacing: 8)
             {
                 DashedAttachmentBox(onTap: { openMediaPicker(for: "definition") }, imagePath: defPreviewPath)
                     .frame(width: 96, height: 64)
-                VStack(spacing: 10)
+                VStack(spacing: 8)
                 {
                     Button(action: onDelete)
                     {
                         Image(systemName: "trash")
-                            .foregroundStyle(.white.opacity(0.85))
+                            .font(.system(size: 16, weight: .semibold))
+                            .foregroundStyle(AppColors.textOpacity85)
                             .frame(width: 36, height: 36)
                     }
                     .buttonStyle(.plain)
@@ -1476,7 +1476,8 @@ private struct CardDraftRow: View
                     })
                     {
                         Image(systemName: "arrow.left.arrow.right")
-                            .foregroundStyle(.white.opacity(0.85))
+                            .font(.system(size: 16, weight: .semibold))
+                            .foregroundStyle(AppColors.textOpacity85)
                             .frame(width: 36, height: 36)
                             .accessibilityLabel("Swap term and definition")
                     }
@@ -1484,7 +1485,8 @@ private struct CardDraftRow: View
                     Button(action: {})
                     {
                         Image(systemName: "line.3.horizontal")
-                            .foregroundStyle(.white.opacity(0.85))
+                            .font(.system(size: 16, weight: .semibold))
+                            .foregroundStyle(AppColors.textOpacity85)
                             .frame(width: 36, height: 36)
                             .accessibilityLabel("Reorder")
                     }
@@ -1492,17 +1494,17 @@ private struct CardDraftRow: View
                     .onDrag { NSItemProvider(object: NSString(string: dragID.uuidString)) }
                 }
             }
-            .padding(.trailing, 12)
+            .padding(.trailing, 16)
         }
         .frame(maxWidth: .infinity, minHeight: 92, alignment: .leading)
         .background(
-            RoundedRectangle(cornerRadius: 20)
+            RoundedRectangle(cornerRadius: 16)
                 .fill(Color.clear)
-                .glassEffect(.regular, in: .rect(cornerRadius: 20))
+                .glassEffect(.regular, in: .rect(cornerRadius: 16))
         )
         .overlay(
-            RoundedRectangle(cornerRadius: 20)
-                .stroke(Color.white.opacity(0.08), lineWidth: 1)
+            RoundedRectangle(cornerRadius: 16)
+                .stroke(AppColors.borderColor, lineWidth: 1)
         )
     }
 
@@ -1613,13 +1615,13 @@ private struct DashedAttachmentBox: View
             {
                 RoundedRectangle(cornerRadius: 16)
                     .stroke(style: StrokeStyle(lineWidth: 2, dash: [6, 6]))
-                    .foregroundStyle(Color.white.opacity(0.32))
+                    .foregroundStyle(AppColors.textOpacity60)
                 Image(systemName: "paperclip")
-                    .foregroundStyle(Color.white.opacity(0.6))
+                    .foregroundStyle(AppColors.textOpacity60)
             }
             .background(
                 RoundedRectangle(cornerRadius: 16)
-                    .fill(Color.white.opacity(0.04))
+                    .fill(AppColors.cardBackground)
             )
 
             if let onTap
@@ -1646,6 +1648,8 @@ private struct GlassPillButton: View
     var title: String
     var systemImage: String
     var action: () -> Void
+    @State private var isHovered = false
+    
     var body: some View
     {
         Button(action: action)
@@ -1653,15 +1657,30 @@ private struct GlassPillButton: View
             HStack(spacing: 8)
             {
                 Image(systemName: systemImage)
+                    .font(.system(size: 14, weight: .semibold))
                 Text(title)
+                    .font(.system(size: 14, weight: .semibold))
             }
-            .font(.system(size: 15, weight: .semibold))
-            .foregroundStyle(Color.white)
-            .padding(.vertical, 8)
-            .padding(.horizontal, 12)
-            .glassEffect(.regular.tint(Color.accentColor), in: .rect(cornerRadius: 16))
+            .foregroundStyle(AppColors.primaryText)
+            .padding(.vertical, 10)
+            .padding(.horizontal, 16)
+            .background(
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .fill(AppColors.cardBackgroundLight)
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 12, style: .continuous)
+                            .stroke(AppColors.borderColor, lineWidth: 1)
+                    )
+            )
+            .scaleEffect(isHovered ? 1.02 : 1.0)
+            .brightness(isHovered ? 0.05 : 0.0)
         }
         .buttonStyle(.plain)
+        .onHover { hovering in
+            withAnimation(.spring(response: 0.2, dampingFraction: 0.7)) {
+                isHovered = hovering
+            }
+        }
     }
 }
 
@@ -1670,25 +1689,29 @@ private struct GlowingPillButton: View {
     var systemImage: String = "sparkles"
     var action: () -> Void = {}
     @State private var phase: Double = 0
+    @State private var isHovered = false
 
     var body: some View {
         Button(action: action) {
             HStack(spacing: 8) {
                 Image(systemName: systemImage)
+                    .font(.system(size: 14, weight: .semibold))
                 Text(title)
+                    .font(.system(size: 14, weight: .semibold))
             }
-            .font(.system(size: 15, weight: .semibold))
-            .foregroundStyle(Color.white)
-            .padding(.vertical, 8)
-            .padding(.horizontal, 12)
+            .foregroundStyle(AppColors.primaryText)
+            .padding(.vertical, 10)
+            .padding(.horizontal, 16)
             .background(
-                RoundedRectangle(cornerRadius: 16, style: .continuous)
-                    .fill(Color.white.opacity(0.06))
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .fill(AppColors.cardBackgroundLight)
                     .background(.ultraThinMaterial.opacity(0.08))
             )
+            .scaleEffect(isHovered ? 1.02 : 1.0)
+            .brightness(isHovered ? 0.05 : 0.0)
             .overlay(
                 // Soft glow layer
-                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
                     .stroke(
                         AngularGradient(
                             gradient: Gradient(colors: [
@@ -1708,7 +1731,7 @@ private struct GlowingPillButton: View {
             )
             .overlay(
                 // Crisp inner stroke
-                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
                     .stroke(
                         AngularGradient(
                             gradient: Gradient(colors: [
@@ -1727,6 +1750,11 @@ private struct GlowingPillButton: View {
             .shadow(color: Color.accentColor.opacity(0.35), radius: 10, x: 0, y: 4)
         }
         .buttonStyle(.plain)
+        .onHover { hovering in
+            withAnimation(.spring(response: 0.2, dampingFraction: 0.7)) {
+                isHovered = hovering
+            }
+        }
         .onAppear {
             withAnimation(.linear(duration: 4).repeatForever(autoreverses: false)) {
                 phase = 360

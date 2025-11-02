@@ -25,7 +25,7 @@ struct FormattingToolbar: View
             formatButton("italic") { italicActionTick += 1 }
             formatButton("underline") { underlineActionTick += 1 }
             formatButton("strikethrough") { strikeActionTick += 1 }
-            Divider().overlay(Color.white.opacity(0.15))
+            Divider().overlay(AppColors.dividerColor)
             formatButton("paintbrush") { showHighlightMenu.toggle() }
                 .popover(isPresented: $showHighlightMenu)
                 {
@@ -46,7 +46,7 @@ struct FormattingToolbar: View
             RoundedRectangle(cornerRadius: 18, style: .continuous)
                 .fill(Color.clear)
                 .glassEffect(.regular, in: .rect(cornerRadius: 18))
-                .shadow(color: Color.black.opacity(0.25), radius: 20, x: 0, y: 12)
+                .shadow(color: AppColors.textShadowColor, radius: 16, x: 0, y: 8)
         )
         .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
     }
@@ -136,18 +136,18 @@ struct FormattingToolbar: View
         {
             Image(systemName: systemName)
                 .font(.system(size: 16, weight: .semibold))
-                .foregroundStyle(.white.opacity(0.9))
+                .foregroundStyle(AppColors.textOpacity90)
                 .frame(width: 36, height: 36)
                 .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
         }
         .buttonStyle(.plain)
         .background(
             RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .fill(Color.white.opacity(0.04))
+                .fill(AppColors.cardBackground)
         )
         .overlay(
             RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .stroke(Color.white.opacity(0.10), lineWidth: 1)
+                .stroke(AppColors.borderColor, lineWidth: 1)
         )
         .accessibilityLabel(Text(systemName.replacingOccurrences(of: ".", with: " ")))
     }

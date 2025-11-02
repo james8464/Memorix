@@ -96,19 +96,19 @@ struct AllDecksView: View
         {
             ZStack(alignment: .topLeading)
             {
-                VStack(spacing: 12)
+                VStack(spacing: 16)
                 {
                     AppSearchBar(username: sessionUsername)
                     { hit in
                         selectSearchHit(hit)
                     }
                     .frame(maxWidth: .infinity)
-                    .padding(.top, 4)
-                    .padding(.horizontal, 8)
+                    .padding(.top, 8)
+                    .padding(.horizontal, 16)
                     .zIndex(1000)
 
                     // Middle: columns + detail
-                    HStack(spacing: 12)
+                    HStack(spacing: 16)
                     {
                         ColumnBrowser(
                             roots: $roots,
@@ -119,13 +119,13 @@ struct AllDecksView: View
                         DetailPane(selectionPath: selectionPath)
                             .frame(minWidth: 260)
                     }
-                    .padding(.horizontal, 8)
+                    .padding(.horizontal, 16)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
 
                     // Bottom toolbar row for actions
                     BottomToolbar(sessionUsername: sessionUsername, selectionPath: selectionPath)
-                        .padding(.horizontal, 8)
-                        .padding(.bottom, 8)
+                        .padding(.horizontal, 16)
+                        .padding(.bottom, 16)
                 }
             }
             .navigationTitle("All Decks")
@@ -325,25 +325,31 @@ fileprivate struct ColumnBrowser: View
             .padding(.horizontal, 8)
             .padding(.bottom, 64)
             .background(
-                RoundedRectangle(cornerRadius: 20, style: .continuous)
+                RoundedRectangle(cornerRadius: 24, style: .continuous)
                     .fill(Color.clear)
-                    .glassEffect(.regular.interactive(), in: .rect(cornerRadius: 20))
-                    .shadow(color: Color.black.opacity(0.25), radius: 20, x: 0, y: 12)
+                    .glassEffect(.regular.interactive(), in: .rect(cornerRadius: 24))
+                    .shadow(color: AppColors.textShadowColor, radius: 24, x: 0, y: 16)
             )
             .overlay(
-                RoundedRectangle(cornerRadius: 20, style: .continuous)
-                    .stroke(Color.white.opacity(0.10), lineWidth: 1)
+                RoundedRectangle(cornerRadius: 24, style: .continuous)
+                    .stroke(AppColors.borderColor, lineWidth: 1)
             )
             .overlay(alignment: .bottom)
             {
                 VStack(spacing: 0)
                 {
                     Rectangle()
-                        .fill(Color.white.opacity(0.08))
+                        .fill(AppColors.dividerColor)
                         .frame(height: 1)
-                    PathBar(selectionPath: selectionPath)
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 6)
+                    PathBar(
+                        selectionPath: selectionPath,
+                        onPathItemTapped: { index in
+                            // Navigate to the tapped path item by truncating selectionPath
+                            selectionPath = Array(selectionPath.prefix(index + 1))
+                        }
+                    )
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 6)
                 }
             }
             .onChange(of: selectionPath)
@@ -482,15 +488,15 @@ fileprivate struct ColumnList: View
             HStack
             {
                 Text(title)
-                    .font(.headline)
-                    .foregroundStyle(Color.white)
+                    .font(.title3.weight(.semibold))
+                    .foregroundStyle(AppColors.primaryText)
                 Spacer()
             }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 10)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 12)
             .overlay(
                 Rectangle()
-                    .fill(Color.white.opacity(0.08))
+                    .fill(AppColors.dividerColor)
                     .frame(height: 1)
                     .frame(maxHeight: .infinity, alignment: .bottom)
             )
@@ -508,6 +514,7 @@ fileprivate struct ColumnList: View
             .listStyle(.plain)
         }
         .padding(.vertical, 8)
+        .background(AppColors.cardBackground.opacity(0.3))
     }
 }
 
@@ -525,10 +532,12 @@ fileprivate struct ColumnRow: View
         HStack
         {
             Image(systemName: isFolder ? "folder" : "rectangle.stack")
-                .foregroundStyle(Color.white.opacity(isSelected ? 1.0 : 0.9))
+                .font(.system(size: 14, weight: .medium))
+                .foregroundStyle(AppColors.primaryText.opacity(isSelected ? 1.0 : 0.9))
+                .frame(width: 16)
             Text(node.name)
-                .font(.system(size: 15, weight: .medium))
-                .foregroundStyle(Color.white.opacity(isSelected ? 1.0 : 0.95))
+                .font(.body)
+                .foregroundStyle(AppColors.primaryText.opacity(isSelected ? 1.0 : 0.95))
                 .lineLimit(1)
             
             // Show lock icon if item is locked
@@ -536,15 +545,16 @@ fileprivate struct ColumnRow: View
                ItemLockManager.isLocked(itemType: isFolder ? "folder" : "set", itemName: node.name, username: username)
             {
                 Image(systemName: "lock.fill")
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(Color.white.opacity(0.7))
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(AppColors.textOpacity70)
             }
             
             Spacer()
             if isFolder
             {
                 Image(systemName: "chevron.right")
-                    .foregroundStyle(Color.white.opacity(isSelected ? 0.9 : 0.6))
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(AppColors.textOpacity60)
             }
         }
         .contentShape(Rectangle())
@@ -565,8 +575,8 @@ fileprivate struct ColumnRow: View
         {
             contextMenu(isFolder: isFolder)
         }
-        .padding(.vertical, 6)
-        .padding(.horizontal, 6)
+        .padding(.vertical, 8)
+        .padding(.horizontal, 8)
         .background(
             RoundedRectangle(cornerRadius: 10, style: .continuous)
                 .fill(Color.white.opacity(isSelected ? 0.12 : 0.0))
@@ -710,9 +720,9 @@ fileprivate struct DetailPane: View
                     {
                         Label(folder.name, systemImage: "folder")
                             .font(.title3.weight(.semibold))
-                            .foregroundStyle(Color.white)
+                            .foregroundStyle(AppColors.primaryText)
                         Text("This folder has \(folder.children.count) item\(folder.children.count == 1 ? "" : "s").")
-                            .foregroundStyle(Color.white.opacity(0.75))
+                            .foregroundStyle(AppColors.textOpacity70)
                         Spacer()
                     }
                     .padding()
@@ -739,14 +749,14 @@ fileprivate struct DetailPane: View
         }
         .padding(4)
         .background(
-            RoundedRectangle(cornerRadius: 20, style: .continuous)
+            RoundedRectangle(cornerRadius: 24, style: .continuous)
                 .fill(Color.clear)
-                .glassEffect(.regular, in: .rect(cornerRadius: 20))
-                .shadow(color: Color.black.opacity(0.25), radius: 20, x: 0, y: 12)
+                .glassEffect(.regular, in: .rect(cornerRadius: 24))
+                .shadow(color: AppColors.textShadowColor, radius: 24, x: 0, y: 16)
         )
         .overlay(
-            RoundedRectangle(cornerRadius: 20, style: .continuous)
-                .stroke(Color.white.opacity(0.10), lineWidth: 1)
+            RoundedRectangle(cornerRadius: 24, style: .continuous)
+                .stroke(AppColors.borderColor, lineWidth: 1)
         )
     }
 }
@@ -754,6 +764,13 @@ fileprivate struct DetailPane: View
 fileprivate struct PathBar: View
 {
     let selectionPath: [Node]
+    let onPathItemTapped: ((Int) -> Void)?
+
+    init(selectionPath: [Node], onPathItemTapped: ((Int) -> Void)? = nil)
+    {
+        self.selectionPath = selectionPath
+        self.onPathItemTapped = onPathItemTapped
+    }
 
     var body: some View
     {
@@ -764,23 +781,49 @@ fileprivate struct PathBar: View
                 if selectionPath.isEmpty
                 {
                     Label("No selection", systemImage: "rectangle.split.3x1")
-                        .foregroundStyle(Color.white.opacity(0.8))
+                        .foregroundStyle(AppColors.textOpacity80)
                 }
                 else
                 {
                     ForEach(Array(selectionPath.enumerated()), id: \.element.id)
                     { index, node in
-                        HStack(spacing: 6)
+                        Button(action: {
+                            if let onTap = onPathItemTapped
+                            {
+                                onTap(index)
+                            }
+                        })
                         {
-                            Image(systemName: node.isFolder ? "folder" : "rectangle.stack")
-                            Text(node.name)
-                                .font(.subheadline.weight(.semibold))
+                            HStack(spacing: 6)
+                            {
+                                Image(systemName: node.isFolder ? "folder" : "rectangle.stack")
+                                    .font(.system(size: 12, weight: .medium))
+                                Text(node.name)
+                                    .font(.subheadline.weight(.semibold))
+                            }
+                            .foregroundStyle(
+                                index == selectionPath.count - 1 ?
+                                AppColors.primaryText :
+                                AppColors.textOpacity80
+                            )
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 6)
+                            .background(
+                                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                    .fill(
+                                        index == selectionPath.count - 1 ?
+                                        AppColors.selectionBackground.opacity(0.5) :
+                                        Color.clear
+                                    )
+                            )
                         }
-                        .foregroundStyle(Color.white.opacity(index == selectionPath.count - 1 ? 0.95 : 0.8))
+                        .buttonStyle(.plain)
+                        
                         if index < selectionPath.count - 1
                         {
                             Image(systemName: "chevron.right")
-                                .foregroundStyle(Color.white.opacity(0.5))
+                                .font(.system(size: 10, weight: .semibold))
+                                .foregroundStyle(AppColors.textOpacity50)
                         }
                     }
                 }
@@ -795,7 +838,7 @@ fileprivate struct PathBar: View
         )
         .overlay(
             RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .stroke(Color.white.opacity(0.12), lineWidth: 1)
+                .stroke(AppColors.borderColor, lineWidth: 1)
         )
     }
 }
