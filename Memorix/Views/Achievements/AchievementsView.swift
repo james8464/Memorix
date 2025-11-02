@@ -13,6 +13,13 @@ struct AchievementsView: View
     
     enum Filter: String, CaseIterable { case all = "All", earned = "Earned", locked = "Locked" }
     
+    private var totalAchievements: Int { earned.count + locked.count }
+    private var totalPoints: Int { earned.reduce(0) { $0 + $1.points } }
+    private var progressPercentage: Double {
+        guard totalAchievements > 0 else { return 0 }
+        return Double(earned.count) / Double(totalAchievements) * 100
+    }
+    
     var body: some View
     {
         VStack(alignment: .leading, spacing: 16)
@@ -34,7 +41,14 @@ struct AchievementsView: View
             }
             .padding(.horizontal)
             
-            ScrollView
+            // Summary Section
+            if totalAchievements > 0
+            {
+                summarySection
+                    .padding(.horizontal)
+            }
+            
+            ScrollView(showsIndicators: false)
             {
                 LazyVGrid(
                     columns: [GridItem(.adaptive(minimum: 220, maximum: 320), spacing: 16)],
@@ -59,8 +73,49 @@ struct AchievementsView: View
                 .padding(.horizontal)
                 .padding(.bottom, 12)
             }
+            .scrollIndicators(.never)
         }
         .onAppear { load() }
+    }
+    
+    private var summarySection: some View
+    {
+        HStack(spacing: 16)
+        {
+            summaryCard(title: "Earned", value: "\(earned.count)/\(totalAchievements)", subtitle: "\(Int(progressPercentage))%")
+            summaryCard(title: "Total Points", value: "\(totalPoints)", subtitle: "points")
+        }
+    }
+    
+    private func summaryCard(title: String, value: String, subtitle: String) -> some View
+    {
+        VStack(alignment: .leading, spacing: 8)
+        {
+            Text(title)
+                .font(.subheadline)
+                .foregroundStyle(AppColors.textOpacity70)
+            HStack(alignment: .firstTextBaseline, spacing: 8)
+            {
+                Text(value)
+                    .font(.title2.weight(.semibold))
+                    .foregroundStyle(AppColors.primaryText)
+                Text(subtitle)
+                    .font(.subheadline)
+                    .foregroundStyle(AppColors.textOpacity70)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(16)
+        .background(
+            RoundedRectangle(cornerRadius: 16)
+                .fill(Color.clear)
+                .glassEffect(.regular, in: .rect(cornerRadius: 16))
+                .shadow(color: AppColors.textShadowColor, radius: 16, x: 0, y: 8)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 16)
+                .stroke(AppColors.borderColor, lineWidth: 1)
+        )
     }
     
     // legacy helper no longer used but kept for clarity of filter behaviour
@@ -174,13 +229,19 @@ private struct AchievementCard: View
             ZStack
             {
                 Circle()
-                    .fill(Color.clear)
+                    .fill(isLocked ? Color.clear : AppColors.accentColor.opacity(0.12))
                     .glassEffect(.regular, in: .circle)
-                    .overlay(Circle().stroke(AppColors.borderColor, lineWidth: 1))
+                    .overlay(
+                        Circle()
+                            .stroke(
+                                isLocked ? AppColors.borderColor : AppColors.accentColor.opacity(0.4),
+                                lineWidth: isLocked ? 1 : 2
+                            )
+                    )
                     .frame(width: 140, height: 140)
                 Image(systemName: row.icon)
                     .font(.system(size: 52, weight: .semibold))
-                    .foregroundColor(AppColors.accentColor)
+                    .foregroundColor(isLocked ? AppColors.textOpacity50 : AppColors.accentColor)
             }
 
             VStack(alignment: .center, spacing: 6)

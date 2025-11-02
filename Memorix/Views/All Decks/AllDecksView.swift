@@ -348,8 +348,8 @@ fileprivate struct ColumnBrowser: View
                             selectionPath = Array(selectionPath.prefix(index + 1))
                         }
                     )
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 6)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 6)
                 }
             }
             .onChange(of: selectionPath)
@@ -794,13 +794,13 @@ fileprivate struct PathBar: View
                             }
                         })
                         {
-                            HStack(spacing: 6)
-                            {
-                                Image(systemName: node.isFolder ? "folder" : "rectangle.stack")
+                        HStack(spacing: 6)
+                        {
+                            Image(systemName: node.isFolder ? "folder" : "rectangle.stack")
                                     .font(.system(size: 12, weight: .medium))
-                                Text(node.name)
-                                    .font(.subheadline.weight(.semibold))
-                            }
+                            Text(node.name)
+                                .font(.subheadline.weight(.semibold))
+                        }
                             .foregroundStyle(
                                 index == selectionPath.count - 1 ?
                                 AppColors.primaryText :
@@ -885,17 +885,17 @@ fileprivate struct BottomToolbar: View
             HStack(spacing: 8)
             {
                 // Sharing/Output actions group
-                GlassEffectContainer(spacing: 8)
+            GlassEffectContainer(spacing: 8)
+            {
+                HStack(spacing: 8)
                 {
-                    HStack(spacing: 8)
-                    {
                         ForEach(Array(sharingActions.enumerated()), id: \.element)
                         { index, symbol in
                             toolbarIconButton(symbol: symbol)
-                        }
                     }
                 }
-                .padding(.horizontal, 6)
+            }
+            .padding(.horizontal, 6)
                 
                 // Small gap before security action (visual separation)
                 Rectangle()

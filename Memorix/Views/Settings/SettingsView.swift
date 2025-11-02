@@ -37,8 +37,6 @@ struct SettingsView: View
     @State private var confirmPassword: String = ""
     @State private var profileImage: NSImage? = nil
     @State private var isEditingNotifications = false
-    @State private var showingSaveAlert = false
-    @State private var saveSuccess = false
     @State private var showingImagePicker: Bool = false
     @State private var showingDeleteAccountSheet: Bool = false
     @State private var showingLogoutAlert: Bool = false
@@ -48,7 +46,7 @@ struct SettingsView: View
     
     var body: some View
     {
-        ScrollView
+        ScrollView(showsIndicators: false)
         {
             VStack(spacing: 24)
             {
@@ -61,27 +59,20 @@ struct SettingsView: View
                 // Appearance Section
                 appearanceSection
                 
-                // Content Preferences Section
-                contentPreferencesSection
-                
                 // Notifications Section
                 notificationsSection
                 
                 // Sound Effects Section
                 soundEffectsSection
                 
-                // Advanced Settings Section
-                advancedSettingsSection
-                
                 // Account Actions Section
                 accountActionsSection
-                
-                // Save Button
-                saveButtonSection
             }
-            .padding(.horizontal, 20)
-            .padding(.vertical, 16)
+            .padding(.horizontal, 16)
+            .padding(.top, 16)
+            .padding(.bottom, 24)
         }
+        .scrollIndicators(.never)
         .background(AppColors.background)
         .onAppear {
             settingsManager.loadSettings()
@@ -167,26 +158,27 @@ struct SettingsView: View
             }
             .buttonStyle(.plain)
             
-            VStack(spacing: 4)
+            VStack(spacing: 12)
             {
                 Text(username.isEmpty ? "Guest User" : username)
                     .font(.title2.weight(.semibold))
                     .foregroundStyle(AppColors.primaryText)
                 
                 Text("Tap to change profile picture")
-                    .font(.caption)
+                    .font(.subheadline)
                     .foregroundStyle(AppColors.textOpacity70)
             }
         }
-        .padding(.vertical, 20)
+        .padding(.vertical, 16)
         .frame(maxWidth: .infinity)
         .background(
-            RoundedRectangle(cornerRadius: 20, style: .continuous)
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
                 .fill(AppColors.clear)
-                .glassEffect(.regular, in: .rect(cornerRadius: 20))
+                .glassEffect(.regular, in: .rect(cornerRadius: 16))
+                .shadow(color: AppColors.textShadowColor, radius: 12, x: 0, y: 6)
         )
         .overlay(
-            RoundedRectangle(cornerRadius: 20, style: .continuous)
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
                 .stroke(AppColors.borderColor, lineWidth: 1)
         )
     }
@@ -217,16 +209,16 @@ struct SettingsView: View
                     {
                         Image(systemName: "key")
                             .foregroundStyle(AppColors.textOpacity90)
-                            .frame(width: 20)
+                            .frame(width: 16)
                         
                         VStack(alignment: .leading, spacing: 2)
                         {
                             Text("Change Password")
-                                .font(.system(size: 15, weight: .medium))
+                                .font(.body.weight(.medium))
                                 .foregroundStyle(AppColors.primaryText)
                             
                             Text("Update your account password")
-                                .font(.caption)
+                                .font(.subheadline)
                                 .foregroundStyle(AppColors.textOpacity70)
                         }
                         
@@ -236,19 +228,21 @@ struct SettingsView: View
                             .font(.caption)
                             .foregroundStyle(AppColors.textOpacity60)
                     }
+                    .frame(minHeight: 44)
                     .padding(.vertical, 8)
                 }
                 .buttonStyle(.plain)
             }
         }
-        .padding(20)
+        .padding(16)
         .background(
-            RoundedRectangle(cornerRadius: 20, style: .continuous)
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
                 .fill(AppColors.clear)
-                .glassEffect(.regular, in: .rect(cornerRadius: 20))
+                .glassEffect(.regular, in: .rect(cornerRadius: 16))
+                .shadow(color: AppColors.textShadowColor, radius: 12, x: 0, y: 6)
         )
         .overlay(
-            RoundedRectangle(cornerRadius: 20, style: .continuous)
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
                 .stroke(AppColors.borderColor, lineWidth: 1)
         )
     }
@@ -286,14 +280,15 @@ struct SettingsView: View
                 }
             }
         }
-        .padding(20)
+        .padding(16)
         .background(
-            RoundedRectangle(cornerRadius: 20, style: .continuous)
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
                 .fill(AppColors.clear)
-                .glassEffect(.regular, in: .rect(cornerRadius: 20))
+                .glassEffect(.regular, in: .rect(cornerRadius: 16))
+                .shadow(color: AppColors.textShadowColor, radius: 12, x: 0, y: 6)
         )
         .overlay(
-            RoundedRectangle(cornerRadius: 20, style: .continuous)
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
                 .stroke(AppColors.borderColor, lineWidth: 1)
         )
     }
@@ -312,10 +307,10 @@ struct SettingsView: View
                 {
                     Image(systemName: "house")
                         .foregroundStyle(AppColors.textOpacity90)
-                        .frame(width: 20)
+                        .frame(width: 16)
                     
                     Text("Home Content Display")
-                        .font(.system(size: 15, weight: .medium))
+                        .font(.body.weight(.medium))
                         .foregroundStyle(AppColors.primaryText)
                     
                     Spacer()
@@ -331,14 +326,15 @@ struct SettingsView: View
                 }
             }
         }
-        .padding(20)
+        .padding(16)
         .background(
-            RoundedRectangle(cornerRadius: 20, style: .continuous)
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
                 .fill(AppColors.clear)
-                .glassEffect(.regular, in: .rect(cornerRadius: 20))
+                .glassEffect(.regular, in: .rect(cornerRadius: 16))
+                .shadow(color: AppColors.textShadowColor, radius: 12, x: 0, y: 6)
         )
         .overlay(
-            RoundedRectangle(cornerRadius: 20, style: .continuous)
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
                 .stroke(AppColors.borderColor, lineWidth: 1)
         )
     }
@@ -356,7 +352,10 @@ struct SettingsView: View
                 notificationToggleRow(
                     title: "Enable Notifications",
                     subtitle: "Receive notifications about your study progress",
-                    isOn: $settingsManager.settings.notificationsEnabled,
+                    isOn: Binding(
+                        get: { settingsManager.settings.notificationsEnabled },
+                        set: { settingsManager.settings.notificationsEnabled = $0; _ = settingsManager.saveSettings() }
+                    ),
                     icon: "bell"
                 )
                 
@@ -390,7 +389,10 @@ struct SettingsView: View
                     notificationToggleRow(
                         title: "Streak Reminders",
                         subtitle: "Get reminded to maintain your study streak",
-                        isOn: $settingsManager.settings.streakReminders,
+                        isOn: Binding(
+                            get: { settingsManager.settings.streakReminders },
+                            set: { settingsManager.settings.streakReminders = $0; _ = settingsManager.saveSettings() }
+                        ),
                         icon: "flame"
                     )
                     .transition(.asymmetric(
@@ -408,7 +410,10 @@ struct SettingsView: View
                     notificationToggleRow(
                         title: "Daily Study Reminders",
                         subtitle: "Reminders to study at your preferred time",
-                        isOn: $settingsManager.settings.dailyStudyReminders,
+                        isOn: Binding(
+                            get: { settingsManager.settings.dailyStudyReminders },
+                            set: { settingsManager.settings.dailyStudyReminders = $0; _ = settingsManager.saveSettings() }
+                        ),
                         icon: "clock"
                     )
                     .transition(.asymmetric(
@@ -429,25 +434,29 @@ struct SettingsView: View
                         {
                             Image(systemName: "clock.fill")
                                 .foregroundStyle(AppColors.textOpacity90)
-                                .frame(width: 20)
+                                .frame(width: 16)
                             
                             VStack(alignment: .leading, spacing: 2)
                             {
                                 Text("Reminder Time")
-                                    .font(.system(size: 15, weight: .medium))
+                                    .font(.body.weight(.medium))
                                     .foregroundStyle(AppColors.primaryText)
                                 
                                 Text("When to receive daily study reminders")
-                                    .font(.caption)
+                                    .font(.subheadline)
                                     .foregroundStyle(AppColors.textOpacity70)
                             }
                             
                             Spacer()
                             
-                            DatePicker("", selection: $settingsManager.settings.reminderTime, displayedComponents: .hourAndMinute)
+                            DatePicker("", selection: Binding(
+                                get: { settingsManager.settings.reminderTime },
+                                set: { settingsManager.settings.reminderTime = $0; _ = settingsManager.saveSettings() }
+                            ), displayedComponents: .hourAndMinute)
                                 .labelsHidden()
-                                .datePickerStyle(.compact)
+                                .datePickerStyle(.field)
                         }
+                        .frame(minHeight: 44)
                         .padding(.vertical, 8)
                         .transition(.asymmetric(
                             insertion: .opacity.combined(with: .scale(scale: 0.95)).animation(.easeOut(duration: 0.2).delay(0.1)),
@@ -465,7 +474,10 @@ struct SettingsView: View
                     notificationToggleRow(
                         title: "Weekend Reminders",
                         subtitle: "Include weekends in study reminders",
-                        isOn: $settingsManager.settings.weekendReminders,
+                        isOn: Binding(
+                            get: { settingsManager.settings.weekendReminders },
+                            set: { settingsManager.settings.weekendReminders = $0; _ = settingsManager.saveSettings() }
+                        ),
                         icon: "calendar"
                     )
                     .transition(.asymmetric(
@@ -486,23 +498,23 @@ struct SettingsView: View
                         {
                             Image(systemName: "number")
                                 .foregroundStyle(AppColors.textOpacity90)
-                                .frame(width: 20)
+                                .frame(width: 16)
                             
                             VStack(alignment: .leading, spacing: 2)
                             {
                                 Text("Max Notifications Per Day")
-                                    .font(.system(size: 15, weight: .medium))
+                                    .font(.body.weight(.medium))
                                     .foregroundStyle(AppColors.primaryText)
                                 
                                 Text("Limit daily notification frequency")
-                                    .font(.caption)
+                                    .font(.subheadline)
                                     .foregroundStyle(AppColors.textOpacity70)
                             }
                             
                             Spacer()
                             
                             Text("\(settingsManager.settings.maxNotificationsPerDay)")
-                                .font(.system(size: 16, weight: .semibold))
+                                .font(.body.weight(.semibold))
                                 .foregroundStyle(isEditingNotifications ? AppColors.accentColor : AppColors.primaryText)
                                 .animation(.easeInOut(duration: 0.2), value: isEditingNotifications)
                         }
@@ -512,7 +524,10 @@ struct SettingsView: View
                             Slider(
                                 value: Binding(
                                     get: { Double(settingsManager.settings.maxNotificationsPerDay) },
-                                    set: { settingsManager.settings.maxNotificationsPerDay = Int($0) }
+                                    set: { 
+                                        settingsManager.settings.maxNotificationsPerDay = Int($0)
+                                        _ = settingsManager.saveSettings()
+                                    }
                                 ),
                                 in: 1...10,
                                 step: 1,
@@ -536,14 +551,15 @@ struct SettingsView: View
                 }
             }
         }
-        .padding(20)
+        .padding(16)
         .background(
-            RoundedRectangle(cornerRadius: 20, style: .continuous)
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
                 .fill(AppColors.clear)
-                .glassEffect(.regular, in: .rect(cornerRadius: 20))
+                .glassEffect(.regular, in: .rect(cornerRadius: 16))
+                .shadow(color: AppColors.textShadowColor, radius: 12, x: 0, y: 6)
         )
         .overlay(
-            RoundedRectangle(cornerRadius: 20, style: .continuous)
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
                 .stroke(AppColors.borderColor, lineWidth: 1)
         )
         .animation(.easeInOut(duration: 0.3), value: settingsManager.settings.notificationsEnabled)
@@ -562,7 +578,10 @@ struct SettingsView: View
                 notificationToggleRow(
                     title: "Enable Sound Effects",
                     subtitle: "Play sounds for app interactions and game events",
-                    isOn: $settingsManager.settings.soundEffectsEnabled,
+                    isOn: Binding(
+                        get: { settingsManager.settings.soundEffectsEnabled },
+                        set: { settingsManager.settings.soundEffectsEnabled = $0; _ = settingsManager.saveSettings() }
+                    ),
                     icon: "speaker.wave.2"
                 )
                 
@@ -571,7 +590,10 @@ struct SettingsView: View
                     notificationToggleRow(
                         title: "System Sounds",
                         subtitle: "Play sounds for moving items, copying, pasting, etc.",
-                        isOn: $settingsManager.settings.systemSoundsEnabled,
+                        isOn: Binding(
+                            get: { settingsManager.settings.systemSoundsEnabled },
+                            set: { settingsManager.settings.systemSoundsEnabled = $0; _ = settingsManager.saveSettings() }
+                        ),
                         icon: "gear"
                     )
                     
@@ -582,18 +604,19 @@ struct SettingsView: View
                             removal: .opacity.combined(with: .scale(scale: 0.95)).animation(.easeIn(duration: 0.15))
                         ))
                     
-                    VStack(spacing: 8)
+                    VStack(spacing: 4)
                     {
                         Text("Game Mode Sounds")
                             .font(.subheadline.weight(.medium))
                             .foregroundStyle(AppColors.primaryText)
                             .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.bottom, 4)
                         
                         ForEach(SoundGameMode.allCases, id: \.self) { gameMode in
                             gameModeSoundToggleRow(gameMode: gameMode)
                         }
                     }
-                    .padding(.vertical, 8)
+                    .padding(.vertical, 4)
                     .transition(.asymmetric(
                         insertion: .opacity.combined(with: .scale(scale: 0.95)).animation(.easeOut(duration: 0.2).delay(0.1)),
                         removal: .opacity.combined(with: .scale(scale: 0.95)).animation(.easeIn(duration: 0.15))
@@ -601,41 +624,18 @@ struct SettingsView: View
                 }
             }
         }
-        .padding(20)
+        .padding(16)
         .background(
-            RoundedRectangle(cornerRadius: 20, style: .continuous)
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
                 .fill(AppColors.clear)
-                .glassEffect(.regular, in: .rect(cornerRadius: 20))
+                .glassEffect(.regular, in: .rect(cornerRadius: 16))
+                .shadow(color: AppColors.textShadowColor, radius: 12, x: 0, y: 6)
         )
         .overlay(
-            RoundedRectangle(cornerRadius: 20, style: .continuous)
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
                 .stroke(AppColors.borderColor, lineWidth: 1)
         )
         .animation(.easeInOut(duration: 0.3), value: settingsManager.settings.soundEffectsEnabled)
-    }
-    
-    // MARK: - Advanced Settings Section
-    
-    private var advancedSettingsSection: some View
-    {
-        VStack(alignment: .leading, spacing: 16)
-        {
-            sectionHeader(title: "Advanced", icon: "gearshape.2")
-            
-            VStack(spacing: 12)
-            {
-            }
-        }
-        .padding(20)
-        .background(
-            RoundedRectangle(cornerRadius: 20, style: .continuous)
-                .fill(AppColors.clear)
-                .glassEffect(.regular, in: .rect(cornerRadius: 20))
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: 20, style: .continuous)
-                .stroke(AppColors.borderColor, lineWidth: 1)
-        )
     }
     
     // MARK: - Account Actions Section
@@ -654,16 +654,16 @@ struct SettingsView: View
                     {
                         Image(systemName: "rectangle.portrait.and.arrow.right")
                             .foregroundStyle(AppColors.textOpacity90)
-                            .frame(width: 20)
+                            .frame(width: 16)
                         
                         VStack(alignment: .leading, spacing: 2)
                         {
                             Text("Log Out")
-                                .font(.system(size: 15, weight: .medium))
+                                .font(.body.weight(.medium))
                                 .foregroundStyle(AppColors.primaryText)
                             
                             Text("Sign out of your account")
-                                .font(.caption)
+                                .font(.subheadline)
                                 .foregroundStyle(AppColors.textOpacity70)
                         }
                         
@@ -673,6 +673,7 @@ struct SettingsView: View
                             .font(.caption)
                             .foregroundStyle(AppColors.textOpacity60)
                     }
+                    .frame(minHeight: 44)
                     .padding(.vertical, 8)
                 }
                 .buttonStyle(.plain)
@@ -686,16 +687,16 @@ struct SettingsView: View
                     {
                         Image(systemName: "trash")
                             .foregroundStyle(AppColors.errorColor)
-                            .frame(width: 20)
+                            .frame(width: 16)
                         
                         VStack(alignment: .leading, spacing: 2)
                         {
                             Text("Delete Account")
-                                .font(.system(size: 15, weight: .medium))
+                                .font(.body.weight(.medium))
                                 .foregroundStyle(AppColors.errorColor)
                             
                             Text("Permanently delete your account and all data")
-                                .font(.caption)
+                                .font(.subheadline)
                                 .foregroundStyle(AppColors.textOpacity70)
                         }
                         
@@ -705,20 +706,22 @@ struct SettingsView: View
                             .font(.caption)
                             .foregroundStyle(AppColors.textOpacity60)
                     }
+                    .frame(minHeight: 44)
                     .padding(.vertical, 8)
                 }
                 .buttonStyle(.plain)
                 
             }
         }
-        .padding(20)
+        .padding(16)
         .background(
-            RoundedRectangle(cornerRadius: 20, style: .continuous)
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
                 .fill(AppColors.clear)
-                .glassEffect(.regular, in: .rect(cornerRadius: 20))
+                .glassEffect(.regular, in: .rect(cornerRadius: 16))
+                .shadow(color: AppColors.textShadowColor, radius: 12, x: 0, y: 6)
         )
         .overlay(
-            RoundedRectangle(cornerRadius: 20, style: .continuous)
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
                 .stroke(AppColors.borderColor, lineWidth: 1)
         )
     }
@@ -727,14 +730,14 @@ struct SettingsView: View
     
     private func sectionHeader(title: String, icon: String) -> some View
     {
-        HStack(spacing: 10)
+        HStack(spacing: 8)
         {
             Image(systemName: icon)
                 .foregroundStyle(AppColors.textOpacity90)
-                .font(.system(size: 16, weight: .medium))
+                .font(.system(size: 14, weight: .semibold))
             
             Text(title)
-                .font(.headline)
+                .font(.headline.weight(.semibold))
                 .foregroundStyle(AppColors.primaryText)
         }
     }
@@ -747,16 +750,16 @@ struct SettingsView: View
             {
                 Image(systemName: icon)
                     .foregroundStyle(AppColors.textOpacity90)
-                    .frame(width: 20)
+                    .frame(width: 16)
                 
                 VStack(alignment: .leading, spacing: 2)
                 {
                     Text(title)
-                        .font(.system(size: 15, weight: .medium))
+                        .font(.body.weight(.medium))
                         .foregroundStyle(AppColors.primaryText)
                     
                     Text(value)
-                        .font(.caption)
+                        .font(.subheadline)
                         .foregroundStyle(AppColors.textOpacity70)
                 }
                 
@@ -766,6 +769,7 @@ struct SettingsView: View
                     .font(.caption)
                     .foregroundStyle(AppColors.textOpacity60)
             }
+            .frame(minHeight: 44)
             .padding(.vertical, 8)
         }
         .buttonStyle(.plain)
@@ -777,16 +781,16 @@ struct SettingsView: View
         {
             Image(systemName: icon)
                 .foregroundStyle(AppColors.textOpacity90)
-                .frame(width: 20)
+                .frame(width: 16)
             
             VStack(alignment: .leading, spacing: 2)
             {
                 Text(title)
-                    .font(.system(size: 15, weight: .medium))
+                    .font(.body.weight(.medium))
                     .foregroundStyle(AppColors.primaryText)
                 
                 Text(subtitle)
-                    .font(.caption)
+                    .font(.subheadline)
                     .foregroundStyle(AppColors.textOpacity70)
             }
             
@@ -794,14 +798,18 @@ struct SettingsView: View
             
             Toggle("", isOn: isOn)
                 .toggleStyle(.switch)
-                .tint(Color.accentColor)
+                .tint(AppColors.accentColor)
         }
+        .frame(minHeight: 44)
         .padding(.vertical, 8)
     }
     
     private func themeButton(option: ThemeOption) -> some View
     {
-        Button(action: { settingsManager.settings.theme = option })
+        Button(action: { 
+            settingsManager.settings.theme = option
+            _ = settingsManager.saveSettings()
+        })
         {
             HStack(spacing: 8)
             {
@@ -813,24 +821,24 @@ struct SettingsView: View
                     .font(.system(size: 13, weight: .medium))
                     .foregroundStyle(settingsManager.settings.theme == option ? AppColors.primaryText : AppColors.textOpacity75)
             }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 10)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 8)
             .background(
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
                     .fill(AppColors.clear)
                     .glassEffect(
                         settingsManager.settings.theme == option ? .regular.interactive() : .regular,
-                        in: .rect(cornerRadius: 12)
+                        in: .rect(cornerRadius: 10)
                     )
             )
             .overlay(
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
                     .stroke(
                         settingsManager.settings.theme == option ? AppColors.selectionBorder : AppColors.borderColor,
                         lineWidth: settingsManager.settings.theme == option ? 1.5 : 1
                     )
             )
-            .scaleEffect(settingsManager.settings.theme == option ? 1.05 : 1.0)
+            .scaleEffect(settingsManager.settings.theme == option ? 1.02 : 1.0)
             .animation(.easeInOut(duration: 0.2), value: settingsManager.settings.theme)
         }
         .buttonStyle(.plain)
@@ -838,7 +846,10 @@ struct SettingsView: View
     
     private func homeContentButton(option: HomeContentOption) -> some View
     {
-        Button(action: { settingsManager.settings.homeContentDisplay = option })
+        Button(action: { 
+            settingsManager.settings.homeContentDisplay = option
+            _ = settingsManager.saveSettings()
+        })
         {
             HStack(spacing: 8)
             {
@@ -850,24 +861,24 @@ struct SettingsView: View
                     .font(.system(size: 13, weight: .medium))
                     .foregroundStyle(settingsManager.settings.homeContentDisplay == option ? AppColors.primaryText : AppColors.textOpacity75)
             }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 10)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 8)
             .background(
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
                     .fill(AppColors.clear)
                     .glassEffect(
                         settingsManager.settings.homeContentDisplay == option ? .regular.interactive() : .regular,
-                        in: .rect(cornerRadius: 12)
+                        in: .rect(cornerRadius: 10)
                     )
             )
             .overlay(
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
                     .stroke(
                         settingsManager.settings.homeContentDisplay == option ? AppColors.selectionBorder : AppColors.borderColor,
                         lineWidth: settingsManager.settings.homeContentDisplay == option ? 1.5 : 1
                     )
             )
-            .scaleEffect(settingsManager.settings.homeContentDisplay == option ? 1.05 : 1.0)
+            .scaleEffect(settingsManager.settings.homeContentDisplay == option ? 1.02 : 1.0)
             .animation(.easeInOut(duration: 0.2), value: settingsManager.settings.homeContentDisplay)
         }
         .buttonStyle(.plain)
@@ -879,17 +890,17 @@ struct SettingsView: View
         {
             Image(systemName: gameMode.icon)
                 .foregroundStyle(AppColors.textOpacity90)
-                .frame(width: 20)
+                .frame(width: 16)
             
             Text(gameMode.displayName)
-                .font(.system(size: 15, weight: .medium))
+                .font(.body.weight(.medium))
                 .foregroundStyle(AppColors.primaryText)
             
             Spacer()
             
             Toggle("", isOn: bindingForGameMode(gameMode))
                 .toggleStyle(.switch)
-                .tint(Color.accentColor)
+                .tint(AppColors.accentColor)
         }
         .padding(.vertical, 4)
     }
@@ -897,53 +908,33 @@ struct SettingsView: View
     private func bindingForGameMode(_ gameMode: SoundGameMode) -> Binding<Bool> {
         switch gameMode {
         case .quiz:
-            return $settingsManager.settings.quizSoundsEnabled
+            return Binding(
+                get: { settingsManager.settings.quizSoundsEnabled },
+                set: { settingsManager.settings.quizSoundsEnabled = $0; _ = settingsManager.saveSettings() }
+            )
         case .blocks:
-            return $settingsManager.settings.blocksSoundsEnabled
+            return Binding(
+                get: { settingsManager.settings.blocksSoundsEnabled },
+                set: { settingsManager.settings.blocksSoundsEnabled = $0; _ = settingsManager.saveSettings() }
+            )
         case .ticTacToe:
-            return $settingsManager.settings.ticTacToeSoundsEnabled
+            return Binding(
+                get: { settingsManager.settings.ticTacToeSoundsEnabled },
+                set: { settingsManager.settings.ticTacToeSoundsEnabled = $0; _ = settingsManager.saveSettings() }
+            )
         case .memoryLadder:
-            return $settingsManager.settings.memoryLadderSoundsEnabled
+            return Binding(
+                get: { settingsManager.settings.memoryLadderSoundsEnabled },
+                set: { settingsManager.settings.memoryLadderSoundsEnabled = $0; _ = settingsManager.saveSettings() }
+            )
         case .flashcardReview:
-            return $settingsManager.settings.flashcardReviewSoundsEnabled
-        
+            return Binding(
+                get: { settingsManager.settings.flashcardReviewSoundsEnabled },
+                set: { settingsManager.settings.flashcardReviewSoundsEnabled = $0; _ = settingsManager.saveSettings() }
+            )
         }
     }
     
-    // MARK: - Save Button
-    
-    private var saveButtonSection: some View {
-        VStack(spacing: 16) {
-            Button("Save Settings") {
-                saveSettings()
-            }
-            .buttonStyle(.borderedProminent)
-            .controlSize(.large)
-            .frame(maxWidth: .infinity)
-        }
-        .padding(20)
-        .background(
-            RoundedRectangle(cornerRadius: 20, style: .continuous)
-                .fill(AppColors.clear)
-                .glassEffect(.regular, in: .rect(cornerRadius: 20))
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: 20, style: .continuous)
-                .stroke(AppColors.borderColor, lineWidth: 1)
-        )
-        .alert("Settings Saved", isPresented: $showingSaveAlert) {
-            Button("OK") { }
-        } message: {
-            Text(saveSuccess ? "Your settings have been saved successfully." : "Failed to save settings. Please try again.")
-        }
-    }
-    
-    // MARK: - Save Function
-    
-    private func saveSettings() {
-        saveSuccess = settingsManager.saveSettings()
-        showingSaveAlert = true
-    }
 }
 
 // MARK: - Binding Extension
@@ -1216,10 +1207,10 @@ struct PasswordChangeSheet: View
                         .transition(.opacity.combined(with: .scale(scale: 0.9)))
                     }
                     
-                    // Action buttons - Apple style with proper spacing
+                    // Action buttons - macOS native style
                     HStack(spacing: 12)
                     {
-                        // Cancel button - Apple style
+                        // Cancel button
                         Button(action: {
                             dismiss()
                         })
@@ -1231,13 +1222,18 @@ struct PasswordChangeSheet: View
                                 .padding(.vertical, 12)
                                 .background(
                                     RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                        .fill(AppColors.buttonBackground)
+                                        .fill(AppColors.cardBackgroundLight)
+                                        .overlay(
+                                            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                                .stroke(AppColors.borderColor, lineWidth: 1)
+                                        )
                                 )
                         }
                         .buttonStyle(.plain)
                         .disabled(isChanging)
+                        .keyboardShortcut(.escape)
                         
-                        // Primary action button - Apple style
+                        // Primary action button
                         Button(action: {
                             if _canChangePassword && !isChanging {
                                 showingLogoutWarning = true
@@ -1251,12 +1247,16 @@ struct PasswordChangeSheet: View
                                 .padding(.vertical, 12)
                                 .background(
                                     RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                        .fill(primaryButtonBackgroundColor)
+                                        .fill(
+                                            (!_canChangePassword || isChanging) ?
+                                            AppColors.accentColor.opacity(0.5) :
+                                            AppColors.accentColor
+                                        )
                                 )
                         }
                         .buttonStyle(.plain)
                         .disabled(!_canChangePassword || isChanging)
-                        .opacity((!_canChangePassword || isChanging) ? 0.6 : 1.0)
+                        .keyboardShortcut(.return)
                     }
                 }
                 .padding(.horizontal, 24)
@@ -1657,10 +1657,10 @@ struct UsernameChangeSheet: View
                         .transition(.opacity.combined(with: .scale(scale: 0.9)))
                     }
                     
-                    // Action buttons - Apple style with proper spacing
+                    // Action buttons - macOS native style
                     HStack(spacing: 12)
                     {
-                        // Cancel button - Apple style
+                        // Cancel button
                         Button(action: {
                             dismiss()
                         })
@@ -1672,13 +1672,18 @@ struct UsernameChangeSheet: View
                                 .padding(.vertical, 12)
                                 .background(
                                     RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                        .fill(AppColors.buttonBackground)
+                                        .fill(AppColors.cardBackgroundLight)
+                                        .overlay(
+                                            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                                .stroke(AppColors.borderColor, lineWidth: 1)
+                                        )
                                 )
                         }
                         .buttonStyle(.plain)
                         .disabled(isChanging)
+                        .keyboardShortcut(.escape)
                         
-                        // Primary action button - Apple style
+                        // Primary action button
                         Button(action: {
                             if _canChangeUsername && !isChanging {
                                 _validateAndChangeUsername()
@@ -1692,12 +1697,16 @@ struct UsernameChangeSheet: View
                                 .padding(.vertical, 12)
                                 .background(
                                     RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                        .fill(primaryButtonBackgroundColor)
+                                        .fill(
+                                            (!_canChangeUsername || isChanging) ?
+                                            AppColors.accentColor.opacity(0.5) :
+                                            AppColors.accentColor
+                                        )
                                 )
                         }
                         .buttonStyle(.plain)
                         .disabled(!_canChangeUsername || isChanging)
-                        .opacity((!_canChangeUsername || isChanging) ? 0.6 : 1.0)
+                        .keyboardShortcut(.return)
                     }
                 }
                 .padding(.horizontal, 24)
