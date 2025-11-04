@@ -576,7 +576,7 @@ struct FlashcardReview: View
         let _plainDef = stripped(flashcard.definition)
             .trimmingCharacters(in: .whitespacesAndNewlines)
         guard !_plainTerm.isEmpty, !_plainDef.isEmpty else { return }
-        guard let _setURL = AllDecksActions.findSetFileURL(named: set.name, under: _root) else { return }
+        guard let _setURL = AllSetsActions.findSetFileURL(named: set.name, under: _root) else { return }
 
         DispatchQueue.global(qos: .userInitiated).async
         {

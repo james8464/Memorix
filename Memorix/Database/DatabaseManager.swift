@@ -107,8 +107,13 @@ public class DatabaseOperations {
             
             let result = sqlite3_step(statement)
             if result == SQLITE_DONE {
+                let rowsChanged = sqlite3_changes(db)
                 sqlite3_finalize(statement)
-                return (success: true, error: nil)
+                if rowsChanged > 0 {
+                    return (success: true, error: nil)
+                } else {
+                    return (success: false, error: "Username not found")
+                }
             } else {
                 sqlite3_finalize(statement)
                 return (success: false, error: "Failed to update password")

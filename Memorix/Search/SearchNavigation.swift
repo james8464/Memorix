@@ -1,10 +1,10 @@
 import Foundation
 
-// notification for navigating to all decks
+// notification for navigating to all sets
 extension Notification.Name
 {
-    static let navigateToAllDecksRequested =
-    Notification.Name("SearchNavigation.NavigateToAllDecksRequested")
+    static let navigateToAllSetsRequested =
+    Notification.Name("SearchNavigation.NavigateToAllSetsRequested")
 }
 
 // coordinates navigation for search hits
@@ -20,7 +20,7 @@ final class SearchNavigationCoordinator
     {
         pendingHit = hit
         NotificationCenter.default.post(
-            name: .navigateToAllDecksRequested,
+            name: .navigateToAllSetsRequested,
             object: hit
         )
     }

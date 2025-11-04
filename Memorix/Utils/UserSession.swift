@@ -43,14 +43,14 @@ enum UserSession
     /// Returns nil if no user is logged in or set is not found
     static func getSetURL(for setName: String) -> URL? {
         guard let root = getCurrentUserRoot() else { return nil }
-        return AllDecksActions.findSetFileURL(named: setName, under: root)
+        return AllSetsActions.findSetFileURL(named: setName, under: root)
     }
     
     /// Get the URL for a specific folder
     /// Returns nil if no user is logged in or folder is not found
     static func getFolderURL(for folderName: String) -> URL? {
         guard let root = getCurrentUserRoot() else { return nil }
-        return AllDecksActions.findFolderURL(named: folderName, under: root)
+        return AllSetsActions.findFolderURL(named: folderName, under: root)
     }
     
     /// Get the current user's settings file URL

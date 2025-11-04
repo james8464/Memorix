@@ -9,14 +9,14 @@ import SwiftUI
 import Foundation
 import AppKit
 
-extension AllDecksActions
+extension AllSetsActions
 {
     // combine other flashcard sets into the selected target set and delete sources
     static func combine(_ node: Node)
     {
         if !Thread.isMainThread
         {
-            DispatchQueue.main.async { AllDecksActions.combine(node) }
+            DispatchQueue.main.async { AllSetsActions.combine(node) }
             return
         }
 
@@ -53,14 +53,14 @@ extension AllDecksActions
                 for src in sourceURLs
                 {
                     let srcName = src.deletingPathExtension().lastPathComponent
-                    AllDecksActions.delete(.set(FlashcardSet(name: srcName)))
+                    AllSetsActions.delete(.set(FlashcardSet(name: srcName)))
                 }
                 rr_showInfo(title: "Combined", message: "Merged \(sourceURLs.count) set\(sourceURLs.count == 1 ? "" : "s") into ‘\(targetSet.name)’")
             }
             catch
             {
                 #if DEBUG
-                print("[AllDecksActions] Combine failed: \(error.localizedDescription)")
+                print("[AllSetsActions] Combine failed: \(error.localizedDescription)")
                 #endif
                 Sound.error()
                 rr_showInfo(title: "Combine Failed", message: error.localizedDescription)
@@ -71,7 +71,7 @@ extension AllDecksActions
 }
 
 // MARK: - Implementation
-fileprivate extension AllDecksActions
+fileprivate extension AllSetsActions
 {
     // merge cards from multiple source set files into the target set file
     static func cb_combineSets(into targetURL: URL, from sources: [URL]) throws
@@ -108,7 +108,7 @@ fileprivate extension AllDecksActions
         let obj = try JSONSerialization.jsonObject(with: data, options: [])
         guard let dict = obj as? [String: Any] else
         {
-            throw NSError(domain: "AllDecksActions", code: 1001, userInfo: [NSLocalizedDescriptionKey: "Invalid set file format: \(url.lastPathComponent)"])
+            throw NSError(domain: "AllSetsActions", code: 1001, userInfo: [NSLocalizedDescriptionKey: "Invalid set file format: \(url.lastPathComponent)"])
         }
         return dict
     }

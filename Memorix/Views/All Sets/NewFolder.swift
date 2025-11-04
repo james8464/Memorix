@@ -13,7 +13,7 @@ import AppKit
 fileprivate let SQLITE_TRANSIENT = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
 
 // creates a new folder in the selected node
-extension AllDecksActions
+extension AllSetsActions
 {
     static func newFolder(in node: Node)
     {
@@ -56,7 +56,7 @@ extension AllDecksActions
         {
             DispatchQueue.main.async
             {
-                AllDecksActions.createFolder(named: enteredName, in: node)
+                AllSetsActions.createFolder(named: enteredName, in: node)
             }
             return
         }
@@ -97,7 +97,7 @@ extension AllDecksActions
         }
         guard let username = UserSession.currentUsername else { return }
         nf_dbInsertFolder(at: newURL, underRoot: root, username: username)
-        AllDecksActions.notifyDataChanged()
+        AllSetsActions.notifyDataChanged()
     }
 
     // finds a folder URL by name under a root

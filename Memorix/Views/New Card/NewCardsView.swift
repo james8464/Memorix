@@ -493,8 +493,8 @@ struct NewCardsView: View
         // We need a target set name. Use the current title.
         let targetName = setTitle.trimmingCharacters(in: .whitespacesAndNewlines)
         if targetName.isEmpty { showAlert("Please name your set before combining."); return }
-        // Call existing AllDecks combine flow using the Node API.
-        AllDecksActions.combine(.set(FlashcardSet(name: targetName)))
+        // Call existing AllSets combine flow using the Node API.
+        AllSetsActions.combine(.set(FlashcardSet(name: targetName)))
     }
     
     private func clearGameData()

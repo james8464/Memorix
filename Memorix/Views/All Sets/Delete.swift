@@ -11,7 +11,7 @@ import Foundation
 
 private let SQLITE_TRANSIENT = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
 
-extension AllDecksActions
+extension AllSetsActions
 {
     // deletes the provided node from disk, database, and search index using the full selection path
     static func delete(_ node: Node, selectionPath: [Node], skipPasswordCheck: Bool = false)
@@ -115,7 +115,7 @@ extension AllDecksActions
                 si_deleteFolderSubtree(folderURL: url)
                 print("[Delete] Folder deleted from search index")
                 
-                AllDecksActions.notifyDataChanged()
+                AllSetsActions.notifyDataChanged()
                 Sound.delete()
                 print("[Delete] Folder deletion completed successfully")
             }
@@ -179,7 +179,7 @@ extension AllDecksActions
                 si_deleteSetNode(fileURL: url)
                     print("[Delete] Set deleted from search index")
                     
-                AllDecksActions.notifyDataChanged()
+                AllSetsActions.notifyDataChanged()
                 Sound.delete()
                     print("[Delete] Set deletion completed successfully")
             }
@@ -234,7 +234,7 @@ extension AllDecksActions
                     si_deleteSetNode(fileURL: fallbackUrl)
                     print("[Delete] Set deleted from search index (fallback)")
                     
-                AllDecksActions.notifyDataChanged()
+                AllSetsActions.notifyDataChanged()
                 Sound.delete()
                     print("[Delete] Set deletion completed successfully (fallback)")
             }
@@ -257,7 +257,7 @@ extension AllDecksActions
     }
 }
 
-extension AllDecksActions
+extension AllSetsActions
 {
     // delete the flashcard_set row for a file path from the database
     fileprivate static func deleteFlashcardSetRecord(filePath: String)
@@ -378,7 +378,7 @@ extension AllDecksActions
     }
 }
 
-extension AllDecksActions
+extension AllSetsActions
 {
     // Builds the exact folder URL from the selection path
     fileprivate static func buildFolderURL(from selectionPath: [Node], under root: URL) -> URL?
@@ -859,7 +859,7 @@ extension AllDecksActions
     }
 }
 
-extension AllDecksActions
+extension AllSetsActions
 {
     // delete a specific set node from the search index
     fileprivate static func si_deleteSetNode(fileURL: URL)

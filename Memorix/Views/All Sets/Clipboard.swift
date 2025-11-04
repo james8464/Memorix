@@ -14,7 +14,7 @@ fileprivate let SQLITE_TRANSIENT = unsafeBitCast(
     to: sqlite3_destructor_type.self
 )
 
-extension AllDecksActions
+extension AllSetsActions
 {
     // clipboard model for folders and sets
     fileprivate enum ClipboardItem
@@ -140,7 +140,7 @@ extension AllDecksActions
         catch
         {
             #if DEBUG
-            print("[AllDecksActions] Paste failed: \(error.localizedDescription)")
+            print("[AllSetsActions] Paste failed: \(error.localizedDescription)")
             #endif
         }
 
@@ -148,7 +148,7 @@ extension AllDecksActions
     }
 }
 
-fileprivate extension AllDecksActions
+fileprivate extension AllSetsActions
 {
     // copies a set file and inserts it into the database
     static func cp_pasteSet(
@@ -162,7 +162,7 @@ fileprivate extension AllDecksActions
         guard let _sourceUrl = findSetFileURL(named: setName, under: root) else
         {
             throw NSError(
-                domain: "AllDecksActions",
+                domain: "AllSetsActions",
                 code: 1,
                 userInfo: [NSLocalizedDescriptionKey: "Source set not found"]
             )
@@ -202,7 +202,7 @@ fileprivate extension AllDecksActions
         guard let _sourceUrl = findFolderURL(named: folderName, under: root) else
         {
             throw NSError(
-                domain: "AllDecksActions",
+                domain: "AllSetsActions",
                 code: 2,
                 userInfo: [NSLocalizedDescriptionKey: "Source folder not found"]
             )
@@ -273,7 +273,7 @@ fileprivate extension AllDecksActions
     }
 }
 
-fileprivate extension AllDecksActions
+fileprivate extension AllSetsActions
 {
     // inserts a set into the database and synchronises its flashcards
     static func cp_dbInsertSet(

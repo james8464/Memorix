@@ -14,7 +14,7 @@ private let SQLITE_TRANSIENT = unsafeBitCast(
     to: sqlite3_destructor_type.self
 )
 
-extension AllDecksActions
+extension AllSetsActions
 {
     // duplicates the provided node (folder or set)
     static func duplicate(_ node: Node)
@@ -36,7 +36,7 @@ extension AllDecksActions
             ) else
             {
                 #if DEBUG
-                print("[AllDecksActions] Folder not found for duplication: \(folder.name)")
+                print("[AllSetsActions] Folder not found for duplication: \(folder.name)")
                 #endif
                 return
             }
@@ -64,7 +64,7 @@ extension AllDecksActions
             {
                 try _fm.copyItem(at: _sourceUrl, to: _destUrl)
                 #if DEBUG
-                print("[AllDecksActions] Duplicated folder to: \(_destUrl.path)")
+                print("[AllSetsActions] Duplicated folder to: \(_destUrl.path)")
                 #endif
                 dbEnsureFolderRowForDuplicatedFolder(
                     sourceURL: _sourceUrl,
@@ -99,13 +99,13 @@ extension AllDecksActions
                         }
                     }
                 }
-                AllDecksActions.notifyDataChanged()
+                AllSetsActions.notifyDataChanged()
                 Sound.duplicate()
             }
             catch
             {
                 #if DEBUG
-                print("[AllDecksActions] Failed to duplicate folder: \(error.localizedDescription)")
+                print("[AllSetsActions] Failed to duplicate folder: \(error.localizedDescription)")
                 #endif
             }
 
@@ -116,7 +116,7 @@ extension AllDecksActions
             ) else
             {
                 #if DEBUG
-                print("[AllDecksActions] Set file not found for duplication: \(set.name)")
+                print("[AllSetsActions] Set file not found for duplication: \(set.name)")
                 #endif
                 return
             }
@@ -139,7 +139,7 @@ extension AllDecksActions
             {
                 try _fm.copyItem(at: _sourceUrl, to: _destUrl)
                 #if DEBUG
-                print("[AllDecksActions] Duplicated set to: \(_destUrl.path)")
+                print("[AllSetsActions] Duplicated set to: \(_destUrl.path)")
                 #endif
                 dbInsertDuplicatedSet(
                     sourceURL: _sourceUrl,
@@ -152,19 +152,19 @@ extension AllDecksActions
                         username: _username
                     )
                 }
-                AllDecksActions.notifyDataChanged()
+                AllSetsActions.notifyDataChanged()
             }
             catch
             {
                 #if DEBUG
-                print("[AllDecksActions] Failed to duplicate set: \(error.localizedDescription)")
+                print("[AllSetsActions] Failed to duplicate set: \(error.localizedDescription)")
                 #endif
             }
         }
     }
 }
 
-extension AllDecksActions
+extension AllSetsActions
 {
     // chooses a non-colliding name for a folder or file in a directory
     static func nextAvailableName(
@@ -243,7 +243,7 @@ extension AllDecksActions
     }
 }
 
-extension AllDecksActions
+extension AllSetsActions
 {
     // ensures a db folder row exists for the duplicated folder
     fileprivate static func dbEnsureFolderRowForDuplicatedFolder(

@@ -494,9 +494,9 @@ struct HomeView: View
             VStack(alignment: .leading, spacing: 8)
             {
                 sidebarItem(
-                    title: "All Decks",
+                    title: "All Sets",
                     systemImage: "tray.full",
-                    target: .allDecks
+                    target: .allSets
                 )
                 sidebarItem(
                     title: "New Cards",
@@ -615,8 +615,8 @@ struct HomeView: View
         case .overview:
             overviewContent
 
-        case .allDecks:
-            AllDecksView()
+        case .allSets:
+            AllSetsView()
 
         case .newCards:
             NewCardsView(
@@ -624,7 +624,7 @@ struct HomeView: View
                 onBack: {
                     withAnimation(.easeInOut(duration: 0.18))
                     {
-                        selectedSection = .allDecks
+                        selectedSection = .allSets
                         editingSetForNewCards = nil
                     }
                 }
@@ -647,7 +647,7 @@ struct HomeView: View
                     onBack: {
                         withAnimation(.easeInOut(duration: 0.2))
                         {
-                            selectedSection = .allDecks
+                            selectedSection = .allSets
                             reviewingSet = nil
                         }
                     }
@@ -664,13 +664,13 @@ struct HomeView: View
                     session: _session,
                     onBack: {
                         withAnimation(.easeInOut(duration: 0.2)) {
-                            selectedSection = .allDecks
+                            selectedSection = .allSets
                             quizSession = nil
                         }
                     },
                     onDone: {
                         withAnimation(.easeInOut(duration: 0.2)) {
-                            selectedSection = .allDecks
+                            selectedSection = .allSets
                             quizSession = nil
                         }
                     }
@@ -685,7 +685,7 @@ struct HomeView: View
                     set: _set,
                     onBack: {
                         withAnimation(.easeInOut(duration: 0.2)) {
-                            selectedSection = .allDecks
+                            selectedSection = .allSets
                             blocksSet = nil
                         }
                     }
@@ -701,7 +701,7 @@ struct HomeView: View
                     gameMode: ticTacToeGameMode,
                     onBack: {
                         withAnimation(.easeInOut(duration: 0.2)) {
-                            selectedSection = .allDecks
+                            selectedSection = .allSets
                             ticTacToeSet = nil
                         }
                     }
@@ -716,7 +716,7 @@ struct HomeView: View
                     set: _set,
                     onBack: {
                         withAnimation(.easeInOut(duration: 0.2)) {
-                            selectedSection = .allDecks
+                            selectedSection = .allSets
                             memoryLadderSet = nil
                         }
                     }
@@ -1350,13 +1350,13 @@ struct HomeView: View
                 )
                 
                 quickActionButton(
-                    title: "All Decks",
+                    title: "All Sets",
                     systemImage: "tray.full",
                     tint: .purple,
                     action: {
                         withAnimation(.easeInOut(duration: 0.2))
                         {
-                            selectedSection = .allDecks
+                            selectedSection = .allSets
                         }
                     }
                 )
@@ -1455,7 +1455,7 @@ struct HomeView: View
                 {
                     withAnimation(.easeInOut(duration: 0.2))
                     {
-                        selectedSection = .allDecks
+                        selectedSection = .allSets
                     }
                 }
                 label:
@@ -1551,7 +1551,7 @@ struct HomeView: View
                 {
                     withAnimation(.easeInOut(duration: 0.2))
                     {
-                        selectedSection = .allDecks
+                        selectedSection = .allSets
                     }
                 }
                 label:
@@ -1890,15 +1890,15 @@ struct HomeView: View
         }
     }
     
-    // navigates to a specific set in AllDecksView
+    // navigates to a specific set in AllSetsView
     private func navigateToSet(setName: String)
     {
         guard let _username = UserSession.currentUsername else
         {
-            // fallback to just navigating to all decks
+            // fallback to just navigating to all sets
             withAnimation(.easeInOut(duration: 0.2))
             {
-                selectedSection = .allDecks
+                selectedSection = .allSets
             }
             return
         }
@@ -1931,36 +1931,36 @@ struct HomeView: View
                     {
                         withAnimation(.easeInOut(duration: 0.2))
                         {
-                            selectedSection = .allDecks
+                            selectedSection = .allSets
                         }
                         
                         // post notification to trigger navigation
                         NotificationCenter.default.post(
-                            name: .navigateToAllDecksRequested,
+                            name: .navigateToAllSetsRequested,
                             object: _hit
                         )
                     }
                 }
                 else
                 {
-                    // fallback: just navigate to all decks
+                    // fallback: just navigate to all sets
                     DispatchQueue.main.async
                     {
                         withAnimation(.easeInOut(duration: 0.2))
                         {
-                            selectedSection = .allDecks
+                            selectedSection = .allSets
                         }
                     }
                 }
             }
             catch
             {
-                // fallback: just navigate to all decks
+                // fallback: just navigate to all sets
                 DispatchQueue.main.async
                 {
                     withAnimation(.easeInOut(duration: 0.2))
                     {
-                        selectedSection = .allDecks
+                        selectedSection = .allSets
                     }
                 }
             }

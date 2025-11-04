@@ -47,9 +47,9 @@ struct SetDetailView: View
                 {
                     Button(action: {
                         guard let username = UserSession.currentUsername else { return }
-                        AllDecksActions.requireUnlockIfLocked(itemType: "set", itemName: set.name, username: username)
+                        AllSetsActions.requireUnlockIfLocked(itemType: "set", itemName: set.name, username: username)
                         {
-                            AllDecksActions.rename(.set(set))
+                            AllSetsActions.rename(.set(set))
                         }
                     })
                     {
@@ -64,7 +64,7 @@ struct SetDetailView: View
                     Button(action:
                     {
                         guard let username = UserSession.currentUsername else { return }
-                        AllDecksActions.requireUnlockIfLocked(itemType: "set", itemName: set.name, username: username)
+                        AllSetsActions.requireUnlockIfLocked(itemType: "set", itemName: set.name, username: username)
                     {
                         NotificationCenter.default.post(name: .navigateToNewCardsRequested, object: set)
                         }
@@ -80,7 +80,7 @@ struct SetDetailView: View
                     .buttonStyle(.plain)
                     Button(action: {
                         guard let username = UserSession.currentUsername else { return }
-                        AllDecksActions.requireUnlockIfLocked(itemType: "set", itemName: set.name, username: username)
+                        AllSetsActions.requireUnlockIfLocked(itemType: "set", itemName: set.name, username: username)
                         {
                             showDeleteConfirm = true
                         }
@@ -176,7 +176,7 @@ struct SetDetailView: View
                         guard let username = UserSession.currentUsername else { return }
                         
                         // Check if set is locked and require password before proceeding
-                        AllDecksActions.requireUnlockIfLocked(itemType: "set", itemName: set.name, username: username)
+                        AllSetsActions.requireUnlockIfLocked(itemType: "set", itemName: set.name, username: username)
                         {
                             // Unlocked or not locked, proceed with game mode
                         if title == "Flashcard" {
@@ -217,14 +217,14 @@ struct SetDetailView: View
         .padding()
         .onAppear { model.load(for: set) }
         .onChange(of: set.id) { _, _ in model.load(for: set) }
-        .onReceive(NotificationCenter.default.publisher(for: .allDecksDataDidChange)) { _ in model.load(for: set) }
+        .onReceive(NotificationCenter.default.publisher(for: .allSetsDataDidChange)) { _ in model.load(for: set) }
         .confirmationDialog("Delete this set?", isPresented: $showDeleteConfirm, titleVisibility: .visible)
         {
             Button("Delete", role: .destructive)
             {
                 // Password check is already done in the button that triggers showDeleteConfirm
                 print("[SetDetailView] Deleting set '\(set.name)' with selectionPath count: \(selectionPath.count)")
-                AllDecksActions.delete(.set(set), selectionPath: selectionPath, skipPasswordCheck: true)
+                AllSetsActions.delete(.set(set), selectionPath: selectionPath, skipPasswordCheck: true)
             }
             Button("Cancel", role: .cancel) {}
         } message:

@@ -12,7 +12,7 @@ public enum AppScreen {
 
 public enum HomeSection {
     case overview
-    case allDecks
+    case allSets
     case newCards
     case stats
     case achievements
@@ -173,13 +173,13 @@ struct ContentView: View {
         }
         .onReceive(
             NotificationCenter.default.publisher(
-                for: .navigateToAllDecksRequested
+                for: .navigateToAllSetsRequested
             )
         )
         { _ in
             withAnimation(.easeInOut(duration: 0.2))
             {
-                selectedSection = .allDecks
+                selectedSection = .allSets
             }
         }
         .onReceive(
@@ -368,7 +368,7 @@ struct ContentView: View {
         if let _hit = SearchNavigationCoordinator.shared.pendingHit
         {
             NotificationCenter.default.post(
-                name: .navigateToAllDecksRequested,
+                name: .navigateToAllSetsRequested,
                 object: _hit
             )
 

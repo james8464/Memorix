@@ -98,7 +98,7 @@ enum DragDropSupport
             {
                 _draggedNode = .set(FlashcardSet(name: _drag.name))
             }
-            AllDecksActions.move(
+            AllSetsActions.move(
                 _draggedNode,
                 intoFolderNamed: destinationFolderName
             )
@@ -108,7 +108,7 @@ enum DragDropSupport
 }
 
 // moves a folder or set into the destination folder and updates filesystem and database
-extension AllDecksActions
+extension AllSetsActions
 {
     static func move(_ dragged: Node, intoFolderNamed destFolderName: String)
     {
@@ -372,7 +372,7 @@ extension AllDecksActions
 // MARK: - Private DB Helpers
 
 // gets the user id from the database
-fileprivate extension AllDecksActions
+fileprivate extension AllSetsActions
 {
     static func md_dbUserId(for username: String, db: OpaquePointer?) -> Int?
     {

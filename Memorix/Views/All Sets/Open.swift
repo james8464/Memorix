@@ -8,7 +8,7 @@
 import Foundation
 import SwiftUI
 
-extension AllDecksActions {
+extension AllSetsActions {
     /// Open the tapped node. For folders this typically means selecting it; for sets, show details.
     /// - Parameters:
     ///   - node: The node to open.

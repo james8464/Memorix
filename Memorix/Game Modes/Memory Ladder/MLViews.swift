@@ -16,7 +16,7 @@ extension MemoryLadder {
     
     var gameStartView: some View {
         VStack(spacing: 0) {
-            // Header for ladder view (goes back to AllDecksView)
+            // Header for ladder view (goes back to AllSetsView)
             HStack(spacing: 12) {
                 Button(action: {
                     onBack?() ?? dismiss()
@@ -374,7 +374,7 @@ extension MemoryLadder {
                     return
                 }
                 endSession()
-                // Go back to ladder view (not AllDecksView)
+                // Go back to ladder view (not AllSetsView)
                 gameStarted = false
             }) {
                 Image(systemName: "xmark")

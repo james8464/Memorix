@@ -1,0 +1,275 @@
+// Memorix Database Schema - DBML Format
+// For use in Figma ERD plugin
+
+// Core User and Organization Tables
+Table users {
+  id INTEGER [pk, increment]
+  username TEXT [not null, unique]
+  password TEXT [not null, note: 'hashed password']
+  created_at TEXT [not null, default: `strftime('%Y-%m-%dT%H:%M:%fZ','now')`]
+  updated_at TEXT [not null, default: `strftime('%Y-%m-%dT%H:%M:%fZ','now')`]
+}
+
+Table folders {
+  id INTEGER [pk, increment]
+  user_id INTEGER [not null, ref: > users.id, note: 'ON DELETE CASCADE']
+  name TEXT [not null]
+  parent_id INTEGER [ref: > folders.id, note: 'self-reference for hierarchy, ON DELETE CASCADE']
+  created_at TEXT [not null, default: `strftime('%Y-%m-%dT%H:%M:%fZ','now')`]
+  updated_at TEXT [not null, default: `strftime('%Y-%m-%dT%H:%M:%fZ','now')`]
+  
+  Note: 'Unique constraint: (user_id, parent_id, name)'
+}
+
+Table flashcard_sets {
+  id INTEGER [pk, increment]
+  user_id INTEGER [not null, ref: > users.id, note: 'ON DELETE CASCADE']
+  folder_id INTEGER [ref: > folders.id, note: 'ON DELETE SET NULL']
+  name TEXT [not null]
+  file_path TEXT [not null, unique]
+  created_at TEXT [not null, default: `strftime('%Y-%m-%dT%H:%M:%fZ','now')`]
+  updated_at TEXT [not null, default: `strftime('%Y-%m-%dT%H:%M:%fZ','now')`]
+}
+
+// Flashcard Content Tables
+Table flashcards {
+  id INTEGER [pk, increment]
+  set_id INTEGER [not null, ref: > flashcard_sets.id, note: 'ON DELETE CASCADE']
+  term TEXT [not null]
+  definition TEXT [not null]
+  created_at TEXT [not null, default: `strftime('%Y-%m-%dT%H:%M:%fZ','now')`]
+  updated_at TEXT [not null, default: `strftime('%Y-%m-%dT%H:%M:%fZ','now')`]
+}
+
+// Progress Tracking Tables
+Table flashcard_progress {
+  id INTEGER [pk, increment]
+  user_id INTEGER [not null, ref: > users.id, note: 'ON DELETE CASCADE']
+  flashcard_id INTEGER [not null, ref: > flashcards.id, note: 'ON DELETE CASCADE']
+  last_reviewed_at TEXT
+  next_due_at TEXT [note: 'SM2 scheduling']
+  interval_days INTEGER [default: 0, note: 'SM2 interval']
+  ease_factor REAL [default: 2.5, note: 'SM2 ease factor']
+  streak INTEGER [default: 0]
+  total_attempts INTEGER [default: 0]
+  correct_attempts INTEGER [default: 0]
+  avg_difficulty REAL [default: 0.0, note: 'Rasch model difficulty']
+  
+  Note: 'Unique constraint: (user_id, flashcard_id)'
+}
+
+Table set_progress {
+  id INTEGER [pk, increment]
+  user_id INTEGER [not null, ref: > users.id, note: 'ON DELETE CASCADE']
+  set_id INTEGER [not null, ref: > flashcard_sets.id, note: 'ON DELETE CASCADE']
+  last_reviewed_at TEXT
+  total_attempts INTEGER [default: 0]
+  correct_attempts INTEGER [default: 0]
+  avg_difficulty REAL [default: 0.0]
+  cards_due_today INTEGER [default: 0]
+  avg_time_taken_flashcardReview REAL [default: 0.0]
+  avg_time_taken_quiz REAL [default: 0.0]
+  avg_time_taken_blocks REAL [default: 0.0]
+  avg_time_taken_ML REAL [default: 0.0]
+  avg_time_taken_TicTacToe REAL [default: 0.0]
+  sessions_count_flashcardReview INTEGER [default: 0]
+  sessions_count_quiz INTEGER [default: 0]
+  sessions_count_blocks INTEGER [default: 0]
+  sessions_count_ML INTEGER [default: 0]
+  sessions_count_TicTacToe INTEGER [default: 0]
+  user_theta REAL [default: 0.0, note: 'Rasch model ability parameter']
+  
+  Note: 'Unique constraint: (user_id, set_id)'
+}
+
+// Flashcard Review Session Table
+Table flashcard_review_sessions {
+  id INTEGER [pk, increment]
+  user_id INTEGER [not null, ref: > users.id, note: 'ON DELETE CASCADE']
+  set_id INTEGER [not null, ref: > flashcard_sets.id, note: 'ON DELETE CASCADE']
+  started_at TEXT [not null, default: `strftime('%Y-%m-%dT%H:%M:%fZ','now')`]
+  ended_at TEXT
+  duration_sec INTEGER
+  cards_reviewed INTEGER [not null, default: 0]
+  correct INTEGER [not null, default: 0]
+  incorrect INTEGER [not null, default: 0]
+  avg_difficulty REAL [default: 0.0]
+  scheduled_tomorrow INTEGER [not null, default: 0]
+}
+
+// Quiz Session Table
+Table quiz_sessions {
+  id INTEGER [pk, increment]
+  user_id INTEGER [not null, ref: > users.id, note: 'ON DELETE CASCADE']
+  set_id INTEGER [not null, ref: > flashcard_sets.id, note: 'ON DELETE CASCADE']
+  started_at TEXT [not null, default: `strftime('%Y-%m-%dT%H:%M:%fZ','now')`]
+  ended_at TEXT
+  duration_sec INTEGER
+  questions_total INTEGER [not null, default: 0]
+  questions_correct INTEGER [not null, default: 0]
+  mode TEXT [not null, default: 'multiple_choice']
+  almost_accepted INTEGER [not null, default: 0]
+  typed_answers INTEGER [not null, default: 0]
+}
+
+// Blocks Session Table
+Table blocks_sessions {
+  id INTEGER [pk, increment]
+  user_id INTEGER [not null, ref: > users.id, note: 'ON DELETE CASCADE']
+  set_id INTEGER [not null, ref: > flashcard_sets.id, note: 'ON DELETE CASCADE']
+  started_at TEXT [not null, default: `strftime('%Y-%m-%dT%H:%M:%fZ','now')`]
+  ended_at TEXT
+  score INTEGER [default: 0]
+  blocks_placed INTEGER [default: 0]
+  lines_cleared INTEGER [default: 0]
+  hints_used INTEGER [default: 0]
+  questions_correct INTEGER [default: 0]
+  questions_total INTEGER [default: 0]
+  placement_data TEXT [note: 'JSON placement heat map data']
+}
+
+// Memory Ladder Session Tables
+Table ladder_sessions {
+  id INTEGER [pk, increment]
+  user_id INTEGER [not null, ref: > users.id, note: 'ON DELETE CASCADE']
+  set_id INTEGER [not null, ref: > flashcard_sets.id, note: 'ON DELETE CASCADE']
+  started_at TEXT [not null, default: `strftime('%Y-%m-%dT%H:%M:%fZ','now')`]
+  ended_at TEXT
+  total_rounds INTEGER [default: 0]
+  highest_level_reached INTEGER [default: 1]
+  total_score REAL [default: 0.0]
+}
+
+Table ladder_rounds {
+  id INTEGER [pk, increment]
+  session_id INTEGER [not null, ref: > ladder_sessions.id, note: 'ON DELETE CASCADE']
+  level INTEGER [not null]
+  started_at TEXT [not null, default: `strftime('%Y-%m-%dT%H:%M:%fZ','now')`]
+  ended_at TEXT
+  accuracy REAL [default: 0.0]
+  avg_response_time_seconds REAL [default: 0.0]
+  cards_answered INTEGER [default: 0]
+  cards_correct INTEGER [default: 0]
+  result TEXT [default: 'hold', note: 'hold/pass/aborted']
+}
+
+Table ladder_round_items {
+  id INTEGER [pk, increment]
+  round_id INTEGER [not null, ref: > ladder_rounds.id, note: 'ON DELETE CASCADE']
+  flashcard_id INTEGER [ref: > flashcards.id, note: 'ON DELETE SET NULL']
+  response_time_seconds REAL [default: 0.0]
+  is_correct INTEGER [default: 0]
+  difficulty REAL [default: 0.0]
+  sm2_quality_q INTEGER [default: 0, note: 'SM2 quality (0-5)']
+  submitted_at TEXT [not null, default: `strftime('%Y-%m-%dT%H:%M:%fZ','now')`]
+}
+
+// TicTacToe Session Tables
+Table ttt_sessions {
+  id INTEGER [pk, increment]
+  user_id INTEGER [not null, ref: > users.id, note: 'ON DELETE CASCADE']
+  set_id INTEGER [not null, ref: > flashcard_sets.id, note: 'ON DELETE CASCADE']
+  started_at TEXT [not null, default: `strftime('%Y-%m-%dT%H:%M:%fZ','now')`]
+  ended_at TEXT
+  total_games INTEGER [default: 0]
+  last_ai_depth INTEGER
+  last_ai_tau REAL
+}
+
+Table ttt_games {
+  id INTEGER [pk, increment]
+  session_id INTEGER [not null, ref: > ttt_sessions.id, note: 'ON DELETE CASCADE']
+  started_at TEXT [not null, default: `strftime('%Y-%m-%dT%H:%M:%fZ','now')`]
+  ended_at TEXT
+  result TEXT [not null, note: 'CHECK IN (win,loss,draw)']
+  ai_depth INTEGER [not null]
+  ai_tau REAL [not null]
+  human_accuracy REAL
+  avg_q_time REAL
+  moves_total INTEGER
+  remediation_count INTEGER [default: 0]
+}
+
+// Search Index Tables (Graph-based)
+Table search_nodes {
+  id INTEGER [pk, increment]
+  user_id INTEGER [not null, ref: > users.id, note: 'ON DELETE CASCADE']
+  type TEXT [not null, note: 'CHECK IN (folder,set)']
+  name TEXT [not null]
+  keywords TEXT
+  created_at TEXT [not null, default: `strftime('%Y-%m-%dT%H:%M:%fZ','now')`]
+  updated_at TEXT [not null, default: `strftime('%Y-%m-%dT%H:%M:%fZ','now')`]
+}
+
+Table search_edges {
+  parent_id INTEGER [pk, ref: > search_nodes.id, note: 'ON DELETE CASCADE']
+  child_id INTEGER [pk, ref: > search_nodes.id, note: 'ON DELETE CASCADE']
+  
+  Note: 'Composite primary key: (parent_id, child_id)'
+}
+
+// Achievements Tables
+Table achievements {
+  id INTEGER [pk, increment]
+  key TEXT [not null, unique]
+  title TEXT [not null]
+  description TEXT [not null]
+  icon TEXT [not null]
+  points INTEGER [not null, default: 0]
+  category TEXT [not null]
+  is_hidden INTEGER [not null, default: 0]
+  created_at TEXT [not null, default: `strftime('%Y-%m-%dT%H:%M:%fZ','now')`]
+  updated_at TEXT [not null, default: `strftime('%Y-%m-%dT%H:%M:%fZ','now')`]
+}
+
+Table user_achievements {
+  user_id INTEGER [pk, ref: > users.id, note: 'ON DELETE CASCADE']
+  achievement_id INTEGER [pk, ref: > achievements.id, note: 'ON DELETE CASCADE']
+  unlocked_at TEXT [not null, default: `strftime('%Y-%m-%dT%H:%M:%fZ','now')`]
+  
+  Note: 'Composite primary key: (user_id, achievement_id)'
+}
+
+// Locked Items Table
+Table locked_items {
+  id INTEGER [pk, increment]
+  user_id INTEGER [not null, ref: > users.id, note: 'ON DELETE CASCADE']
+  item_type TEXT [not null, note: 'CHECK IN (set,folder)']
+  item_name TEXT [not null]
+  password_hash TEXT [not null]
+  locked_at TEXT [not null, default: `strftime('%Y-%m-%dT%H:%M:%fZ','now')`]
+  
+  Note: 'Unique constraint: (user_id, item_type, item_name)'
+}
+
+// Relationships (explicit ref definitions for clarity)
+Ref: folders.user_id > users.id [delete: cascade]
+Ref: folders.parent_id > folders.id [delete: cascade]
+Ref: flashcard_sets.user_id > users.id [delete: cascade]
+Ref: flashcard_sets.folder_id > folders.id [delete: set null]
+Ref: flashcards.set_id > flashcard_sets.id [delete: cascade]
+Ref: flashcard_progress.user_id > users.id [delete: cascade]
+Ref: flashcard_progress.flashcard_id > flashcards.id [delete: cascade]
+Ref: set_progress.user_id > users.id [delete: cascade]
+Ref: set_progress.set_id > flashcard_sets.id [delete: cascade]
+Ref: flashcard_review_sessions.user_id > users.id [delete: cascade]
+Ref: flashcard_review_sessions.set_id > flashcard_sets.id [delete: cascade]
+Ref: quiz_sessions.user_id > users.id [delete: cascade]
+Ref: quiz_sessions.set_id > flashcard_sets.id [delete: cascade]
+Ref: blocks_sessions.user_id > users.id [delete: cascade]
+Ref: blocks_sessions.set_id > flashcard_sets.id [delete: cascade]
+Ref: ladder_sessions.user_id > users.id [delete: cascade]
+Ref: ladder_sessions.set_id > flashcard_sets.id [delete: cascade]
+Ref: ladder_rounds.session_id > ladder_sessions.id [delete: cascade]
+Ref: ladder_round_items.round_id > ladder_rounds.id [delete: cascade]
+Ref: ladder_round_items.flashcard_id > flashcards.id [delete: set null]
+Ref: ttt_sessions.user_id > users.id [delete: cascade]
+Ref: ttt_sessions.set_id > flashcard_sets.id [delete: cascade]
+Ref: ttt_games.session_id > ttt_sessions.id [delete: cascade]
+Ref: search_nodes.user_id > users.id [delete: cascade]
+Ref: search_edges.parent_id > search_nodes.id [delete: cascade]
+Ref: search_edges.child_id > search_nodes.id [delete: cascade]
+Ref: user_achievements.user_id > users.id [delete: cascade]
+Ref: user_achievements.achievement_id > achievements.id [delete: cascade]
+Ref: locked_items.user_id > users.id [delete: cascade]
+

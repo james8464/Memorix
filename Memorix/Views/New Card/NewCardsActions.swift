@@ -70,7 +70,7 @@ struct NewCardsActions
             )
 
             setTitle = _finalBase
-            AllDecksActions.notifyDataChanged()
+            AllSetsActions.notifyDataChanged()
             MediaStore.cleanupUnusedMediaInBackground()
 
             return "Saved ‘\(_finalBase).json’"
@@ -104,7 +104,7 @@ struct NewCardsActions
             )
 
             setTitle = _finalBase
-            AllDecksActions.notifyDataChanged()
+            AllSetsActions.notifyDataChanged()
             MediaStore.cleanupUnusedMediaInBackground()
 
             return "Saved as ‘\(_finalBase).json’"

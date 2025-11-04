@@ -2,13 +2,13 @@ import SwiftUI
 import AppKit
 import Foundation
 
-/// Central namespace for context menu actions used by AllDecksView
-public enum AllDecksActions {}
+/// Central namespace for context menu actions used by AllSetsView
+public enum AllSetsActions {}
 
 public extension Notification.Name
 {
-    static let allDecksDataDidChange = Notification.Name(
-        "AllDecksDataDidChange"
+    static let allSetsDataDidChange = Notification.Name(
+        "AllSetsDataDidChange"
     )
 }
 
@@ -19,13 +19,13 @@ public extension Notification.Name
     )
 }
 
-public extension AllDecksActions
+public extension AllSetsActions
 {
     // prints a not implemented message in debug builds
     static func notImplemented(_ message: String = "")
     {
         #if DEBUG
-        print("[AllDecksActions] Not implemented: \(message)")
+        print("[AllSetsActions] Not implemented: \(message)")
         #endif
     }
 
@@ -34,7 +34,7 @@ public extension AllDecksActions
     {
         DispatchQueue.main.async {
             NotificationCenter.default.post(
-                name: .allDecksDataDidChange,
+                name: .allSetsDataDidChange,
                 object: nil
             )
         }
@@ -117,7 +117,7 @@ public extension AllDecksActions
         else
         {
             #if DEBUG
-            print("[AllDecksActions] Cannot share: file not found for set \(setName)")
+            print("[AllSetsActions] Cannot share: file not found for set \(setName)")
             #endif
             return
         }
@@ -146,7 +146,7 @@ public extension AllDecksActions
         else
         {
             #if DEBUG
-            print("[AllDecksActions] Cannot export: file not found for set \(setName)")
+            print("[AllSetsActions] Cannot export: file not found for set \(setName)")
             #endif
             return
         }
@@ -166,13 +166,13 @@ public extension AllDecksActions
                     {
                         try FileManager.default.copyItem(at: sourceURL, to: destinationURL)
                         #if DEBUG
-                        print("[AllDecksActions] Exported set to \(destinationURL.path)")
+                        print("[AllSetsActions] Exported set to \(destinationURL.path)")
                         #endif
                     }
                     catch
                     {
                         #if DEBUG
-                        print("[AllDecksActions] Failed to export: \(error.localizedDescription)")
+                        print("[AllSetsActions] Failed to export: \(error.localizedDescription)")
                         #endif
                     }
                 }

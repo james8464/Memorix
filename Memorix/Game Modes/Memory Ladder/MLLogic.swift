@@ -26,7 +26,7 @@ extension MemoryLadder
             return
         }
 
-        guard let setUrl = AllDecksActions.findSetFileURL(
+        guard let setUrl = AllSetsActions.findSetFileURL(
             named: set.name,
             under: root
         )

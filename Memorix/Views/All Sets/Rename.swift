@@ -16,7 +16,7 @@ fileprivate let SQLITE_TRANSIENT = unsafeBitCast(
 )
 
 // renames a folder or set node
-extension AllDecksActions
+extension AllSetsActions
 {
     static func rename(_ node: Node)
     {
@@ -24,7 +24,7 @@ extension AllDecksActions
         {
             DispatchQueue.main.async
             {
-                AllDecksActions.rename(node)
+                AllSetsActions.rename(node)
             }
             return
         }
@@ -287,7 +287,7 @@ extension AllDecksActions
 }
 
 // resolves the root folder for the current user
-extension AllDecksActions
+extension AllSetsActions
 {
     static func rr_resolveUserRoot() -> URL?
     {

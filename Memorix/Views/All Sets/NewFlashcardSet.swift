@@ -16,7 +16,7 @@ fileprivate let SQLITE_TRANSIENT = unsafeBitCast(
 )
 
 // creates a new flashcard set in the selected folder
-extension AllDecksActions
+extension AllSetsActions
 {
     static func newFlashcardSet(in node: Node)
     {
@@ -24,7 +24,7 @@ extension AllDecksActions
         {
             DispatchQueue.main.async
             {
-                AllDecksActions.newFlashcardSet(in: node)
+                AllSetsActions.newFlashcardSet(in: node)
             }
             return
         }
@@ -42,7 +42,7 @@ extension AllDecksActions
         switch node
         {
         case .folder(let folder):
-            _parentUrl = AllDecksActions.nsf_findFolderURL(
+            _parentUrl = AllSetsActions.nsf_findFolderURL(
                 named: folder.name,
                 under: _root
             )
@@ -68,10 +68,10 @@ extension AllDecksActions
         }
         let _enteredName = _textField.stringValue
             .trimmingCharacters(in: CharacterSet.whitespacesAndNewlines)
-        if AllDecksActions.nsf_isValidSetName(_enteredName) == false
+        if AllSetsActions.nsf_isValidSetName(_enteredName) == false
         {
             Sound.error()
-            AllDecksActions.nsf_showInfo(
+            AllSetsActions.nsf_showInfo(
                 title: "Invalid Name",
                 message: "Please enter a valid name Names cannot be empty, '.', '..', or contain '/' or ':'"
             )
@@ -83,7 +83,7 @@ extension AllDecksActions
         if FileOperations.fileExists(at: _destUrl)
         {
             Sound.error()
-            AllDecksActions.nsf_showInfo(
+            AllSetsActions.nsf_showInfo(
                 title: "Name Taken",
                 message: "A flashcard set named ‘\(_enteredName)’ already exists in this folder"
             )
@@ -114,7 +114,7 @@ extension AllDecksActions
             setName: _enteredName,
             username: _username
         )
-        AllDecksActions.notifyDataChanged()
+        AllSetsActions.notifyDataChanged()
         #else
         notImplemented("newFlashcardSet prompt UI not implemented on this platform")
         #endif
@@ -122,7 +122,7 @@ extension AllDecksActions
 }
 
 // finds a folder URL by name under a root
-fileprivate extension AllDecksActions
+fileprivate extension AllSetsActions
 {
     static func nsf_findFolderURL(named name: String, under root: URL) -> URL?
     {

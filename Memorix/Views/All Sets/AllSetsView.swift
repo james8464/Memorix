@@ -71,7 +71,7 @@ struct FlashcardSet: Identifiable, Hashable
 
 // MARK: - Column Browser View
 
-struct AllDecksView: View
+struct AllSetsView: View
 {
     @State private var roots: [Node] = []
 
@@ -128,7 +128,7 @@ struct AllDecksView: View
                         .padding(.bottom, 16)
                 }
             }
-            .navigationTitle("All Decks")
+            .navigationTitle("All Sets")
             .onAppear
             {
                 loadUserRoot()
@@ -138,11 +138,11 @@ struct AllDecksView: View
                     SearchNavigationCoordinator.shared.pendingHit = nil
                 }
             }
-            .onReceive(NotificationCenter.default.publisher(for: .allDecksDataDidChange))
+            .onReceive(NotificationCenter.default.publisher(for: .allSetsDataDidChange))
             { _ in
                 loadUserRoot()
             }
-            .onReceive(NotificationCenter.default.publisher(for: .navigateToAllDecksRequested))
+            .onReceive(NotificationCenter.default.publisher(for: .navigateToAllSetsRequested))
             { notification in
                 if let hit = notification.object as? SearchHit
                 {
@@ -219,7 +219,7 @@ struct AllDecksView: View
                 let idx = try SearchIndex(username: username)
                 let segments = try idx.pathForNode(id: hit.id)
                 #if DEBUG
-                print("[AllDecksView] Navigating to path: \(segments.map { $0.name }.joined(separator: "/"))")
+                print("[AllSetsView] Navigating to path: \(segments.map { $0.name }.joined(separator: "/"))")
                 #endif
                 DispatchQueue.main.async
                 {
@@ -596,9 +596,9 @@ fileprivate struct ColumnRow: View
             Button("Delete", role: .destructive)
             {
                 // Password check is already done in the button that triggers showDeleteConfirm
-                print("[AllDecksView] Context menu delete called for: \(node.name)")
-                print("[AllDecksView] Context menu selectionPath count: \(selectionPath.count)")
-                AllDecksActions.delete(node, selectionPath: selectionPath, skipPasswordCheck: true)
+                print("[AllSetsView] Context menu delete called for: \(node.name)")
+                print("[AllSetsView] Context menu selectionPath count: \(selectionPath.count)")
+                AllSetsActions.delete(node, selectionPath: selectionPath, skipPasswordCheck: true)
             }
             Button("Cancel", role: .cancel) {}
         } message:
@@ -611,26 +611,26 @@ fileprivate struct ColumnRow: View
     @ViewBuilder
     private func contextMenu(isFolder: Bool) -> some View
     {
-        Button(action: { AllDecksActions.open(node, selection: $selection) })
+        Button(action: { AllSetsActions.open(node, selection: $selection) })
         {
             Label("Open", systemImage: "arrow.right.circle")
         }
-        Button(action: { AllDecksActions.copy(node) })
+        Button(action: { AllSetsActions.copy(node) })
         {
             Label("Copy", systemImage: "doc.on.doc")
         }
-        Button(action: { AllDecksActions.paste(into: node) })
+        Button(action: { AllSetsActions.paste(into: node) })
         {
             Label("Paste", systemImage: "doc.on.clipboard")
         }
         if isFolder
         {
             Divider()
-            Button(action: { AllDecksActions.newFolder(in: node) })
+            Button(action: { AllSetsActions.newFolder(in: node) })
             {
                 Label("New Folder", systemImage: "folder.badge.plus")
             }
-            Button(action: { AllDecksActions.newFlashcardSet(in: node) })
+            Button(action: { AllSetsActions.newFlashcardSet(in: node) })
             {
                 Label("New Flashcard Set", systemImage: "doc.text.fill")
             }
@@ -640,9 +640,9 @@ fileprivate struct ColumnRow: View
             guard let username = UserSession.currentUsername else { return }
             let itemType = isFolder ? "folder" : "set"
             let itemName = node.name
-            AllDecksActions.requireUnlockIfLocked(itemType: itemType, itemName: itemName, username: username)
+            AllSetsActions.requireUnlockIfLocked(itemType: itemType, itemName: itemName, username: username)
             {
-                AllDecksActions.rename(node)
+                AllSetsActions.rename(node)
             }
         })
         {
@@ -652,9 +652,9 @@ fileprivate struct ColumnRow: View
             guard let username = UserSession.currentUsername else { return }
             let itemType = isFolder ? "folder" : "set"
             let itemName = node.name
-            AllDecksActions.requireUnlockIfLocked(itemType: itemType, itemName: itemName, username: username)
+            AllSetsActions.requireUnlockIfLocked(itemType: itemType, itemName: itemName, username: username)
             {
-                AllDecksActions.duplicate(node)
+                AllSetsActions.duplicate(node)
             }
         })
         {
@@ -663,9 +663,9 @@ fileprivate struct ColumnRow: View
         if !isFolder {
             Button(action: {
                 guard let username = UserSession.currentUsername else { return }
-                AllDecksActions.requireUnlockIfLocked(itemType: "set", itemName: node.name, username: username)
+                AllSetsActions.requireUnlockIfLocked(itemType: "set", itemName: node.name, username: username)
                 {
-                    AllDecksActions.combine(node)
+                    AllSetsActions.combine(node)
                 }
             })
             {
@@ -677,7 +677,7 @@ fileprivate struct ColumnRow: View
             guard let username = UserSession.currentUsername else { return }
             let itemType = isFolder ? "folder" : "set"
             let itemName = node.name
-            AllDecksActions.requireUnlockIfLocked(itemType: itemType, itemName: itemName, username: username)
+            AllSetsActions.requireUnlockIfLocked(itemType: itemType, itemName: itemName, username: username)
             {
                 showDeleteConfirm = true
             }
@@ -865,7 +865,7 @@ fileprivate struct BottomToolbar: View
                     systemImage: "folder.badge.plus"
                 ) {
                     if let folderNode = destinationFolderNode() {
-                        AllDecksActions.newFolder(in: folderNode)
+                        AllSetsActions.newFolder(in: folderNode)
                     }
                 }
                 
@@ -874,7 +874,7 @@ fileprivate struct BottomToolbar: View
                     systemImage: "doc.text.fill"
                 ) {
                     if let folderNode = destinationFolderNode() {
-                        AllDecksActions.newFlashcardSet(in: folderNode)
+                        AllSetsActions.newFlashcardSet(in: folderNode)
                     }
                 }
             }
@@ -962,9 +962,9 @@ fileprivate struct BottomToolbar: View
             if let set = selectedSet
             {
                 guard let username = sessionUsername else { return }
-                AllDecksActions.requireUnlockIfLocked(itemType: "set", itemName: set.name, username: username)
+                AllSetsActions.requireUnlockIfLocked(itemType: "set", itemName: set.name, username: username)
                 {
-                    AllDecksActions.exportSet(set.name, username: sessionUsername)
+                    AllSetsActions.exportSet(set.name, username: sessionUsername)
                 }
             }
             else
@@ -975,11 +975,11 @@ fileprivate struct BottomToolbar: View
             // Lock/Unlock - works for both sets and folders
             if case .set(let set) = lastNode
             {
-                AllDecksActions.promptLockUnlock(itemType: "set", itemName: set.name, username: sessionUsername)
+                AllSetsActions.promptLockUnlock(itemType: "set", itemName: set.name, username: sessionUsername)
             }
             else if case .folder(let folder) = lastNode
             {
-                AllDecksActions.promptLockUnlock(itemType: "folder", itemName: folder.name, username: sessionUsername)
+                AllSetsActions.promptLockUnlock(itemType: "folder", itemName: folder.name, username: sessionUsername)
             }
         default:
             break
@@ -1159,7 +1159,7 @@ fileprivate struct ShareButtonHelper: NSViewRepresentable
         guard let symbol = symbol,
               symbol == "square.and.arrow.up",
               let set = set,
-              let fileURL = AllDecksActions.getSetFileURL(for: set.name, username: username),
+              let fileURL = AllSetsActions.getSetFileURL(for: set.name, username: username),
               FileManager.default.fileExists(atPath: fileURL.path)
         else { return }
         
@@ -1213,11 +1213,11 @@ fileprivate struct ShareButtonHelper: NSViewRepresentable
     }
 }
 
-struct AllDecksView_Previews: PreviewProvider
+struct AllSetsView_Previews: PreviewProvider
 {
     static var previews: some View
     {
-        AllDecksView()
+        AllSetsView()
             .previewLayout(.sizeThatFits)
             .frame(height: 400)
             .padding()
