@@ -10,6 +10,8 @@ import SwiftUI
 @main
 struct MemorixApp: App
 {
+    @ObservedObject private var settingsManager = UserSettingsManager.shared
+    
     // sets up the database on app launch
     init()
     {
@@ -24,6 +26,9 @@ struct MemorixApp: App
         {
             assertionFailure("Database setup failed: \(error)")
         }
+        
+        // Load user settings on app launch
+        UserSettingsManager.shared.loadSettings()
     }
 
     // renders the main window scene for the app
@@ -32,6 +37,7 @@ struct MemorixApp: App
         WindowGroup
         {
             ContentView()
+                .preferredColorScheme(settingsManager.settings.theme.colorScheme)
         }
         .windowStyle(.hiddenTitleBar)
     }

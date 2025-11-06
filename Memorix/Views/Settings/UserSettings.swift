@@ -53,6 +53,15 @@ enum ThemeOption: String, CaseIterable, Codable {
         case .system: return "gear"
         }
     }
+    
+    /// Convert to SwiftUI ColorScheme, resolving .system to nil (which uses system preference)
+    var colorScheme: ColorScheme? {
+        switch self {
+        case .light: return .light
+        case .dark: return .dark
+        case .system: return nil // nil means use system preference
+        }
+    }
 }
 
 // MARK: - Home Content Option Enum

@@ -361,7 +361,6 @@ extension AllSetsActions
     // shows an info alert to the user
     static func rr_showInfo(title: String, message: String)
     {
-        #if os(macOS)
         Sound.error()
         let _alert = NSAlert()
         _alert.alertStyle = .informational
@@ -370,9 +369,6 @@ extension AllSetsActions
         _alert.addButton(withTitle: "OK")
         NSApp.activate(ignoringOtherApps: true)
         _ = _alert.runModal()
-        #else
-        notImplemented("Alert: \(title) - \(message)")
-        #endif
     }
 
     // prompts the user for a new name
@@ -382,7 +378,6 @@ extension AllSetsActions
         defaultText: String
     ) -> String?
     {
-        #if os(macOS)
         let _alert = NSAlert()
         _alert.alertStyle = .informational
         _alert.messageText = title
@@ -402,10 +397,6 @@ extension AllSetsActions
         {
             return nil
         }
-        #else
-        notImplemented("Prompt not implemented on this platform")
-        return nil
-        #endif
     }
 
     // gets the user id from the database

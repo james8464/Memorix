@@ -136,9 +136,6 @@ struct QuizOptionsSheet: View {
                                 let digits = newValue.filter { $0.isNumber }
                                 if digits != newValue { questionCountText = digits }
                             }
-                        #if os(iOS)
-                            .keyboardType(.numberPad)
-                        #endif
                     }
                     Text("Enter the number of questions you want to answer.")
                         .font(.caption)

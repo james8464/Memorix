@@ -15,7 +15,6 @@ struct HomeView: View
     @Binding var blocksSet: FlashcardSet?
     @Binding var ticTacToeSet: FlashcardSet?
     @Binding var memoryLadderSet: FlashcardSet?
-    @Binding var testingSet: FlashcardSet?
     @Binding var showQuizOptions: Bool
     @Binding var pendingQuizSet: FlashcardSet?
     @Binding var quizShuffle: Bool

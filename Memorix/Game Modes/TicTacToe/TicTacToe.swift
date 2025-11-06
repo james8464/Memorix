@@ -917,9 +917,6 @@ struct TicTacToeView: View
     // Setup database and session tracking
     private func setupDatabaseAndSession() 
     {
-        // DEBUG TEST - This should always appear
-        print("🔧 TTT DEBUG TEST - setupDatabaseAndSession called")
-        
         let setName = set.name
         
         do 

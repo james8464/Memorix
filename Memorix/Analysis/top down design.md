@@ -30,24 +30,44 @@ This document outlines the component structure of Memorix, organized as a hierar
 - Back to Sign In button
 
 #### 1.4 Forgot Password Screen
-- Username input field
-- Password reset instructions
-- Submit button
+- Username verification view
+  - Username input field
+  - Verify button
+- Password reset view (after username verified)
+  - New password input field (with strength indicator)
+  - Confirm password field
+  - Reset password button
+- Back to Sign In button
 
 ---
 
 ### 2. Home Screen & Main Navigation
 
 #### 2.1 Overview Dashboard
-- Recent activity summary
-- Quick statistics display
-  - Total cards count
-  - Total sets count
-  - Sessions completed
-- Quick start buttons
-- Progress indicators
+- Dashboard header
+  - "Dashboard" title
+  - "Welcome back, [username]" subtitle
+  - Search bar (overlaid)
+  - Profile pill button (overlaid)
+- Greeting card
+  - Time-based greeting text
+  - Quick stat pills (total cards, total sets, sessions)
+- Quick actions section
+  - New Deck button
+  - Stats button
+  - Achievements button
+  - All Sets button
+- Recent sets section
+  - Filter menu (Recent/Recommended/Oldest)
+  - Set cards grid (up to 6 sets)
+  - "View All" button
+  - Empty state (if no sets)
+- Widgets section
+  - Streak widget (with detail sheet)
+  - Questions/Time widget (with detail sheet)
+  - Recent achievement widget
 
-#### 2.2 All Decks Section
+#### 2.2 All Sets Section
 - Search bar
 - Column browser (folder navigation)
 - Detail pane
@@ -55,15 +75,31 @@ This document outlines the component structure of Memorix, organized as a hierar
 - Set management interface
 
 #### 2.3 New Cards Section
-- Set selector
-- Flashcard editor
-- Card list view
+- Top bar
+  - Back button
+  - Search bar
+  - New set button
+- Header row
+  - Set title input
+  - Set info (created date, card count, difficulty level)
+  - Media attachment area
+- Formatting toolbar
+- Card drafts section
+  - Multiple card draft rows
+  - Term and definition fields (with rich text)
+  - Media attachments per card
+- Sidebar sections
+  - Game modes section (display only)
+  - Actions section
+    - Save button
+    - Import button
+    - Generate button
+    - More menu (Share, Print, Export, Combine, Clear Game Data)
 
 #### 2.4 Stats Section
-- Overview statistics
-- Per-mode statistics
-- Per-set statistics
-- Session history
+- Tab navigation (Blocks, TicTacToe, Memory Ladder, Quiz, Review)
+- Set selector (All Sets or specific set)
+- Per-mode statistics views
 
 #### 2.5 Achievements Section
 - Achievement grid/list
@@ -81,7 +117,7 @@ This document outlines the component structure of Memorix, organized as a hierar
 
 ### 3. Managing Flashcard Sets
 
-#### 3.1 All Decks Interface Components
+#### 3.1 All Sets Interface Components
 - Search bar
   - Search input field
   - Search results dropdown
@@ -181,23 +217,25 @@ This document outlines the component structure of Memorix, organized as a hierar
 
 #### 5.1 Flashcard Review Mode
 - Review screen
-  - Flashcard display
-  - Term/definition reveal button
+  - Top bar (back button, set name, progress counter)
+  - Flashcard display (term/definition flip animation)
+  - Term/definition label overlay
+  - Card drag gesture (swipe left/right to navigate)
+  - Flip button (to reveal answer)
   - Evaluation buttons (Easy/Good/Hard/Incorrect)
-  - Progress indicator
-  - Timer display
-- Session results screen
+  - Navigation controls (previous/next buttons)
+- Session summary sheet
   - Total cards reviewed
-  - Accuracy percentage
-  - Cards scheduled count
-  - Review summary
+  - Percent correct
+  - Average difficulty
+  - Cards scheduled for tomorrow
 - Spaced Repetition System
-  - Card scheduling algorithm
+  - Card scheduling algorithm (SM2)
   - Difficulty adjustment
   - Review date calculation
 
 #### 5.2 Quiz Mode
-- Quiz options screen
+- Quiz options screen (configured before session creation)
   - Question type selection
     - Term to Definition
     - Definition to Term
@@ -209,34 +247,34 @@ This document outlines the component structure of Memorix, organized as a hierar
   - Question count input
   - Shuffle option toggle
 - Quiz screen
-  - Question display
-  - Answer input/selection
-  - Submit button
-  - Progress indicator
-  - Timer display
-- Answer evaluation
-  - Exact match detection
-  - Semantic similarity matching
-  - Feedback display
-- Quiz results screen
-  - Score display
-  - Accuracy percentage
-  - Time taken
-  - Question breakdown
+  - Header (back button, deck name, mode label, progress counter)
+  - Question card display
+  - Answer options (multiple choice grid or typed input)
+  - Answer feedback (correct/incorrect)
+  - Almost correct modal (with similarity score)
+  - Navigation controls (back/forward buttons)
+- Quiz summary sheet
+  - Total cards reviewed
+  - Percent correct
+  - Average difficulty
+  - Scheduled for tomorrow count
 
 #### 5.3 Blocks Game Mode
 - Game screen
+  - Top bar (back button, set name)
+  - Stats display (score, lines cleared)
+  - Hint button (with remaining count)
+  - End session button
   - Grid display (10x10)
-  - Block shapes palette
-  - Question display area
-  - Score display
-  - Lines cleared counter
+  - Block shapes palette (3 blocks)
+  - Question popup (with typed answer input)
+  - Almost correct modal (accept/reject)
 - Gameplay components
-  - Question display
-  - Answer input
+  - Question popup (with answer evaluation)
   - Block placement system
-  - Line clearing detection
-  - Hint system
+  - Line clearing animation
+  - Hint system (3 hints per game, shows placement suggestion)
+  - Answer evaluation (semantic similarity matching)
 - Game results screen
   - Final score
   - Blocks placed count
@@ -246,101 +284,102 @@ This document outlines the component structure of Memorix, organized as a hierar
   - High score indicator
 
 #### 5.4 Memory Ladder Mode
+- Game start view
+  - Ladder visualization (levels 1-10)
+  - Level detail sheet (on hover/click)
+  - Back button
 - Game screen
-  - Level indicator
-  - Progress bar
-  - Question display
-  - Answer input
-  - Timer display
+  - Top bar (back button, set name, stats display)
+  - Stats display (time remaining, score, progress, level)
+  - Question card display (term only, no flip)
+  - Answer options (multiple choice grid)
+  - Round results sheet
 - Level progression system
-  - Pass condition
-  - Hold condition
-  - Fail condition
+  - Pass condition (advance to next level)
+  - Hold condition (stay at same level)
+  - Fail condition (drop down a level)
 - Round system
-  - Round display
-  - Round statistics
-  - Level completion screen
-- Session results screen
-  - Highest level reached
-  - Total rounds completed
-  - Average accuracy
+  - Round result sheet (cards answered, correct, accuracy, round result)
+  - Round summary display
+- Game end view
+  - Final level reached
   - Total score
+  - Play again button
+  - Back to menu button
 
 #### 5.5 Tic-Tac-Toe Mode
-- Options screen
+- Options screen (configured before session)
   - AI difficulty selection
   - Game mode preferences
 - Game screen
   - 3x3 grid display
-  - Question display
-  - Answer input
+  - Question popup (before each move)
+  - Answer input (typed with semantic matching)
   - Turn indicator
+  - Game result display
 - Gameplay components
+  - Question popup (with answer evaluation)
   - Move validation
-  - AI move system
-  - Win/loss detection
-  - Remediation system
+  - AI move system (adaptive difficulty)
+  - Win/loss/draw detection
+  - Remediation system (show answer if incorrect)
+  - Automatic next game start
 - Session results screen
   - Total games played
   - Win/Loss/Draw count
   - Average accuracy
-  - Average question time
 
 ---
 
 ### 6. Progress Tracking & Statistics
 
-#### 6.1 Statistics Overview
-- Overall statistics
-  - Total sessions
-  - Total cards reviewed
-  - Overall accuracy
-  - Total time spent
-- Quick stats cards
-- Progress trends
-
-#### 6.2 Per-Mode Statistics
+#### 6.1 Per-Mode Statistics
 - Tab navigation (Blocks, TicTacToe, Memory Ladder, Quiz, Review)
 - Set selector (All Sets or specific set)
 - Flashcard Review Statistics
   - Total sessions
   - Cards reviewed
-  - Accuracy percentage
-  - Average time per card
+  - Correct count
+  - Average accuracy
+  - Session list with detail view
 - Quiz Statistics
   - Total sessions
-  - Questions answered
-  - Accuracy percentage
-  - Average quiz duration
+  - Total questions
+  - Correct count
+  - Average accuracy
+  - Session list with detail view
 - Blocks Statistics
   - Total sessions
-  - High score
+  - Best score
   - Average score
   - Total blocks placed
+  - Total lines cleared
+  - Total hints used
+  - Question performance (accuracy, correct/total)
+  - Placement heat map
+  - Score progression chart
+  - Session list with detail view
 - Memory Ladder Statistics
   - Total sessions
+  - Total rounds
   - Highest level reached
   - Average level
-  - Total rounds
+  - Total score
+  - Average score
+  - Level achievement section
+  - Session list with detail view
 - Tic-Tac-Toe Statistics
   - Total sessions
-  - Games played
+  - Total games
+  - Wins
+  - Losses
+  - Draws
   - Win rate
   - Average accuracy
+  - Average moves
+  - Session list with detail view
 
-#### 6.3 Per-Set Statistics
-- Set selector
-- Set performance metrics
-  - Cards in set
-  - Cards reviewed
-  - Accuracy for set
-  - Last reviewed date
-- Session history
-  - Session list
-  - Session details view
-  - Session breakdown
-
-#### 6.4 Data Storage
+#### 6.2 Data Storage
 - Local storage
   - Flashcard set JSON files
   - User settings
@@ -454,9 +493,15 @@ This document outlines the component structure of Memorix, organized as a hierar
 - Weekend reminders toggle
 
 #### 9.4 Sound Settings
-- Sound effects toggle
-- Sound volume slider
-- Notification sounds toggle
+- Enable Sound Effects toggle
+- System Sounds toggle (when sound effects enabled)
+  - Play sounds for moving items, copying, pasting, etc.
+- Game Mode Sounds section (when sound effects enabled)
+  - Quiz sounds toggle
+  - Blocks sounds toggle
+  - TicTacToe sounds toggle
+  - Memory Ladder sounds toggle
+  - Flashcard Review sounds toggle
 
 #### 9.5 Account Actions
 - Delete account option
@@ -471,8 +516,8 @@ This document outlines the component structure of Memorix, organized as a hierar
 - Welcome Screen → Login Screen
 - Login Screen → Home Screen or Create Account Screen
 - Create Account Screen → Login Screen (after successful creation)
-- Home Screen → All major sections (Home/Overview, All Decks, New Cards, Stats, Achievements, Settings)
-- All Decks → Study Modes (via Open action)
+- Home Screen → All major sections (Home/Overview, All Sets, New Cards, Stats, Achievements, Settings)
+- All Sets → Study Modes (via Open action)
 - Study Modes → Session Results → Back to Home
 
 ### Data Flow
@@ -484,6 +529,6 @@ This document outlines the component structure of Memorix, organized as a hierar
 ### Feature Integration
 - All study modes integrate with Progress Tracking
 - All study modes can trigger Achievement unlocks
-- Set management integrates with Search functionality
+- All Sets management integrates with Search functionality
 - Flashcard creation integrates with Set management
 - Statistics integrate with all study modes

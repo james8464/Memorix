@@ -50,7 +50,6 @@ extension AllSetsActions
             _parentUrl = nil
         }
         if _parentUrl == nil { return }
-        #if os(macOS)
         let _alert = NSAlert()
         _alert.alertStyle = NSAlert.Style.informational
         _alert.messageText = "New Flashcard Set"
@@ -85,7 +84,7 @@ extension AllSetsActions
             Sound.error()
             AllSetsActions.nsf_showInfo(
                 title: "Name Taken",
-                message: "A flashcard set named ‘\(_enteredName)’ already exists in this folder"
+                message: "A flashcard set named '\(_enteredName)' already exists in this folder"
             )
             return
         }
@@ -115,9 +114,6 @@ extension AllSetsActions
             username: _username
         )
         AllSetsActions.notifyDataChanged()
-        #else
-        notImplemented("newFlashcardSet prompt UI not implemented on this platform")
-        #endif
     }
 }
 
@@ -191,7 +187,6 @@ fileprivate extension AllSetsActions
     @discardableResult
     static func nsf_showInfo(title: String, message: String) -> NSApplication.ModalResponse
     {
-        #if os(macOS)
         let _alert = NSAlert()
         _alert.alertStyle = NSAlert.Style.informational
         _alert.messageText = title
@@ -199,10 +194,6 @@ fileprivate extension AllSetsActions
         _alert.addButton(withTitle: "OK")
         NSApp.activate(ignoringOtherApps: true)
         return _alert.runModal()
-        #else
-        notImplemented("Info alert not implemented on this platform: \(title) - \(message)")
-        return NSApplication.ModalResponse.abort
-        #endif
     }
 
     // gets relative path components of a url under a root

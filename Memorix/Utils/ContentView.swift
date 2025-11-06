@@ -54,7 +54,6 @@ struct ContentView: View {
     @State private var blocksSet: FlashcardSet? = nil
     @State private var ticTacToeSet: FlashcardSet? = nil
     @State private var memoryLadderSet: FlashcardSet? = nil
-    @State private var testingSet: FlashcardSet? = nil
 
     @State private var showQuizOptions: Bool = false
     @State private var pendingQuizSet: FlashcardSet? = nil
@@ -147,7 +146,6 @@ struct ContentView: View {
                     blocksSet: $blocksSet,
                     ticTacToeSet: $ticTacToeSet,
                     memoryLadderSet: $memoryLadderSet,
-                    testingSet: $testingSet,
                     showQuizOptions: $showQuizOptions,
                     pendingQuizSet: $pendingQuizSet,
                     quizShuffle: $quizShuffle,
