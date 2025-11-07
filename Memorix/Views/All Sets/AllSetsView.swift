@@ -82,6 +82,7 @@ struct AllSetsView: View
     @State private var columnWidth: CGFloat = 260
 
     @State private var navObserver: Any? = nil
+    @Environment(\.colorScheme) private var colorScheme
 
     private var sessionUsername: String? { UserSession.currentUsername }
 
@@ -286,6 +287,7 @@ fileprivate struct ColumnBrowser: View
     @Binding var selectionPath: [Node]
     @Binding var columnWidth: CGFloat
     let sessionUsername: String
+    @Environment(\.colorScheme) private var colorScheme
 
     private var rootTitle: String { sessionUsername }
 
@@ -480,6 +482,7 @@ fileprivate struct ColumnList: View
     let nodes: [Node]
     @Binding var selection: Node?
     let selectionPath: [Node]
+    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View
     {
@@ -524,6 +527,7 @@ fileprivate struct ColumnRow: View
     @Binding var selection: Node?
     let selectionPath: [Node]
     @State private var showDeleteConfirm: Bool = false
+    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View
     {
@@ -705,6 +709,7 @@ fileprivate struct ColumnRow: View
 fileprivate struct DetailPane: View
 {
     let selectionPath: [Node]
+    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View
     {
@@ -737,12 +742,12 @@ fileprivate struct DetailPane: View
                 {
                     Image(systemName: "rectangle.split.3x1")
                         .font(.system(size: 36))
-                        .foregroundStyle(Color.white.opacity(0.75))
+                        .foregroundStyle(AppColors.textOpacity75)
                     Text("Browse your folders and sets")
                         .font(.headline)
-                        .foregroundStyle(Color.white)
+                        .foregroundStyle(AppColors.primaryText)
                     Text("Select an item to see details here.")
-                        .foregroundStyle(Color.white.opacity(0.75))
+                        .foregroundStyle(AppColors.textOpacity75)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
@@ -848,6 +853,7 @@ fileprivate struct BottomToolbar: View
     let sessionUsername: String?
     let selectionPath: [Node]
     @State private var hoveredButton: String? = nil
+    @Environment(\.colorScheme) private var colorScheme
     
     // Group actions logically per HIG
     private let sharingActions: [String] = ["square.and.arrow.up", "arrow.down.circle"]

@@ -9,7 +9,7 @@ struct HomeView: View
 {
     @Binding var currentScreen: AppScreen
     @Binding var selectedSection: HomeSection
-    @Binding var editingSetForNewCards: FlashcardSet?
+    @Binding var editingSetForNewSet: FlashcardSet?
     @Binding var reviewingSet: FlashcardSet?
     @Binding var quizSession: QuizSession?
     @Binding var blocksSet: FlashcardSet?
@@ -43,6 +43,7 @@ struct HomeView: View
     
     @StateObject private var settingsManager = UserSettingsManager.shared
     @State private var homeContentDisplay: HomeContentOption = .recent
+    @Environment(\.colorScheme) private var colorScheme
     
     // renders the main home view
     var body: some View
@@ -498,9 +499,9 @@ struct HomeView: View
                     target: .allSets
                 )
                 sidebarItem(
-                    title: "New Cards",
+                    title: "New Set",
                     systemImage: "sparkles",
-                    target: .newCards
+                    target: .newSet
                 )
                 sidebarItem(
                     title: "Stats",
@@ -617,14 +618,14 @@ struct HomeView: View
         case .allSets:
             AllSetsView()
 
-        case .newCards:
-            NewCardsView(
-                editingSet: editingSetForNewCards,
+        case .newSet:
+            NewSetView(
+                editingSet: editingSetForNewSet,
                 onBack: {
                     withAnimation(.easeInOut(duration: 0.18))
                     {
                         selectedSection = .allSets
-                        editingSetForNewCards = nil
+                        editingSetForNewSet = nil
                     }
                 }
             )
@@ -1318,8 +1319,8 @@ struct HomeView: View
                     action: {
                         withAnimation(.easeInOut(duration: 0.2))
                         {
-                            selectedSection = .newCards
-                            editingSetForNewCards = nil
+                            selectedSection = .newSet
+                            editingSetForNewSet = nil
                         }
                     }
                 )
@@ -1594,8 +1595,8 @@ struct HomeView: View
         {
             withAnimation(.easeInOut(duration: 0.2))
             {
-                selectedSection = .newCards
-                editingSetForNewCards = nil
+                selectedSection = .newSet
+                editingSetForNewSet = nil
             }
         }
         label:
@@ -1661,8 +1662,8 @@ struct HomeView: View
                 {
                     withAnimation(.easeInOut(duration: 0.2))
                     {
-                        selectedSection = .newCards
-                        editingSetForNewCards = nil
+                        selectedSection = .newSet
+                        editingSetForNewSet = nil
                     }
                 }
                 label:
@@ -1713,6 +1714,7 @@ struct HomeView: View
         let setInfo: SetCardInfo
         let onTap: () -> Void
         @State private var isHovered = false
+        @Environment(\.colorScheme) private var colorScheme
         
         var body: some View
         {
@@ -1987,6 +1989,7 @@ struct HomeView: View
     private struct ProfilePill: View
     {
         let username: String
+        @Environment(\.colorScheme) private var colorScheme
 
         var body: some View
         {
@@ -2038,7 +2041,7 @@ private struct SetCardInfo: Identifiable
 
 extension Notification.Name
 {
-    static let navigateToNewCardsRequested = Notification.Name(
-        "navigateToNewCardsRequested"
+    static let navigateToNewSetRequested = Notification.Name(
+        "navigateToNewSetRequested"
     )
 }

@@ -6,6 +6,7 @@
 //
 
 import SwiftUI
+import AppKit
 
 @main
 struct MemorixApp: App
@@ -29,6 +30,9 @@ struct MemorixApp: App
         
         // Load user settings on app launch
         UserSettingsManager.shared.loadSettings()
+        
+        // Observe system appearance changes
+        observeSystemAppearance()
     }
 
     // renders the main window scene for the app
@@ -38,7 +42,20 @@ struct MemorixApp: App
         {
             ContentView()
                 .preferredColorScheme(settingsManager.settings.theme.colorScheme)
+                .animation(.easeInOut(duration: 0.5), value: settingsManager.settings.theme)
         }
         .windowStyle(.hiddenTitleBar)
+    }
+    
+    private func observeSystemAppearance() {
+        // Use DistributedNotificationCenter to observe system-wide appearance changes
+        DistributedNotificationCenter.default.addObserver(
+            forName: NSNotification.Name("AppleInterfaceThemeChangedNotification"),
+            object: nil,
+            queue: .main
+        ) { _ in
+            // Force ContentView to refresh when system appearance changes
+            NotificationCenter.default.post(name: NSNotification.Name("SystemAppearanceChanged"), object: nil)
+        }
     }
 }

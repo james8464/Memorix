@@ -50,6 +50,8 @@ struct SettingsView: View
     @State private var testNotificationSuccess: Bool = false
     
     
+    @Environment(\.colorScheme) private var colorScheme
+    
     var body: some View
     {
         ScrollView(showsIndicators: false)
@@ -1004,6 +1006,7 @@ struct ImagePickerView: View
 {
     @Binding var selectedImage: NSImage?
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.colorScheme) private var colorScheme
     
     var body: some View
     {
@@ -1050,6 +1053,7 @@ struct PasswordChangeSheet: View
     @Binding var confirmPassword: String
     @Binding var currentScreen: AppScreen
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.colorScheme) private var colorScheme
     @State private var showingError: Bool = false
     @State private var errorMessage: String = ""
     @State private var isChanging: Bool = false
@@ -1592,6 +1596,7 @@ struct UsernameChangeSheet: View
     @Binding var username: String
     @Binding var currentScreen: AppScreen
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.colorScheme) private var colorScheme
     @State private var newUsername: String = ""
     @State private var showingError: Bool = false
     @State private var errorMessage: String = ""

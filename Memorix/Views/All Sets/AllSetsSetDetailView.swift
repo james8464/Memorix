@@ -66,7 +66,7 @@ struct SetDetailView: View
                         guard let username = UserSession.currentUsername else { return }
                         AllSetsActions.requireUnlockIfLocked(itemType: "set", itemName: set.name, username: username)
                     {
-                        NotificationCenter.default.post(name: .navigateToNewCardsRequested, object: set)
+                        NotificationCenter.default.post(name: .navigateToNewSetRequested, object: set)
                         }
                     })
                     {

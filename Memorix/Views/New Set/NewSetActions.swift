@@ -2,7 +2,7 @@ import SwiftUI
 import Foundation
 import SQLite3
 
-struct NewCardsActions
+struct NewSetActions
 {
     // saves the current draft to disk and updates the database
     static func saveSet(

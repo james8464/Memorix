@@ -3,11 +3,12 @@ import AppKit
 
 public enum AppColors
 {
-    // MARK: - Theme Detection
+    // MARK: - Theme Resolution
     
-    /// Check if we're in light mode
-    /// When .system is selected, this will be resolved by SwiftUI's .preferredColorScheme
-    /// For static access, we check the system appearance on macOS
+    /// Determines if we should use light mode colors
+    /// - If theme is "Light" → true
+    /// - If theme is "Dark" → false
+    /// - If theme is "System" → check macOS appearance
     private static var isLightMode: Bool {
         let settings = UserSettingsManager.shared.settings.theme
         switch settings {
@@ -16,43 +17,25 @@ public enum AppColors
         case .dark:
             return false
         case .system:
-            // Check system appearance on macOS
-            if let appearance = NSApp.effectiveAppearance.name.rawValue as String? {
-                return appearance.contains("Light")
+            // Check macOS system appearance
+            // First try bestMatch which is the most reliable
+            let appearance = NSApp.effectiveAppearance
+            if let bestMatch = appearance.bestMatch(from: [.aqua, .darkAqua]) {
+                return bestMatch == .aqua
             }
-            // Default fallback - will be overridden by SwiftUI's environment
-            return false
+            // Fallback: check appearance name string
+            let appearanceName = appearance.name.rawValue
+            // NSAppearance.Name.aqua.rawValue is "NSAppearanceNameAqua"
+            // NSAppearance.Name.darkAqua.rawValue is "NSAppearanceNameDarkAqua"
+            if appearanceName == NSAppearance.Name.aqua.rawValue {
+                return true
+            }
+            if appearanceName == NSAppearance.Name.darkAqua.rawValue {
+                return false
+            }
+            // Additional fallback: check if it contains "Dark"
+            return !appearanceName.contains("Dark")
         }
-    }
-    
-    // MARK: - Background Colors
-    
-    /// Primary app background (dark: near-black / light: white)
-    public static var background: Color {
-        isLightMode ? LightModeColors.background : DarkModeColors.background
-    }
-    
-    /// Primary foreground for text/icons
-    public static var foreground: Color {
-        isLightMode ? LightModeColors.foreground : DarkModeColors.foreground
-    }
-    
-    /// Dark text colour for light surfaces (light mode: dark text, dark mode: white)
-    public static var darkText: Color {
-        isLightMode ? LightModeColors.darkText : DarkModeColors.darkText
-    }
-    
-    // Welcome screen specific aliases (kept for backwards compatibility)
-    public static var appBackground: Color {
-        background
-    }
-    
-    public static var appForeground: Color {
-        foreground
-    }
-    
-    public static var welcomeDarkText: Color {
-        darkText
     }
     
     // MARK: - Color Theme Definitions
@@ -142,8 +125,6 @@ public enum AppColors
         static let importBorder = Color(red: 60.0 / 255.0, green: 60.0 / 255.0, blue: 67.0 / 255.0).opacity(0.36)
     }
     
-    // No instance needed - access static properties directly
-    
     // MARK: - Blocks Game Colors
     
     /// Colors for block pieces in the Blocks game (theme-independent)
@@ -162,6 +143,58 @@ public enum AppColors
     
     /// Default block color fallback
     public static let defaultBlockColor = Color.blue
+    
+    // MARK: - Background Colors
+    
+    /// Primary app background
+    public static var background: Color {
+        isLightMode ? LightModeColors.background : DarkModeColors.background
+    }
+    
+    /// Primary foreground for text/icons
+    public static var foreground: Color {
+        isLightMode ? LightModeColors.foreground : DarkModeColors.foreground
+    }
+    
+    /// Dark text colour for light surfaces
+    public static var darkText: Color {
+        isLightMode ? LightModeColors.darkText : DarkModeColors.darkText
+    }
+    
+    // Welcome screen specific aliases (kept for backwards compatibility)
+    public static var appBackground: Color {
+        background
+    }
+    
+    public static var appForeground: Color {
+        foreground
+    }
+    
+    public static var welcomeDarkText: Color {
+        darkText
+    }
+    
+    // MARK: - Text Colors
+    
+    /// Primary text color
+    public static var primaryText: Color {
+        isLightMode ? LightModeColors.primaryText : DarkModeColors.primaryText
+    }
+    
+    /// Secondary text color
+    public static var secondaryText: Color {
+        isLightMode ? LightModeColors.secondaryText : DarkModeColors.secondaryText
+    }
+    
+    /// Tertiary text color
+    public static var tertiaryText: Color {
+        isLightMode ? LightModeColors.tertiaryText : DarkModeColors.tertiaryText
+    }
+    
+    /// Very transparent text color
+    public static var subtleText: Color {
+        isLightMode ? LightModeColors.subtleText : DarkModeColors.subtleText
+    }
     
     // MARK: - UI Component Colors
     
@@ -190,26 +223,6 @@ public enum AppColors
         isLightMode ? LightModeColors.strongBorderColor : DarkModeColors.strongBorderColor
     }
     
-    /// Primary text color
-    public static var primaryText: Color {
-        isLightMode ? LightModeColors.primaryText : DarkModeColors.primaryText
-    }
-    
-    /// Secondary text color
-    public static var secondaryText: Color {
-        isLightMode ? LightModeColors.secondaryText : DarkModeColors.secondaryText
-    }
-    
-    /// Tertiary text color
-    public static var tertiaryText: Color {
-        isLightMode ? LightModeColors.tertiaryText : DarkModeColors.tertiaryText
-    }
-    
-    /// Very transparent text color
-    public static var subtleText: Color {
-        isLightMode ? LightModeColors.subtleText : DarkModeColors.subtleText
-    }
-    
     /// Input field background
     public static var inputBackground: Color {
         isLightMode ? LightModeColors.inputBackground : DarkModeColors.inputBackground
@@ -218,6 +231,16 @@ public enum AppColors
     /// Input field border
     public static var inputBorder: Color {
         isLightMode ? LightModeColors.inputBorder : DarkModeColors.inputBorder
+    }
+    
+    /// Shadow color for overlays
+    public static var shadowColor: Color {
+        isLightMode ? LightModeColors.shadowColor : DarkModeColors.shadowColor
+    }
+    
+    /// Text shadow color
+    public static var textShadowColor: Color {
+        isLightMode ? LightModeColors.textShadowColor : DarkModeColors.textShadowColor
     }
     
     // MARK: - Feedback Colors
@@ -256,23 +279,21 @@ public enum AppColors
         Color.blue.opacity(isLightMode ? 0.2 : 0.3)
     }
     
-    /// Shadow color for overlays
-    public static var shadowColor: Color {
-        isLightMode ? LightModeColors.shadowColor : DarkModeColors.shadowColor
-    }
-    
     // MARK: - Flashcard Review Colors
     
     /// Score button colors for different difficulty levels
     public static var perfectScoreColor: Color {
         Color.green.opacity(isLightMode ? 0.2 : 0.3)
     }
+    
     public static var goodScoreColor: Color {
         Color.blue.opacity(isLightMode ? 0.2 : 0.3)
     }
+    
     public static var hardScoreColor: Color {
         Color.orange.opacity(isLightMode ? 0.2 : 0.3)
     }
+    
     public static var blackoutScoreColor: Color {
         Color.red.opacity(isLightMode ? 0.2 : 0.3)
     }
@@ -284,11 +305,6 @@ public enum AppColors
     
     /// Disabled button opacity
     public static let disabledButtonOpacity = 0.6
-    
-    /// Text shadow color
-    public static var textShadowColor: Color {
-        isLightMode ? LightModeColors.textShadowColor : DarkModeColors.textShadowColor
-    }
     
     // MARK: - Quiz Game Colors
     
@@ -316,12 +332,15 @@ public enum AppColors
     
     /// Accent color with opacity variations (theme-independent, uses system accent)
     public static let accentColor = Color.accentColor
+    
     public static var accentColorLight: Color {
         Color.accentColor.opacity(isLightMode ? 0.15 : 0.18)
     }
+    
     public static var accentColorMedium: Color {
         Color.accentColor.opacity(isLightMode ? 0.25 : 0.35)
     }
+    
     public static var accentColorSemi: Color {
         Color.accentColor.opacity(isLightMode ? 0.4 : 0.5)
     }
@@ -330,9 +349,11 @@ public enum AppColors
     public static var dividerColor: Color {
         isLightMode ? LightModeColors.dividerColor : DarkModeColors.dividerColor
     }
+    
     public static var strongDividerColor: Color {
         isLightMode ? LightModeColors.strongDividerColor : DarkModeColors.strongDividerColor
     }
+    
     public static var subtleDividerColor: Color {
         isLightMode ? LightModeColors.subtleDividerColor : DarkModeColors.subtleDividerColor
     }
@@ -341,12 +362,15 @@ public enum AppColors
     public static var cardBackground: Color {
         isLightMode ? LightModeColors.cardBackground : DarkModeColors.cardBackground
     }
+    
     public static var cardBackgroundLight: Color {
         isLightMode ? LightModeColors.cardBackgroundLight : DarkModeColors.cardBackgroundLight
     }
+    
     public static var cardBackgroundMedium: Color {
         isLightMode ? LightModeColors.cardBackgroundMedium : DarkModeColors.cardBackgroundMedium
     }
+    
     public static var cardBackgroundStrong: Color {
         isLightMode ? LightModeColors.cardBackgroundStrong : DarkModeColors.cardBackgroundStrong
     }
@@ -355,9 +379,11 @@ public enum AppColors
     public static var selectionBackground: Color {
         isLightMode ? LightModeColors.selectionBackground : DarkModeColors.selectionBackground
     }
+    
     public static var selectionBorder: Color {
         isLightMode ? LightModeColors.selectionBorder : DarkModeColors.selectionBorder
     }
+    
     public static var highlightBackground: Color {
         isLightMode ? LightModeColors.highlightBackground : DarkModeColors.highlightBackground
     }
@@ -366,21 +392,27 @@ public enum AppColors
     public static var textOpacity90: Color {
         isLightMode ? LightModeColors.primaryText.opacity(0.9) : DarkModeColors.primaryText.opacity(0.9)
     }
+    
     public static var textOpacity85: Color {
         isLightMode ? LightModeColors.secondaryText : DarkModeColors.secondaryText
     }
+    
     public static var textOpacity80: Color {
         isLightMode ? LightModeColors.tertiaryText : DarkModeColors.tertiaryText
     }
+    
     public static var textOpacity75: Color {
         isLightMode ? LightModeColors.primaryText.opacity(0.75) : DarkModeColors.primaryText.opacity(0.75)
     }
+    
     public static var textOpacity70: Color {
         isLightMode ? LightModeColors.secondaryText.opacity(0.82) : DarkModeColors.secondaryText.opacity(0.82)
     }
+    
     public static var textOpacity60: Color {
         isLightMode ? LightModeColors.tertiaryText.opacity(0.75) : DarkModeColors.tertiaryText.opacity(0.75)
     }
+    
     public static var textOpacity50: Color {
         isLightMode ? LightModeColors.subtleText : DarkModeColors.subtleText
     }
@@ -399,6 +431,7 @@ public enum AppColors
     public static var importBorder: Color {
         isLightMode ? LightModeColors.importBorder : DarkModeColors.importBorder
     }
+    
     public static var importBackground: Color {
         isLightMode ? LightModeColors.importBackground : DarkModeColors.importBackground
     }
@@ -436,6 +469,7 @@ public enum AppColors
     public static var ticTacToePlayerXIndicator: Color {
         Color.red.opacity(isLightMode ? 0.15 : 0.2)
     }
+    
     public static var ticTacToePlayerOIndicator: Color {
         Color.blue.opacity(isLightMode ? 0.15 : 0.2)
     }
@@ -455,4 +489,3 @@ public enum AppColors
         }
     }
 }
-

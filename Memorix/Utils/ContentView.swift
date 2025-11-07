@@ -13,7 +13,7 @@ public enum AppScreen {
 public enum HomeSection {
     case overview
     case allSets
-    case newCards
+    case newSet
     case stats
     case achievements
     case account
@@ -27,6 +27,8 @@ public enum HomeSection {
 struct ContentView: View {
     @StateObject private var loginPersistence = LoginPersistenceManager.shared
     @State private var currentScreen: AppScreen
+    @ObservedObject private var settingsManager = UserSettingsManager.shared
+    @State private var themeRefreshId: UUID = UUID()
     
     // initializes the view with the correct starting screen based on remembered login
     init()
@@ -47,7 +49,7 @@ struct ContentView: View {
     // Home section navigation state
     @State private var selectedSection: HomeSection = .overview
     @State private var navObserverAdded: Bool = false
-    @State private var editingSetForNewCards: FlashcardSet? = nil
+    @State private var editingSetForNewSet: FlashcardSet? = nil
     @State private var flashcardSetToPresent: FlashcardSet? = nil
     @State private var reviewingSet: FlashcardSet? = nil
     @State private var quizSession: QuizSession? = nil
@@ -140,7 +142,7 @@ struct ContentView: View {
                 HomeView(
                     currentScreen: $currentScreen,
                     selectedSection: $selectedSection,
-                    editingSetForNewCards: $editingSetForNewCards,
+                    editingSetForNewSet: $editingSetForNewSet,
                     reviewingSet: $reviewingSet,
                     quizSession: $quizSession,
                     blocksSet: $blocksSet,
@@ -160,7 +162,23 @@ struct ContentView: View {
                 ).transition(.opacity)
             }
         }
-        .animation(.easeInOut(duration: 0.2), value: currentScreen)
+        .animation(.easeInOut(duration: 0.3), value: currentScreen)
+        .id("\(settingsManager.settings.theme.rawValue)-\(themeRefreshId.uuidString)")
+        .animation(.easeInOut(duration: 0.5), value: settingsManager.settings.theme)
+        .onChange(of: settingsManager.settings.theme) { _, _ in
+            // Force immediate refresh when theme changes with smooth animation
+            withAnimation(.easeInOut(duration: 0.5)) {
+                themeRefreshId = UUID()
+            }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: NSNotification.Name("SystemAppearanceChanged"))) { _ in
+            // Force refresh when system appearance changes (only relevant when theme is System)
+            if settingsManager.settings.theme == .system {
+                withAnimation(.easeInOut(duration: 0.5)) {
+                    themeRefreshId = UUID()
+                }
+            }
+        }
         .onChange(of: currentScreen)
         { oldValue, newValue in
             // Reset selectedSection to overview when navigating to home after login or account creation
@@ -182,22 +200,22 @@ struct ContentView: View {
         }
         .onReceive(
             NotificationCenter.default.publisher(
-                for: .navigateToNewCardsRequested
+                for: .navigateToNewSetRequested
             )
         )
         { _notification in
             if let _set = _notification.object as? FlashcardSet
             {
-                editingSetForNewCards = _set
+                editingSetForNewSet = _set
             }
             else
             {
-                editingSetForNewCards = nil
+                editingSetForNewSet = nil
             }
 
             withAnimation(.easeInOut(duration: 0.2))
             {
-                selectedSection = .newCards
+                selectedSection = .newSet
             }
         }
         .onReceive(

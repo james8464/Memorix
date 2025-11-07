@@ -519,7 +519,7 @@ extension MarkupParser {
         return loaded
     }
     
-    /// Loads flashcards with media paths for NewCardsView
+    /// Loads flashcards with media paths for NewSetView
     /// - Parameter fileURL: The URL of the JSON file to load
     /// - Returns: Array of CardDraft objects with markup parsing and media paths
     static func loadCardDraftsFromJSON(

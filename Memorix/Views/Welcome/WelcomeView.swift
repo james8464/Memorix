@@ -18,6 +18,7 @@ struct WelcomeView: View
     @Binding var currentScreen: AppScreen
     @StateObject private var viewModel = WelcomeViewModel()
     @State private var animationPhase: CGFloat = 0
+    @Environment(\.colorScheme) private var colorScheme
 
     // renders the welcome view with animated branding and navigation
     var body: some View

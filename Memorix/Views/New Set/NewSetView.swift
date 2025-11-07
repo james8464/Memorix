@@ -7,7 +7,7 @@ import SQLite3
 fileprivate let SQLITE_TRANSIENT = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
 
 // main view for creating and editing flashcard sets
-struct NewCardsView: View
+struct NewSetView: View
 {
     var onBack: (() -> Void)? = nil
     let editingSet: FlashcardSet?
@@ -152,6 +152,8 @@ struct NewCardsView: View
         }
     }
 
+    @Environment(\.colorScheme) private var colorScheme
+    
     var body: some View
     {
         ZStack {
@@ -347,9 +349,9 @@ struct NewCardsView: View
                             .foregroundStyle(AppColors.primaryText)
                         Spacer()
                         Menu {
-                            Button("Share", systemImage: "square.and.arrow.up") { NewCardsActions.shareSet() }
-                            Button("Print", systemImage: "printer") { NewCardsActions.printSet() }
-                            Button("Export", systemImage: "arrow.up.doc") { NewCardsActions.exportSet() }
+                            Button("Share", systemImage: "square.and.arrow.up") { NewSetActions.shareSet() }
+                            Button("Print", systemImage: "printer") { NewSetActions.printSet() }
+                            Button("Export", systemImage: "arrow.up.doc") { NewSetActions.exportSet() }
                             Button("Combine", systemImage: "square.stack.3d.up") { combineCurrentSet() }
                             Divider()
                             Button("Clear Game Data", systemImage: "trash", role: .destructive) { 
@@ -444,7 +446,7 @@ struct NewCardsView: View
         do
         {
             initializeDraftIfNeeded()
-            guard let draftURL = draftFileURL else { throw NSError(domain: "NewCardsView", code: 1) }
+            guard let draftURL = draftFileURL else { throw NSError(domain: "NewSetView", code: 1) }
             let desiredName = sanitizedSetName(setTitle)
             let payload: [String: Any] = [
                 "name": desiredName,
@@ -460,7 +462,7 @@ struct NewCardsView: View
             ]
             let draftData = try JSONSerialization.data(withJSONObject: payload, options: [.prettyPrinted])
             try draftData.write(to: draftURL)
-            let message = try NewCardsActions.saveSet(
+            let message = try NewSetActions.saveSet(
                 draftURL: draftURL,
                 desiredName: desiredName,
                 username: username,
@@ -1537,7 +1539,7 @@ private struct CardDraftRow: View
                     }
                 }
             } else {
-                print("[NewCardsView] user cancelled picking media for \(whereToAttach)")
+                print("[NewSetView] user cancelled picking media for \(whereToAttach)")
             }
         }
     }
