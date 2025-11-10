@@ -45,9 +45,6 @@ struct SettingsView: View
     @State private var showingLogoutAlert: Bool = false
     @State private var showingPasswordChangeSheet: Bool = false
     @State private var showingUsernameChangeSheet: Bool = false
-    @State private var showingTestNotificationAlert: Bool = false
-    @State private var testNotificationMessage: String = ""
-    @State private var testNotificationSuccess: Bool = false
     
     
     @Environment(\.colorScheme) private var colorScheme
@@ -527,48 +524,6 @@ struct SettingsView: View
                         removal: .opacity.combined(with: .scale(scale: 0.95)).animation(.easeIn(duration: 0.15))
                     ))
                     
-                    // Test notification button
-                    if settingsManager.settings.notificationsEnabled
-                    {
-                        Divider()
-                            .overlay(AppColors.dividerColor)
-                            .transition(.asymmetric(
-                                insertion: .opacity.combined(with: .scale(scale: 0.95)).animation(.easeOut(duration: 0.2).delay(0.1)),
-                                removal: .opacity.combined(with: .scale(scale: 0.95)).animation(.easeIn(duration: 0.15))
-                            ))
-                        
-                        Button(action: {
-                            testNotification()
-                        })
-                        {
-                            HStack(spacing: 12)
-                            {
-                                Image(systemName: "bell.badge")
-                                    .foregroundStyle(AppColors.textOpacity90)
-                                    .frame(width: 16)
-                                
-                                VStack(alignment: .leading, spacing: 2)
-                                {
-                                    Text("Test Notifications")
-                                        .font(.body.weight(.medium))
-                                        .foregroundStyle(AppColors.primaryText)
-                                    
-                                    Text("Send a test notification in 5 seconds")
-                                        .font(.subheadline)
-                                        .foregroundStyle(AppColors.textOpacity70)
-                                }
-                                
-                                Spacer()
-                            }
-                        }
-                        .buttonStyle(.plain)
-                        .frame(minHeight: 44)
-                        .padding(.vertical, 8)
-                        .transition(.asymmetric(
-                            insertion: .opacity.combined(with: .scale(scale: 0.95)).animation(.easeOut(duration: 0.2).delay(0.1)),
-                            removal: .opacity.combined(with: .scale(scale: 0.95)).animation(.easeIn(duration: 0.15))
-                        ))
-                    }
                 }
             }
         }
@@ -584,15 +539,6 @@ struct SettingsView: View
                 .stroke(AppColors.borderColor, lineWidth: 1)
         )
         .animation(.easeInOut(duration: 0.3), value: settingsManager.settings.notificationsEnabled)
-        .alert(
-            testNotificationSuccess ? "Test Notification Scheduled" : "Notification Error",
-            isPresented: $showingTestNotificationAlert
-        )
-        {
-            Button("OK") { }
-        } message: {
-            Text(testNotificationMessage)
-        }
     }
     
     // MARK: - Sound Effects Section
@@ -972,17 +918,6 @@ struct SettingsView: View
         return userId
     }
     
-    private func testNotification()
-    {
-        NotificationScheduler.shared.scheduleTestNotification { success, message in
-            DispatchQueue.main.async
-            {
-                testNotificationSuccess = success
-                testNotificationMessage = message ?? "Unknown error"
-                showingTestNotificationAlert = true
-            }
-        }
-    }
 }
 
 // MARK: - Binding Extension

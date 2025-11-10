@@ -426,41 +426,6 @@ final class NotificationScheduler
         notificationCenter.removePendingNotificationRequests(withIdentifiers: identifiers)
     }
     
-    /// Schedules a test notification for a few seconds in the future (for testing purposes)
-    func scheduleTestNotification(completion: @escaping (Bool, String?) -> Void)
-    {
-        // Request permission first
-        requestPermissionIfNeeded { granted in
-            guard granted else
-            {
-                completion(false, "Notification permission not granted. Please enable notifications in System Settings.")
-                return
-            }
-            
-            // Schedule notification for 5 seconds from now
-            let content = UNMutableNotificationContent()
-            content.title = "Test Notification 📬"
-            content.body = "This is a test notification from Memorix. If you see this, notifications are working!"
-            content.sound = .default
-            content.categoryIdentifier = "STUDY_REMINDER"
-            
-            let trigger = UNTimeIntervalNotificationTrigger(timeInterval: 5, repeats: false)
-            let identifier = "test_notification_\(UUID().uuidString)"
-            let request = UNNotificationRequest(identifier: identifier, content: content, trigger: trigger)
-            
-            self.notificationCenter.add(request) { error in
-                if let error = error
-                {
-                    completion(false, "Failed to schedule test notification: \(error.localizedDescription)")
-                }
-                else
-                {
-                    completion(true, "Test notification scheduled! It will appear in 5 seconds. Make sure the app is in the background or closed.")
-                }
-            }
-        }
-    }
-    
     /// Lists all pending notification requests (for debugging)
     func listPendingNotifications(completion: @escaping ([String]) -> Void)
     {

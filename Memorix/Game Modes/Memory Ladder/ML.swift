@@ -253,7 +253,7 @@ struct MemoryLadder: View
                 .fontWeight(.bold)
                 .foregroundColor(AppColors.primaryText)
             
-            Text("You reached level \(currentLevel)")
+            Text("You reached round \(currentLevel)")
                 .font(.title2)
                 .foregroundColor(AppColors.secondaryText)
             

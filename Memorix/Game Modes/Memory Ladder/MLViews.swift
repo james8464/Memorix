@@ -174,8 +174,8 @@ extension MemoryLadder {
         .animation(.easeInOut(duration: 0.2), value: isHovered)
         .position(x: position.x, y: position.y)
         .disabled(!isUnlocked)
-        .accessibilityLabel(isUnlocked ? "Level \(level.id)" : "Level \(level.id) - Locked")
-        .accessibilityHint(isUnlocked ? "Tap to view level details" : "Complete previous levels to unlock")
+        .accessibilityLabel(isUnlocked ? "Round \(level.id)" : "Round \(level.id) - Locked")
+        .accessibilityHint(isUnlocked ? "Tap to view round details" : "Complete previous rounds to unlock")
     }
     
     // MARK: - Level Detail Sheet
@@ -194,7 +194,7 @@ extension MemoryLadder {
                         .font(.title2.weight(.semibold))
                         .foregroundStyle(.primary)
                     
-                    Text("Level \(level.id)")
+                    Text("Round \(level.id)")
                         .font(.subheadline.weight(.medium))
                         .foregroundStyle(.secondary)
                 }
@@ -229,11 +229,11 @@ extension MemoryLadder {
                     detailRow(title: "Cards per round", value: "\(level.batchSize)", icon: "rectangle.stack")
                     
                     if level.id > 1 {
-                        detailRow(title: "Previous level", value: LadderLevel.levels.first { $0.id == level.id - 1 }?.name ?? "Unknown", icon: "arrow.down")
+                        detailRow(title: "Previous round", value: LadderLevel.levels.first { $0.id == level.id - 1 }?.name ?? "Unknown", icon: "arrow.down")
                     }
                     
                     if level.id < LadderLevel.levels.count {
-                        detailRow(title: "Next level", value: LadderLevel.levels.first { $0.id == level.id + 1 }?.name ?? "Unknown", icon: "arrow.up")
+                        detailRow(title: "Next round", value: LadderLevel.levels.first { $0.id == level.id + 1 }?.name ?? "Unknown", icon: "arrow.up")
                     }
                 }
             }
@@ -251,7 +251,7 @@ extension MemoryLadder {
                     HStack(spacing: 6) {
                         Image(systemName: "play.fill")
                             .font(.system(size: 14, weight: .semibold))
-                        Text("Start Level")
+                        Text("Start Round")
                             .font(.body.weight(.semibold))
                     }
                     .foregroundStyle(.white)
@@ -436,7 +436,7 @@ extension MemoryLadder {
                         .monospacedDigit()
                         .font(.system(size: 14, weight: .semibold))
                         .foregroundStyle(AppColors.accentColor)
-                    Text("Level")
+                    Text("Round")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
