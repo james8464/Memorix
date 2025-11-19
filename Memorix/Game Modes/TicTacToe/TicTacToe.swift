@@ -135,9 +135,7 @@ class TicTacToeGameEngine: ObservableObject
     func makeAIMove(gameMode: TicTacToeGameMode, aiEngine: TicTacToeAIEngine, depth: Int, tau: Double) {
         guard gameMode == .playerVsComputer && _currentPlayer == .o && _gameState == .playing else { return }
         
-        print("🤖 AI MOVE: depth=\(depth) tau=\(tau)")
         let aiMove = aiEngine.getBestMove(board: _board, depth: depth, tau: tau, player: .o)
-        print("🤖 AI CHOSE: (\(aiMove.row),\(aiMove.column))")
         _ = makeMove(at: aiMove)
     }
     
@@ -740,10 +738,6 @@ struct TicTacToeView: View
                 targetP: 0.55  // Harder questions for remediation
             )
             _wasRemediationRequired = true
-            
-            #if DEBUG_TTT
-            print("[TTT][REMEDIATION] tactical=\(tacticalScore) remediationCards=\(remediationCandidates.count) selected=\(selectedCandidate?.flashcardId ?? -1)")
-            #endif
         } else {
             // Normal adaptive selection based on tactical score
             let targetP = _questionSelector.tacticalScoreToTargetP(tacticalScore: tacticalScore)
@@ -754,16 +748,10 @@ struct TicTacToeView: View
                 targetP: targetP
             )
             _wasRemediationRequired = false
-            
-            #if DEBUG_TTT
-            print("[TTT][SELECT] pos=(\(position.row),\(position.column)) tactical=\(tacticalScore) targetP=\(String(format: "%.2f", targetP)) selected=\(selectedCandidate?.flashcardId ?? -1)")
-            #endif
         }
         
         // Fallback to random if adaptive selection fails
         guard let candidate = selectedCandidate else {
-            // Fallback: use random selection
-            print("🎲 FALLBACK: Using random question selection (no SM2 data)")
             guard let randomFlashcard = getRandomFlashcard() else { return }
             _currentQuestion = randomFlashcard
             _userAnswer = ""
@@ -782,7 +770,6 @@ struct TicTacToeView: View
         }
         
         // Use selected flashcard
-        print("🎯 ADAPTIVE: Selected card \(candidate.flashcardId) for tactical score \(tacticalScore)")
         _currentQuestion = candidate.flashcard
         _userAnswer = ""
         _isAnswerCorrect = nil
@@ -967,16 +954,8 @@ struct TicTacToeView: View
                 sqlite3_finalize(statement)
             }
             
-            #if DEBUG_TTT
-            print("[TTT][SETUP] User theta: \(String(format: "%.3f", _userTheta))")
-            #endif
-            
             // Configure AI based on user theta
             _currentAIConfig = TTTAIConfig.adaptive(userTheta: _userTheta)
-            
-            #if DEBUG_TTT
-            print("[TTT][SETUP] AI config: depth=\(_currentAIConfig.depth) tau=\(String(format: "%.2f", _currentAIConfig.tau))")
-            #endif
             
             // Prefetch SM2 data for adaptive question selection
             _sm2Snapshots = _questionSelector.prefetchFlashcardData(userId: userId, setId: setId)
@@ -987,10 +966,6 @@ struct TicTacToeView: View
             
             // Start TTT session
             _currentSessionId = TTTSessionDAO.shared.startSession(userId: userId, setId: setId)
-            
-            #if DEBUG_TTT
-            print("[TTT][SETUP] Session started: \(_currentSessionId ?? -1)")
-            #endif
             
             // Clear AI transposition cache for the first game
             _aiEngine.clearCache()
@@ -1036,17 +1011,10 @@ struct TicTacToeView: View
             switch persistResult {
             case .success(let ids):
                 _lastCommitStatus = "success"
-                #if DEBUG_TTT
-                print("[TTT][FINISH] Game persisted successfully - session=\(ids.sessionId) game=\(ids.gameId)")
-                writeGameAnalyticsToJSON(gameId: ids.gameId, stats: _gameStats, aiConfig: _currentAIConfig, result: result)
-                #endif
             case .failure(let error):
                 _lastCommitStatus = "failed"
                 _showSaveError = true
                 _saveErrorMessage = error.message
-                #if DEBUG_TTT
-                print("[TTT][ERROR] Game persistence failed: \(error.message)")
-                #endif
             }
         }
         
@@ -1094,41 +1062,6 @@ struct TicTacToeView: View
             )
         }
     }
-    
-    // MARK: - Debug Analytics
-    
-    #if DEBUG_TTT
-    private func writeGameAnalyticsToJSON(gameId: Int64, stats: TTTGameStats, aiConfig: TTTAIConfig, result: String) {
-        let analytics: [String: Any] = [
-            "gameId": gameId,
-            "timestamp": ISO8601DateFormatter().string(from: Date()),
-            "userTheta": _userTheta,
-            "aiDepth": aiConfig.depth,
-            "aiTau": aiConfig.tau,
-            "questionsAsked": stats.totalMoves,
-            "accuracy": stats.humanAccuracy,
-            "avgQuestionTime": stats.avgQuestionTime,
-            "result": result,
-            "prunedNodes": _aiEngine.lastPrunedCount,
-            "cacheHits": _aiEngine.lastCacheHits,
-            "remediationTriggered": stats.remediationRequiredCount,
-            "commitStatus": _lastCommitStatus
-        ]
-        
-        let tempDir = FileManager.default.temporaryDirectory
-        let fileName = "ttt_game_\(gameId)_\(Date().timeIntervalSince1970).json"
-        let fileURL = tempDir.appendingPathComponent("memorix_ttt_logs").appendingPathComponent(fileName)
-        
-        do {
-            try FileManager.default.createDirectory(at: fileURL.deletingLastPathComponent(), withIntermediateDirectories: true)
-            let jsonData = try JSONSerialization.data(withJSONObject: analytics, options: .prettyPrinted)
-            try jsonData.write(to: fileURL)
-            print("[TTT][JSON] Analytics written to \(fileURL.path)")
-        } catch {
-            print("[TTT][JSON ERROR] Failed to write analytics: \(error)")
-        }
-    }
-    #endif
     
     // MARK: - Almost Dialog Handlers
     
@@ -1580,23 +1513,6 @@ struct TicTacToeView: View
                                     .font(.caption.weight(.medium))
                                     .foregroundStyle(AppColors.tertiaryText)
                                 
-                                // Debug scores section (if enabled)
-                                #if DEBUG
-                                if _showDebugScores {
-                                    DisclosureGroup("Debug Scores", isExpanded: .constant(true)) {
-                                        VStack(alignment: .leading, spacing: 4) {
-                                            ForEach(result.reasons, id: \.self) { reason in
-                                                Text(reason)
-                                                    .font(.system(.caption, design: .monospaced))
-                                                    .foregroundStyle(AppColors.tertiaryText)
-                                            }
-                                        }
-                                        .padding(.top, 8)
-                                    }
-                                    .font(.caption.weight(.medium))
-                                    .foregroundStyle(AppColors.tertiaryText)
-                                }
-                                #endif
                             }
                         }
                     }

@@ -223,7 +223,6 @@ struct SetDetailView: View
             Button("Delete", role: .destructive)
             {
                 // Password check is already done in the button that triggers showDeleteConfirm
-                print("[SetDetailView] Deleting set '\(set.name)' with selectionPath count: \(selectionPath.count)")
                 AllSetsActions.delete(.set(set), selectionPath: selectionPath, skipPasswordCheck: true)
             }
             Button("Cancel", role: .cancel) {}

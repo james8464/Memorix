@@ -139,9 +139,6 @@ extension AllSetsActions
         }
         catch
         {
-            #if DEBUG
-            print("[AllSetsActions] Paste failed: \(error.localizedDescription)")
-            #endif
         }
 
         notifyDataChanged()

@@ -121,12 +121,12 @@ struct TTTAIConfig {
     /// Lower tau → more deterministic (harder for user)
     /// Higher tau → more random (easier for user)
     private static func selectTau(for theta: Double) -> Double {
-        if theta < -1.5 { return 0.8 }       // Beginners: high randomness
+        if theta < -1.5 { return 0.8 }
         else if theta < -0.5 { return 0.7 }
-        else if theta < 0.5 { return 0.5 }   // Intermediate
+        else if theta < 0.5 { return 0.5 }
         else if theta < 1.5 { return 0.3 }
         else if theta < 2.5 { return 0.2 }
-        else { return 0.1 }                  // Experts: near-optimal play
+        else { return 0.1 }
     }
 }
 

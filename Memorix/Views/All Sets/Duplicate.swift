@@ -35,9 +35,6 @@ extension AllSetsActions
                 under: _root
             ) else
             {
-                #if DEBUG
-                print("[AllSetsActions] Folder not found for duplication: \(folder.name)")
-                #endif
                 return
             }
             if _sourceUrl.standardizedFileURL == _root.standardizedFileURL
@@ -63,9 +60,6 @@ extension AllSetsActions
             do
             {
                 try _fm.copyItem(at: _sourceUrl, to: _destUrl)
-                #if DEBUG
-                print("[AllSetsActions] Duplicated folder to: \(_destUrl.path)")
-                #endif
                 dbEnsureFolderRowForDuplicatedFolder(
                     sourceURL: _sourceUrl,
                     destURL: _destUrl
@@ -104,9 +98,6 @@ extension AllSetsActions
             }
             catch
             {
-                #if DEBUG
-                print("[AllSetsActions] Failed to duplicate folder: \(error.localizedDescription)")
-                #endif
             }
 
         case .set(let set):
@@ -115,9 +106,6 @@ extension AllSetsActions
                 under: _root
             ) else
             {
-                #if DEBUG
-                print("[AllSetsActions] Set file not found for duplication: \(set.name)")
-                #endif
                 return
             }
             let _parentUrl = _sourceUrl.deletingLastPathComponent()
@@ -138,9 +126,6 @@ extension AllSetsActions
             do
             {
                 try _fm.copyItem(at: _sourceUrl, to: _destUrl)
-                #if DEBUG
-                print("[AllSetsActions] Duplicated set to: \(_destUrl.path)")
-                #endif
                 dbInsertDuplicatedSet(
                     sourceURL: _sourceUrl,
                     destURL: _destUrl
@@ -156,9 +141,6 @@ extension AllSetsActions
             }
             catch
             {
-                #if DEBUG
-                print("[AllSetsActions] Failed to duplicate set: \(error.localizedDescription)")
-                #endif
             }
         }
     }

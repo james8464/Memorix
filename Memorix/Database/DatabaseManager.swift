@@ -419,10 +419,6 @@ public class DatabaseOperations {
             _ = sqlite3_step(stmt)
             sqlite3_finalize(stmt)
         }
-        
-        #if DEBUG
-        print("[DatabaseOperations] Updated flashcard and set progress — user_id=\(userId), flashcard_id=\(flashcardId), set_id=\(setId), quality=\(quality), cards_due_today=\(dueToday)")
-        #endif
     }
     
     // Helper function to get current ISO timestamp

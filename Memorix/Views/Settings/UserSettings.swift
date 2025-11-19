@@ -107,7 +107,6 @@ class UserSettingsManager: ObservableObject {
     /// Load settings from JSON file
     func loadSettings() {
         guard let fileURL = settingsFileURL() else {
-            print("Error: Could not get settings file URL")
             return
         }
         
@@ -115,15 +114,12 @@ class UserSettingsManager: ObservableObject {
             let data = try Data(contentsOf: fileURL)
             let decoder = JSONDecoder()
             settings = try decoder.decode(UserSettings.self, from: data)
-            print("Settings loaded successfully from: \(fileURL.path)")
         } catch {
-            print("Error loading settings: \(error.localizedDescription)")
             // Use default settings if file doesn't exist or can't be read
             settings = UserSettings()
             
             // If file doesn't exist, create it with default settings
             if !FileOperations.fileExists(at: fileURL) {
-                print("Settings file doesn't exist, creating with default values")
                 _ = saveSettings() // This will create the file with default settings
             }
         }
@@ -132,7 +128,6 @@ class UserSettingsManager: ObservableObject {
     /// Save settings to JSON file
     func saveSettings() -> Bool {
         guard let fileURL = settingsFileURL() else {
-            print("Error: Could not get settings file URL")
             return false
         }
         
@@ -141,7 +136,6 @@ class UserSettingsManager: ObservableObject {
         do {
             try FileOperations.createDirectoryIfNeeded(at: userFolderURL)
         } catch {
-            print("Error creating user folder: \(error.localizedDescription)")
             return false
         }
         
@@ -150,10 +144,8 @@ class UserSettingsManager: ObservableObject {
             encoder.outputFormatting = .prettyPrinted
             let data = try encoder.encode(settings)
             try data.write(to: fileURL)
-            print("Settings saved successfully to: \(fileURL.path)")
             return true
         } catch {
-            print("Error saving settings: \(error.localizedDescription)")
             return false
         }
     }

@@ -810,11 +810,6 @@ struct HomeView: View
                 
                 AppSearchBar
                 { _hit in
-                    #if DEBUG
-                    print(
-                        "[HomeView] Selected search hit: \(_hit.name) [\(_hit.type)] score=\(_hit.score)"
-                    )
-                    #endif
                 }
                 .frame(maxWidth: 360)
                 .zIndex(1000)

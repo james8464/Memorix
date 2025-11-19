@@ -59,9 +59,6 @@ extension AllSetsActions
             }
             catch
             {
-                #if DEBUG
-                print("[AllSetsActions] Combine failed: \(error.localizedDescription)")
-                #endif
                 Sound.error()
                 rr_showInfo(title: "Combine Failed", message: error.localizedDescription)
             }

@@ -589,12 +589,6 @@ struct SetPersistence
         }
 
         _ = sqlite3_exec(_db, "COMMIT;", nil, nil, nil)
-        #if DEBUG
-        print(
-            "[SetPersistence] Synced flashcards for set_id=\(_setId): " +
-            "inserted=\(_inserted), deleted=\(_deleted), kept=\(_kept), total=\(_newPairs.count)"
-        )
-        #endif
     }
 
     // migrates user progress from source sets into a target set and cleans up
@@ -631,11 +625,6 @@ struct SetPersistence
         let _setIdOpt = try? fetchSetId(forFilePath: targetURL.path, db: _db)
         guard let _setId = _setIdOpt, _setId != 0 else
         {
-            #if DEBUG
-            print(
-                "[SetPersistence] migrateProgressToTarget: target set id not found for \(targetURL.path)"
-            )
-            #endif
             return
         }
 

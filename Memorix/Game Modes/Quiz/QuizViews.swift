@@ -10,7 +10,6 @@ import Foundation
 
 // MARK: - QuizView
 
-// The main quiz view that displays questions and handles user interaction
 struct QuizView: View
 {
     let session: QuizSession
@@ -21,29 +20,6 @@ struct QuizView: View
     @Environment(\.dismiss) private var dismiss
     @State private var hoveringCard: Bool = false
 
-    // Reusable small views
-    @ViewBuilder private func StatRow(label: String, value: String) -> some View {
-        HStack {
-            Text(label).foregroundStyle(AppColors.secondaryText)
-            Spacer()
-            Text(value).foregroundStyle(AppColors.primaryText)
-        }
-    }
-
-    @ViewBuilder private func TypedFeedbackView(isCorrect: Bool?) -> some View {
-        if let isCorrect {
-            HStack {
-                Image(systemName: isCorrect ? "checkmark.circle.fill" : "xmark.circle.fill")
-                    .foregroundStyle(isCorrect ? AppColors.successColor : AppColors.errorColor)
-                Text(isCorrect ? "Correct!" : "Incorrect")
-                    .font(.system(size: 16, weight: .semibold))
-                    .foregroundStyle(isCorrect ? AppColors.successColor : AppColors.errorColor)
-                Spacer()
-            }
-            .padding(.horizontal, 4)
-            .transition(.opacity.combined(with: .scale(scale: 0.9)))
-        }
-    }
 
     init(
         session: QuizSession,
@@ -62,7 +38,9 @@ struct QuizView: View
         VStack(spacing: 0)
         {
             headerView()
-                .padding(EdgeInsets(top: 20, leading: 20, bottom: 8, trailing: 20))
+                .padding(.top, 20)
+                .padding(.horizontal, 20)
+                .padding(.bottom, 8)
             
             Spacer()
             
@@ -76,7 +54,9 @@ struct QuizView: View
             Spacer()
             
             navigationControlsView()
-                .padding(EdgeInsets(top: 8, leading: 20, bottom: 20, trailing: 20))
+                .padding(.top, 8)
+                .padding(.horizontal, 20)
+                .padding(.bottom, 20)
         }
         .frame(maxWidth: .infinity)
         .sheet(isPresented: $viewModel.showSummary)
@@ -109,10 +89,26 @@ struct QuizView: View
                 .font(.title2.weight(.semibold))
                 .foregroundStyle(AppColors.primaryText)
             
-            StatRow(label: "Total cards reviewed", value: "\(total)")
-            StatRow(label: "% correct", value: String(format: "%.0f%%", percent * 100))
-            StatRow(label: "Average difficulty", value: DifficultyLabeler.label(forAverage: avg))
-            StatRow(label: "Scheduled for tomorrow", value: "\(tomorrow)")
+            HStack {
+                Text("Total cards reviewed").foregroundStyle(AppColors.secondaryText)
+                Spacer()
+                Text("\(total)").foregroundStyle(AppColors.primaryText)
+            }
+            HStack {
+                Text("% correct").foregroundStyle(AppColors.secondaryText)
+                Spacer()
+                Text(String(format: "%.0f%%", percent * 100)).foregroundStyle(AppColors.primaryText)
+            }
+            HStack {
+                Text("Average difficulty").foregroundStyle(AppColors.secondaryText)
+                Spacer()
+                Text(DifficultyLabeler.label(forAverage: avg)).foregroundStyle(AppColors.primaryText)
+            }
+            HStack {
+                Text("Scheduled for tomorrow").foregroundStyle(AppColors.secondaryText)
+                Spacer()
+                Text("\(tomorrow)").foregroundStyle(AppColors.primaryText)
+            }
             
             Button("Done")
             {
@@ -153,17 +149,7 @@ struct QuizView: View
                     .foregroundStyle(.secondary)
             }
             Spacer()
-            Text("\(currentQuestionDisplay) / \(totalQuestionsDisplay)")
-                .monospacedDigit()
-                .font(.system(size: 14, weight: .semibold))
-                .foregroundStyle(AppColors.secondaryText)
-                .padding(.vertical, 6)
-                .padding(.horizontal, 10)
-                .background(
-                    RoundedRectangle(cornerRadius: 10, style: .continuous)
-                        .fill(Color.clear)
-                        .glassEffect(.regular, in: .rect(cornerRadius: 10))
-                )
+            progressBarView
         }
     }
 
@@ -260,39 +246,47 @@ struct QuizView: View
                 }
                 .animation(.easeInOut(duration: 0.2), value: viewModel.isAnswerCorrect)
             
-            TypedFeedbackView(isCorrect: viewModel.isAnswerCorrect)
+            if let isCorrect = viewModel.isAnswerCorrect {
+                HStack {
+                    Image(systemName: isCorrect ? "checkmark.circle.fill" : "xmark.circle.fill")
+                        .foregroundStyle(isCorrect ? AppColors.successColor : AppColors.errorColor)
+                    Text(isCorrect ? "Correct!" : "Incorrect")
+                        .font(.system(size: 16, weight: .semibold))
+                        .foregroundStyle(isCorrect ? AppColors.successColor : AppColors.errorColor)
+                    Spacer()
+                }
+                .padding(.horizontal, 4)
+                .transition(.opacity.combined(with: .scale(scale: 0.9)))
+            }
         }
         .frame(maxWidth: 820)
     }
     
     @ViewBuilder func multipleChoiceView() -> some View
     {
-        let columns = [
+        let cols = [
             GridItem(.flexible(minimum: 140), spacing: 14),
             GridItem(.flexible(minimum: 140), spacing: 14)
         ]
         
-        LazyVGrid(columns: columns, spacing: 14)
+        LazyVGrid(columns: cols, spacing: 14)
         {
-            ForEach(viewModel.answerOptions.indices, id: \.self)
-            { optionIndex in
-                let optionText = viewModel.answerOptions[optionIndex]
+            ForEach(viewModel.answerOptions.indices, id: \.self) { idx in
+                let text = viewModel.answerOptions[idx]
                 
-                Button(action: {
-                    viewModel.selectOption(index: optionIndex)
-                })
+                Button(action: { viewModel.selectOption(index: idx) })
                 {
                     ZStack(alignment: .leading)
                     {
                         RoundedRectangle(cornerRadius: 16, style: .continuous)
-                            .fill(optionBackgroundColor(index: optionIndex))
+                            .fill(optionBackgroundColor(index: idx))
                             .overlay(
                                 RoundedRectangle(cornerRadius: 16, style: .continuous)
                                     .stroke(AppColors.strongBorderColor, lineWidth: 1)
                             )
                         HStack(alignment: .top, spacing: 8)
                         {
-                            Text(quizParseSavedMarkup(optionText))
+                            Text(quizParseSavedMarkup(text))
                                 .font(.body.weight(.semibold))
                                 .foregroundStyle(AppColors.primaryText)
                                 .multilineTextAlignment(.leading)
@@ -303,12 +297,12 @@ struct QuizView: View
                         .padding(.vertical, 12)
                     }
                     .frame(maxWidth: .infinity, minHeight: 56, alignment: .leading)
-                    .opacity(optionOpacity(index: optionIndex))
+                    .opacity(optionOpacity(index: idx))
                 }
                 .buttonStyle(.plain)
                 .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-                .accessibilityLabel("Option \(optionIndex + 1): \(optionText)")
-                .accessibilityAddTraits(viewModel.selectedAnswerIndex == optionIndex ? .isSelected : [])
+                .accessibilityLabel("Option \(idx + 1): \(text)")
+                .accessibilityAddTraits(viewModel.selectedAnswerIndex == idx ? .isSelected : [])
                 .disabled(viewModel.selectedAnswerIndex != nil)
             }
         }
@@ -321,7 +315,6 @@ struct QuizView: View
     {
         HStack(spacing: 18)
         {
-            // Back button
             Button(action: { viewModel.goBack() })
             {
                 Image(systemName: "chevron.left")
@@ -334,7 +327,6 @@ struct QuizView: View
             .opacity(isBackDisabled ? 0.5 : 1.0)
             .keyboardShortcut(.leftArrow, modifiers: [])
 
-            // Forward button
             Button(action: { viewModel.goForward() })
             {
                 Image(systemName: "chevron.right")
@@ -366,6 +358,28 @@ struct QuizView: View
     
     // MARK: - Helper Methods
     
+    private var progressBarView: some View {
+        let prog = totalQuestionsDisplay > 0 ? Double(viewModel.currentQuestionIndex) / Double(totalQuestionsDisplay) : 0.0
+        
+        GeometryReader { geo in
+            ZStack(alignment: .leading) {
+                RoundedRectangle(cornerRadius: 6, style: .continuous)
+                    .fill(Color.clear)
+                    .glassEffect(.regular, in: .rect(cornerRadius: 6))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 6, style: .continuous)
+                            .stroke(AppColors.borderColor, lineWidth: 1)
+                    )
+                
+                RoundedRectangle(cornerRadius: 6, style: .continuous)
+                    .fill(AppColors.accentColor)
+                    .frame(width: geo.size.width * prog)
+            }
+        }
+        .frame(width: 120, height: 8)
+        .animation(.spring(response: 0.5, dampingFraction: 0.8, blendDuration: 0.2), value: viewModel.currentQuestionIndex)
+    }
+    
     private func onBackAction() {
         if let onBack { onBack() } else { dismiss() }
     }
@@ -373,6 +387,7 @@ struct QuizView: View
     private var currentQuestionDisplay: Int {
         min(viewModel.currentQuestionIndex + 1, min(viewModel.session.totalQuestions, viewModel.session.cards.count))
     }
+    
     private var totalQuestionsDisplay: Int {
         min(viewModel.session.totalQuestions, viewModel.session.cards.count)
     }
@@ -386,27 +401,28 @@ struct QuizView: View
         }
     }
     
-    func optionBackgroundColor(index: Int) -> Color
+    private func optionBackgroundColor(index: Int) -> Color
     {
-        if let selected = viewModel.selectedAnswerIndex {
-            if selected == index {
-                return (viewModel.isAnswerCorrect == true) ? AppColors.correctAnswerBackground : AppColors.incorrectAnswerBackground
-            }
-            if viewModel.isAnswerCorrect == false, let question = viewModel.currentQuestion {
-                let isCorrect = viewModel.answerOptions.indices.contains(index) && quizStripped(viewModel.answerOptions[index]).trimmingCharacters(in: .whitespacesAndNewlines) == question.plainDefinition
-                if isCorrect { return AppColors.correctAnswerBackground }
-            }
-            return AppColors.defaultAnswerBackground
+        guard let selected = viewModel.selectedAnswerIndex else {
+            return AppColors.selectedAnswerBackground
         }
-        return AppColors.selectedAnswerBackground
+        
+        if selected == index {
+            return (viewModel.isAnswerCorrect == true) ? AppColors.correctAnswerBackground : AppColors.incorrectAnswerBackground
+        }
+        
+        if viewModel.isAnswerCorrect == false, let question = viewModel.currentQuestion {
+            let isCorrect = viewModel.answerOptions.indices.contains(index) && quizStripped(viewModel.answerOptions[index]).trimmingCharacters(in: .whitespacesAndNewlines) == question.plainDefinition
+            if isCorrect { return AppColors.correctAnswerBackground }
+        }
+        
+        return AppColors.defaultAnswerBackground
     }
     
-    func optionOpacity(index: Int) -> Double
+    private func optionOpacity(index: Int) -> Double
     {
-        if let selected = viewModel.selectedAnswerIndex {
-            return selected == index ? 1.0 : 0.55
-        }
-        return 1.0
+        guard let selected = viewModel.selectedAnswerIndex else { return 1.0 }
+        return selected == index ? 1.0 : 0.55
     }
     
     private var typedAnswerBackgroundColor: Color {
@@ -431,7 +447,6 @@ struct QuizView: View
     {
         ZStack
         {
-            // Dimmed background
             Color.black.opacity(0.4)
                 .ignoresSafeArea()
                 .onTapGesture { /* Prevent dismissal by tapping outside */ }
@@ -440,7 +455,6 @@ struct QuizView: View
             {
                 VStack(spacing: 16)
                 {
-                    // Icon and title
                     VStack(spacing: 8)
                     {
                         Image(systemName: "questionmark.circle")
@@ -451,7 +465,6 @@ struct QuizView: View
                             .foregroundStyle(AppColors.primaryText)
                     }
                     
-                    // Explanation
                     VStack(spacing: 12)
                     {
                         Text("Your answer is close to the expected answer.")
@@ -459,7 +472,6 @@ struct QuizView: View
                             .foregroundStyle(AppColors.tertiaryText)
                             .multilineTextAlignment(.center)
                         
-                        // Show user answer
                         VStack(spacing: 8)
                         {
                             Text("Your answer:")
@@ -480,7 +492,6 @@ struct QuizView: View
                                 )
                         }
                         
-                        // Show expected answer
                         VStack(spacing: 8)
                         {
                             Text("Expected answer:")
@@ -501,30 +512,27 @@ struct QuizView: View
                                 )
                         }
                         
-                        // Show similarity score
                         if let result = viewModel.matchResult
                         {
-                            VStack(spacing: 8) {
-                                let similarityPercent = Int(result.score * 100)
-                                let thresholdCrossed = (result.score >= 0.72) ? "Correct" : (result.score >= 0.62 ? "Almost" : "Incorrect")
-                                Text("Similarity: \(similarityPercent)% (\(thresholdCrossed))")
-                                    .font(.caption.weight(.medium))
-                                    .foregroundStyle(AppColors.tertiaryText)
-                                
-                                if viewModel.showDebugScores {
-                                    DisclosureGroup("Debug Scores", isExpanded: .constant(true)) {
-                                        VStack(alignment: .leading, spacing: 4) {
-                                            ForEach(result.reasons, id: \.self) { reason in
-                                                Text(reason)
-                                                    .font(.system(.caption, design: .monospaced))
-                                                    .foregroundStyle(AppColors.tertiaryText)
-                                            }
+                            let pct = Int(result.score * 100)
+                            let threshold = (result.score >= 0.72) ? "Correct" : (result.score >= 0.62 ? "Almost" : "Incorrect")
+                            Text("Similarity: \(pct)% (\(threshold))")
+                                .font(.caption.weight(.medium))
+                                .foregroundStyle(AppColors.tertiaryText)
+                            
+                            if viewModel.showDebugScores {
+                                DisclosureGroup("Debug Scores", isExpanded: .constant(true)) {
+                                    VStack(alignment: .leading, spacing: 4) {
+                                        ForEach(result.reasons, id: \.self) { reason in
+                                            Text(reason)
+                                                .font(.system(.caption, design: .monospaced))
+                                                .foregroundStyle(AppColors.tertiaryText)
                                         }
-                                        .padding(.top, 8)
                                     }
-                                    .font(.caption.weight(.medium))
-                                    .foregroundStyle(AppColors.tertiaryText)
+                                    .padding(.top, 8)
                                 }
+                                .font(.caption.weight(.medium))
+                                .foregroundStyle(AppColors.tertiaryText)
                             }
                         }
                     }
@@ -533,7 +541,6 @@ struct QuizView: View
                 .padding(.horizontal, 24)
                 .padding(.bottom, 16)
                 
-                // Action buttons
                 VStack(spacing: 12)
                 {
                     Button(action: { viewModel.acceptAlmostAnswer() })

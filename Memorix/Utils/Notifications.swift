@@ -23,18 +23,6 @@ final class AchievementNotificationManager
     {
         UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge])
         { granted, error in
-            if let _error = error
-            {
-                print("[Notifications] Permission request error: \(_error.localizedDescription)")
-            }
-            else if granted
-            {
-                print("[Notifications] Notification permission granted")
-            }
-            else
-            {
-                print("[Notifications] Notification permission denied")
-            }
         }
     }
     
@@ -151,10 +139,6 @@ final class AchievementNotificationManager
         // Schedule the notification
         _center.add(_request)
         { error in
-            if let _error = error
-            {
-                print("[Notifications] Failed to show notification: \(_error.localizedDescription)")
-            }
         }
     }
 }
@@ -270,12 +254,10 @@ final class NotificationScheduler
                 { granted, error in
                     if let error = error
                     {
-                        print("[NotificationScheduler] Permission request error: \(error.localizedDescription)")
                         completion?(false)
                     }
                     else
                     {
-                        print("[NotificationScheduler] Permission \(granted ? "granted" : "denied")")
                         completion?(granted)
                     }
                 }
@@ -339,10 +321,6 @@ final class NotificationScheduler
             let request = UNNotificationRequest(identifier: identifier, content: content, trigger: trigger)
             
             notificationCenter.add(request) { error in
-                if let error = error
-                {
-                    print("[NotificationScheduler] Failed to schedule daily reminder: \(error.localizedDescription)")
-                }
             }
         }
     }
@@ -370,10 +348,6 @@ final class NotificationScheduler
         let request = UNNotificationRequest(identifier: identifier, content: content, trigger: trigger)
         
         notificationCenter.add(request) { error in
-            if let error = error
-            {
-                print("[NotificationScheduler] Failed to schedule streak reminder: \(error.localizedDescription)")
-            }
         }
     }
     
@@ -402,11 +376,7 @@ final class NotificationScheduler
         let request = UNNotificationRequest(identifier: identifier, content: content, trigger: nil)
         
         notificationCenter.add(request) { [weak self] error in
-            if let error = error
-            {
-                print("[NotificationScheduler] Failed to send streak reminder: \(error.localizedDescription)")
-            }
-            else
+            if error == nil
             {
                 self?.incrementTodayCount()
             }
@@ -417,7 +387,6 @@ final class NotificationScheduler
     func cancelAllNotifications()
     {
         notificationCenter.removeAllPendingNotificationRequests()
-        print("[NotificationScheduler] Cancelled all scheduled notifications")
     }
     
     /// Cancels specific notification types

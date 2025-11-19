@@ -219,9 +219,6 @@ struct AllSetsView: View
             {
                 let idx = try SearchIndex(username: username)
                 let segments = try idx.pathForNode(id: hit.id)
-                #if DEBUG
-                print("[AllSetsView] Navigating to path: \(segments.map { $0.name }.joined(separator: "/"))")
-                #endif
                 DispatchQueue.main.async
                 {
                     navigateToPath(segments)
@@ -600,8 +597,6 @@ fileprivate struct ColumnRow: View
             Button("Delete", role: .destructive)
             {
                 // Password check is already done in the button that triggers showDeleteConfirm
-                print("[AllSetsView] Context menu delete called for: \(node.name)")
-                print("[AllSetsView] Context menu selectionPath count: \(selectionPath.count)")
                 AllSetsActions.delete(node, selectionPath: selectionPath, skipPasswordCheck: true)
             }
             Button("Cancel", role: .cancel) {}

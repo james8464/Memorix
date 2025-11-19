@@ -18,10 +18,7 @@ struct MemorixApp: App
     {
         do
         {
-            let _url = try DatabaseManager.ensureDatabaseExists()
-            #if DEBUG
-            print("Database ready at: \(_url.path)")
-            #endif
+            _ = try DatabaseManager.ensureDatabaseExists()
         }
         catch
         {

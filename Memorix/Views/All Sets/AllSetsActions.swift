@@ -24,9 +24,6 @@ public extension AllSetsActions
     // prints a not implemented message in debug builds
     static func notImplemented(_ message: String = "")
     {
-        #if DEBUG
-        print("[AllSetsActions] Not implemented: \(message)")
-        #endif
     }
 
     // posts a notification to refresh deck data and cleans unused media
@@ -116,9 +113,6 @@ public extension AllSetsActions
               FileManager.default.fileExists(atPath: fileURL.path)
         else
         {
-            #if DEBUG
-            print("[AllSetsActions] Cannot share: file not found for set \(setName)")
-            #endif
             return
         }
         
@@ -145,9 +139,6 @@ public extension AllSetsActions
               FileManager.default.fileExists(atPath: sourceURL.path)
         else
         {
-            #if DEBUG
-            print("[AllSetsActions] Cannot export: file not found for set \(setName)")
-            #endif
             return
         }
         
@@ -165,15 +156,9 @@ public extension AllSetsActions
                     do
                     {
                         try FileManager.default.copyItem(at: sourceURL, to: destinationURL)
-                        #if DEBUG
-                        print("[AllSetsActions] Exported set to \(destinationURL.path)")
-                        #endif
                     }
                     catch
                     {
-                        #if DEBUG
-                        print("[AllSetsActions] Failed to export: \(error.localizedDescription)")
-                        #endif
                     }
                 }
             }

@@ -411,6 +411,8 @@
 				ENABLE_USER_SELECTED_FILES = readwrite;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Memorix uses your microphone to enable voice input for searching your flashcards and study materials.";
+				INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "Memorix uses speech recognition to convert your voice input into text for searching your flashcards and study materials.";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/../Frameworks",
@@ -442,6 +444,8 @@
 				ENABLE_USER_SELECTED_FILES = readwrite;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Memorix uses your microphone to enable voice input for searching your flashcards and study materials.";
+				INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "Memorix uses speech recognition to convert your voice input into text for searching your flashcards and study materials.";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/../Frameworks",

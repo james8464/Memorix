@@ -636,7 +636,6 @@ struct NewSetView: View
                 if sqlite3_step(stmt) == SQLITE_DONE {
                     let quizDeleted = Int(sqlite3_changes(db))
                     deletedItems += quizDeleted
-                    print("🗑️ Deleted \(quizDeleted) Quiz session(s)")
                 }
                 sqlite3_finalize(stmt)
             }
@@ -649,7 +648,6 @@ struct NewSetView: View
                 if sqlite3_step(stmt) == SQLITE_DONE {
                     let frDeleted = Int(sqlite3_changes(db))
                     deletedItems += frDeleted
-                    print("🗑️ Deleted \(frDeleted) Flashcard Review session(s)")
                 }
                 sqlite3_finalize(stmt)
             }
@@ -662,7 +660,6 @@ struct NewSetView: View
                 if sqlite3_step(stmt) == SQLITE_DONE {
                     let tttDeleted = Int(sqlite3_changes(db))
                     deletedItems += tttDeleted
-                    print("🗑️ Deleted \(tttDeleted) TicTacToe session(s)")
                 }
                 sqlite3_finalize(stmt)
             }
@@ -675,7 +672,6 @@ struct NewSetView: View
                 if sqlite3_step(stmt) == SQLITE_DONE {
                     let blocksDeleted = Int(sqlite3_changes(db))
                     deletedItems += blocksDeleted
-                    print("🗑️ Deleted \(blocksDeleted) Blocks session(s)")
                 }
                 sqlite3_finalize(stmt)
             }
@@ -1538,8 +1534,6 @@ private struct CardDraftRow: View
                         }
                     }
                 }
-            } else {
-                print("[NewSetView] user cancelled picking media for \(whereToAttach)")
             }
         }
     }

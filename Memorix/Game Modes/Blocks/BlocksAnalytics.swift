@@ -52,7 +52,6 @@ class PlacementTracker {
             let jsonData = try JSONSerialization.data(withJSONObject: jsonDict, options: [])
             return String(data: jsonData, encoding: .utf8) ?? "{}"
         } catch {
-            print("[BlocksAnalytics] Error converting to JSON: \(error)")
             return "{}"
         }
     }

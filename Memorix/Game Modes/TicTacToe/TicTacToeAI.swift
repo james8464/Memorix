@@ -32,9 +32,7 @@ class TicTacToeAIEngine {
         tau: Double,
         player: TicTacToePlayer = .o
     ) -> TicTacToePosition {
-        #if DEBUG_TTT
-        print("🧠 AI ENGINE: Starting minimax with depth=\(depth) tau=\(tau)")
-        #endif
+
         
         // Reset statistics
         lastPrunedCount = 0
@@ -48,14 +46,8 @@ class TicTacToeAIEngine {
         // Call clearCache() at the start of each new game to reset it
         
         let emptyPositions = getEmptyPositions(board: board)
-        #if DEBUG_TTT
-        print("🧠 AI ENGINE: Found \(emptyPositions.count) empty positions")
-        #endif
         
         guard !emptyPositions.isEmpty else {
-            #if DEBUG_TTT
-            print("🧠 AI ENGINE: No empty positions, using fallback")
-            #endif
             return TicTacToePosition(0, 0)
         }
         
@@ -64,9 +56,6 @@ class TicTacToeAIEngine {
             var testBoard = board
             testBoard[position.row][position.column] = .occupied(player)
             if hasWon(board: testBoard, player: player) {
-                #if DEBUG_TTT
-                print("🎯 AI: Immediate win at (\(position.row),\(position.column))")
-                #endif
                 return position
             }
         }
@@ -77,17 +66,11 @@ class TicTacToeAIEngine {
             var testBoard = board
             testBoard[position.row][position.column] = .occupied(opponent)
             if hasWon(board: testBoard, player: opponent) {
-                #if DEBUG_TTT
-                print("🛡️ AI: Blocking opponent win at (\(position.row),\(position.column))")
-                #endif
                 return position
             }
         }
         
         // PRIORITY 3: Use minimax for strategic moves
-        #if DEBUG_TTT
-        print("🧠 AI ENGINE: Using minimax for strategic evaluation")
-        #endif
         
         // Evaluate all possible moves
         var movesWithScores: [(position: TicTacToePosition, score: Double)] = []
@@ -111,31 +94,12 @@ class TicTacToeAIEngine {
         // Sort moves by score (best first)
         movesWithScores.sort { $0.score > $1.score }
         
-        #if DEBUG_TTT
-        print("🧠 AI ENGINE: Evaluated \(nodesEvaluated) nodes, pruned \(lastPrunedCount), cache hits \(lastCacheHits)")
-        print("🧠 AI ENGINE: All moves: \(movesWithScores.map { "(\($0.position.row),\($0.position.column)):\(String(format: "%.1f", $0.score))" }.joined(separator: " "))")
-        #endif
-        
         // Filter out terrible moves (losing positions) unless no choice
         let viableMoves = movesWithScores.filter { $0.score > -5.0 }
         let finalMoves = viableMoves.isEmpty ? movesWithScores : viableMoves
         
-        #if DEBUG_TTT
-        if viableMoves.isEmpty {
-            print("⚠️ AI ENGINE: No viable moves (all losing), using best of bad options")
-        } else {
-            print("🧠 AI ENGINE: Viable moves (score > -5): \(finalMoves.prefix(3).map { "(\($0.position.row),\($0.position.column)):\(String(format: "%.1f", $0.score))" }.joined(separator: " "))")
-        }
-        #endif
-        
         // Select move using temperature-based softmax
         let selectedPosition = selectMoveWithTemperature(moves: finalMoves, tau: tau)
-        
-        #if DEBUG_TTT
-        if let selectedScore = movesWithScores.first(where: { $0.position == selectedPosition })?.score {
-            print("🧠 AI ENGINE: Selected move: (\(selectedPosition.row),\(selectedPosition.column)) score=\(String(format: "%.1f", selectedScore))")
-        }
-        #endif
         
         return selectedPosition
     }
@@ -169,10 +133,6 @@ class TicTacToeAIEngine {
         
         // Check terminal states
         if let terminalScore = evaluateTerminal(board: board, player: player, depth: depth) {
-            // Debug terminal state detection (only at shallow depths to avoid spam)
-            if depth >= 3 {
-                print("🔍 Terminal: score=\(terminalScore) depth=\(depth) maximizing=\(maximizing)")
-            }
             return (score: terminalScore, position: nil)
         }
         

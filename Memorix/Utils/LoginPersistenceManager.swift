@@ -96,7 +96,6 @@ class LoginPersistenceManager: ObservableObject
         }
         catch
         {
-            print("Failed to save login state: \(error)")
         }
     }
     
@@ -134,7 +133,6 @@ class LoginPersistenceManager: ObservableObject
             
             guard _validateToken(_tokenData) else
             {
-                print("Invalid or expired token - clearing login state")
                 _clearLoginState()
                 return
             }
@@ -144,7 +142,6 @@ class LoginPersistenceManager: ObservableObject
         }
         catch
         {
-            print("Failed to load login state: \(error)")
             shouldRememberUser = false
             rememberedUsername = nil
         }
