@@ -204,8 +204,12 @@ public final class AnswerEvaluator
             ("\\bsmaller memory footprint\\b", "lower memory"),
             ("\\bno more memory\\b", "less memory"),
             ("\\bno longer faster\\b", "not faster"),
-            ("\\boptimised\\b", "optimized"),
-            ("\\bbehaviour\\b", "behavior"),
+            ("\\boptimized\\b", "optimised"),
+            ("\\boptimize\\b", "optimise"),
+            ("\\boptimizing\\b", "optimising"),
+            ("\\boptimizes\\b", "optimises"),
+            ("\\boptimization\\b", "optimisation"),
+            ("\\bbehavior\\b", "behaviour"),
             ("\\bthe actual\\b", ""),
             ("\\bthe specific\\b", ""),
             ("\\bthe particular\\b", ""),
@@ -482,15 +486,12 @@ public final class AnswerEvaluator
         
         if _keyCount <= 3
         {
-            // Shift weight toward edit similarity for short defs
             _wEdit += 0.15
             _wToken -= 0.10
             _wCoverage -= 0.05
-            // Relax thresholds a touch
             _correctT -= 0.05
             _softT -= 0.05
             _almostT -= 0.05
-            // Loosen coverage gates slightly
             _minCovSoft -= 0.10
             _minCovAlmost -= 0.10
         }

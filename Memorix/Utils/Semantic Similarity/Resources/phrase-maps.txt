@@ -15,9 +15,13 @@ smaller memory footprint -> lower memory
 no more memory -> less memory
 no longer faster -> not faster
 
-# British/US variants
-optimised -> optimized
-behaviour -> behavior
+# British/US variants (normalise to British English)
+optimized -> optimised
+optimize -> optimise
+optimizing -> optimising
+optimizes -> optimises
+optimization -> optimisation
+behavior -> behaviour
 
 # Common extra words that students add (make them more forgiving)
 the actual -> 

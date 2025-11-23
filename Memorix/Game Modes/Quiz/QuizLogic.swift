@@ -35,6 +35,10 @@ class QuizViewModel: ObservableObject
     @Published var showDebugScores: Bool = false
     @Published var userAnswer: String = ""
     @Published var correctAnswer: String = ""
+    
+    // AI Verification functionality
+    @Published var aiVerificationResult: AIVerificationResult?
+    @Published var isVerifyingWithAI: Bool = false
 
     let session: QuizSession
 
@@ -309,12 +313,22 @@ class QuizViewModel: ObservableObject
                 self.typedAnswer = ""
             }
             self.isAnswerCorrect = answerCorrectness[currentQuestionIndex]
+            // Clear matchResult when loading a question that's already been answered
+            // This prevents the almost modal from showing for already-processed questions
+            if answerCorrectness[currentQuestionIndex] != nil
+            {
+                self.matchResult = nil
+                self.almostModalProcessed = true
+            }
         } 
         else 
         {
             self.selectedAnswerIndex = nil
             // Don't reset isAnswerCorrect for new questions - let it persist until user moves forward
             self.typedAnswer = ""
+            // Clear matchResult for new questions
+            self.matchResult = nil
+            self.almostModalProcessed = false
         }
 
         // Use cached options or create new ones (only for multiple choice)
@@ -441,6 +455,8 @@ class QuizViewModel: ObservableObject
                 
             case .incorrect:
                 self.isAnswerCorrect = false
+                // Reset AI verification when answer is marked incorrect
+                self.aiVerificationResult = nil
                 // Play incorrect answer sound
                 Sound.wrongAnswerQuiz()
             }
@@ -451,6 +467,55 @@ class QuizViewModel: ObservableObject
                 typedAnswers[currentQuestionIndex] = typedAnswer
                 answerCorrectness[currentQuestionIndex] = self.isAnswerCorrect
                 print("[Quiz] Saved answer at index \(currentQuestionIndex): '\(typedAnswer)' correct=\(self.isAnswerCorrect?.description ?? "nil")")
+            }
+        }
+    }
+    
+    // MARK: - AI Verification
+    
+    /// Verifies the current answer using Apple's NaturalLanguage framework
+    /// Only available when answer is marked as incorrect
+    func verifyWithAI()
+    {
+        guard isAnswerCorrect == false,
+              let question = currentQuestion else
+        {
+            return
+        }
+        
+        isVerifyingWithAI = true
+        
+        // Perform verification on background thread
+        Task
+        {
+            // Use the correct answer - quiz shows term, user provides definition
+            // So canonical answer should be question.plainDefinition
+            let canonicalAnswer = question.plainDefinition
+            
+            let result = AIAnswerVerifier.verify(
+                userAnswer: userAnswer,
+                canonicalAnswers: [canonicalAnswer]
+            )
+            
+            await MainActor.run
+            {
+                self.aiVerificationResult = result
+                self.isVerifyingWithAI = false
+                
+                // If AI says it's correct, update the answer correctness
+                if result.isCorrect
+                {
+                    self.isAnswerCorrect = true
+                    self.score += 1
+                    // Clear matchResult to prevent almost modal from reappearing
+                    self.matchResult = nil
+                    self.almostModalProcessed = true
+                    // Update the stored correctness
+                    if currentQuestionIndex < answerCorrectness.count
+                    {
+                        answerCorrectness[currentQuestionIndex] = true
+                    }
+                }
             }
         }
     }

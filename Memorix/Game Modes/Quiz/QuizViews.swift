@@ -223,6 +223,31 @@ struct QuizView: View
     {
         VStack(spacing: 16)
         {
+            // TEMPORARY: Display correct answer for testing
+            if let question = viewModel.currentQuestion
+            {
+                VStack(alignment: .leading, spacing: 4)
+                {
+                    Text("Expected Answer (for testing):")
+                        .font(.caption)
+                        .foregroundStyle(AppColors.secondaryText)
+                    Text(question.plainDefinition)
+                        .font(.system(size: 14, weight: .medium))
+                        .foregroundStyle(AppColors.accentColor)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 8)
+                        .background(
+                            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                .fill(AppColors.accentColor.opacity(0.1))
+                        )
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                .stroke(AppColors.accentColor.opacity(0.3), lineWidth: 1)
+                        )
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            
             TextField("Type your answer here...", text: $viewModel.typedAnswer)
                 .textFieldStyle(.plain)
                 .font(.system(size: 18, weight: .medium))
@@ -247,13 +272,67 @@ struct QuizView: View
                 .animation(.easeInOut(duration: 0.2), value: viewModel.isAnswerCorrect)
             
             if let isCorrect = viewModel.isAnswerCorrect {
-                HStack {
-                    Image(systemName: isCorrect ? "checkmark.circle.fill" : "xmark.circle.fill")
-                        .foregroundStyle(isCorrect ? AppColors.successColor : AppColors.errorColor)
-                    Text(isCorrect ? "Correct!" : "Incorrect")
-                        .font(.system(size: 16, weight: .semibold))
-                        .foregroundStyle(isCorrect ? AppColors.successColor : AppColors.errorColor)
-                    Spacer()
+                VStack(spacing: 12) {
+                    HStack {
+                        Image(systemName: isCorrect ? "checkmark.circle.fill" : "xmark.circle.fill")
+                            .foregroundStyle(isCorrect ? AppColors.successColor : AppColors.errorColor)
+                        Text(isCorrect ? "Correct!" : "Incorrect")
+                            .font(.system(size: 16, weight: .semibold))
+                            .foregroundStyle(isCorrect ? AppColors.successColor : AppColors.errorColor)
+                        Spacer()
+                    }
+                    
+                    // Show "Verify with AI" button only when answer is incorrect
+                    if !isCorrect {
+                        Button(action: {
+                            viewModel.verifyWithAI()
+                        }) {
+                            HStack {
+                                if viewModel.isVerifyingWithAI {
+                                    ProgressView()
+                                        .scaleEffect(0.8)
+                                        .progressViewStyle(CircularProgressViewStyle(tint: .white))
+                                } else {
+                                    Image(systemName: "sparkles")
+                                }
+                                Text(viewModel.isVerifyingWithAI ? "Verifying..." : "Verify with AI")
+                                    .font(.system(size: 14, weight: .medium))
+                            }
+                            .foregroundColor(.white)
+                            .padding(.horizontal, 16)
+                            .padding(.vertical, 10)
+                            .background(
+                                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                    .fill(AppColors.accentColor)
+                            )
+                        }
+                        .buttonStyle(.plain)
+                        .disabled(viewModel.isVerifyingWithAI)
+                        
+                        // Show AI verification result if available
+                        if let aiResult = viewModel.aiVerificationResult {
+                            HStack {
+                                Image(systemName: aiResult.isCorrect ? "checkmark.circle.fill" : "xmark.circle.fill")
+                                    .foregroundStyle(aiResult.isCorrect ? AppColors.successColor : AppColors.errorColor)
+                                VStack(alignment: .leading, spacing: 4) {
+                                    Text(aiResult.isCorrect ? "AI Verification: Correct" : "AI Verification: Incorrect")
+                                        .font(.system(size: 14, weight: .semibold))
+                                        .foregroundStyle(aiResult.isCorrect ? AppColors.successColor : AppColors.errorColor)
+                                    Text(aiResult.explanation)
+                                        .font(.system(size: 12))
+                                        .foregroundStyle(AppColors.secondaryText)
+                                }
+                                Spacer()
+                            }
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 8)
+                            .background(
+                                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                    .fill(aiResult.isCorrect ? AppColors.successColor.opacity(0.1) : AppColors.errorColor.opacity(0.1))
+                            )
+                            .transition(.opacity.combined(with: .scale(scale: 0.9)))
+                        }
+                    }
                 }
                 .padding(.horizontal, 4)
                 .transition(.opacity.combined(with: .scale(scale: 0.9)))
@@ -361,7 +440,7 @@ struct QuizView: View
     private var progressBarView: some View {
         let prog = totalQuestionsDisplay > 0 ? Double(viewModel.currentQuestionIndex) / Double(totalQuestionsDisplay) : 0.0
         
-        GeometryReader { geo in
+        return GeometryReader { geo in
             ZStack(alignment: .leading) {
                 RoundedRectangle(cornerRadius: 6, style: .continuous)
                     .fill(Color.clear)
@@ -552,12 +631,17 @@ struct QuizView: View
                             Text("Accept as Correct")
                                 .font(.body.weight(.semibold))
                         }
-                        .foregroundStyle(.white)
+                        .foregroundStyle(AppColors.successColor)
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 14)
                         .background(
                             RoundedRectangle(cornerRadius: 14, style: .continuous)
-                                .fill(AppColors.successColor)
+                                .fill(Color.clear)
+                                .glassEffect(.regular, in: .rect(cornerRadius: 14))
+                        )
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                .stroke(AppColors.successColor.opacity(0.4), lineWidth: 1)
                         )
                     }
                     .buttonStyle(.plain)
@@ -571,12 +655,17 @@ struct QuizView: View
                             Text("This is Wrong")
                                 .font(.body.weight(.semibold))
                         }
-                        .foregroundStyle(.white)
+                        .foregroundStyle(AppColors.errorColor)
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 14)
                         .background(
                             RoundedRectangle(cornerRadius: 14, style: .continuous)
-                                .fill(AppColors.errorColor)
+                                .fill(Color.clear)
+                                .glassEffect(.regular, in: .rect(cornerRadius: 14))
+                        )
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                .stroke(AppColors.errorColor.opacity(0.4), lineWidth: 1)
                         )
                     }
                     .buttonStyle(.plain)
