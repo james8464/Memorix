@@ -26,7 +26,6 @@ final class CoreMLTokenizer
         loadVocabulary()
     }
     
-    /// Loads the BERT vocabulary from vocab.txt file
     private func loadVocabulary()
     {
         guard let vocabPath = Bundle.main.path(
@@ -35,7 +34,6 @@ final class CoreMLTokenizer
             inDirectory: "Utils/Semantic Similarity/Resources"
         ) else
         {
-            print("[CoreMLTokenizer] WARNING: Could not find vocab.txt, using fallback tokenization")
             return
         }
         
@@ -53,11 +51,10 @@ final class CoreMLTokenizer
             }
             
             vocabularyLoaded = true
-            print("[CoreMLTokenizer] Loaded vocabulary: \(vocabulary.count) tokens")
         }
         catch
         {
-            print("[CoreMLTokenizer] ERROR loading vocabulary: \(error)")
+            // Vocabulary failed to load, will use fallback tokenization
         }
     }
     

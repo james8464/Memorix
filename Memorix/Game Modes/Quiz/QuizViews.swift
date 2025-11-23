@@ -598,21 +598,6 @@ struct QuizView: View
                             Text("Similarity: \(pct)% (\(threshold))")
                                 .font(.caption.weight(.medium))
                                 .foregroundStyle(AppColors.tertiaryText)
-                            
-                            if viewModel.showDebugScores {
-                                DisclosureGroup("Debug Scores", isExpanded: .constant(true)) {
-                                    VStack(alignment: .leading, spacing: 4) {
-                                        ForEach(result.reasons, id: \.self) { reason in
-                                            Text(reason)
-                                                .font(.system(.caption, design: .monospaced))
-                                                .foregroundStyle(AppColors.tertiaryText)
-                                        }
-                                    }
-                                    .padding(.top, 8)
-                                }
-                                .font(.caption.weight(.medium))
-                                .foregroundStyle(AppColors.tertiaryText)
-                            }
                         }
                     }
                 }

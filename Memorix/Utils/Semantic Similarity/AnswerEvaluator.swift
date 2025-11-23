@@ -17,8 +17,7 @@ public struct EvaluationResult
     /// Composite similarity score (0.0 to 1.0)
     public let score: Double
     
-    /// Array of component scores and rule notes for debugging/tuning
-    /// Example: ["edit:0.92", "token:0.70", "char:0.68", "cov:0.62", "negTrap:no"]
+    /// Array of component scores and rule notes
     public let reasons: [String]
     
     public init(

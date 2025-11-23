@@ -32,7 +32,6 @@ class QuizViewModel: ObservableObject
     
     // Almost Correct functionality
     @Published var matchResult: EvaluationResult?
-    @Published var showDebugScores: Bool = false
     @Published var userAnswer: String = ""
     @Published var correctAnswer: String = ""
     
