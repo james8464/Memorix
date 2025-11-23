@@ -291,19 +291,24 @@ struct QuizView: View
                                 if viewModel.isVerifyingWithAI {
                                     ProgressView()
                                         .scaleEffect(0.8)
-                                        .progressViewStyle(CircularProgressViewStyle(tint: .white))
+                                        .progressViewStyle(CircularProgressViewStyle(tint: AppColors.accentColor))
                                 } else {
                                     Image(systemName: "sparkles")
                                 }
                                 Text(viewModel.isVerifyingWithAI ? "Verifying..." : "Verify with AI")
                                     .font(.system(size: 14, weight: .medium))
                             }
-                            .foregroundColor(.white)
+                            .foregroundStyle(AppColors.accentColor)
                             .padding(.horizontal, 16)
                             .padding(.vertical, 10)
                             .background(
                                 RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                    .fill(AppColors.accentColor)
+                                    .fill(Color.clear)
+                                    .glassEffect(.regular, in: .rect(cornerRadius: 10))
+                            )
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                    .stroke(AppColors.accentColor.opacity(0.4), lineWidth: 1)
                             )
                         }
                         .buttonStyle(.plain)

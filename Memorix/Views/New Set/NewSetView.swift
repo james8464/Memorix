@@ -190,27 +190,32 @@ struct NewSetView: View
             Text(clearDataMessage)
         }
         .sheet(isPresented: $showImportSheet) {
-            ImportCardsSheet(isPresented: $showImportSheet, onImport: { pairs in
-                var i = 0
+            ImportCardsSheet(isPresented: $showImportSheet) { pairs in
+                // Fill empty drafts first
+                var pairIndex = 0
                 for idx in drafts.indices {
-                    let tBlank = String(drafts[idx].term.characters).trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-                    let dBlank = String(drafts[idx].definition.characters).trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-                    if tBlank && dBlank && i < pairs.count {
-                        let t = applyEditorDefaults(AttributedString(pairs[i].0))
-                        let d = applyEditorDefaults(AttributedString(pairs[i].1))
-                        drafts[idx].term = t
-                        drafts[idx].definition = d
-                        i += 1
+                    let termBlank = String(drafts[idx].term.characters).trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                    let defBlank = String(drafts[idx].definition.characters).trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                    
+                    if termBlank && defBlank && pairIndex < pairs.count {
+                        let term = applyEditorDefaults(AttributedString(pairs[pairIndex].0))
+                        let definition = applyEditorDefaults(AttributedString(pairs[pairIndex].1))
+                        drafts[idx].term = term
+                        drafts[idx].definition = definition
+                        pairIndex += 1
                     }
                 }
-                while i < pairs.count {
-                    let t = applyEditorDefaults(AttributedString(pairs[i].0))
-                    let d = applyEditorDefaults(AttributedString(pairs[i].1))
-                    drafts.append(CardDraft(term: t, definition: d))
-                    i += 1
+                
+                // Add remaining pairs as new drafts
+                while pairIndex < pairs.count {
+                    let term = applyEditorDefaults(AttributedString(pairs[pairIndex].0))
+                    let definition = applyEditorDefaults(AttributedString(pairs[pairIndex].1))
+                    drafts.append(CardDraft(term: term, definition: definition))
+                    pairIndex += 1
                 }
+                
                 isSaved = false
-            })
+            }
         }
         .sheet(isPresented: $showSaveLocationSelector) {
             if let root = UserSession.getCurrentUserRoot() {
@@ -386,7 +391,9 @@ struct NewSetView: View
                             saveSet()
                         }
                         .disabled(validCards.isEmpty)
-                        GlassPillButton(title: "Import", systemImage: "square.and.arrow.down") { showImportSheet = true }
+                        GlassPillButton(title: "Import", systemImage: "square.and.arrow.down") {
+                            showImportSheet = true
+                        }
                         GlowingPillButton(title: "Generate", systemImage: "sparkles") {}
                     }
                 }
