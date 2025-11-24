@@ -326,8 +326,21 @@ final class NotificationScheduler
     }
     
     /// Schedules streak reminders (evening check if no session today)
+    /// Only schedules if user is signed in (has valid remembered login)
     private func scheduleStreakReminders(userId: Int)
     {
+        // Only schedule if user is signed in (has "Remember me" checked)
+        guard LoginPersistenceManager.shared.hasValidRememberedLogin,
+              let rememberedUsername = LoginPersistenceManager.shared.rememberedUsername else {
+            return
+        }
+        
+        // Verify the remembered username matches the current session
+        guard let currentUsername = UserSession.currentUsername,
+              currentUsername == rememberedUsername else {
+            return
+        }
+        
         // Schedule for 8 PM daily to check if user hasn't studied
         var dateComponents = DateComponents()
         dateComponents.hour = 20 // 8 PM
@@ -342,7 +355,7 @@ final class NotificationScheduler
         content.categoryIdentifier = "STUDY_REMINDER"
         
         // Add user info to check streak when notification fires
-        content.userInfo = ["type": "streak_reminder", "userId": userId]
+        content.userInfo = ["type": "streak_reminder", "userId": userId, "username": rememberedUsername]
         
         let identifier = "streak_reminder"
         let request = UNNotificationRequest(identifier: identifier, content: content, trigger: trigger)
@@ -402,6 +415,72 @@ final class NotificationScheduler
             let identifiers = requests.map { "\($0.identifier) - \($0.content.title)" }
             completion(identifiers)
         }
+    }
+}
+
+// MARK: - Notification Delegate
+
+/// Handles notification delivery and filters streak reminders based on user state
+class MemorixNotificationDelegate: NSObject, UNUserNotificationCenterDelegate {
+    static let shared = MemorixNotificationDelegate()
+    
+    private override init() {
+        super.init()
+    }
+    
+    /// Called when a notification is about to be delivered
+    /// Use this to filter notifications before they're shown
+    func userNotificationCenter(
+        _ center: UNUserNotificationCenter,
+        willPresent notification: UNNotification,
+        withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void
+    ) {
+        let userInfo = notification.request.content.userInfo
+        
+        // Check if this is a streak reminder
+        if let type = userInfo["type"] as? String, type == "streak_reminder" {
+            // Only show notification if:
+            // 1. User is signed in (has valid remembered login)
+            // 2. The username matches the remembered user
+            // 3. User hasn't done their streak today
+            
+            guard LoginPersistenceManager.shared.hasValidRememberedLogin,
+                  let rememberedUsername = LoginPersistenceManager.shared.rememberedUsername,
+                  let notificationUsername = userInfo["username"] as? String,
+                  rememberedUsername == notificationUsername,
+                  let userId = userInfo["userId"] as? Int else {
+                // Don't show notification - user not signed in or username mismatch
+                completionHandler([])
+                return
+            }
+            
+            // Check if user has already done their streak today
+            let activeDays = StreakTracker.shared.getActiveDays(userId: userId)
+            let formatter = DateFormatter()
+            formatter.dateFormat = "yyyy-MM-dd"
+            let today = formatter.string(from: Date())
+            
+            if activeDays.contains(today) {
+                // User already did their streak today, don't show notification
+                completionHandler([])
+                return
+            }
+            
+            // All conditions met - show the notification
+            completionHandler([.banner, .sound, .badge])
+        } else {
+            // Not a streak reminder, show normally
+            completionHandler([.banner, .sound, .badge])
+        }
+    }
+    
+    /// Called when user interacts with a notification
+    func userNotificationCenter(
+        _ center: UNUserNotificationCenter,
+        didReceive response: UNNotificationResponse,
+        withCompletionHandler completionHandler: @escaping () -> Void
+    ) {
+        completionHandler()
     }
 }
 

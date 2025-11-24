@@ -106,6 +106,9 @@ class LoginPersistenceManager: ObservableObject
         rememberedUsername = nil
         
         try? FileManager.default.removeItem(at: _persistenceFileURL)
+        
+        // Cancel streak notifications when user logs out
+        NotificationScheduler.shared.cancelNotifications(identifiers: ["streak_reminder"])
     }
     
     // checks if there's a valid remembered login state

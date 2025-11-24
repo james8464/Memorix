@@ -25,7 +25,7 @@ public struct AIVerificationResult
 
 public final class AIAnswerVerifier
 {
-    // Threshold for what counts as "correct" - might need to tweak this
+    // Threshold for what counts as "correct"
     private static let similarityThreshold: Double = 0.65
     
     // Cache the model so we don't reload it every time
@@ -34,7 +34,7 @@ public final class AIAnswerVerifier
     
     private static let tokenizer = CoreMLTokenizer()
     
-    // Load model from bundle - tries a few different locations
+    // Load model from bundle
     private static func loadModel() -> MLModel?
     {
         modelLock.lock()
@@ -45,38 +45,13 @@ public final class AIAnswerVerifier
             return existingModel
         }
         
-        var modelURL: URL?
-        
-        if let url = Bundle.main.url(
-            forResource: "all-MiniLM-L6-v2",
-            withExtension: "mlmodelc",
-            subdirectory: "Utils/Semantic Similarity/Resources"
-        ) {
-            modelURL = url
-        }
-        else if let url = Bundle.main.url(
+        guard let modelURL = Bundle.main.url(
             forResource: "all-MiniLM-L6-v2",
             withExtension: "mlpackage",
             subdirectory: "Utils/Semantic Similarity/Resources"
-        ) {
-            modelURL = url
-        }
-        else if let url = Bundle.main.url(
-            forResource: "all-MiniLM-L6-v2",
-            withExtension: "mlmodelc"
-        ) {
-            modelURL = url
-        }
-        else if let url = Bundle.main.url(
-            forResource: "all-MiniLM-L6-v2",
-            withExtension: "mlpackage"
-        ) {
-            modelURL = url
-        }
-        
-        guard let modelURL = modelURL else
+        ) else
         {
-            return nil
+            return nil // if it cant find the model
         }
         
         do
@@ -239,7 +214,7 @@ public final class AIAnswerVerifier
         return result
     }
     
-    // Cosine similarity - standard way to compare embedding vectors
+    // Cosine similarity
     private static func cosineSimilarity(_ vec1: [Double], _ vec2: [Double]) -> Double
     {
         guard vec1.count == vec2.count, !vec1.isEmpty else { return 0.0 }

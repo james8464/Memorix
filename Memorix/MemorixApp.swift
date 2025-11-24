@@ -7,6 +7,7 @@
 
 import SwiftUI
 import AppKit
+import UserNotifications
 
 @main
 struct MemorixApp: App
@@ -27,6 +28,9 @@ struct MemorixApp: App
         
         // Load user settings on app launch
         UserSettingsManager.shared.loadSettings()
+        
+        // Set up notification delegate to filter streak reminders
+        UNUserNotificationCenter.current().delegate = MemorixNotificationDelegate.shared
         
         // Observe system appearance changes
         observeSystemAppearance()
