@@ -1,25 +1,26 @@
 import Foundation
 
-/// Result of an answer evaluation with decision, score, and explainable reasoning
+// This struct holds the result when we check if an answer is right or wrong
 public struct EvaluationResult
 {
-    /// Decision outcome for the answer
+    // The different types of results we can get
     public enum Decision: String
     {
-        case correct = "correct"
-        case almost = "almost"
-        case incorrect = "incorrect"
+        case correct = "correct"     // Answer is completely right
+        case almost = "almost"       // Answer is close but not perfect
+        case incorrect = "incorrect" // Answer is wrong
     }
     
-    /// Final decision for the answer
+    // What we decided about the answer
     public let decision: Decision
     
-    /// Composite similarity score (0.0 to 1.0)
+    // How similar the answer was (between 0 and 1)
     public let score: Double
     
-    /// Array of component scores and rule notes
+    // List of reasons why we made this decision
     public let reasons: [String]
     
+    // Constructor to create a new result
     public init(
         decision: Decision, 
         score: Double, 
@@ -32,23 +33,23 @@ public struct EvaluationResult
     }
 }
 
-/// Configuration for answer matching with tunable weights and thresholds
+// Settings that control how we compare answers
 public struct EvaluationConfig
 {
-    // Similarity component weights (should sum to 1.0 for interpretability)
-    public var editWeight: Double           // Weight for edit distance similarity
-    public var tokenWeight: Double          // Weight for token Jaccard similarity
-    public var charWeight: Double           // Weight for character trigram similarity
-    public var coverageWeight: Double       // Weight for key-phrase coverage
+    // How much each type of comparison matters (these should add up to 1.0)
+    public var editWeight: Double           // How much we care about spelling differences
+    public var tokenWeight: Double          // How much we care about word matching
+    public var charWeight: Double           // How much we care about letter combinations
+    public var coverageWeight: Double       // How much we care about key words being included
     
-    // Decision thresholds
-    public var correctThreshold: Double      // Direct "correct" threshold
-    public var softCorrectThreshold: Double  // Lower correct threshold with coverage gate
-    public var almostThreshold: Double       // "Almost" threshold with coverage gate
+    // The scores needed to pass at different levels
+    public var correctThreshold: Double      // Score needed to be completely correct
+    public var softCorrectThreshold: Double  // Lower score that's still correct if key words match
+    public var almostThreshold: Double       // Score needed to be "almost correct"
     
-    // Coverage gates
-    public var minCoverageSoft: Double       // Minimum coverage for soft correct
-    public var minCoverageAlmost: Double     // Minimum coverage for almost
+    // How many key words need to match
+    public var minCoverageSoft: Double       // Key word coverage needed for soft correct
+    public var minCoverageAlmost: Double     // Key word coverage needed for almost
     
     // Safety rules
     public var enableNegationTrap: Bool      // Enable negation detection
@@ -99,27 +100,28 @@ public struct EvaluationConfig
     }
 }
 
-/// Errors that can occur during matching
+// Things that can go wrong when checking answers
 public enum EvaluationError: Error
 {
-    case emptyCanonical
-    case noValidCanonical
-    case databaseError(String)
+    case emptyCanonical      // The correct answer is empty
+    case noValidCanonical    // No valid correct answers provided
+    case databaseError(String) // Something went wrong with the database
 }
 
-/// Main answer evaluation engine with semantic similarity matching
-public final class AnswerEvaluator
+// The main class that checks if answers are correct
+public final class ManualEvaluator
 {
-    // MARK: - Public API
+    // MARK: - Public Functions
     
-    // evaluates a user answer against multiple canonical answers
+    // This function checks if a user's answer matches any of the correct answers
     public static func evaluate(
         userAnswer: String,
         canonicalAnswers: [String],
         config: EvaluationConfig = EvaluationConfig()
     ) -> EvaluationResult
     {
-        guard !canonicalAnswers.isEmpty else
+        // Check if we have any answers to compare against
+        if canonicalAnswers.isEmpty
         {
             return EvaluationResult(
                 decision: .incorrect,
@@ -127,73 +129,99 @@ public final class AnswerEvaluator
                 reasons: ["error:noValidCanonical"]
             )
         }
-        
-        let _userNormalised = normalise(userAnswer)
-        let (_userTokens, _userContent) = tokensAndContentSet(_userNormalised)
-        
-        var _bestResult = EvaluationResult(
+
+        // Clean up the user's answer
+        let userAnswerCleaned = normalise(userAnswer)
+        let (userWords, userLetterCombos) = tokensAndContentSet(userAnswerCleaned)
+
+        // Start with a bad result
+        var bestResultSoFar = EvaluationResult(
             decision: .incorrect,
             score: 0.0,
             reasons: ["error:noValidCanonical"]
         )
-        
-        for canonical in canonicalAnswers
+
+        // Try each correct answer
+        for correctAnswer in canonicalAnswers
         {
-            let _result = evaluateSingle(
-                _userNormalised: _userNormalised,
-                _userTokens: _userTokens,
-                _userContent: _userContent,
-                canonical: canonical,
+            let thisResult = evaluateSingle(
+                _userNormalised: userAnswerCleaned,
+                _userTokens: userWords,
+                _userContent: userLetterCombos,
+                canonical: correctAnswer,
                 config: config
             )
-            
-            if _result.score > _bestResult.score
+
+            // Keep the best result
+            if thisResult.score > bestResultSoFar.score
             {
-                _bestResult = _result
+                bestResultSoFar = thisResult
             }
         }
-        
-        return _bestResult
+
+        return bestResultSoFar
     }
     
-    // public shim for reuse outside the matcher
+    // This function lets other parts of the app clean up text the same way we do
     public static func publicNormalise(_ s: String) -> String
     {
         return normalise(s)
     }
     
-    // MARK: - Resource Loading
+    // MARK: - Loading Files
     
-    // loads text file from bundle with fallback to hardcoded defaults
+    // This function tries to load a text file from the app bundle
+    // If it can't find the file, it uses the backup list instead
     private static func loadTextFile(
-        _ filename: String, 
+        _ filename: String,
         fallback: [String]
     ) -> [String]
     {
-        guard let _path = Bundle.main.path(
-            forResource: filename, 
-            ofType: "txt", 
+        // Try to find the file
+        let filePath = Bundle.main.path(
+            forResource: filename,
+            ofType: "txt",
             inDirectory: "Utils/Semantic Similarity/Resources"
-        ),
-        let _content = try? String(
-            contentsOfFile: _path, 
-            encoding: .utf8
         )
-        else
+
+        if filePath != nil
         {
-            return fallback
+            do
+            {
+                let fileContent = try String(contentsOfFile: filePath!, encoding: .utf8)
+
+                // Split into lines
+                let lines = fileContent.components(separatedBy: .newlines)
+
+                // Clean up each line
+                var result = [String]()
+                for line in lines
+                {
+                    let trimmed = line.trimmingCharacters(in: .whitespaces)
+                    if !trimmed.isEmpty && !trimmed.hasPrefix("#")
+                    {
+                        result.append(trimmed)
+                    }
+                }
+
+                return result
+            }
+            catch
+            {
+                // If reading fails, use fallback
+                return fallback
+            }
         }
-        
-        return _content
-            .components(separatedBy: .newlines)
-            .map { $0.trimmingCharacters(in: .whitespaces) }
-            .filter { !$0.isEmpty && !$0.hasPrefix("#") }
+
+        // File not found, use fallback
+        return fallback
     }
     
-    // loads phrase maps from external file
+    // This function loads a list of phrase replacements to make text more consistent
     private static func loadPhraseMaps() -> [(pattern: String, replacement: String)]
     {
-        let _fallback = [
+        // Default phrases if file can't be loaded
+        let backupPhrases = [
             ("\\bmore quickly\\b", "faster"),
             ("\\bmore rapid(ly)?\\b", "faster"),
             ("\\bless memory\\b", "lower memory"),
@@ -229,21 +257,30 @@ public final class AnswerEvaluator
             ("\\bacts on\\b", "acts upon"),
             ("\\bacts upon\\b", "acts on")
         ]
-        
-        let _lines = loadTextFile(
-            "phrase-maps", 
-            fallback: _fallback.map { "\($0.0) -> \($0.1)" }
+
+        // Load from file or use backup
+        let fileLines = loadTextFile(
+            "phrase-maps",
+            fallback: backupPhrases.map { "\($0.0) -> \($0.1)" }
         )
-        return _lines.compactMap { _line in
-            let _parts = _line.components(separatedBy: " -> ")
-            guard _parts.count == 2 else { return nil }
-            return (pattern: _parts[0], replacement: _parts[1])
+
+        // Process each line
+        var result = [(pattern: String, replacement: String)]()
+        for line in fileLines
+        {
+            let parts = line.components(separatedBy: " -> ")
+            if parts.count == 2
+            {
+                result.append((pattern: parts[0], replacement: parts[1]))
+            }
         }
+
+        return result
     }
     
-    // MARK: - Dice-Based Evaluation (Primary Pipeline)
+    // MARK: - Main Answer Checking Functions
     
-    // reconciles polarity for speed/time equivalence
+    // This function handles cases where "faster" and "slower" mean the same thing in context
     private static func reconcilePolarity(
         _head: String,
         _canonPolarity: PolarityChecker.Polarity,
@@ -387,9 +424,9 @@ public final class AnswerEvaluator
         )
     }
     
-    // MARK: - Single Answer Evaluation
+    // MARK: - Checking One Answer
     
-    // evaluates a single canonical answer against user input
+    // This function compares the user's answer to one correct answer
     private static func evaluateSingle(
         _userNormalised: String,
         _userTokens: [String],
@@ -398,27 +435,29 @@ public final class AnswerEvaluator
         config: EvaluationConfig
     ) -> EvaluationResult
     {
-        let _canonicalNormalised = normalise(canonical)
-        let (_, _) = tokensAndContentSet(_canonicalNormalised)
-        
-        // Try dice-based evaluation first
+        // Clean the correct answer
+        let correctAnswerCleaned = normalise(canonical)
+        let (_, _) = tokensAndContentSet(correctAnswerCleaned)
+
+        // Try the fancy method first
         if config.enableFallback
         {
-            let _diceResult = evaluateWithDice(
+            let advancedResult = evaluateWithDice(
                 _userNormalised: _userNormalised,
                 _userTokens: _userTokens,
                 _userContent: _userContent,
                 canonical: canonical,
                 config: config
             )
-            
-            if _diceResult.decision != EvaluationResult.Decision.incorrect
+
+            // If it worked, use that
+            if advancedResult.decision != EvaluationResult.Decision.incorrect
             {
-                return _diceResult
+                return advancedResult
             }
         }
-        
-        // Fallback to legacy evaluation
+
+        // Otherwise use the simple method
         return evaluateSingleLegacy(
             _userNormalised: _userNormalised,
             _userTokens: _userTokens,
@@ -428,7 +467,7 @@ public final class AnswerEvaluator
         )
     }
     
-    // legacy evaluation method for fallback
+    // Basic method for checking answers (backup method)
     private static func evaluateSingleLegacy(
         _userNormalised: String,
         _userTokens: [String],
@@ -569,109 +608,151 @@ public final class AnswerEvaluator
         )
     }
     
-    // MARK: - Text Processing
+    // MARK: - Text Cleaning Functions
     
-    // normalises text by applying phrase maps and cleaning
+    // This function cleans up text to make it easier to compare
     private static func normalise(_ s: String) -> String
     {
-        var _result = s.lowercased()
-        
-        // Apply phrase maps
-        let _phraseMaps = loadPhraseMaps()
-        for _map in _phraseMaps
+        // Make everything lowercase first
+        var cleanedText = s.lowercased()
+
+        // Load the phrase replacements
+        let phraseReplacements = loadPhraseMaps()
+
+        // Apply each replacement
+        for replacement in phraseReplacements
         {
-            _result = _result.replacingOccurrences(
-                of: _map.pattern,
-                with: _map.replacement,
+            cleanedText = cleanedText.replacingOccurrences(
+                of: replacement.pattern,
+                with: replacement.replacement,
                 options: .regularExpression
             )
         }
-        
-        // Clean up extra whitespace
-        _result = _result
-            .trimmingCharacters(in: .whitespacesAndNewlines)
-            .replacingOccurrences(
-                of: "\\s+", 
-                with: " ", 
-                options: .regularExpression
-            )
-        
-        return _result
+
+        // Clean up whitespace
+        cleanedText = cleanedText.trimmingCharacters(in: .whitespacesAndNewlines)
+        cleanedText = cleanedText.replacingOccurrences(
+            of: "\\s+",
+            with: " ",
+            options: .regularExpression
+        )
+
+        return cleanedText
     }
     
-    // splits text into clauses using separators
+    // This function breaks text into smaller parts using punctuation and connecting words
     private static func splitClauses(_ s: String) -> [String]
     {
-        let _separators = loadTextFile(
-            "clause-separators", 
+        // Get the separators
+        let separatorWords = loadTextFile(
+            "clause-separators",
             fallback: [".", ";", ",", " and ", " or ", " but "]
         )
-        
-        var _clauses = [s]
-        for _separator in _separators
+
+        // Start with the whole text
+        var textParts = [s]
+
+        // Split by each separator one by one
+        for separator in separatorWords
         {
-            var _newClauses: [String] = []
-            for _clause in _clauses
+            var newParts = [String]()
+            for part in textParts
             {
-                _newClauses.append(contentsOf: _clause.components(separatedBy: _separator))
+                newParts.append(contentsOf: part.components(separatedBy: separator))
             }
-            _clauses = _newClauses
+            textParts = newParts
         }
-        
-        return _clauses
-            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
-            .filter { !$0.isEmpty }
+
+        // Clean up and remove empty parts
+        var result = [String]()
+        for part in textParts
+        {
+            let trimmed = part.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !trimmed.isEmpty
+            {
+                result.append(trimmed)
+            }
+        }
+
+        return result
     }
     
-    // extracts tokens and content set from text
+    // This function breaks text into individual words and creates a set of unique words
     private static func tokensAndContentSet(_ s: String) -> ([String], Set<String>)
     {
-        let _tokens = s
-            .components(separatedBy: .whitespacesAndNewlines)
-            .map { $0.trimmingCharacters(in: .punctuationCharacters) }
-            .filter { !$0.isEmpty }
-        
-        let _contentSet = Set(_tokens.map(lemmatise))
-        return (_tokens, _contentSet)
+        // Split into words
+        let words = s.components(separatedBy: .whitespacesAndNewlines)
+
+        // Clean up each word
+        var cleanedWords = [String]()
+        for word in words
+        {
+            let cleaned = word.trimmingCharacters(in: .punctuationCharacters)
+            if !cleaned.isEmpty
+            {
+                cleanedWords.append(cleaned)
+            }
+        }
+
+        // Create unique word set
+        var uniqueWords = Set<String>()
+        for word in cleanedWords
+        {
+            uniqueWords.insert(lemmatise(word))
+        }
+
+        return (cleanedWords, uniqueWords)
     }
     
-    // lemmatises a word using simple rules
+    // This function converts words to their basic form (like "running" -> "run")
     private static func lemmatise(_ word: String) -> String
     {
-        let _lowercased = word.lowercased()
-        
-        // Simple lemmatisation rules
-        if _lowercased.hasSuffix("ing")
+        var wordLowercase = word.lowercased()
+
+        // Simple rules for basic forms
+        if wordLowercase.hasSuffix("ing")
         {
-            return String(_lowercased.dropLast(3))
+            // Remove "ing" - running -> run
+            wordLowercase = String(wordLowercase.dropLast(3))
         }
-        if _lowercased.hasSuffix("ed")
+        else if wordLowercase.hasSuffix("ed")
         {
-            return String(_lowercased.dropLast(2))
+            // Remove "ed" - walked -> walk
+            wordLowercase = String(wordLowercase.dropLast(2))
         }
-        if _lowercased.hasSuffix("s") && _lowercased.count > 3
+        else if wordLowercase.hasSuffix("s") && wordLowercase.count > 3
         {
-            return String(_lowercased.dropLast(1))
+            // Remove "s" from plural - cats -> cat
+            wordLowercase = String(wordLowercase.dropLast(1))
         }
-        
-        return _lowercased
+
+        return wordLowercase
     }
     
-    // MARK: - Similarity Metrics
+    // MARK: - Similarity Calculation Functions
     
-    // calculates token jaccard similarity
+    // This function calculates how similar two sets of words are
     private static func tokenJaccardSimilarity(
-        _ a: Set<String>, 
+        _ a: Set<String>,
         _ b: Set<String>
     ) -> Double
     {
-        let _intersection = a.intersection(b)
-        let _union = a.union(b)
-        
-        return _union.isEmpty ? 0.0 : Double(_intersection.count) / Double(_union.count)
+        // Find words that are in both sets
+        let wordsInBoth = a.intersection(b)
+
+        // Find all unique words from both sets
+        let allWords = a.union(b)
+
+        // Calculate similarity
+        if allWords.isEmpty
+        {
+            return 0.0
+        }
+
+        return Double(wordsInBoth.count) / Double(allWords.count)
     }
     
-    // calculates fuzzy token jaccard similarity
+    // This function calculates similarity but allows for slight spelling differences
     private static func tokenJaccardFuzzy(
         _ a: Set<String>, 
         _ b: Set<String>

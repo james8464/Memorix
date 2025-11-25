@@ -786,7 +786,7 @@ struct TicTacToeView: View
         }
     }
     
-    // Check if user's answer is correct using AnswerEvaluator
+    // Check if user's answer is correct using ManualEvaluator
     private func checkAnswer() 
     {
         guard let question = _currentQuestion, let position = _pendingMove else { return }
@@ -794,7 +794,7 @@ struct TicTacToeView: View
         let correctAnswer = question.plainDefinition
         
         // Use semantic similarity for answer evaluation
-        let result = AnswerEvaluator.evaluate(
+        let result = ManualEvaluator.evaluate(
             userAnswer: userAnswerTrimmed,
             canonicalAnswers: [correctAnswer]
         )

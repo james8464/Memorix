@@ -432,7 +432,7 @@ class QuizViewModel: ObservableObject
             self.correctAnswer = correctAnswerTrimmed
             
             // Use semantic similarity for answer evaluation
-            let result = AnswerEvaluator.evaluate(userAnswer: userAnswerTrimmed, canonicalAnswers: [correctAnswerTrimmed])
+            let result = ManualEvaluator.evaluate(userAnswer: userAnswerTrimmed, canonicalAnswers: [correctAnswerTrimmed])
             self.matchResult = result
             
             // Handle different evaluation results
@@ -472,10 +472,12 @@ class QuizViewModel: ObservableObject
     
     // MARK: - AI Verification
     
-    /// Verifies the current answer using Apple's NaturalLanguage framework
+    /// Verifies the current answer using MLX Swift LLM
     /// Only available when answer is marked as incorrect
     func verifyWithAI()
     {
+        print("[Quiz] Verify with AI: Starting verification")
+        
         guard isAnswerCorrect == false,
               let question = currentQuestion else
         {
@@ -484,36 +486,51 @@ class QuizViewModel: ObservableObject
         
         isVerifyingWithAI = true
         
-        // Perform verification on background thread
+        // Perform verification on background thread using MLX Swift
         Task
         {
-            // Use the correct answer - quiz shows term, user provides definition
-            // So canonical answer should be question.plainDefinition
-            let canonicalAnswer = question.plainDefinition
-            
-            let result = AIAnswerVerifier.verify(
-                userAnswer: userAnswer,
-                canonicalAnswers: [canonicalAnswer]
-            )
-            
-            await MainActor.run
-            {
-                self.aiVerificationResult = result
-                self.isVerifyingWithAI = false
+            do {
+                // Use the correct answer - quiz shows term, user provides definition
+                // So canonical answer should be question.plainDefinition
+                let canonicalAnswer = question.plainDefinition
                 
-                // If AI says it's correct, update the answer correctness
-                if result.isCorrect
+                // Use MLX Swift for verification
+                let result = await AIEvaluator.shared.verify(
+                    userAnswer: userAnswer,
+                    canonicalAnswers: [canonicalAnswer]
+                )
+                
+                print("[Quiz] Verify with AI: Result - \(result.isCorrect ? "Correct" : "Incorrect") (confidence: \(String(format: "%.2f", result.confidence)))")
+                
+                await MainActor.run
                 {
-                    self.isAnswerCorrect = true
-                    self.score += 1
-                    // Clear matchResult to prevent almost modal from reappearing
-                    self.matchResult = nil
-                    self.almostModalProcessed = true
-                    // Update the stored correctness
-                    if currentQuestionIndex < answerCorrectness.count
+                    self.aiVerificationResult = result
+                    self.isVerifyingWithAI = false
+                    
+                    // If AI says it's correct, update the answer correctness
+                    if result.isCorrect
                     {
-                        answerCorrectness[currentQuestionIndex] = true
+                        self.isAnswerCorrect = true
+                        self.score += 1
+                        // Clear matchResult to prevent almost modal from reappearing
+                        self.matchResult = nil
+                        self.almostModalProcessed = true
+                        // Update the stored correctness
+                        if currentQuestionIndex < answerCorrectness.count
+                        {
+                            answerCorrectness[currentQuestionIndex] = true
+                        }
                     }
+                }
+            } catch {
+                await MainActor.run {
+                    self.aiVerificationResult = AIVerificationResult(
+                        isCorrect: false,
+                        confidence: 0.0,
+                        explanation: "Verification failed: \(error.localizedDescription)",
+                        rawResponse: ""
+                    )
+                    self.isVerifyingWithAI = false
                 }
             }
         }

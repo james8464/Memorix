@@ -6,6 +6,13 @@
 	objectVersion = 77;
 	objects = {
 
+/* Begin PBXBuildFile section */
+		1AB654752ED649190020AE71 /* MLX in Frameworks */ = {isa = PBXBuildFile; productRef = 1AB654742ED649190020AE71 /* MLX */; };
+		1AB654772ED649190020AE71 /* MLXNN in Frameworks */ = {isa = PBXBuildFile; productRef = 1AB654762ED649190020AE71 /* MLXNN */; };
+		1AB6547A2ED649460020AE71 /* MLXLLM in Frameworks */ = {isa = PBXBuildFile; productRef = 1AB654792ED649460020AE71 /* MLXLLM */; };
+		1AB6547C2ED649460020AE71 /* MLXLMCommon in Frameworks */ = {isa = PBXBuildFile; productRef = 1AB6547B2ED649460020AE71 /* MLXLMCommon */; };
+/* End PBXBuildFile section */
+
 /* Begin PBXContainerItemProxy section */
 		1A3B42892E780852006CCF32 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
@@ -27,6 +34,7 @@
 		1A3B427A2E780850006CCF32 /* Memorix.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Memorix.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		1A3B42882E780852006CCF32 /* MemorixTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = MemorixTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		1A3B42922E780852006CCF32 /* MemorixUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = MemorixUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		1AD656C12ED63F3C009CEE2F /* mlx-swift-examples.xcodeproj */ = {isa = PBXFileReference; lastKnownFileType = "wrapper.pb-project"; path = "mlx-swift-examples.xcodeproj"; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -52,6 +60,10 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				1AB6547A2ED649460020AE71 /* MLXLLM in Frameworks */,
+				1AB654772ED649190020AE71 /* MLXNN in Frameworks */,
+				1AB6547C2ED649460020AE71 /* MLXLMCommon in Frameworks */,
+				1AB654752ED649190020AE71 /* MLX in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -92,6 +104,13 @@
 			name = Products;
 			sourceTree = "<group>";
 		};
+		1AD656C52ED63F3C009CEE2F /* Products */ = {
+			isa = PBXGroup;
+			children = (
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
@@ -112,6 +131,10 @@
 			);
 			name = Memorix;
 			packageProductDependencies = (
+				1AB654742ED649190020AE71 /* MLX */,
+				1AB654762ED649190020AE71 /* MLXNN */,
+				1AB654792ED649460020AE71 /* MLXLLM */,
+				1AB6547B2ED649460020AE71 /* MLXLMCommon */,
 			);
 			productName = Memorix;
 			productReference = 1A3B427A2E780850006CCF32 /* Memorix.app */;
@@ -195,9 +218,19 @@
 			);
 			mainGroup = 1A3B42712E780850006CCF32;
 			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				1AB654732ED649190020AE71 /* XCRemoteSwiftPackageReference "mlx-swift" */,
+				1AB654782ED649460020AE71 /* XCRemoteSwiftPackageReference "mlx-swift-lm" */,
+			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = 1A3B427B2E780850006CCF32 /* Products */;
 			projectDirPath = "";
+			projectReferences = (
+				{
+					ProductGroup = 1AD656C52ED63F3C009CEE2F /* Products */;
+					ProjectRef = 1AD656C12ED63F3C009CEE2F /* mlx-swift-examples.xcodeproj */;
+				},
+			);
 			projectRoot = "";
 			targets = (
 				1A3B42792E780850006CCF32 /* Memorix */,
@@ -407,6 +440,7 @@
 				DEVELOPMENT_TEAM = Z29CKRV8C9;
 				ENABLE_APP_SANDBOX = YES;
 				ENABLE_HARDENED_RUNTIME = YES;
+				ENABLE_MACROS = YES;
 				ENABLE_PREVIEWS = YES;
 				ENABLE_USER_SELECTED_FILES = readwrite;
 				GENERATE_INFOPLIST_FILE = YES;
@@ -440,6 +474,7 @@
 				DEVELOPMENT_TEAM = Z29CKRV8C9;
 				ENABLE_APP_SANDBOX = YES;
 				ENABLE_HARDENED_RUNTIME = YES;
+				ENABLE_MACROS = YES;
 				ENABLE_PREVIEWS = YES;
 				ENABLE_USER_SELECTED_FILES = readwrite;
 				GENERATE_INFOPLIST_FILE = YES;
@@ -571,6 +606,48 @@
 			defaultConfigurationName = Release;
 		};
 /* End XCConfigurationList section */
+
+/* Begin XCRemoteSwiftPackageReference section */
+		1AB654732ED649190020AE71 /* XCRemoteSwiftPackageReference "mlx-swift" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/ml-explore/mlx-swift";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 0.29.1;
+			};
+		};
+		1AB654782ED649460020AE71 /* XCRemoteSwiftPackageReference "mlx-swift-lm" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/ml-explore/mlx-swift-lm";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 2.29.2;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		1AB654742ED649190020AE71 /* MLX */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 1AB654732ED649190020AE71 /* XCRemoteSwiftPackageReference "mlx-swift" */;
+			productName = MLX;
+		};
+		1AB654762ED649190020AE71 /* MLXNN */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 1AB654732ED649190020AE71 /* XCRemoteSwiftPackageReference "mlx-swift" */;
+			productName = MLXNN;
+		};
+		1AB654792ED649460020AE71 /* MLXLLM */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 1AB654782ED649460020AE71 /* XCRemoteSwiftPackageReference "mlx-swift-lm" */;
+			productName = MLXLLM;
+		};
+		1AB6547B2ED649460020AE71 /* MLXLMCommon */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 1AB654782ED649460020AE71 /* XCRemoteSwiftPackageReference "mlx-swift-lm" */;
+			productName = MLXLMCommon;
+		};
+/* End XCSwiftPackageProductDependency section */
 	};
 	rootObject = 1A3B42722E780850006CCF32 /* Project object */;
 }

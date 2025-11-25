@@ -26,6 +26,7 @@ struct MemorixApp: App
             assertionFailure("Database setup failed: \(error)")
         }
         
+        
         // Load user settings on app launch
         UserSettingsManager.shared.loadSettings()
         

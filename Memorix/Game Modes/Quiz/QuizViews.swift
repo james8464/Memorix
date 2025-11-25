@@ -262,6 +262,7 @@ struct QuizView: View
                     RoundedRectangle(cornerRadius: 16, style: .continuous)
                         .stroke(typedAnswerBorderColor, lineWidth: 1)
                 )
+                .disabled(viewModel.isAnswerCorrect != nil) // Disable editing after answer is submitted
                 .onSubmit {
                     if viewModel.isAnswerCorrect == nil {
                         viewModel.submitTypedAnswer()

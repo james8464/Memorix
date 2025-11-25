@@ -182,7 +182,7 @@ struct BlocksView : View
         let correct = question.plainDefinition
         
         // Use semantic similarity for answer evaluation
-        let result = AnswerEvaluator.evaluate(
+        let result = ManualEvaluator.evaluate(
             userAnswer: given,
             canonicalAnswers: [correct]
         )
