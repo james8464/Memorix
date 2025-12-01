@@ -12,9 +12,36 @@ final class OnboardingAchievements: AchievementEvaluator
     {
         var _keys: [String] = []
         
-        // Check if this is the user's first login by checking if they have any previous sessions
+        // First, check if the user has already unlocked this achievement
         guard let _db = db else { return _keys }
         
+        let checkAlreadyUnlockedSQL = """
+            SELECT COUNT(1) FROM user_achievements ua
+            JOIN achievements a ON ua.achievement_id = a.id
+            WHERE ua.user_id = ? AND a.key = 'onboarding.first_login';
+        """
+        
+        var _stmt: OpaquePointer?
+        var alreadyUnlocked = false
+        
+        if sqlite3_prepare_v2(_db, checkAlreadyUnlockedSQL, -1, &_stmt, nil) == SQLITE_OK
+        {
+            sqlite3_bind_int64(_stmt, 1, sqlite3_int64(userId))
+            if sqlite3_step(_stmt) == SQLITE_ROW
+            {
+                let count = sqlite3_column_int64(_stmt, 0)
+                alreadyUnlocked = count > 0
+            }
+            sqlite3_finalize(_stmt)
+        }
+        
+        // If already unlocked, return empty array
+        if alreadyUnlocked
+        {
+            return _keys
+        }
+        
+        // Check if this is the user's first login by checking if they have any previous sessions
         let _sql = """
             SELECT 
                 CASE 
@@ -33,7 +60,6 @@ final class OnboardingAchievements: AchievementEvaluator
                 END AS is_first_login;
         """
         
-        var _stmt: OpaquePointer?
         if sqlite3_prepare_v2(_db, _sql, -1, &_stmt, nil) == SQLITE_OK
         {
             sqlite3_bind_int64(_stmt, 1, sqlite3_int64(userId))
@@ -61,12 +87,38 @@ final class OnboardingAchievements: AchievementEvaluator
     {
         var _keys: [String] = []
         
-        // Check if this is the user's first set
+        // First, check if the user has already unlocked this achievement
         guard let _db = db else { return _keys }
         
-        let _sql = "SELECT COUNT(1) FROM flashcard_sets WHERE user_id = ?;"
+        let checkAlreadyUnlockedSQL = """
+            SELECT COUNT(1) FROM user_achievements ua
+            JOIN achievements a ON ua.achievement_id = a.id
+            WHERE ua.user_id = ? AND a.key = 'set.first_created';
+        """
         
         var _stmt: OpaquePointer?
+        var alreadyUnlocked = false
+        
+        if sqlite3_prepare_v2(_db, checkAlreadyUnlockedSQL, -1, &_stmt, nil) == SQLITE_OK
+        {
+            sqlite3_bind_int64(_stmt, 1, sqlite3_int64(userId))
+            if sqlite3_step(_stmt) == SQLITE_ROW
+            {
+                let count = sqlite3_column_int64(_stmt, 0)
+                alreadyUnlocked = count > 0
+            }
+            sqlite3_finalize(_stmt)
+        }
+        
+        // If already unlocked, return empty array
+        if alreadyUnlocked
+        {
+            return _keys
+        }
+        
+        // Check if this is the user's first set
+        let _sql = "SELECT COUNT(1) FROM flashcard_sets WHERE user_id = ?;"
+        
         if sqlite3_prepare_v2(_db, _sql, -1, &_stmt, nil) == SQLITE_OK
         {
             sqlite3_bind_int64(_stmt, 1, sqlite3_int64(userId))

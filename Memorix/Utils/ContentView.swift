@@ -30,14 +30,13 @@ struct ContentView: View {
     @ObservedObject private var settingsManager = UserSettingsManager.shared
     @State private var themeRefreshId: UUID = UUID()
     
-    // initializes the view with the correct starting screen based on remembered login
     init()
     {
-        let _loginPersistence = LoginPersistenceManager.shared
-        if _loginPersistence.hasValidRememberedLogin,
-           let _username = _loginPersistence.rememberedUsername
+        let loginManager = LoginPersistenceManager.shared
+        if loginManager.hasValidRememberedLogin,
+           let savedUsername = loginManager.rememberedUsername
         {
-            UserSession.setCurrentUsername(_username)
+            UserSession.setCurrentUsername(savedUsername)
             _currentScreen = State(initialValue: .home)
         }
         else
@@ -70,61 +69,60 @@ struct ContentView: View {
     @State private var pendingTicTacToeSet: FlashcardSet? = nil
     @State private var ticTacToeGameMode: TicTacToeGameMode = .playerVsPlayer
 
-    // gets card count from database for a flashcard set
     private func getCardCountFromDatabase(for set: FlashcardSet) -> Int {
-        guard let username = UserSession.currentUsername else { return 0 }
-        guard let setURL = UserSession.getSetURL(for: set.name) else { return 0 }
-        
+        guard let currentUsername = UserSession.currentUsername else { return 0 }
+        guard let setFilePath = UserSession.getSetURL(for: set.name) else { return 0 }
+
         do {
             _ = try DatabaseManager.ensureDatabaseExists()
         } catch {
             return 0
         }
-        
-        var db: OpaquePointer?
-        guard sqlite3_open(DatabaseManager.databaseURL.path, &db) == SQLITE_OK else { return 0 }
-        defer { sqlite3_close(db) }
-        
-        // Get user ID
+
+        var database: OpaquePointer?
+        guard sqlite3_open(DatabaseManager.databaseURL.path, &database) == SQLITE_OK else { return 0 }
+        defer { sqlite3_close(database) }
+
         var userId: Int64 = 0
-        var stmt: OpaquePointer?
-        let userSQL = "SELECT id FROM users WHERE username=? LIMIT 1;"
-        if sqlite3_prepare_v2(db, userSQL, -1, &stmt, nil) == SQLITE_OK {
-            sqlite3_bind_text(stmt, 1, (username as NSString).utf8String, -1, unsafeBitCast(-1, to: sqlite3_destructor_type.self))
-            if sqlite3_step(stmt) == SQLITE_ROW {
-                userId = sqlite3_column_int64(stmt, 0)
+        var sqlStatement: OpaquePointer?
+        let userQuery = "SELECT id FROM users WHERE username=? LIMIT 1;"
+
+        if sqlite3_prepare_v2(database, userQuery, -1, &sqlStatement, nil) == SQLITE_OK {
+            sqlite3_bind_text(sqlStatement, 1, (currentUsername as NSString).utf8String, -1, unsafeBitCast(-1, to: sqlite3_destructor_type.self))
+            if sqlite3_step(sqlStatement) == SQLITE_ROW {
+                userId = sqlite3_column_int64(sqlStatement, 0)
             }
-            sqlite3_finalize(stmt)
+            sqlite3_finalize(sqlStatement)
         }
-        
+
         guard userId != 0 else { return 0 }
-        
-        // Get set ID
+
         var setId: Int64 = 0
-        let setSQL = "SELECT id FROM flashcard_sets WHERE user_id=? AND file_path=? LIMIT 1;"
-        if sqlite3_prepare_v2(db, setSQL, -1, &stmt, nil) == SQLITE_OK {
-            sqlite3_bind_int64(stmt, 1, userId)
-            sqlite3_bind_text(stmt, 2, (setURL.path as NSString).utf8String, -1, unsafeBitCast(-1, to: sqlite3_destructor_type.self))
-            if sqlite3_step(stmt) == SQLITE_ROW {
-                setId = sqlite3_column_int64(stmt, 0)
+        let setQuery = "SELECT id FROM flashcard_sets WHERE user_id=? AND file_path=? LIMIT 1;"
+
+        if sqlite3_prepare_v2(database, setQuery, -1, &sqlStatement, nil) == SQLITE_OK {
+            sqlite3_bind_int64(sqlStatement, 1, userId)
+            sqlite3_bind_text(sqlStatement, 2, (setFilePath.path as NSString).utf8String, -1, unsafeBitCast(-1, to: sqlite3_destructor_type.self))
+            if sqlite3_step(sqlStatement) == SQLITE_ROW {
+                setId = sqlite3_column_int64(sqlStatement, 0)
             }
-            sqlite3_finalize(stmt)
+            sqlite3_finalize(sqlStatement)
         }
-        
+
         guard setId != 0 else { return 0 }
-        
-        // Count flashcards
-        var count: Int = 0
-        let countSQL = "SELECT COUNT(*) FROM flashcards WHERE set_id=?;"
-        if sqlite3_prepare_v2(db, countSQL, -1, &stmt, nil) == SQLITE_OK {
-            sqlite3_bind_int64(stmt, 1, setId)
-            if sqlite3_step(stmt) == SQLITE_ROW {
-                count = Int(sqlite3_column_int(stmt, 0))
+
+        var cardCount: Int = 0
+        let countQuery = "SELECT COUNT(*) FROM flashcards WHERE set_id=?;"
+
+        if sqlite3_prepare_v2(database, countQuery, -1, &sqlStatement, nil) == SQLITE_OK {
+            sqlite3_bind_int64(sqlStatement, 1, setId)
+            if sqlite3_step(sqlStatement) == SQLITE_ROW {
+                cardCount = Int(sqlite3_column_int(sqlStatement, 0))
             }
-            sqlite3_finalize(stmt)
+            sqlite3_finalize(sqlStatement)
         }
-        
-        return count
+
+        return cardCount
     }
 
     var body: some View {
@@ -392,7 +390,6 @@ struct ContentView: View {
         }
     }
     
-    // builds a QuizSession for the given set by loading its cards from disk
     private func buildQuizSession(
         for set: FlashcardSet,
         shuffle: Bool = true,
@@ -402,63 +399,86 @@ struct ContentView: View {
         allowMultipleChoice: Bool = true,
         questionCount: Int? = nil
     ) -> QuizSession? {
-        guard let username = UserSession.currentUsername else { return nil }
-        var resolvedUserId: Int? = nil
-        do { _ = try DatabaseManager.ensureDatabaseExists() } catch { resolvedUserId = nil }
-        var db: OpaquePointer?
-        if sqlite3_open(DatabaseManager.databaseURL.path, &db) == SQLITE_OK {
-            defer { if let db { sqlite3_close(db) } }
-            _ = sqlite3_exec(db, "PRAGMA foreign_keys = ON;", nil, nil, nil)
-            var stmt: OpaquePointer?
-            let sql = "SELECT id FROM users WHERE username=? LIMIT 1;"
-            if sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK {
-                sqlite3_bind_text(stmt, 1, (username as NSString).utf8String, -1, unsafeBitCast(-1, to: sqlite3_destructor_type.self))
-                if sqlite3_step(stmt) == SQLITE_ROW {
-                    resolvedUserId = Int(sqlite3_column_int64(stmt, 0))
+        guard let currentUsername = UserSession.currentUsername else { return nil }
+
+        var userId: Int? = nil
+        do {
+            _ = try DatabaseManager.ensureDatabaseExists()
+        } catch {
+            userId = nil
+        }
+
+        var database: OpaquePointer?
+        if sqlite3_open(DatabaseManager.databaseURL.path, &database) == SQLITE_OK {
+            defer { if let db = database { sqlite3_close(db) } }
+            _ = sqlite3_exec(database, "PRAGMA foreign_keys = ON;", nil, nil, nil)
+
+            var sqlStatement: OpaquePointer?
+            let userQuery = "SELECT id FROM users WHERE username=? LIMIT 1;"
+
+            if sqlite3_prepare_v2(database, userQuery, -1, &sqlStatement, nil) == SQLITE_OK {
+                sqlite3_bind_text(sqlStatement, 1, (currentUsername as NSString).utf8String, -1, unsafeBitCast(-1, to: sqlite3_destructor_type.self))
+                if sqlite3_step(sqlStatement) == SQLITE_ROW {
+                    userId = Int(sqlite3_column_int64(sqlStatement, 0))
                 }
-                sqlite3_finalize(stmt)
+                sqlite3_finalize(sqlStatement)
             }
         }
-        guard let setURL = UserSession.getSetURL(for: set.name) else { return nil }
-        let cards = MarkupParser.loadFlashcardsFromJSON(fileURL: setURL)
-        guard !cards.isEmpty else { return nil }
 
-        // Build question pool based on desired directions
-        enum Direction { case termToDef, defToTerm }
-        struct QA { let prompt: String; let answer: String; let direction: Direction }
-        var pool: [QA] = []
+        guard let setFileURL = UserSession.getSetURL(for: set.name) else { return nil }
+        let loadedCards = MarkupParser.loadFlashcardsFromJSON(fileURL: setFileURL)
+        guard !loadedCards.isEmpty else { return nil }
+
+        enum QuestionDirection { case termToDef, defToTerm }
+        struct QuestionAnswer { let question: String; let answer: String; let direction: QuestionDirection }
+
+        var questionPool = [QuestionAnswer]()
         if includeTermToDef {
-            pool += cards.map { QA(prompt: $0.term, answer: $0.definition, direction: .termToDef) }
+            for card in loadedCards {
+                questionPool.append(QuestionAnswer(
+                    question: card.term,
+                    answer: card.definition,
+                    direction: .termToDef
+                ))
+            }
         }
         if includeDefToTerm {
-            pool += cards.map { QA(prompt: $0.definition, answer: $0.term, direction: .defToTerm) }
+            for card in loadedCards {
+                questionPool.append(QuestionAnswer(
+                    question: card.definition,
+                    answer: card.term,
+                    direction: .defToTerm
+                ))
+            }
         }
-        guard !pool.isEmpty else { return nil }
+        guard !questionPool.isEmpty else { return nil }
 
-        var rng = SystemRandomNumberGenerator()
-        if shuffle { pool.shuffle(using: &rng) }
+        var randomGenerator = SystemRandomNumberGenerator()
+        if shuffle {
+            questionPool.shuffle(using: &randomGenerator)
+        }
 
-        let desiredCount = questionCount ?? pool.count
-        let finalCount = max(1, min(desiredCount, pool.count))
-        let selected = Array(pool.prefix(finalCount))
+        let requestedCount = questionCount ?? questionPool.count
+        let actualCount = max(1, min(requestedCount, questionPool.count))
+        let selectedQuestions = Array(questionPool.prefix(actualCount))
 
-        // Convert back into Flashcard questions for QuizSession compatibility
-        let finalCards: [Flashcard] = selected.map { qa in
+        var finalFlashcards = [Flashcard]()
+        for qa in selectedQuestions {
             switch qa.direction {
             case .termToDef:
-                return Flashcard(term: qa.prompt, definition: qa.answer)
+                finalFlashcards.append(Flashcard(term: qa.question, definition: qa.answer))
             case .defToTerm:
-                return Flashcard(term: qa.prompt, definition: qa.answer)
+                finalFlashcards.append(Flashcard(term: qa.question, definition: qa.answer))
             }
         }
 
-        let total = finalCards.count
+        let totalQuestionCount = finalFlashcards.count
         return QuizSession(
             deckName: set.name,
             setName: set.name,
-            userId: resolvedUserId,
-            cards: finalCards,
-            totalQuestions: total,
+            userId: userId,
+            cards: finalFlashcards,
+            totalQuestions: totalQuestionCount,
             allowTypedAnswers: allowTypedAnswers,
             allowMultipleChoice: allowMultipleChoice
         )

@@ -3,132 +3,273 @@ import AppKit
 
 public enum AppColors
 {
-    // MARK: - Theme Resolution
+    // MARK: - Theme Detection
     
-    /// Determines if we should use light mode colors
-    /// - If theme is "Light" → true
-    /// - If theme is "Dark" → false
-    /// - If theme is "System" → check macOS appearance
-    private static var isLightMode: Bool {
-        let settings = UserSettingsManager.shared.settings.theme
-        switch settings {
+    // Figure out if we're in light or dark mode - handles user preference and system fallback
+    private static var isLightMode: Bool
+    {
+        let userTheme = UserSettingsManager.shared.settings.theme
+        
+        switch userTheme
+        {
         case .light:
             return true
+            
         case .dark:
             return false
+            
         case .system:
-            // Check macOS system appearance
-            // First try bestMatch which is the most reliable
-            let appearance = NSApp.effectiveAppearance
-            if let bestMatch = appearance.bestMatch(from: [.aqua, .darkAqua]) {
-                return bestMatch == .aqua
-            }
-            // Fallback: check appearance name string
-            let appearanceName = appearance.name.rawValue
-            // NSAppearance.Name.aqua.rawValue is "NSAppearanceNameAqua"
-            // NSAppearance.Name.darkAqua.rawValue is "NSAppearanceNameDarkAqua"
-            if appearanceName == NSAppearance.Name.aqua.rawValue {
+            // Try the simple way first - check system appearance
+            guard let currentAppearance = NSApp?.effectiveAppearance else
+            {
+                // Fallback if we can't get appearance (shouldn't happen but better safe than sorry)
                 return true
             }
-            if appearanceName == NSAppearance.Name.darkAqua.rawValue {
+            
+            let supportedAppearances =
+            [
+                NSAppearance.Name.aqua,
+                NSAppearance.Name.darkAqua
+            ]
+            
+            if let bestMatch = currentAppearance.bestMatch(from: supportedAppearances)
+            {
+                let isAqua = (bestMatch == .aqua)
+                return isAqua
+            }
+            
+            // Manual check as backup
+            let appearanceName = currentAppearance.name.rawValue
+            let lightName = NSAppearance.Name.aqua.rawValue
+            let darkName = NSAppearance.Name.darkAqua.rawValue
+            
+            if appearanceName == lightName
+            {
+                return true
+            }
+            
+            if appearanceName == darkName
+            {
                 return false
             }
-            // Additional fallback: check if it contains "Dark"
-            return !appearanceName.contains("Dark")
+            
+            // Last resort - check if name contains "Dark"
+            let containsDark = appearanceName.contains("Dark")
+            return !containsDark
         }
     }
     
-    // MARK: - Color Theme Definitions
+    // MARK: - Dark Theme Colors
     
-    /// Dark mode color definitions
-    private struct DarkModeColors {
-        static let background = Color(red: 28.0 / 255.0, green: 28.0 / 255.0, blue: 30.0 / 255.0)
+    // All the colors we use in dark mode - mostly white with varying transparency
+    private struct DarkColors
+    {
+        // Base colors
+        static let background = Color(
+            red: 28.0 / 255.0,
+            green: 28.0 / 255.0,
+            blue: 30.0 / 255.0
+        )
         static let foreground = Color.white
-        static let darkText = Color(red: 28.0 / 255.0, green: 28.0 / 255.0, blue: 30.0 / 255.0)
-        static let overlayBackground = Color.black.opacity(0.95)
-        static let lightBackground = Color.white.opacity(0.06)
-        static let subtleBackground = Color.white.opacity(0.04)
-        static let borderColor = Color.white.opacity(0.10)
-        static let strongBorderColor = Color.white.opacity(0.12)
+        static let darkText = Color(
+            red: 28.0 / 255.0,
+            green: 28.0 / 255.0,
+            blue: 30.0 / 255.0
+        )
+        
+        // Overlay and background variations
+        static let overlayBg = Color.black.opacity(0.95)
+        static let lightBg = Color.white.opacity(0.06)
+        static let subtleBg = Color.white.opacity(0.04)
+        
+        // Border colors - subtle white tints
+        static let border = Color.white.opacity(0.10)
+        static let strongBorder = Color.white.opacity(0.12)
+        
+        // Text colors with different opacity levels
         static let primaryText = Color.white
         static let secondaryText = Color.white.opacity(0.85)
         static let tertiaryText = Color.white.opacity(0.8)
         static let subtleText = Color.white.opacity(0.2)
-        static let inputBackground = Color.white.opacity(0.08)
+        
+        // Input field colors
+        static let inputBg = Color.white.opacity(0.08)
         static let inputBorder = Color.primary.opacity(0.1)
-        static let cardBackground = Color.white.opacity(0.04)
-        static let cardBackgroundLight = Color.white.opacity(0.06)
-        static let cardBackgroundMedium = Color.white.opacity(0.08)
-        static let cardBackgroundStrong = Color.white.opacity(0.12)
-        static let selectionBackground = Color.white.opacity(0.12)
+        
+        // Card backgrounds - different levels of transparency
+        static let cardBg = Color.white.opacity(0.04)
+        static let cardLight = Color.white.opacity(0.06)
+        static let cardMedium = Color.white.opacity(0.08)
+        static let cardStrong = Color.white.opacity(0.12)
+        
+        // Selection and highlight colors
+        static let selectionBg = Color.white.opacity(0.12)
         static let selectionBorder = Color.white.opacity(0.20)
-        static let highlightBackground = Color.white.opacity(0.15)
-        static let dividerColor = Color.white.opacity(0.08)
-        static let strongDividerColor = Color.white.opacity(0.15)
-        static let subtleDividerColor = Color.white.opacity(0.5)
-        static let textShadowColor = Color.black.opacity(0.25)
-        static let shadowColor = Color.black.opacity(0.2)
-        static let importBackground = Color.black
-        static let ticTacToeBoardBackground = Color.white.opacity(0.05)
-        static let ticTacToeCellHover = Color.white.opacity(0.1)
-        static let ticTacToeGridColor = Color.white.opacity(0.3)
-        static let selectedAnswerBackground = Color.white.opacity(0.08)
-        static let defaultAnswerBackground = Color.white.opacity(0.06)
-        static let scoreButtonBorder = Color.white.opacity(0.15)
+        static let highlightBg = Color.white.opacity(0.15)
+        
+        // Divider colors
+        static let divider = Color.white.opacity(0.08)
+        static let strongDivider = Color.white.opacity(0.15)
+        static let subtleDivider = Color.white.opacity(0.5)
+        
+        // Shadow colors
+        static let textShadow = Color.black.opacity(0.25)
+        static let shadow = Color.black.opacity(0.2)
+        
+        // Import/export colors
+        static let importBg = Color.black
         static let importBorder = Color.white.opacity(0.18)
+        
+        // Game-specific colors
+        static let ticTacToeBoardBg = Color.white.opacity(0.05)
+        static let ticTacToeCellHover = Color.white.opacity(0.1)
+        static let ticTacToeGrid = Color.white.opacity(0.3)
+        static let selectedAnswerBg = Color.white.opacity(0.08)
+        static let defaultAnswerBg = Color.white.opacity(0.06)
+        static let scoreButtonBorder = Color.white.opacity(0.15)
     }
     
-    /// Light mode color definitions following Apple HIG
-    private struct LightModeColors {
-        // Background colors - Apple HIG recommends systemGray6 (249, 249, 249) for light backgrounds
-        static let background = Color(red: 249.0 / 255.0, green: 249.0 / 255.0, blue: 249.0 / 255.0)
-        static let foreground = Color(red: 28.0 / 255.0, green: 28.0 / 255.0, blue: 30.0 / 255.0)
-        static let darkText = Color(red: 28.0 / 255.0, green: 28.0 / 255.0, blue: 30.0 / 255.0)
-        static let overlayBackground = Color.white.opacity(0.98)
-        // Light backgrounds use subtle gray tints
-        static let lightBackground = Color(red: 242.0 / 255.0, green: 242.0 / 255.0, blue: 247.0 / 255.0) // systemGray5
-        static let subtleBackground = Color(red: 247.0 / 255.0, green: 247.0 / 255.0, blue: 250.0 / 255.0)
-        // Borders use darker grays for visibility on light backgrounds
-        static let borderColor = Color(red: 60.0 / 255.0, green: 60.0 / 255.0, blue: 67.0 / 255.0).opacity(0.29) // systemGray4
-        static let strongBorderColor = Color(red: 60.0 / 255.0, green: 60.0 / 255.0, blue: 67.0 / 255.0).opacity(0.36)
+    // Light theme colors - follows Apple's design guidelines but with our own twist
+    private struct LightColors
+    {
+        // Base background colors - using Apple's systemGray6 as starting point
+        static let background = Color(
+            red: 249.0 / 255.0,
+            green: 249.0 / 255.0,
+            blue: 249.0 / 255.0
+        )
+        
+        static let foreground = Color(
+            red: 28.0 / 255.0,
+            green: 28.0 / 255.0,
+            blue: 30.0 / 255.0
+        )
+        
+        static let darkText = Color(
+            red: 28.0 / 255.0,
+            green: 28.0 / 255.0,
+            blue: 30.0 / 255.0
+        )
+        
+        // Overlay colors
+        static let overlayBg = Color.white.opacity(0.98)
+        
+        // Background variations - subtle gray tints work better than pure white
+        static let lightBg = Color(
+            red: 242.0 / 255.0,
+            green: 242.0 / 255.0,
+            blue: 247.0 / 255.0
+        ) // Apple's systemGray5
+        
+        static let subtleBg = Color(
+            red: 247.0 / 255.0,
+            green: 247.0 / 255.0,
+            blue: 250.0 / 255.0
+        )
+        
+        // Border colors - need to be darker for visibility on light backgrounds
+        static let grayBase = Color(
+            red: 60.0 / 255.0,
+            green: 60.0 / 255.0,
+            blue: 67.0 / 255.0
+        ) // systemGray4 base
+        
+        static let border = grayBase.opacity(0.29)
+        static let strongBorder = grayBase.opacity(0.36)
+        
         // Text colors - dark text on light backgrounds
-        static let primaryText = Color(red: 28.0 / 255.0, green: 28.0 / 255.0, blue: 30.0 / 255.0)
-        static let secondaryText = Color(red: 60.0 / 255.0, green: 60.0 / 255.0, blue: 67.0 / 255.0) // systemGray
-        static let tertiaryText = Color(red: 99.0 / 255.0, green: 99.0 / 255.0, blue: 102.0 / 255.0) // systemGray2
-        static let subtleText = Color(red: 142.0 / 255.0, green: 142.0 / 255.0, blue: 147.0 / 255.0).opacity(0.6) // systemGray3
-        // Input fields - white with subtle borders
-        static let inputBackground = Color.white
-        static let inputBorder = Color(red: 60.0 / 255.0, green: 60.0 / 255.0, blue: 67.0 / 255.0).opacity(0.29)
+        static let primaryText = Color(
+            red: 28.0 / 255.0,
+            green: 28.0 / 255.0,
+            blue: 30.0 / 255.0
+        )
+        
+        static let secondaryText = Color(
+            red: 60.0 / 255.0,
+            green: 60.0 / 255.0,
+            blue: 67.0 / 255.0
+        ) // systemGray
+        
+        static let tertiaryText = Color(
+            red: 99.0 / 255.0,
+            green: 99.0 / 255.0,
+            blue: 102.0 / 255.0
+        ) // systemGray2
+        
+        static let subtleText = Color(
+            red: 142.0 / 255.0,
+            green: 142.0 / 255.0,
+            blue: 147.0 / 255.0
+        ).opacity(0.6) // systemGray3
+        
+        // Input field colors - clean white with subtle borders
+        static let inputBg = Color.white
+        static let inputBorder = grayBase.opacity(0.29)
+        
         // Card backgrounds - white with subtle elevation
-        static let cardBackground = Color.white
-        static let cardBackgroundLight = Color.white
-        static let cardBackgroundMedium = Color(red: 247.0 / 255.0, green: 247.0 / 255.0, blue: 250.0 / 255.0)
-        static let cardBackgroundStrong = Color(red: 242.0 / 255.0, green: 242.0 / 255.0, blue: 247.0 / 255.0)
-        // Selection colors - subtle blue tint
-        static let selectionBackground = Color(red: 0.0, green: 122.0 / 255.0, blue: 1.0).opacity(0.1)
-        static let selectionBorder = Color(red: 0.0, green: 122.0 / 255.0, blue: 1.0).opacity(0.3)
-        static let highlightBackground = Color(red: 0.0, green: 122.0 / 255.0, blue: 1.0).opacity(0.15)
-        // Dividers - subtle gray lines
-        static let dividerColor = Color(red: 60.0 / 255.0, green: 60.0 / 255.0, blue: 67.0 / 255.0).opacity(0.29)
-        static let strongDividerColor = Color(red: 60.0 / 255.0, green: 60.0 / 255.0, blue: 67.0 / 255.0).opacity(0.36)
-        static let subtleDividerColor = Color(red: 142.0 / 255.0, green: 142.0 / 255.0, blue: 147.0 / 255.0).opacity(0.5)
-        // Shadows - subtle on light mode
-        static let textShadowColor = Color.black.opacity(0.1)
-        static let shadowColor = Color.black.opacity(0.1)
-        static let importBackground = Color.white
-        static let ticTacToeBoardBackground = Color(red: 242.0 / 255.0, green: 242.0 / 255.0, blue: 247.0 / 255.0)
-        static let ticTacToeCellHover = Color(red: 0.0, green: 122.0 / 255.0, blue: 1.0).opacity(0.1)
-        static let ticTacToeGridColor = Color(red: 60.0 / 255.0, green: 60.0 / 255.0, blue: 67.0 / 255.0).opacity(0.3)
-        static let selectedAnswerBackground = Color(red: 0.0, green: 122.0 / 255.0, blue: 1.0).opacity(0.1)
-        static let defaultAnswerBackground = Color(red: 242.0 / 255.0, green: 242.0 / 255.0, blue: 247.0 / 255.0)
-        static let scoreButtonBorder = Color(red: 60.0 / 255.0, green: 60.0 / 255.0, blue: 67.0 / 255.0).opacity(0.29)
-        static let importBorder = Color(red: 60.0 / 255.0, green: 60.0 / 255.0, blue: 67.0 / 255.0).opacity(0.36)
+        static let cardBg = Color.white
+        static let cardLight = Color.white
+        static let cardMedium = Color(
+            red: 247.0 / 255.0,
+            green: 247.0 / 255.0,
+            blue: 250.0 / 255.0
+        )
+        static let cardStrong = Color(
+            red: 242.0 / 255.0,
+            green: 242.0 / 255.0,
+            blue: 247.0 / 255.0
+        )
+        
+        // Selection colors - subtle blue tint (Apple's system blue)
+        static let systemBlue = Color(
+            red: 0.0,
+            green: 122.0 / 255.0,
+            blue: 1.0
+        )
+        
+        static let selectionBg = systemBlue.opacity(0.1)
+        static let selectionBorder = systemBlue.opacity(0.3)
+        static let highlightBg = systemBlue.opacity(0.15)
+        
+        // Divider colors - subtle gray lines
+        static let divider = grayBase.opacity(0.29)
+        static let strongDivider = grayBase.opacity(0.36)
+        static let subtleDivider = Color(
+            red: 142.0 / 255.0,
+            green: 142.0 / 255.0,
+            blue: 147.0 / 255.0
+        ).opacity(0.5)
+        
+        // Shadow colors - very subtle on light mode
+        static let textShadow = Color.black.opacity(0.1)
+        static let shadow = Color.black.opacity(0.1)
+        
+        // Import/export colors
+        static let importBg = Color.white
+        static let importBorder = grayBase.opacity(0.36)
+        
+        // Game-specific colors
+        static let ticTacToeBoardBg = Color(
+            red: 242.0 / 255.0,
+            green: 242.0 / 255.0,
+            blue: 247.0 / 255.0
+        )
+        static let ticTacToeCellHover = systemBlue.opacity(0.1)
+        static let ticTacToeGrid = grayBase.opacity(0.3)
+        static let selectedAnswerBg = systemBlue.opacity(0.1)
+        static let defaultAnswerBg = Color(
+            red: 242.0 / 255.0,
+            green: 242.0 / 255.0,
+            blue: 247.0 / 255.0
+        )
+        static let scoreButtonBorder = grayBase.opacity(0.29)
     }
     
-    // MARK: - Blocks Game Colors
+    // MARK: - Game Colors
     
-    /// Colors for block pieces in the Blocks game (theme-independent)
-    public static let blockColors: [Color] = [
+    // Block colors for the Blocks game - nice vibrant colors that work in both themes
+    public static let blockColors: [Color] =
+    [
         .blue,
         .green,
         .orange,
@@ -141,351 +282,739 @@ public enum AppColors
         .teal
     ]
     
-    /// Default block color fallback
+    // Fallback color if something goes wrong
     public static let defaultBlockColor = Color.blue
     
-    // MARK: - Background Colors
+    // MARK: - Main Background Colors
     
-    /// Primary app background
-    public static var background: Color {
-        isLightMode ? LightModeColors.background : DarkModeColors.background
+    public static var background: Color
+    {
+        if isLightMode
+        {
+            return LightColors.background
+        }
+        else
+        {
+            return DarkColors.background
+        }
+    }
+
+    public static var foreground: Color
+    {
+        if isLightMode
+        {
+            return LightColors.foreground
+        }
+        else
+        {
+            return DarkColors.foreground
+        }
+    }
+
+    public static var darkText: Color
+    {
+        if isLightMode
+        {
+            return LightColors.darkText
+        }
+        else
+        {
+            return DarkColors.darkText
+        }
     }
     
-    /// Primary foreground for text/icons
-    public static var foreground: Color {
-        isLightMode ? LightModeColors.foreground : DarkModeColors.foreground
+    // Legacy aliases - keeping these around for old code that might still use them
+    public static var appBackground: Color
+    {
+        return background
     }
     
-    /// Dark text colour for light surfaces
-    public static var darkText: Color {
-        isLightMode ? LightModeColors.darkText : DarkModeColors.darkText
+    public static var appForeground: Color
+    {
+        return foreground
     }
     
-    // Welcome screen specific aliases (kept for backwards compatibility)
-    public static var appBackground: Color {
-        background
-    }
-    
-    public static var appForeground: Color {
-        foreground
-    }
-    
-    public static var welcomeDarkText: Color {
-        darkText
+    public static var welcomeDarkText: Color
+    {
+        return darkText
     }
     
     // MARK: - Text Colors
     
-    /// Primary text color
-    public static var primaryText: Color {
-        isLightMode ? LightModeColors.primaryText : DarkModeColors.primaryText
+    public static var primaryText: Color
+    {
+        if isLightMode
+        {
+            return LightColors.primaryText
+        }
+        else
+        {
+            return DarkColors.primaryText
+        }
+    }
+
+    public static var secondaryText: Color
+    {
+        if isLightMode
+        {
+            return LightColors.secondaryText
+        }
+        else
+        {
+            return DarkColors.secondaryText
+        }
+    }
+
+    public static var tertiaryText: Color
+    {
+        if isLightMode
+        {
+            return LightColors.tertiaryText
+        }
+        else
+        {
+            return DarkColors.tertiaryText
+        }
     }
     
-    /// Secondary text color
-    public static var secondaryText: Color {
-        isLightMode ? LightModeColors.secondaryText : DarkModeColors.secondaryText
+    // Really faded text for subtle elements
+    public static var subtleText: Color
+    {
+        if isLightMode
+        {
+            return LightColors.subtleText
+        }
+        else
+        {
+            return DarkColors.subtleText
+        }
     }
     
-    /// Tertiary text color
-    public static var tertiaryText: Color {
-        isLightMode ? LightModeColors.tertiaryText : DarkModeColors.tertiaryText
+    // MARK: - UI Elements
+    
+    // Semi-transparent overlay for modals and sheets
+    public static var overlayBackground: Color
+    {
+        if isLightMode
+        {
+            return LightColors.overlayBg
+        }
+        else
+        {
+            return DarkColors.overlayBg
+        }
     }
     
-    /// Very transparent text color
-    public static var subtleText: Color {
-        isLightMode ? LightModeColors.subtleText : DarkModeColors.subtleText
+    // Light background for panels and sections
+    public static var lightBackground: Color
+    {
+        if isLightMode
+        {
+            return LightColors.lightBg
+        }
+        else
+        {
+            return DarkColors.lightBg
+        }
     }
     
-    // MARK: - UI Component Colors
-    
-    /// Semi-transparent background for overlays
-    public static var overlayBackground: Color {
-        isLightMode ? LightModeColors.overlayBackground : DarkModeColors.overlayBackground
+    // Very subtle background for minor elements
+    public static var subtleBackground: Color
+    {
+        if isLightMode
+        {
+            return LightColors.subtleBg
+        }
+        else
+        {
+            return DarkColors.subtleBg
+        }
     }
     
-    /// Light background for UI elements
-    public static var lightBackground: Color {
-        isLightMode ? LightModeColors.lightBackground : DarkModeColors.lightBackground
+    // Standard border color
+    public static var borderColor: Color
+    {
+        if isLightMode
+        {
+            return LightColors.border
+        }
+        else
+        {
+            return DarkColors.border
+        }
     }
     
-    /// Very light background for subtle elements
-    public static var subtleBackground: Color {
-        isLightMode ? LightModeColors.subtleBackground : DarkModeColors.subtleBackground
+    // Stronger border for emphasis
+    public static var strongBorderColor: Color
+    {
+        if isLightMode
+        {
+            return LightColors.strongBorder
+        }
+        else
+        {
+            return DarkColors.strongBorder
+        }
     }
     
-    /// Border color for UI elements
-    public static var borderColor: Color {
-        isLightMode ? LightModeColors.borderColor : DarkModeColors.borderColor
+    // Input field background
+    public static var inputBackground: Color
+    {
+        if isLightMode
+        {
+            return LightColors.inputBg
+        }
+        else
+        {
+            return DarkColors.inputBg
+        }
     }
     
-    /// Stronger border color for emphasis
-    public static var strongBorderColor: Color {
-        isLightMode ? LightModeColors.strongBorderColor : DarkModeColors.strongBorderColor
+    // Input field border
+    public static var inputBorder: Color
+    {
+        if isLightMode
+        {
+            return LightColors.inputBorder
+        }
+        else
+        {
+            return DarkColors.inputBorder
+        }
     }
     
-    /// Input field background
-    public static var inputBackground: Color {
-        isLightMode ? LightModeColors.inputBackground : DarkModeColors.inputBackground
+    // Drop shadow color
+    public static var shadowColor: Color
+    {
+        if isLightMode
+        {
+            return LightColors.shadow
+        }
+        else
+        {
+            return DarkColors.shadow
+        }
     }
     
-    /// Input field border
-    public static var inputBorder: Color {
-        isLightMode ? LightModeColors.inputBorder : DarkModeColors.inputBorder
-    }
-    
-    /// Shadow color for overlays
-    public static var shadowColor: Color {
-        isLightMode ? LightModeColors.shadowColor : DarkModeColors.shadowColor
-    }
-    
-    /// Text shadow color
-    public static var textShadowColor: Color {
-        isLightMode ? LightModeColors.textShadowColor : DarkModeColors.textShadowColor
+    // Text shadow color
+    public static var textShadowColor: Color
+    {
+        if isLightMode
+        {
+            return LightColors.textShadow
+        }
+        else
+        {
+            return DarkColors.textShadow
+        }
     }
     
     // MARK: - Feedback Colors
     
-    /// Success/Correct answer color (theme-independent)
+    // Right answers get green
     public static let successColor = Color.green
     
-    /// Error/Wrong answer color (theme-independent)
+    // Wrong answers get red
     public static let errorColor = Color.red
     
-    /// Success background (transparent)
-    public static var successBackground: Color {
-        Color.green.opacity(isLightMode ? 0.15 : 0.2)
-    }
-    
-    /// Error background (transparent)
-    public static var errorBackground: Color {
-        Color.red.opacity(isLightMode ? 0.15 : 0.2)
-    }
-    
-    /// Success border (more transparent)
-    public static var successBorder: Color {
-        Color.green.opacity(isLightMode ? 0.25 : 0.3)
-    }
-    
-    /// Error border (more transparent)
-    public static var errorBorder: Color {
-        Color.red.opacity(isLightMode ? 0.25 : 0.3)
-    }
-    
-    /// Warning/Attention color (amber) (theme-independent)
+    // Warnings get orange
     public static let warningColor = Color.orange
     
-    /// Default button background
-    public static var buttonBackground: Color {
-        Color.blue.opacity(isLightMode ? 0.2 : 0.3)
+    // Success background - subtle green tint
+    public static var successBackground: Color
+    {
+        let opacity = isLightMode ? 0.15 : 0.2
+        return Color.green.opacity(opacity)
+    }
+    
+    // Error background - subtle red tint
+    public static var errorBackground: Color
+    {
+        let opacity = isLightMode ? 0.15 : 0.2
+        return Color.red.opacity(opacity)
+    }
+    
+    // Success border - slightly more visible
+    public static var successBorder: Color
+    {
+        let opacity = isLightMode ? 0.25 : 0.3
+        return Color.green.opacity(opacity)
+    }
+    
+    // Error border - slightly more visible
+    public static var errorBorder: Color
+    {
+        let opacity = isLightMode ? 0.25 : 0.3
+        return Color.red.opacity(opacity)
+    }
+    
+    // Default button background
+    public static var buttonBackground: Color
+    {
+        let opacity = isLightMode ? 0.2 : 0.3
+        return Color.blue.opacity(opacity)
     }
     
     // MARK: - Flashcard Review Colors
     
-    /// Score button colors for different difficulty levels
-    public static var perfectScoreColor: Color {
-        Color.green.opacity(isLightMode ? 0.2 : 0.3)
+    // Score button colors for different difficulty levels
+    public static var perfectScoreColor: Color
+    {
+        let opacity = isLightMode ? 0.2 : 0.3
+        return Color.green.opacity(opacity)
     }
     
-    public static var goodScoreColor: Color {
-        Color.blue.opacity(isLightMode ? 0.2 : 0.3)
+    public static var goodScoreColor: Color
+    {
+        let opacity = isLightMode ? 0.2 : 0.3
+        return Color.blue.opacity(opacity)
     }
     
-    public static var hardScoreColor: Color {
-        Color.orange.opacity(isLightMode ? 0.2 : 0.3)
+    public static var hardScoreColor: Color
+    {
+        let opacity = isLightMode ? 0.2 : 0.3
+        return Color.orange.opacity(opacity)
     }
     
-    public static var blackoutScoreColor: Color {
-        Color.red.opacity(isLightMode ? 0.2 : 0.3)
+    public static var blackoutScoreColor: Color
+    {
+        let opacity = isLightMode ? 0.2 : 0.3
+        return Color.red.opacity(opacity)
     }
     
-    /// Score button border color
-    public static var scoreButtonBorder: Color {
-        isLightMode ? LightModeColors.scoreButtonBorder : DarkModeColors.scoreButtonBorder
+    // Border for score buttons
+    public static var scoreButtonBorder: Color
+    {
+        if isLightMode
+        {
+            return LightColors.scoreButtonBorder
+        }
+        else
+        {
+            return DarkColors.scoreButtonBorder
+        }
     }
     
-    /// Disabled button opacity
+    // How faded disabled buttons should be
     public static let disabledButtonOpacity = 0.6
     
-    // MARK: - Quiz Game Colors
+    // MARK: - Quiz Colors
     
-    /// Correct answer background color
-    public static var correctAnswerBackground: Color {
-        Color.green.opacity(isLightMode ? 0.25 : 0.35)
+    // Correct answer gets highlighted in green
+    public static var correctAnswerBackground: Color
+    {
+        let opacity = isLightMode ? 0.25 : 0.35
+        return Color.green.opacity(opacity)
     }
     
-    /// Incorrect answer background color
-    public static var incorrectAnswerBackground: Color {
-        Color.red.opacity(isLightMode ? 0.25 : 0.35)
+    // Wrong answer gets highlighted in red
+    public static var incorrectAnswerBackground: Color
+    {
+        let opacity = isLightMode ? 0.25 : 0.35
+        return Color.red.opacity(opacity)
     }
     
-    /// Selected answer background color
-    public static var selectedAnswerBackground: Color {
-        isLightMode ? LightModeColors.selectedAnswerBackground : DarkModeColors.selectedAnswerBackground
+    // Currently selected answer background
+    public static var selectedAnswerBackground: Color
+    {
+        if isLightMode
+        {
+            return LightColors.selectedAnswerBg
+        }
+        else
+        {
+            return DarkColors.selectedAnswerBg
+        }
     }
     
-    /// Default answer background color
-    public static var defaultAnswerBackground: Color {
-        isLightMode ? LightModeColors.defaultAnswerBackground : DarkModeColors.defaultAnswerBackground
+    // Default answer option background
+    public static var defaultAnswerBackground: Color
+    {
+        if isLightMode
+        {
+            return LightColors.defaultAnswerBg
+        }
+        else
+        {
+            return DarkColors.defaultAnswerBg
+        }
     }
     
-    // MARK: - View-Specific Colors
+    // MARK: - Accent Colors
     
-    /// Accent color with opacity variations (theme-independent, uses system accent)
+    // System accent color - follows user's preference
     public static let accentColor = Color.accentColor
     
-    public static var accentColorLight: Color {
-        Color.accentColor.opacity(isLightMode ? 0.15 : 0.18)
+    public static var accentColorLight: Color
+    {
+        let opacity = isLightMode ? 0.15 : 0.18
+        return Color.accentColor.opacity(opacity)
     }
     
-    public static var accentColorMedium: Color {
-        Color.accentColor.opacity(isLightMode ? 0.25 : 0.35)
+    public static var accentColorMedium: Color
+    {
+        let opacity = isLightMode ? 0.25 : 0.35
+        return Color.accentColor.opacity(opacity)
     }
     
-    public static var accentColorSemi: Color {
-        Color.accentColor.opacity(isLightMode ? 0.4 : 0.5)
+    public static var accentColorSemi: Color
+    {
+        let opacity = isLightMode ? 0.4 : 0.5
+        return Color.accentColor.opacity(opacity)
     }
     
-    /// Divider colors
-    public static var dividerColor: Color {
-        isLightMode ? LightModeColors.dividerColor : DarkModeColors.dividerColor
+    // MARK: - Divider Colors
+    
+    public static var dividerColor: Color
+    {
+        if isLightMode
+        {
+            return LightColors.divider
+        }
+        else
+        {
+            return DarkColors.divider
+        }
     }
     
-    public static var strongDividerColor: Color {
-        isLightMode ? LightModeColors.strongDividerColor : DarkModeColors.strongDividerColor
+    public static var strongDividerColor: Color
+    {
+        if isLightMode
+        {
+            return LightColors.strongDivider
+        }
+        else
+        {
+            return DarkColors.strongDivider
+        }
     }
     
-    public static var subtleDividerColor: Color {
-        isLightMode ? LightModeColors.subtleDividerColor : DarkModeColors.subtleDividerColor
+    public static var subtleDividerColor: Color
+    {
+        if isLightMode
+        {
+            return LightColors.subtleDivider
+        }
+        else
+        {
+            return DarkColors.subtleDivider
+        }
     }
     
-    /// Card and container colors
-    public static var cardBackground: Color {
-        isLightMode ? LightModeColors.cardBackground : DarkModeColors.cardBackground
+    // MARK: - Card Colors
+    
+    public static var cardBackground: Color
+    {
+        if isLightMode
+        {
+            return LightColors.cardBg
+        }
+        else
+        {
+            return DarkColors.cardBg
+        }
     }
     
-    public static var cardBackgroundLight: Color {
-        isLightMode ? LightModeColors.cardBackgroundLight : DarkModeColors.cardBackgroundLight
+    public static var cardBackgroundLight: Color
+    {
+        if isLightMode
+        {
+            return LightColors.cardLight
+        }
+        else
+        {
+            return DarkColors.cardLight
+        }
     }
     
-    public static var cardBackgroundMedium: Color {
-        isLightMode ? LightModeColors.cardBackgroundMedium : DarkModeColors.cardBackgroundMedium
+    public static var cardBackgroundMedium: Color
+    {
+        if isLightMode
+        {
+            return LightColors.cardMedium
+        }
+        else
+        {
+            return DarkColors.cardMedium
+        }
     }
     
-    public static var cardBackgroundStrong: Color {
-        isLightMode ? LightModeColors.cardBackgroundStrong : DarkModeColors.cardBackgroundStrong
+    public static var cardBackgroundStrong: Color
+    {
+        if isLightMode
+        {
+            return LightColors.cardStrong
+        }
+        else
+        {
+            return DarkColors.cardStrong
+        }
     }
     
-    /// Selection and highlight colors
-    public static var selectionBackground: Color {
-        isLightMode ? LightModeColors.selectionBackground : DarkModeColors.selectionBackground
+    // MARK: - Selection Colors
+    
+    public static var selectionBackground: Color
+    {
+        if isLightMode
+        {
+            return LightColors.selectionBg
+        }
+        else
+        {
+            return DarkColors.selectionBg
+        }
     }
     
-    public static var selectionBorder: Color {
-        isLightMode ? LightModeColors.selectionBorder : DarkModeColors.selectionBorder
+    public static var selectionBorder: Color
+    {
+        if isLightMode
+        {
+            return LightColors.selectionBorder
+        }
+        else
+        {
+            return DarkColors.selectionBorder
+        }
     }
     
-    public static var highlightBackground: Color {
-        isLightMode ? LightModeColors.highlightBackground : DarkModeColors.highlightBackground
+    public static var highlightBackground: Color
+    {
+        if isLightMode
+        {
+            return LightColors.highlightBg
+        }
+        else
+        {
+            return DarkColors.highlightBg
+        }
     }
     
-    /// Text opacity variations (theme-aware)
-    public static var textOpacity90: Color {
-        isLightMode ? LightModeColors.primaryText.opacity(0.9) : DarkModeColors.primaryText.opacity(0.9)
+    // MARK: - Text Opacity Variations
+    
+    // Different levels of text transparency for various UI elements
+    public static var textOpacity90: Color
+    {
+        if isLightMode
+        {
+            return LightColors.primaryText.opacity(0.9)
+        }
+        else
+        {
+            return DarkColors.primaryText.opacity(0.9)
+        }
     }
     
-    public static var textOpacity85: Color {
-        isLightMode ? LightModeColors.secondaryText : DarkModeColors.secondaryText
+    public static var textOpacity85: Color
+    {
+        if isLightMode
+        {
+            return LightColors.secondaryText
+        }
+        else
+        {
+            return DarkColors.secondaryText
+        }
     }
     
-    public static var textOpacity80: Color {
-        isLightMode ? LightModeColors.tertiaryText : DarkModeColors.tertiaryText
+    public static var textOpacity80: Color
+    {
+        if isLightMode
+        {
+            return LightColors.tertiaryText
+        }
+        else
+        {
+            return DarkColors.tertiaryText
+        }
     }
     
-    public static var textOpacity75: Color {
-        isLightMode ? LightModeColors.primaryText.opacity(0.75) : DarkModeColors.primaryText.opacity(0.75)
+    public static var textOpacity75: Color
+    {
+        if isLightMode
+        {
+            return LightColors.primaryText.opacity(0.75)
+        }
+        else
+        {
+            return DarkColors.primaryText.opacity(0.75)
+        }
     }
     
-    public static var textOpacity70: Color {
-        isLightMode ? LightModeColors.secondaryText.opacity(0.82) : DarkModeColors.secondaryText.opacity(0.82)
+    public static var textOpacity70: Color
+    {
+        if isLightMode
+        {
+            return LightColors.secondaryText.opacity(0.82)
+        }
+        else
+        {
+            return DarkColors.secondaryText.opacity(0.82)
+        }
     }
     
-    public static var textOpacity60: Color {
-        isLightMode ? LightModeColors.tertiaryText.opacity(0.75) : DarkModeColors.tertiaryText.opacity(0.75)
+    public static var textOpacity60: Color
+    {
+        if isLightMode
+        {
+            return LightColors.tertiaryText.opacity(0.75)
+        }
+        else
+        {
+            return DarkColors.tertiaryText.opacity(0.75)
+        }
     }
     
-    public static var textOpacity50: Color {
-        isLightMode ? LightModeColors.subtleText : DarkModeColors.subtleText
+    public static var textOpacity50: Color
+    {
+        if isLightMode
+        {
+            return LightColors.subtleText
+        }
+        else
+        {
+            return DarkColors.subtleText
+        }
     }
     
-    /// Status colors (theme-independent)
+    // MARK: - Status Colors
+    
+    // Status indicators - these work in both themes
     public static let statusGreen = Color.green.opacity(0.7)
     public static let statusRed = Color.red.opacity(0.7)
     public static let statusYellow = Color.yellow
     public static let statusOrange = Color.orange
     
-    /// Game mode tint colors (theme-independent)
+    // MARK: - Game Mode Colors
+    
+    // Tint colors for different game modes
     public static let gameModeBlue = Color.blue
     public static let gameModePurple = Color.purple
     
-    /// Import/export colors
-    public static var importBorder: Color {
-        isLightMode ? LightModeColors.importBorder : DarkModeColors.importBorder
+    // MARK: - Import/Export Colors
+    
+    public static var importBorder: Color
+    {
+        if isLightMode
+        {
+            return LightColors.importBorder
+        }
+        else
+        {
+            return DarkColors.importBorder
+        }
     }
     
-    public static var importBackground: Color {
-        isLightMode ? LightModeColors.importBackground : DarkModeColors.importBackground
+    public static var importBackground: Color
+    {
+        if isLightMode
+        {
+            return LightColors.importBg
+        }
+        else
+        {
+            return DarkColors.importBg
+        }
     }
     
-    /// Clear color (theme-independent)
+    // MARK: - Utility Colors
+    
+    // Transparent color for when you need nothing
     public static let clear = Color.clear
     
-    // MARK: - Tic Tac Toe Game Colors
+    // MARK: - Tic Tac Toe Colors
     
-    /// X player color (typically red) (theme-independent)
+    // X player gets red (classic choice)
     public static let ticTacToeXColor = Color.red
     
-    /// O player color (typically blue) (theme-independent)
+    // O player gets blue (classic choice)
     public static let ticTacToeOColor = Color.blue
     
-    /// Grid line color
-    public static var ticTacToeGridColor: Color {
-        isLightMode ? LightModeColors.ticTacToeGridColor : DarkModeColors.ticTacToeGridColor
-    }
-    
-    /// Winning line highlight color (theme-independent)
+    // Winning line highlight - bright yellow stands out
     public static let ticTacToeWinLineColor = Color.yellow
     
-    /// Game board background
-    public static var ticTacToeBoardBackground: Color {
-        isLightMode ? LightModeColors.ticTacToeBoardBackground : DarkModeColors.ticTacToeBoardBackground
+    // Grid line color
+    public static var ticTacToeGridColor: Color
+    {
+        if isLightMode
+        {
+            return LightColors.ticTacToeGrid
+        }
+        else
+        {
+            return DarkColors.ticTacToeGrid
+        }
     }
     
-    /// Cell hover/press state color
-    public static var ticTacToeCellHover: Color {
-        isLightMode ? LightModeColors.ticTacToeCellHover : DarkModeColors.ticTacToeCellHover
+    // Game board background
+    public static var ticTacToeBoardBackground: Color
+    {
+        if isLightMode
+        {
+            return LightColors.ticTacToeBoardBg
+        }
+        else
+        {
+            return DarkColors.ticTacToeBoardBg
+        }
     }
     
-    /// Player indicator colors
-    public static var ticTacToePlayerXIndicator: Color {
-        Color.red.opacity(isLightMode ? 0.15 : 0.2)
+    // Cell hover state when user hovers over empty cell
+    public static var ticTacToeCellHover: Color
+    {
+        if isLightMode
+        {
+            return LightColors.ticTacToeCellHover
+        }
+        else
+        {
+            return DarkColors.ticTacToeCellHover
+        }
     }
     
-    public static var ticTacToePlayerOIndicator: Color {
-        Color.blue.opacity(isLightMode ? 0.15 : 0.2)
+    // Player indicator backgrounds
+    public static var ticTacToePlayerXIndicator: Color
+    {
+        let opacity = isLightMode ? 0.15 : 0.2
+        return Color.red.opacity(opacity)
+    }
+    
+    public static var ticTacToePlayerOIndicator: Color
+    {
+        let opacity = isLightMode ? 0.15 : 0.2
+        return Color.blue.opacity(opacity)
     }
     
     // MARK: - Color Name Mapping
     
-    /// Map color names to SwiftUI colors
-    public static func colorFromName(_ name: String) -> Color {
-        switch name.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() {
-        case "yellow": return .yellow
-        case "green": return .green
-        case "pink": return .pink
-        case "blue": return .blue
-        case "red": return .red
-        case "orange": return .orange
-        default: return .blue
+    // Convert color names from strings to actual colors - useful for parsing user input
+    public static func colorFromName(_ name: String) -> Color
+    {
+        // Clean up the input first
+        let cleanName = name.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        
+        switch cleanName
+        {
+        case "yellow":
+            return .yellow
+            
+        case "green":
+            return .green
+            
+        case "pink":
+            return .pink
+            
+        case "blue":
+            return .blue
+            
+        case "red":
+            return .red
+            
+        case "orange":
+            return .orange
+            
+        default:
+            // If we don't recognize the color, just use blue as a safe fallback
+            return .blue
         }
     }
 }

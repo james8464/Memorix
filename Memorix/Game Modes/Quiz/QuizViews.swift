@@ -285,35 +285,72 @@ struct QuizView: View
                     
                     // Show "Verify with AI" button only when answer is incorrect
                     if !isCorrect {
-                        Button(action: {
-                            viewModel.verifyWithAI()
-                        }) {
-                            HStack {
-                                if viewModel.isVerifyingWithAI {
-                                    ProgressView()
-                                        .scaleEffect(0.8)
-                                        .progressViewStyle(CircularProgressViewStyle(tint: AppColors.accentColor))
-                                } else {
-                                    Image(systemName: "sparkles")
+                        VStack(spacing: 12) {
+                            Button(action: {
+                                viewModel.verifyWithAI()
+                            }) {
+                                HStack {
+                                    if viewModel.isVerifyingWithAI {
+                                        ProgressView()
+                                            .scaleEffect(0.8)
+                                            .progressViewStyle(CircularProgressViewStyle(tint: AppColors.accentColor))
+                                    } else {
+                                        Image(systemName: "sparkles")
+                                    }
+                                    Text(viewModel.isVerifyingWithAI ? "Verifying..." : "Verify with AI")
+                                        .font(.system(size: 14, weight: .medium))
                                 }
-                                Text(viewModel.isVerifyingWithAI ? "Verifying..." : "Verify with AI")
-                                    .font(.system(size: 14, weight: .medium))
+                                .foregroundStyle(AppColors.accentColor)
+                                .padding(.horizontal, 16)
+                                .padding(.vertical, 10)
+                                .background(
+                                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                        .fill(Color.clear)
+                                        .glassEffect(.regular, in: .rect(cornerRadius: 10))
+                                )
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                        .stroke(AppColors.accentColor.opacity(0.4), lineWidth: 1)
+                                )
                             }
-                            .foregroundStyle(AppColors.accentColor)
-                            .padding(.horizontal, 16)
-                            .padding(.vertical, 10)
-                            .background(
-                                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                    .fill(Color.clear)
-                                    .glassEffect(.regular, in: .rect(cornerRadius: 10))
-                            )
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                    .stroke(AppColors.accentColor.opacity(0.4), lineWidth: 1)
-                            )
+                            .buttonStyle(.plain)
+                            .disabled(viewModel.isVerifyingWithAI)
+                            
+                            // Show download progress when downloading
+                            if viewModel.isDownloadingAI && viewModel.aiDownloadProgress < 1.0 {
+                                VStack(spacing: 8) {
+                                    HStack {
+                                        Text("Downloading AI model...")
+                                            .font(.system(size: 12, weight: .medium))
+                                            .foregroundStyle(AppColors.secondaryText)
+                                        Spacer()
+                                        Text("\(Int(viewModel.aiDownloadProgress * 100))%")
+                                            .font(.system(size: 12, weight: .semibold))
+                                            .foregroundStyle(AppColors.accentColor)
+                                    }
+                                    
+                                    GeometryReader { geometry in
+                                        ZStack(alignment: .leading) {
+                                            RoundedRectangle(cornerRadius: 4, style: .continuous)
+                                                .fill(Color.clear)
+                                                .glassEffect(.regular, in: .rect(cornerRadius: 4))
+                                                .overlay(
+                                                    RoundedRectangle(cornerRadius: 4, style: .continuous)
+                                                        .stroke(AppColors.borderColor, lineWidth: 1)
+                                                )
+                                            
+                                            RoundedRectangle(cornerRadius: 4, style: .continuous)
+                                                .fill(AppColors.accentColor)
+                                                .frame(width: geometry.size.width * viewModel.aiDownloadProgress)
+                                        }
+                                    }
+                                    .frame(height: 6)
+                                    .animation(.easeInOut(duration: 0.2), value: viewModel.aiDownloadProgress)
+                                }
+                                .padding(.horizontal, 4)
+                                .transition(.opacity.combined(with: .scale(scale: 0.9)))
+                            }
                         }
-                        .buttonStyle(.plain)
-                        .disabled(viewModel.isVerifyingWithAI)
                         
                         // Show AI verification result if available
                         if let aiResult = viewModel.aiVerificationResult {

@@ -3,142 +3,175 @@ import SwiftUI
 
 // MARK: - Placement Analytics
 
-/// Tracks block placement data for analytics and heat map visualization
-class PlacementTracker {
+class PlacementTracker
+{
     private var placements: [String: PlacementData] = [:]
     
-    struct PlacementData {
+    struct PlacementData
+    {
         var count: Int
         var blockTypes: [BlockShapeType: Int]
         
-        init() {
+        init()
+        {
             self.count = 0
             self.blockTypes = [:]
         }
     }
     
-    /// Record a block placement at the specified position
-    func recordPlacement(row: Int, col: Int, blockType: BlockShapeType) {
-        let key = "\(row),\(col)"
+    func recordPlacement(row: Int, col: Int, blockType: BlockShapeType)
+    {
+        let _key = "\(row),\(col)"
         
-        if placements[key] == nil {
-            placements[key] = PlacementData()
+        if placements[_key] == nil
+        {
+            placements[_key] = PlacementData()
         }
         
-        placements[key]?.count += 1
-        placements[key]?.blockTypes[blockType, default: 0] += 1
+        placements[_key]?.count += 1
+        placements[_key]?.blockTypes[blockType, default: 0] += 1
     }
     
-    /// Convert placement data to compact JSON string for database storage
-    func toJSON() -> String {
-        var jsonDict: [String: Any] = [:]
-        var positionsDict: [String: [String: Any]] = [:]
+    // convert to JSON for storing in the database
+    func toJSON() -> String
+    {
+        var _jsonDict: [String: Any] = [:]
+        var _positionsDict: [String: [String: Any]] = [:]
         
-        for (key, data) in placements {
-            var blockTypesDict: [String: Int] = [:]
-            for (blockType, count) in data.blockTypes {
-                blockTypesDict[blockType.rawValue] = count
+        for (_key, _data) in placements
+        {
+            var _blockTypesDict: [String: Int] = [:]
+            for (_blockType, _count) in _data.blockTypes
+            {
+                _blockTypesDict[_blockType.rawValue] = _count
             }
             
-            positionsDict[key] = [
-                "count": data.count,
-                "types": blockTypesDict
+            _positionsDict[_key] =
+            [
+                "count": _data.count,
+                "types": _blockTypesDict
             ]
         }
         
-        jsonDict["positions"] = positionsDict
+        _jsonDict["positions"] = _positionsDict
         
-        do {
-            let jsonData = try JSONSerialization.data(withJSONObject: jsonDict, options: [])
-            return String(data: jsonData, encoding: .utf8) ?? "{}"
-        } catch {
+        do
+        {
+            let _jsonData = try JSONSerialization.data(
+                withJSONObject: _jsonDict,
+                options: []
+            )
+            return String(data: _jsonData, encoding: .utf8) ?? "{}"
+        }
+        catch
+        {
             return "{}"
         }
     }
     
-    /// Reconstruct PlacementTracker from JSON string
-    static func fromJSON(_ json: String) -> PlacementTracker? {
-        guard let jsonData = json.data(using: .utf8) else { return nil }
+    static func fromJSON(_ json: String) -> PlacementTracker?
+    {
+        guard let _jsonData = json.data(using: .utf8) else
+        {
+            return nil
+        }
         
-        do {
-            guard let jsonDict = try JSONSerialization.jsonObject(with: jsonData) as? [String: Any],
-                  let positionsDict = jsonDict["positions"] as? [String: [String: Any]] else {
+        do
+        {
+            guard let _jsonDict = try JSONSerialization.jsonObject(with: _jsonData) as? [String: Any],
+                  let _positionsDict = _jsonDict["positions"] as? [String: [String: Any]]
+            else
+            {
                 return nil
             }
             
-            let tracker = PlacementTracker()
+            let _tracker = PlacementTracker()
             
-            for (key, dataDict) in positionsDict {
-                guard let count = dataDict["count"] as? Int,
-                      let typesDict = dataDict["types"] as? [String: Int] else {
+            for (_key, _dataDict) in _positionsDict
+            {
+                guard let _count = _dataDict["count"] as? Int,
+                      let _typesDict = _dataDict["types"] as? [String: Int]
+                else
+                {
                     continue
                 }
                 
-                var blockTypes: [BlockShapeType: Int] = [:]
-                for (typeString, typeCount) in typesDict {
-                    if let blockType = BlockShapeType(rawValue: typeString) {
-                        blockTypes[blockType] = typeCount
+                var _blockTypes: [BlockShapeType: Int] = [:]
+                for (_typeString, _typeCount) in _typesDict
+                {
+                    if let _blockType = BlockShapeType(rawValue: _typeString)
+                    {
+                        _blockTypes[_blockType] = _typeCount
                     }
                 }
                 
-                tracker.placements[key] = PlacementData()
-                tracker.placements[key]?.count = count
-                tracker.placements[key]?.blockTypes = blockTypes
+                _tracker.placements[_key] = PlacementData()
+                _tracker.placements[_key]?.count = _count
+                _tracker.placements[_key]?.blockTypes = _blockTypes
             }
             
-            return tracker
-        } catch {
+            return _tracker
+        }
+        catch
+        {
             print("[BlocksAnalytics] Error parsing JSON: \(error)")
             return nil
         }
     }
     
-    /// Get heat map data as a 10x10 grid of placement counts
-    func getHeatMapData() -> [[Int]] {
-        var heatMap = Array(repeating: Array(repeating: 0, count: 10), count: 10)
+    // returns a 10x10 grid with placement counts
+    func getHeatMapData() -> [[Int]]
+    {
+        var _heatMap = Array(repeating: Array(repeating: 0, count: 10), count: 10)
         
-        for (key, data) in placements {
-            let components = key.split(separator: ",")
-            guard components.count == 2,
-                  let row = Int(components[0]),
-                  let col = Int(components[1]),
-                  row >= 0 && row < 10 && col >= 0 && col < 10 else {
+        for (_key, _data) in placements
+        {
+            let _components = _key.split(separator: ",")
+            guard _components.count == 2,
+                  let _row = Int(_components[0]),
+                  let _col = Int(_components[1]),
+                  _row >= 0 && _row < 10 && _col >= 0 && _col < 10
+            else
+            {
                 continue
             }
             
-            heatMap[row][col] = data.count
+            _heatMap[_row][_col] = _data.count
         }
         
-        return heatMap
+        return _heatMap
     }
     
-    /// Get total number of placements recorded
-    func getTotalPlacements() -> Int {
-        return placements.values.reduce(0) { $0 + $1.count }
+    func getTotalPlacements() -> Int
+    {
+        return placements.values.reduce(0)
+        {
+            $0 + $1.count
+        }
     }
     
-    /// Get placement count for a specific position
-    func getPlacementCount(row: Int, col: Int) -> Int {
-        let key = "\(row),\(col)"
-        return placements[key]?.count ?? 0
+    func getPlacementCount(row: Int, col: Int) -> Int
+    {
+        let _key = "\(row),\(col)"
+        return placements[_key]?.count ?? 0
     }
     
-    /// Get block type distribution for a specific position
-    func getBlockTypes(row: Int, col: Int) -> [BlockShapeType: Int] {
-        let key = "\(row),\(col)"
-        return placements[key]?.blockTypes ?? [:]
+    func getBlockTypes(row: Int, col: Int) -> [BlockShapeType: Int]
+    {
+        let _key = "\(row),\(col)"
+        return placements[_key]?.blockTypes ?? [:]
     }
     
-    /// Clear all placement data
-    func clear() {
+    func clear()
+    {
         placements.removeAll()
     }
 }
 
 // MARK: - Analytics Data Models
 
-/// Represents aggregated analytics data for a user's Blocks sessions
-struct BlocksAnalyticsData {
+struct BlocksAnalyticsData
+{
     let totalSessions: Int
     let averageScore: Double
     let bestScore: Int
@@ -152,8 +185,8 @@ struct BlocksAnalyticsData {
     let recentSessions: [BlocksSessionSummary]
 }
 
-/// Summary of a single Blocks session for analytics
-struct BlocksSessionSummary {
+struct BlocksSessionSummary
+{
     let sessionId: Int64
     let score: Int
     let blocksPlaced: Int
@@ -165,8 +198,8 @@ struct BlocksSessionSummary {
     let duration: TimeInterval?
 }
 
-/// Detailed information for a single Blocks session
-struct BlocksSessionDetail {
+struct BlocksSessionDetail
+{
     let sessionId: Int64
     let score: Int
     let blocksPlaced: Int
@@ -184,37 +217,50 @@ struct BlocksSessionDetail {
 
 // MARK: - Heat Map Visualization Helper
 
-/// Helper for generating heat map visualization data
-struct HeatMapVisualization {
+struct HeatMapVisualization
+{
     let gridSize = 10
     let maxIntensity: Int
     
-    init(heatMapData: [[Int]]) {
-        self.maxIntensity = heatMapData.flatMap { $0 }.max() ?? 1
+    init(heatMapData: [[Int]])
+    {
+        self.maxIntensity = heatMapData.flatMap
+        {
+            $0
+        }.max() ?? 1
     }
     
-    /// Get normalized intensity (0.0 to 1.0) for a position
-    func getIntensity(row: Int, col: Int, heatMapData: [[Int]]) -> Double {
-        guard row >= 0 && row < gridSize && col >= 0 && col < gridSize else {
+    // returns normalized intensity 0.0 to 1.0
+    func getIntensity(row: Int, col: Int, heatMapData: [[Int]]) -> Double
+    {
+        guard row >= 0 && row < gridSize && col >= 0 && col < gridSize else
+        {
             return 0.0
         }
         
-        let count = heatMapData[row][col]
-        return maxIntensity > 0 ? Double(count) / Double(maxIntensity) : 0.0
+        let _count = heatMapData[row][col]
+        return maxIntensity > 0 ? Double(_count) / Double(maxIntensity) : 0.0
     }
     
-    /// Get color for a position based on intensity
-    func getColor(row: Int, col: Int, heatMapData: [[Int]]) -> Color {
-        let intensity = getIntensity(row: row, col: col, heatMapData: heatMapData)
+    // color gradient: blue (low) -> yellow (medium) -> red (high)
+    func getColor(row: Int, col: Int, heatMapData: [[Int]]) -> Color
+    {
+        let _intensity = getIntensity(row: row, col: col, heatMapData: heatMapData)
         
-        // Color gradient from blue (low) to red (high)
-        if intensity == 0.0 {
+        if _intensity == 0.0
+        {
             return Color.clear
-        } else if intensity < 0.3 {
+        }
+        else if _intensity < 0.3
+        {
             return Color.blue.opacity(0.3)
-        } else if intensity < 0.6 {
+        }
+        else if _intensity < 0.6
+        {
             return Color.yellow.opacity(0.6)
-        } else {
+        }
+        else
+        {
             return Color.red.opacity(0.8)
         }
     }

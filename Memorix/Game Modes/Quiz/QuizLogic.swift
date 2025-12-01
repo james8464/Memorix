@@ -38,6 +38,8 @@ class QuizViewModel: ObservableObject
     // AI Verification functionality
     @Published var aiVerificationResult: AIVerificationResult?
     @Published var isVerifyingWithAI: Bool = false
+    @Published var aiDownloadProgress: Double = 0.0
+    @Published var isDownloadingAI: Bool = false
 
     let session: QuizSession
 
@@ -486,6 +488,9 @@ class QuizViewModel: ObservableObject
         
         isVerifyingWithAI = true
         
+        // Start observing download progress
+        startObservingDownloadProgress()
+        
         // Perform verification on background thread using MLX Swift
         Task
         {
@@ -506,6 +511,8 @@ class QuizViewModel: ObservableObject
                 {
                     self.aiVerificationResult = result
                     self.isVerifyingWithAI = false
+                    self.isDownloadingAI = false
+                    self.aiDownloadProgress = 1.0
                     
                     // If AI says it's correct, update the answer correctness
                     if result.isCorrect
@@ -531,6 +538,31 @@ class QuizViewModel: ObservableObject
                         rawResponse: ""
                     )
                     self.isVerifyingWithAI = false
+                    self.isDownloadingAI = false
+                    self.aiDownloadProgress = 0.0
+                }
+            }
+        }
+    }
+    
+    /// Observes download progress from AIEvaluator and updates published properties
+    private func startObservingDownloadProgress() {
+        Task { @MainActor in
+            let evaluator = AIEvaluator.shared
+            while isVerifyingWithAI {
+                // Update progress from evaluator
+                self.aiDownloadProgress = evaluator.downloadProgress
+                self.isDownloadingAI = evaluator.isDownloading
+                
+                // Check every 50ms for progress updates (more responsive)
+                try? await Task.sleep(nanoseconds: 50_000_000)
+                
+                // Stop observing if verification is complete or download is done
+                if !isVerifyingWithAI || (!evaluator.isDownloading && evaluator.downloadProgress >= 1.0) {
+                    // Final update
+                    self.aiDownloadProgress = evaluator.downloadProgress
+                    self.isDownloadingAI = evaluator.isDownloading
+                    break
                 }
             }
         }

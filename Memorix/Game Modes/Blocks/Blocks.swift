@@ -48,6 +48,12 @@ struct BlocksView : View
     @State private var showHintAnimation: Bool = false
     @State private var placementTracker = PlacementTracker()
     
+    // AI Verification functionality
+    @State private var aiVerificationResult: AIVerificationResult?
+    @State private var isVerifyingWithAI: Bool = false
+    @State private var aiDownloadProgress: Double = 0.0
+    @State private var isDownloadingAI: Bool = false
+    
 
     // returns board background colour
     private var backgroundColor : Color
@@ -205,6 +211,8 @@ struct BlocksView : View
             
         case .incorrect:
             isAnswerCorrect = false
+            // Reset AI verification when answer is marked incorrect
+            aiVerificationResult = nil
             answeredQuestions.append( ( question : question, isCorrect : false ) )
             proceedWithIncorrectAnswer()
         }
@@ -213,11 +221,28 @@ struct BlocksView : View
     // Proceed with correct answer animation and logic
     private func proceedWithCorrectAnswer() {
         Sound.correctAnswerBlocks( )
-        isWaitingForDelay = true
-        DispatchQueue.main.asyncAfter(
-            deadline : .now( ) + 0.5
-        )
+        // don't automatically close - wait for user to click next button
+    }
+    
+    // Proceed with incorrect answer flow
+    private func proceedWithIncorrectAnswer() {
+        // don't automatically show new question - wait for user to click next button
+    }
+    
+    // move to next question (called by arrow button)
+    private func goToNextQuestion( )
+    {
+        guard isAnswerCorrect != nil
+        else
         {
+            return
+        }
+        
+        isWaitingForDelay = true
+        
+        if isAnswerCorrect == true
+        {
+            // correct answer - close popup and generate new blocks
             withAnimation( .easeInOut( duration : 0.3 ) )
             {
                 isAnimatingOut = true
@@ -232,17 +257,131 @@ struct BlocksView : View
                 isWaitingForDelay = false
             }
         }
-    }
-    
-    // Proceed with incorrect answer flow
-    private func proceedWithIncorrectAnswer() {
-        isWaitingForDelay = true
-        DispatchQueue.main.asyncAfter(
-            deadline : .now( ) + 1.0
-        )
+        else
         {
+            // incorrect answer - show new question
             showNewQuestion( )
             isWaitingForDelay = false
+        }
+    }
+    
+    // MARK: - AI Verification
+    
+    // verifies the current answer using MLX Swift LLM
+    // only available when answer is marked as incorrect
+    private func verifyWithAI( )
+    {
+        print( "[Blocks] Verify with AI: Starting verification" )
+        
+        guard isAnswerCorrect == false,
+              let question = currentQuestion else
+        {
+            return
+        }
+        
+        isVerifyingWithAI = true
+        
+        // start observing download progress
+        startObservingDownloadProgress( )
+        
+        // perform verification on background thread using MLX Swift
+        Task
+        {
+            do
+            {
+                // use the correct answer
+                let canonicalAnswer = question.plainDefinition
+                
+                // use MLX Swift for verification
+                let result = await AIEvaluator.shared.verify(
+                    userAnswer: userAnswer,
+                    canonicalAnswers: [canonicalAnswer]
+                )
+                
+                print( "[Blocks] Verify with AI: Result - \(result.isCorrect ? "Correct" : "Incorrect") (confidence: \(String(format: "%.2f", result.confidence)))" )
+                
+                await MainActor.run
+                {
+                    self.aiVerificationResult = result
+                    self.isVerifyingWithAI = false
+                    self.isDownloadingAI = false
+                    self.aiDownloadProgress = 1.0
+                    
+                    // if AI says it's correct, update the answer correctness
+                    if result.isCorrect
+                    {
+                        self.isAnswerCorrect = true
+                        // update the answered questions list
+                        if let question = self.currentQuestion
+                        {
+                            // remove the incorrect entry if it exists (compare by term and definition)
+                            var index = 0
+                            while index < self.answeredQuestions.count
+                            {
+                                let answeredQuestion = self.answeredQuestions[index]
+                                let sameTerm = answeredQuestion.question.plainTerm == question.plainTerm
+                                let sameDefinition = answeredQuestion.question.plainDefinition == question.plainDefinition
+                                let isIncorrect = answeredQuestion.isCorrect == false
+                                
+                                if sameTerm && sameDefinition && isIncorrect
+                                {
+                                    self.answeredQuestions.remove(at: index)
+                                }
+                                else
+                                {
+                                    index = index + 1
+                                }
+                            }
+                            self.answeredQuestions.append( ( question : question, isCorrect : true ) )
+                        }
+                        // proceed with correct answer flow
+                        self.proceedWithCorrectAnswer( )
+                    }
+                }
+            }
+            catch
+            {
+                await MainActor.run
+                {
+                    self.aiVerificationResult = AIVerificationResult(
+                        isCorrect: false,
+                        confidence: 0.0,
+                        explanation: "Verification failed: \(error.localizedDescription)",
+                        rawResponse: ""
+                    )
+                    self.isVerifyingWithAI = false
+                    self.isDownloadingAI = false
+                    self.aiDownloadProgress = 0.0
+                }
+            }
+        }
+    }
+    
+    // observes download progress from AIEvaluator and updates published properties
+    private func startObservingDownloadProgress( )
+    {
+        Task
+        {
+            @MainActor in
+            let evaluator = AIEvaluator.shared
+            while isVerifyingWithAI
+            {
+                // update progress from evaluator
+                self.aiDownloadProgress = evaluator.downloadProgress
+                self.isDownloadingAI = evaluator.isDownloading
+                
+                // check every 50ms for progress updates
+                try? await Task.sleep( nanoseconds: 50_000_000 )
+                
+                // stop observing if verification is complete or download is done
+                if !isVerifyingWithAI || ( !evaluator.isDownloading && evaluator.downloadProgress >= 1.0 )
+                {
+                    // final update
+                    self.aiDownloadProgress = evaluator.downloadProgress
+                    self.isDownloadingAI = evaluator.isDownloading
+                    break
+                }
+            }
         }
     }
     
@@ -253,13 +392,16 @@ struct BlocksView : View
         else
         {
             showQuestionPopup = false
-            checkForGameOver( )
             return
         }
         currentQuestion = question
         userAnswer = ""
         isAnswerCorrect = nil
         isAnswerAlmost = false
+        aiVerificationResult = nil
+        isVerifyingWithAI = false
+        isDownloadingAI = false
+        aiDownloadProgress = 0.0
         isAnimatingIn = false
         withAnimation( .easeOut( duration : 0.3 ) )
         {
@@ -1227,43 +1369,157 @@ struct BlocksView : View
                                 )
                             if let isCorrect = isAnswerCorrect
                             {
-                                HStack( spacing : 6 )
+                                VStack( spacing : 12 )
                                 {
-                                    Image(
-                                        systemName : isCorrect
-                                            ? "checkmark.circle.fill"
-                                            : "xmark.circle.fill"
-                                    )
-                                        .font( .caption.weight( .semibold ) )
-                                        .foregroundStyle(
-                                            isCorrect && isAnswerAlmost
-                                                ? Color.orange
-                                                : isCorrect
-                                                    ? AppColors.successColor
-                                                    : AppColors.errorColor
+                                    HStack( spacing : 6 )
+                                    {
+                                        Image(
+                                            systemName : isCorrect
+                                                ? "checkmark.circle.fill"
+                                                : "xmark.circle.fill"
                                         )
-                                    Text(
-                                        isCorrect && isAnswerAlmost
-                                            ? "Close enough"
-                                            : isCorrect
-                                                ? "Correct!"
-                                                : "Not quite right"
-                                    )
-                                        .font( .caption.weight( .medium ) )
-                                        .foregroundStyle(
+                                            .font( .caption.weight( .semibold ) )
+                                            .foregroundStyle(
+                                                isCorrect && isAnswerAlmost
+                                                    ? Color.orange
+                                                    : isCorrect
+                                                        ? AppColors.successColor
+                                                        : AppColors.errorColor
+                                            )
+                                        Text(
                                             isCorrect && isAnswerAlmost
-                                                ? Color.orange
+                                                ? "Close enough"
                                                 : isCorrect
-                                                    ? AppColors.successColor
-                                                    : AppColors.errorColor
+                                                    ? "Correct!"
+                                                    : "Not quite right"
                                         )
+                                            .font( .caption.weight( .medium ) )
+                                            .foregroundStyle(
+                                                isCorrect && isAnswerAlmost
+                                                    ? Color.orange
+                                                    : isCorrect
+                                                        ? AppColors.successColor
+                                                        : AppColors.errorColor
+                                            )
+                                    }
+                                    .transition(
+                                        .opacity.combined(
+                                            with :
+                                                .scale( scale : 0.9 )
+                                        )
+                                    )
+                                    
+                                    // show "Verify with AI" button only when answer is incorrect
+                                    if !isCorrect
+                                    {
+                                        VStack( spacing : 12 )
+                                        {
+                                            Button( action :
+                                            {
+                                                verifyWithAI( )
+                                            } )
+                                            {
+                                                HStack
+                                                {
+                                                    if isVerifyingWithAI
+                                                    {
+                                                        ProgressView( )
+                                                            .scaleEffect( 0.8 )
+                                                            .progressViewStyle( CircularProgressViewStyle( tint : AppColors.accentColor ) )
+                                                    }
+                                                    else
+                                                    {
+                                                        Image( systemName : "sparkles" )
+                                                    }
+                                                    Text( isVerifyingWithAI ? "Verifying..." : "Verify with AI" )
+                                                        .font( .system( size : 14, weight : .medium ) )
+                                                }
+                                                .foregroundStyle( AppColors.accentColor )
+                                                .padding( .horizontal, 16 )
+                                                .padding( .vertical, 10 )
+                                                .background(
+                                                    RoundedRectangle( cornerRadius : 10, style : .continuous )
+                                                        .fill( Color.clear )
+                                                        .glassEffect( .regular, in : .rect( cornerRadius : 10 ) )
+                                                )
+                                                .overlay(
+                                                    RoundedRectangle( cornerRadius : 10, style : .continuous )
+                                                        .stroke( AppColors.accentColor.opacity( 0.4 ), lineWidth : 1 )
+                                                )
+                                            }
+                                            .buttonStyle( .plain )
+                                            .disabled( isVerifyingWithAI )
+                                            
+                                            // show download progress when downloading
+                                            if isDownloadingAI && aiDownloadProgress < 1.0
+                                            {
+                                                VStack( spacing : 8 )
+                                                {
+                                                    HStack
+                                                    {
+                                                        Text( "Downloading AI model..." )
+                                                            .font( .system( size : 12, weight : .medium ) )
+                                                            .foregroundStyle( AppColors.secondaryText )
+                                                        Spacer( )
+                                                        Text( "\(Int( aiDownloadProgress * 100 ))%" )
+                                                            .font( .system( size : 12, weight : .semibold ) )
+                                                            .foregroundStyle( AppColors.accentColor )
+                                                    }
+                                                    
+                                                    GeometryReader
+                                                    {
+                                                        geometry in
+                                                        ZStack( alignment : .leading )
+                                                        {
+                                                            RoundedRectangle( cornerRadius : 4, style : .continuous )
+                                                                .fill( Color.clear )
+                                                                .glassEffect( .regular, in : .rect( cornerRadius : 4 ) )
+                                                                .overlay(
+                                                                    RoundedRectangle( cornerRadius : 4, style : .continuous )
+                                                                        .stroke( AppColors.borderColor, lineWidth : 1 )
+                                                                )
+                                                            
+                                                            RoundedRectangle( cornerRadius : 4, style : .continuous )
+                                                                .fill( AppColors.accentColor )
+                                                                .frame( width : geometry.size.width * aiDownloadProgress )
+                                                        }
+                                                    }
+                                                    .frame( height : 6 )
+                                                    .animation( .easeInOut( duration : 0.2 ), value : aiDownloadProgress )
+                                                }
+                                                .padding( .horizontal, 4 )
+                                                .transition( .opacity.combined( with : .scale( scale : 0.9 ) ) )
+                                            }
+                                        }
+                                        
+                                        // show AI verification result if available
+                                        if let aiResult = aiVerificationResult
+                                        {
+                                            HStack
+                                            {
+                                                Image( systemName : aiResult.isCorrect ? "checkmark.circle.fill" : "xmark.circle.fill" )
+                                                    .foregroundStyle( aiResult.isCorrect ? AppColors.successColor : AppColors.errorColor )
+                                                VStack( alignment : .leading, spacing : 4 )
+                                                {
+                                                    Text( aiResult.isCorrect ? "AI Verification: Correct" : "AI Verification: Incorrect" )
+                                                        .font( .system( size : 14, weight : .semibold ) )
+                                                        .foregroundStyle( aiResult.isCorrect ? AppColors.successColor : AppColors.errorColor )
+                                                    Text( aiResult.explanation )
+                                                        .font( .system( size : 12 ) )
+                                                        .foregroundStyle( AppColors.secondaryText )
+                                                }
+                                                Spacer( )
+                                            }
+                                            .padding( .horizontal, 12 )
+                                            .padding( .vertical, 8 )
+                                            .background(
+                                                RoundedRectangle( cornerRadius : 8, style : .continuous )
+                                                    .fill( aiResult.isCorrect ? AppColors.successColor.opacity( 0.1 ) : AppColors.errorColor.opacity( 0.1 ) )
+                                            )
+                                            .transition( .opacity.combined( with : .scale( scale : 0.9 ) ) )
+                                        }
+                                    }
                                 }
-                                .transition(
-                                    .opacity.combined(
-                                        with :
-                                            .scale( scale : 0.9 )
-                                    )
-                                )
                             }
                         }
                         VStack( spacing : 12 )
@@ -1311,6 +1567,41 @@ struct BlocksView : View
                                 .easeInOut( duration : 0.2 ),
                                 value : isAnswerCorrect
                             )
+                            
+                            // show next question button when answer is submitted
+                            if isAnswerCorrect != nil
+                            {
+                                Button( action :
+                                {
+                                    goToNextQuestion( )
+                                } )
+                                {
+                                    HStack( spacing : 8 )
+                                    {
+                                        Text( "Next Question" )
+                                            .font( .body.weight( .semibold ) )
+                                        Image( systemName : "chevron.right" )
+                                            .font( .system( size : 16, weight : .semibold ) )
+                                    }
+                                    .foregroundStyle( AppColors.primaryText )
+                                    .frame( maxWidth : .infinity )
+                                    .padding( .vertical, 14 )
+                                    .background(
+                                        RoundedRectangle(
+                                            cornerRadius : 14,
+                                            style : .continuous
+                                        )
+                                            .fill( AppColors.buttonBackground )
+                                    )
+                                }
+                                .buttonStyle( .plain )
+                                .disabled( isWaitingForDelay )
+                                .opacity( isWaitingForDelay ? 0.6 : 1.0 )
+                                .animation(
+                                    .easeInOut( duration : 0.2 ),
+                                    value : isWaitingForDelay
+                                )
+                            }
                         }
                     }
                     .padding( .horizontal, 24 )

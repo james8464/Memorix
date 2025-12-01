@@ -3,9 +3,6 @@
 
 import SwiftUI
 import Foundation
-import Speech
-import AVFoundation
-import AVKit
 
 public struct SearchHit: Identifiable, Hashable
 {
@@ -45,15 +42,6 @@ public struct UnifiedSearchBar: View
     @FocusState private var fieldFocused: Bool
     @State private var fieldWidth: CGFloat = 0
     @State private var fieldHeight: CGFloat = 0
-    
-    // Speech recognition state
-    @State private var isRecording: Bool = false
-    @State private var speechRecognizer: SFSpeechRecognizer? = nil
-    @State private var recognitionRequest: SFSpeechAudioBufferRecognitionRequest? = nil
-    @State private var recognitionTask: SFSpeechRecognitionTask? = nil
-    @State private var audioEngine: AVAudioEngine? = nil
-    @State private var speechAuthStatus: SFSpeechRecognizerAuthorizationStatus = .notDetermined
-    @State private var microphoneAuthStatus: AVAuthorizationStatus = .notDetermined
 
     private var shouldShowDropdown: Bool
     {
@@ -86,14 +74,6 @@ public struct UnifiedSearchBar: View
                 }
         }
         .accessibilityLabel(Text("Search"))
-        .onAppear
-        {
-            checkSpeechPermissions()
-        }
-        .onDisappear
-        {
-            stopRecording()
-        }
     }
 }
 
@@ -123,28 +103,6 @@ private extension UnifiedSearchBar
                     debounceSearch(with: _newValue)
                 }
                 .focused($fieldFocused)
-            
-            // Microphone button for voice input
-            Button(action:
-            {
-                if isRecording
-                {
-                    stopRecording()
-                }
-                else
-                {
-                    startRecording()
-                }
-            })
-            {
-                Image(systemName: isRecording ? "mic.fill" : "mic")
-                    .foregroundStyle(isRecording ? Color.red.opacity(0.9) : Color.white.opacity(0.7))
-                    .symbolEffect(.pulse, isActive: isRecording)
-            }
-            .buttonStyle(.plain)
-            .disabled(speechAuthStatus != .authorized)
-            .accessibilityLabel(isRecording ? "Stop voice input" : "Start voice input")
-            .accessibilityHint("Tap to use voice input for search")
             
             if !query.isEmpty
             {
@@ -289,7 +247,6 @@ private extension UnifiedSearchBar
     // clears the search field and results
     func clear()
     {
-        stopRecording()
         query = ""
         errorMessage = nil
         isSearching = false
@@ -398,194 +355,6 @@ private extension UnifiedSearchBar
             isSearching = false
         }
         fieldFocused = false
-    }
-    
-    // MARK: - Speech Recognition
-    
-    // Check and request speech recognition permissions
-    func checkSpeechPermissions()
-    {
-        speechAuthStatus = SFSpeechRecognizer.authorizationStatus()
-        
-        if speechAuthStatus == .notDetermined
-        {
-            SFSpeechRecognizer.requestAuthorization
-            { status in
-                DispatchQueue.main.async
-                {
-                    speechAuthStatus = status
-                    if status == .authorized
-                    {
-                        speechRecognizer = SFSpeechRecognizer(locale: Locale.current)
-                    }
-                }
-            }
-        }
-        else if speechAuthStatus == .authorized
-        {
-            speechRecognizer = SFSpeechRecognizer(locale: Locale.current)
-        }
-        
-        // Update microphone status (but don't request yet - needs user gesture on macOS)
-        microphoneAuthStatus = AVCaptureDevice.authorizationStatus(for: .audio)
-    }
-    
-    // Start voice recording
-    func startRecording()
-    {
-        // Stop any existing recording first
-        if isRecording
-        {
-            stopRecording()
-            return
-        }
-        
-        guard speechAuthStatus == .authorized else
-        {
-            checkSpeechPermissions()
-            errorMessage = "Speech recognition permission is required. Please grant permission when prompted."
-            return
-        }
-        
-        guard let recognizer = speechRecognizer, recognizer.isAvailable else
-        {
-            errorMessage = "Speech recognition is not available"
-            return
-        }
-        
-        // Check microphone permission (macOS uses AVCaptureDevice)
-        // On macOS, permission requests must be triggered by user gesture
-        microphoneAuthStatus = AVCaptureDevice.authorizationStatus(for: .audio)
-        
-        switch microphoneAuthStatus
-        {
-        case .authorized:
-            startAudioEngine(recognizer: recognizer)
-        case .notDetermined:
-            // Request microphone permission - this should trigger the system dialog
-            // On macOS, the dialog may only appear when we actually try to access the mic
-            AVCaptureDevice.requestAccess(for: .audio)
-            { granted in
-                DispatchQueue.main.async
-                {
-                    // Update status after request
-                    microphoneAuthStatus = AVCaptureDevice.authorizationStatus(for: .audio)
-                    
-                    if granted
-                    {
-                        // Permission granted, start recording
-                        startAudioEngine(recognizer: recognizer)
-                    }
-                    else
-                    {
-                        // Permission denied - try to start engine anyway to trigger dialog
-                        // Sometimes macOS only shows dialog when hardware is actually accessed
-                        attemptToTriggerMicrophonePermission(recognizer: recognizer)
-                    }
-                }
-            }
-            
-            // Also try accessing the audio engine immediately - on macOS this often triggers the permission dialog
-            // We do this in parallel with requestAccess to ensure the dialog appears
-            attemptToTriggerMicrophonePermission(recognizer: recognizer)
-        case .denied, .restricted:
-            errorMessage = "Microphone access is required for voice input. Please enable it in System Settings → Privacy & Security → Microphone."
-        @unknown default:
-            errorMessage = "Unable to check microphone permissions"
-        }
-    }
-    
-    // Attempt to trigger microphone permission by accessing the audio engine
-    // On macOS, sometimes the permission dialog only appears when hardware is accessed
-    func attemptToTriggerMicrophonePermission(recognizer: SFSpeechRecognizer)
-    {
-        // Try to create and access the audio engine - this may trigger permission dialog
-        let testEngine = AVAudioEngine()
-        let inputNode = testEngine.inputNode
-        
-        // Access the input format - this touches the hardware and may trigger permission
-        _ = inputNode.outputFormat(forBus: 0)
-        
-        // Try to prepare the engine - this definitely accesses hardware
-        testEngine.prepare()
-        
-        // Check if we now have permission
-        let currentStatus = AVCaptureDevice.authorizationStatus(for: .audio)
-        if currentStatus == .authorized
-        {
-            // Permission was granted, start the actual recording
-            startAudioEngine(recognizer: recognizer)
-        }
-        else
-        {
-            // Still no permission - stop the test engine
-            testEngine.stop()
-        }
-    }
-    
-    // Start the audio engine for recording (macOS-specific)
-    func startAudioEngine(recognizer: SFSpeechRecognizer)
-    {
-        do
-        {
-            let engine = AVAudioEngine()
-            audioEngine = engine
-            
-            let inputNode = engine.inputNode
-            let recordingFormat = inputNode.outputFormat(forBus: 0)
-            
-            let request = SFSpeechAudioBufferRecognitionRequest()
-            request.shouldReportPartialResults = true
-            recognitionRequest = request
-            
-            recognitionTask = recognizer.recognitionTask(with: request)
-            { result, error in
-                if let result = result
-                {
-                    let transcribedText = result.bestTranscription.formattedString
-                    DispatchQueue.main.async
-                    {
-                        query = transcribedText
-                    }
-                }
-                
-                if error != nil || result?.isFinal == true
-                {
-                    stopRecording()
-                }
-            }
-            
-            inputNode.installTap(onBus: 0, bufferSize: 1024, format: recordingFormat)
-            { buffer, _ in
-                request.append(buffer)
-            }
-            
-            engine.prepare()
-            try engine.start()
-            
-            isRecording = true
-        }
-        catch
-        {
-            errorMessage = "Failed to start recording: \(error.localizedDescription)"
-            stopRecording()
-        }
-    }
-    
-    // Stop voice recording
-    func stopRecording()
-    {
-        recognitionTask?.cancel()
-        recognitionTask = nil
-        
-        recognitionRequest?.endAudio()
-        recognitionRequest = nil
-        
-        audioEngine?.stop()
-        audioEngine?.inputNode.removeTap(onBus: 0)
-        audioEngine = nil
-        
-        isRecording = false
     }
 }
 

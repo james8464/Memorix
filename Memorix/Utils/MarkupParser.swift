@@ -1,16 +1,7 @@
-//
-//  MarkupParser.swift
-//  Memorix
-//
-//  Created by James Durup on 05/10/2025.
-//
-
 import SwiftUI
 import Foundation
 
-// MARK: - Text Formatting Structure
-
-/// A simple struct to keep track of text formatting during parsing
+// Tracks active formatting state while parsing
 struct TextFormatting
 {
     var isBold = false
@@ -23,18 +14,9 @@ struct TextFormatting
     var isSuperscript = false
 }
 
-// MARK: - Markup Parser
-
-/// A utility class for parsing saved markup into AttributedString formatting
 class MarkupParser
 {
-    /// Parse saved markup and create formatted text with customizable defaults
-    /// - Parameters:
-    ///   - inputString: The markup string to parse
-    ///   - defaultFontSize: Font size for text without explicit formatting
-    ///   - defaultFontWeight: Font weight for text without explicit formatting
-    ///   - defaultTextColor: Text color for text without explicit formatting
-    /// - Returns: AttributedString with formatting applied
+    // main parser - converts markup like **bold** and <mark>highlight</mark> to AttributedString
     static func parseSavedMarkup(
         _ inputString: String,
         defaultFontSize: CGFloat = 18,
@@ -47,17 +29,17 @@ class MarkupParser
         let characters = Array(inputString)
         var currentPosition = 0
         var textBuffer = ""
-        
+
         while currentPosition < characters.count
         {
-            // Handle escaped characters
+            // handle escaped characters first so they don't get parsed as formatting
             if isAtString(position: currentPosition, in: characters, lookingFor: "\\*")
             {
                 textBuffer.append("*")
                 currentPosition += 2
                 continue
             }
-            
+
             if isAtString(position: currentPosition, in: characters, lookingFor: "\\~")
             {
                 textBuffer.append("~")
@@ -65,22 +47,22 @@ class MarkupParser
                 continue
             }
             
-            // Handle HTML entities
+            // HTML entities need to be decoded
             if isAtString(position: currentPosition, in: characters, lookingFor: "&lt;")
             {
                 textBuffer.append("<")
                 currentPosition += 4
                 continue
             }
-            
+
             if isAtString(position: currentPosition, in: characters, lookingFor: "&gt;")
             {
                 textBuffer.append(">")
                 currentPosition += 4
                 continue
             }
-            
-            // Handle bold formatting
+
+            // bold uses ** so it doesn't conflict with single * for italic
             if isAtString(position: currentPosition, in: characters, lookingFor: "**")
             {
                 addFormattedText(text: textBuffer, to: &result, using: currentFormatting)
@@ -89,8 +71,8 @@ class MarkupParser
                 currentPosition += 2
                 continue
             }
-            
-            // Handle strikethrough formatting
+
+            // strikethrough with ~~
             if isAtString(position: currentPosition, in: characters, lookingFor: "~~")
             {
                 addFormattedText(text: textBuffer, to: &result, using: currentFormatting)
@@ -100,7 +82,7 @@ class MarkupParser
                 continue
             }
             
-            // Handle italic formatting
+            // single * for italic (check after ** to avoid conflicts)
             if isAtString(position: currentPosition, in: characters, lookingFor: "*")
             {
                 addFormattedText(text: textBuffer, to: &result, using: currentFormatting)
@@ -110,7 +92,7 @@ class MarkupParser
                 continue
             }
             
-            // Handle underline start
+            // HTML underline tags
             if isAtString(position: currentPosition, in: characters, lookingFor: "<u>")
             {
                 addFormattedText(text: textBuffer, to: &result, using: currentFormatting)
@@ -120,7 +102,6 @@ class MarkupParser
                 continue
             }
             
-            // Handle underline end
             if isAtString(position: currentPosition, in: characters, lookingFor: "</u>")
             {
                 addFormattedText(text: textBuffer, to: &result, using: currentFormatting)
@@ -130,7 +111,7 @@ class MarkupParser
                 continue
             }
             
-            // Handle highlight start
+            // highlight tags can have custom colors via style attribute
             if isAtString(position: currentPosition, in: characters, lookingFor: "<mark")
             {
                 if let tagEnd = findTagEnd(startPosition: currentPosition, in: characters)
@@ -145,6 +126,7 @@ class MarkupParser
                     }
                     else
                     {
+                        // default to yellow if no color specified
                         currentFormatting.highlightColor = .yellow
                     }
                     
@@ -153,7 +135,6 @@ class MarkupParser
                 }
             }
             
-            // Handle highlight end
             if isAtString(position: currentPosition, in: characters, lookingFor: "</mark>")
             {
                 addFormattedText(text: textBuffer, to: &result, using: currentFormatting)
@@ -163,7 +144,7 @@ class MarkupParser
                 continue
             }
             
-            // Handle subscript start
+            // subscript and superscript are mutually exclusive
             if isAtString(position: currentPosition, in: characters, lookingFor: "<sub>")
             {
                 addFormattedText(text: textBuffer, to: &result, using: currentFormatting)
@@ -174,7 +155,6 @@ class MarkupParser
                 continue
             }
             
-            // Handle subscript end
             if isAtString(position: currentPosition, in: characters, lookingFor: "</sub>")
             {
                 addFormattedText(text: textBuffer, to: &result, using: currentFormatting)
@@ -184,7 +164,6 @@ class MarkupParser
                 continue
             }
             
-            // Handle superscript start
             if isAtString(position: currentPosition, in: characters, lookingFor: "<sup>")
             {
                 addFormattedText(text: textBuffer, to: &result, using: currentFormatting)
@@ -195,7 +174,6 @@ class MarkupParser
                 continue
             }
             
-            // Handle superscript end
             if isAtString(position: currentPosition, in: characters, lookingFor: "</sup>")
             {
                 addFormattedText(text: textBuffer, to: &result, using: currentFormatting)
@@ -205,7 +183,7 @@ class MarkupParser
                 continue
             }
             
-            // Handle span tags
+            // span tags can set text color or highlight
             if isAtString(position: currentPosition, in: characters, lookingFor: "<span")
             {
                 if let tagEnd = findTagEnd(startPosition: currentPosition, in: characters)
@@ -228,7 +206,6 @@ class MarkupParser
                 }
             }
             
-            // Handle span end
             if isAtString(position: currentPosition, in: characters, lookingFor: "</span>")
             {
                 addFormattedText(text: textBuffer, to: &result, using: currentFormatting)
@@ -239,15 +216,14 @@ class MarkupParser
                 continue
             }
             
-            // Add regular character to buffer
+            // regular character, just add it to the buffer
             textBuffer.append(characters[currentPosition])
             currentPosition += 1
         }
         
-        // Add any remaining text
+        // flush any remaining buffered text
         addFormattedText(text: textBuffer, to: &result, using: currentFormatting)
         
-        // Apply default formatting
         return applyDefaults(
             to: result,
             fontSize: defaultFontSize,
@@ -256,30 +232,37 @@ class MarkupParser
         )
     }
     
-    /// Strip all formatting from markup text
-    /// - Parameter inputString: The markup string to strip
-    /// - Returns: Plain text without any formatting tags
+    // remove all markup and return plain text
     static func stripMarkup(_ inputString: String) -> String
     {
         var result = inputString
         
-        // Replace HTML entities
+        // decode HTML entities first
         result = result.replacingOccurrences(of: "&lt;", with: "<")
         result = result.replacingOccurrences(of: "&gt;", with: ">")
         
-        // Remove markdown formatting
+        // strip markdown
         result = result.replacingOccurrences(of: "**", with: "")
         result = result.replacingOccurrences(of: "*", with: "")
         result = result.replacingOccurrences(of: "~~", with: "")
         
-        // Remove simple HTML tags
-        let simpleTags = ["<u>", "</u>", "</mark>", "</sub>", "</sup>", "</span>"]
+        // remove closing tags
+        let simpleTags =
+            [
+                "<u>",
+                "</u>",
+                "</mark>",
+                "</sub>",
+                "</sup>",
+                "</span>"
+            ]
+        
         for tag in simpleTags
         {
             result = result.replacingOccurrences(of: tag, with: "")
         }
         
-        // Remove opening tags with attributes
+        // opening tags with attributes need special handling
         result = removeOpeningTag(from: result, tagName: "mark")
         result = removeOpeningTag(from: result, tagName: "span")
         
@@ -287,15 +270,14 @@ class MarkupParser
     }
 }
 
-// MARK: - Helper Functions
+// helper functions
 
-/// Helper function to convert color names to SwiftUI colors
 private func getColorFromName(_ colorName: String) -> Color?
 {
     return AppColors.colorFromName(colorName)
 }
 
-/// Helper function to apply formatting to text and add it to the result
+// apply all the formatting attributes to a chunk of text
 private func addFormattedText(
     text: String,
     to result: inout AttributedString,
@@ -310,52 +292,50 @@ private func addFormattedText(
     var formattedText = AttributedString(text)
     let textRange = formattedText.startIndex..<formattedText.endIndex
     
-    // Apply bold and italic
+    // Bold and italic use presentation intent
     var presentationIntent: InlinePresentationIntent = []
+    
     if formatting.isBold
     {
         presentationIntent.insert(.stronglyEmphasized)
     }
+    
     if formatting.isItalic
     {
         presentationIntent.insert(.emphasized)
     }
+    
     if !presentationIntent.isEmpty
     {
         formattedText[textRange].inlinePresentationIntent = presentationIntent
     }
     
-    // Apply underline
     if formatting.isUnderlined
     {
         formattedText[textRange].underlineStyle = .single
     }
     
-    // Apply strikethrough
     if formatting.isStrikethrough
     {
         formattedText[textRange].strikethroughStyle = .single
     }
     
-    // Apply highlight color
     if let highlightColor = formatting.highlightColor
     {
         formattedText[textRange].backgroundColor = highlightColor
     }
     
-    // Apply text color
     if let textColor = formatting.textColor
     {
         formattedText[textRange].foregroundColor = textColor
     }
     
-    // Apply subscript
+    // Subscript/superscript use baseline offset
     if formatting.isSubscript
     {
         formattedText[textRange].baselineOffset = -3
     }
     
-    // Apply superscript
     if formatting.isSuperscript
     {
         formattedText[textRange].baselineOffset = 3
@@ -364,7 +344,7 @@ private func addFormattedText(
     result.append(formattedText)
 }
 
-/// Helper function to check if we're at the start of a specific string
+// Check if we're at the start of a specific string pattern
 private func isAtString(
     position: Int,
     in characters: [Character],
@@ -372,6 +352,7 @@ private func isAtString(
 ) -> Bool
 {
     let lookingForCount = lookingFor.count
+    
     if position + lookingForCount > characters.count
     {
         return false
@@ -381,13 +362,14 @@ private func isAtString(
     return substring == lookingFor
 }
 
-/// Helper function to find the end of an HTML tag
+// Find where an HTML tag closes (the > character)
 private func findTagEnd(
     startPosition: Int,
     in characters: [Character]
 ) -> Int?
 {
     var position = startPosition
+    
     while position < characters.count
     {
         if characters[position] == ">"
@@ -396,10 +378,11 @@ private func findTagEnd(
         }
         position += 1
     }
+    
     return nil
 }
 
-/// Helper function to extract color from HTML style attribute
+// Extract color value from HTML style attribute like style="color: red"
 private func extractColorFromStyle(
     tag: String,
     styleAttribute: String
@@ -408,16 +391,18 @@ private func extractColorFromStyle(
     if let styleRange = tag.range(of: styleAttribute)
     {
         let afterStyle = tag[styleRange.upperBound...]
+        
         if let endQuote = afterStyle.firstIndex(of: "\"")
         {
             let colorName = String(afterStyle[..<endQuote]).trimmingCharacters(in: .whitespaces)
             return getColorFromName(colorName)
         }
     }
+    
     return nil
 }
 
-/// Helper function to remove opening HTML tags with attributes
+// Remove opening tags that might have attributes
 private func removeOpeningTag(from text: String, tagName: String) -> String
 {
     var result = text
@@ -431,6 +416,7 @@ private func removeOpeningTag(from text: String, tagName: String) -> String
         }
         else
         {
+            // Malformed tag, bail out
             break
         }
     }
@@ -438,7 +424,7 @@ private func removeOpeningTag(from text: String, tagName: String) -> String
     return result
 }
 
-/// Apply default formatting to an AttributedString
+// Apply default font and color to runs that don't have them set
 private func applyDefaults(
     to attributedString: AttributedString,
     fontSize: CGFloat,
@@ -447,108 +433,200 @@ private func applyDefaults(
 ) -> AttributedString
 {
     var result = attributedString
+    
     for run in result.runs
     {
         let range = run.range
+        
         if run.attributes.font == nil
         {
             result[range].font = .system(size: fontSize, weight: fontWeight)
         }
+        
         if run.attributes.foregroundColor == nil
         {
             result[range].foregroundColor = textColor
         }
     }
+    
     return result
 }
 
-// MARK: - Flashcard Set Loading
+// JSON loading helpers for flashcard sets
 
-/// Loads flashcard sets from JSON files with centralized logic
-extension MarkupParser {
-    
-    /// Loads flashcards from a JSON file with consistent parsing logic
-    /// - Parameters:
-    ///   - fileURL: The URL of the JSON file to load
-    ///   - parseMarkup: Whether to parse markup formatting (default: false for simple Flashcard objects)
-    /// - Returns: Array of Flashcard objects loaded from the file
+extension MarkupParser
+{
+    // Load simple Flashcard objects - supports multiple key names for flexibility
     static func loadFlashcardsFromJSON(
         fileURL: URL,
         parseMarkup: Bool = false
-    ) -> [Flashcard] {
-        guard let data = try? Data(contentsOf: fileURL) else { return [] }
-        guard let json = try? JSONSerialization.jsonObject(with: data, options: []) as? [String: Any] else { return [] }
-        guard let cardsAny = json["cards"] as? [Any] else { return [] }
+    ) -> [Flashcard]
+    {
+        guard let data = try? Data(contentsOf: fileURL)
+        else
+        {
+            return []
+        }
+        
+        guard let json = try? JSONSerialization.jsonObject(with: data, options: []) as? [String: Any]
+        else
+        {
+            return []
+        }
+        
+        guard let cardsAny = json["cards"] as? [Any]
+        else
+        {
+            return []
+        }
         
         var cards: [Flashcard] = []
-        for item in cardsAny {
-            if let dict = item as? [String: Any] {
-                let termKeys = ["term", "front", "question", "prompt"]
-                let defKeys = ["definition", "back", "answer", "response"]
+        
+        for item in cardsAny
+        {
+            if let dict = item as? [String: Any]
+            {
+                // Try different key names that various formats might use
+                let termKeys =
+                    [
+                        "term",
+                        "front",
+                        "question",
+                        "prompt"
+                    ]
+                
+                let defKeys =
+                    [
+                        "definition",
+                        "back",
+                        "answer",
+                        "response"
+                    ]
+                
                 if let term = termKeys.compactMap({ dict[$0] as? String }).first,
-                   let def = defKeys.compactMap({ dict[$0] as? String }).first {
+                   let def = defKeys.compactMap({ dict[$0] as? String }).first
+                {
                     cards.append(Flashcard(term: term, definition: def))
                 }
             }
         }
+        
         return cards
     }
     
-    /// Loads flashcards with markup parsing for display purposes
-    /// - Parameter fileURL: The URL of the JSON file to load
-    /// - Returns: Array of tuples containing (AttributedString term, AttributedString definition)
+    // Load with markup already parsed into AttributedStrings
     static func loadFlashcardsWithMarkup(
         fileURL: URL
-    ) -> [(AttributedString, AttributedString)] {
-        guard let data = try? Data(contentsOf: fileURL) else { return [] }
-        guard let json = try? JSONSerialization.jsonObject(with: data, options: []) as? [String: Any] else { return [] }
-        guard let cardsAny = json["cards"] as? [[String: Any]] else { return [] }
+    ) -> [(AttributedString, AttributedString)]
+    {
+        guard let data = try? Data(contentsOf: fileURL)
+        else
+        {
+            return []
+        }
+        
+        guard let json = try? JSONSerialization.jsonObject(with: data, options: []) as? [String: Any]
+        else
+        {
+            return []
+        }
+        
+        guard let cardsAny = json["cards"] as? [[String: Any]]
+        else
+        {
+            return []
+        }
         
         var loaded: [(AttributedString, AttributedString)] = []
-        for card in cardsAny {
+        
+        for card in cardsAny
+        {
             let rawTerm = (card["term"] as? String) ?? ""
             let rawDef = (card["definition"] as? String) ?? ""
             let termAttr = parseSavedMarkup(rawTerm)
             let defAttr = parseSavedMarkup(rawDef)
+            
+            // Skip empty cards
             let termPlain = String(termAttr.characters).trimmingCharacters(in: .whitespacesAndNewlines)
             let defPlain = String(defAttr.characters).trimmingCharacters(in: .whitespacesAndNewlines)
-            if !termPlain.isEmpty, !defPlain.isEmpty {
+            
+            if !termPlain.isEmpty, !defPlain.isEmpty
+            {
                 loaded.append((termAttr, defAttr))
             }
         }
+        
         return loaded
     }
     
-    /// Loads flashcards with media paths for NewSetView
-    /// - Parameter fileURL: The URL of the JSON file to load
-    /// - Returns: Array of CardDraft objects with markup parsing and media paths
+    // Load CardDrafts with media paths for the editor
     static func loadCardDraftsFromJSON(
         fileURL: URL
-    ) -> [CardDraft] {
-        guard let data = try? Data(contentsOf: fileURL) else { return [] }
-        guard let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return [] }
-        guard let cards = json["cards"] as? [[String: Any]] else { return [] }
+    ) -> [CardDraft]
+    {
+        guard let data = try? Data(contentsOf: fileURL)
+        else
+        {
+            return []
+        }
+        
+        guard let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
+        else
+        {
+            return []
+        }
+        
+        guard let cards = json["cards"] as? [[String: Any]]
+        else
+        {
+            return []
+        }
         
         var loaded: [CardDraft] = []
-        for card in cards {
+        
+        for card in cards
+        {
             let termStr = (card["term"] as? String) ?? ""
             let termAttr = parseSavedMarkup(termStr)
             let defStr = (card["definition"] as? String) ?? ""
             let defAttr = parseSavedMarkup(defStr)
             let termMedia = card["termMediaPath"] as? String
             let defMedia = card["definitionMediaPath"] as? String
-            loaded.append(CardDraft(term: termAttr, definition: defAttr, termMediaPath: termMedia, definitionMediaPath: defMedia))
+            
+            loaded.append(
+                CardDraft(
+                    term: termAttr,
+                    definition: defAttr,
+                    termMediaPath: termMedia,
+                    definitionMediaPath: defMedia
+                )
+            )
         }
+        
         return loaded
     }
     
-    /// Gets the count of cards in a JSON file without loading all the data
-    /// - Parameter fileURL: The URL of the JSON file to check
-    /// - Returns: Number of cards in the file, or 0 if unable to read
-    static func getCardCount(from fileURL: URL) -> Int {
-        guard let data = try? Data(contentsOf: fileURL) else { return 0 }
-        guard let json = try? JSONSerialization.jsonObject(with: data, options: []) as? [String: Any] else { return 0 }
-        guard let cards = json["cards"] as? [Any] else { return 0 }
+    // Quick count without loading all the data
+    static func getCardCount(from fileURL: URL) -> Int
+    {
+        guard let data = try? Data(contentsOf: fileURL)
+        else
+        {
+            return 0
+        }
+        
+        guard let json = try? JSONSerialization.jsonObject(with: data, options: []) as? [String: Any]
+        else
+        {
+            return 0
+        }
+        
+        guard let cards = json["cards"] as? [Any]
+        else
+        {
+            return 0
+        }
+        
         return cards.count
     }
 }

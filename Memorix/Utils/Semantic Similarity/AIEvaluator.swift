@@ -44,6 +44,12 @@ public final class AIEvaluator {
     
     private var loadState = LoadState.idle
     
+    /// Download progress (0.0 to 1.0) - published for UI updates
+    public var downloadProgress: Double = 0.0
+    
+    /// Whether the model is currently being downloaded
+    public var isDownloading: Bool = false
+    
     /// Singleton instance for model reuse
     public static let shared = AIEvaluator()
     
@@ -108,13 +114,27 @@ public final class AIEvaluator {
             // Set GPU cache limit to manage memory usage (from example)
             MLX.GPU.set(cacheLimit: 20 * 1024 * 1024)
             
+            // Reset progress and set downloading state
+            await MainActor.run {
+                self.downloadProgress = 0.0
+                self.isDownloading = true
+            }
+            
             let modelContainer = try await LLMModelFactory.shared.loadContainer(
                 configuration: modelConfiguration
             ) { progress in
-                // Optional: Could update UI progress here
+                // Update UI progress
                 Task { @MainActor in
-                    print("[AIEvaluator] Loading model: \(Int(progress.fractionCompleted * 100))%")
+                    let progressValue = progress.fractionCompleted
+                    self.downloadProgress = progressValue
+                    print("[AIEvaluator] Loading model: \(Int(progressValue * 100))%")
                 }
+            }
+            
+            // Download complete
+            await MainActor.run {
+                self.downloadProgress = 1.0
+                self.isDownloading = false
             }
             
             print("[AIEvaluator] Model loaded: \(modelConfiguration.name)")
@@ -122,6 +142,11 @@ public final class AIEvaluator {
             return modelContainer
             
         case .loaded(let modelContainer):
+            // Model already loaded, ensure progress is complete
+            await MainActor.run {
+                self.downloadProgress = 1.0
+                self.isDownloading = false
+            }
             return modelContainer
         }
     }

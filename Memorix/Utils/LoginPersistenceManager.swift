@@ -1,202 +1,202 @@
-//
-//  LoginPersistenceManager.swift
-//  Memorix
-//
-//  Created by James Durup on 19/10/2025.
-//
-
 import Foundation
 
-/// Manages persistent login state for the "Remember Me" functionality
-/// Uses simple but secure token-based authentication without encryption
+// handles remember me login stuff
 class LoginPersistenceManager: ObservableObject
 {
-    // MARK: - Singleton
-    
     static let shared = LoginPersistenceManager()
-    
-    // MARK: - Properties
-    
-    /// Whether the user should be automatically logged in
+
     @Published var shouldRememberUser: Bool = false
-    
-    /// The username to remember (if any)
     @Published var rememberedUsername: String? = nil
+
+    // tokens expire after 30 days
+    private let tokenExpirationTime: TimeInterval = 30 * 24 * 60 * 60
     
-    // MARK: - Security Constants
-    
-    /// Token expiration time in seconds (30 days)
-    private let _tokenExpirationTime: TimeInterval = 30 * 24 * 60 * 60
-    
-    /// Generate a unique session identifier for this app launch
-    private var _sessionId: String
+    // session changes daily for security
+    private var sessionId: String
     {
-        let _hostName = ProcessInfo.processInfo.hostName
-        let _bundleId = Bundle.main.bundleIdentifier ?? "Memorix"
-        let _dayTimestamp = Int(Date().timeIntervalSince1970) / (24 * 60 * 60)
-        
-        return "\(_bundleId)_\(_hostName)_\(_dayTimestamp)_session_2025"
+        let hostName = ProcessInfo.processInfo.hostName
+        let bundleId = Bundle.main.bundleIdentifier ?? "Memorix"
+        let dayTimestamp = Int(Date().timeIntervalSince1970) / (24 * 60 * 60)
+        return "\(bundleId)_\(hostName)_\(dayTimestamp)_session_2025"
     }
     
-    // MARK: - File Management
-    
-    /// URL for the login persistence file in Application Support
-    private var _persistenceFileURL: URL
+    private var persistenceFileURL: URL
     {
-        let _appSupportURL = FileManager.default.urls(
+        let appSupportURL = FileManager.default.urls(
             for: .applicationSupportDirectory,
             in: .userDomainMask
         ).first!
         
-        let _memorixFolder = _appSupportURL.appendingPathComponent("Memorix")
+        let memorixFolder = appSupportURL.appendingPathComponent("Memorix")
         
+        // make sure folder exists
         try? FileManager.default.createDirectory(
-            at: _memorixFolder,
+            at: memorixFolder,
             withIntermediateDirectories: true
         )
         
-        return _memorixFolder.appendingPathComponent("loginPersistence.json")
+        return memorixFolder.appendingPathComponent("loginPersistence.json")
     }
-    
-    // MARK: - Initialization
     
     private init()
     {
-        _loadPersistedLoginState()
+        loadPersistedLoginState()
     }
     
-    // MARK: - Public Methods
-    
-    // saves the current login state to persistent storage
     func saveLoginState(
         username: String,
         shouldRemember: Bool
     )
     {
         shouldRememberUser = shouldRemember
-        rememberedUsername = shouldRemember ? username : nil
         
-        guard shouldRemember else
+        if shouldRemember
         {
-            _clearLoginState()
+            rememberedUsername = username
+        }
+        else
+        {
+            rememberedUsername = nil
+        }
+
+        guard shouldRemember
+        else
+        {
+            clearLoginStateInternal()
             return
         }
-        
-        let _tokenData = SimpleTokenData(
+
+        let tokenData = SimpleTokenData(
             username: username,
             timestamp: Date().timeIntervalSince1970,
-            deviceId: _generateDeviceId(),
-            sessionId: _sessionId
+            deviceId: generateDeviceId(),
+            sessionId: sessionId
         )
-        
+
         do
         {
-            let _data = try JSONEncoder().encode(_tokenData)
-            try _data.write(to: _persistenceFileURL)
+            let data = try JSONEncoder().encode(tokenData)
+            try data.write(to: persistenceFileURL)
         }
         catch
         {
+            // if save fails just ignore it, user will need to log in again
         }
     }
     
-    // clears the persisted login state (called on logout)
     func clearLoginState()
     {
         shouldRememberUser = false
         rememberedUsername = nil
-        
-        try? FileManager.default.removeItem(at: _persistenceFileURL)
-        
-        // Cancel streak notifications when user logs out
-        NotificationScheduler.shared.cancelNotifications(identifiers: ["streak_reminder"])
+
+        // delete the file
+        try? FileManager.default.removeItem(at: persistenceFileURL)
+
+        // cancel notifications when logged out
+        NotificationScheduler.shared.cancelNotifications(
+            identifiers:
+            [
+                "streak_reminder"
+            ]
+        )
     }
-    
-    // checks if there's a valid remembered login state
+
     var hasValidRememberedLogin: Bool
     {
-        return shouldRememberUser && 
-               rememberedUsername != nil && 
-               !rememberedUsername!.isEmpty
-    }
-    
-    // MARK: - Private Methods
-    
-    // loads the persisted login state from storage
-    private func _loadPersistedLoginState()
-    {
-        guard FileManager.default.fileExists(atPath: _persistenceFileURL.path) else
-        {
-            return
-        }
-        
-        do
-        {
-            let _data = try Data(contentsOf: _persistenceFileURL)
-            let _tokenData = try JSONDecoder().decode(SimpleTokenData.self, from: _data)
-            
-            guard _validateToken(_tokenData) else
-            {
-                _clearLoginState()
-                return
-            }
-            
-            shouldRememberUser = true
-            rememberedUsername = _tokenData.username
-        }
-        catch
-        {
-            shouldRememberUser = false
-            rememberedUsername = nil
-        }
-    }
-    
-    // validates token security and expiration
-    private func _validateToken(_ tokenData: SimpleTokenData) -> Bool
-    {
-        let _currentTime = Date().timeIntervalSince1970
-        
-        if _currentTime - tokenData.timestamp > _tokenExpirationTime
+        if !shouldRememberUser
         {
             return false
         }
         
-        let _currentDeviceId = _generateDeviceId()
-        if _currentDeviceId != tokenData.deviceId
+        if rememberedUsername == nil
         {
             return false
         }
         
-        let _currentSessionId = _sessionId
-        if _currentSessionId != tokenData.sessionId
+        if rememberedUsername!.isEmpty
         {
             return false
         }
         
         return true
     }
-    
-    // generates a simple device identifier
-    private func _generateDeviceId() -> String
+
+    private func loadPersistedLoginState()
     {
-        let _hostName = ProcessInfo.processInfo.hostName
-        let _bundleId = Bundle.main.bundleIdentifier ?? "Memorix"
-        
-        return "\(_bundleId)_\(_hostName)"
+        guard FileManager.default.fileExists(atPath: persistenceFileURL.path)
+        else
+        {
+            return
+        }
+
+        do
+        {
+            let data = try Data(contentsOf: persistenceFileURL)
+            let tokenData = try JSONDecoder().decode(SimpleTokenData.self, from: data)
+
+            guard validateToken(tokenData)
+            else
+            {
+                // token is invalid so clear it
+                clearLoginStateInternal()
+                return
+            }
+
+            shouldRememberUser = true
+            rememberedUsername = tokenData.username
+        }
+        catch
+        {
+            // file is corrupted or can't read it, reset everything
+            shouldRememberUser = false
+            rememberedUsername = nil
+        }
     }
     
-    // clears the persisted login state internally
-    private func _clearLoginState()
+    private func validateToken(_ tokenData: SimpleTokenData) -> Bool
+    {
+        let currentTime = Date().timeIntervalSince1970
+        
+        // check if expired
+        if currentTime - tokenData.timestamp > tokenExpirationTime
+        {
+            return false
+        }
+
+        // check device matches
+        let currentDeviceId = generateDeviceId()
+        if currentDeviceId != tokenData.deviceId
+        {
+            return false
+        }
+
+        // check session matches
+        let currentSessionId = sessionId
+        if currentSessionId != tokenData.sessionId
+        {
+            return false
+        }
+
+        return true
+    }
+    
+    private func generateDeviceId() -> String
+    {
+        let hostName = ProcessInfo.processInfo.hostName
+        let bundleId = Bundle.main.bundleIdentifier ?? "Memorix"
+        return "\(bundleId)_\(hostName)"
+    }
+
+    private func clearLoginStateInternal()
     {
         shouldRememberUser = false
         rememberedUsername = nil
-        
-        try? FileManager.default.removeItem(at: _persistenceFileURL)
+        try? FileManager.default.removeItem(at: persistenceFileURL)
     }
 }
 
-// MARK: - Data Models
+// data structure for storing token info
 
-/// Simple token data structure with session ID
 private struct SimpleTokenData: Codable
 {
     let username: String

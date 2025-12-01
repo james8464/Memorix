@@ -238,83 +238,94 @@ public enum Sound
     // checks if system sounds should be played
     private static func shouldPlaySystemSound() -> Bool
     {
+        // if no user logged in, always play sounds
         if UserSession.currentUsername == nil
         {
             return true
         }
-        return SoundSettings.soundEffectsEnabled
-            &&
-            SoundSettings.systemSoundsEnabled
+        
+        // check both master toggle and system sounds toggle
+        let masterEnabled = SoundSettings.soundEffectsEnabled
+        let systemEnabled = SoundSettings.systemSoundsEnabled
+        return masterEnabled && systemEnabled
     }
 
     // checks if blocks game sounds should be played
     private static func shouldPlayBlocksSound() -> Bool
     {
+        // if no user logged in, always play sounds
         if UserSession.currentUsername == nil
         {
             return true
         }
-        return SoundSettings.soundEffectsEnabled
-            &&
-            SoundSettings.blocksSoundsEnabled
+        
+        // check both master toggle and blocks sounds toggle
+        let masterEnabled = SoundSettings.soundEffectsEnabled
+        let blocksEnabled = SoundSettings.blocksSoundsEnabled
+        return masterEnabled && blocksEnabled
     }
 
-     // checks if tic tac toe game sounds should be played
-     private static func shouldPlayTicTacToeSound() -> Bool
-     {
-         if UserSession.currentUsername == nil
-         {
-             return true
-         }
-         return SoundSettings.soundEffectsEnabled
-             &&
-             SoundSettings.ticTacToeSoundsEnabled
-     }
+    // checks if tic tac toe game sounds should be played
+    private static func shouldPlayTicTacToeSound() -> Bool
+    {
+        // if no user logged in, always play sounds
+        if UserSession.currentUsername == nil
+        {
+            return true
+        }
+        
+        // check both master toggle and tic tac toe sounds toggle
+        let masterEnabled = SoundSettings.soundEffectsEnabled
+        let tttEnabled = SoundSettings.ticTacToeSoundsEnabled
+        return masterEnabled && tttEnabled
+    }
 
-     // checks if quiz game sounds should be played
-     private static func shouldPlayQuizSound() -> Bool
-     {
-         if UserSession.currentUsername == nil
-         {
-             return true
-         }
-         return SoundSettings.soundEffectsEnabled
-             &&
-             SoundSettings.quizSoundsEnabled
-     }
+    // checks if quiz game sounds should be played
+    private static func shouldPlayQuizSound() -> Bool
+    {
+        // if no user logged in, always play sounds
+        if UserSession.currentUsername == nil
+        {
+            return true
+        }
+        
+        // check both master toggle and quiz sounds toggle
+        let masterEnabled = SoundSettings.soundEffectsEnabled
+        let quizEnabled = SoundSettings.quizSoundsEnabled
+        return masterEnabled && quizEnabled
+    }
 
-     // checks if flashcard review game sounds should be played
-     private static func shouldPlayFlashcardReviewSound() -> Bool
-     {
-         if UserSession.currentUsername == nil
-         {
-             return true
-         }
-         return SoundSettings.soundEffectsEnabled
-             &&
-             SoundSettings.flashcardReviewSoundsEnabled
-     }
+    // checks if flashcard review game sounds should be played
+    private static func shouldPlayFlashcardReviewSound() -> Bool
+    {
+        // if no user logged in, always play sounds
+        if UserSession.currentUsername == nil
+        {
+            return true
+        }
+        
+        // check both master toggle and flashcard review sounds toggle
+        let masterEnabled = SoundSettings.soundEffectsEnabled
+        let reviewEnabled = SoundSettings.flashcardReviewSoundsEnabled
+        return masterEnabled && reviewEnabled
+    }
 
 
     // plays a sound by name with fallback to system beep for errors
-    private static func playMacSound(
-        name: String
-    )
+    private static func playMacSound(name: String)
     {
-        if let _sound = NSSound(
-            named: NSSound.Name(
-                name
-            )
-        )
+        // try to create the sound object
+        let soundName = NSSound.Name(name)
+        if let sound = NSSound(named: soundName)
         {
-            _sound.stop()
-            _sound.play()
+            // stop any existing playback and start fresh
+            sound.stop()
+            sound.play()
             return
         }
 
-        if name == "Basso"
-            ||
-            name == "Sosumi"
+        // fallback to system beep for error/warning sounds
+        if name == "Basso" || name == "Sosumi"
         {
             NSSound.beep()
         }

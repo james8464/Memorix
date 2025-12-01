@@ -1,10 +1,10 @@
 import Foundation
 
-// MARK: - Rule Protocols & Results
+// MARK: - rule protocols and results
 
 public protocol PasswordRule
 {
-    /// Human-readable name of the rule
+    // human-readable name of the rule
     var name: String { get }
     var weight: Int { get }
     func validate(_ password: String) -> PasswordRuleResult
@@ -43,12 +43,20 @@ public struct Length: PasswordRule
     // checks the password meets the minimum length requirement
     public func validate(_ password: String) -> PasswordRuleResult
     {
-        let _pass = password.count >= _minLength
+        let _passLength = password.count
+        let _pass = _passLength >= _minLength
+        
+        var _message: String? = nil
+        if !_pass
+        {
+            _message = "Use at least \(_minLength) characters."
+        }
+        
         return PasswordRuleResult(
             ruleName: name,
             passed: _pass,
             weight: weight,
-            message: _pass ? nil : "Use at least \(_minLength) characters."
+            message: _message
         )
     }
 }
@@ -66,15 +74,29 @@ public struct Uppercase: PasswordRule
     // checks the password contains at least one uppercase letter
     public func validate(_ password: String) -> PasswordRuleResult
     {
-        let _pass = password.unicodeScalars.contains
+        var _pass = false
+        let _uppercaseSet = CharacterSet.uppercaseLetters
+        
+        for _char in password.unicodeScalars
         {
-            CharacterSet.uppercaseLetters.contains($0)
+            if _uppercaseSet.contains(_char)
+            {
+                _pass = true
+                break
+            }
         }
+        
+        var _message: String? = nil
+        if !_pass
+        {
+            _message = "Add at least one uppercase letter (A–Z)."
+        }
+        
         return PasswordRuleResult(
             ruleName: name,
             passed: _pass,
             weight: weight,
-            message: _pass ? nil : "Add at least one uppercase letter (A–Z)."
+            message: _message
         )
     }
 }
@@ -92,15 +114,29 @@ public struct Lowercase: PasswordRule
     // checks the password contains at least one lowercase letter
     public func validate(_ password: String) -> PasswordRuleResult
     {
-        let _pass = password.unicodeScalars.contains
+        var _pass = false
+        let _lowercaseSet = CharacterSet.lowercaseLetters
+        
+        for _char in password.unicodeScalars
         {
-            CharacterSet.lowercaseLetters.contains($0)
+            if _lowercaseSet.contains(_char)
+            {
+                _pass = true
+                break
+            }
         }
+        
+        var _message: String? = nil
+        if !_pass
+        {
+            _message = "Add at least one lowercase letter (a–z)."
+        }
+        
         return PasswordRuleResult(
             ruleName: name,
             passed: _pass,
             weight: weight,
-            message: _pass ? nil : "Add at least one lowercase letter (a–z)."
+            message: _message
         )
     }
 }
@@ -118,15 +154,29 @@ public struct Digits: PasswordRule
     // checks the password contains at least one digit
     public func validate(_ password: String) -> PasswordRuleResult
     {
-        let _pass = password.unicodeScalars.contains
+        var _pass = false
+        let _digitSet = CharacterSet.decimalDigits
+        
+        for _char in password.unicodeScalars
         {
-            CharacterSet.decimalDigits.contains($0)
+            if _digitSet.contains(_char)
+            {
+                _pass = true
+                break
+            }
         }
+        
+        var _message: String? = nil
+        if !_pass
+        {
+            _message = "Add at least one number (0–9)."
+        }
+        
         return PasswordRuleResult(
             ruleName: name,
             passed: _pass,
             weight: weight,
-            message: _pass ? nil : "Add at least one number (0–9)."
+            message: _message
         )
     }
 }
@@ -136,27 +186,44 @@ public struct SpecialCharacters: PasswordRule
     public let name = "Special Character"
     public let weight: Int
 
-    private let _specials = CharacterSet.punctuationCharacters
-        .union(.symbols)
-        .union(CharacterSet(charactersIn: "_"))
+    private let _specials: CharacterSet
 
     public init(weight: Int = 1)
     {
         self.weight = weight
+        
+        // build the set of special characters
+        var _tempSet = CharacterSet.punctuationCharacters
+        _tempSet = _tempSet.union(CharacterSet.symbols)
+        _tempSet = _tempSet.union(CharacterSet(charactersIn: "_"))
+        self._specials = _tempSet
     }
 
     // checks the password contains at least one special character
     public func validate(_ password: String) -> PasswordRuleResult
     {
-        let _pass = password.unicodeScalars.contains
+        var _pass = false
+        
+        for _char in password.unicodeScalars
         {
-            _specials.contains($0)
+            if _specials.contains(_char)
+            {
+                _pass = true
+                break
+            }
         }
+        
+        var _message: String? = nil
+        if !_pass
+        {
+            _message = "Add at least one special character (e.g. !@#$%)."
+        }
+        
         return PasswordRuleResult(
             ruleName: name,
             passed: _pass,
             weight: weight,
-            message: _pass ? nil : "Add at least one special character (e.g. !@#$%)."
+            message: _message
         )
     }
 }
@@ -170,6 +237,8 @@ public struct IsCommon: PasswordRule
     public init(commonList: Set<String>? = nil, weight: Int = 3)
     {
         self.weight = weight
+        
+        // default list of weak passwords
         let _defaults: Set<String> =
         [
             "password", "123456", "123456789", "qwerty", "abc123",
@@ -178,7 +247,15 @@ public struct IsCommon: PasswordRule
             "princess", "sunshine", "login", "starwars", "hello",
             "freedom", "whatever", "qazwsx", "trustno1"
         ]
-        self._weakPasswords = commonList ?? _defaults
+        
+        if commonList != nil
+        {
+            self._weakPasswords = commonList!
+        }
+        else
+        {
+            self._weakPasswords = _defaults
+        }
     }
 
     // checks the password is not in a list of common weak passwords
@@ -186,11 +263,18 @@ public struct IsCommon: PasswordRule
     {
         let _lowered = password.lowercased()
         let _pass = !_weakPasswords.contains(_lowered)
+        
+        var _message: String? = nil
+        if !_pass
+        {
+            _message = "Avoid common passwords (easily guessable)."
+        }
+        
         return PasswordRuleResult(
             ruleName: name,
             passed: _pass,
             weight: weight,
-            message: _pass ? nil : "Avoid common passwords (easily guessable)."
+            message: _message
         )
     }
 }
@@ -213,30 +297,52 @@ public struct Entropy: PasswordRule
         let _bits = Self.shannonEntropyBits(password)
         let _pass = _bits >= _minBits
         let _formatted = String(format: "%.1f", _bits)
+        let _minBitsInt = Int(_minBits)
+        
+        var _message: String? = nil
+        if !_pass
+        {
+            _message = "Increase randomness/length (entropy \(_formatted) < \(_minBitsInt) bits)."
+        }
+        
         return PasswordRuleResult(
             ruleName: name,
             passed: _pass,
             weight: weight,
-            message: _pass ? nil : "Increase randomness/length (entropy \(_formatted) < \(Int(_minBits)) bits)."
+            message: _message
         )
     }
 
     // computes an estimate of shannon entropy measured in bits
     private static func shannonEntropyBits(_ s: String) -> Double
     {
-        guard !s.isEmpty else { return 0 }
+        if s.isEmpty
+        {
+            return 0
+        }
+        
+        // count how many times each character appears
         var _counts: [Character: Int] = [:]
         for _ch in s
         {
-            _counts[_ch, default: 0] += 1
+            if _counts[_ch] == nil
+            {
+                _counts[_ch] = 0
+            }
+            _counts[_ch] = _counts[_ch]! + 1
         }
+        
+        // calculate entropy
         let _n = Double(s.count)
         var _h: Double = 0
-        for _c in _counts.values
+        
+        for _count in _counts.values
         {
-            let _p = Double(_c) / _n
-            _h -= _p * log2(_p)
+            let _probability = Double(_count) / _n
+            let _logValue = log2(_probability)
+            _h = _h - (_probability * _logValue)
         }
+        
         return _h * _n
     }
 }
@@ -254,12 +360,21 @@ public struct RepeatedSequences: PasswordRule
     // checks the password avoids repeated characters or simple sequences
     public func validate(_ password: String) -> PasswordRuleResult
     {
-        let _pass = !(hasTripleRepeat(password) || hasRepeatedSubstring(password))
+        let _hasTriple = hasTripleRepeat(password)
+        let _hasRepeated = hasRepeatedSubstring(password)
+        let _pass = !(_hasTriple || _hasRepeated)
+        
+        var _message: String? = nil
+        if !_pass
+        {
+            _message = "Avoid repeated characters or sequences (e.g., aaa, abcabc)."
+        }
+        
         return PasswordRuleResult(
             ruleName: name,
             passed: _pass,
             weight: weight,
-            message: _pass ? nil : "Avoid repeated characters or sequences (e.g., aaa, abcabc)."
+            message: _message
         )
     }
 
@@ -293,26 +408,61 @@ public struct RepeatedSequences: PasswordRule
     {
         let _arr = Array(s)
         let _n = _arr.count
-        guard _n >= 4 else { return false }
+        
+        if _n < 4
+        {
+            return false
+        }
+        
+        // check for patterns of length 2, 3, and 4
         for _len in 2...4
         {
             var _i = 0
-            while _i + 2 * _len <= _n
+            let _maxStart = _n - (2 * _len)
+            
+            while _i <= _maxStart
             {
-                let _a = _arr[_i..<( _i + _len)]
-                let _b = _arr[(_i + _len)..<(_i + 2 * _len)]
-                if _a.elementsEqual(_b)
+                // get first substring
+                var _a: [Character] = []
+                for _j in _i..<(_i + _len)
                 {
-                    return true
+                    _a.append(_arr[_j])
                 }
+                
+                // get second substring
+                var _b: [Character] = []
+                for _j in (_i + _len)..<(_i + 2 * _len)
+                {
+                    _b.append(_arr[_j])
+                }
+                
+                // check if they're the same
+                if _a.count == _b.count
+                {
+                    var _same = true
+                    for _k in 0..<_a.count
+                    {
+                        if _a[_k] != _b[_k]
+                        {
+                            _same = false
+                            break
+                        }
+                    }
+                    if _same
+                    {
+                        return true
+                    }
+                }
+                
                 _i += 1
             }
         }
+        
         return false
     }
 }
 
-// MARK: - Main Validator
+// MARK: - main validator
 
 public final class PasswordValidator
 {
@@ -322,23 +472,27 @@ public final class PasswordValidator
     public var minimumScore: Int
     public var requireAllRules: Bool
 
-    public init(
-        rules: [PasswordRule]? = nil,
-        minimumScore: Int = 10,
-        requireAllRules: Bool = true
-    )
+    public init(rules: [PasswordRule]? = nil, minimumScore: Int = 10, requireAllRules: Bool = true)
     {
-        self._rules = rules ??
-        [
-            Length(minLength: 12, weight: 2),
-            Uppercase(weight: 1),
-            Lowercase(weight: 1),
-            Digits(weight: 1),
-            SpecialCharacters(weight: 1),
-            IsCommon(weight: 3),
-            Entropy(minBits: 28.0, weight: 3),
-            RepeatedSequences(weight: 2)
-        ]
+        if rules != nil
+        {
+            self._rules = rules!
+        }
+        else
+        {
+            // default set of rules
+            self._rules = 
+            [
+                Length(minLength: 12, weight: 2),
+                Uppercase(weight: 1),
+                Lowercase(weight: 1),
+                Digits(weight: 1),
+                SpecialCharacters(weight: 1),
+                IsCommon(weight: 3),
+                Entropy(minBits: 28.0, weight: 3),
+                RepeatedSequences(weight: 2)
+            ]
+        }
         self.minimumScore = minimumScore
         self.requireAllRules = requireAllRules
     }
@@ -347,14 +501,17 @@ public final class PasswordValidator
     @discardableResult
     public func validate(password: String) -> PasswordValidationResult
     {
-        let _trimmed = password
-            .trimmingCharacters(in: .whitespacesAndNewlines)
+        let _trimmed = password.trimmingCharacters(in: .whitespacesAndNewlines)
+        
         if _trimmed.isEmpty
         {
-            let _maxScore = _rules.reduce(0)
+            // calculate max score
+            var _maxScore = 0
+            for _rule in _rules
             {
-                $0 + $1.weight
+                _maxScore = _maxScore + _rule.weight
             }
+            
             let _aggregate = PasswordValidationResult(
                 score: 0,
                 maxScore: _maxScore,
@@ -366,34 +523,57 @@ public final class PasswordValidator
             return _aggregate
         }
 
-        let _results = _rules.map
+        // run all rules and collect results
+        var _results: [PasswordRuleResult] = []
+        for _rule in _rules
         {
-            $0.validate(password)
+            let _result = _rule.validate(password)
+            _results.append(_result)
         }
-        let _score = _results.filter
+        
+        // calculate score from passed rules
+        var _score = 0
+        for _result in _results
         {
-            $0.passed
-        }
-        .reduce(0)
-        {
-            $0 + $1.weight
-        }
-        let _maxScore = _rules.reduce(0)
-        {
-            $0 + $1.weight
-        }
-        let _failed = _results.compactMap
-        {
-            $0.passed ? nil : ($0.message ?? $0.ruleName)
-        }
-        let _details = Dictionary(
-            uniqueKeysWithValues: _results.map
+            if _result.passed
             {
-                ($0.ruleName, $0.passed)
+                _score = _score + _result.weight
             }
-        )
+        }
+        
+        // calculate max possible score
+        var _maxScore = 0
+        for _rule in _rules
+        {
+            _maxScore = _maxScore + _rule.weight
+        }
+        
+        // collect failed messages
+        var _failed: [String] = []
+        for _result in _results
+        {
+            if !_result.passed
+            {
+                if _result.message != nil
+                {
+                    _failed.append(_result.message!)
+                }
+                else
+                {
+                    _failed.append(_result.ruleName)
+                }
+            }
+        }
+        
+        // build details dictionary
+        var _details: [String: Bool] = [:]
+        for _result in _results
+        {
+            _details[_result.ruleName] = _result.passed
+        }
 
-        let _passed: Bool
+        // determine if password passed
+        var _passed: Bool
         if requireAllRules
         {
             _passed = _failed.isEmpty
@@ -423,10 +603,12 @@ public final class PasswordValidator
     // returns the maximum achievable score across all rules
     public func getMaxScore() -> Int
     {
-        _rules.reduce(0)
+        var _maxScore = 0
+        for _rule in _rules
         {
-            $0 + $1.weight
+            _maxScore = _maxScore + _rule.weight
         }
+        return _maxScore
     }
 
     // returns the set of rules used by the validator

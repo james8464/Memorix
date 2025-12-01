@@ -101,7 +101,7 @@ class UserSettingsManager: ObservableObject {
     
     /// Get the URL for the user's settings file
     private func settingsFileURL() -> URL? {
-        return UserSession.getCurrentUserSettingsURL()
+        return UserSession.getUserSettingsURL()
     }
     
     /// Load settings from JSON file
