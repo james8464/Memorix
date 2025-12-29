@@ -1051,7 +1051,13 @@ struct TicTacToeView: View
                 self._isDownloadingAI = evaluator.isDownloading
                 
                 // check every 50ms for progress updates
-                try? await Task.sleep(nanoseconds: 50_000_000)
+                do
+                {
+                    try await Task.sleep(nanoseconds: 50_000_000)
+                }
+                catch
+                {
+                }
                 
                 // stop observing if verification is complete or download is done
                 if !_isVerifyingWithAI || (!evaluator.isDownloading && evaluator.downloadProgress >= 1.0)
@@ -1212,7 +1218,13 @@ struct TicTacToeView: View
             _sessionEnded = true // Mark as ended early to prevent re-entry
             
             // Open database connection
-            _ = try? DatabaseManager.ensureDatabaseExists()
+            do
+            {
+                _ = try DatabaseManager.ensureDatabaseExists()
+            }
+            catch
+            {
+            }
             
             var _db: OpaquePointer?
             guard sqlite3_open(DatabaseManager.databaseURL.path, &_db) == SQLITE_OK else

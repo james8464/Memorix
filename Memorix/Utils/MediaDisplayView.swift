@@ -346,7 +346,14 @@ struct MediaDisplayView: View
                     }
                     
                     _attempts += 1
-                    try? await Task.sleep(nanoseconds: 100_000_000) // wait 100ms between checks
+                    // wait 100ms between checks
+                    do
+                    {
+                        try await Task.sleep(nanoseconds: 100_000_000)
+                    }
+                    catch
+                    {
+                    }
                 }
                 
                 // timeout or cache finished without media, fall back to async load

@@ -296,21 +296,65 @@ struct AnyCodable: Codable
     init(from decoder: Decoder) throws
     {
         let _container = try decoder.singleValueContainer()
-        if let _string = try? _container.decode(String.self)
+        var _string: String? = nil
+        do
+        {
+            _string = try _container.decode(String.self)
+        }
+        catch
+        {
+            // if string decode fails, try int
+        }
+        if let _string = _string
         {
             value = _string
         }
-        else if let _int = try? _container.decode(Int.self)
+        else
         {
-            value = _int
-        }
-        else if let _double = try? _container.decode(Double.self)
-        {
-            value = _double
-        }
-        else if let _bool = try? _container.decode(Bool.self)
-        {
-            value = _bool
+            var _int: Int? = nil
+            do
+            {
+                _int = try _container.decode(Int.self)
+            }
+            catch
+            {
+            }
+            if let _int = _int
+            {
+                value = _int
+            }
+            else
+            {
+                var _double: Double? = nil
+                do
+                {
+                    _double = try _container.decode(Double.self)
+                }
+                catch
+                {
+                    // if double decode fails, try bool
+                }
+                if let _double = _double
+                {
+                    value = _double
+                }
+                else
+                {
+                    var _bool: Bool? = nil
+                    do
+                    {
+                        _bool = try _container.decode(Bool.self)
+                    }
+                    catch
+                    {
+                        // if bool decode fails, just continue
+                    }
+                    if let _bool = _bool
+                    {
+                        value = _bool
+                    }
+                }
+            }
         }
         else
         {

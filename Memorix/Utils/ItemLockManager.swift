@@ -155,7 +155,18 @@ public struct ItemLockManager
         {
             for case let _url as URL in _enumerator
             {
-                let _isFile = (try? _url.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) ?? false
+                var _isFile = false
+                do
+                {
+                    if let _fileValue = try _url.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile
+                    {
+                        _isFile = _fileValue
+                    }
+                }
+                    catch
+                    {
+                        // if file check fails, assume it's not a file
+                    }
                 
                 if _isFile
                 {
@@ -292,7 +303,18 @@ public struct ItemLockManager
                     continue
                 }
                 
-                let _isDir = (try? _url.resourceValues(forKeys: [URLResourceKey.isDirectoryKey]).isDirectory) ?? false
+                var _isDir = false
+                do
+                {
+                    if let _dirValue = try _url.resourceValues(forKeys: [URLResourceKey.isDirectoryKey]).isDirectory
+                    {
+                        _isDir = _dirValue
+                    }
+                }
+                catch
+                {
+                    // if directory check fails, assume it's not a directory
+                }
                 
                 if _isDir
                 {
@@ -364,7 +386,18 @@ public struct ItemLockManager
         {
             for case let _url as URL in _enumerator
             {
-                let _isDir = (try? _url.resourceValues(forKeys: [URLResourceKey.isDirectoryKey]).isDirectory) ?? false
+                var _isDir = false
+                do
+                {
+                    if let _dirValue = try _url.resourceValues(forKeys: [URLResourceKey.isDirectoryKey]).isDirectory
+                    {
+                        _isDir = _dirValue
+                    }
+                }
+                catch
+                {
+                    // if directory check fails, assume it's not a directory
+                }
                 
                 if _isDir && _url.lastPathComponent == name
                 {
@@ -540,7 +573,18 @@ public struct ItemLockManager
                     continue
                 }
                 
-                let _isDir = (try? _url.resourceValues(forKeys: [URLResourceKey.isDirectoryKey]).isDirectory) ?? false
+                var _isDir = false
+                do
+                {
+                    if let _dirValue = try _url.resourceValues(forKeys: [URLResourceKey.isDirectoryKey]).isDirectory
+                    {
+                        _isDir = _dirValue
+                    }
+                }
+                catch
+                {
+                    // if directory check fails, assume it's not a directory
+                }
                 
                 if _isDir
                 {

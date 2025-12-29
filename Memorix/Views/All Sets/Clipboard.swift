@@ -251,7 +251,18 @@ fileprivate extension AllSetsActions
         }
         for case let _url as URL in _enumerator
         {
-            let _isDir = (try? _url.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) ?? false
+            var _isDir = false
+            do
+            {
+                if let _dirValue = try _url.resourceValues(forKeys: [.isDirectoryKey]).isDirectory
+                {
+                    _isDir = _dirValue
+                }
+            }
+            catch
+            {
+                // if directory check fails, assume it's not a directory
+            }
             if _isDir
             {
                 cp_dbInsertFolder(

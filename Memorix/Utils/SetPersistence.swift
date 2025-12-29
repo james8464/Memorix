@@ -687,7 +687,15 @@ struct SetPersistence
         }
 
         // get target set ID
-        let _targetSetIdOpt = try? fetchSetId(forFilePath: targetURL.path, db: _db)
+        var _targetSetIdOpt: Int? = nil
+        do
+        {
+            _targetSetIdOpt = try fetchSetId(forFilePath: targetURL.path, db: _db)
+        }
+        catch
+        {
+            // if fetch fails, just continue
+        }
         guard let _targetSetId = _targetSetIdOpt, _targetSetId != 0 else
         {
             return
@@ -730,7 +738,15 @@ struct SetPersistence
         // process each source set
         for _sourceUrl in sourceURLs
         {
-            let _sourceIdOpt = try? fetchSetId(forFilePath: _sourceUrl.path, db: _db)
+            var _sourceIdOpt: Int? = nil
+            do
+            {
+                _sourceIdOpt = try fetchSetId(forFilePath: _sourceUrl.path, db: _db)
+            }
+            catch
+            {
+                // if fetch fails, just continue
+            }
             guard let _sourceSetId = _sourceIdOpt, _sourceSetId != 0 else
             {
                 continue

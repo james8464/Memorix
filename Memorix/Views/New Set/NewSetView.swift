@@ -712,6 +712,21 @@ struct NewSetView: View
             showSaveSuccess = true
             isSaved = true
             chosenSaveFolder = nil
+            
+            // clean up draft file after successful save
+            // (a new draft will be created on next save if needed)
+            if let _draftURL = draftFileURL
+            {
+                do
+                {
+                    try FileOperations.safeRemoveItem(at: _draftURL)
+                }
+                catch
+                {
+                    // if deletion fails, just continue - not critical
+                }
+                draftFileURL = nil
+            }
         }
         catch
         {
@@ -770,6 +785,21 @@ struct NewSetView: View
             )
             isSaved = true
             chosenSaveFolder = nil
+            
+            // clean up draft file after successful save
+            // (a new draft will be created on next save if needed)
+            if let _draftURL = draftFileURL
+            {
+                do
+                {
+                    try FileOperations.safeRemoveItem(at: _draftURL)
+                }
+                catch
+                {
+                }
+                draftFileURL = nil
+            }
+            
             return true
         }
         catch
@@ -1632,7 +1662,13 @@ struct NewSetView: View
         }
         if let url = draftFileURL
         {
-            try? FileOperations.safeRemoveItem(at: url)
+            do
+            {
+                try FileOperations.safeRemoveItem(at: url)
+            }
+            catch
+            {
+            }
         }
         query = ""
         setTitle = "Untitled Set"
@@ -1986,7 +2022,18 @@ private struct CardDraftRow: View
         let maxImageBytes = 10 * 1024 * 1024
         let maxAudioBytes = 20 * 1024 * 1024
         let maxVideoBytes = 100 * 1024 * 1024
-        let fileSize = (try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
+        var fileSize = 0
+        do
+        {
+            if let _size = try url.resourceValues(forKeys: [.fileSizeKey]).fileSize
+            {
+                fileSize = _size
+            }
+        }
+        catch
+        {
+            // if the file size is not available, use 0
+        }
         if kind == "image" && fileSize > maxImageBytes {
             showAlert("That image is too big (max 10 MB).")
             return false

@@ -141,7 +141,14 @@ fileprivate extension AllSetsActions
         {
             if let _url = _item as? URL
             {
-                let _values = try? _url.resourceValues(forKeys: _keys)
+                var _values: URLResourceValues? = nil
+                do
+                {
+                    _values = try _url.resourceValues(forKeys: _keys)
+                }
+                catch
+                {
+                }
                 if _values != nil && _values!.isDirectory == true &&
                     _url.lastPathComponent == name
                 {

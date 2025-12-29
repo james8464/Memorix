@@ -439,7 +439,14 @@ struct BlocksView : View
                 self.isDownloadingAI = evaluator.isDownloading
                 
                 // check every 50ms for progress updates
-                try? await Task.sleep(nanoseconds: 50_000_000)
+                do
+                {
+                    try await Task.sleep(nanoseconds: 50_000_000)
+                }
+                catch
+                {
+                    // if sleep fails, just continue
+                }
                 
                 // stop observing if verification is complete
                 let verificationComplete = !isVerifyingWithAI

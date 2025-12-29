@@ -110,7 +110,14 @@ struct MediaStore
         
         if FileOperations.fileExists(at: _fileURL)
         {
-            try? FileOperations.safeRemoveItem(at: _fileURL)
+            do
+            {
+                try FileOperations.safeRemoveItem(at: _fileURL)
+            }
+            catch
+            {
+                // if deletion fails, just continue
+            }
         }
     }
 
@@ -149,7 +156,14 @@ struct MediaStore
             
             if !_usedPaths.contains(_standardized)
             {
-                try? FileOperations.safeRemoveItem(at: _fileURL)
+                do
+                {
+                    try FileOperations.safeRemoveItem(at: _fileURL)
+                }
+                catch
+                {
+                    // if deletion fails, just continue
+                }
             }
         }
     }
@@ -160,7 +174,14 @@ struct MediaStore
     {
         if !FileOperations.fileExists(at: url)
         {
-            try? FileOperations.createDirectoryIfNeeded(at: url)
+            do
+            {
+                try FileOperations.createDirectoryIfNeeded(at: url)
+            }
+            catch
+            {
+                // if directory creation fails, just continue
+            }
         }
     }
 
@@ -178,9 +199,28 @@ struct MediaStore
 
         for case let _fileURL as URL in _enumerator
         {
-            if _fileURL.pathExtension.lowercased() == "json", let _data = try? Data(contentsOf: _fileURL)
+            if _fileURL.pathExtension.lowercased() == "json"
             {
-                if let _jsonObject = try? JSONSerialization.jsonObject(with: _data)
+                var _data: Data? = nil
+                do
+                {
+                    _data = try Data(contentsOf: _fileURL)
+                }
+                catch
+                {
+                }
+                if let _data = _data
+                {
+                    var _jsonObject: Any? = nil
+                    do
+                    {
+                        _jsonObject = try JSONSerialization.jsonObject(with: _data)
+                    }
+                    catch
+                    {
+                        // if json parsing fails, just continue
+                    }
+                    if let _jsonObject = _jsonObject
                 {
                     extractMediaPaths(from: _jsonObject, into: &_foundPaths)
                 }

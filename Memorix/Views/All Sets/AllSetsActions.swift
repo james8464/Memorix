@@ -67,7 +67,15 @@ public extension AllSetsActions
         }
         for case let _url as URL in _enumerator
         {
-            if let _values = try? _url.resourceValues(forKeys: Set(_keys)),
+            var _values: URLResourceValues? = nil
+            do
+            {
+                _values = try _url.resourceValues(forKeys: Set(_keys))
+            }
+            catch
+            {
+            }
+            if let _values = _values,
                _values.isDirectory == true,
                _url.lastPathComponent == name
             {
@@ -92,7 +100,15 @@ public extension AllSetsActions
         }
         for case let _url as URL in _enumerator
         {
-            if let _values = try? _url.resourceValues(forKeys: Set(_keys)),
+            var _values: URLResourceValues? = nil
+            do
+            {
+                _values = try _url.resourceValues(forKeys: Set(_keys))
+            }
+            catch
+            {
+            }
+            if let _values = _values,
                _values.isRegularFile == true,
                _url.deletingPathExtension().lastPathComponent == name
             {

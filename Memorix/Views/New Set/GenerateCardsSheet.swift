@@ -369,7 +369,13 @@ struct GenerateCardsSheet: View
                 isDownloadingModel = _generator.isDownloading
                 
                 // check every 50ms for progress updates
-                try? await Task.sleep(nanoseconds: 50_000_000)
+                do
+                {
+                    try await Task.sleep(nanoseconds: 50_000_000)
+                }
+                catch
+                {
+                }
                 
                 // stop observing if processing is complete
                 let processingComplete = !isProcessing

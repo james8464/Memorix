@@ -52,11 +52,23 @@ public final class SearchIndex
         let _db = db!
         let _uid = try userId(for: username, db: _db)
         let _root = DatabaseManager.userFolderURL(username: username)
-        _ = try? DatabaseManager.ensureUserFolderExists(username: username)
+        do
+        {
+            _ = try DatabaseManager.ensureUserFolderExists(username: username)
+        }
+        catch
+        {
+        }
         try exec("BEGIN IMMEDIATE;", db: _db)
         defer
         {
-            _ = try? exec("COMMIT;", db: _db)
+            do
+            {
+                _ = try exec("COMMIT;", db: _db)
+            }
+            catch
+            {
+            }
         }
         if let _rootId = try indexFolder(at: _root, userId: _uid, parentNodeId: nil)
         {
@@ -508,11 +520,19 @@ public final class SearchIndex
             .isDirectoryKey,
             .isRegularFileKey
         ]
-        if let _items = try? _fm.contentsOfDirectory(
-            at: folderURL,
-            includingPropertiesForKeys: _keys,
-            options: [.skipsHiddenFiles]
-        )
+        var _items: [URL]? = nil
+        do
+        {
+            _items = try _fm.contentsOfDirectory(
+                at: folderURL,
+                includingPropertiesForKeys: _keys,
+                options: [.skipsHiddenFiles]
+            )
+        }
+        catch
+        {
+        }
+        if let _items = _items
         {
             for _item in _items
             {
@@ -523,7 +543,14 @@ public final class SearchIndex
                     continue
                 }
                 
-                let _resourceValues = try? _item.resourceValues(forKeys: Set(_keys))
+                var _resourceValues: URLResourceValues? = nil
+                do
+                {
+                    _resourceValues = try _item.resourceValues(forKeys: Set(_keys))
+                }
+                catch
+                {
+                }
                 let _isDirectory = _resourceValues?.isDirectory ?? false
                 if _isDirectory == true
                 {
@@ -834,9 +861,25 @@ public final class SearchIndex
             _tokens.append(_token)
         }
         
-        if let _data = try? Data(contentsOf: url)
+        var _data: Data? = nil
+        do
         {
-            if let _obj = try? JSONSerialization.jsonObject(with: _data, options: [])
+            _data = try Data(contentsOf: url)
+        }
+        catch
+        {
+        }
+        if let _data = _data
+        {
+            var _obj: Any? = nil
+            do
+            {
+                _obj = try JSONSerialization.jsonObject(with: _data, options: [])
+            }
+            catch
+            {
+            }
+            if let _obj = _obj
             {
                 if let _dict = _obj as? [String: Any]
                 {

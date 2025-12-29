@@ -355,11 +355,39 @@ final class SetDetailModel: ObservableObject
         filePath = _setURL.path
         let _relPrefix = _root.path.hasSuffix("/") ? _root.path : _root.path + "/"
         relativePath = _setURL.path.replacingOccurrences(of: _relPrefix, with: "")
-        if let _attrs = try? FileOperations.attributesOfItem(atPath: _setURL.path), let _size = _attrs[.size] as? NSNumber
+        var _attrs: [FileAttributeKey: Any]? = nil
+        do
+        {
+            _attrs = try FileOperations.attributesOfItem(atPath: _setURL.path)
+        }
+        catch
+        {
+        }
+        if let _attrs = _attrs, let _size = _attrs[.size] as? NSNumber
         {
             fileSize = humanReadableByteCount(_size.int64Value)
         }
-        if let _data = try? Data(contentsOf: _setURL), let _json = try? JSONSerialization.jsonObject(with: _data, options: []) as? [String: Any], let _cardsAny = _json["cards"] as? [Any]
+        
+        var _data: Data? = nil
+        do
+        {
+            _data = try Data(contentsOf: _setURL)
+        }
+        catch
+        {
+        }
+        var _json: [String: Any]? = nil
+        if let _data = _data
+        {
+            do
+            {
+                _json = try JSONSerialization.jsonObject(with: _data, options: []) as? [String: Any]
+            }
+            catch
+            {
+            }
+        }
+        if let _json = _json, let _cardsAny = _json["cards"] as? [Any]
         {
             cardsCount = _cardsAny.count
             if let _first = _cardsAny.first as? [String: Any]

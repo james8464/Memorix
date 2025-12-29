@@ -29,9 +29,17 @@ class LoginPersistenceManager: ObservableObject
         
         let _memorixFolder = _appSupportURL.appendingPathComponent("Memorix")
         
-        try? FileManager.default.createDirectory(
-            at: _memorixFolder,
-            withIntermediateDirectories: true
+        do
+        {
+            try FileManager.default.createDirectory(
+                at: _memorixFolder,
+                withIntermediateDirectories: true
+            )
+        }
+        catch
+        {
+            // if directory creation fails, just continue
+        }
         )
         
         return _memorixFolder.appendingPathComponent("loginPersistence.json")
@@ -89,7 +97,14 @@ class LoginPersistenceManager: ObservableObject
         rememberedUsername = nil
 
         // delete the file
-        try? FileManager.default.removeItem(at: persistenceFileURL)
+        do
+        {
+            try FileManager.default.removeItem(at: persistenceFileURL)
+        }
+        catch
+        {
+            // if deletion fails, just continue
+        }
 
         // cancel notifications when logged out
         NotificationScheduler.shared.cancelNotifications(
@@ -186,7 +201,14 @@ class LoginPersistenceManager: ObservableObject
     {
         shouldRememberUser = false
         rememberedUsername = nil
-        try? FileManager.default.removeItem(at: persistenceFileURL)
+        do
+        {
+            try FileManager.default.removeItem(at: persistenceFileURL)
+        }
+        catch
+        {
+            // if deletion fails, just continue
+        }
     }
 }
 

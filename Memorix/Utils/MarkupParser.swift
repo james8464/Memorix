@@ -463,13 +463,29 @@ extension MarkupParser
         parseMarkup: Bool = false
     ) -> [Flashcard]
     {
-        guard let _data = try? Data(contentsOf: fileURL)
+        var _data: Data? = nil
+        do
+        {
+            _data = try Data(contentsOf: fileURL)
+        }
+        catch
+        {
+        }
+        guard let _data = _data
         else
         {
             return []
         }
         
-        guard let _json = try? JSONSerialization.jsonObject(with: _data, options: []) as? [String: Any]
+        var _json: [String: Any]? = nil
+        do
+        {
+            _json = try JSONSerialization.jsonObject(with: _data, options: []) as? [String: Any]
+        }
+        catch
+        {
+        }
+        guard let _json = _json
         else
         {
             return []
@@ -522,13 +538,29 @@ extension MarkupParser
         fileURL: URL
     ) -> [(AttributedString, AttributedString)]
     {
-        guard let _data = try? Data(contentsOf: fileURL)
+        var _data: Data? = nil
+        do
+        {
+            _data = try Data(contentsOf: fileURL)
+        }
+        catch
+        {
+        }
+        guard let _data = _data
         else
         {
             return []
         }
         
-        guard let _json = try? JSONSerialization.jsonObject(with: _data, options: []) as? [String: Any]
+        var _json: [String: Any]? = nil
+        do
+        {
+            _json = try JSONSerialization.jsonObject(with: _data, options: []) as? [String: Any]
+        }
+        catch
+        {
+        }
+        guard let _json = _json
         else
         {
             return []
@@ -567,13 +599,29 @@ extension MarkupParser
         fileURL: URL
     ) -> [(term: AttributedString, definition: AttributedString, termMediaPath: String?, definitionMediaPath: String?)]
     {
-        guard let _data = try? Data(contentsOf: fileURL)
+        var _data: Data? = nil
+        do
+        {
+            _data = try Data(contentsOf: fileURL)
+        }
+        catch
+        {
+        }
+        guard let _data = _data
         else
         {
             return []
         }
         
-        guard let _json = try? JSONSerialization.jsonObject(with: _data, options: []) as? [String: Any]
+        var _json: [String: Any]? = nil
+        do
+        {
+            _json = try JSONSerialization.jsonObject(with: _data, options: []) as? [String: Any]
+        }
+        catch
+        {
+        }
+        guard let _json = _json
         else
         {
             return []
@@ -614,13 +662,29 @@ extension MarkupParser
         fileURL: URL
     ) -> [CardDraft]
     {
-        guard let _data = try? Data(contentsOf: fileURL)
+        var _data: Data? = nil
+        do
+        {
+            _data = try Data(contentsOf: fileURL)
+        }
+        catch
+        {
+        }
+        guard let _data = _data
         else
         {
             return []
         }
         
-        guard let _json = try? JSONSerialization.jsonObject(with: _data) as? [String: Any]
+        var _json: [String: Any]? = nil
+        do
+        {
+            _json = try JSONSerialization.jsonObject(with: _data) as? [String: Any]
+        }
+        catch
+        {
+        }
+        guard let _json = _json
         else
         {
             return []
@@ -659,13 +723,29 @@ extension MarkupParser
     // quick count without loading all the data
     static func getCardCount(from fileURL: URL) -> Int
     {
-        guard let _data = try? Data(contentsOf: fileURL)
+        var _data: Data? = nil
+        do
+        {
+            _data = try Data(contentsOf: fileURL)
+        }
+        catch
+        {
+        }
+        guard let _data = _data
         else
         {
             return 0
         }
         
-        guard let _json = try? JSONSerialization.jsonObject(with: _data, options: []) as? [String: Any]
+        var _json: [String: Any]? = nil
+        do
+        {
+            _json = try JSONSerialization.jsonObject(with: _data, options: []) as? [String: Any]
+        }
+        catch
+        {
+        }
+        guard let _json = _json
         else
         {
             return 0

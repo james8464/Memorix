@@ -237,7 +237,14 @@ struct MemoryLadderStatsView: View
             // Wait before retrying with exponential backoff
             attempt += 1
             let delay = baseDelay * pow(2.0, Double(attempt - 1))
-            try? await Task.sleep(nanoseconds: UInt64(delay * 1_000_000_000))
+            do
+            {
+                try await Task.sleep(nanoseconds: UInt64(delay * 1_000_000_000))
+            }
+            catch
+            {
+                // if sleep fails, just continue
+            }
         }
         
         // After max attempts, try one more time

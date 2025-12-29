@@ -40,17 +40,36 @@ struct DocumentExtractor
     @available(macOS 12.0, *)
     private static func extractFromWordDocumentModern(url: URL) throws -> String
     {
-        guard let _attributedString = try? NSAttributedString(
-            url: url,
-            options:
-            [
-                .documentType: NSAttributedString.DocumentType.rtf
-            ],
-            documentAttributes: nil
-        )
+        var _attributedString: NSAttributedString? = nil
+        do
+        {
+            _attributedString = try NSAttributedString(
+                url: url,
+                options:
+                [
+                    .documentType: NSAttributedString.DocumentType.rtf
+                ],
+                documentAttributes: nil
+            )
+        }
+        catch
+        {
+            // if attributed string creation fails, try plain text
+        }
+        
+        guard let _attributedString = _attributedString
         else
         {
-            if let _plainText = try? String(contentsOf: url, encoding: .utf8)
+            var _plainText: String? = nil
+            do
+            {
+                _plainText = try String(contentsOf: url, encoding: .utf8)
+            }
+            catch
+            {
+                // if plain text reading fails, throw error
+            }
+            if let _plainText = _plainText
             {
                 return _plainText
             }
@@ -62,12 +81,30 @@ struct DocumentExtractor
     
     private static func extractFromWordDocumentLegacy(url: URL) throws -> String
     {
-        if let _plainText = try? String(contentsOf: url, encoding: .utf8)
+        var _plainText: String? = nil
+        do
+        {
+            _plainText = try String(contentsOf: url, encoding: .utf8)
+        }
+        catch
+        {
+            // if plain text reading fails, try data method
+        }
+        if let _plainText = _plainText
         {
             return _plainText
         }
         
-        if let _data = try? Data(contentsOf: url),
+        var _data: Data? = nil
+        do
+        {
+            _data = try Data(contentsOf: url)
+        }
+        catch
+        {
+            // if data reading fails, just continue
+        }
+        if let _data = _data,
            let _attributedString = NSAttributedString(
             html: _data,
             options:

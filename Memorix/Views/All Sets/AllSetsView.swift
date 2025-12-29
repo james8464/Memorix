@@ -179,7 +179,15 @@ struct AllSetsView: View
         }
         let _fm = FileManager.default
         // resolve Application Support directory for the app
-        guard let _appSupport = try? _fm.url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
+        var _appSupport: URL? = nil
+        do
+        {
+            _appSupport = try _fm.url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
+        }
+        catch
+        {
+        }
+        guard let _appSupport = _appSupport
         else
         {
             roots = []
@@ -188,7 +196,13 @@ struct AllSetsView: View
         // build: Application Support/appData/<username>
         let _base = _appSupport.appendingPathComponent("appData", isDirectory: true).appendingPathComponent(_username, isDirectory: true)
         // create the directory if missing (simple, no heavy error handling)
-        _ = try? _fm.createDirectory(at: _base, withIntermediateDirectories: true)
+        do
+        {
+            try _fm.createDirectory(at: _base, withIntermediateDirectories: true)
+        }
+        catch
+        {
+        }
         // load directory contents recursively into Node models
         roots = [loadFolder(at: _base)]
         if let _root = roots.first
@@ -203,11 +217,30 @@ struct AllSetsView: View
         let _fm = FileManager.default
         let _name = url.lastPathComponent
         var _children: [Node] = []
-        if let _items = try? _fm.contentsOfDirectory(at: url, includingPropertiesForKeys: [.isDirectoryKey], options: [.skipsHiddenFiles])
+        var _items: [URL]? = nil
+        do
+        {
+            _items = try _fm.contentsOfDirectory(at: url, includingPropertiesForKeys: [.isDirectoryKey], options: [.skipsHiddenFiles])
+        }
+        catch
+        {
+        }
+        if let _items = _items
         {
             for _item in _items
             {
-                let _isDir = (try? _item.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) ?? false
+                var _isDir = false
+                do
+                {
+                    if let _dirValue = try _item.resourceValues(forKeys: [.isDirectoryKey]).isDirectory
+                    {
+                        _isDir = _dirValue
+                    }
+                }
+                catch
+                {
+                    // if directory check fails, assume it's not a directory
+                }
                 if _isDir
                 {
                     _children.append(loadFolder(at: _item))

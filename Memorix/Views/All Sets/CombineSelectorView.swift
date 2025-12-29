@@ -353,7 +353,15 @@ public struct CombineSelectorView: View
         let fm = FileManager.default
         var folders: [URL] = []
         var sets: [URL] = []
-        if let items = try? fm.contentsOfDirectory(at: folder, includingPropertiesForKeys: [.isDirectoryKey], options: [.skipsHiddenFiles])
+        var items: [URL]? = nil
+        do
+        {
+            items = try fm.contentsOfDirectory(at: folder, includingPropertiesForKeys: [.isDirectoryKey], options: [.skipsHiddenFiles])
+        }
+        catch
+        {
+        }
+        if let items = items
         {
             for item in items
             {
@@ -363,7 +371,18 @@ public struct CombineSelectorView: View
                 {
                     continue
                 }
-                let isDir = (try? item.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) ?? false
+                var isDir = false
+                do
+                {
+                    if let _dirValue = try item.resourceValues(forKeys: [.isDirectoryKey]).isDirectory
+                    {
+                        isDir = _dirValue
+                    }
+                }
+                catch
+                {
+                    // if directory check fails, assume it's not a directory
+                }
                 if isDir
                 {
                     folders.append(item)

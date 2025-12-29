@@ -87,7 +87,14 @@ class QuizViewModel: ObservableObject
                     break
                 }
                 _attempts += 1
-                try? await Task.sleep(nanoseconds: 50_000_000)
+                do
+                {
+                    try await Task.sleep(nanoseconds: 50_000_000)
+                }
+                catch
+                {
+                    // if sleep fails, just continue
+                }
             }
             self.prepareQuestions()
             self.loadCurrentQuestion()
@@ -588,7 +595,14 @@ class QuizViewModel: ObservableObject
                 self.isDownloadingAI = _evaluator.isDownloading
                 
                 // check every 50ms for progress updates (more responsive)
-                try? await Task.sleep(nanoseconds: 50_000_000)
+                do
+                {
+                    try await Task.sleep(nanoseconds: 50_000_000)
+                }
+                catch
+                {
+                    // if sleep fails, just continue
+                }
                 
                 // stop observing if verification is complete or download is done
                 if !isVerifyingWithAI || (!_evaluator.isDownloading && _evaluator.downloadProgress >= 1.0)

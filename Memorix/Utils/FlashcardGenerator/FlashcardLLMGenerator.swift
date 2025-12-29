@@ -320,7 +320,16 @@ class FlashcardLLMGenerator
         // fix malformed json where arrays are used instead of objects
         // convert ["term", "definition"] to {"term": "term", "definition": "definition"}
         let _arrayPattern = #"\["([^"]+)",\s*"([^"]+)"\]"#
-        if let _regex = try? NSRegularExpression(pattern: _arrayPattern, options: [])
+        var _regex: NSRegularExpression? = nil
+        do
+        {
+            _regex = try NSRegularExpression(pattern: _arrayPattern, options: [])
+        }
+        catch
+        {
+        }
+        
+        if let _regex = _regex
         {
             let _nsString = _cleaned as NSString
             let _range = NSRange(location: 0, length: _nsString.length)

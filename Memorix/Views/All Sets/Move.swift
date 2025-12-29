@@ -30,7 +30,16 @@ enum DragDropSupport
             _drag = DragItem(kind: "set", name: _s.name)
         }
         let _json: String
-        if let _data = try? JSONEncoder().encode(_drag)
+        var _data: Data? = nil
+        do
+        {
+            _data = try JSONEncoder().encode(_drag)
+        }
+        catch
+        {
+            // if encoding fails, just continue
+        }
+        if let _data = _data
         {
             if let _str = String(data: _data, encoding: .utf8)
             {
@@ -92,7 +101,17 @@ enum DragDropSupport
             {
                 return
             }
-            guard let _drag = try? JSONDecoder().decode(DragItem.self, from: _data) else
+            var _drag: DragItem? = nil
+            do
+            {
+                _drag = try JSONDecoder().decode(DragItem.self, from: _data)
+            }
+            catch
+            {
+                // if decoding fails, just return
+            }
+            guard let _drag = _drag
+            else
             {
                 return
             }

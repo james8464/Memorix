@@ -348,11 +348,19 @@ public struct SaveLocationSelectorView: View
     {
         let _fm = FileManager.default
 
-        guard let _contents = try? _fm.contentsOfDirectory(
-            at: folder,
-            includingPropertiesForKeys: [.isDirectoryKey],
-            options: [.skipsHiddenFiles]
-        )
+        var _contents: [URL]? = nil
+        do
+        {
+            _contents = try _fm.contentsOfDirectory(
+                at: folder,
+                includingPropertiesForKeys: [.isDirectoryKey],
+                options: [.skipsHiddenFiles]
+            )
+        }
+        catch
+        {
+        }
+        guard let _contents = _contents
         else
         {
             return []
@@ -361,9 +369,21 @@ public struct SaveLocationSelectorView: View
         return _contents
             .filter
             { _url in
-                (try? _url.resourceValues(
-                    forKeys: [.isDirectoryKey]
-                ).isDirectory) ?? false
+                var _isDir = false
+                do
+                {
+                    if let _dirValue = try _url.resourceValues(
+                        forKeys: [.isDirectoryKey]
+                    ).isDirectory
+                    {
+                        _isDir = _dirValue
+                    }
+                }
+                catch
+                {
+                    // if directory check fails, assume it's not a directory
+                }
+                return _isDir
             }
             .filter
             { _url in

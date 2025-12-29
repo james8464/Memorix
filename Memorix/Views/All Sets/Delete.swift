@@ -69,17 +69,37 @@ extension AllSetsActions
                 var _resourceValues = URLResourceValues()
                 _resourceValues.isUserImmutable = false
                 var _folderURL = _url
-                try? _folderURL.setResourceValues(_resourceValues)
+                do
+                {
+                    try _folderURL.setResourceValues(_resourceValues)
+                }
+                catch
+                {
+                }
                 
                 let _folderPath = _url.path
-                let _attributes = try? FileManager.default.attributesOfItem(atPath: _folderPath)
+                var _attributes: [FileAttributeKey: Any]? = nil
+                do
+                {
+                    _attributes = try FileManager.default.attributesOfItem(atPath: _folderPath)
+                }
+                catch
+                {
+                }
                 if let _currentPerms = _attributes?[.posixPermissions] as? NSNumber
                 {
                     let _currentValue = _currentPerms.uintValue
                     let _writeBit: UInt = 0o200
                     let _newPerms = _currentValue | _writeBit
                     let _newPermsNumber = NSNumber(value: _newPerms)
-                    try? FileManager.default.setAttributes([.posixPermissions: _newPermsNumber], ofItemAtPath: _folderPath)
+                    do
+                    {
+                        try FileManager.default.setAttributes([.posixPermissions: _newPermsNumber], ofItemAtPath: _folderPath)
+                    }
+                    catch
+                    {
+                        // if setting attributes fails, just continue
+                    }
                 }
                 
                 try _fileManager.removeItem(at: _url)
@@ -115,15 +135,35 @@ extension AllSetsActions
                     var _resourceValues = URLResourceValues()
                     _resourceValues.isUserImmutable = false
                     var _fileURL = _url
-                    try? _fileURL.setResourceValues(_resourceValues)
+                    do
+                    {
+                        try _fileURL.setResourceValues(_resourceValues)
+                    }
+                    catch
+                    {
+                        // if setting resource values fails, just continue
+                    }
                     
                     // also try to make file writable via POSIX permissions
                     let _filePath = _url.path
-                    let _attributes = try? FileManager.default.attributesOfItem(atPath: _filePath)
+                    var _attributes: [FileAttributeKey: Any]? = nil
+                    do
+                    {
+                        _attributes = try FileManager.default.attributesOfItem(atPath: _filePath)
+                    }
+                    catch
+                    {
+                    }
                     if let _currentPerms = _attributes?[.posixPermissions] as? NSNumber
                     {
                         let _newPerms = _currentPerms.uintValue | 0o200 // add write permission for owner
-                        try? FileManager.default.setAttributes([.posixPermissions: NSNumber(value: _newPerms)], ofItemAtPath: _filePath)
+                        do
+                        {
+                            try FileManager.default.setAttributes([.posixPermissions: NSNumber(value: _newPerms)], ofItemAtPath: _filePath)
+                        }
+                        catch
+                        {
+                        }
                     }
                     
                 try _fileManager.removeItem(at: _url)
@@ -155,15 +195,35 @@ extension AllSetsActions
                     var _resourceValues = URLResourceValues()
                     _resourceValues.isUserImmutable = false
                     var _fileURL = _fallbackUrl
-                    try? _fileURL.setResourceValues(_resourceValues)
+                    do
+                    {
+                        try _fileURL.setResourceValues(_resourceValues)
+                    }
+                    catch
+                    {
+                        // if setting resource values fails, just continue
+                    }
                     
                     // also try to make file writable via POSIX permissions
                     let _filePath = _fallbackUrl.path
-                    let _attributes = try? FileManager.default.attributesOfItem(atPath: _filePath)
+                    var _attributes: [FileAttributeKey: Any]? = nil
+                    do
+                    {
+                        _attributes = try FileManager.default.attributesOfItem(atPath: _filePath)
+                    }
+                    catch
+                    {
+                    }
                     if let _currentPerms = _attributes?[.posixPermissions] as? NSNumber
                     {
                         let _newPerms = _currentPerms.uintValue | 0o200 // add write permission for owner
-                        try? FileManager.default.setAttributes([.posixPermissions: NSNumber(value: _newPerms)], ofItemAtPath: _filePath)
+                        do
+                        {
+                            try FileManager.default.setAttributes([.posixPermissions: NSNumber(value: _newPerms)], ofItemAtPath: _filePath)
+                        }
+                        catch
+                        {
+                        }
                     }
                     
                     try _fileManager.removeItem(at: _fallbackUrl)
@@ -542,7 +602,18 @@ extension AllSetsActions
                     continue
                 }
                 
-                let _isDir = (try? _url.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) ?? false
+                var _isDir = false
+                do
+                {
+                    if let _dirValue = try _url.resourceValues(forKeys: [.isDirectoryKey]).isDirectory
+                    {
+                        _isDir = _dirValue
+                    }
+                }
+                catch
+                {
+                    // if directory check fails, assume it's not a directory
+                }
                 if _isDir
                 {
                     _allItems.append((type: "folder", name: _itemName))
