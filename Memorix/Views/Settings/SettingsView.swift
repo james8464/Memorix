@@ -1,29 +1,40 @@
+// humanised
+
 import SwiftUI
 import AppKit
 import SQLite3
 
 fileprivate let SQLITE_TRANSIENT = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
 
-// MARK: - Username Validation Result
-
-struct UsernameValidationResult {
+struct UsernameValidationResult: Equatable
+{
     let isValid: Bool
     let errorMessage: String?
     
-    init(username: String) {
-        if username.isEmpty {
+    init(username: String)
+    {
+        if username.isEmpty
+        {
             self.isValid = false
             self.errorMessage = nil
-        } else if username.count < 3 {
+        }
+        else if username.count < 3
+        {
             self.isValid = false
             self.errorMessage = "Username must be at least 3 characters long"
-        } else if username.contains(" ") || username.contains("\t") || username.contains("\n") {
+        }
+        else if username.contains(" ") || username.contains("\t") || username.contains("\n")
+        {
             self.isValid = false
             self.errorMessage = "Username cannot contain spaces"
-        } else if DatabaseOperations.getUserByUsername(username) != nil {
+        }
+        else if DatabaseOperations.getUserByUsername(username) != nil
+        {
             self.isValid = false
             self.errorMessage = "Username is already taken"
-        } else {
+        }
+        else
+        {
             self.isValid = true
             self.errorMessage = nil
         }
@@ -39,7 +50,6 @@ struct SettingsView: View
     @State private var newPassword: String = ""
     @State private var confirmPassword: String = ""
     @State private var profileImage: NSImage? = nil
-    @State private var isEditingNotifications = false
     @State private var showingImagePicker: Bool = false
     @State private var showingDeleteAccountSheet: Bool = false
     @State private var showingLogoutAlert: Bool = false
@@ -61,9 +71,6 @@ struct SettingsView: View
                 // Account Information Section
                 accountInformationSection
                 
-                // Appearance Section
-                appearanceSection
-                
                 // Notifications Section
                 notificationsSection
                 
@@ -79,9 +86,15 @@ struct SettingsView: View
         }
         .scrollIndicators(.never)
         .background(AppColors.background)
-        .onAppear {
+        .onAppear
+        {
             settingsManager.loadSettings()
             updateNotifications()
+            loadProfileImage()
+        }
+        .onChange(of: profileImage)
+        { _, _ in
+            saveProfileImage()
         }
         .onChange(of: settingsManager.settings.notificationsEnabled) { _, _ in
             updateNotifications()
@@ -194,8 +207,7 @@ struct SettingsView: View
         .frame(maxWidth: .infinity)
         .background(
             RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .fill(AppColors.clear)
-                .glassEffect(.regular, in: .rect(cornerRadius: 16))
+                .fill(.ultraThinMaterial)
                 .shadow(color: AppColors.textShadowColor, radius: 12, x: 0, y: 6)
         )
         .overlay(
@@ -258,54 +270,7 @@ struct SettingsView: View
         .padding(16)
         .background(
             RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .fill(AppColors.clear)
-                .glassEffect(.regular, in: .rect(cornerRadius: 16))
-                .shadow(color: AppColors.textShadowColor, radius: 12, x: 0, y: 6)
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .stroke(AppColors.borderColor, lineWidth: 1)
-        )
-    }
-    
-    // MARK: - Appearance Section
-    
-    private var appearanceSection: some View
-    {
-        VStack(alignment: .leading, spacing: 16)
-        {
-            sectionHeader(title: "Appearance", icon: "paintbrush")
-            
-            VStack(spacing: 16)
-            {
-                HStack(spacing: 12)
-                {
-                    Image(systemName: "paintpalette")
-                        .foregroundStyle(AppColors.textOpacity90)
-                        .frame(width: 20)
-                    
-                    Text("Theme")
-                        .font(.system(size: 15, weight: .medium))
-                        .foregroundStyle(AppColors.primaryText)
-                    
-                    Spacer()
-                }
-                .padding(.vertical, 8)
-                
-                // Theme selection buttons
-                HStack(spacing: 12)
-                {
-                    ForEach(ThemeOption.allCases, id: \.self) { option in
-                        themeButton(option: option)
-                    }
-                }
-            }
-        }
-        .padding(16)
-        .background(
-            RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .fill(AppColors.clear)
-                .glassEffect(.regular, in: .rect(cornerRadius: 16))
+                .fill(.ultraThinMaterial)
                 .shadow(color: AppColors.textShadowColor, radius: 12, x: 0, y: 6)
         )
         .overlay(
@@ -336,24 +301,6 @@ struct SettingsView: View
                 
                 if settingsManager.settings.notificationsEnabled
                 {
-                    Divider()
-                        .overlay(AppColors.dividerColor)
-                        .transition(.asymmetric(
-                            insertion: .opacity.combined(with: .scale(scale: 0.95)).animation(.easeOut(duration: 0.2).delay(0.1)),
-                            removal: .opacity.combined(with: .scale(scale: 0.95)).animation(.easeIn(duration: 0.15))
-                        ))
-                    
-                    notificationToggleRow(
-                        title: "Push Notifications",
-                        subtitle: "Receive push notifications on your device",
-                        isOn: .constant(false), // Push notifications not implemented yet
-                        icon: "iphone"
-                    )
-                    .transition(.asymmetric(
-                        insertion: .opacity.combined(with: .scale(scale: 0.95)).animation(.easeOut(duration: 0.2).delay(0.1)),
-                        removal: .opacity.combined(with: .scale(scale: 0.95)).animation(.easeIn(duration: 0.15))
-                    ))
-                    
                     Divider()
                         .overlay(AppColors.dividerColor)
                         .transition(.asymmetric(
@@ -460,78 +407,13 @@ struct SettingsView: View
                         removal: .opacity.combined(with: .scale(scale: 0.95)).animation(.easeIn(duration: 0.15))
                     ))
                     
-                    Divider()
-                        .overlay(AppColors.dividerColor)
-                        .transition(.asymmetric(
-                            insertion: .opacity.combined(with: .scale(scale: 0.95)).animation(.easeOut(duration: 0.2).delay(0.1)),
-                            removal: .opacity.combined(with: .scale(scale: 0.95)).animation(.easeIn(duration: 0.15))
-                        ))
-                    
-                    VStack(spacing: 12)
-                    {
-                        HStack(spacing: 12)
-                        {
-                            Image(systemName: "number")
-                                .foregroundStyle(AppColors.textOpacity90)
-                                .frame(width: 16)
-                            
-                            VStack(alignment: .leading, spacing: 2)
-                            {
-                                Text("Max Notifications Per Day")
-                                    .font(.body.weight(.medium))
-                                    .foregroundStyle(AppColors.primaryText)
-                                
-                                Text("Limit daily notification frequency")
-                                    .font(.subheadline)
-                                    .foregroundStyle(AppColors.textOpacity70)
-                            }
-                            
-                            Spacer()
-                            
-                            Text("\(settingsManager.settings.maxNotificationsPerDay)")
-                                .font(.body.weight(.semibold))
-                                .foregroundStyle(isEditingNotifications ? AppColors.accentColor : AppColors.primaryText)
-                                .animation(.easeInOut(duration: 0.2), value: isEditingNotifications)
-                        }
-                        
-                        HStack(spacing: 16)
-                        {
-                            Slider(
-                                value: Binding(
-                                    get: { Double(settingsManager.settings.maxNotificationsPerDay) },
-                                    set: { 
-                                        settingsManager.settings.maxNotificationsPerDay = Int($0)
-                                        _ = settingsManager.saveSettings()
-                                    }
-                                ),
-                                in: 1...10,
-                                step: 1,
-                                onEditingChanged: { editing in
-                                    isEditingNotifications = editing
-                                }
-                            )
-                            .tint(AppColors.accentColor)
-                            
-                            Text("10")
-                                .font(.caption)
-                                .foregroundStyle(AppColors.textOpacity70)
-                                .frame(width: 20, alignment: .trailing)
-                        }
-                    }
-                    .padding(.vertical, 8)
-                    .transition(.asymmetric(
-                        insertion: .opacity.combined(with: .scale(scale: 0.95)).animation(.easeOut(duration: 0.2).delay(0.1)),
-                        removal: .opacity.combined(with: .scale(scale: 0.95)).animation(.easeIn(duration: 0.15))
-                    ))
-                    
                 }
             }
         }
         .padding(16)
         .background(
             RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .fill(AppColors.clear)
-                .glassEffect(.regular, in: .rect(cornerRadius: 16))
+                .fill(.ultraThinMaterial)
                 .shadow(color: AppColors.textShadowColor, radius: 12, x: 0, y: 6)
         )
         .overlay(
@@ -603,8 +485,7 @@ struct SettingsView: View
         .padding(16)
         .background(
             RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .fill(AppColors.clear)
-                .glassEffect(.regular, in: .rect(cornerRadius: 16))
+                .fill(.ultraThinMaterial)
                 .shadow(color: AppColors.textShadowColor, radius: 12, x: 0, y: 6)
         )
         .overlay(
@@ -692,8 +573,7 @@ struct SettingsView: View
         .padding(16)
         .background(
             RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .fill(AppColors.clear)
-                .glassEffect(.regular, in: .rect(cornerRadius: 16))
+                .fill(.ultraThinMaterial)
                 .shadow(color: AppColors.textShadowColor, radius: 12, x: 0, y: 6)
         )
         .overlay(
@@ -778,46 +658,6 @@ struct SettingsView: View
         }
         .frame(minHeight: 44)
         .padding(.vertical, 8)
-    }
-    
-    private func themeButton(option: ThemeOption) -> some View
-    {
-        Button(action: { 
-            settingsManager.settings.theme = option
-            _ = settingsManager.saveSettings()
-        })
-        {
-            HStack(spacing: 8)
-            {
-                Image(systemName: option.icon)
-                    .font(.system(size: 14, weight: .medium))
-                    .foregroundStyle(settingsManager.settings.theme == option ? AppColors.primaryText : AppColors.textOpacity75)
-                
-                Text(option.rawValue)
-                    .font(.system(size: 13, weight: .medium))
-                    .foregroundStyle(settingsManager.settings.theme == option ? AppColors.primaryText : AppColors.textOpacity75)
-            }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 8)
-            .background(
-                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .fill(AppColors.clear)
-                    .glassEffect(
-                        settingsManager.settings.theme == option ? .regular.interactive() : .regular,
-                        in: .rect(cornerRadius: 10)
-                    )
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .stroke(
-                        settingsManager.settings.theme == option ? AppColors.selectionBorder : AppColors.borderColor,
-                        lineWidth: settingsManager.settings.theme == option ? 1.5 : 1
-                    )
-            )
-            .scaleEffect(settingsManager.settings.theme == option ? 1.02 : 1.0)
-            .animation(.easeInOut(duration: 0.2), value: settingsManager.settings.theme)
-        }
-        .buttonStyle(.plain)
     }
     
     private func gameModeSoundToggleRow(gameMode: SoundGameMode) -> some View
@@ -918,30 +758,60 @@ struct SettingsView: View
         return userId
     }
     
+    // profile picture management
+    
+    // load profile picture from user's folder
+    private func loadProfileImage()
+    {
+        // load from the stored path in settings
+        if let _path = settingsManager.settings.profilePicPath,
+           FileOperations.fileExists(at: URL(fileURLWithPath: _path)),
+           let _image = NSImage(contentsOf: URL(fileURLWithPath: _path))
+        {
+            DispatchQueue.main.async
+            {
+                self.profileImage = _image
+            }
+        }
+    }
+    
+    // save profile picture path to settings (image is already saved via ImagePickerView)
+    private func saveProfileImage()
+    {
+        // the image path is already saved in settings by ImagePickerView
+        // this function is called when profileImage changes, but we don't need to do anything
+        // since the path is already stored. however, we should ensure settings are saved.
+        _ = settingsManager.saveSettings()
+    }
+    
 }
 
-// MARK: - Binding Extension
+// binding extension
 
-extension Binding {
-    func onChange(_ handler: @escaping (Value, Value) -> Void) -> Binding<Value> {
+extension Binding
+{
+    func onChange(_ handler: @escaping (Value, Value) -> Void) -> Binding<Value>
+    {
         Binding(
             get: { self.wrappedValue },
-            set: { newValue in
-                let oldValue = self.wrappedValue
-                self.wrappedValue = newValue
-                handler(oldValue, newValue)
+            set:
+            { _newValue in
+                let _oldValue = self.wrappedValue
+                self.wrappedValue = _newValue
+                handler(_oldValue, _newValue)
             }
         )
     }
 }
 
-// MARK: - Supporting Views
+// supporting views
 
 struct ImagePickerView: View
 {
     @Binding var selectedImage: NSImage?
     @Environment(\.dismiss) private var dismiss
     @Environment(\.colorScheme) private var colorScheme
+    @StateObject private var settingsManager = UserSettingsManager.shared
     
     var body: some View
     {
@@ -963,9 +833,31 @@ struct ImagePickerView: View
                 panel.canChooseDirectories = false
                 panel.canChooseFiles = true
                 
-                if panel.runModal() == .OK, let url = panel.url
+                if panel.runModal() == .OK, let _url = panel.url
                 {
-                    selectedImage = NSImage(contentsOf: url)
+                    // delete old profile picture if it exists
+                    if let _oldPath = settingsManager.settings.profilePicPath,
+                       MediaStore.isUnderAppMedia(_oldPath)
+                    {
+                        MediaStore.deleteFileIfExists(atPath: _oldPath)
+                    }
+                    
+                    // stage the image copy first
+                    if let _stagedPath = MediaStore.stageCopy(of: _url)
+                    {
+                        // commit to permanent storage
+                        let _permanentPath = MediaStore.commitIfStaged(path: _stagedPath)
+                        
+                        // load the image from the permanent path
+                        if let _image = NSImage(contentsOf: URL(fileURLWithPath: _permanentPath))
+                        {
+                            selectedImage = _image
+                            
+                            // save the path to settings
+                            settingsManager.settings.profilePicPath = _permanentPath
+                            _ = settingsManager.saveSettings()
+                        }
+                    }
                 }
             }
             .buttonStyle(.borderedProminent)
@@ -1192,7 +1084,9 @@ struct PasswordChangeSheet: View
                         .transition(.opacity.combined(with: .scale(scale: 0.9)))
                     }
                     
-                    // Action buttons - macOS native style
+                    Spacer()
+                    
+                    // Action buttons - positioned at bottom trailing corner (macOS HIG requirement)
                     HStack(spacing: 12)
                     {
                         // Cancel button
@@ -1203,7 +1097,7 @@ struct PasswordChangeSheet: View
                             Text("Cancel")
                                 .font(.body.weight(.medium))
                                 .foregroundStyle(AppColors.primaryText)
-                                .frame(maxWidth: .infinity)
+                                .padding(.horizontal, 20)
                                 .padding(.vertical, 12)
                                 .background(
                                     RoundedRectangle(cornerRadius: 10, style: .continuous)
@@ -1228,7 +1122,7 @@ struct PasswordChangeSheet: View
                             Text("Change")
                                 .font(.body.weight(.semibold))
                                 .foregroundStyle(.white)
-                                .frame(maxWidth: .infinity)
+                                .padding(.horizontal, 20)
                                 .padding(.vertical, 12)
                                 .background(
                                     RoundedRectangle(cornerRadius: 10, style: .continuous)
@@ -1243,14 +1137,14 @@ struct PasswordChangeSheet: View
                         .disabled(!_canChangePassword || isChanging)
                         .keyboardShortcut(.return)
                     }
+                    .frame(maxWidth: .infinity, alignment: .trailing)
                 }
                 .padding(.horizontal, 24)
                 .padding(.bottom, 24)
             }
             .background(
                 RoundedRectangle(cornerRadius: 24, style: .continuous)
-                    .fill(Color.clear)
-                    .glassEffect(.regular, in: .rect(cornerRadius: 24))
+                    .fill(.ultraThinMaterial)
             )
             .overlay(
                 RoundedRectangle(cornerRadius: 24, style: .continuous)
@@ -1604,26 +1498,82 @@ struct UsernameChangeSheet: View
                         if let _result = usernameValidation,
                            !newUsername.isEmpty
                         {
-                            VStack(alignment: .leading, spacing: 4)
+                            VStack(alignment: .leading, spacing: 8)
                             {
-                                if let _errorMessage = _result.errorMessage
+                                // Username status indicator
+                                HStack(spacing: 8)
+                                {
+                                    Text("Username Status")
+                                        .font(.caption.weight(.medium))
+                                        .foregroundStyle(AppColors.tertiaryText)
+                                    
+                                    Spacer()
+                                    
+                                    Text(_result.isValid ? "Valid" : "Invalid")
+                                        .font(.caption.weight(.semibold))
+                                        .foregroundStyle(usernameBorderColor)
+                                }
+                                .transition(.opacity.combined(with: .scale(scale: 0.95)))
+                                
+                                // Progress bar
+                                GeometryReader { _geometry in
+                                    ZStack(alignment: .leading)
+                                    {
+                                        RoundedRectangle(cornerRadius: 4)
+                                            .fill(AppColors.borderColor)
+                                            .frame(height: 6)
+                                        
+                                        RoundedRectangle(cornerRadius: 4)
+                                            .fill(usernameBorderColor)
+                                            .frame(
+                                                width: _geometry.size.width * (_result.isValid ? 1.0 : 0.0),
+                                                height: 6
+                                            )
+                                            .animation(.easeInOut(duration: 0.3), value: _result.isValid)
+                                    }
+                                }
+                                .frame(height: 6)
+                                .transition(.opacity.combined(with: .scale(scale: 0.95)))
+                                
+                                // Validation messages
+                                if !_result.isValid
+                                {
+                                    VStack(alignment: .leading, spacing: 4)
+                                    {
+                                        if let _errorMessage = _result.errorMessage
+                                        {
+                                            HStack(alignment: .top, spacing: 6)
+                                            {
+                                                Image(systemName: "exclamationmark.circle")
+                                                    .foregroundStyle(AppColors.statusYellow)
+                                                
+                                                Text(_errorMessage)
+                                                    .font(.caption)
+                                                    .foregroundStyle(AppColors.textOpacity90)
+                                            }
+                                            .transition(.opacity.combined(with: .move(edge: .top)))
+                                            .animation(.easeInOut(duration: 0.3), value: _result.errorMessage)
+                                        }
+                                    }
+                                }
+                                else
                                 {
                                     HStack(alignment: .top, spacing: 6)
                                     {
-                                        Image(systemName: "exclamationmark.circle")
-                                            .foregroundStyle(AppColors.statusYellow)
+                                        Image(systemName: "checkmark.circle.fill")
+                                            .foregroundStyle(AppColors.successColor)
                                         
-                                        Text(_errorMessage)
+                                        Text("Username is available")
                                             .font(.caption)
-                                            .foregroundStyle(AppColors.textOpacity90)
+                                            .foregroundStyle(AppColors.successColor)
                                     }
                                     .transition(.opacity.combined(with: .move(edge: .top)))
-                                    .animation(.easeInOut(duration: 0.3), value: _result.errorMessage)
+                                    .animation(.easeInOut(duration: 0.3), value: _result.isValid)
                                 }
                             }
                             .padding(.horizontal, 4)
                             .transition(.opacity.combined(with: .move(edge: .top)))
-                            .animation(.easeInOut(duration: 0.4), value: usernameValidation?.errorMessage)
+                            .animation(.easeInOut(duration: 0.4), value: usernameValidation)
                         }
                     }
                     
@@ -1700,8 +1650,7 @@ struct UsernameChangeSheet: View
             }
             .background(
                 RoundedRectangle(cornerRadius: 24, style: .continuous)
-                    .fill(Color.clear)
-                    .glassEffect(.regular, in: .rect(cornerRadius: 24))
+                    .fill(.ultraThinMaterial)
             )
             .overlay(
                 RoundedRectangle(cornerRadius: 24, style: .continuous)

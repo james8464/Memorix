@@ -1,35 +1,48 @@
 import SwiftUI
+// humanised
+
 import Foundation
 
-/// Unified Stats View that displays analytics for all game modes
-struct UnifiedStatsView: View {
+struct UnifiedStatsView: View
+{
     @State private var selectedTab: GameModeTab = .blocks
     @State private var selectedSetId: Int? = nil
     @State private var availableSets: [FlashcardSetInfo] = []
     @State private var isLoadingSets = true
     
-    enum GameModeTab: String, CaseIterable {
+    enum GameModeTab: String, CaseIterable
+    {
         case blocks = "Blocks"
         case ticTacToe = "TicTacToe"
         case memoryLadder = "Memory Ladder"
         case quiz = "Quiz"
         case flashcardReview = "Review"
         
-        var icon: String {
-            switch self {
-            case .blocks: return "square.grid.3x3"
-            case .ticTacToe: return "gamecontroller"
-            case .memoryLadder: return "brain.head.profile"
-            case .quiz: return "doc.on.clipboard"
-            case .flashcardReview: return "rectangle.stack"
+        var icon: String
+        {
+            switch self
+            {
+            case .blocks:
+                return "square.grid.3x3"
+            case .ticTacToe:
+                return "gamecontroller"
+            case .memoryLadder:
+                return "brain.head.profile"
+            case .quiz:
+                return "doc.on.clipboard"
+            case .flashcardReview:
+                return "rectangle.stack"
             }
         }
     }
     
-    var body: some View {
-        VStack(spacing: 16) {
-            // Toolbar area
-            HStack(spacing: 12) {
+    var body: some View
+    {
+        VStack(spacing: 16)
+        {
+            // toolbar area
+            HStack(spacing: 12)
+            {
                 SetPickerPill(availableSets: availableSets,
                               selectedSetId: $selectedSetId,
                               isLoading: isLoadingSets)
@@ -40,9 +53,11 @@ struct UnifiedStatsView: View {
             }
             .padding(.horizontal)
             
-            // Content for selected tab
-            Group {
-                switch selectedTab {
+            // content for selected tab
+            Group
+            {
+                switch selectedTab
+                {
                 case .blocks:
                     BlocksStatsView(selectedSetId: selectedSetId)
                 case .ticTacToe:
@@ -61,20 +76,25 @@ struct UnifiedStatsView: View {
             .animation(.easeInOut(duration: 0.22), value: selectedTab)
             .animation(.easeInOut(duration: 0.22), value: selectedSetId)
         }
-        .padding(.top, 8)
-        .onAppear {
+        .padding(.top, 24)
+        .ignoresSafeArea(.container, edges: .top)
+        .onAppear
+        {
             loadAvailableSets()
         }
     }
     
     // gets the available sets then defaults the picker to All Sets
-    private func loadAvailableSets() {
+    private func loadAvailableSets()
+    {
         isLoadingSets = true
-        DispatchQueue.global(qos: .userInitiated).async {
-            let sets = FlashcardSetManager.shared.getAllSets()
-            DispatchQueue.main.async {
-                self.availableSets = sets
-                // Default to "All Sets" (nil)
+        DispatchQueue.global(qos: .userInitiated).async
+        {
+            let _sets = FlashcardSetManager.shared.getAllSets()
+            DispatchQueue.main.async
+            {
+                self.availableSets = _sets
+                // default to "All Sets" (nil)
                 self.selectedSetId = nil
                 self.isLoadingSets = false
             }
@@ -83,21 +103,28 @@ struct UnifiedStatsView: View {
 }
 
 // MARK: - Set Picker Pill
-private struct SetPickerPill: View {
+private struct SetPickerPill: View
+{
     let availableSets: [FlashcardSetInfo]
     @Binding var selectedSetId: Int?
     let isLoading: Bool
     
-    var body: some View {
-        HStack(spacing: 8) {
+    var body: some View
+    {
+        HStack(spacing: 8)
+        {
             Image(systemName: "square.stack.3d.up")
                 .font(.headline)
                 .foregroundColor(AppColors.textOpacity85)
             
             // wrap picker mutations in an explicit animation so content crossfades
-            let animatedSelection = Binding<Int?>(
-                get: { selectedSetId },
-                set: { _new in
+            let _animatedSelection = Binding<Int?>(
+                get:
+                {
+                    selectedSetId
+                },
+                set:
+                { _new in
                     withAnimation(.easeInOut(duration: 0.22))
                     {
                         selectedSetId = _new
@@ -105,17 +132,20 @@ private struct SetPickerPill: View {
                 }
             )
 
-            Picker("Select Set", selection: animatedSelection) {
+            Picker("Select Set", selection: _animatedSelection)
+            {
                 Text("All Sets").tag(nil as Int?)
-                ForEach(availableSets, id: \.id) { set in
-                    Text(set.name).tag(set.id as Int?)
+                ForEach(availableSets, id: \.id)
+                { _set in
+                    Text(_set.name).tag(_set.id as Int?)
                 }
             }
             .labelsHidden()
             .pickerStyle(.menu)
             .frame(minWidth: 160)
             
-            if isLoading {
+            if isLoading
+            {
                 ProgressView()
                     .scaleEffect(0.8)
                     .tint(AppColors.textOpacity85)
@@ -125,8 +155,7 @@ private struct SetPickerPill: View {
         .padding(.horizontal, 12)
         .background(
             Capsule(style: .continuous)
-                .fill(Color.clear)
-                .glassEffect(.regular, in: .capsule)
+                .fill(.ultraThinMaterial)
         )
         .overlay(
             Capsule(style: .continuous)
@@ -136,53 +165,62 @@ private struct SetPickerPill: View {
 }
 
 // MARK: - Liquid Glass Tab Bar
-private struct LiquidGlassTabBar: View {
+private struct LiquidGlassTabBar: View
+{
     @Binding var selection: UnifiedStatsView.GameModeTab
     let tabs: [UnifiedStatsView.GameModeTab]
     
-    var body: some View {
-        GeometryReader { proxy in
-            let width = proxy.size.width
-            let segment = max((width - 12) / CGFloat(max(tabs.count, 1)), 44)
-            let index = CGFloat(tabs.firstIndex(of: selection) ?? 0)
+    var body: some View
+    {
+        GeometryReader
+        { _proxy in
+            let _width = _proxy.size.width
+            let _segment = max((_width - 12) / CGFloat(max(tabs.count, 1)), 44)
+            let _index = CGFloat(tabs.firstIndex(of: selection) ?? 0)
             
-            ZStack(alignment: .leading) {
-                // Glass container
+            ZStack(alignment: .leading)
+            {
+                // tab bar container
                 Capsule(style: .continuous)
-                    .fill(AppColors.cardBackground.opacity(0.12))
-                    .glassEffect(.regular, in: .capsule)
+                    .fill(.ultraThinMaterial)
                     .overlay(
                         Capsule(style: .continuous)
                             .stroke(AppColors.borderColor, lineWidth: 1)
                     )
                 
-                // Animated selection pill
+                // animated selection pill
                 Capsule(style: .continuous)
                     .fill(AppColors.accentColorLight)
-                    .frame(width: segment - 8, height: 32)
-                    .offset(x: 6 + index * segment)
+                    .frame(width: _segment - 8, height: 32)
+                    .offset(x: 6 + _index * _segment)
                     .shadow(color: AppColors.accentColor.opacity(0.12), radius: 8, x: 0, y: 2)
                     .animation(.interpolatingSpring(stiffness: 220, damping: 24), value: selection)
                 
-                // Tabs
-                HStack(spacing: 0) {
-                    ForEach(Array(tabs.enumerated()), id: \.offset) { item in
-                        let tab = item.element
-                        Button {
+                // tabs
+                HStack(spacing: 0)
+                {
+                    ForEach(Array(tabs.enumerated()), id: \.offset)
+                    { _item in
+                        let _tab = _item.element
+                        Button
+                        {
                             withAnimation(.easeInOut(duration: 0.22))
                             {
-                                selection = tab
+                                selection = _tab
                             }
-                        } label: {
-                            HStack(spacing: 6) {
-                                Image(systemName: tab.icon)
+                        }
+                        label:
+                        {
+                            HStack(spacing: 6)
+                            {
+                                Image(systemName: _tab.icon)
                                     .font(.body)
-                                Text(tab.rawValue)
+                                Text(_tab.rawValue)
                                     .font(.callout)
                             }
-                            .frame(width: segment, height: 44)
+                            .frame(width: _segment, height: 44)
                             .contentShape(Rectangle())
-                            .foregroundColor(selection == tab ? AppColors.accentColor : AppColors.textOpacity85)
+                            .foregroundColor(selection == _tab ? AppColors.accentColor : AppColors.textOpacity85)
                         }
                         .buttonStyle(.plain)
                     }

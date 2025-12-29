@@ -1,54 +1,59 @@
+// humanised
+
 import SwiftUI
 import Foundation
 import SQLite3
 
-// SQLite constant for transient data
 fileprivate let SQLITE_TRANSIENT = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
 
-
-// MARK: - Game Models
-
-/// Represents a player in the Tic Tac Toe game
 enum TicTacToePlayer: String, CaseIterable
 {
     case x = "X"
     case o = "O"
     
-    var color: Color {
-        switch self {
-        case .x: return AppColors.ticTacToeXColor
-        case .o: return AppColors.ticTacToeOColor
+    var color: Color
+    {
+        switch self
+        {
+        case .x:
+            return AppColors.tttXColor
+            
+        case .o:
+            return AppColors.tttOColor
         }
     }
     
-    var indicatorColor: Color {
-        switch self {
-        case .x: return AppColors.ticTacToePlayerXIndicator
-        case .o: return AppColors.ticTacToePlayerOIndicator
+    var indicatorColor: Color
+    {
+        switch self
+        {
+        case .x:
+            return AppColors.tttPlayerX
+            
+        case .o:
+            return AppColors.tttPlayerO
         }
     }
 }
 
-/// Represents a position on the game board
 struct TicTacToePosition: Equatable
 {
     let row: Int
     let column: Int
     
-    init(_ row: Int, _ column: Int) {
+    init(_ row: Int, _ column: Int)
+    {
         self.row = row
         self.column = column
     }
 }
 
-/// Represents the state of a single cell on the board
 enum TicTacToeCellState: Equatable
 {
     case empty
     case occupied(TicTacToePlayer)
 }
 
-/// Represents the current game state
 enum TicTacToeGameState: Equatable
 {
     case playing
@@ -56,9 +61,6 @@ enum TicTacToeGameState: Equatable
     case draw
 }
 
-// MARK: - Game Logic Classes
-
-/// Manages the core game logic for Tic Tac Toe
 class TicTacToeGameEngine: ObservableObject
 {
     @Published private var _board: [[TicTacToeCellState]]
@@ -84,33 +86,42 @@ class TicTacToeGameEngine: ObservableObject
         self._moveCount = 0
     }
     
-    // MARK: - Public Interface
-    
     var board: [[TicTacToeCellState]] { _board }
     var currentPlayer: TicTacToePlayer { _currentPlayer }
     var gameState: TicTacToeGameState { _gameState }
     var moveCount: Int { _moveCount }
     
-    var isGameOver: Bool {
-        switch _gameState {
-        case .playing: return false
-        case .won, .draw: return true
+    var isGameOver: Bool
+    {
+        switch _gameState
+        {
+        case .playing:
+            return false
+            
+        case .won, .draw:
+            return true
         }
     }
     
-    /// Attempts to make a move at the specified position
-    func makeMove(at position: TicTacToePosition) -> Bool {
-        guard isValidMove(at: position) else { return false }
+    // attempts to make a move at the specified position
+    func makeMove(at position: TicTacToePosition) -> Bool
+    {
+        guard isValidMove(at: position)
+        else
+        {
+            return false
+        }
         
         _board[position.row][position.column] = .occupied(_currentPlayer)
         _moveCount += 1
         
-        // Play move sound
+        // play move sound
         Sound.ticTacToeMove()
         
         checkGameState()
         
-        if _gameState == .playing {
+        if _gameState == .playing
+        {
             switchPlayer()
             // AI move will be handled by the view
         }
@@ -118,95 +129,131 @@ class TicTacToeGameEngine: ObservableObject
         return true
     }
     
-    /// Resets the game to initial state
-    func resetGame() {
+    // resets the game to initial state
+    func resetGame()
+    {
         _board = Array(repeating: Array(repeating: .empty, count: _boardSize), count: _boardSize)
         _currentPlayer = .x
         _gameState = .playing
         _moveCount = 0
     }
     
-    /// Sets the game mode (for initialization after creation)
-    func setGameMode(_ gameMode: TicTacToeGameMode) {
+    // sets the game mode (for initialization after creation)
+    func setGameMode(_ gameMode: TicTacToeGameMode)
+    {
         _gameMode = gameMode
     }
     
-    /// Makes an AI move with adaptive difficulty
-    func makeAIMove(gameMode: TicTacToeGameMode, aiEngine: TicTacToeAIEngine, depth: Int, tau: Double) {
-        guard gameMode == .playerVsComputer && _currentPlayer == .o && _gameState == .playing else { return }
+    // makes an AI move with adaptive difficulty
+    func makeAIMove(gameMode: TicTacToeGameMode, aiEngine: TTTAIEngine, depth: Int, tau: Double)
+    {
+        guard gameMode == .playerVsComputer && _currentPlayer == .o && _gameState == .playing
+        else
+        {
+            return
+        }
         
-        let aiMove = aiEngine.getBestMove(board: _board, depth: depth, tau: tau, player: .o)
-        _ = makeMove(at: aiMove)
+        let _aiMove = aiEngine.getBestMove(board: _board, depth: depth, tau: tau, player: .o)
+        _ = makeMove(at: _aiMove)
     }
     
-    /// Gets the best move for the AI using a simple strategy
-    private func getBestMove() -> TicTacToePosition {
-        // First, try to win
-        if let winningMove = findWinningMove(for: .o) { return winningMove }
-        
-        // Then, try to block the player from winning
-        if let blockingMove = findWinningMove(for: .x) { return blockingMove }
-        
-        // If center is available, take it
-        if _board[1][1] == .empty { return TicTacToePosition(1, 1) }
-        
-        // Take any available corner
-        let corners = [
-            TicTacToePosition(0, 0), TicTacToePosition(0, 2),
-            TicTacToePosition(2, 0), TicTacToePosition(2, 2)
-        ]
-        
-        for corner in corners {
-            if _board[corner.row][corner.column] == .empty { return corner }
+    // gets the best move for the AI using a simple strategy
+    private func getBestMove() -> TicTacToePosition
+    {
+        // first, try to win
+        if let _winningMove = findWinningMove(for: .o)
+        {
+            return _winningMove
         }
         
-        // Take any available edge
-        let edges = [
-            TicTacToePosition(0, 1), TicTacToePosition(1, 0),
-            TicTacToePosition(1, 2), TicTacToePosition(2, 1)
-        ]
-        
-        for edge in edges {
-            if _board[edge.row][edge.column] == .empty { return edge }
+        // then, try to block the player from winning
+        if let _blockingMove = findWinningMove(for: .x)
+        {
+            return _blockingMove
         }
         
-        // Fallback (should never reach here in a valid game)
+        // if centre is available, take it
+        if _board[1][1] == .empty
+        {
+            return TicTacToePosition(1, 1)
+        }
+        
+        // take any available corner
+        let _corners =
+            [
+                TicTacToePosition(0, 0),
+                TicTacToePosition(0, 2),
+                TicTacToePosition(2, 0),
+                TicTacToePosition(2, 2)
+            ]
+        
+        for _corner in _corners
+        {
+            if _board[_corner.row][_corner.column] == .empty
+            {
+                return _corner
+            }
+        }
+        
+        // take any available edge
+        let _edges =
+            [
+                TicTacToePosition(0, 1),
+                TicTacToePosition(1, 0),
+                TicTacToePosition(1, 2),
+                TicTacToePosition(2, 1)
+            ]
+        
+        for _edge in _edges
+        {
+            if _board[_edge.row][_edge.column] == .empty
+            {
+                return _edge
+            }
+        }
+        
+        // fallback (should never reach here in a valid game)
         return TicTacToePosition(0, 0)
     }
     
-    /// Finds a winning move for the specified player
-    private func findWinningMove(for player: TicTacToePlayer) -> TicTacToePosition? {
-        // Check all possible lines
-        let lines = [
-            // Rows
-            [TicTacToePosition(0, 0), TicTacToePosition(0, 1), TicTacToePosition(0, 2)],
-            [TicTacToePosition(1, 0), TicTacToePosition(1, 1), TicTacToePosition(1, 2)],
-            [TicTacToePosition(2, 0), TicTacToePosition(2, 1), TicTacToePosition(2, 2)],
-            // Columns
-            [TicTacToePosition(0, 0), TicTacToePosition(1, 0), TicTacToePosition(2, 0)],
-            [TicTacToePosition(0, 1), TicTacToePosition(1, 1), TicTacToePosition(2, 1)],
-            [TicTacToePosition(0, 2), TicTacToePosition(1, 2), TicTacToePosition(2, 2)],
-            // Diagonals
-            [TicTacToePosition(0, 0), TicTacToePosition(1, 1), TicTacToePosition(2, 2)],
-            [TicTacToePosition(0, 2), TicTacToePosition(1, 1), TicTacToePosition(2, 0)]
-        ]
+    // finds a winning move for the specified player
+    private func findWinningMove(for player: TicTacToePlayer) -> TicTacToePosition?
+    {
+        // check all possible lines
+        let _lines =
+            [
+                // rows
+                [TicTacToePosition(0, 0), TicTacToePosition(0, 1), TicTacToePosition(0, 2)],
+                [TicTacToePosition(1, 0), TicTacToePosition(1, 1), TicTacToePosition(1, 2)],
+                [TicTacToePosition(2, 0), TicTacToePosition(2, 1), TicTacToePosition(2, 2)],
+                // columns
+                [TicTacToePosition(0, 0), TicTacToePosition(1, 0), TicTacToePosition(2, 0)],
+                [TicTacToePosition(0, 1), TicTacToePosition(1, 1), TicTacToePosition(2, 1)],
+                [TicTacToePosition(0, 2), TicTacToePosition(1, 2), TicTacToePosition(2, 2)],
+                // diagonals
+                [TicTacToePosition(0, 0), TicTacToePosition(1, 1), TicTacToePosition(2, 2)],
+                [TicTacToePosition(0, 2), TicTacToePosition(1, 1), TicTacToePosition(2, 0)]
+            ]
         
-        for line in lines {
-            let playerCount = line.filter { position in
-                if case .occupied(let p) = _board[position.row][position.column] {
-                    return p == player
+        for _line in _lines
+        {
+            let _playerCount = _line.filter { _position in
+                if case .occupied(let _p) = _board[_position.row][_position.column]
+                {
+                    return _p == player
                 }
                 return false
             }.count
             
-            let emptyCount = line.filter { position in
-                _board[position.row][position.column] == .empty
+            let _emptyCount = _line.filter { _position in
+                _board[_position.row][_position.column] == .empty
             }.count
             
-            // If this line has 2 of the player's pieces and 1 empty, return the empty position
-            if playerCount == 2 && emptyCount == 1 {
-                return line.first { position in
-                    _board[position.row][position.column] == .empty
+            // if this line has 2 of the player's pieces and 1 empty, return the empty position
+            if _playerCount == 2 && _emptyCount == 1
+            {
+                return _line.first { _position in
+                    _board[_position.row][_position.column] == .empty
                 }
             }
         }
@@ -216,46 +263,67 @@ class TicTacToeGameEngine: ObservableObject
     
     // MARK: - Private Methods
     
-    private func isValidMove(at position: TicTacToePosition) -> Bool {
+    private func isValidMove(at position: TicTacToePosition) -> Bool
+    {
         guard position.row >= 0 && position.row < _boardSize &&
-              position.column >= 0 && position.column < _boardSize else { return false }
+              position.column >= 0 && position.column < _boardSize
+        else
+        {
+            return false
+        }
         
         return _board[position.row][position.column] == .empty
     }
     
-    private func switchPlayer() {
+    private func switchPlayer()
+    {
         _currentPlayer = _currentPlayer == .x ? .o : .x
     }
     
-    private func checkGameState() {
-        if let winner = checkForWinner() {
-            _gameState = .won(winner.player, winner.positions)
-        } else if _moveCount >= _boardSize * _boardSize {
+    private func checkGameState()
+    {
+        if let _winner = checkForWinner()
+        {
+            _gameState = .won(_winner.player, _winner.positions)
+        }
+        else if _moveCount >= _boardSize * _boardSize
+        {
             _gameState = .draw
         }
     }
     
-    private func checkForWinner() -> (player: TicTacToePlayer, positions: [TicTacToePosition])? {
-        // Check rows
-        for row in 0..<_boardSize {
-            if let winner = checkLine(positions: (0..<_boardSize).map { TicTacToePosition(row, $0) }) {
-                return winner
+    private func checkForWinner() -> (player: TicTacToePlayer, positions: [TicTacToePosition])?
+    {
+        // check rows
+        for _row in 0..<_boardSize
+        {
+            if let _winner = checkLine(positions: (0..<_boardSize).map { TicTacToePosition(_row, $0) })
+            {
+                return _winner
             }
         }
         
-        // Check columns
-        for column in 0..<_boardSize {
-            if let winner = checkLine(positions: (0..<_boardSize).map { TicTacToePosition($0, column) }) {
-                return winner
+        // check columns
+        for _column in 0..<_boardSize
+        {
+            if let _winner = checkLine(positions: (0..<_boardSize).map { TicTacToePosition($0, _column) })
+            {
+                return _winner
             }
         }
         
-        // Check diagonals
-        let diagonal1 = (0..<_boardSize).map { TicTacToePosition($0, $0) }
-        if let winner = checkLine(positions: diagonal1) { return winner }
+        // check diagonals
+        let _diagonal1 = (0..<_boardSize).map { TicTacToePosition($0, $0) }
+        if let _winner = checkLine(positions: _diagonal1)
+        {
+            return _winner
+        }
         
-        let diagonal2 = (0..<_boardSize).map { TicTacToePosition($0, _boardSize - 1 - $0) }
-        if let winner = checkLine(positions: diagonal2) { return winner }
+        let _diagonal2 = (0..<_boardSize).map { TicTacToePosition($0, _boardSize - 1 - $0) }
+        if let _winner = checkLine(positions: _diagonal2)
+        {
+            return _winner
+        }
         
         return nil
     }
@@ -288,7 +356,7 @@ class TicTacToeGameEngine: ObservableObject
 
 // MARK: - SwiftUI Views
 
-/// Main Tic Tac Toe game view
+// main Tic Tac Toe game view
 struct TicTacToeView: View
 {
     let set: FlashcardSet
@@ -328,7 +396,7 @@ struct TicTacToeView: View
     @State private var _database: OpaquePointer?
     
     // Advanced AI and adaptive learning state
-    @State private var _aiEngine = TicTacToeAIEngine()
+    @State private var _aiEngine = TTTAIEngine()
     @State private var _questionSelector = TTTQuestionSelector()
     @State private var _userTheta: Double = 0.0
     @State private var _sm2Snapshots: [Int: SM2Snapshot] = [:]
@@ -382,15 +450,20 @@ struct TicTacToeView: View
             Group {
                 if _showAlmostModal {
                     almostModalView
-                        .transition(.opacity.combined(with: .scale(scale: 0.9)))
+                        .transition(.asymmetric(
+                            insertion: .scale(scale: 0.9).combined(with: .opacity),
+                            removal: .scale(scale: 0.95).combined(with: .opacity)
+                        ))
+                        .animation(.spring(response: 0.4, dampingFraction: 0.8), value: _showAlmostModal)
                 }
                 
                 if _showQuestionPopup {
                     questionPopupView
-                        .scaleEffect(_isAnimatingOut ? 0.8 : (_isAnimatingIn ? 1.0 : 0.8))
-                        .opacity(_isAnimatingOut ? 0.0 : (_isAnimatingIn ? 1.0 : 0.0))
-                        .animation(.easeInOut(duration: 0.3), value: _isAnimatingOut)
-                        .animation(.easeOut(duration: 0.3), value: _isAnimatingIn)
+                        .transition(.asymmetric(
+                            insertion: .scale(scale: 0.9).combined(with: .opacity),
+                            removal: .scale(scale: 0.95).combined(with: .opacity)
+                        ))
+                        .animation(.spring(response: 0.4, dampingFraction: 0.8), value: _showQuestionPopup)
                 }
             }
         }
@@ -690,7 +763,24 @@ struct TicTacToeView: View
     private func loadCardsFromSet() -> [Flashcard] 
     {
         guard let setURL = UserSession.getSetURL(for: set.name) else { return [] }
-        return MarkupParser.loadFlashcardsFromJSON(fileURL: setURL)
+        let _cards = MarkupParser.loadFlashcardsFromJSON(fileURL: setURL)
+        
+        // preload all media for cards
+        var _allMediaPaths: [String] = []
+        for _card in _cards
+        {
+            if let _termPath = _card.termMediaPath, !_termPath.isEmpty
+            {
+                _allMediaPaths.append(_termPath)
+            }
+            if let _defPath = _card.definitionMediaPath, !_defPath.isEmpty
+            {
+                _allMediaPaths.append(_defPath)
+            }
+        }
+        MediaCache.shared.preloadMedia(paths: _allMediaPaths)
+        
+        return _cards
     }
     
     // Get a random flashcard from the set
@@ -907,48 +997,30 @@ struct TicTacToeView: View
         // perform verification on background thread using MLX Swift
         Task
         {
-            do
+            // use the correct answer
+            let canonicalAnswer = question.plainDefinition
+            
+            // use MLX Swift for verification
+            let result = await AIEvaluator.shared.verify(
+                userAnswer: _userAnswer,
+                canonicalAnswers: [canonicalAnswer]
+            )
+            
+            print("[TicTacToe] Verify with AI: Result - \(result.isCorrect ? "Correct" : "Incorrect") (confidence: \(String(format: "%.2f", result.confidence)))")
+            
+            await MainActor.run
             {
-                // use the correct answer
-                let canonicalAnswer = question.plainDefinition
+                self._aiVerificationResult = result
+                self._isVerifyingWithAI = false
+                self._isDownloadingAI = false
+                self._aiDownloadProgress = 1.0
                 
-                // use MLX Swift for verification
-                let result = await AIEvaluator.shared.verify(
-                    userAnswer: _userAnswer,
-                    canonicalAnswers: [canonicalAnswer]
-                )
-                
-                print("[TicTacToe] Verify with AI: Result - \(result.isCorrect ? "Correct" : "Incorrect") (confidence: \(String(format: "%.2f", result.confidence)))")
-                
-                await MainActor.run
+                // if AI says it's correct, update the answer correctness
+                if result.isCorrect
                 {
-                    self._aiVerificationResult = result
-                    self._isVerifyingWithAI = false
-                    self._isDownloadingAI = false
-                    self._aiDownloadProgress = 1.0
-                    
-                    // if AI says it's correct, update the answer correctness
-                    if result.isCorrect
-                    {
-                        self._isAnswerCorrect = true
-                        // proceed with correct answer flow
-                        self.proceedWithCorrectAnswer()
-                    }
-                }
-            }
-            catch
-            {
-                await MainActor.run
-                {
-                    self._aiVerificationResult = AIVerificationResult(
-                        isCorrect: false,
-                        confidence: 0.0,
-                        explanation: "Verification failed: \(error.localizedDescription)",
-                        rawResponse: ""
-                    )
-                    self._isVerifyingWithAI = false
-                    self._isDownloadingAI = false
-                    self._aiDownloadProgress = 0.0
+                    self._isAnswerCorrect = true
+                    // proceed with correct answer flow
+                    self.proceedWithCorrectAnswer()
                 }
             }
         }
@@ -961,6 +1033,17 @@ struct TicTacToeView: View
         {
             @MainActor in
             let evaluator = AIEvaluator.shared
+            
+            // check initial state immediately
+            self._aiDownloadProgress = evaluator.downloadProgress
+            self._isDownloadingAI = evaluator.isDownloading
+            
+            // only observe if actually downloading
+            if !evaluator.isDownloading && evaluator.downloadProgress >= 1.0
+            {
+                return
+            }
+            
             while _isVerifyingWithAI
             {
                 // update progress from evaluator
@@ -1114,7 +1197,7 @@ struct TicTacToeView: View
             )
             
             switch persistResult {
-            case .success(let ids):
+            case .success(_):
                 _lastCommitStatus = "success"
             case .failure(let error):
                 _lastCommitStatus = "failed"
@@ -1129,14 +1212,7 @@ struct TicTacToeView: View
             _sessionEnded = true // Mark as ended early to prevent re-entry
             
             // Open database connection
-            do
-            {
-                _ = try DatabaseManager.ensureDatabaseExists()
-            }
-            catch
-            {
-                return
-            }
+            _ = try? DatabaseManager.ensureDatabaseExists()
             
             var _db: OpaquePointer?
             guard sqlite3_open(DatabaseManager.databaseURL.path, &_db) == SQLITE_OK else
@@ -1206,12 +1282,9 @@ struct TicTacToeView: View
     
     /// Proceed with incorrect answer flow
     private func proceedWithIncorrectAnswer() {
-        // Wrong answer - wait 1 second then automatically load new question
-        _isWaitingForDelay = true
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) {
-            showNewQuestion()
-            _isWaitingForDelay = false
-        }
+        // Wrong answer - show feedback and wait for user to click "Next question"
+        // don't automatically proceed to next question
+        _isWaitingForDelay = false
     }
     
     // MARK: - Almost Dialog Handlers
@@ -1264,7 +1337,8 @@ struct TicTacToeView: View
     }
     
     /// Handle user rejecting "Almost" answer
-    private func rejectAlmostAnswer() {
+    private func rejectAlmostAnswer()
+    {
         guard _almostModalProcessed == false, let question = _currentQuestion, let position = _pendingMove else { return }
         
         _isAnswerCorrect = false
@@ -1329,6 +1403,18 @@ struct TicTacToeView: View
                             .font(.subheadline.weight(.medium))
                             .foregroundStyle(AppColors.tertiaryText)
                         
+                        // Display media if available
+                        if let termMediaPath = question.termMediaPath, !termMediaPath.isEmpty
+                        {
+                            let _ = print("[TicTacToe] Rendering MediaDisplayView for question, path: \(termMediaPath)")
+                            MediaDisplayView(mediaPath: termMediaPath, context: .term)
+                                .padding(.horizontal, 16)
+                        }
+                        else
+                        {
+                            let _ = print("[TicTacToe] No media to display for question. termMediaPath: \(question.termMediaPath ?? "nil")")
+                        }
+                        
                         Text(question.formattedTerm)
                             .multilineTextAlignment(.center)
                             .lineLimit(4)
@@ -1346,7 +1432,7 @@ struct TicTacToeView: View
                         // Answer input field
                         VStack(spacing: 8) 
                         {
-                            TextField("Type your answer here...", text: $_userAnswer)
+                            TextField("Type the term", text: $_userAnswer)
                                 .textFieldStyle(.plain)
                                 .font(.body)
                                 .foregroundStyle(.white)
@@ -1443,42 +1529,25 @@ struct TicTacToeView: View
                                             .buttonStyle(.plain)
                                             .disabled(_isVerifyingWithAI)
                                             
-                                            // show download progress when downloading
+                                            // show download progress only when actually downloading
                                             if _isDownloadingAI && _aiDownloadProgress < 1.0
                                             {
-                                                VStack(spacing: 8)
+                                                VStack(spacing: 12)
                                                 {
+                                                    ProgressView(value: _aiDownloadProgress)
+                                                        .progressViewStyle(.linear)
+                                                        .tint(AppColors.accentColor)
+                                                    
                                                     HStack
                                                     {
-                                                        Text("Downloading AI model...")
-                                                            .font(.system(size: 12, weight: .medium))
+                                                        Text("Downloading AI model")
+                                                            .font(.subheadline)
                                                             .foregroundStyle(AppColors.secondaryText)
                                                         Spacer()
                                                         Text("\(Int(_aiDownloadProgress * 100))%")
-                                                            .font(.system(size: 12, weight: .semibold))
-                                                            .foregroundStyle(AppColors.accentColor)
+                                                            .font(.subheadline.monospacedDigit())
+                                                            .foregroundStyle(AppColors.textOpacity80)
                                                     }
-                                                    
-                                                    GeometryReader
-                                                    {
-                                                        geometry in
-                                                        ZStack(alignment: .leading)
-                                                        {
-                                                            RoundedRectangle(cornerRadius: 4, style: .continuous)
-                                                                .fill(Color.clear)
-                                                                .glassEffect(.regular, in: .rect(cornerRadius: 4))
-                                                                .overlay(
-                                                                    RoundedRectangle(cornerRadius: 4, style: .continuous)
-                                                                        .stroke(AppColors.borderColor, lineWidth: 1)
-                                                                )
-                                                            
-                                                            RoundedRectangle(cornerRadius: 4, style: .continuous)
-                                                                .fill(AppColors.accentColor)
-                                                                .frame(width: geometry.size.width * _aiDownloadProgress)
-                                                        }
-                                                    }
-                                                    .frame(height: 6)
-                                                    .animation(.easeInOut(duration: 0.2), value: _aiDownloadProgress)
                                                 }
                                                 .padding(.horizontal, 4)
                                                 .transition(.opacity.combined(with: .scale(scale: 0.9)))
@@ -1524,6 +1593,10 @@ struct TicTacToeView: View
                                 if _isAnswerCorrect == nil && !_isWaitingForDelay {
                                     checkAnswer()
                                 }
+                                else if _isAnswerCorrect == false {
+                                    // user clicked "Next question" after incorrect answer
+                                    showNewQuestion()
+                                }
                             }) 
                             {
                                 HStack(spacing: 8) 
@@ -1543,8 +1616,8 @@ struct TicTacToeView: View
                                 )
                             }
                             .buttonStyle(.plain)
-                            .disabled(_isAnswerCorrect != nil || _isWaitingForDelay)
-                            .opacity(_isAnswerCorrect == nil || _isWaitingForDelay ? 1.0 : 0.6)
+                            .disabled(_isWaitingForDelay || (_isAnswerCorrect == true))
+                            .opacity(_isWaitingForDelay || _isAnswerCorrect == true ? 0.6 : 1.0)
                             .animation(.easeInOut(duration: 0.2), value: _isAnswerCorrect)
                         }
                     }
@@ -1554,8 +1627,7 @@ struct TicTacToeView: View
             }
             .background(
                 RoundedRectangle(cornerRadius: 24, style: .continuous)
-                    .fill(Color.clear)
-                    .glassEffect(.regular, in: .rect(cornerRadius: 24))
+                    .fill(.ultraThinMaterial)
             )
             .overlay(
                 RoundedRectangle(cornerRadius: 24, style: .continuous)
@@ -1618,7 +1690,7 @@ struct TicTacToeView: View
             {
                 return "Close enough!"
             }
-            return isCorrect ? "Correct!" : "Submit Answer"
+            return isCorrect ? "Correct!" : "Next question"
         }
         return "Submit Answer"
     }
@@ -1800,7 +1872,6 @@ struct TicTacToeView: View
     }
 }
 
-/// Individual cell view for the Tic Tac Toe board
 struct TicTacToeCellView: View
 {
     let cellState: TicTacToeCellState
@@ -1888,7 +1959,6 @@ struct TicTacToeCellView: View
     }
 }
 
-/// Custom button style for Tic Tac Toe game buttons
 struct TicTacToeButtonStyle: ButtonStyle
 {
     let isSecondary: Bool
@@ -1920,3 +1990,4 @@ struct TicTacToeButtonStyle: ButtonStyle
             .animation(.easeInOut(duration: 0.1), value: configuration.isPressed)
     }
 }
+

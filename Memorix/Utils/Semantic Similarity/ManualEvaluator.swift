@@ -1,26 +1,20 @@
+// humanised
+
 import Foundation
 
-// This struct holds the result when we check if an answer is right or wrong
 public struct EvaluationResult
 {
-    // The different types of results we can get
     public enum Decision: String
     {
-        case correct = "correct"     // Answer is completely right
-        case almost = "almost"       // Answer is close but not perfect
-        case incorrect = "incorrect" // Answer is wrong
+        case correct = "correct"
+        case almost = "almost"
+        case incorrect = "incorrect"
     }
     
-    // What we decided about the answer
     public let decision: Decision
-    
-    // How similar the answer was (between 0 and 1)
     public let score: Double
-    
-    // List of reasons why we made this decision
     public let reasons: [String]
     
-    // Constructor to create a new result
     public init(
         decision: Decision, 
         score: Double, 
@@ -33,34 +27,28 @@ public struct EvaluationResult
     }
 }
 
-// Settings that control how we compare answers
 public struct EvaluationConfig
 {
-    // How much each type of comparison matters (these should add up to 1.0)
-    public var editWeight: Double           // How much we care about spelling differences
-    public var tokenWeight: Double          // How much we care about word matching
-    public var charWeight: Double           // How much we care about letter combinations
-    public var coverageWeight: Double       // How much we care about key words being included
+    public var editWeight: Double
+    public var tokenWeight: Double
+    public var charWeight: Double
+    public var coverageWeight: Double
     
-    // The scores needed to pass at different levels
-    public var correctThreshold: Double      // Score needed to be completely correct
-    public var softCorrectThreshold: Double  // Lower score that's still correct if key words match
-    public var almostThreshold: Double       // Score needed to be "almost correct"
+    public var correctThreshold: Double
+    public var softCorrectThreshold: Double
+    public var almostThreshold: Double
     
-    // How many key words need to match
-    public var minCoverageSoft: Double       // Key word coverage needed for soft correct
-    public var minCoverageAlmost: Double     // Key word coverage needed for almost
+    public var minCoverageSoft: Double
+    public var minCoverageAlmost: Double
     
-    // Safety rules
-    public var enableNegationTrap: Bool      // Enable negation detection
+    public var enableNegationTrap: Bool
     
-    // Dice-based parameters
-    public var diceThreshold: Double         // Dice coefficient threshold for match
-    public var diceBorderlineLow: Double    // Lower threshold for borderline cases
-    public var jaccardBorderline: Double    // Jaccard threshold for borderline tie-breaker
-    public var polarityWindow: Int          // Token window for polarity detection
-    public var negationWindow: Int          // Token window for negation detection
-    public var enableFallback: Bool         // Enable fallback to legacy scorer
+    public var diceThreshold: Double
+    public var diceBorderlineLow: Double
+    public var jaccardBorderline: Double
+    public var polarityWindow: Int
+    public var negationWindow: Int
+    public var enableFallback: Bool
     
     public init(
         editWeight: Double = 0.30,
@@ -100,27 +88,21 @@ public struct EvaluationConfig
     }
 }
 
-// Things that can go wrong when checking answers
 public enum EvaluationError: Error
 {
-    case emptyCanonical      // The correct answer is empty
-    case noValidCanonical    // No valid correct answers provided
-    case databaseError(String) // Something went wrong with the database
+    case emptyCanonical
+    case noValidCanonical
+    case databaseError(String)
 }
 
-// The main class that checks if answers are correct
 public final class ManualEvaluator
 {
-    // MARK: - Public Functions
-    
-    // This function checks if a user's answer matches any of the correct answers
     public static func evaluate(
         userAnswer: String,
         canonicalAnswers: [String],
         config: EvaluationConfig = EvaluationConfig()
     ) -> EvaluationResult
     {
-        // Check if we have any answers to compare against
         if canonicalAnswers.isEmpty
         {
             return EvaluationResult(
@@ -130,54 +112,44 @@ public final class ManualEvaluator
             )
         }
 
-        // Clean up the user's answer
-        let userAnswerCleaned = normalise(userAnswer)
-        let (userWords, userLetterCombos) = tokensAndContentSet(userAnswerCleaned)
+        let _userAnswerCleaned = normalise(userAnswer)
+        let (_userWords, _userLetterCombos) = tokensAndContentSet(_userAnswerCleaned)
 
-        // Start with a bad result
-        var bestResultSoFar = EvaluationResult(
+        var _bestResultSoFar = EvaluationResult(
             decision: .incorrect,
             score: 0.0,
             reasons: ["error:noValidCanonical"]
         )
 
-        // Try each correct answer
-        for correctAnswer in canonicalAnswers
+        for _correctAnswer in canonicalAnswers
         {
-            let thisResult = evaluateSingle(
-                _userNormalised: userAnswerCleaned,
-                _userTokens: userWords,
-                _userContent: userLetterCombos,
-                canonical: correctAnswer,
+            let _thisResult = evaluateSingle(
+                _userNormalised: _userAnswerCleaned,
+                _userTokens: _userWords,
+                _userContent: _userLetterCombos,
+                canonical: _correctAnswer,
                 config: config
             )
 
-            // Keep the best result
-            if thisResult.score > bestResultSoFar.score
+            if _thisResult.score > _bestResultSoFar.score
             {
-                bestResultSoFar = thisResult
+                _bestResultSoFar = _thisResult
             }
         }
 
-        return bestResultSoFar
+        return _bestResultSoFar
     }
     
-    // This function lets other parts of the app clean up text the same way we do
     public static func publicNormalise(_ s: String) -> String
     {
         return normalise(s)
     }
     
-    // MARK: - Loading Files
-    
-    // This function tries to load a text file from the app bundle
-    // If it can't find the file, it uses the backup list instead
     private static func loadTextFile(
         _ filename: String,
         fallback: [String]
     ) -> [String]
     {
-        // Try to find the file
         let filePath = Bundle.main.path(
             forResource: filename,
             ofType: "txt",
@@ -188,39 +160,32 @@ public final class ManualEvaluator
         {
             do
             {
-                let fileContent = try String(contentsOfFile: filePath!, encoding: .utf8)
+                let _fileContent = try String(contentsOfFile: filePath!, encoding: .utf8)
+                let _lines = _fileContent.components(separatedBy: .newlines)
 
-                // Split into lines
-                let lines = fileContent.components(separatedBy: .newlines)
-
-                // Clean up each line
-                var result = [String]()
-                for line in lines
+                var _result = [String]()
+                for _line in _lines
                 {
-                    let trimmed = line.trimmingCharacters(in: .whitespaces)
-                    if !trimmed.isEmpty && !trimmed.hasPrefix("#")
+                    let _trimmed = _line.trimmingCharacters(in: .whitespaces)
+                    if !_trimmed.isEmpty && !_trimmed.hasPrefix("#")
                     {
-                        result.append(trimmed)
+                        _result.append(_trimmed)
                     }
                 }
 
-                return result
+                return _result
             }
             catch
             {
-                // If reading fails, use fallback
                 return fallback
             }
         }
 
-        // File not found, use fallback
         return fallback
     }
     
-    // This function loads a list of phrase replacements to make text more consistent
     private static func loadPhraseMaps() -> [(pattern: String, replacement: String)]
     {
-        // Default phrases if file can't be loaded
         let backupPhrases = [
             ("\\bmore quickly\\b", "faster"),
             ("\\bmore rapid(ly)?\\b", "faster"),
@@ -258,29 +223,27 @@ public final class ManualEvaluator
             ("\\bacts upon\\b", "acts on")
         ]
 
-        // Load from file or use backup
-        let fileLines = loadTextFile(
+        let _fileLines = loadTextFile(
             "phrase-maps",
-            fallback: backupPhrases.map { "\($0.0) -> \($0.1)" }
+            fallback: backupPhrases.map
+            {
+                "\($0.0) -> \($0.1)"
+            }
         )
 
-        // Process each line
-        var result = [(pattern: String, replacement: String)]()
-        for line in fileLines
+        var _result = [(pattern: String, replacement: String)]()
+        for _line in _fileLines
         {
-            let parts = line.components(separatedBy: " -> ")
-            if parts.count == 2
+            let _parts = _line.components(separatedBy: " -> ")
+            if _parts.count == 2
             {
-                result.append((pattern: parts[0], replacement: parts[1]))
+                _result.append((pattern: _parts[0], replacement: _parts[1]))
             }
         }
 
-        return result
+        return _result
     }
     
-    // MARK: - Main Answer Checking Functions
-    
-    // This function handles cases where "faster" and "slower" mean the same thing in context
     private static func reconcilePolarity(
         _head: String,
         _canonPolarity: PolarityChecker.Polarity,
@@ -290,7 +253,6 @@ public final class ManualEvaluator
         let _isTime = PolarityChecker.timeHeads.contains(_head)
         if _isTime
         {
-            // time ↓ == speed ↑
             let _canonAdj: PolarityChecker.Polarity = 
                 (_canonPolarity == .down) ? .up : 
                 (_canonPolarity == .up ? .down : .neutral)
@@ -302,7 +264,6 @@ public final class ManualEvaluator
         return (_canonPolarity, _studPolarity)
     }
     
-    // core dice-based evaluation with greedy 1:1 clause matching and multi-head polarity checking
     private static func evaluateWithDice(
         _userNormalised: String,
         _userTokens: [String],
@@ -311,11 +272,9 @@ public final class ManualEvaluator
         config: EvaluationConfig
     ) -> EvaluationResult
     {
-        // Split both canonical and student into clauses
         let _canonicalClauses = splitClauses(canonical)
         let _studentClauses = splitClauses(_userNormalised)
         
-        // Build score matrix for greedy 1:1 matching
         var _scoreMatrix: [[Double]] = Array(
             repeating: Array(
                 repeating: 0.0, 
@@ -325,16 +284,16 @@ public final class ManualEvaluator
         )
         var _clauseMatches: [ClauseMatch] = []
         
-        // Compute Dice scores for all canonical-student pairs
         for (_canonIdx, _canonClause) in _canonicalClauses.enumerated()
         {
             let _canonNormalised = normalise(_canonClause)
             let (_canonTokensRaw, _) = tokensAndContentSet(_canonNormalised)
             let _canonTokens = _canonTokensRaw
                 .map(lemmatise)
-                .filter { 
-                    _keepTokens.contains($0) || 
-                    !_stopwordsToRemove.contains($0) 
+                .filter
+                {
+                    _keepTokens.contains($0) ||
+                    !_stopwordsToRemove.contains($0)
                 }
             let _canonMultiset = StringMetric.buildMultiset(_canonTokens)
             
@@ -344,26 +303,24 @@ public final class ManualEvaluator
                 let (_studTokensRaw, _) = tokensAndContentSet(_studNormalised)
                 let _studTokens = _studTokensRaw
                     .map(lemmatise)
-                    .filter { 
-                        _keepTokens.contains($0) || 
-                        !_stopwordsToRemove.contains($0) 
+                    .filter
+                    {
+                        _keepTokens.contains($0) ||
+                        !_stopwordsToRemove.contains($0)
                     }
                 let _studMultiset = StringMetric.buildMultiset(_studTokens)
                 
                 let _dice = StringMetric.diceCoefficient(
-                    _canonMultiset, 
+                    _canonMultiset,
                     _studMultiset
                 )
                 _scoreMatrix[_canonIdx][_studIdx] = _dice
             }
         }
         
-        // Greedy assignment: each canonical clause gets best available student clause
-        // For asymmetric cases (1 student vs multiple canonicals), allow student clause reuse
         var _usedStudentClauses = Set<Int>()
         var _usedCanonicalClauses = Set<Int>()
         
-        // Process each canonical clause to find its best match
         for _canonIdx in 0..<_canonicalClauses.count
         {
             var _bestScore = 0.0
@@ -393,11 +350,12 @@ public final class ManualEvaluator
             }
         }
         
-        // Calculate overall score from clause matches
-        let _totalScore = _clauseMatches.reduce(0.0) { $0 + $1.score }
+        let _totalScore = _clauseMatches.reduce(0.0)
+        {
+            $0 + $1.score
+        }
         let _avgScore = _clauseMatches.isEmpty ? 0.0 : _totalScore / Double(_clauseMatches.count)
         
-        // Determine decision based on thresholds
         let _decision: EvaluationResult.Decision
         if _avgScore >= config.diceThreshold
         {
@@ -412,7 +370,6 @@ public final class ManualEvaluator
             _decision = .incorrect
         }
         
-        // Build reasons array
         var _reasons: [String] = []
         _reasons.append("dice:\(String(format: "%.3f", _avgScore))")
         _reasons.append("clauses:\(_clauseMatches.count)/\(_canonicalClauses.count)")
@@ -424,9 +381,6 @@ public final class ManualEvaluator
         )
     }
     
-    // MARK: - Checking One Answer
-    
-    // This function compares the user's answer to one correct answer
     private static func evaluateSingle(
         _userNormalised: String,
         _userTokens: [String],
@@ -435,14 +389,12 @@ public final class ManualEvaluator
         config: EvaluationConfig
     ) -> EvaluationResult
     {
-        // Clean the correct answer
         let correctAnswerCleaned = normalise(canonical)
         let (_, _) = tokensAndContentSet(correctAnswerCleaned)
 
-        // Try the fancy method first
         if config.enableFallback
         {
-            let advancedResult = evaluateWithDice(
+            let _advancedResult = evaluateWithDice(
                 _userNormalised: _userNormalised,
                 _userTokens: _userTokens,
                 _userContent: _userContent,
@@ -450,14 +402,12 @@ public final class ManualEvaluator
                 config: config
             )
 
-            // If it worked, use that
-            if advancedResult.decision != EvaluationResult.Decision.incorrect
+            if _advancedResult.decision != EvaluationResult.Decision.incorrect
             {
-                return advancedResult
+                return _advancedResult
             }
         }
 
-        // Otherwise use the simple method
         return evaluateSingleLegacy(
             _userNormalised: _userNormalised,
             _userTokens: _userTokens,
@@ -467,7 +417,6 @@ public final class ManualEvaluator
         )
     }
     
-    // Basic method for checking answers (backup method)
     private static func evaluateSingleLegacy(
         _userNormalised: String,
         _userTokens: [String],
@@ -479,9 +428,8 @@ public final class ManualEvaluator
         let _canonicalNormalised = normalise(canonical)
         let (_canonicalTokens, _canonicalContent) = tokensAndContentSet(_canonicalNormalised)
         
-        // Safety check: antonym swap
         if hasAntonymSwapScoped(
-            _canonTokens: _canonicalTokens, 
+            _canonTokens: _canonicalTokens,
             _userTokens: _userTokens
         )
         {
@@ -492,10 +440,9 @@ public final class ManualEvaluator
             )
         }
         
-        // Compute similarity components
         let _editSim = normalizedEditSimilarity(
-            _userNormalised, 
-            _canonicalNormalised, 
+            _userNormalised,
+            _canonicalNormalised,
             config: config
         )
         let _tokenSimExact = tokenJaccardSimilarity(_userContent, _canonicalContent)
@@ -503,14 +450,11 @@ public final class ManualEvaluator
         let _tokenSim = max(_tokenSimExact, _tokenSimFuzzy)
         let _charSim = trigramCosineSimilarity(_userNormalised, _canonicalNormalised)
         
-        // Key phrase coverage
         let _coverage = keyPhraseCoverage(_userContent, _canonicalContent)
         
-        // Negation trap check
-        let _negationTrap = config.enableNegationTrap && 
+        let _negationTrap = config.enableNegationTrap &&
             hasNegationTrap(_userNormalised, _canonicalNormalised)
         
-        // Adaptive thresholds for short answers
         let _keyCount = _canonicalContent.count
         var _wEdit = config.editWeight
         var _wToken = config.tokenWeight
@@ -534,71 +478,45 @@ public final class ManualEvaluator
             _minCovAlmost -= 0.10
         }
         
-        // Compute weighted composite score
-        let _compositeScore = (_wEdit * _editSim) + 
-            (_wToken * _tokenSim) + 
-            (_wChar * _charSim) + 
+        let _compositeScore = (_wEdit * _editSim) +
+            (_wToken * _tokenSim) +
+            (_wChar * _charSim) +
             (_wCoverage * _coverage)
         
-        // Determine decision with coverage gates
+        let _baseReasons = [
+            "edit:\(String(format: "%.3f", _editSim))",
+            "token:\(String(format: "%.3f", _tokenSim))",
+            "char:\(String(format: "%.3f", _charSim))",
+            "cov:\(String(format: "%.3f", _coverage))"
+        ]
+        
         let _decision: EvaluationResult.Decision
         let _reasons: [String]
         
         if _negationTrap
         {
             _decision = .incorrect
-            _reasons = [
-                "edit:\(String(format: "%.3f", _editSim))",
-                "token:\(String(format: "%.3f", _tokenSim))",
-                "char:\(String(format: "%.3f", _charSim))",
-                "cov:\(String(format: "%.3f", _coverage))",
-                "negTrap:yes"
-            ]
+            _reasons = _baseReasons + ["negTrap:yes"]
         }
         else if _compositeScore >= _correctT
         {
             _decision = .correct
-            _reasons = [
-                "edit:\(String(format: "%.3f", _editSim))",
-                "token:\(String(format: "%.3f", _tokenSim))",
-                "char:\(String(format: "%.3f", _charSim))",
-                "cov:\(String(format: "%.3f", _coverage))",
-                "negTrap:no"
-            ]
+            _reasons = _baseReasons + ["negTrap:no"]
         }
         else if _compositeScore >= _softT && _coverage >= _minCovSoft
         {
             _decision = .correct
-            _reasons = [
-                "edit:\(String(format: "%.3f", _editSim))",
-                "token:\(String(format: "%.3f", _tokenSim))",
-                "char:\(String(format: "%.3f", _charSim))",
-                "cov:\(String(format: "%.3f", _coverage))",
-                "negTrap:no",
-                "soft:yes"
-            ]
+            _reasons = _baseReasons + ["negTrap:no", "soft:yes"]
         }
         else if _compositeScore >= _almostT && _coverage >= _minCovAlmost
         {
             _decision = .almost
-            _reasons = [
-                "edit:\(String(format: "%.3f", _editSim))",
-                "token:\(String(format: "%.3f", _tokenSim))",
-                "char:\(String(format: "%.3f", _charSim))",
-                "cov:\(String(format: "%.3f", _coverage))",
-                "negTrap:no"
-            ]
+            _reasons = _baseReasons + ["negTrap:no"]
         }
         else
         {
             _decision = .incorrect
-            _reasons = [
-                "edit:\(String(format: "%.3f", _editSim))",
-                "token:\(String(format: "%.3f", _tokenSim))",
-                "char:\(String(format: "%.3f", _charSim))",
-                "cov:\(String(format: "%.3f", _coverage))",
-                "negTrap:no"
-            ]
+            _reasons = _baseReasons + ["negTrap:no"]
         }
         
         return EvaluationResult(
@@ -608,153 +526,124 @@ public final class ManualEvaluator
         )
     }
     
-    // MARK: - Text Cleaning Functions
-    
-    // This function cleans up text to make it easier to compare
     private static func normalise(_ s: String) -> String
     {
-        // Make everything lowercase first
-        var cleanedText = s.lowercased()
+        var _cleanedText = s.lowercased()
 
-        // Load the phrase replacements
-        let phraseReplacements = loadPhraseMaps()
+        let _phraseReplacements = loadPhraseMaps()
 
-        // Apply each replacement
-        for replacement in phraseReplacements
+        for _replacement in _phraseReplacements
         {
-            cleanedText = cleanedText.replacingOccurrences(
-                of: replacement.pattern,
-                with: replacement.replacement,
+            _cleanedText = _cleanedText.replacingOccurrences(
+                of: _replacement.pattern,
+                with: _replacement.replacement,
                 options: .regularExpression
             )
         }
 
-        // Clean up whitespace
-        cleanedText = cleanedText.trimmingCharacters(in: .whitespacesAndNewlines)
-        cleanedText = cleanedText.replacingOccurrences(
+        _cleanedText = _cleanedText.trimmingCharacters(in: .whitespacesAndNewlines)
+        _cleanedText = _cleanedText.replacingOccurrences(
             of: "\\s+",
             with: " ",
             options: .regularExpression
         )
 
-        return cleanedText
+        return _cleanedText
     }
     
-    // This function breaks text into smaller parts using punctuation and connecting words
     private static func splitClauses(_ s: String) -> [String]
     {
-        // Get the separators
-        let separatorWords = loadTextFile(
+        let _separatorWords = loadTextFile(
             "clause-separators",
             fallback: [".", ";", ",", " and ", " or ", " but "]
         )
 
-        // Start with the whole text
-        var textParts = [s]
+        var _textParts = [s]
 
-        // Split by each separator one by one
-        for separator in separatorWords
+        for _separator in _separatorWords
         {
-            var newParts = [String]()
-            for part in textParts
+            var _newParts = [String]()
+            for _part in _textParts
             {
-                newParts.append(contentsOf: part.components(separatedBy: separator))
+                _newParts.append(contentsOf: _part.components(separatedBy: _separator))
             }
-            textParts = newParts
+            _textParts = _newParts
         }
 
-        // Clean up and remove empty parts
-        var result = [String]()
-        for part in textParts
+        var _result = [String]()
+        for _part in _textParts
         {
-            let trimmed = part.trimmingCharacters(in: .whitespacesAndNewlines)
-            if !trimmed.isEmpty
+            let _trimmed = _part.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !_trimmed.isEmpty
             {
-                result.append(trimmed)
+                _result.append(_trimmed)
             }
         }
 
-        return result
+        return _result
     }
     
-    // This function breaks text into individual words and creates a set of unique words
     private static func tokensAndContentSet(_ s: String) -> ([String], Set<String>)
     {
-        // Split into words
-        let words = s.components(separatedBy: .whitespacesAndNewlines)
+        let _words = s.components(separatedBy: .whitespacesAndNewlines)
 
-        // Clean up each word
-        var cleanedWords = [String]()
-        for word in words
+        var _cleanedWords = [String]()
+        for _word in _words
         {
-            let cleaned = word.trimmingCharacters(in: .punctuationCharacters)
-            if !cleaned.isEmpty
+            let _cleaned = _word.trimmingCharacters(in: .punctuationCharacters)
+            if !_cleaned.isEmpty
             {
-                cleanedWords.append(cleaned)
+                _cleanedWords.append(_cleaned)
             }
         }
 
-        // Create unique word set
-        var uniqueWords = Set<String>()
-        for word in cleanedWords
+        var _uniqueWords = Set<String>()
+        for _word in _cleanedWords
         {
-            uniqueWords.insert(lemmatise(word))
+            _uniqueWords.insert(lemmatise(_word))
         }
 
-        return (cleanedWords, uniqueWords)
+        return (_cleanedWords, _uniqueWords)
     }
     
-    // This function converts words to their basic form (like "running" -> "run")
     private static func lemmatise(_ word: String) -> String
     {
-        var wordLowercase = word.lowercased()
+        var _wordLowercase = word.lowercased()
 
-        // Simple rules for basic forms
-        if wordLowercase.hasSuffix("ing")
+        if _wordLowercase.hasSuffix("ing")
         {
-            // Remove "ing" - running -> run
-            wordLowercase = String(wordLowercase.dropLast(3))
+            _wordLowercase = String(_wordLowercase.dropLast(3))
         }
-        else if wordLowercase.hasSuffix("ed")
+        else if _wordLowercase.hasSuffix("ed")
         {
-            // Remove "ed" - walked -> walk
-            wordLowercase = String(wordLowercase.dropLast(2))
+            _wordLowercase = String(_wordLowercase.dropLast(2))
         }
-        else if wordLowercase.hasSuffix("s") && wordLowercase.count > 3
+        else if _wordLowercase.hasSuffix("s") && _wordLowercase.count > 3
         {
-            // Remove "s" from plural - cats -> cat
-            wordLowercase = String(wordLowercase.dropLast(1))
+            _wordLowercase = String(_wordLowercase.dropLast(1))
         }
 
-        return wordLowercase
+        return _wordLowercase
     }
     
-    // MARK: - Similarity Calculation Functions
-    
-    // This function calculates how similar two sets of words are
     private static func tokenJaccardSimilarity(
         _ a: Set<String>,
         _ b: Set<String>
     ) -> Double
     {
-        // Find words that are in both sets
-        let wordsInBoth = a.intersection(b)
+        let _wordsInBoth = a.intersection(b)
+        let _allWords = a.union(b)
 
-        // Find all unique words from both sets
-        let allWords = a.union(b)
-
-        // Calculate similarity
-        if allWords.isEmpty
+        if _allWords.isEmpty
         {
             return 0.0
         }
 
-        return Double(wordsInBoth.count) / Double(allWords.count)
+        return Double(_wordsInBoth.count) / Double(_allWords.count)
     }
     
-    // This function calculates similarity but allows for slight spelling differences
     private static func tokenJaccardFuzzy(
-        _ a: Set<String>, 
+        _ a: Set<String>,
         _ b: Set<String>
     ) -> Double
     {
@@ -765,8 +654,8 @@ public final class ManualEvaluator
         {
             for _tokenB in b
             {
-                if _tokenA == _tokenB || 
-                   _tokenA.contains(_tokenB) || 
+                if _tokenA == _tokenB ||
+                   _tokenA.contains(_tokenB) ||
                    _tokenB.contains(_tokenA)
                 {
                     _matches += 1
@@ -778,21 +667,22 @@ public final class ManualEvaluator
         return _total == 0 ? 0.0 : Double(_matches) / Double(_total)
     }
     
-    // calculates normalised edit similarity
     private static func normalizedEditSimilarity(
-        _ a: String, 
-        _ b: String, 
+        _ a: String,
+        _ b: String,
         config: EvaluationConfig
     ) -> Double
     {
         let _maxLength = max(a.count, b.count)
-        if _maxLength == 0 { return 1.0 }
+        if _maxLength == 0
+        {
+            return 1.0
+        }
         
         let _editDistance = levenshteinDistance(a, b)
         return 1.0 - (Double(_editDistance) / Double(_maxLength))
     }
     
-    // calculates levenshtein distance between two strings
     private static func levenshteinDistance(_ a: String, _ b: String) -> Int
     {
         let _a = Array(a)
@@ -801,7 +691,7 @@ public final class ManualEvaluator
         let _n = _b.count
         
         var _matrix = Array(
-            repeating: Array(repeating: 0, count: _n + 1), 
+            repeating: Array(repeating: 0, count: _n + 1),
             count: _m + 1
         )
         
@@ -814,9 +704,9 @@ public final class ManualEvaluator
             _matrix[0][_j] = _j
         }
         
-        for _i in 1..._m
+        for _i in 1..<_m + 1
         {
-            for _j in 1..._n
+            for _j in 1..<_n + 1
             {
                 let _cost = _a[_i - 1] == _b[_j - 1] ? 0 : 1
                 _matrix[_i][_j] = min(
@@ -830,7 +720,6 @@ public final class ManualEvaluator
         return _matrix[_m][_n]
     }
     
-    // calculates trigram cosine similarity
     private static func trigramCosineSimilarity(_ a: String, _ b: String) -> Double
     {
         let _trigramsA = buildTrigramFrequency(a)
@@ -855,14 +744,13 @@ public final class ManualEvaluator
         return _magnitude == 0.0 ? 0.0 : _dotProduct / _magnitude
     }
     
-    // builds trigram frequency map
     private static func buildTrigramFrequency(_ s: String) -> [String: Int]
     {
         var _frequencies: [String: Int] = [:]
         let _chars = Array(s.lowercased())
         
-        // Need at least 3 characters to form trigrams
-        guard _chars.count >= 3 else {
+        guard _chars.count >= 3 else
+        {
             return _frequencies
         }
         
@@ -875,9 +763,8 @@ public final class ManualEvaluator
         return _frequencies
     }
     
-    // calculates key phrase coverage
     private static func keyPhraseCoverage(
-        _ user: Set<String>, 
+        _ user: Set<String>,
         _ canonical: Set<String>
     ) -> Double
     {
@@ -885,30 +772,34 @@ public final class ManualEvaluator
         return canonical.isEmpty ? 1.0 : Double(_intersection.count) / Double(canonical.count)
     }
     
-    // checks for negation trap
     private static func hasNegationTrap(_ user: String, _ canonical: String) -> Bool
     {
         let _negationWords = loadTextFile(
-            "negation-words", 
+            "negation-words",
             fallback: ["not", "no", "never", "none", "nothing", "nowhere", "nobody"]
         )
         
-        let _userHasNegation = _negationWords.contains { user.contains($0) }
-        let _canonicalHasNegation = _negationWords.contains { canonical.contains($0) }
+        let _userHasNegation = _negationWords.contains
+        {
+            user.contains($0)
+        }
+        let _canonicalHasNegation = _negationWords.contains
+        {
+            canonical.contains($0)
+        }
         
         return _userHasNegation != _canonicalHasNegation
     }
     
-    // checks for antonym swap in scoped context
     private static func hasAntonymSwapScoped(
-        _canonTokens: [String], 
+        _canonTokens: [String],
         _userTokens: [String]
     ) -> Bool
     {
         let _antonyms = loadTextFile(
-            "antonyms", 
+            "antonyms",
             fallback: [
-                "fast:slow", "quick:slow", "high:low", "big:small", 
+                "fast:slow", "quick:slow", "high:low", "big:small",
                 "large:small", "more:less", "many:few", "all:none"
             ]
         )
@@ -916,7 +807,10 @@ public final class ManualEvaluator
         for _antonymPair in _antonyms
         {
             let _parts = _antonymPair.components(separatedBy: ":")
-            guard _parts.count == 2 else { continue }
+            guard _parts.count == 2 else
+            {
+                continue
+            }
             
             let _word1 = _parts[0]
             let _word2 = _parts[1]
@@ -936,9 +830,6 @@ public final class ManualEvaluator
     }
 }
 
-// MARK: - Supporting Types
-
-/// Represents a clause match in dice evaluation
 private struct ClauseMatch
 {
     let canonicalIndex: Int
@@ -946,10 +837,8 @@ private struct ClauseMatch
     let score: Double
 }
 
-/// String metric utilities
 private struct StringMetric
 {
-    // builds multiset from tokens
     static func buildMultiset(_ tokens: [String]) -> [String: Int]
     {
         var _multiset: [String: Int] = [:]
@@ -960,12 +849,12 @@ private struct StringMetric
         return _multiset
     }
     
-    // calculates dice coefficient between multisets
     static func diceCoefficient(_ a: [String: Int], _ b: [String: Int]) -> Double
     {
         let _intersection = Set(a.keys).intersection(Set(b.keys))
-        let _intersectionCount = _intersection.reduce(0) { 
-            $0 + min(a[$1] ?? 0, b[$1] ?? 0) 
+        let _intersectionCount = _intersection.reduce(0)
+        {
+            $0 + min(a[$1] ?? 0, b[$1] ?? 0)
         }
         let _totalCount = a.values.reduce(0, +) + b.values.reduce(0, +)
         
@@ -973,7 +862,6 @@ private struct StringMetric
     }
 }
 
-/// Polarity checker for time/speed equivalence
 private struct PolarityChecker
 {
     enum Polarity
@@ -983,8 +871,6 @@ private struct PolarityChecker
     
     static let timeHeads = ["time", "duration", "period", "interval"]
 }
-
-// MARK: - Global Constants
 
 private let _keepTokens = Set([
     "algorithm", "data", "structure", "time", "space", "complexity", 

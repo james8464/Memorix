@@ -1,3 +1,5 @@
+// humanised
+
 import Foundation
 import SQLite3
 
@@ -10,13 +12,12 @@ enum LadderPersistenceError: Error
     {
         switch self
         {
-            case .databaseError(let msg)
-                : return msg
+        case .databaseError(let _msg):
+            return _msg
         }
     }
 }
 
-// ladder session data access for Memory Ladder, all session management for ladder_sessions, ladder_rounds and item rows
 final class LadderSessionDao
 {
     static let shared = LadderSessionDao()
@@ -25,7 +26,6 @@ final class LadderSessionDao
     }
     private var _didLogLadderRoundsColumns = false
 
-    // logs ladder_rounds columns once for inspection
     private func logLadderRoundsColumnsOnce()
     {
         if _didLogLadderRoundsColumns
@@ -68,7 +68,7 @@ final class LadderSessionDao
         _didLogLadderRoundsColumns = true
     }
 
-    // creates a session for user and set if none is open
+    // create a session for user and set if none is open
     func startSession(userId: Int, setId: Int)
     {
         logLadderRoundsColumnsOnce()
@@ -89,7 +89,10 @@ final class LadderSessionDao
             }
             defer
             {
-                if let _db { sqlite3_close(_db) }
+                if let _db
+                {
+                    sqlite3_close(_db)
+                }
             }
             _ = sqlite3_exec(_db, "PRAGMA foreign_keys = ON;", nil, nil, nil)
             var _stmt: OpaquePointer?
@@ -130,7 +133,7 @@ final class LadderSessionDao
         }
     }
 
-    // updates session stats for a round after it finishes
+    // update session stats for a round after it finishes
     func recordRound(userId: Int, setId: Int, currentLevel: Int, roundScore: Double)
     {
         DatabaseManager.databaseQueue.async
@@ -150,7 +153,10 @@ final class LadderSessionDao
             }
             defer
             {
-                if let _db { sqlite3_close(_db) }
+                if let _db
+                {
+                    sqlite3_close(_db)
+                }
             }
             _ = sqlite3_exec(_db, "PRAGMA foreign_keys = ON;", nil, nil, nil)
             var _stmt: OpaquePointer?
@@ -192,7 +198,7 @@ final class LadderSessionDao
         }
     }
 
-    // inserts a round result for the ladder for user and set
+    // insert a round result for the ladder for user and set
     func insertRound(
         userId: Int,
         setId: Int,
@@ -222,7 +228,10 @@ final class LadderSessionDao
             }
             defer
             {
-                if let _db { sqlite3_close(_db) }
+                if let _db
+                {
+                    sqlite3_close(_db)
+                }
             }
             _ = sqlite3_exec(_db, "PRAGMA foreign_keys = ON;", nil, nil, nil)
             var _stmt: OpaquePointer?
@@ -236,12 +245,8 @@ final class LadderSessionDao
                 {
                     _sessionId = sqlite3_column_int64(_stmt, 0)
                 }
-                else
-                {
-                }
                 sqlite3_finalize(_stmt)
             }
-            else { }
             if _sessionId == 0
             {
                 return
@@ -279,16 +284,18 @@ final class LadderSessionDao
             else
             {
                 let _ = String(cString: sqlite3_errmsg(_db))
-                // print("[DAO ERROR] ladderSessionDao: failed to prepare insert statement error=\(_)")
             }
         }
     }
 
 
-    // ends active session using an existing database connection (for use with GameSessionTracker)
+    // end active session using an existing database connection (for use with GameSessionTracker)
     func endActiveSessionWithConnection(db: OpaquePointer?, userId: Int, setId: Int) -> Int64?
     {
-        guard let _db = db else { return nil }
+        guard let _db = db else
+        {
+            return nil
+        }
         _ = sqlite3_exec(_db, "PRAGMA foreign_keys = ON;", nil, nil, nil)
         var _stmt: OpaquePointer?
         let _sqlSelect = "SELECT id FROM ladder_sessions WHERE user_id=? AND set_id=? AND ended_at IS NULL LIMIT 1;"
@@ -346,18 +353,19 @@ final class LadderSessionDao
         }
         catch
         {
-            // print("[DAO ERROR] ladderSessionDao: database ensure failed: \(error)")
             return nil
         }
         var _db: OpaquePointer?
         if sqlite3_open(DatabaseManager.databaseURL.path, &_db) != SQLITE_OK
         {
-            // print("[DAO ERROR] ladderSessionDao: failed to open database")
             return nil
         }
         defer
         {
-            if let _db { sqlite3_close(_db) }
+            if let _db
+            {
+                sqlite3_close(_db)
+            }
         }
         _ = sqlite3_exec(_db, "PRAGMA foreign_keys = ON;", nil, nil, nil)
         var _stmt: OpaquePointer?
@@ -376,12 +384,10 @@ final class LadderSessionDao
         else
         {
             let _ = String(cString: sqlite3_errmsg(_db))
-            // print("[DAO ERROR] ladderSessionDao: failed to prepare select statement error=\(_)")
             return nil
         }
         if _rowId == 0
         {
-            // print("ladderSessionDao: no active session to end for userId=\(userId), setId=\(setId)")
             return nil
         }
         let _sqlUpdate = "UPDATE ladder_sessions SET ended_at=? WHERE id=?;"
@@ -393,14 +399,12 @@ final class LadderSessionDao
             let _result = sqlite3_step(_stmt)
             if _result == SQLITE_DONE
             {
-                // print("ladderSessionDao: closed active session id=\(_rowId)")
                 sqlite3_finalize(_stmt)
                 return _rowId
             }
             else
             {
                 let _ = String(cString: sqlite3_errmsg(_db))
-                // print("[DAO ERROR] ladderSessionDao: failed to end session result=\(_result), error=\(_)")
                 sqlite3_finalize(_stmt)
                 return nil
             }
@@ -408,15 +412,13 @@ final class LadderSessionDao
         else
         {
             let _ = String(cString: sqlite3_errmsg(_db))
-            // print("[DAO ERROR] ladderSessionDao: failed to prepare update statement error=\(_)")
             return nil
         }
     }
 
-    // closes the current session asynchronously for backward compatibility purposes
+    // close the current session asynchronously for backward compatibility purposes
     func endSession(userId: Int, setId: Int)
     {
-        // print("ladderSessionDao: endSession called - userId=\(userId), setId=\(setId)")
         DatabaseManager.databaseQueue.async
         {
             do
@@ -432,7 +434,13 @@ final class LadderSessionDao
             {
                 return
             }
-            defer { if let _db { sqlite3_close(_db) } }
+            defer
+            {
+                if let _db
+                {
+                    sqlite3_close(_db)
+                }
+            }
             _ = sqlite3_exec(_db, "PRAGMA foreign_keys = ON;", nil, nil, nil)
             var _stmt: OpaquePointer?
             let _sqlSelect = "SELECT id FROM ladder_sessions WHERE user_id=? AND set_id=? AND ended_at IS NULL LIMIT 1;"
@@ -444,14 +452,11 @@ final class LadderSessionDao
                 if sqlite3_step(_stmt) == SQLITE_ROW
                 {
                     _rowId = sqlite3_column_int64(_stmt, 0)
-                    // print("ladderSessionDao: found active session id=\(_rowId), ending it now")
                 }
                 sqlite3_finalize(_stmt)
             }
-            else { }
             if _rowId == 0
             {
-                // print("ladderSessionDao: no active session to end (already ended or doesn't exist)")
                 return
             }
             let _sqlUpdate = "UPDATE ladder_sessions SET ended_at=? WHERE id=?;"
@@ -463,24 +468,21 @@ final class LadderSessionDao
                 let _result = sqlite3_step(_stmt)
                 if _result == SQLITE_DONE
                 {
-                    // print("ladderSessionDao: successfully ended session id=\(_rowId)")
                 }
                 else
                 {
                     let _ = String(cString: sqlite3_errmsg(_db))
-                    // print("[DAO ERROR] ladderSessionDao: failed to end session result=\(_result), error=\(_)")
                 }
                 sqlite3_finalize(_stmt)
             }
             else
             {
                 let _ = String(cString: sqlite3_errmsg(_db))
-                // print("[DAO ERROR] ladderSessionDao: failed to prepare update statement error=\(_)")
             }
         }
     }
 
-    // runs complete persistence for a round in a db transaction, updating stats, flashcard progress, set progress and theta
+    // run complete persistence for a round in a db transaction, updating stats, flashcard progress, set progress and theta
     func persistRoundTransactionally(
         userId: Int,
         setId: Int,
@@ -489,7 +491,6 @@ final class LadderSessionDao
         cards: [LadderCard]
     ) -> Result<(Int64, Int64), LadderPersistenceError>
     {
-        // print("[dao] persistRoundTransactionally called - userId=\(userId), setId=\(setId), level=\(level)")
         logLadderRoundsColumnsOnce()
         do
         {
@@ -498,32 +499,30 @@ final class LadderSessionDao
         catch
         {
             let _msg = "failed to ensure database exists: \(error.localizedDescription)"
-            // print("[DAO ERROR] \(_msg)")
             return .failure(.databaseError(_msg))
         }
         var _db: OpaquePointer?
         if sqlite3_open(DatabaseManager.databaseURL.path, &_db) != SQLITE_OK
         {
             let _msg = "failed to open database"
-            // print("[DAO ERROR] \(_msg)")
             return .failure(.databaseError(_msg))
         }
         defer
         {
-            if let _db { sqlite3_close(_db) }
+            if let _db
+            {
+                sqlite3_close(_db)
+            }
         }
         _ = sqlite3_exec(_db, "PRAGMA foreign_keys = ON;", nil, nil, nil)
         if sqlite3_exec(_db, "BEGIN TRANSACTION;", nil, nil, nil) != SQLITE_OK
         {
             let _msg = String(cString: sqlite3_errmsg(_db))
-            // print("[DAO ERROR] failed to begin transaction: \(_msg)")
             return .failure(.databaseError("failed to begin transaction: \(_msg)"))
         }
-        // print("[dao] transaction started")
         func rollback(_msg: String) -> Result<(Int64, Int64), LadderPersistenceError>
         {
             _ = sqlite3_exec(_db, "ROLLBACK;", nil, nil, nil)
-            // print("[DAO ERROR] \(_msg)")
             return .failure(.databaseError(_msg))
         }
         var _sessionId: Int64 = 0
@@ -539,14 +538,12 @@ final class LadderSessionDao
                 let _ = sqlite3_column_int64(_stmt, 1)
                 let _ = sqlite3_column_int64(_stmt, 2)
                 let _ = sqlite3_column_double(_stmt, 3)
-                // print("[dao] found existing session: id=\(_sessionId), rounds=\(_), highest=\(_), score=\(_)")
             }
             sqlite3_finalize(_stmt)
         }
         else
         {
             let _msg = String(cString: sqlite3_errmsg(_db))
-            // print("[DAO ERROR] failed to query session: \(_msg)")
             return rollback(_msg: "failed to query session: \(_msg)")
         }
         if _sessionId == 0
@@ -563,12 +560,10 @@ final class LadderSessionDao
                 if sqlite3_step(_stmt) == SQLITE_DONE
                 {
                     _sessionId = _nextId
-                    // print("[dao] created new session: id=\(_sessionId)")
                 }
                 else
                 {
                     let _msg = String(cString: sqlite3_errmsg(_db))
-                    // print("[DAO ERROR] failed to insert session: \(_msg)")
                     sqlite3_finalize(_stmt)
                     return rollback(_msg: "failed to insert session: \(_msg)")
                 }
@@ -577,7 +572,6 @@ final class LadderSessionDao
             else
             {
                 let _msg = String(cString: sqlite3_errmsg(_db))
-                // print("[DAO ERROR] failed to prepare session insert: \(_msg)")
                 return rollback(_msg: "failed to prepare session insert: \(_msg)")
             }
         }
@@ -596,12 +590,10 @@ final class LadderSessionDao
             if sqlite3_step(_stmt) == SQLITE_DONE
             {
                 let _ = sqlite3_changes(_db)
-                // print("[dao] updated session id=\(_sessionId), changes=\(_)")
             }
             else
             {
                 let _msg = String(cString: sqlite3_errmsg(_db))
-                // print("[DAO ERROR] failed to update session: \(_msg)")
                 sqlite3_finalize(_stmt)
                 return rollback(_msg: "failed to update session: \(_msg)")
             }
@@ -610,7 +602,6 @@ final class LadderSessionDao
         else
         {
             let _msg = String(cString: sqlite3_errmsg(_db))
-            // print("[DAO ERROR] failed to prepare session update: \(_msg)")
             return rollback(_msg: "failed to prepare session update: \(_msg)")
         }
         let _nextRoundId = DatabaseManager.nextAvailableId(db: _db, table: "ladder_rounds") ?? 1
@@ -636,12 +627,10 @@ final class LadderSessionDao
             if sqlite3_step(_stmt) == SQLITE_DONE
             {
                 _roundId = _nextRoundId
-                // print("[dao] inserted round: id=\(_roundId), level=\(level), accuracy=\(String(format: "%.2f", summary.accuracy)), cards=\(summary.cardsCorrect)/\(summary.cardsAnswered)")
             }
             else
             {
                 let _msg = String(cString: sqlite3_errmsg(_db))
-                // print("[DAO ERROR] failed to insert round: \(_msg)")
                 sqlite3_finalize(_stmt)
                 return rollback(_msg: "failed to insert round: \(_msg)")
             }
@@ -650,10 +639,12 @@ final class LadderSessionDao
         else
         {
             let _msg = String(cString: sqlite3_errmsg(_db))
-            // print("[DAO ERROR] failed to prepare round insert: \(_msg)")
             return rollback(_msg: "failed to prepare round insert: \(_msg)")
         }
-        let _answeredCards = cards.filter { $0.isCorrect != nil && $0.flashcardId != nil }
+        let _answeredCards = cards.filter
+        {
+            $0.isCorrect != nil && $0.flashcardId != nil
+        }
         let _sqlItemInsert = """
             INSERT INTO ladder_round_items (
                 id, round_id, flashcard_id, response_time_seconds, is_correct,
@@ -664,28 +655,37 @@ final class LadderSessionDao
         var _itemsInserted = 0
         var _flashcardsUpdated = 0
         
-        // Process each answered card: SM2 update first, then insert round item
-        for card in _answeredCards
+        // process each answered card: SM2 update first, then insert round item
+        for _card in _answeredCards
         {
-            // Step 1: Resolve flashcardId (skip if nil)
-            guard let _flashcardId = card.flashcardId else { continue }
+            // step 1: resolve flashcardId (skip if nil)
+            guard let _flashcardId = _card.flashcardId else
+            {
+                continue
+            }
             
-            // Step 2: Determine q from the round card (fallback q=0 if absent)
-            let _q = card.sm2Quality ?? 0
+            // step 2: determine q from the round card (fallback q=0 if absent)
+            let _q = _card.sm2Quality ?? 0
             
-            // Step 3: Map q to Evaluation via helper (4/5 → .good, 3 → .hard, else .blackout)
+            // step 3: map q to Evaluation via helper (4/5 → .good, 3 → .hard, else .blackout)
             let _eval: Evaluation
             switch _q
             {
-                case 5: _eval = Evaluation(score: .perfect)
-                case 4: _eval = Evaluation(score: .good)
-                case 3: _eval = Evaluation(score: .hard)
-                case 2: _eval = Evaluation(score: .nearMiss)
-                case 1: _eval = Evaluation(score: .blackout)
-                default: _eval = Evaluation(score: .blackout)
+            case 5:
+                _eval = Evaluation(score: .perfect)
+            case 4:
+                _eval = Evaluation(score: .good)
+            case 3:
+                _eval = Evaluation(score: .hard)
+            case 2:
+                _eval = Evaluation(score: .nearMiss)
+            case 1:
+                _eval = Evaluation(score: .blackout)
+            default:
+                _eval = Evaluation(score: .blackout)
             }
             
-            // Step 4: Call SM2Scheduler().updateProgressWithConnection using the same DB connection
+            // step 4: call SM2Scheduler().updateProgressWithConnection using the same DB connection
             _scheduler.updateProgressWithConnection(
                 db: _db,
                 for: _flashcardId,
@@ -696,10 +696,13 @@ final class LadderSessionDao
             )
             _flashcardsUpdated += 1
             
-            // Step 5: INSERT into ladder_round_items with that exact q
-            guard let _isCorrect = card.isCorrect,
-                  let _responseTime = card.responseTime
-            else { continue }
+            // step 5: INSERT into ladder_round_items with that exact q
+            guard let _isCorrect = _card.isCorrect,
+                  let _responseTime = _card.responseTime
+            else
+            {
+                continue
+            }
             let _nextItemId = DatabaseManager.nextAvailableId(db: _db, table: "ladder_round_items") ?? 1
             if sqlite3_prepare_v2(_db, _sqlItemInsert, -1, &_stmt, nil) == SQLITE_OK
             {
@@ -708,20 +711,18 @@ final class LadderSessionDao
                 sqlite3_bind_int64(_stmt, 3, sqlite3_int64(_flashcardId))
                 sqlite3_bind_double(_stmt, 4, _responseTime)
                 sqlite3_bind_int(_stmt, 5, _isCorrect ? 1 : 0)
-                sqlite3_bind_double(_stmt, 6, card.difficulty)
+                sqlite3_bind_double(_stmt, 6, _card.difficulty)
                 sqlite3_bind_int(_stmt, 7, Int32(_q))
                 if sqlite3_step(_stmt) == SQLITE_DONE
                 {
                     _itemsInserted += 1
-                    // print("[DAO] card \(_flashcardId) q=\(_q) isCorrect=\(_isCorrect) rt=\(_responseTime) — SM2 updated, item inserted")
                     
-                    // Update flashcard_progress.avg_difficulty with time-adjusted difficulty
-                    self.updateFlashcardProgressDifficulty(db: _db, flashcardId: _flashcardId, userId: userId, timeAdjustedDifficulty: card.difficulty)
+                    // update flashcard_progress.avg_difficulty with time-adjusted difficulty
+                    self.updateFlashcardProgressDifficulty(db: _db, flashcardId: _flashcardId, userId: userId, timeAdjustedDifficulty: _card.difficulty)
                 }
                 else
                 {
                     let _msg = String(cString: sqlite3_errmsg(_db))
-                    // print("[DAO ERROR] failed to insert round item for flashcard \(_flashcardId): \(_msg)")
                     sqlite3_finalize(_stmt)
                     return rollback(_msg: "failed to insert round item for flashcard \(_flashcardId): \(_msg)")
                 }
@@ -730,11 +731,9 @@ final class LadderSessionDao
             else
             {
                 let _msg = String(cString: sqlite3_errmsg(_db))
-                // print("[DAO ERROR] failed to prepare round item insert: \(_msg)")
                 return rollback(_msg: "failed to prepare round item insert: \(_msg)")
             }
         }
-        // print("[dao] updated flashcard_progress for \(_flashcardsUpdated) cards, inserted \(_itemsInserted) round items")
         var _setTotalAttempts: Int64 = 0
         var _setCorrectAttempts: Int64 = 0
         var _setAvgDifficulty: Double = 0.0
@@ -757,18 +756,12 @@ final class LadderSessionDao
                 _setTotalAttempts = sqlite3_column_int64(_stmt, 0)
                 _setCorrectAttempts = sqlite3_column_int64(_stmt, 1)
                 _setAvgDifficulty = sqlite3_column_double(_stmt, 2)
-                // print("[DAO] Aggregated from flashcard_progress: attempts=\(_setTotalAttempts), correct=\(_setCorrectAttempts), difficulty=\(String(format: "%.2f", _setAvgDifficulty))")
-            }
-            else
-            {
-                // print("[DAO] No flashcard_progress records found for aggregation")
             }
             sqlite3_finalize(_stmt)
         }
         else
         {
             let _msg = String(cString: sqlite3_errmsg(_db))
-            // print("[DAO ERROR] failed to aggregate flashcard_progress: \(_msg)")
             return rollback(_msg: "failed to aggregate flashcard_progress: \(_msg)")
         }
         let _sqlDue = """
@@ -785,22 +778,16 @@ final class LadderSessionDao
             if sqlite3_step(_stmt) == SQLITE_ROW
             {
                 _dueToday = sqlite3_column_int64(_stmt, 0)
-                // print("[DAO] Computed due count: \(_dueToday) cards due today")
-            }
-            else
-            {
-                // print("[DAO] No due count query result")
             }
             sqlite3_finalize(_stmt)
         }
         else
         {
             let _msg = String(cString: sqlite3_errmsg(_db))
-            // print("[DAO ERROR] failed to compute due counts: \(_msg)")
             return rollback(_msg: "failed to compute due counts: \(_msg)")
         }
-        // Session counting is now handled in ML.swift updateUserSetProgress()
-        // This function only handles round persistence, not session counting
+        // session counting is now handled in ML.swift updateUserSetProgress()
+        // this function only handles round persistence, not session counting
         let _sqlUpsert = """
             INSERT INTO set_progress (user_id, set_id, last_reviewed_at, total_attempts, correct_attempts, avg_difficulty, cards_due_today)
             VALUES (?,?,?,?,?,?,?)
@@ -824,12 +811,10 @@ final class LadderSessionDao
             if sqlite3_step(_stmt) == SQLITE_DONE
             {
                 let _ = sqlite3_changes(_db)
-                // print("[dao] updated set_progress: attempts=\(_setTotalAttempts), correct=\(_setCorrectAttempts), difficulty=\(String(format: "%.2f", _setAvgDifficulty)), due=\(_dueToday), changes=\(_)")
             }
             else
             {
                 let _msg = String(cString: sqlite3_errmsg(_db))
-                // print("[DAO ERROR] failed to upsert set_progress: \(_msg)")
                 sqlite3_finalize(_stmt)
                 return rollback(_msg: "failed to upsert set_progress: \(_msg)")
             }
@@ -838,10 +823,9 @@ final class LadderSessionDao
         else
         {
             let _msg = String(cString: sqlite3_errmsg(_db))
-            // print("[DAO ERROR] failed to prepare set_progress upsert: \(_msg)")
             return rollback(_msg: "failed to prepare set_progress upsert: \(_msg)")
         }
-        // Get current theta for calibration
+        // get current theta for calibration
         var _currentTheta: Double = 0.0
         var _thetaStmt: OpaquePointer?
         let _sqlTheta = "SELECT user_theta FROM set_progress WHERE user_id=? AND set_id=? LIMIT 1;"
@@ -868,21 +852,19 @@ final class LadderSessionDao
         if sqlite3_exec(_db, "COMMIT;", nil, nil, nil) != SQLITE_OK
         {
             let _msg = String(cString: sqlite3_errmsg(_db))
-            // print("[DAO ERROR] failed to commit: \(_msg)")
             return rollback(_msg: "failed to commit: \(_msg)")
         }
-        // print("[dao] transaction committed successfully - sessionId=\(_sessionId), roundId=\(_roundId)")
         return .success((sessionId: _sessionId, roundId: _roundId))
     }
 
-    // Static helper for Rasch model prediction: P(theta, d) = 1 / (1 + exp(-(theta - d)))
+    // static helper for Rasch model prediction: P(theta, d) = 1 / (1 + exp(-(theta - d)))
     private static func predictedP(theta: Double, difficulty: Double) -> Double
     {
         let _raw = 1.0 / (1.0 + exp(-(theta - difficulty)))
         return max(0.05, min(0.95, _raw))
     }
     
-    // calculates and updates user_theta for a set using exponential moving average on Rasch MSE
+    // calculate and update user_theta for a set using exponential moving average on Rasch MSE
     private func computeAndUpdateUserTheta(
         db: OpaquePointer?,
         userId: Int,
@@ -891,20 +873,25 @@ final class LadderSessionDao
         currentTheta: Double = 0.0
     ) -> Bool
     {
-        guard let _db = db else { return false }
-        var _signedErrors: [Double] = []
-        for card in cards
+        guard let _db = db else
         {
-            guard let _isCorrect = card.isCorrect else { continue }
-            // Use Rasch model prediction: P(theta, d) = 1 / (1 + exp(-(theta - d)))
-            let _predicted = LadderSessionDao.predictedP(theta: currentTheta, difficulty: card.difficulty)
+            return false
+        }
+        var _signedErrors: [Double] = []
+        for _card in cards
+        {
+            guard let _isCorrect = _card.isCorrect else
+            {
+                continue
+            }
+            // use Rasch model prediction: P(theta, d) = 1 / (1 + exp(-(theta - d)))
+            let _predicted = LadderSessionDao.predictedP(theta: currentTheta, difficulty: _card.difficulty)
             let _actual = _isCorrect ? 1.0 : 0.0
             let _err = _actual - _predicted
             _signedErrors.append(_err)
         }
         if _signedErrors.isEmpty
         {
-            // print("[dao] no answered cards for theta computation")
             return true
         }
         let _meanError = _signedErrors.reduce(0, +) / Double(_signedErrors.count)
@@ -924,10 +911,9 @@ final class LadderSessionDao
         else
         {
             let _ = String(cString: sqlite3_errmsg(_db))
-            // print("[DAO ERROR] failed to query existing theta: \(_)")
             return false
         }
-        let _lambda = 0.5  // Learning rate λ=0.5
+        let _lambda = 0.5  // learning rate λ=0.5
         var _newTheta = _oldTheta * (1 - _lambda) + _meanError * _lambda
         _newTheta = max(-3.0, min(3.0, _newTheta))
         let _sqlUpdate = "UPDATE set_progress SET user_theta=? WHERE user_id=? AND set_id=?;"
@@ -938,14 +924,12 @@ final class LadderSessionDao
             sqlite3_bind_int64(_stmt, 3, sqlite3_int64(setId))
             if sqlite3_step(_stmt) == SQLITE_DONE
             {
-                // print("[DAO] user_theta updated to \(String(format: "%.3f", _newTheta)) for user \(userId), set \(setId)")
                 sqlite3_finalize(_stmt)
                 return true
             }
             else
             {
                 let _ = String(cString: sqlite3_errmsg(_db))
-                // print("[DAO ERROR] failed to update user_theta: \(_)")
                 sqlite3_finalize(_stmt)
                 return false
             }
@@ -953,12 +937,11 @@ final class LadderSessionDao
         else
         {
             let _ = String(cString: sqlite3_errmsg(_db))
-            // print("[DAO ERROR] failed to prepare theta update: \(_)")
             return false
         }
     }
 
-    // inserts an aborted round without running SM-2 updates, returns round id or error
+    // insert an aborted round without running SM-2 updates, return round id or error
     func persistAbortedRound(
         userId: Int,
         setId: Int,
@@ -967,7 +950,6 @@ final class LadderSessionDao
         answeredCards: [LadderCard]
     ) -> Result<Int64, LadderPersistenceError>
     {
-        // print("[dao] persistAbortedRound called - userId=\(userId), setId=\(setId), level=\(level), answered=\(cardsAnswered)")
         do
         {
             _ = try DatabaseManager.ensureDatabaseExists()
@@ -975,29 +957,30 @@ final class LadderSessionDao
         catch
         {
             let _msg = "failed to ensure database exists: \(error.localizedDescription)"
-            // print("[DAO ERROR] \(_msg)")
             return .failure(.databaseError(_msg))
         }
         var _db: OpaquePointer?
         if sqlite3_open(DatabaseManager.databaseURL.path, &_db) != SQLITE_OK
         {
             let _msg = "failed to open database"
-            // print("[DAO ERROR] \(_msg)")
             return .failure(.databaseError(_msg))
         }
-        defer { if let _db { sqlite3_close(_db) } }
+        defer
+        {
+            if let _db
+            {
+                sqlite3_close(_db)
+            }
+        }
         _ = sqlite3_exec(_db, "PRAGMA foreign_keys = ON;", nil, nil, nil)
         if sqlite3_exec(_db, "BEGIN TRANSACTION;", nil, nil, nil) != SQLITE_OK
         {
             let _msg = String(cString: sqlite3_errmsg(_db))
-            // print("[DAO ERROR] failed to begin transaction: \(_msg)")
             return .failure(.databaseError("failed to begin transaction: \(_msg)"))
         }
-        // print("[dao] transaction started for aborted round")
         func rollback(_msg: String) -> Result<Int64, LadderPersistenceError>
         {
             _ = sqlite3_exec(_db, "ROLLBACK;", nil, nil, nil)
-            // print("[DAO ERROR] \(_msg)")
             return .failure(.databaseError(_msg))
         }
         var _sessionId: Int64 = 0
@@ -1034,12 +1017,10 @@ final class LadderSessionDao
                 if sqlite3_step(_stmt) == SQLITE_DONE
                 {
                     _sessionId = _nextId
-                    // print("[dao] created new session for aborted round: id=\(_sessionId)")
                 }
                 else
                 {
                     let _msg = String(cString: sqlite3_errmsg(_db))
-                    // print("[DAO ERROR] failed to insert session: \(_msg)")
                     sqlite3_finalize(_stmt)
                     return rollback(_msg: "failed to insert session: \(_msg)")
                 }
@@ -1048,7 +1029,6 @@ final class LadderSessionDao
             else
             {
                 let _msg = String(cString: sqlite3_errmsg(_db))
-                // print("[DAO ERROR] failed to prepare session insert: \(_msg)")
                 return rollback(_msg: "failed to prepare session insert: \(_msg)")
             }
         }
@@ -1060,9 +1040,16 @@ final class LadderSessionDao
             ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?);
         """
         var _roundId: Int64 = 0
-        let _correctCount = answeredCards.filter { $0.isCorrect == true }.count
+        let _correctCount = answeredCards.filter
+        {
+            $0.isCorrect == true
+        }
+        .count
         let _accuracy = cardsAnswered > 0 ? Double(_correctCount) / Double(cardsAnswered) : 0.0
-        let _responseTimes = answeredCards.compactMap { $0.responseTime }
+        let _responseTimes = answeredCards.compactMap
+        {
+            $0.responseTime
+        }
         let _avgResponseTime = _responseTimes.isEmpty ? 0.0 : _responseTimes.reduce(0, +) / Double(_responseTimes.count)
         if sqlite3_prepare_v2(_db, _sqlInsertRound, -1, &_stmt, nil) == SQLITE_OK
         {
@@ -1079,12 +1066,10 @@ final class LadderSessionDao
             if sqlite3_step(_stmt) == SQLITE_DONE
             {
                 _roundId = _nextRoundId
-                // print("[dao] inserted aborted round: id=\(_roundId), level=\(level), answered=\(cardsAnswered), correct=\(_correctCount)")
             }
             else
             {
                 let _msg = String(cString: sqlite3_errmsg(_db))
-                // print("[DAO ERROR] failed to insert aborted round: \(_msg)")
                 sqlite3_finalize(_stmt)
                 return rollback(_msg: "failed to insert aborted round: \(_msg)")
             }
@@ -1093,7 +1078,6 @@ final class LadderSessionDao
         else
         {
             let _msg = String(cString: sqlite3_errmsg(_db))
-            // print("[DAO ERROR] failed to prepare aborted round insert: \(_msg)")
             return rollback(_msg: "failed to prepare aborted round insert: \(_msg)")
         }
         let _sqlInsertItem = """
@@ -1127,7 +1111,6 @@ final class LadderSessionDao
                 else
                 {
                     let _msg = String(cString: sqlite3_errmsg(_db))
-                    // print("[DAO ERROR] failed to insert aborted round item for flashcard \(_flashcardId): \(_msg)")
                     sqlite3_finalize(_stmt)
                     return rollback(_msg: "failed to insert aborted round item for flashcard \(_flashcardId): \(_msg)")
                 }
@@ -1136,29 +1119,28 @@ final class LadderSessionDao
             else
             {
                 let _msg = String(cString: sqlite3_errmsg(_db))
-                // print("[DAO ERROR] failed to prepare aborted round item insert: \(_msg)")
                 return rollback(_msg: "failed to prepare aborted round item insert: \(_msg)")
             }
         }
-        // print("[dao] inserted \(_itemsInserted) round items for aborted round")
         if sqlite3_exec(_db, "COMMIT;", nil, nil, nil) != SQLITE_OK
         {
             let _msg = String(cString: sqlite3_errmsg(_db))
-            // print("[DAO ERROR] failed to commit: \(_msg)")
             return rollback(_msg: "failed to commit: \(_msg)")
         }
-        // print("[dao] aborted round transaction committed - sessionId=\(_sessionId), roundId=\(_roundId)")
         return .success(_roundId)
     }
     
-    // Updates flashcard_progress.avg_difficulty with time-adjusted difficulty
+    // update flashcard_progress.avg_difficulty with time-adjusted difficulty
     private func updateFlashcardProgressDifficulty(db: OpaquePointer?, flashcardId: Int, userId: Int, timeAdjustedDifficulty: Double)
     {
-        guard let _db = db else { return }
+        guard let _db = db else
+        {
+            return
+        }
         
         var _stmt: OpaquePointer?
         
-        // Get current avg_difficulty to calculate simple average
+        // get current avg_difficulty to calculate simple average
         let _selectSQL = "SELECT avg_difficulty FROM flashcard_progress WHERE user_id=? AND flashcard_id=? LIMIT 1;"
         var _existingDifficulty: Double = 0.0
         var _recordExists = false
@@ -1180,16 +1162,16 @@ final class LadderSessionDao
         {
             // EMA: new = α * new_value + (1-α) * old_value
             // α = 0.3 for responsive tracking
-            let alpha: Double = 0.3
-            _newDifficulty = alpha * timeAdjustedDifficulty + (1.0 - alpha) * _existingDifficulty
+            let _alpha: Double = 0.3
+            _newDifficulty = _alpha * timeAdjustedDifficulty + (1.0 - _alpha) * _existingDifficulty
         }
         else
         {
-            // First attempt - use time-adjusted difficulty directly
+            // first attempt - use time-adjusted difficulty directly
             _newDifficulty = timeAdjustedDifficulty
         }
         
-        // Update the avg_difficulty field only (don't touch other fields)
+        // update the avg_difficulty field only (don't touch other fields)
         let _updateSQL = "UPDATE flashcard_progress SET avg_difficulty=? WHERE user_id=? AND flashcard_id=?;"
         
         if sqlite3_prepare_v2(_db, _updateSQL, -1, &_stmt, nil) == SQLITE_OK
@@ -1200,25 +1182,22 @@ final class LadderSessionDao
             
             if sqlite3_step(_stmt) == SQLITE_DONE
             {
-                // print("[MemoryLadder] Updated flashcard_progress.avg_difficulty for card \(flashcardId): \(String(format: "%.6f", _newDifficulty)) (was: \(String(format: "%.6f", _existingDifficulty)), EMA α=0.3)")
             }
             else
             {
                 let _ = String(cString: sqlite3_errmsg(_db))
-                // print("[DAO ERROR] Failed to update flashcard_progress.avg_difficulty: \(_)")
             }
             sqlite3_finalize(_stmt)
         }
         else
         {
             let _ = String(cString: sqlite3_errmsg(_db))
-            // print("[DAO ERROR] Failed to prepare flashcard_progress update: \(_)")
         }
     }
     
     // MARK: - Analytics Queries
     
-    /// Get comprehensive analytics data for Memory Ladder sessions
+    // get comprehensive analytics data for Memory Ladder sessions
     func getAnalyticsData(userId: Int, setId: Int) -> MLAnalyticsData?
     {
         do
@@ -1237,13 +1216,19 @@ final class LadderSessionDao
             print("[ML][DAO ERROR] Failed to open database")
             return nil
         }
-        defer { if let _db { sqlite3_close(_db) } }
+        defer
+        {
+            if let _db
+            {
+                sqlite3_close(_db)
+            }
+        }
         
         _ = sqlite3_exec(_db, "PRAGMA foreign_keys = ON;", nil, nil, nil)
         
         var _stmt: OpaquePointer?
         
-        // Get aggregated stats (setId == 0 means "All Sets")
+        // get aggregated stats (setId == 0 means "All Sets")
         let _statsSQL: String
         if setId == 0
         {
@@ -1301,7 +1286,7 @@ final class LadderSessionDao
             sqlite3_finalize(_stmt)
         }
         
-        // Get recent sessions (setId == 0 means "All Sets")
+        // get recent sessions (setId == 0 means "All Sets")
         let _recentSessionsSQL: String
         if setId == 0
         {
@@ -1399,7 +1384,7 @@ final class LadderSessionDao
         )
     }
     
-    /// Get all sessions for a user and set
+    // get all sessions for a user and set
     func getAllSessions(userId: Int, setId: Int) -> [MLSessionSummary]
     {
         do
@@ -1418,7 +1403,13 @@ final class LadderSessionDao
             print("[ML][DAO ERROR] Failed to open database")
             return []
         }
-        defer { if let _db { sqlite3_close(_db) } }
+        defer
+        {
+            if let _db
+            {
+                sqlite3_close(_db)
+            }
+        }
         
         _ = sqlite3_exec(_db, "PRAGMA foreign_keys = ON;", nil, nil, nil)
         
@@ -1508,7 +1499,7 @@ final class LadderSessionDao
         return _sessions
     }
     
-    /// Get detailed information for a specific session
+    // get detailed information for a specific session
     func getSessionDetail(sessionId: Int64) -> MLSessionDetail?
     {
         do
@@ -1527,13 +1518,19 @@ final class LadderSessionDao
             print("[ML][DAO ERROR] Failed to open database")
             return nil
         }
-        defer { if let _db { sqlite3_close(_db) } }
+        defer
+        {
+            if let _db
+            {
+                sqlite3_close(_db)
+            }
+        }
         
         _ = sqlite3_exec(_db, "PRAGMA foreign_keys = ON;", nil, nil, nil)
         
         var _stmt: OpaquePointer?
         
-        // Get session info
+        // get session info
         let _sessionSQL = """
             SELECT 
                 total_rounds,
@@ -1584,7 +1581,7 @@ final class LadderSessionDao
             sqlite3_finalize(_stmt)
         }
         
-        // Get rounds for this session
+        // get rounds for this session
         let _roundsSQL = """
             SELECT 
                 id,
@@ -1631,7 +1628,7 @@ final class LadderSessionDao
                     }
                 }
                 
-                // Get round items for accuracy calculation
+                // get round items for accuracy calculation
                 let _itemsSQL = """
                     SELECT COUNT(*) as total, SUM(CASE WHEN is_correct = 1 THEN 1 ELSE 0 END) as correct
                     FROM ladder_round_items 

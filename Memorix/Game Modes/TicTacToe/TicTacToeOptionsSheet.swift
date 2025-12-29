@@ -1,50 +1,53 @@
+// humanised
+
 import SwiftUI
 import Foundation
 
-// Tic Tac Toe options popup sheet
-struct TicTacToeOptionsSheet: View {
+struct TicTacToeOptionsSheet: View
+{
     let deckName: String
     @Binding var gameMode: TicTacToeGameMode
     @State private var validationError: String? = nil
     var onCancel: () -> Void
     var onStart: () -> Void
 
-    var body: some View {
-        VStack(spacing: 16) {
-            // Header
-            HStack(alignment: .firstTextBaseline) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Start Tic Tac Toe")
-                        .font(.title2.weight(.semibold))
-                        .foregroundStyle(AppColors.primaryText)
-                    if !deckName.isEmpty {
-                        Text(deckName)
-                            .foregroundStyle(AppColors.secondaryText)
-                            .font(.subheadline)
-                    }
-                }
-                Spacer()
-                Button("Cancel", role: .cancel) { onCancel() }
-                    .buttonStyle(.borderless)
+    var body: some View
+    {
+        VStack(spacing: 16)
+        {
+            VStack(alignment: .leading, spacing: 2)
+            {
+                Text("Start Tic Tac Toe")
+                    .font(.title2.weight(.semibold))
                     .foregroundStyle(AppColors.primaryText)
+                if !deckName.isEmpty
+                {
+                    Text(deckName)
+                        .foregroundStyle(AppColors.secondaryText)
+                        .font(.subheadline)
+                }
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 4)
 
-            VStack(spacing: 0) {
-                // Game Mode section
-                VStack(alignment: .leading, spacing: 8) {
+            VStack(spacing: 0)
+            {
+                VStack(alignment: .leading, spacing: 8)
+                {
                     Text("Game Mode")
                         .font(.headline)
                         .foregroundStyle(AppColors.primaryText)
                         .padding(.horizontal, 12)
                         .padding(.top, 10)
 
-                    // Player vs Player option
-                    Button(action: { gameMode = .playerVsPlayer }) {
-                        HStack {
+                    Button(action: { gameMode = .playerVsPlayer })
+                    {
+                        HStack
+                        {
                             Image(systemName: "person.2.fill")
                                 .foregroundStyle(AppColors.primaryText)
-                            VStack(alignment: .leading, spacing: 2) {
+                            VStack(alignment: .leading, spacing: 2)
+                            {
                                 Text("Player vs Player")
                                     .font(.system(size: 15, weight: .medium))
                                     .foregroundStyle(AppColors.primaryText)
@@ -53,10 +56,13 @@ struct TicTacToeOptionsSheet: View {
                                     .foregroundStyle(AppColors.secondaryText)
                             }
                             Spacer()
-                            if gameMode == .playerVsPlayer {
+                            if gameMode == .playerVsPlayer
+                            {
                                 Image(systemName: "checkmark.circle.fill")
                                     .foregroundStyle(AppColors.accentColor)
-                            } else {
+                            }
+                            else
+                            {
                                 Image(systemName: "circle")
                                     .foregroundStyle(AppColors.borderColor)
                             }
@@ -74,12 +80,15 @@ struct TicTacToeOptionsSheet: View {
                     }
                     .buttonStyle(.plain)
 
-                    // Player vs Computer option
-                    Button(action: { gameMode = .playerVsComputer }) {
-                        HStack {
+                    // player vs computer option
+                    Button(action: { gameMode = .playerVsComputer })
+                    {
+                        HStack
+                        {
                             Image(systemName: "laptopcomputer")
                                 .foregroundStyle(AppColors.primaryText)
-                            VStack(alignment: .leading, spacing: 2) {
+                            VStack(alignment: .leading, spacing: 2)
+                            {
                                 Text("Player vs Computer")
                                     .font(.system(size: 15, weight: .medium))
                                     .foregroundStyle(AppColors.primaryText)
@@ -88,10 +97,13 @@ struct TicTacToeOptionsSheet: View {
                                     .foregroundStyle(AppColors.secondaryText)
                             }
                             Spacer()
-                            if gameMode == .playerVsComputer {
+                            if gameMode == .playerVsComputer
+                            {
                                 Image(systemName: "checkmark.circle.fill")
                                     .foregroundStyle(AppColors.accentColor)
-                            } else {
+                            }
+                            else
+                            {
                                 Image(systemName: "circle")
                                     .foregroundStyle(AppColors.borderColor)
                             }
@@ -111,11 +123,13 @@ struct TicTacToeOptionsSheet: View {
                     .padding(.bottom, 10)
                 }
 
-                if let validationError {
-                    HStack(spacing: 6) {
+                if let _validationError = validationError
+                {
+                    HStack(spacing: 6)
+                    {
                         Image(systemName: "exclamationmark.triangle.fill")
                             .foregroundStyle(AppColors.statusYellow)
-                        Text(validationError)
+                        Text(_validationError)
                     }
                     .font(.caption)
                     .foregroundStyle(AppColors.statusYellow)
@@ -124,32 +138,43 @@ struct TicTacToeOptionsSheet: View {
                 }
             }
 
-            // Primary action
-            Button(action: {
-                onStart()
-            }) {
-                HStack(spacing: 8) {
-                    Image(systemName: "gamecontroller.fill")
-                    Text("Start Game")
+            Spacer()
+            
+            // Action buttons - positioned at bottom trailing corner (macOS HIG requirement)
+            HStack(spacing: 12)
+            {
+                Button("Cancel", role: .cancel) { onCancel() }
+                    .buttonStyle(.bordered)
+                    .foregroundStyle(AppColors.primaryText)
+                
+                Button(action:
+                {
+                    onStart()
+                })
+                {
+                    HStack(spacing: 8)
+                    {
+                        Image(systemName: "gamecontroller.fill")
+                        Text("Start Game")
+                    }
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(AppColors.primaryText)
+                    .padding(.vertical, 10)
+                    .padding(.horizontal, 14)
+                    .background(
+                        RoundedRectangle(cornerRadius: 14, style: .continuous)
+                            .fill(AppColors.buttonBackground)
+                    )
                 }
-                .font(.system(size: 15, weight: .semibold))
-                .foregroundStyle(AppColors.primaryText)
-                .padding(.vertical, 10)
-                .padding(.horizontal, 14)
-                .frame(maxWidth: .infinity)
-                .background(
-                    RoundedRectangle(cornerRadius: 14, style: .continuous)
-                        .fill(AppColors.buttonBackground)
-                )
+                .buttonStyle(.plain)
             }
-            .buttonStyle(.plain)
+            .frame(maxWidth: .infinity, alignment: .trailing)
         }
         .padding(20)
         .frame(maxWidth: 400)
         .background(
             RoundedRectangle(cornerRadius: 20, style: .continuous)
-                .fill(AppColors.background.opacity(0.85))
-                .glassEffect(.regular, in: .rect(cornerRadius: 20))
+                .fill(.ultraThinMaterial)
         )
         .overlay(
             RoundedRectangle(cornerRadius: 20, style: .continuous)
@@ -158,15 +183,19 @@ struct TicTacToeOptionsSheet: View {
     }
 }
 
-// Game mode enum
-enum TicTacToeGameMode: String, CaseIterable {
+// game mode enum
+enum TicTacToeGameMode: String, CaseIterable
+{
     case playerVsPlayer = "playerVsPlayer"
     case playerVsComputer = "playerVsComputer"
     
-    var displayName: String {
-        switch self {
+    var displayName: String
+    {
+        switch self
+        {
         case .playerVsPlayer:
             return "Player vs Player"
+            
         case .playerVsComputer:
             return "Player vs Computer"
         }

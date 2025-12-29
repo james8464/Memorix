@@ -1,21 +1,44 @@
+// humanised
+
 import SwiftUI
 import Foundation
 import SQLite3
 import Combine
 
-// displays the details for a flashcard set
 struct SetDetailView: View
 {
     let set: FlashcardSet
     let selectionPath: [Node]
     @StateObject private var model = SetDetailModel()
     @State private var showDeleteConfirm = false
-    @State private var showMemoryLadderError = false
+    @State private var showLadderError = false
     
     init(set: FlashcardSet, selectionPath: [Node] = [])
     {
         self.set = set
         self.selectionPath = selectionPath
+    }
+
+    @Environment(\.colorScheme) private var colorScheme
+    
+    private func forceForegroundColor(_ input: AttributedString, to color: Color) -> AttributedString
+    {
+        var _result = input
+        for _run in _result.runs
+        {
+            _result[_run.range].foregroundColor = color
+        }
+        return _result
+    }
+    
+    private var previewText: Color
+    {
+        return Color(NSColor.labelColor)
+    }
+    
+    private var previewSecondary: Color
+    {
+        return Color(NSColor.secondaryLabelColor)
     }
 
     var body: some View
@@ -26,28 +49,34 @@ struct SetDetailView: View
             {
                 Image(systemName: "rectangle.stack")
                     .font(.title2.weight(.semibold))
-                    .foregroundStyle(Color.white)
+                    .foregroundStyle(AppColors.primaryText)
                 Text(set.name)
                     .font(.title3.weight(.semibold))
-                    .foregroundStyle(Color.white)
+                    .foregroundStyle(AppColors.primaryText)
                     .lineLimit(2)
                     .multilineTextAlignment(.leading)
                     .fixedSize(horizontal: false, vertical: true)
                 
-                // Show lock icon if set is locked
-                if let username = UserSession.currentUsername,
-                   ItemLockManager.isLocked(itemType: "set", itemName: set.name, username: username)
+                if let _username = UserSession.currentUsername
                 {
-                    Image(systemName: "lock.fill")
-                        .font(.system(size: 14, weight: .semibold))
-                        .foregroundStyle(Color.white.opacity(0.7))
+                    let _isLocked = ItemLockManager.isLocked(itemType: "set", itemName: set.name, username: _username)
+                    if _isLocked
+                    {
+                        Image(systemName: "lock.fill")
+                            .font(.system(size: 14, weight: .semibold))
+                            .foregroundStyle(AppColors.secondaryText)
+                    }
                 }
                 Spacer()
                 HStack(spacing: 10)
                 {
-                    Button(action: {
-                        guard let username = UserSession.currentUsername else { return }
-                        AllSetsActions.requireUnlockIfLocked(itemType: "set", itemName: set.name, username: username)
+                    Button(action:
+                    {
+                        guard let _username = UserSession.currentUsername else
+                        {
+                            return
+                        }
+                        AllSetsActions.requireUnlockIfLocked(itemType: "set", itemName: set.name, username: _username)
                         {
                             AllSetsActions.rename(.set(set))
                         }
@@ -55,16 +84,19 @@ struct SetDetailView: View
                     {
                         Label("Rename", systemImage: "pencil")
                             .font(.system(size: 15, weight: .semibold))
-                            .foregroundStyle(Color.white)
+                            .foregroundStyle(AppColors.primaryText)
                             .padding(.vertical, 10)
                             .padding(.horizontal, 12)
-                            .glassEffect(.regular, in: .rect(cornerRadius: 12))
+                            .liquidGlassPill(cornerRadius: 12, fallbackMaterial: .ultraThinMaterial)
                     }
                     .buttonStyle(.plain)
                     Button(action:
                     {
-                        guard let username = UserSession.currentUsername else { return }
-                        AllSetsActions.requireUnlockIfLocked(itemType: "set", itemName: set.name, username: username)
+                        guard let _username = UserSession.currentUsername else
+                        {
+                            return
+                        }
+                        AllSetsActions.requireUnlockIfLocked(itemType: "set", itemName: set.name, username: _username)
                     {
                         NotificationCenter.default.post(name: .navigateToNewSetRequested, object: set)
                         }
@@ -72,15 +104,19 @@ struct SetDetailView: View
                     {
                         Label("Edit", systemImage: "square.and.pencil")
                             .font(.system(size: 15, weight: .semibold))
-                            .foregroundStyle(Color.white)
+                            .foregroundStyle(AppColors.primaryText)
                             .padding(.vertical, 10)
                             .padding(.horizontal, 12)
-                            .glassEffect(.regular, in: .rect(cornerRadius: 12))
+                            .liquidGlassPill(cornerRadius: 12, fallbackMaterial: .ultraThinMaterial)
                     }
                     .buttonStyle(.plain)
-                    Button(action: {
-                        guard let username = UserSession.currentUsername else { return }
-                        AllSetsActions.requireUnlockIfLocked(itemType: "set", itemName: set.name, username: username)
+                    Button(action:
+                    {
+                        guard let _username = UserSession.currentUsername else
+                        {
+                            return
+                        }
+                        AllSetsActions.requireUnlockIfLocked(itemType: "set", itemName: set.name, username: _username)
                         {
                             showDeleteConfirm = true
                         }
@@ -88,10 +124,14 @@ struct SetDetailView: View
                     {
                         Image(systemName: "trash")
                             .font(.system(size: 15, weight: .semibold))
-                            .foregroundStyle(Color.white)
+                            .foregroundStyle(AppColors.primaryText)
                             .padding(.vertical, 10)
                             .padding(.horizontal, 12)
-                            .glassEffect(.regular.tint(Color.red.opacity(0.45)), in: .rect(cornerRadius: 12))
+                            .liquidGlassPill(
+                                cornerRadius: 12,
+                                fallbackMaterial: .ultraThinMaterial,
+                                tint: Color.red.opacity(0.45)
+                            )
                     }
                     .buttonStyle(.plain)
                 }
@@ -100,35 +140,37 @@ struct SetDetailView: View
             ZStack
             {
                 RoundedRectangle(cornerRadius: 22, style: .continuous)
-                    .fill(Color.clear)
-                    .glassEffect(.regular, in: .rect(cornerRadius: 22))
+                    .fill(.ultraThinMaterial)
                     .overlay(
                         RoundedRectangle(cornerRadius: 22, style: .continuous)
-                            .stroke(Color.white.opacity(0.10), lineWidth: 1)
+                            .stroke(AppColors.borderColor, lineWidth: 1)
                     )
                 VStack(spacing: 10)
                 {
-                    if let term = model.firstTerm, let def = model.firstDefinition, (model.cardsCount ?? 0) > 0
+                    if let _term = model.firstTerm, let _def = model.firstDefinition, (model.cardsCount ?? 0) > 0
                     {
-                        Text(term)
+                        Text(forceForegroundColor(_term, to: previewText))
                             .multilineTextAlignment(.center)
-                        Text(def)
+                            .foregroundStyle(previewText)
+                        Text(forceForegroundColor(_def, to: previewSecondary))
                             .multilineTextAlignment(.center)
+                            .foregroundStyle(previewSecondary)
                     }
                     else if (model.cardsCount ?? 0) == 0
                     {
                         Text("Empty set")
                             .font(.headline.weight(.semibold))
-                            .foregroundStyle(Color.white.opacity(0.85))
+                            .foregroundStyle(previewSecondary)
                     }
                     else
                     {
                         Text("Preview unavailable")
                             .font(.headline.weight(.semibold))
-                            .foregroundStyle(Color.white.opacity(0.85))
+                            .foregroundStyle(previewSecondary)
                     }
                 }
                 .padding(.horizontal, 24)
+                .padding(.vertical, 16)
             }
             .frame(maxWidth: .infinity)
             .frame(height: 260)
@@ -136,31 +178,31 @@ struct SetDetailView: View
             {
                 Text("Flashcard Set: \(set.name)")
                     .font(.title2.weight(.semibold))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(AppColors.primaryText)
                 HStack(spacing: 18)
                 {
-                    if let created = model.createdAt
+                    if let _created = model.createdAt
                     {
                         HStack(spacing: 6)
                         {
                             Image(systemName: "calendar")
-                            Text("Created: \(created)")
+                            Text("Created: \(_created)")
                         }
-                        .foregroundStyle(Color.white.opacity(0.85))
+                        .foregroundStyle(AppColors.secondaryText)
                     }
-                    if let count = model.cardsCount
+                    if let _count = model.cardsCount
                     {
                         HStack(spacing: 6)
                         {
                             Image(systemName: "square.grid.2x2")
-                            Text("Cards: \(count)")
+                            Text("Cards: \(_count)")
                         }
-                        .foregroundStyle(Color.white.opacity(0.85))
+                        .foregroundStyle(AppColors.secondaryText)
                     }
                 }
                 .font(.subheadline)
             }
-            let gameModes = ["Flashcard", "Quiz", "Blocks", "Memory Ladder", "Tic Tac Toe"]
+            let _gameModes = ["Flashcard", "Quiz", "Blocks", "Memory Ladder", "Tic Tac Toe"]
             LazyVGrid(
                 columns: [
                     GridItem(.flexible(minimum: 120), spacing: 12),
@@ -170,44 +212,60 @@ struct SetDetailView: View
                 spacing: 12
             )
             {
-                ForEach(gameModes, id: \.self)
-                { title in
-                    Button(action: {
-                        guard let username = UserSession.currentUsername else { return }
-                        
-                        // Check if set is locked and require password before proceeding
-                        AllSetsActions.requireUnlockIfLocked(itemType: "set", itemName: set.name, username: username)
+                ForEach(_gameModes, id: \.self)
+                { _title in
+                    Button(action:
+                    {
+                        guard let _username = UserSession.currentUsername else
                         {
-                            // Unlocked or not locked, proceed with game mode
-                        if title == "Flashcard" {
+                            return
+                        }
+                        
+                        // check if set is locked and require password before proceeding
+                        AllSetsActions.requireUnlockIfLocked(itemType: "set", itemName: set.name, username: _username)
+                        {
+                            // unlocked or not locked, proceed with game mode
+                        if _title == "Flashcard"
+                        {
                             NotificationCenter.default.post(name: .startFlashcardMode, object: set)
-                        } else if title == "Quiz" {
+                        }
+                        else if _title == "Quiz"
+                        {
                             NotificationCenter.default.post(name: .startQuizMode, object: set)
-                        } else if title == "Blocks" {
+                        }
+                        else if _title == "Blocks"
+                        {
                             NotificationCenter.default.post(name: .startBlocksMode, object: set)
-                        } else if title == "Tic Tac Toe" {
+                        }
+                        else if _title == "Tic Tac Toe"
+                        {
                             NotificationCenter.default.post(name: .startTicTacToeMode, object: set)
-                        } else if title == "Memory Ladder" {
-                            // Check if set has at least 15 flashcards
-                            if let count = model.cardsCount, count >= 15 {
+                        }
+                        else if _title == "Memory Ladder"
+                        {
+                            // check if set has at least 15 flashcards
+                            if let _count = model.cardsCount, _count >= 15
+                            {
                                 NotificationCenter.default.post(name: .startMemoryLadderMode, object: set)
-                            } else {
-                                // Play error sound if system sounds are enabled
+                            }
+                            else
+                            {
+                                // play error sound if system sounds are enabled
                                 Sound.error()
                                 
-                                // Show error message
-                                showMemoryLadderError = true
+                                // show error message
+                                showLadderError = true
                                 }
                             }
                         }
                     })
                     {
-                        Text(title)
+                        Text(_title)
                             .font(.system(size: 15, weight: .semibold))
-                            .foregroundStyle(.white)
+                            .foregroundStyle(AppColors.primaryText)
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 10)
-                            .glassEffect(.regular, in: .rect(cornerRadius: 14))
+                            .liquidGlassPill(cornerRadius: 14, fallbackMaterial: .ultraThinMaterial)
                     }
                     .buttonStyle(.plain)
                 }
@@ -215,14 +273,23 @@ struct SetDetailView: View
             Spacer(minLength: 0)
         }
         .padding()
-        .onAppear { model.load(for: set) }
-        .onChange(of: set.id) { _, _ in model.load(for: set) }
-        .onReceive(NotificationCenter.default.publisher(for: .allSetsDataDidChange)) { _ in model.load(for: set) }
+        .onAppear
+        {
+            model.load(for: set)
+        }
+        .onChange(of: set.id)
+        { _, _ in
+            model.load(for: set)
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .allSetsDataDidChange))
+        { _ in
+            model.load(for: set)
+        }
         .confirmationDialog("Delete this set?", isPresented: $showDeleteConfirm, titleVisibility: .visible)
         {
             Button("Delete", role: .destructive)
             {
-                // Password check is already done in the button that triggers showDeleteConfirm
+                // password check is already done in the button that triggers showDeleteConfirm
                 AllSetsActions.delete(.set(set), selectionPath: selectionPath, skipPasswordCheck: true)
             }
             Button("Cancel", role: .cancel) {}
@@ -230,7 +297,7 @@ struct SetDetailView: View
         {
             Text("This action cannot be undone.")
         }
-        .alert("Insufficient Flashcards", isPresented: $showMemoryLadderError)
+        .alert("Insufficient Flashcards", isPresented: $showLadderError)
         {
             Button("OK", role: .cancel) { }
         } message:
@@ -246,10 +313,10 @@ struct SetDetailView: View
         HStack
         {
             Text(label)
-                .foregroundStyle(Color.white)
+                .foregroundStyle(AppColors.primaryText)
             Spacer()
             Text(value)
-                .foregroundStyle(Color.white.opacity(0.8))
+                .foregroundStyle(AppColors.secondaryText)
                 .multilineTextAlignment(.trailing)
         }
     }
@@ -280,72 +347,104 @@ final class SetDetailModel: ObservableObject
         relativePath = nil
         firstTerm = nil
         firstDefinition = nil
-        guard let setURL = UserSession.getSetURL(for: set.name),
-              let root = UserSession.getCurrentUserRoot() else { return }
-        filePath = setURL.path
-        let relPrefix = root.path.hasSuffix("/") ? root.path : root.path + "/"
-        relativePath = setURL.path.replacingOccurrences(of: relPrefix, with: "")
-        if let attrs = try? FileOperations.attributesOfItem(atPath: setURL.path), let size = attrs[.size] as? NSNumber
+        guard let _setURL = UserSession.getSetURL(for: set.name),
+              let _root = UserSession.getCurrentUserRoot() else
         {
-            fileSize = humanReadableByteCount(size.int64Value)
+            return
         }
-        if let data = try? Data(contentsOf: setURL), let json = try? JSONSerialization.jsonObject(with: data, options: []) as? [String: Any], let cardsAny = json["cards"] as? [Any]
+        filePath = _setURL.path
+        let _relPrefix = _root.path.hasSuffix("/") ? _root.path : _root.path + "/"
+        relativePath = _setURL.path.replacingOccurrences(of: _relPrefix, with: "")
+        if let _attrs = try? FileOperations.attributesOfItem(atPath: _setURL.path), let _size = _attrs[.size] as? NSNumber
         {
-            cardsCount = cardsAny.count
-            if let first = cardsAny.first as? [String: Any]
+            fileSize = humanReadableByteCount(_size.int64Value)
+        }
+        if let _data = try? Data(contentsOf: _setURL), let _json = try? JSONSerialization.jsonObject(with: _data, options: []) as? [String: Any], let _cardsAny = _json["cards"] as? [Any]
+        {
+            cardsCount = _cardsAny.count
+            if let _first = _cardsAny.first as? [String: Any]
             {
-                let termKeys = ["term", "front", "question", "prompt"]
-                let defKeys = ["definition", "back", "answer", "response"]
-                if let termString = termKeys.compactMap({ key in first[key] as? String }).first,
-                   let defString = defKeys.compactMap({ key in first[key] as? String }).first
+                let _termKeys = ["term", "front", "question", "prompt"]
+                let _defKeys = ["definition", "back", "answer", "response"]
+                if let _termString = _termKeys.compactMap({ _key in
+                    _first[_key] as? String
+                }).first,
+                   let _defString = _defKeys.compactMap({ _key in
+                    _first[_key] as? String
+                }).first
                 {
                     firstTerm = MarkupParser.parseSavedMarkup(
-                        termString,
+                        _termString,
                         defaultFontSize: 24,
                         defaultFontWeight: .bold,
-                        defaultTextColor: .white
+                        defaultTextColor: Color(NSColor.labelColor)
                     )
                     firstDefinition = MarkupParser.parseSavedMarkup(
-                        defString,
+                        _defString,
                         defaultFontSize: 18,
                         defaultFontWeight: .regular,
-                        defaultTextColor: Color.white.opacity(0.85)
+                        defaultTextColor: Color(NSColor.secondaryLabelColor)
                     )
                 }
             }
         }
-        do { _ = try DatabaseManager.ensureDatabaseExists() } catch { return }
-        var db: OpaquePointer?
-        guard sqlite3_open(DatabaseManager.databaseURL.path, &db) == SQLITE_OK else { return }
-        defer { if let db { sqlite3_close(db) } }
-        guard let username = UserSession.currentUsername,
-              let userId = dbUserId(for: username, db: db) else { return }
-        let selectSetSQL = "SELECT id, folder_id, created_at, updated_at FROM flashcard_sets WHERE user_id=? AND file_path=? LIMIT 1;"
-        var stmt: OpaquePointer?
-        if sqlite3_prepare_v2(db, selectSetSQL, -1, &stmt, nil) == SQLITE_OK
+        do
         {
-            sqlite3_bind_int64(stmt, 1, sqlite3_int64(userId))
-            sqlite3_bind_text(stmt, 2, (setURL.path as NSString).utf8String, -1, nil)
-            if sqlite3_step(stmt) == SQLITE_ROW
+            _ = try DatabaseManager.ensureDatabaseExists()
+        }
+        catch
+        {
+            return
+        }
+        var _db: OpaquePointer?
+        guard sqlite3_open(DatabaseManager.databaseURL.path, &_db) == SQLITE_OK else
+        {
+            return
+        }
+        defer
+        {
+            if let _db
             {
-                let folderIdValue = sqlite3_column_type(stmt, 1) == SQLITE_NULL ? nil : Int(sqlite3_column_int64(stmt, 1))
-                if let cStr = sqlite3_column_text(stmt, 2) { createdAt = parseISO8601(String(cString: cStr)) }
-                if let uStr = sqlite3_column_text(stmt, 3) { updatedAt = parseISO8601(String(cString: uStr)) }
-                if let folderId = folderIdValue
+                sqlite3_close(_db)
+            }
+        }
+        guard let _username = UserSession.currentUsername,
+              let _userId = dbUserId(for: _username, db: _db) else
+        {
+            return
+        }
+        let _selectSetSQL = "SELECT id, folder_id, created_at, updated_at FROM flashcard_sets WHERE user_id=? AND file_path=? LIMIT 1;"
+        var _stmt: OpaquePointer?
+        if sqlite3_prepare_v2(_db, _selectSetSQL, -1, &_stmt, nil) == SQLITE_OK
+        {
+            sqlite3_bind_int64(_stmt, 1, sqlite3_int64(_userId))
+            sqlite3_bind_text(_stmt, 2, (_setURL.path as NSString).utf8String, -1, nil)
+            if sqlite3_step(_stmt) == SQLITE_ROW
+            {
+                let _folderIdValue = sqlite3_column_type(_stmt, 1) == SQLITE_NULL ? nil : Int(sqlite3_column_int64(_stmt, 1))
+                if let _cStr = sqlite3_column_text(_stmt, 2)
                 {
-                    let selectFolderSQL = "SELECT name FROM folders WHERE id=? LIMIT 1;"
-                    var stmt2: OpaquePointer?
-                    if sqlite3_prepare_v2(db, selectFolderSQL, -1, &stmt2, nil) == SQLITE_OK
+                    createdAt = parseISO8601(String(cString: _cStr))
+                }
+                if let _uStr = sqlite3_column_text(_stmt, 3)
+                {
+                    updatedAt = parseISO8601(String(cString: _uStr))
+                }
+                if let _folderId = _folderIdValue
+                {
+                    let _selectFolderSQL = "SELECT name FROM folders WHERE id=? LIMIT 1;"
+                    var _stmt2: OpaquePointer?
+                    if sqlite3_prepare_v2(_db, _selectFolderSQL, -1, &_stmt2, nil) == SQLITE_OK
                     {
-                        sqlite3_bind_int64(stmt2, 1, sqlite3_int64(folderId))
-                        if sqlite3_step(stmt2) == SQLITE_ROW
+                        sqlite3_bind_int64(_stmt2, 1, sqlite3_int64(_folderId))
+                        if sqlite3_step(_stmt2) == SQLITE_ROW
                         {
-                            if let nameC = sqlite3_column_text(stmt2, 0)
+                            if let _nameC = sqlite3_column_text(_stmt2, 0)
                             {
-                                folderName = String(cString: nameC)
+                                folderName = String(cString: _nameC)
                             }
                         }
-                        sqlite3_finalize(stmt2)
+                        sqlite3_finalize(_stmt2)
                     }
                 }
                 else
@@ -353,21 +452,27 @@ final class SetDetailModel: ObservableObject
                     folderName = "(None)"
                 }
             }
-            sqlite3_finalize(stmt)
+            sqlite3_finalize(_stmt)
         }
     }
 
     // gets the user id from the database
     private func dbUserId(for username: String, db: OpaquePointer?) -> Int?
     {
-        let sql = "SELECT id FROM users WHERE username=? LIMIT 1;"
-        var stmt: OpaquePointer?
-        guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else { return nil }
-        defer { sqlite3_finalize(stmt) }
-        sqlite3_bind_text(stmt, 1, (username as NSString).utf8String, -1, nil)
-        if sqlite3_step(stmt) == SQLITE_ROW
+        let _sql = "SELECT id FROM users WHERE username=? LIMIT 1;"
+        var _stmt: OpaquePointer?
+        guard sqlite3_prepare_v2(db, _sql, -1, &_stmt, nil) == SQLITE_OK else
         {
-            return Int(sqlite3_column_int64(stmt, 0))
+            return nil
+        }
+        defer
+        {
+            sqlite3_finalize(_stmt)
+        }
+        sqlite3_bind_text(_stmt, 1, (username as NSString).utf8String, -1, nil)
+        if sqlite3_step(_stmt) == SQLITE_ROW
+        {
+            return Int(sqlite3_column_int64(_stmt, 0))
         }
         return nil
     }
@@ -375,32 +480,32 @@ final class SetDetailModel: ObservableObject
     // formats a byte count as a human readable string
     private func humanReadableByteCount(_ bytes: Int64) -> String
     {
-        let units = ["B", "KB", "MB", "GB", "TB"]
-        var b = Double(bytes)
-        var i = 0
-        while b >= 1024 && i < units.count - 1
+        let _units = ["B", "KB", "MB", "GB", "TB"]
+        var _b = Double(bytes)
+        var _i = 0
+        while _b >= 1024 && _i < _units.count - 1
         {
-            b /= 1024
-            i += 1
+            _b /= 1024
+            _i += 1
         }
-        return String(format: i == 0 ? "%.0f %@" : "%.1f %@", b, units[i])
+        return String(format: _i == 0 ? "%.0f %@" : "%.1f %@", _b, _units[_i])
     }
 
     // parses an ISO8601 date string to a readable format
     private func parseISO8601(_ s: String) -> String
     {
-        let fmt = DateFormatter()
-        fmt.locale = Locale(identifier: "en_US_POSIX")
-        fmt.timeZone = TimeZone(secondsFromGMT: 0)
-        fmt.dateFormat = "yyyy-MM-dd'T'HH:mm:ss.SSS'Z'"
-        if let d = fmt.date(from: s)
+        let _fmt = DateFormatter()
+        _fmt.locale = Locale(identifier: "en_US_POSIX")
+        _fmt.timeZone = TimeZone(secondsFromGMT: 0)
+        _fmt.dateFormat = "yyyy-MM-dd'T'HH:mm:ss.SSS'Z'"
+        if let _d = _fmt.date(from: s)
         {
-            let out = DateFormatter()
-            out.locale = Locale.current
-            out.timeZone = TimeZone.current
-            out.dateStyle = .medium
-            out.timeStyle = .short
-            return out.string(from: d)
+            let _out = DateFormatter()
+            _out.locale = Locale.current
+            _out.timeZone = TimeZone.current
+            _out.dateStyle = .medium
+            _out.timeStyle = .short
+            return _out.string(from: _d)
         }
         return s
     }

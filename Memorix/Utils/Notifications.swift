@@ -1,3 +1,5 @@
+// humanised
+
 import Foundation
 import SwiftUI
 import SQLite3
@@ -6,28 +8,22 @@ import AppKit
 
 fileprivate let SQLITE_TRANSIENT = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
 
-// MARK: - achievement notification manager
-
-// manages achievement notifications using macOS Notification Center
 final class AchievementNotificationManager
 {
     static let shared = AchievementNotificationManager()
     private init()
     {
-        // request notification permission on first use
         requestNotificationPermission()
     }
     
-    // requests permission to send notifications from the user
     private func requestNotificationPermission()
     {
         UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge])
-        { _granted, _error in
-            // permission requested, result doesn't matter for now
+        {
+            _granted, _error in
         }
     }
     
-    // shows a macOS system notification when achievements are unlocked
     func notifyAchievementsUnlocked(achievementKeys: [String], completion: (() -> Void)? = nil)
     {
         if achievementKeys.isEmpty
@@ -35,18 +31,13 @@ final class AchievementNotificationManager
             return
         }
         
-        // load achievement details from database (do this on background thread)
         DispatchQueue.global(qos: .userInitiated).async
         {
             let _achievements = self.loadAchievementDetails(keys: achievementKeys)
             
-            // switch back to main thread for UI updates
             DispatchQueue.main.async
             {
-                // show system notification
                 self.showSystemNotification(achievements: _achievements)
-                
-                // play achievement sound
                 Sound.success()
                 
                 // call completion if provided
@@ -85,7 +76,7 @@ final class AchievementNotificationManager
         
         // build the SQL query with placeholders
         var _placeholders: [String] = []
-        for _key in keys
+        for _ in keys
         {
             _placeholders.append("?")
         }
@@ -123,7 +114,7 @@ final class AchievementNotificationManager
         return _results
     }
     
-    // shows a macOS system notification via Notification Center
+    // show a macOS system notification via Notification Center
     private func showSystemNotification(achievements: [(title: String, description: String, icon: String)])
     {
         if achievements.isEmpty
@@ -142,7 +133,8 @@ final class AchievementNotificationManager
         {
             let _achievement = achievements[0]
             _content.title = "Achievement Unlocked!"
-            _content.body = "\(_achievement.title) - \(_achievement.description)"
+            _content.body = _achievement.title
+            // Note: hiddenPreviewsBodyPlaceholder is iOS-only, not available on macOS
         }
         else
         {
@@ -158,6 +150,7 @@ final class AchievementNotificationManager
             {
                 _content.body = "\(_first.title) and \(_remaining) more achievements"
             }
+            // Note: hiddenPreviewsBodyPlaceholder is iOS-only, not available on macOS
         }
         
         _content.categoryIdentifier = "ACHIEVEMENT"
@@ -175,15 +168,32 @@ final class AchievementNotificationManager
         
         // schedule the notification
         _center.add(_request)
-        { _error in
-            // notification scheduled (or failed silently)
+        {
+            [weak self] _error in
+            if _error == nil
+            {
+                // Increment badge when notification is sent (per HIG)
+                self?.incrementBadgeForNotification()
+            }
+        }
+    }
+    
+    // increment badge count when notification is sent
+    private func incrementBadgeForNotification()
+    {
+        let _center = UNUserNotificationCenter.current()
+        _center.getDeliveredNotifications { _notifications in
+            let _badgeCount = _notifications.count + 1
+            DispatchQueue.main.async {
+                UNUserNotificationCenter.current().setBadgeCount(_badgeCount)
+            }
         }
     }
 }
 
-// MARK: - notification scheduler
+// notification scheduler
 
-// manages scheduled notifications for study reminders and streak alerts
+// manage scheduled notifications for study reminders and streak alerts
 final class NotificationScheduler
 {
     static let shared = NotificationScheduler()
@@ -199,32 +209,23 @@ final class NotificationScheduler
         cleanupOldCounts()
     }
     
-    // sets up notification categories for actions
+    // set up notification categories for actions
     private func setupNotificationCategories()
     {
-        let openAction = UNNotificationAction(
-            identifier: "OPEN_APP",
-            title: "Open Memorix",
-            options: .foreground
-        )
-        
-        let studyAction = UNNotificationAction(
-            identifier: "START_STUDY",
-            title: "Start Studying",
-            options: .foreground
-        )
-        
-        let category = UNNotificationCategory(
+        // Remove "Open Memorix" action per HIG - tapping notification already opens app
+        // Remove "Start Studying" action as it also just opens the app
+        // Per HIG: "Avoid providing an action that merely opens your app"
+        let _category = UNNotificationCategory(
             identifier: "STUDY_REMINDER",
-            actions: [openAction, studyAction],
+            actions: [], // No actions - tapping notification opens app to relevant content
             intentIdentifiers: [],
             options: []
         )
         
-        notificationCenter.setNotificationCategories([category])
+        notificationCenter.setNotificationCategories([_category])
     }
     
-    // loads notification counts from UserDefaults
+    // load notification counts from UserDefaults
     private func loadNotificationCounts()
     {
         if let _data = UserDefaults.standard.data(forKey: countsKey)
@@ -241,7 +242,7 @@ final class NotificationScheduler
         }
     }
     
-    // saves notification counts to UserDefaults
+    // save notification counts to UserDefaults
     private func saveNotificationCounts()
     {
         do
@@ -255,7 +256,7 @@ final class NotificationScheduler
         }
     }
     
-    // cleans up notification counts older than today
+    // clean up notification counts older than today
     private func cleanupOldCounts()
     {
         let _formatter = DateFormatter()
@@ -275,7 +276,7 @@ final class NotificationScheduler
         saveNotificationCounts()
     }
     
-    // gets today's date string for tracking
+    // get today's date string for tracking
     private func todayString() -> String
     {
         let _formatter = DateFormatter()
@@ -283,7 +284,7 @@ final class NotificationScheduler
         return _formatter.string(from: Date())
     }
     
-    // gets the current notification count for today
+    // get the current notification count for today
     private func getTodayCount() -> Int
     {
         let _today = todayString()
@@ -294,7 +295,7 @@ final class NotificationScheduler
         return 0
     }
     
-    // increments today's notification count
+    // increment today's notification count
     private func incrementTodayCount()
     {
         let _today = todayString()
@@ -303,35 +304,36 @@ final class NotificationScheduler
         saveNotificationCounts()
     }
     
-    // checks if we can send a notification (respects max per day)
-    private func canSendNotification(maxPerDay: Int) -> Bool
+    // check if we can send a notification
+    private func canSendNotification() -> Bool
     {
-        let _todayCount = getTodayCount()
-        return _todayCount < maxPerDay
+        return true
     }
     
-    // requests notification permission if not already granted
+    // request notification permission if not already granted
     func requestPermissionIfNeeded(completion: ((Bool) -> Void)? = nil)
     {
         notificationCenter.getNotificationSettings 
-        { _settings in
+        {
+            _settings in
             if _settings.authorizationStatus == .notDetermined
             {
                 // permission not asked yet, request it
-                self.notificationCenter.requestAuthorization(options: [.alert, .sound, .badge])
-                { _granted, _error in
-                    if _error != nil
+                Task
+                {
+                    do
+                    {
+                        let _granted = try await self.notificationCenter.requestAuthorization(options: [.alert, .sound, .badge])
+                        if completion != nil
+                        {
+                            completion!(_granted)
+                        }
+                    }
+                    catch
                     {
                         if completion != nil
                         {
                             completion!(false)
-                        }
-                    }
-                    else
-                    {
-                        if completion != nil
-                        {
-                            completion!(_granted)
                         }
                     }
                 }
@@ -348,7 +350,7 @@ final class NotificationScheduler
         }
     }
     
-    // updates all scheduled notifications based on current settings
+    // update all scheduled notifications based on current settings
     func updateScheduledNotifications(settings: UserSettings, userId: Int)
     {
         // cancel all existing notifications first
@@ -375,7 +377,7 @@ final class NotificationScheduler
         }
     }
     
-    // schedules daily study reminders
+    // schedule daily study reminders
     private func scheduleDailyStudyReminders(time: Date, includeWeekends: Bool)
     {
         let _calendar = Calendar.current
@@ -406,19 +408,21 @@ final class NotificationScheduler
             _content.body = "Don't forget to review your flashcards today"
             _content.sound = .default
             _content.categoryIdentifier = "STUDY_REMINDER"
+            // Note: hiddenPreviewsBodyPlaceholder is iOS-only, not available on macOS
             
             let _identifier = "daily_reminder_\(_weekday)"
             let _request = UNNotificationRequest(identifier: _identifier, content: _content, trigger: _trigger)
             
             notificationCenter.add(_request) 
-            { _error in
+            {
+                _error in
                 // notification scheduled (or failed silently)
             }
         }
     }
     
-    // schedules streak reminders (evening check if no session today)
-    // only schedules if user is signed in (has valid remembered login)
+    // schedule streak reminders (evening check if no session today)
+    // only schedule if user is signed in (has valid remembered login)
     private func scheduleStreakReminders(userId: Int)
     {
         // only schedule if user is signed in (has "Remember me" checked)
@@ -455,6 +459,7 @@ final class NotificationScheduler
         _content.body = "Complete a study session today to keep your streak alive"
         _content.sound = .default
         _content.categoryIdentifier = "STUDY_REMINDER"
+        // Note: hiddenPreviewsBodyPlaceholder is iOS-only, not available on macOS
         
         // add user info to check streak when notification fires
         _content.userInfo = ["type": "streak_reminder", "userId": userId, "username": _rememberedUsername]
@@ -463,15 +468,20 @@ final class NotificationScheduler
         let _request = UNNotificationRequest(identifier: _identifier, content: _content, trigger: _trigger)
         
         notificationCenter.add(_request) 
-        { _error in
-            // notification scheduled (or failed silently)
+        {
+            [weak self] _error in
+            if _error == nil
+            {
+                // Increment badge when notification is scheduled (per HIG)
+                self?.incrementBadgeForNotification()
+            }
         }
     }
     
-    // sends a streak reminder notification if user hasn't studied today
-    func sendStreakReminderIfNeeded(userId: Int, maxPerDay: Int, currentStreak: Int)
+    // send a streak reminder notification if user hasn't studied today
+    func sendStreakReminderIfNeeded(userId: Int, currentStreak: Int)
     {
-        if !canSendNotification(maxPerDay: maxPerDay)
+        if !canSendNotification()
         {
             return
         }
@@ -501,37 +511,42 @@ final class NotificationScheduler
         
         _content.sound = .default
         _content.categoryIdentifier = "STUDY_REMINDER"
+        // Note: hiddenPreviewsBodyPlaceholder is iOS-only, not available on macOS
         
         let _uuid = UUID().uuidString
         let _identifier = "streak_reminder_\(_uuid)"
         let _request = UNNotificationRequest(identifier: _identifier, content: _content, trigger: nil)
         
         notificationCenter.add(_request) 
-        { [weak self] _error in
+        {
+            [weak self] _error in
             if _error == nil
             {
                 self?.incrementTodayCount()
+                // Increment badge when notification is sent (per HIG)
+                self?.incrementBadgeForNotification()
             }
         }
     }
     
-    // cancels all scheduled notifications
+    // cancel all scheduled notifications
     func cancelAllNotifications()
     {
         notificationCenter.removeAllPendingNotificationRequests()
     }
     
-    // cancels specific notification types
+    // cancel specific notification types
     func cancelNotifications(identifiers: [String])
     {
         notificationCenter.removePendingNotificationRequests(withIdentifiers: identifiers)
     }
     
-    // lists all pending notification requests (for debugging)
+    // list all pending notification requests (for debugging)
     func listPendingNotifications(completion: @escaping ([String]) -> Void)
     {
         notificationCenter.getPendingNotificationRequests 
-        { _requests in
+        {
+            _requests in
             var _identifiers: [String] = []
             for _request in _requests
             {
@@ -541,11 +556,22 @@ final class NotificationScheduler
             completion(_identifiers)
         }
     }
+    
+    // increment badge count when notification is sent (per HIG)
+    private func incrementBadgeForNotification()
+    {
+        notificationCenter.getDeliveredNotifications { _notifications in
+            let _badgeCount = _notifications.count + 1
+            DispatchQueue.main.async {
+                UNUserNotificationCenter.current().setBadgeCount(_badgeCount)
+            }
+        }
+    }
 }
 
-// MARK: - notification delegate
+// notification delegate
 
-// handles notification delivery and filters streak reminders based on user state
+// handle notification delivery and filter streak reminders based on user state
 class MemorixNotificationDelegate: NSObject, UNUserNotificationCenterDelegate 
 {
     static let shared = MemorixNotificationDelegate()
@@ -564,6 +590,7 @@ class MemorixNotificationDelegate: NSObject, UNUserNotificationCenterDelegate
     ) 
     {
         let _userInfo = notification.request.content.userInfo
+        let _categoryIdentifier = notification.request.content.categoryIdentifier
         
         // check if this is a streak reminder
         if let _type = _userInfo["type"] as? String, _type == "streak_reminder"
@@ -618,13 +645,49 @@ class MemorixNotificationDelegate: NSObject, UNUserNotificationCenterDelegate
                 return
             }
             
-            // all conditions met - show the notification
-            completionHandler([.banner, .sound, .badge])
+            // App is in foreground - handle gracefully per HIG
+            // For non-critical notifications (reminders), only increment badge
+            // For critical notifications (achievements), show banner
+            if _categoryIdentifier == "ACHIEVEMENT"
+            {
+                // Achievement notifications are critical - show banner
+                incrementBadge()
+                completionHandler([.banner, .sound, .badge])
+            }
+            else
+            {
+                // Reminder notifications - handle gracefully, just increment badge
+                incrementBadge()
+                completionHandler([.badge]) // Only badge, no banner/sound when app is in foreground
+            }
         }
         else
         {
-            // not a streak reminder, show normally
-            completionHandler([.banner, .sound, .badge])
+            // Not a streak reminder
+            if _categoryIdentifier == "ACHIEVEMENT"
+            {
+                // Achievement notifications are critical - show banner
+                incrementBadge()
+                completionHandler([.banner, .sound, .badge])
+            }
+            else
+            {
+                // Other notifications - handle gracefully when app is in foreground
+                incrementBadge()
+                completionHandler([.badge]) // Only badge, no banner/sound when app is in foreground
+            }
+        }
+    }
+    
+    // increment badge count for unread notifications
+    private func incrementBadge()
+    {
+        let _center = UNUserNotificationCenter.current()
+        _center.getDeliveredNotifications { _notifications in
+            let _badgeCount = _notifications.count
+            DispatchQueue.main.async {
+                UNUserNotificationCenter.current().setBadgeCount(_badgeCount + 1)
+            }
         }
     }
     
@@ -635,11 +698,21 @@ class MemorixNotificationDelegate: NSObject, UNUserNotificationCenterDelegate
         withCompletionHandler completionHandler: @escaping () -> Void
     ) 
     {
+        // Clear badge when user interacts with notification (per HIG)
+        // Badge should be cleared when notifications are viewed
+        center.getDeliveredNotifications { _notifications in
+            // Remove the notification that was interacted with
+            let _remainingCount = max(0, _notifications.count - 1)
+            DispatchQueue.main.async {
+                UNUserNotificationCenter.current().setBadgeCount(_remainingCount)
+            }
+        }
+        
         completionHandler()
     }
 }
 
-// MARK: - date formatter extension
+// date formatter extension
 
 extension DateFormatter
 {

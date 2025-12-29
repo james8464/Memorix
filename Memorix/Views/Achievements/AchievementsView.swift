@@ -1,3 +1,5 @@
+// humanised
+
 import Foundation
 import SwiftUI
 import AppKit
@@ -32,7 +34,8 @@ struct AchievementsView: View
                 Spacer()
                 Picker("Filter", selection: $filter)
                 {
-                    ForEach(Filter.allCases, id: \.self) { f in
+                    ForEach(Filter.allCases, id: \.self)
+                    { f in
                         Text(f.rawValue).tag(f)
                     }
                 }
@@ -40,8 +43,9 @@ struct AchievementsView: View
                 .frame(width: 260)
             }
             .padding(.horizontal)
+            .padding(.top, 24)
             
-            // Summary Section
+            // summary section
             if totalAchievements > 0
             {
                 summarySection
@@ -75,6 +79,7 @@ struct AchievementsView: View
             }
             .scrollIndicators(.never)
         }
+        .ignoresSafeArea(.container, edges: .top)
         .onAppear { load() }
     }
     
@@ -107,13 +112,12 @@ struct AchievementsView: View
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(16)
         .background(
-            RoundedRectangle(cornerRadius: 16)
-                .fill(Color.clear)
-                .glassEffect(.regular, in: .rect(cornerRadius: 16))
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                .fill(.ultraThinMaterial)
                 .shadow(color: AppColors.textShadowColor, radius: 16, x: 0, y: 8)
         )
         .overlay(
-            RoundedRectangle(cornerRadius: 16)
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
                 .stroke(AppColors.borderColor, lineWidth: 1)
         )
     }
@@ -229,8 +233,7 @@ private struct AchievementCard: View
             ZStack
             {
                 Circle()
-                    .fill(isLocked ? Color.clear : AppColors.accentColor.opacity(0.12))
-                    .glassEffect(.regular, in: .circle)
+                    .fill(isLocked ? AnyShapeStyle(Material.ultraThinMaterial) : AnyShapeStyle(AppColors.accentColor.opacity(0.12)))
                     .overlay(
                         Circle()
                             .stroke(
@@ -271,8 +274,7 @@ private struct AchievementCard: View
         .padding(16)
         .background(
             RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .fill(Color.clear)
-                .glassEffect(.regular, in: .rect(cornerRadius: 16))
+                .fill(.ultraThinMaterial)
         )
         .overlay(
             RoundedRectangle(cornerRadius: 16, style: .continuous)

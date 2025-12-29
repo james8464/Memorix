@@ -1,13 +1,31 @@
+// humanised
+
 import Foundation
 
-// notification for navigating to all sets
 extension Notification.Name
 {
     static let navigateToAllSetsRequested =
     Notification.Name("SearchNavigation.NavigateToAllSetsRequested")
+    
+    static let navigateToAchievementsRequested =
+    Notification.Name("SearchNavigation.NavigateToAchievementsRequested")
+    
+    static let navigateToSettingsRequested =
+    Notification.Name("SearchNavigation.NavigateToSettingsRequested")
+    
+    static let navigateToHomeRequested =
+    Notification.Name("SearchNavigation.NavigateToHomeRequested")
+    
+    static let navigateToStatsRequested =
+    Notification.Name("SearchNavigation.NavigateToStatsRequested")
+    
+    static let saveSetRequested =
+    Notification.Name("SearchNavigation.SaveSetRequested")
+    
+    static let importSetRequested =
+    Notification.Name("SearchNavigation.ImportSetRequested")
 }
 
-// coordinates navigation for search hits
 final class SearchNavigationCoordinator
 {
     static let shared = SearchNavigationCoordinator()
@@ -15,13 +33,24 @@ final class SearchNavigationCoordinator
 
     private init() {}
 
-    // Called when a search hit is selected
     func handleSelected(_ hit: SearchHit)
     {
         pendingHit = hit
-        NotificationCenter.default.post(
-            name: .navigateToAllSetsRequested,
-            object: hit
-        )
+        if hit.type == "achievement"
+        {
+            let _notification = Notification(
+                name: .navigateToAchievementsRequested,
+                object: hit
+            )
+            NotificationCenter.default.post(_notification)
+        }
+        else
+        {
+            let _notification = Notification(
+                name: .navigateToAllSetsRequested,
+                object: hit
+            )
+            NotificationCenter.default.post(_notification)
+        }
     }
 }

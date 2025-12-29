@@ -1,6 +1,7 @@
+// humanised
+
 import SwiftUI
 
-// toolbar for formatting text in the editor
 struct FormattingToolbar: View
 {
     @Binding var boldActionTick: Int
@@ -21,37 +22,57 @@ struct FormattingToolbar: View
     {
         VStack(spacing: 12)
         {
-            formatButton("bold") { boldActionTick += 1 }
-            formatButton("italic") { italicActionTick += 1 }
-            formatButton("underline") { underlineActionTick += 1 }
-            formatButton("strikethrough") { strikeActionTick += 1 }
+            formatButton("bold")
+            {
+                boldActionTick += 1
+            }
+            formatButton("italic")
+            {
+                italicActionTick += 1
+            }
+            formatButton("underline")
+            {
+                underlineActionTick += 1
+            }
+            formatButton("strikethrough")
+            {
+                strikeActionTick += 1
+            }
             Divider().overlay(AppColors.dividerColor)
-            formatButton("paintbrush") { showHighlightMenu.toggle() }
-                .popover(isPresented: $showHighlightMenu)
-                {
-                    highlightMenu
-                }
-            formatButton("paintpalette") { showTextColorMenu.toggle() }
-                .popover(isPresented: $showTextColorMenu)
-                {
-                    textColorMenu
-                }
-            formatButton("textformat.subscript") { subscriptActionTick += 1 }
-            formatButton("textformat.superscript") { superscriptActionTick += 1 }
+            formatButton("paintbrush")
+            {
+                showHighlightMenu.toggle()
+            }
+            .popover(isPresented: $showHighlightMenu)
+            {
+                highlightMenu
+            }
+            formatButton("paintpalette")
+            {
+                showTextColorMenu.toggle()
+            }
+            .popover(isPresented: $showTextColorMenu)
+            {
+                textColorMenu
+            }
+            formatButton("textformat.subscript")
+            {
+                subscriptActionTick += 1
+            }
+            formatButton("textformat.superscript")
+            {
+                superscriptActionTick += 1
+            }
         }
-        // size of the toolbar
         .padding(10)
-        .frame(maxHeight: 560, alignment: .top)
         .background(
             RoundedRectangle(cornerRadius: 18, style: .continuous)
-                .fill(Color.clear)
-                .glassEffect(.regular, in: .rect(cornerRadius: 18))
+                .fill(.ultraThinMaterial)
                 .shadow(color: AppColors.textShadowColor, radius: 16, x: 0, y: 8)
         )
         .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
     }
 
-    // menu for selecting highlight colour
     private var highlightMenu: some View
     {
         VStack(alignment: .leading, spacing: 8)
@@ -61,7 +82,13 @@ struct FormattingToolbar: View
                 .foregroundStyle(.secondary)
             HStack(spacing: 10)
             {
-                let _options: [(Color, String)] = [(.yellow, "yellow"), (.green, "green"), (.pink, "pink"), (.blue, "blue")]
+                let _options: [(Color, String)] =
+                    [
+                        (.yellow, "yellow"),
+                        (.green, "green"),
+                        (.pink, "pink"),
+                        (.blue, "blue")
+                    ]
                 ForEach(_options.indices, id: \.self)
                 { _i in
                     let _color = _options[_i].0
@@ -70,7 +97,10 @@ struct FormattingToolbar: View
                     {
                         selectedHighlightColor = _color
                         showHighlightMenu = false
-                        DispatchQueue.main.async { highlightActionTick += 1 }
+                        DispatchQueue.main.async
+                        {
+                            highlightActionTick += 1
+                        }
                     }
                     label:
                     {

@@ -1,3 +1,5 @@
+// humanised
+
 import SwiftUI
 import Foundation
 
@@ -9,70 +11,91 @@ struct FlashcardReviewStatsView: View
     @State private var allSessions: [FRSessionSummary] = []
     @State private var errorMessage: String?
     @State private var selectedSessionDetail: FRSessionDetail? = nil
+    @State private var isPrimingSession = true
+    @ObservedObject private var loginPersistence = LoginPersistenceManager.shared
 
     private let frDao = FRSessionDAO.shared
 
     var body: some View
     {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 20) {
-                if let error = errorMessage {
+        ScrollView
+        {
+            VStack(alignment: .leading, spacing: 20)
+            {
+                if let _error = errorMessage
+                {
                     StatsEmptyStateView(
                         title: "Unable to load analytics",
-                        message: error,
+                        message: _error,
                         icon: "exclamationmark.triangle",
                         actionTitle: nil,
                         action: nil
                     )
-                } else if let data = analyticsData {
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text("Flashcard Review Analytics")
-                            .font(.largeTitle)
-                            .fontWeight(.bold)
-                        Text("Review performance and progress insights")
-                            .font(.subheadline)
-                            .foregroundColor(.secondary)
+                }
+                else if let _data = analyticsData
+                {
+                    VStack(alignment: .leading, spacing: 24)
+                    {
+                        StatsHeader(
+                            title: "Flashcard Review Analytics",
+                            subtitle: "Review performance and progress insights"
+                        )
+
+                        LazyVGrid(
+                            columns: [GridItem(.adaptive(minimum: 220), spacing: 16)],
+                            spacing: 16
+                        )
+                    {
+                        StatCard(title: "Total Sessions", value: "\(_data.totalSessions)", icon: "rectangle.stack", color: .blue)
+                        StatCard(title: "Cards Reviewed", value: "\(_data.totalReviewed)", icon: "square.on.square", color: .green)
+                        StatCard(title: "Correct", value: "\(_data.totalCorrect)", icon: "checkmark.seal.fill", color: .teal)
+                        StatCard(title: "Avg Accuracy", value: String(format: "%.1f%%", _data.averageAccuracy * 100), icon: "target", color: .purple)
                     }
-                    .padding(.horizontal)
 
-                    LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 16) {
-                        StatCard(title: "Total Sessions", value: "\(data.totalSessions)", icon: "rectangle.stack", color: .blue)
-                        StatCard(title: "Cards Reviewed", value: "\(data.totalReviewed)", icon: "square.on.square", color: .green)
-                        StatCard(title: "Correct", value: "\(data.totalCorrect)", icon: "checkmark.seal.fill", color: .teal)
-                        StatCard(title: "Avg Accuracy", value: String(format: "%.1f%%", data.averageAccuracy * 100), icon: "target", color: .purple)
-                    }
-                    .padding(.horizontal)
-
-                    if !allSessions.isEmpty {
-                        VStack(alignment: .leading, spacing: 12) {
-                            Text("All Sessions")
-                                .font(.title2)
-                                .fontWeight(.semibold)
-                                .padding(.horizontal)
-
-                            LazyVStack(spacing: 8) {
-                                ForEach(allSessions, id: \.sessionId) { session in
-                                    Button(action: {
-                                        presentSessionDetail(sessionId: session.sessionId)
-                                    }) {
-                                        HStack {
-                                            VStack(alignment: .leading, spacing: 4) {
-                                                Text("\(session.cardsReviewed) cards")
+                    if !allSessions.isEmpty
+                    {
+                            StatsSection(
+                                title: "All Sessions",
+                                subtitle: "Tap to open details"
+                            )
+                            {
+                                LazyVStack(spacing: 10)
+                            {
+                                ForEach(allSessions, id: \.sessionId)
+                                { _session in
+                                    Button(action:
+                                    {
+                                        presentSessionDetail(sessionId: _session.sessionId)
+                                    })
+                                    {
+                                        HStack
+                                        {
+                                            VStack(alignment: .leading, spacing: 4)
+                                            {
+                                                Text("\(_session.cardsReviewed) cards")
                                                     .font(.headline)
                                                     .fontWeight(.semibold)
                                                     .foregroundColor(AppColors.primaryText)
-                                                Text(DateFormatter.shortDateTime.string(from: session.sessionDate))
+                                                Text(DateFormatter.shortDateTime.string(from: _session.sessionDate))
                                                     .font(.caption)
                                                     .foregroundColor(AppColors.textOpacity70)
                                             }
                                             Spacer()
                                             Text(
-                                                String(
-                                                    format: "%.0f%%",
-                                                    session.cardsReviewed > 0
-                                                        ? Double(session.correct) / Double(session.cardsReviewed) * 100
-                                                        : 0
-                                                )
+                                                {
+                                                    let _accuracy: Double
+                                                    if _session.cardsReviewed > 0
+                                                    {
+                                                        let _correct = Double(_session.correct)
+                                                        let _reviewed = Double(_session.cardsReviewed)
+                                                        _accuracy = (_correct / _reviewed) * 100
+                                                    }
+                                                    else
+                                                    {
+                                                        _accuracy = 0
+                                                    }
+                                                    return String(format: "%.0f%%", _accuracy)
+                                                }()
                                             )
                                                 .font(.caption)
                                                 .foregroundColor(AppColors.textOpacity70)
@@ -91,10 +114,14 @@ struct FlashcardReviewStatsView: View
                                     .buttonStyle(SessionRowButtonStyle())
                                 }
                             }
-                            .padding(.horizontal)
+                            }
                         }
                     }
-                } else {
+                    .padding(.horizontal, 20)
+                    .padding(.vertical, 8)
+                }
+                else
+                {
                     StatsEmptyStateView(
                         title: "Unable to load analytics",
                         message: "No analytics data available",
@@ -107,21 +134,82 @@ struct FlashcardReviewStatsView: View
             .padding(.vertical)
         }
         .scrollIndicators(.never)
-        .onAppear
+        .task
         {
-            loadAnalyticsData()
+            // Retry mechanism to handle initialization timing
+            isPrimingSession = true
+            await retryLoadAnalytics()
+            isPrimingSession = false
         }
         .onChange(of: selectedSetId)
         {
             loadAnalyticsData()
         }
+        .onChange(of: loginPersistence.rememberedUsername)
+        {
+            // Retry loading when user session becomes available
+            Task
+            {
+                isPrimingSession = true
+                await retryLoadAnalytics()
+                isPrimingSession = false
+            }
+        }
         .sheet(item: $selectedSessionDetail)
-        { detail in
+        { _detail in
             FRSessionDetailView(
-                session: detail,
+                session: _detail,
                 isPresented: isDetailPresented
             )
             .frame(width: 800, height: 600)
+        }
+    }
+    
+    // ensures user session is set if there's a remembered login
+    private func ensureUserSession()
+    {
+        if UserSession.currentUsername == nil,
+           loginPersistence.hasValidRememberedLogin,
+           let username = loginPersistence.rememberedUsername
+        {
+            UserSession.setCurrentUsername(username)
+        }
+    }
+    
+    // retries loading analytics with exponential backoff until user session is available
+    private func retryLoadAnalytics() async
+    {
+        var attempt = 0
+        let maxAttempts = 5
+        let baseDelay: TimeInterval = 0.1
+        
+        while attempt < maxAttempts
+        {
+            // Ensure user session is set
+            ensureUserSession()
+            
+            // Check if user session is now available
+            if UserSession.currentUsername != nil
+            {
+                // User session is available, load analytics
+                await MainActor.run
+                {
+                    loadAnalyticsData()
+                }
+                return
+            }
+            
+            // Wait before retrying with exponential backoff
+            attempt += 1
+            let delay = baseDelay * pow(2.0, Double(attempt - 1))
+            try? await Task.sleep(nanoseconds: UInt64(delay * 1_000_000_000))
+        }
+        
+        // After max attempts, try one more time
+        await MainActor.run
+        {
+            ensureUserSession()
+            loadAnalyticsData()
         }
     }
 
@@ -129,9 +217,16 @@ struct FlashcardReviewStatsView: View
     private func loadAnalyticsData()
     {
         errorMessage = nil
+        
+        // Ensure user session is set before checking
+        ensureUserSession()
 
         guard let _ids = getUserIdAndSetId() else
         {
+            if isPrimingSession
+            {
+                return
+            }
             errorMessage = "No user logged in"
             return
         }
@@ -189,7 +284,10 @@ private extension FlashcardReviewStatsView
 
 extension FRSessionDetail: Identifiable
 {
-    var id: Int64 { sessionId }
+    var id: Int64
+    {
+        sessionId
+    }
 }
 
 
@@ -279,8 +377,7 @@ struct FRSessionDetailView: View
                 .padding()
                 .background(
                     RoundedRectangle(cornerRadius: 24, style: .continuous)
-                        .fill(Color.clear)
-                        .glassEffect(.regular, in: .rect(cornerRadius: 24))
+                        .fill(.ultraThinMaterial)
                 )
                 .overlay(
                     RoundedRectangle(cornerRadius: 24, style: .continuous)
@@ -316,21 +413,25 @@ struct FRSessionDetailView: View
     }
 }
 
-private extension DateFormatter {
-    static let shortDateTime: DateFormatter = {
-        let f = DateFormatter()
-        f.dateStyle = .short
-        f.timeStyle = .short
-        return f
+private extension DateFormatter
+{
+    static let shortDateTime: DateFormatter =
+    {
+        let _f = DateFormatter()
+        _f.dateStyle = .short
+        _f.timeStyle = .short
+        return _f
     }()
 }
 
-private extension DateComponentsFormatter {
-    static let abbrev: DateComponentsFormatter = {
-        let f = DateComponentsFormatter()
-        f.allowedUnits = [.hour, .minute, .second]
-        f.unitsStyle = .abbreviated
-        return f
+private extension DateComponentsFormatter
+{
+    static let abbrev: DateComponentsFormatter =
+    {
+        let _f = DateComponentsFormatter()
+        _f.allowedUnits = [.hour, .minute, .second]
+        _f.unitsStyle = .abbreviated
+        return _f
     }()
 }
 

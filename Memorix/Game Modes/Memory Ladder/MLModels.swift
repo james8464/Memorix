@@ -1,85 +1,89 @@
-//
-//  MemoryLadderModels.swift
-//  Memorix
-//
-//  Created by James Durup on 05/10/2025.
-//
+// humanised
 
 import Foundation
 import SwiftUI
 
-// MARK: - Memory Ladder Game Models
-
-/// Represents a level on the memory ladder
-struct LadderLevel: Identifiable {
+struct LadderLevel: Identifiable
+{
     let id: Int
     let name: String
     let difficulty: Double
     let timeLimit: TimeInterval
     let batchSize: Int
     
-    static let levels: [LadderLevel] = [
-        LadderLevel(id: 1, name: "Beginner", difficulty: 0.3, timeLimit: 20.0, batchSize: 5),
-        LadderLevel(id: 2, name: "Novice", difficulty: 0.4, timeLimit: 17.0, batchSize: 6),
-        LadderLevel(id: 3, name: "Apprentice", difficulty: 0.5, timeLimit: 14.0, batchSize: 7),
-        LadderLevel(id: 4, name: "Intermediate", difficulty: 0.6, timeLimit: 11.0, batchSize: 8),
-        LadderLevel(id: 5, name: "Advanced", difficulty: 0.7, timeLimit: 8.0, batchSize: 9),
-        LadderLevel(id: 6, name: "Expert", difficulty: 0.8, timeLimit: 6.5, batchSize: 10),
-        LadderLevel(id: 7, name: "Master", difficulty: 0.9, timeLimit: 5.5, batchSize: 12),
-        LadderLevel(id: 8, name: "Grandmaster", difficulty: 1.0, timeLimit: 5.0, batchSize: 15)
-    ]
+    static let levels: [LadderLevel] =
+        [
+            LadderLevel(id: 1, name: "Beginner", difficulty: 0.3, timeLimit: 20.0, batchSize: 5),
+            LadderLevel(id: 2, name: "Novice", difficulty: 0.4, timeLimit: 17.0, batchSize: 6),
+            LadderLevel(id: 3, name: "Apprentice", difficulty: 0.5, timeLimit: 14.0, batchSize: 7),
+            LadderLevel(id: 4, name: "Intermediate", difficulty: 0.6, timeLimit: 11.0, batchSize: 8),
+            LadderLevel(id: 5, name: "Advanced", difficulty: 0.7, timeLimit: 8.0, batchSize: 9),
+            LadderLevel(id: 6, name: "Expert", difficulty: 0.8, timeLimit: 6.5, batchSize: 10),
+            LadderLevel(id: 7, name: "Master", difficulty: 0.9, timeLimit: 5.5, batchSize: 12),
+            LadderLevel(id: 8, name: "Grandmaster", difficulty: 1.0, timeLimit: 5.0, batchSize: 15)
+        ]
 }
 
-/// Represents a card in the current batch with timing and scoring info
-struct LadderCard {
+struct LadderCard
+{
     let flashcard: Flashcard
-    let flashcardId: Int?  // Database ID for the flashcard
+    let flashcardId: Int?
     let startTime: Date
     var responseTime: TimeInterval?
     var isCorrect: Bool?
-    var sm2Quality: Int?  // SM-2 quality score (0-5)
+    var sm2Quality: Int?
     var difficulty: Double
     
-    init(flashcard: Flashcard, difficulty: Double, flashcardId: Int? = nil) {
+    init(flashcard: Flashcard, difficulty: Double, flashcardId: Int? = nil)
+    {
         self.flashcard = flashcard
         self.flashcardId = flashcardId
-        self.startTime = Date.distantPast // Not used for timing anymore
+        self.startTime = Date.distantPast // not used for timing anymore
         self.difficulty = difficulty
     }
 }
 
-/// Result of a round evaluation
-enum RoundResult {
-    case promote    // Move up one level
-    case hold       // Stay at current level
-    case demote     // Move down one level
+// result of a round evaluation
+enum RoundResult
+{
+    case promote    // move up one level
+    case hold       // stay at current level
+    case demote     // move down one level
 }
 
-extension RoundResult {
-    /// Converts the enum to a database-compatible string value
-    var databaseValue: String {
-        switch self {
-        case .promote: return "promote"
-        case .hold: return "hold"
-        case .demote: return "demote"
+extension RoundResult
+{
+    // convert the enum to a database-compatible string value
+    var databaseValue: String
+    {
+        switch self
+        {
+        case .promote:
+            return "promote"
+        case .hold:
+            return "hold"
+        case .demote:
+            return "demote"
         }
     }
 }
 
-/// Summary of round performance and metrics
-struct RoundSummary {
-    let accuracy: Double              // Overall accuracy (0.0-1.0)
-    let averageResponseTime: Double   // Average response time in seconds
-    let stdResponseTime: Double       // Standard deviation of response times
-    let compositeScore: Double        // Composite score S
-    let result: RoundResult           // Final promotion decision
-    let cardsAnswered: Int            // Total cards answered
-    let cardsCorrect: Int             // Total cards correct
-    let timeBudget: Double            // Time budget for the level
+// summary of round performance and metrics
+struct RoundSummary
+{
+    let accuracy: Double              // overall accuracy (0.0-1.0)
+    let averageResponseTime: Double   // average response time in seconds
+    let stdResponseTime: Double       // standard deviation of response times
+    let compositeScore: Double        // composite score S
+    let result: RoundResult           // final promotion decision
+    let cardsAnswered: Int            // total cards answered
+    let cardsCorrect: Int             // total cards correct
+    let timeBudget: Double            // time budget for the level
     
-    init(accuracy: Double, averageResponseTime: Double, stdResponseTime: Double, 
-         compositeScore: Double, result: RoundResult, cardsAnswered: Int, 
-         cardsCorrect: Int, timeBudget: Double) {
+    init(accuracy: Double, averageResponseTime: Double, stdResponseTime: Double,
+         compositeScore: Double, result: RoundResult, cardsAnswered: Int,
+         cardsCorrect: Int, timeBudget: Double)
+    {
         self.accuracy = accuracy
         self.averageResponseTime = averageResponseTime
         self.stdResponseTime = stdResponseTime
@@ -93,33 +97,43 @@ struct RoundSummary {
 
 // MARK: - RoundSummary Extensions (Encapsulation - Tell, Don't Ask)
 
-extension RoundSummary {
-    /// Determines the round result based on composite score and thresholds
-    /// Follows Tell, Don't Ask principle - object handles its own logic
-    func determineResult(promotionThreshold: Double = 0.7, demotionThreshold: Double = 0.3) -> RoundResult {
-        if compositeScore >= promotionThreshold {
+extension RoundSummary
+{
+    // determine the round result based on composite score and thresholds
+    // follows Tell, Don't Ask principle - object handles its own logic
+    func determineResult(promotionThreshold: Double = 0.7, demotionThreshold: Double = 0.3) -> RoundResult
+    {
+        if compositeScore >= promotionThreshold
+        {
             return .promote
-        } else if compositeScore <= demotionThreshold {
+        }
+        else if compositeScore <= demotionThreshold
+        {
             return .demote
-        } else {
+        }
+        else
+        {
             return .hold
         }
     }
     
-    /// Calculates composite score using weighted factors
-    /// Follows Encapsulation - behavior is contained within the object
-    func compositeScore(weights: (accuracy: Double, timing: Double, consistency: Double) = (1.0, 0.5, 0.3)) -> Double {
-        let timingScore = max(0.0, 1.0 - (averageResponseTime / timeBudget))
-        let consistencyScore = max(0.0, 1.0 - (stdResponseTime / averageResponseTime))
+    // calculate composite score using weighted factors
+    // follows Encapsulation - behavior is contained within the object
+    func compositeScore(weights: (accuracy: Double, timing: Double, consistency: Double) = (1.0, 0.5, 0.3)) -> Double
+    {
+        let _timingScore = max(0.0, 1.0 - (averageResponseTime / timeBudget))
+        let _consistencyScore = max(0.0, 1.0 - (stdResponseTime / averageResponseTime))
         
-        return (accuracy * weights.accuracy) + 
-               (timingScore * weights.timing) + 
-               (consistencyScore * weights.consistency)
+        return (accuracy * weights.accuracy) +
+               (_timingScore * weights.timing) +
+               (_consistencyScore * weights.consistency)
     }
     
-    /// Returns a human-readable performance description
-    func performanceDescription() -> String {
-        switch result {
+    // return a human-readable performance description
+    func performanceDescription() -> String
+    {
+        switch result
+        {
         case .promote:
             return "Excellent performance! You've been promoted to the next level."
         case .demote:
@@ -129,33 +143,43 @@ extension RoundSummary {
         }
     }
     
-    /// Calculates efficiency score (accuracy vs time used)
-    func efficiencyScore() -> Double {
-        let timeUsed = averageResponseTime / timeBudget
-        return accuracy * (1.0 - timeUsed)
+    // calculate efficiency score (accuracy vs time used)
+    func efficiencyScore() -> Double
+    {
+        let _timeUsed = averageResponseTime / timeBudget
+        return accuracy * (1.0 - _timeUsed)
     }
 }
 
 // MARK: - LadderCard Extensions (DRY Principle)
 
-extension LadderCard {
-    /// Maps SM2 quality score to Evaluation for scheduler updates
-    /// Follows DRY principle - centralized evaluation mapping
-    static func evaluationFromQuality(_ quality: Int) -> Evaluation {
-        switch quality {
-        case 5: return Evaluation(score: .perfect)
-        case 4: return Evaluation(score: .good)
-        case 3: return Evaluation(score: .hard)
-        case 2: return Evaluation(score: .nearMiss)
-        default: return Evaluation(score: .blackout)
+extension LadderCard
+{
+    // map SM2 quality score to Evaluation for scheduler updates
+    // follows DRY principle - centralised evaluation mapping
+    static func evaluationFromQuality(_ quality: Int) -> Evaluation
+    {
+        switch quality
+        {
+        case 5:
+            return Evaluation(score: .perfect)
+        case 4:
+            return Evaluation(score: .good)
+        case 3:
+            return Evaluation(score: .hard)
+        case 2:
+            return Evaluation(score: .nearMiss)
+        default:
+            return Evaluation(score: .blackout)
         }
     }
 }
 
 // MARK: - Database Models
 
-/// Represents a complete Memory Ladder session
-struct LadderSession: Codable {
+// represent a complete Memory Ladder session
+struct LadderSession: Codable
+{
     let id: Int?                    // session_id
     let userId: Int                 // user_id
     let setId: Int                  // set_id
@@ -165,7 +189,8 @@ struct LadderSession: Codable {
     let highestLevel: Int          // highest_level_reached
     let totalScore: Double          // total_score
     
-    init(userId: Int, setId: Int, startTime: Date = Date()) {
+    init(userId: Int, setId: Int, startTime: Date = Date())
+    {
         self.id = nil
         self.userId = userId
         self.setId = setId
@@ -177,8 +202,9 @@ struct LadderSession: Codable {
     }
 }
 
-/// Represents a single round within a session
-struct LadderRound: Codable {
+// represent a single round within a session
+struct LadderRound: Codable
+{
     let id: Int?                    // round_id
     let sessionId: Int?             // session_id
     let level: Int                  // level
@@ -190,7 +216,8 @@ struct LadderRound: Codable {
     let cardsCorrect: Int           // cards_correct
     let result: String              // result (promote/hold/demote)
     
-    init(sessionId: Int?, level: Int, startTime: Date = Date()) {
+    init(sessionId: Int?, level: Int, startTime: Date = Date())
+    {
         self.id = nil
         self.sessionId = sessionId
         self.level = level
@@ -204,9 +231,10 @@ struct LadderRound: Codable {
     }
 }
 
-/// Represents a single card within a round
-/// Note: This model reflects the actual database schema for ladder_round_items table
-struct LadderRoundItem: Codable {
+// represent a single card within a round
+// note: this model reflects the actual database schema for ladder_round_items table
+struct LadderRoundItem: Codable
+{
     let id: Int?                    // item_id
     let roundId: Int?               // round_id
     let flashcardId: Int?           // flashcard_id
@@ -216,13 +244,14 @@ struct LadderRoundItem: Codable {
     let sm2Quality: Int             // sm2_quality_q
     let submittedAt: Date           // submitted_at
     
-    // Non-persisted fields (not stored in database)
+    // non-persisted fields (not stored in database)
     let term: String?               // term (from flashcard, not persisted)
     let definition: String?         // definition (from flashcard, not persisted)
     
-    init(roundId: Int?, flashcardId: Int?, responseTime: Double, isCorrect: Bool, 
+    init(roundId: Int?, flashcardId: Int?, responseTime: Double, isCorrect: Bool,
          difficulty: Double, sm2Quality: Int, submittedAt: Date = Date(),
-         term: String? = nil, definition: String? = nil) {
+         term: String? = nil, definition: String? = nil)
+    {
         self.id = nil
         self.roundId = roundId
         self.flashcardId = flashcardId
@@ -236,53 +265,80 @@ struct LadderRoundItem: Codable {
     }
 }
 
-/// Debug snapshot for serializing rounds or sessions to JSON
-struct DebugSnapshot: Codable {
+// debug snapshot for serialising rounds or sessions to JSON
+struct DebugSnapshot: Codable
+{
     let timestamp: Date
     let type: String                // "session" or "round"
-    let data: [String: AnyCodable]  // Flexible data container
+    let data: [String: AnyCodable]  // flexible data container
     
-    init(type: String, data: [String: Any]) {
+    init(type: String, data: [String: Any])
+    {
         self.timestamp = Date()
         self.type = type
-        self.data = data.mapValues { AnyCodable($0) }
+        self.data = data.mapValues
+        {
+            AnyCodable($0)
+        }
     }
 }
 
-/// Helper for encoding Any values in JSON
-struct AnyCodable: Codable {
+// helper for encoding Any values in JSON
+struct AnyCodable: Codable
+{
     let value: Any
     
-    init(_ value: Any) {
+    init(_ value: Any)
+    {
         self.value = value
     }
     
-    init(from decoder: Decoder) throws {
-        let container = try decoder.singleValueContainer()
-        if let string = try? container.decode(String.self) {
-            value = string
-        } else if let int = try? container.decode(Int.self) {
-            value = int
-        } else if let double = try? container.decode(Double.self) {
-            value = double
-        } else if let bool = try? container.decode(Bool.self) {
-            value = bool
-        } else {
+    init(from decoder: Decoder) throws
+    {
+        let _container = try decoder.singleValueContainer()
+        if let _string = try? _container.decode(String.self)
+        {
+            value = _string
+        }
+        else if let _int = try? _container.decode(Int.self)
+        {
+            value = _int
+        }
+        else if let _double = try? _container.decode(Double.self)
+        {
+            value = _double
+        }
+        else if let _bool = try? _container.decode(Bool.self)
+        {
+            value = _bool
+        }
+        else
+        {
             throw DecodingError.typeMismatch(AnyCodable.self, DecodingError.Context(codingPath: decoder.codingPath, debugDescription: "Unsupported type"))
         }
     }
     
-    func encode(to encoder: Encoder) throws {
-        var container = encoder.singleValueContainer()
-        if let string = value as? String {
-            try container.encode(string)
-        } else if let int = value as? Int {
-            try container.encode(int)
-        } else if let double = value as? Double {
-            try container.encode(double)
-        } else if let bool = value as? Bool {
-            try container.encode(bool)
-        } else {
+    func encode(to encoder: Encoder) throws
+    {
+        var _container = encoder.singleValueContainer()
+        if let _string = value as? String
+        {
+            try _container.encode(_string)
+        }
+        else if let _int = value as? Int
+        {
+            try _container.encode(_int)
+        }
+        else if let _double = value as? Double
+        {
+            try _container.encode(_double)
+        }
+        else if let _bool = value as? Bool
+        {
+            try _container.encode(_bool)
+        }
+        else
+        {
             throw EncodingError.invalidValue(value, EncodingError.Context(codingPath: encoder.codingPath, debugDescription: "Unsupported type"))
         }
     }

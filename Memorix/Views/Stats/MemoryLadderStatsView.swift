@@ -1,3 +1,5 @@
+// humanised
+
 import SwiftUI
 import Foundation
 import SQLite3
@@ -14,151 +16,144 @@ struct MemoryLadderStatsView: View
     @State private var errorMessage: String?
     @State private var showSessionDetail = false
     @State private var selectedSessionDetail: MLSessionDetail?
+    @State private var isPrimingSession = true
+    @ObservedObject private var loginPersistence = LoginPersistenceManager.shared
 
     private let mlDao = LadderSessionDao.shared
 
     var body: some View
     {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 20) {
-                if let error = errorMessage {
+        ScrollView
+        {
+            VStack(alignment: .leading, spacing: 20)
+            {
+                if let _error = errorMessage
+                {
                     StatsEmptyStateView(
                         title: "Unable to load analytics",
-                        message: error,
+                        message: _error,
                         icon: "exclamationmark.triangle",
                         actionTitle: nil,
                         action: nil
                     )
-                } else if let data = analyticsData {
-                    // Header
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text("Memory Ladder Analytics")
-                            .font(.largeTitle)
-                            .fontWeight(.bold)
+                }
+                else if let _data = analyticsData
+                {
+                    VStack(alignment: .leading, spacing: 24)
+                    {
+                        StatsHeader(
+                            title: "Memory Ladder Analytics",
+                            subtitle: "Progress tracking and performance metrics"
+                        )
                         
-                        Text("Progress tracking and performance metrics")
-                            .font(.subheadline)
-                            .foregroundColor(.secondary)
-                    }
-                    .padding(.horizontal)
-                    
-                    // Statistics Cards
                     LazyVGrid(
-                        columns: [
-                            GridItem(.flexible()),
-                            GridItem(.flexible())
-                        ],
+                            columns: [GridItem(.adaptive(minimum: 220), spacing: 16)],
                         spacing: 16
                     )
                     {
                         StatCard(
                             title: "Total Sessions",
-                            value: "\(data.totalSessions)",
+                            value: "\(_data.totalSessions)",
                             icon: "rectangle.stack",
                             color: .blue
                         )
                         
                         StatCard(
                             title: "Total Rounds",
-                            value: "\(data.totalRounds)",
+                            value: "\(_data.totalRounds)",
                             icon: "arrow.counterclockwise",
                             color: .green
                         )
                         
                         StatCard(
                             title: "Highest Level",
-                            value: "\(data.highestLevelReached)",
+                            value: "\(_data.highestLevelReached)",
                             icon: "arrow.up.circle.fill",
                             color: .yellow
                         )
                         
                         StatCard(
                             title: "Average Level",
-                            value: String(format: "%.1f", data.averageLevel),
+                            value: String(format: "%.1f", _data.averageLevel),
                             icon: "chart.bar.fill",
                             color: .purple
                         )
                         
                         StatCard(
                             title: "Total Score",
-                            value: String(format: "%.0f", data.totalScore),
+                            value: String(format: "%.0f", _data.totalScore),
                             icon: "star.fill",
                             color: .orange
                         )
                         
                         StatCard(
                             title: "Average Score",
-                            value: String(format: "%.1f", data.averageScore),
+                            value: String(format: "%.1f", _data.averageScore),
                             icon: "chart.line.uptrend.xyaxis",
                             color: .cyan
                         )
                     }
-                    .padding(.horizontal)
-                    
-                    // Level Progression
-                    VStack(alignment: .leading, spacing: 12)
-                    {
-                        Text("Level Achievement")
-                            .font(.title2)
-                            .fontWeight(.semibold)
-                        .padding(.horizontal)
                         
+                        StatsSection(
+                            title: "Level Achievement",
+                            subtitle: "Peak vs average performance"
+                        )
+                        {
                         HStack
                         {
-                            VStack(alignment: .leading)
+                                VStack(alignment: .leading, spacing: 6)
                             {
                                 Text("Highest Level")
                                     .font(.headline)
-                                Text("Level \(data.highestLevelReached)")
-                                    .font(.title)
-                                    .fontWeight(.bold)
+                                        .foregroundColor(AppColors.textOpacity70)
+                                Text("Level \(_data.highestLevelReached)")
+                                        .font(.system(size: 32, weight: .bold))
                                     .foregroundColor(.yellow)
                             }
                             
                             Spacer()
                             
-                            VStack(alignment: .trailing)
+                                VStack(alignment: .trailing, spacing: 6)
                             {
                                 Text("Average Level")
                                     .font(.headline)
-                                Text(String(format: "%.1f", data.averageLevel))
-                                    .font(.title2)
-                                    .fontWeight(.semibold)
+                                        .foregroundColor(AppColors.textOpacity70)
+                                Text(String(format: "%.1f", _data.averageLevel))
+                                        .font(.title3.weight(.semibold))
+                                        .foregroundColor(AppColors.primaryText)
+                                }
                             }
-                        }
-                        .padding()
-                        .background(Color(NSColor.controlBackgroundColor))
-                        .cornerRadius(12)
-                        .padding(.horizontal)
                     }
                     
-                    // All Sessions
                     if !allSessions.isEmpty
                     {
-                        VStack(alignment: .leading, spacing: 12)
-                        {
-                            Text("All Sessions")
-                                .font(.title2)
-                                .fontWeight(.semibold)
-                                .padding(.horizontal)
-                            
-                            LazyVStack(spacing: 8)
+                            StatsSection(
+                                title: "All Sessions",
+                                subtitle: "Tap any run for detail"
+                            )
                             {
-                                ForEach(allSessions, id: \.sessionId) { session in
+                                LazyVStack(spacing: 10)
+                            {
+                                ForEach(allSessions, id: \.sessionId)
+                                { _session in
                                     Button(action:
                                     {
-                                        presentSessionDetail(sessionId: session.sessionId)
+                                        presentSessionDetail(sessionId: _session.sessionId)
                                     })
                                     {
-                                        MLSessionRowView(session: session)
+                                        MLSessionRowView(session: _session)
                                     }
                                     .buttonStyle(SessionRowButtonStyle())
                                 }
                             }
-                            .padding(.horizontal)
+                            }
                         }
                     }
-                } else {
+                    .padding(.horizontal, 20)
+                    .padding(.vertical, 8)
+                }
+                else
+                {
                     StatsEmptyStateView(
                         title: "Unable to load analytics",
                         message: "No analytics data available",
@@ -171,13 +166,26 @@ struct MemoryLadderStatsView: View
             .padding(.vertical)
         }
         .scrollIndicators(.hidden)
-        .onAppear
+        .task
         {
-            loadAnalyticsData()
+            // Retry mechanism to handle initialization timing
+            isPrimingSession = true
+            await retryLoadAnalytics()
+            isPrimingSession = false
         }
         .onChange(of: selectedSetId)
         {
             loadAnalyticsData()
+        }
+        .onChange(of: loginPersistence.rememberedUsername)
+        {
+            // Retry loading when user session becomes available
+            Task
+            {
+                isPrimingSession = true
+                await retryLoadAnalytics()
+                isPrimingSession = false
+            }
         }
         .sheet(isPresented: $showSessionDetail)
         {
@@ -192,14 +200,70 @@ struct MemoryLadderStatsView: View
         }
     }
     
+    // ensures user session is set if there's a remembered login
+    private func ensureUserSession()
+    {
+        if UserSession.currentUsername == nil,
+           loginPersistence.hasValidRememberedLogin,
+           let username = loginPersistence.rememberedUsername
+        {
+            UserSession.setCurrentUsername(username)
+        }
+    }
+    
+    // retries loading analytics with exponential backoff until user session is available
+    private func retryLoadAnalytics() async
+    {
+        var attempt = 0
+        let maxAttempts = 5
+        let baseDelay: TimeInterval = 0.1
+        
+        while attempt < maxAttempts
+        {
+            // Ensure user session is set
+            ensureUserSession()
+            
+            // Check if user session is now available
+            if UserSession.currentUsername != nil
+            {
+                // User session is available, load analytics
+                await MainActor.run
+                {
+                    loadAnalyticsData()
+                }
+                return
+            }
+            
+            // Wait before retrying with exponential backoff
+            attempt += 1
+            let delay = baseDelay * pow(2.0, Double(attempt - 1))
+            try? await Task.sleep(nanoseconds: UInt64(delay * 1_000_000_000))
+        }
+        
+        // After max attempts, try one more time
+        await MainActor.run
+        {
+            ensureUserSession()
+            loadAnalyticsData()
+        }
+    }
+    
     // loads memory ladder analytics and session summaries for the current user
     private func loadAnalyticsData()
     {
         isLoading = true
         errorMessage = nil
         
+        // Ensure user session is set before checking
+        ensureUserSession()
+        
         guard let _ids = getUserIdAndSetId() else
         {
+            if isPrimingSession
+            {
+                isLoading = true
+                return
+            }
             errorMessage = "No user logged in"
             isLoading = false
             return
@@ -290,26 +354,32 @@ struct MemoryLadderStatsView: View
     }
 }
 
-struct MLSessionRowView: View {
+struct MLSessionRowView: View
+{
     let session: MLSessionSummary
     
-    private var dateFormatter: DateFormatter {
-        let formatter = DateFormatter()
-        formatter.dateStyle = .short
-        formatter.timeStyle = .short
-        return formatter
+    private var dateFormatter: DateFormatter
+    {
+        let _formatter = DateFormatter()
+        _formatter.dateStyle = .short
+        _formatter.timeStyle = .short
+        return _formatter
     }
     
-    private var durationFormatter: DateComponentsFormatter {
-        let formatter = DateComponentsFormatter()
-        formatter.allowedUnits = [.minute, .second]
-        formatter.unitsStyle = .abbreviated
-        return formatter
+    private var durationFormatter: DateComponentsFormatter
+    {
+        let _formatter = DateComponentsFormatter()
+        _formatter.allowedUnits = [.minute, .second]
+        _formatter.unitsStyle = .abbreviated
+        return _formatter
     }
     
-    var body: some View {
-        HStack {
-            VStack(alignment: .leading, spacing: 4) {
+    var body: some View
+    {
+        HStack
+        {
+            VStack(alignment: .leading, spacing: 4)
+            {
                 Text("Level \(session.highestLevel)")
                     .font(.headline)
                     .fontWeight(.semibold)
@@ -322,8 +392,10 @@ struct MLSessionRowView: View {
             
             Spacer()
             
-            VStack(alignment: .trailing, spacing: 4) {
-                HStack(spacing: 12) {
+            VStack(alignment: .trailing, spacing: 4)
+            {
+                HStack(spacing: 12)
+                {
                     Label("\(session.totalRounds)", systemImage: "arrow.counterclockwise")
                         .font(.caption)
                         .foregroundColor(AppColors.textOpacity70)
@@ -333,8 +405,9 @@ struct MLSessionRowView: View {
                         .foregroundColor(AppColors.textOpacity70)
                 }
                 
-                if let duration = session.duration {
-                    Text(durationFormatter.string(from: duration) ?? "")
+                if let _duration = session.duration
+                {
+                    Text(durationFormatter.string(from: _duration) ?? "")
                         .font(.caption2)
                         .foregroundColor(AppColors.textOpacity70)
                 }
@@ -343,8 +416,7 @@ struct MLSessionRowView: View {
         .padding()
         .background(
             RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .fill(Color.clear)
-                .glassEffect(.regular, in: .rect(cornerRadius: 12))
+                .fill(.ultraThinMaterial)
         )
         .overlay(
             RoundedRectangle(cornerRadius: 12, style: .continuous)
@@ -354,13 +426,17 @@ struct MLSessionRowView: View {
 }
 
 // MARK: - Session Detail View
-struct MLSessionDetailView: View {
+struct MLSessionDetailView: View
+{
     let session: MLSessionDetail
     @Binding var isPresented: Bool
     
-    var body: some View {
-        SessionDetailContainer(title: "Memory Ladder Session Details", isPresented: $isPresented) {
-            HStack {
+    var body: some View
+    {
+        SessionDetailContainer(title: "Memory Ladder Session Details", isPresented: $isPresented)
+        {
+            HStack
+            {
                 Text("Session ID: \(session.sessionId)")
                     .font(.subheadline)
                     .foregroundColor(AppColors.textOpacity70)
@@ -368,14 +444,16 @@ struct MLSessionDetailView: View {
             .padding(.horizontal)
             .padding(.top, 8)
             
-            VStack(alignment: .leading, spacing: 12) {
+            VStack(alignment: .leading, spacing: 12)
+            {
                 Text("Performance")
                     .font(.title3)
                     .fontWeight(.semibold)
                     .foregroundColor(AppColors.primaryText)
                     .padding(.horizontal)
                 
-                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: 2), spacing: 12) {
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: 2), spacing: 12)
+                {
                     MetricCard(title: "Highest Level", value: "\(session.highestLevel)", color: .purple)
                     MetricCard(title: "Total Rounds", value: "\(session.totalRounds)", color: .blue)
                     MetricCard(title: "Total Score", value: String(format: "%.1f", session.totalScore), color: .green)
@@ -384,26 +462,28 @@ struct MLSessionDetailView: View {
                 .padding(.horizontal)
             }
             
-            VStack(alignment: .leading, spacing: 12) {
+            VStack(alignment: .leading, spacing: 12)
+            {
                 Text("Session Info")
                     .font(.title3)
                     .fontWeight(.semibold)
                     .foregroundColor(AppColors.primaryText)
                     .padding(.horizontal)
                 
-                VStack(alignment: .leading, spacing: 12) {
+                VStack(alignment: .leading, spacing: 12)
+                {
                     InfoRow(label: "Started", value: dateFormatter.string(from: session.startDate))
                     InfoRow(label: "Ended", value: session.endDate.map(dateFormatter.string) ?? "In Progress")
-                    if let duration = session.duration {
-                        InfoRow(label: "Duration", value: durationFormatter.string(from: duration) ?? "")
+                    if let _duration = session.duration
+                    {
+                        InfoRow(label: "Duration", value: durationFormatter.string(from: _duration) ?? "")
                     }
                     InfoRow(label: "Total Score", value: String(format: "%.1f", session.totalScore))
                 }
                 .padding()
                 .background(
                     RoundedRectangle(cornerRadius: 16, style: .continuous)
-                        .fill(Color.clear)
-                        .glassEffect(.regular, in: .rect(cornerRadius: 16))
+                        .fill(.ultraThinMaterial)
                 )
                 .overlay(
                     RoundedRectangle(cornerRadius: 16, style: .continuous)
@@ -412,16 +492,19 @@ struct MLSessionDetailView: View {
                 .padding(.horizontal)
             }
             
-            if !session.rounds.isEmpty {
-                VStack(alignment: .leading, spacing: 12) {
+            if !session.rounds.isEmpty
+            {
+                VStack(alignment: .leading, spacing: 12)
+                {
                     Text("Rounds (\(session.rounds.count))")
                         .font(.title3)
                         .fontWeight(.semibold)
                         .foregroundColor(AppColors.primaryText)
                         .padding(.horizontal)
                     
-                    ForEach(session.rounds, id: \.roundId) { round in
-                        RoundRowView(round: round)
+                    ForEach(session.rounds, id: \.roundId)
+                    { _round in
+                        RoundRowView(round: _round)
                             .padding(.horizontal)
                     }
                 }
@@ -430,29 +513,34 @@ struct MLSessionDetailView: View {
         .background(AppColors.background)
     }
     
-    private var dateFormatter: DateFormatter {
-        let formatter = DateFormatter()
-        formatter.dateStyle = .short
-        formatter.timeStyle = .short
-        return formatter
+    private var dateFormatter: DateFormatter
+    {
+        let _formatter = DateFormatter()
+        _formatter.dateStyle = .short
+        _formatter.timeStyle = .short
+        return _formatter
     }
     
-    private var durationFormatter: DateComponentsFormatter {
-        let formatter = DateComponentsFormatter()
-        formatter.allowedUnits = [.minute, .second]
-        formatter.unitsStyle = .abbreviated
-        return formatter
+    private var durationFormatter: DateComponentsFormatter
+    {
+        let _formatter = DateComponentsFormatter()
+        _formatter.allowedUnits = [.minute, .second]
+        _formatter.unitsStyle = .abbreviated
+        return _formatter
     }
 }
 
 // MARK: - Supporting Views
-fileprivate struct MetricCard: View {
+fileprivate struct MetricCard: View
+{
     let title: String
     let value: String
     let color: Color
     
-    var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
+    var body: some View
+    {
+        VStack(alignment: .leading, spacing: 4)
+        {
             Text(title)
                 .font(.caption)
                 .foregroundColor(AppColors.textOpacity70)
@@ -475,12 +563,15 @@ fileprivate struct MetricCard: View {
     }
 }
 
-fileprivate struct InfoRow: View {
+fileprivate struct InfoRow: View
+{
     let label: String
     let value: String
     
-    var body: some View {
-        HStack {
+    var body: some View
+    {
+        HStack
+        {
             Text(label)
                 .font(.subheadline)
                 .fontWeight(.medium)
@@ -494,12 +585,16 @@ fileprivate struct InfoRow: View {
     }
 }
 
-fileprivate struct RoundRowView: View {
+fileprivate struct RoundRowView: View
+{
     let round: MLRoundSummary
     
-    var body: some View {
-        HStack {
-            VStack(alignment: .leading, spacing: 4) {
+    var body: some View
+    {
+        HStack
+        {
+            VStack(alignment: .leading, spacing: 4)
+            {
                 Text("Round \(round.roundId)")
                     .font(.subheadline)
                     .fontWeight(.medium)
@@ -512,8 +607,9 @@ fileprivate struct RoundRowView: View {
             
             Spacer()
             
-            if let duration = round.duration {
-                Text(durationFormatter.string(from: duration) ?? "")
+            if let _duration = round.duration
+            {
+                Text(durationFormatter.string(from: _duration) ?? "")
                     .font(.caption)
                     .foregroundColor(AppColors.textOpacity70)
             }
@@ -521,8 +617,7 @@ fileprivate struct RoundRowView: View {
         .padding()
         .background(
             RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .fill(Color.clear)
-                .glassEffect(.regular, in: .rect(cornerRadius: 12))
+                .fill(.ultraThinMaterial)
         )
         .overlay(
             RoundedRectangle(cornerRadius: 12, style: .continuous)
@@ -530,10 +625,11 @@ fileprivate struct RoundRowView: View {
         )
     }
     
-    private var durationFormatter: DateComponentsFormatter {
-        let formatter = DateComponentsFormatter()
-        formatter.allowedUnits = [.minute, .second]
-        formatter.unitsStyle = .abbreviated
-        return formatter
+    private var durationFormatter: DateComponentsFormatter
+    {
+        let _formatter = DateComponentsFormatter()
+        _formatter.allowedUnits = [.minute, .second]
+        _formatter.unitsStyle = .abbreviated
+        return _formatter
     }
 }

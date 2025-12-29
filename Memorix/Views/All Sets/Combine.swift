@@ -1,9 +1,4 @@
-//
-//  Combine.swift
-//  Memorix
-//
-//  Created by James Durup on 05/10/2025.
-//
+// humanised
 
 import SwiftUI
 import Foundation
@@ -11,16 +6,21 @@ import AppKit
 
 extension AllSetsActions
 {
-    // combine other flashcard sets into the selected target set and delete sources
     static func combine(_ node: Node)
     {
         if !Thread.isMainThread
         {
-            DispatchQueue.main.async { AllSetsActions.combine(node) }
+            DispatchQueue.main.async
+            {
+                AllSetsActions.combine(node)
+            }
             return
         }
 
-        guard case .set(let targetSet) = node else { return }
+        guard case .set(let targetSet) = node else
+        {
+            return
+        }
         guard let root = resolveUserRoot() else
         {
             notImplemented("No current user session; cannot combine")
@@ -55,7 +55,16 @@ extension AllSetsActions
                     let srcName = src.deletingPathExtension().lastPathComponent
                     AllSetsActions.delete(.set(FlashcardSet(name: srcName)))
                 }
-                rr_showInfo(title: "Combined", message: "Merged \(sourceURLs.count) set\(sourceURLs.count == 1 ? "" : "s") into ‘\(targetSet.name)’")
+                let _message: String
+                if sourceURLs.count == 1
+                {
+                    _message = "Merged 1 set into '\(targetSet.name)'"
+                }
+                else
+                {
+                    _message = "Merged \(sourceURLs.count) sets into '\(targetSet.name)'"
+                }
+                rr_showInfo(title: "Combined", message: _message)
             }
             catch
             {
@@ -67,88 +76,101 @@ extension AllSetsActions
     }
 }
 
-// MARK: - Implementation
 fileprivate extension AllSetsActions
 {
-    // merge cards from multiple source set files into the target set file
     static func cb_combineSets(into targetURL: URL, from sources: [URL]) throws
     {
-        let targetDict = try cb_readSetJSON(at: targetURL)
-        var targetCards = (targetDict["cards"] as? [[String: Any]]) ?? []
+        let _targetDict = try cb_readSetJSON(at: targetURL)
+        var _targetCards = (_targetDict["cards"] as? [[String: Any]]) ?? []
 
-        for src in sources
+        for _src in sources
         {
-            let srcDict = try cb_readSetJSON(at: src)
-            if let srcCards = srcDict["cards"] as? [[String: Any]]
+            let _srcDict = try cb_readSetJSON(at: _src)
+            if let _srcCards = _srcDict["cards"] as? [[String: Any]]
             {
-                targetCards.append(contentsOf: srcCards)
+                _targetCards.append(contentsOf: _srcCards)
             }
         }
 
-        let finalName: String
-        if let name = targetDict["name"] as? String, !name.isEmpty
+        let _finalName: String
+        if let _name = _targetDict["name"] as? String
         {
-            finalName = name
+            if !_name.isEmpty
+            {
+                _finalName = _name
+            }
+            else
+            {
+                _finalName = targetURL.deletingPathExtension().lastPathComponent
+            }
         }
         else
         {
-            finalName = targetURL.deletingPathExtension().lastPathComponent
+            _finalName = targetURL.deletingPathExtension().lastPathComponent
         }
 
-        try cb_writeSetJSON(name: finalName, cards: targetCards, to: targetURL)
+        try cb_writeSetJSON(name: _finalName, cards: _targetCards, to: targetURL)
     }
 
     // read a set JSON file into a dictionary
     static func cb_readSetJSON(at url: URL) throws -> [String: Any]
     {
-        let data = try Data(contentsOf: url)
-        let obj = try JSONSerialization.jsonObject(with: data, options: [])
-        guard let dict = obj as? [String: Any] else
+        let _data = try Data(contentsOf: url)
+        let _obj = try JSONSerialization.jsonObject(with: _data, options: [])
+        guard let _dict = _obj as? [String: Any] else
         {
             throw NSError(domain: "AllSetsActions", code: 1001, userInfo: [NSLocalizedDescriptionKey: "Invalid set file format: \(url.lastPathComponent)"])
         }
-        return dict
+        return _dict
     }
 
     // serialize and write a set JSON file with given name and cards
     static func cb_writeSetJSON(name: String, cards: [[String: Any]], to url: URL) throws
     {
-        let dict: [String: Any] = [
+        let _dict: [String: Any] = [
             "name": name,
             "cards": cards
         ]
-        let data = try JSONSerialization.data(withJSONObject: dict, options: [.prettyPrinted])
-        try data.write(to: url, options: [.atomic])
+        let _data = try JSONSerialization.data(withJSONObject: _dict, options: [.prettyPrinted])
+        try _data.write(to: url, options: [.atomic])
     }
 
     // present a picker to select sets to combine
     static func cb_presentCombinePicker(root: URL, targetURL: URL, targetName: String, onComplete: @escaping ([URL]) -> Void)
     {
         class WindowBox { var window: NSWindow? }
-        let box = WindowBox()
-        let content = CombineSelectorView(rootURL: root, targetURL: targetURL, targetName: targetName)
-        { selected in
-            if let w = box.window { w.sheetParent?.endSheet(w); w.close() }
-            onComplete(selected)
+        let _box = WindowBox()
+        let _content = CombineSelectorView(rootURL: root, targetURL: targetURL, targetName: targetName)
+        { _selected in
+            if let _w = _box.window
+            {
+                _w.sheetParent?.endSheet(_w)
+                _w.close()
+            }
+            onComplete(_selected)
         }
         onCancel:
         {
-            if let w = box.window { w.sheetParent?.endSheet(w); w.close() }
+            if let _w = _box.window
+            {
+                _w.sheetParent?.endSheet(_w)
+                _w.close()
+            }
         }
-        let hosting = NSHostingController(rootView: content)
-        let window = NSWindow(contentViewController: hosting)
-        window.title = "Combine Sets"
-        window.setContentSize(NSSize(width: 560, height: 520))
-        window.styleMask = [.titled, .closable, .miniaturizable]
-        window.isReleasedWhenClosed = false
-        box.window = window
-        if let key = NSApp.keyWindow
+        let _hosting = NSHostingController(rootView: _content)
+        let _window = NSWindow(contentViewController: _hosting)
+        _window.title = "Combine Sets"
+        _window.setContentSize(NSSize(width: 560, height: 520))
+        _window.styleMask = [.titled, .closable, .miniaturizable]
+        _window.isReleasedWhenClosed = false
+        _box.window = _window
+        if let _key = NSApp.keyWindow
         {
-            key.beginSheet(window, completionHandler: nil)
+            _key.beginSheet(_window, completionHandler: nil)
         }
         else
         {
-            window.makeKeyAndOrderFront(nil)
+            _window.makeKeyAndOrderFront(nil)
             NSApp.activate(ignoringOtherApps: true)
         }
     }

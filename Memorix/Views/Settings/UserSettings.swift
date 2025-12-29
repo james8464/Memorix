@@ -1,22 +1,19 @@
+// humanised
+
 import Foundation
 import SwiftUI
 
-// MARK: - User Settings Model
-
-struct UserSettings: Codable {
-    // Theme Settings
-    var theme: ThemeOption = .system
+struct UserSettings: Codable
+{
     var homeContentDisplay: HomeContentOption = .recent
     
-    // Notification Settings
     var notificationsEnabled: Bool = false
     var streakReminders: Bool = false
     var dailyStudyReminders: Bool = false
-    var maxNotificationsPerDay: Int = 5
     var reminderTime: Date = Calendar.current.date(from: DateComponents(hour: 9, minute: 0)) ?? Date()
     var weekendReminders: Bool = false
     
-    // Sound Settings
+    // sound settings
     var soundEffectsEnabled: Bool = true
     var systemSoundsEnabled: Bool = true
     var quizSoundsEnabled: Bool = true
@@ -26,133 +23,179 @@ struct UserSettings: Codable {
     var flashcardReviewSoundsEnabled: Bool = true
     var testingSoundsEnabled: Bool = true
     
+    // profile picture path (stored in Media folder like flashcard media)
+    var profilePicPath: String?
     
-    // Default initializer
     init() {}
 }
 
-// MARK: - Theme Option Enum
-
-enum ThemeOption: String, CaseIterable, Codable {
+enum ThemeOption: String, CaseIterable, Codable
+{
     case light = "light"
     case dark = "dark"
     case system = "system"
     
-    var displayName: String {
-        switch self {
-        case .light: return "Light"
-        case .dark: return "Dark"
-        case .system: return "System"
+    var displayName: String
+    {
+        switch self
+        {
+        case .light:
+            return "Light"
+        case .dark:
+            return "Dark"
+        case .system:
+            return "System"
         }
     }
     
-    var icon: String {
-        switch self {
-        case .light: return "sun.max"
-        case .dark: return "moon"
-        case .system: return "gear"
+    var icon: String
+    {
+        switch self
+        {
+        case .light:
+            return "sun.max"
+        case .dark:
+            return "moon"
+        case .system:
+            return "gear"
         }
     }
     
-    /// Convert to SwiftUI ColorScheme, resolving .system to nil (which uses system preference)
-    var colorScheme: ColorScheme? {
-        switch self {
-        case .light: return .light
-        case .dark: return .dark
-        case .system: return nil // nil means use system preference
+    // convert to SwiftUI ColorScheme, resolving .system to nil (which uses system preference)
+    var colorScheme: ColorScheme?
+    {
+        switch self
+        {
+        case .light:
+            return .light
+        case .dark:
+            return .dark
+        case .system:
+            return nil // nil means use system preference
         }
     }
 }
 
-// MARK: - Home Content Option Enum
+// home content option enum
 
-enum HomeContentOption: String, CaseIterable, Codable {
+enum HomeContentOption: String, CaseIterable, Codable
+{
     case recent = "recent"
     case recommended = "recommended"
     case oldest = "oldest"
     
-    var displayName: String {
-        switch self {
-        case .recent: return "Recent"
-        case .recommended: return "Recommended"
-        case .oldest: return "Oldest"
+    var displayName: String
+    {
+        switch self
+        {
+        case .recent:
+            return "Recent"
+        case .recommended:
+            return "Recommended"
+        case .oldest:
+            return "Oldest"
         }
     }
     
-    var icon: String {
-        switch self {
-        case .recent: return "clock"
-        case .recommended: return "star"
-        case .oldest: return "calendar"
+    var icon: String
+    {
+        switch self
+        {
+        case .recent:
+            return "clock"
+        case .recommended:
+            return "star"
+        case .oldest:
+            return "calendar"
         }
     }
 }
 
-// MARK: - User Settings Manager
+// user settings manager
 
-class UserSettingsManager: ObservableObject {
+class UserSettingsManager: ObservableObject
+{
     static let shared = UserSettingsManager()
     
     @Published var settings: UserSettings = UserSettings()
     
     private init() {}
     
-    // MARK: - File Operations
+    // file operations
     
-    /// Get the URL for the user's settings file
-    private func settingsFileURL() -> URL? {
+    // get the URL for the user's settings file
+    private func settingsFileURL() -> URL?
+    {
         return UserSession.getUserSettingsURL()
     }
     
-    /// Load settings from JSON file
-    func loadSettings() {
-        guard let fileURL = settingsFileURL() else {
+    // load settings from JSON file
+    func loadSettings()
+    {
+        guard let _fileURL = settingsFileURL() else
+        {
             return
         }
         
-        do {
-            let data = try Data(contentsOf: fileURL)
-            let decoder = JSONDecoder()
-            settings = try decoder.decode(UserSettings.self, from: data)
-        } catch {
-            // Use default settings if file doesn't exist or can't be read
+        do
+        {
+            let _data = try Data(contentsOf: _fileURL)
+            let _decoder = JSONDecoder()
+            settings = try _decoder.decode(UserSettings.self, from: _data)
+        }
+        catch
+        {
+            // use default settings if file doesn't exist or can't be read
             settings = UserSettings()
             
-            // If file doesn't exist, create it with default settings
-            if !FileOperations.fileExists(at: fileURL) {
-                _ = saveSettings() // This will create the file with default settings
+            // if file doesn't exist, create it with default settings
+            if !FileOperations.fileExists(at: _fileURL)
+            {
+                _ = saveSettings() // this will create the file with default settings
             }
         }
     }
     
-    /// Save settings to JSON file
-    func saveSettings() -> Bool {
-        guard let fileURL = settingsFileURL() else {
+    // save settings to JSON file
+    func saveSettings() -> Bool
+    {
+        guard let _fileURL = settingsFileURL() else
+        {
             return false
         }
         
-        // Ensure user folder exists
-        let userFolderURL = fileURL.deletingLastPathComponent()
-        do {
-            try FileOperations.createDirectoryIfNeeded(at: userFolderURL)
-        } catch {
+        // ensure user folder exists
+        let _userFolderURL = _fileURL.deletingLastPathComponent()
+        do
+        {
+            try FileOperations.createDirectoryIfNeeded(at: _userFolderURL)
+        }
+        catch
+        {
             return false
         }
         
-        do {
-            let encoder = JSONEncoder()
-            encoder.outputFormatting = .prettyPrinted
-            let data = try encoder.encode(settings)
-            try data.write(to: fileURL)
+        do
+        {
+            let _encoder = JSONEncoder()
+            _encoder.outputFormatting = .prettyPrinted
+            let _data = try _encoder.encode(settings)
+            try _data.write(to: _fileURL)
             return true
-        } catch {
+        }
+        catch
+        {
             return false
         }
     }
     
-    /// Check if settings file exists
-    func settingsFileExists() -> Bool {
-        guard let fileURL = settingsFileURL() else { return false }
-        return FileOperations.fileExists(at: fileURL)
+    // check if settings file exists
+    func settingsFileExists() -> Bool
+    {
+        guard let _fileURL = settingsFileURL() else
+        {
+            return false
+        }
+        return FileOperations.fileExists(at: _fileURL)
     }
 }

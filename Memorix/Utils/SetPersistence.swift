@@ -1,32 +1,27 @@
+// humanised
+
 import Foundation
 import SQLite3
 
 struct SetPersistence
 {
-    // MARK: - file helpers
-
-    // copies a file from one url to another, overwriting any existing destination
     static func copyFile(from src: URL, to dst: URL) throws
     {
         let _fileManager = FileManager.default
         
-        // remove existing file if it exists
         if _fileManager.fileExists(atPath: dst.path)
         {
             try _fileManager.removeItem(at: dst)
         }
         
-        // copy the file
         try _fileManager.copyItem(at: src, to: dst)
     }
 
-    // overwrites a destination file with the contents of a source file
     static func overwriteFile(at dst: URL, withContentsOf src: URL) throws
     {
         try copyFile(from: src, to: dst)
     }
 
-    // finds the next available set file url and base name in a folder
     static func nextAvailableSetURL(in parent: URL, base: String, ext: String) -> (URL, String)
     {
         let _fileManager = FileManager.default
@@ -47,7 +42,7 @@ struct SetPersistence
 
     // MARK: - database helpers (shared)
 
-    // computes path components of a url relative to a root url safely
+    // compute path components of a url relative to a root url safely
     static func relativeComponents(of url: URL, under root: URL) -> [String]
     {
         let _urlComponents = url.standardizedFileURL.pathComponents
@@ -67,7 +62,7 @@ struct SetPersistence
         return []
     }
 
-    // inserts or updates a flashcard set record for a file url
+    // insert or update a flashcard set record for a file url
     static func dbInsertSetRecord(fileURL: URL, setName: String, username: String)
     {
         // make sure database exists first
@@ -96,7 +91,7 @@ struct SetPersistence
         }
 
         // get user ID from username
-        guard let _userId = dbUserId(for: username, db: _db) else 
+        guard let _userId = dbUserId(for: username, db: _db) else
         {
             return
         }
@@ -178,10 +173,9 @@ struct SetPersistence
             // unlock achievement if this is their first set
             if _isFirstSet
             {
-                let _achievementKeys = OnboardingAchievements.shared.checkFirstSetCreated(db: _db, userId: Int(_userId))
-                if !_achievementKeys.isEmpty
+                if let _key = checkFirstSetCreatedDirect(db: _db, userId: Int(_userId))
                 {
-                    AchievementsService.shared.unlockAchievements(db: _db, userId: Int(_userId), keys: _achievementKeys)
+                    AchievementsService.shared.unlockAchievements(db: _db, userId: Int(_userId), keys: [_key])
                 }
             }
         }
@@ -199,7 +193,7 @@ struct SetPersistence
         }
     }
 
-    // updates a set record's file path and name
+    // update a set record's file path and name
     static func dbUpdateSetPath(oldPath: String, newPath: String, newName: String)
     {
         // make sure database exists
@@ -245,7 +239,7 @@ struct SetPersistence
         }
     }
 
-    // gets the user id for a username
+    // get the user id for a username
     static func dbUserId(for username: String, db: OpaquePointer?) -> Int?
     {
         let _sql = "SELECT id FROM users WHERE username=? LIMIT 1;"
@@ -273,7 +267,7 @@ struct SetPersistence
         return nil
     }
 
-    // finds an existing folder id or creates one and returns its id
+    // find an existing folder id or create one and return its id
     static func dbFindOrCreateFolder(userId: Int, parentId: Int?, name: String, db: OpaquePointer?) -> Int?
     {
         let _sqliteTransient = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
@@ -362,22 +356,22 @@ struct SetPersistence
 
     // MARK: - flashcards sync
 
-    // strips markdown/html-like formatting to plain text
+    // strip markdown/html-like formatting to plain text
     static func stripMarkup(_ s: String) -> String
     {
-        var output = s
+        var _output = s
         
         // decode HTML entities
-        output = output.replacingOccurrences(of: "&lt;", with: "<")
-        output = output.replacingOccurrences(of: "&gt;", with: ">")
+        _output = _output.replacingOccurrences(of: "&lt;", with: "<")
+        _output = _output.replacingOccurrences(of: "&gt;", with: ">")
         
         // remove markdown formatting
-        output = output.replacingOccurrences(of: "**", with: "")
-        output = output.replacingOccurrences(of: "*", with: "")
-        output = output.replacingOccurrences(of: "~~", with: "")
+        _output = _output.replacingOccurrences(of: "**", with: "")
+        _output = _output.replacingOccurrences(of: "*", with: "")
+        _output = _output.replacingOccurrences(of: "~~", with: "")
         
         // remove simple HTML tags
-        let simpleTags = 
+        let _simpleTags =
         [
             "<u>",
             "</u>",
@@ -387,29 +381,29 @@ struct SetPersistence
             "</span>"
         ]
         
-        for tag in simpleTags
+        for _tag in _simpleTags
         {
-            output = output.replacingOccurrences(of: tag, with: "")
+            _output = _output.replacingOccurrences(of: _tag, with: "")
         }
         
         // remove complex opening tags
-        output = removeOpeningTag(output, tag: "mark")
-        output = removeOpeningTag(output, tag: "span")
+        _output = removeOpeningTag(_output, tag: "mark")
+        _output = removeOpeningTag(_output, tag: "span")
         
-        return output
+        return _output
     }
 
-    // removes an opening tag like <tag ...>
+    // remove an opening tag like <tag ...>
     private static func removeOpeningTag(_ s: String, tag: String) -> String
     {
-        var result = s
+        var _result = s
         
         // keep removing opening tags until none are left
-        while let range = result.range(of: "<\(tag)")
+        while let _range = _result.range(of: "<\(tag)")
         {
-            if let endIndex = result[range.lowerBound...].firstIndex(of: ">")
+            if let _endIndex = _result[_range.lowerBound...].firstIndex(of: ">")
             {
-                result.removeSubrange(range.lowerBound...endIndex)
+                _result.removeSubrange(_range.lowerBound..._endIndex)
             }
             else
             {
@@ -418,10 +412,10 @@ struct SetPersistence
             }
         }
         
-        return result
+        return _result
     }
 
-    // synchronises the flashcards table with the json file for a set
+    // synchronise the flashcards table with the json file for a set
     static func syncFlashcardsForSet(fileURL: URL, username: String)
     {
         // make sure database exists
@@ -435,28 +429,28 @@ struct SetPersistence
         }
         
         // open database connection
-        var db: OpaquePointer?
-        let dbPath = DatabaseManager.databaseURL.path
-        guard sqlite3_open(dbPath, &db) == SQLITE_OK else
+        var _db: OpaquePointer?
+        let _dbPath = DatabaseManager.databaseURL.path
+        guard sqlite3_open(_dbPath, &_db) == SQLITE_OK else
         {
             return
         }
         defer
         {
-            if let db = db
+            if let _db = _db
             {
-                sqlite3_close(db)
+                sqlite3_close(_db)
             }
         }
         
         // enable foreign keys
-        sqlite3_exec(db, "PRAGMA foreign_keys = ON;", nil, nil, nil)
+        sqlite3_exec(_db, "PRAGMA foreign_keys = ON;", nil, nil, nil)
 
         // get the set ID from the file path
-        var setId: Int64 = 0
+        var _setId: Int64 = 0
         do
         {
-            setId = try fetchSetId(forFilePath: fileURL.path, db: db) ?? 0
+            _setId = try fetchSetId(forFilePath: fileURL.path, db: _db) ?? 0
         }
         catch
         {
@@ -464,7 +458,7 @@ struct SetPersistence
         }
         
         // if we can't find the set, nothing to sync
-        if setId == 0 
+        if _setId == 0
         {
             return
         }
@@ -531,23 +525,23 @@ struct SetPersistence
         }
 
         // build a map of existing flashcards in the database
-        var existingMap: [String: [Int64]] = [:]
+        var _existingMap: [String: [Int64]] = [:]
         
-        var stmt: OpaquePointer?
-        let sql = "SELECT id, term, definition FROM flashcards WHERE set_id=?;"
+        var _stmt: OpaquePointer?
+        let _sql = "SELECT id, term, definition FROM flashcards WHERE set_id=?;"
         
-        if sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK
+        if sqlite3_prepare_v2(_db, _sql, -1, &_stmt, nil) == SQLITE_OK
         {
-            sqlite3_bind_int64(stmt, 1, setId)
+            sqlite3_bind_int64(_stmt, 1, _setId)
             
             // collect all existing flashcards
-            while sqlite3_step(stmt) == SQLITE_ROW
+            while sqlite3_step(_stmt) == SQLITE_ROW
             {
-                let _flashcardId = sqlite3_column_int64(stmt, 0)
+                let _flashcardId = sqlite3_column_int64(_stmt, 0)
                 
                 // get term from database
                 var _term = ""
-                let _termPointer = sqlite3_column_text(stmt, 1)
+                let _termPointer = sqlite3_column_text(_stmt, 1)
                 if _termPointer != nil
                 {
                     _term = String(cString: _termPointer!)
@@ -555,7 +549,7 @@ struct SetPersistence
                 
                 // get definition from database
                 var _definition = ""
-                let _defPointer = sqlite3_column_text(stmt, 2)
+                let _defPointer = sqlite3_column_text(_stmt, 2)
                 if _defPointer != nil
                 {
                     _definition = String(cString: _defPointer!)
@@ -565,26 +559,26 @@ struct SetPersistence
                 let _key = _term + "\u{1F}" + _definition
                 
                 // add to existing map
-                if existingMap[_key] == nil
+                if _existingMap[_key] == nil
                 {
-                    existingMap[_key] = []
+                    _existingMap[_key] = []
                 }
-                existingMap[_key]!.append(_flashcardId)
+                _existingMap[_key]!.append(_flashcardId)
             }
-            sqlite3_finalize(stmt)
+            sqlite3_finalize(_stmt)
         }
 
         // start database transaction
-        sqlite3_exec(db, "BEGIN IMMEDIATE;", nil, nil, nil)
-        var inserted = 0
-        var kept = 0
-        var deleted = 0
+        sqlite3_exec(_db, "BEGIN IMMEDIATE;", nil, nil, nil)
+        var _inserted = 0
+        var _kept = 0
+        var _deleted = 0
 
         // prepare insert statement for new flashcards
-        var insertStmt: OpaquePointer?
-        let insertSql = "INSERT INTO flashcards (id, set_id, term, definition) VALUES (?,?,?,?);"
+        var _insertStmt: OpaquePointer?
+        let _insertSql = "INSERT INTO flashcards (id, set_id, term, definition) VALUES (?,?,?,?);"
         
-        if sqlite3_prepare_v2(db, insertSql, -1, &insertStmt, nil) == SQLITE_OK
+        if sqlite3_prepare_v2(_db, _insertSql, -1, &_insertStmt, nil) == SQLITE_OK
         {
             // process each new flashcard pair
             for _pair in _newPairs
@@ -594,68 +588,68 @@ struct SetPersistence
                 let _key = _term + "\u{1F}" + _definition
                 
                 // check if this flashcard already exists
-                if existingMap[_key] != nil && !existingMap[_key]!.isEmpty
+                if _existingMap[_key] != nil && !_existingMap[_key]!.isEmpty
                 {
                     // mark this existing flashcard as kept
-                    var _existingIds = existingMap[_key]!
+                    var _existingIds = _existingMap[_key]!
                     _existingIds.removeFirst()
-                    existingMap[_key] = _existingIds
-                    kept += 1
+                    _existingMap[_key] = _existingIds
+                    _kept += 1
                 }
                 else
                 {
                     // insert new flashcard
-                    let nextFlashcardId = DatabaseManager.nextAvailableId(db: db, table: "flashcards") ?? 1
+                    let _nextFlashcardId = DatabaseManager.nextAvailableId(db: _db, table: "flashcards") ?? 1
                     
-                    sqlite3_bind_int64(insertStmt, 1, sqlite3_int64(nextFlashcardId))
-                    sqlite3_bind_int64(insertStmt, 2, setId)
+                    sqlite3_bind_int64(_insertStmt, 1, sqlite3_int64(_nextFlashcardId))
+                    sqlite3_bind_int64(_insertStmt, 2, _setId)
                     let _sqliteTransient = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
-                    sqlite3_bind_text(insertStmt, 3, (_term as NSString).utf8String, -1, _sqliteTransient)
-                    sqlite3_bind_text(insertStmt, 4, (_definition as NSString).utf8String, -1, _sqliteTransient)
+                    sqlite3_bind_text(_insertStmt, 3, (_term as NSString).utf8String, -1, _sqliteTransient)
+                    sqlite3_bind_text(_insertStmt, 4, (_definition as NSString).utf8String, -1, _sqliteTransient)
                     
                     // execute the insert
-                    if sqlite3_step(insertStmt) == SQLITE_DONE
+                    if sqlite3_step(_insertStmt) == SQLITE_DONE
                     {
-                        inserted += 1
+                        _inserted += 1
                     }
                     
                     // reset for next use
-                    sqlite3_reset(insertStmt)
-                    sqlite3_clear_bindings(insertStmt)
+                    sqlite3_reset(_insertStmt)
+                    sqlite3_clear_bindings(_insertStmt)
                 }
             }
-            sqlite3_finalize(insertStmt)
+            sqlite3_finalize(_insertStmt)
         }
 
         // delete flashcards that are no longer in the JSON file
-        var deleteStmt: OpaquePointer?
-        let deleteSql = "DELETE FROM flashcards WHERE id=?;"
+        var _deleteStmt: OpaquePointer?
+        let _deleteSql = "DELETE FROM flashcards WHERE id=?;"
         
-        if sqlite3_prepare_v2(db, deleteSql, -1, &deleteStmt, nil) == SQLITE_OK
+        if sqlite3_prepare_v2(_db, _deleteSql, -1, &_deleteStmt, nil) == SQLITE_OK
         {
             // delete any remaining flashcards that weren't matched
-            for _mapEntry in existingMap
+            for _mapEntry in _existingMap
             {
                 let _remainingIds = _mapEntry.value
                 for _flashcardId in _remainingIds
                 {
-                    sqlite3_bind_int64(deleteStmt, 1, _flashcardId)
-                    if sqlite3_step(deleteStmt) == SQLITE_DONE
+                    sqlite3_bind_int64(_deleteStmt, 1, _flashcardId)
+                    if sqlite3_step(_deleteStmt) == SQLITE_DONE
                     {
-                        deleted += 1
+                        _deleted += 1
                     }
-                    sqlite3_reset(deleteStmt)
-                    sqlite3_clear_bindings(deleteStmt)
+                    sqlite3_reset(_deleteStmt)
+                    sqlite3_clear_bindings(_deleteStmt)
                 }
             }
-            sqlite3_finalize(deleteStmt)
+            sqlite3_finalize(_deleteStmt)
         }
 
         // commit the transaction
-        sqlite3_exec(db, "COMMIT;", nil, nil, nil)
+        sqlite3_exec(_db, "COMMIT;", nil, nil, nil)
     }
 
-    // migrates user progress from source sets into a target set and cleans up
+    // migrate user progress from source sets into a target set and clean up
     static func migrateProgressToTarget(targetURL: URL, sourceURLs: [URL], username: String)
     {
         // make sure database exists
@@ -669,325 +663,355 @@ struct SetPersistence
         }
         
         // open database connection
-        var db: OpaquePointer?
-        let dbPath = DatabaseManager.databaseURL.path
-        guard sqlite3_open(dbPath, &db) == SQLITE_OK else
+        var _db: OpaquePointer?
+        let _dbPath = DatabaseManager.databaseURL.path
+        guard sqlite3_open(_dbPath, &_db) == SQLITE_OK else
         {
             return
         }
         defer
         {
-            if let db = db
+            if let _db = _db
             {
-                sqlite3_close(db)
+                sqlite3_close(_db)
             }
         }
         
         // enable foreign keys
-        sqlite3_exec(db, "PRAGMA foreign_keys = ON;", nil, nil, nil)
+        sqlite3_exec(_db, "PRAGMA foreign_keys = ON;", nil, nil, nil)
 
         // get user ID
-        guard let userId = dbUserId(for: username, db: db) else 
+        guard let _userId = dbUserId(for: username, db: _db) else
         {
             return
         }
 
         // get target set ID
-        let targetSetIdOpt = try? fetchSetId(forFilePath: targetURL.path, db: db)
-        guard let targetSetId = targetSetIdOpt, targetSetId != 0 else
+        let _targetSetIdOpt = try? fetchSetId(forFilePath: targetURL.path, db: _db)
+        guard let _targetSetId = _targetSetIdOpt, _targetSetId != 0 else
         {
             return
         }
 
         // build map of target flashcards (term+definition -> flashcard ID)
-        var targetMap: [String: Int64] = [:]
+        var _targetMap: [String: Int64] = [:]
         
-        var stmt: OpaquePointer?
-        let sql = "SELECT id, term, definition FROM flashcards WHERE set_id=?;"
+        var _stmt: OpaquePointer?
+        let _sql = "SELECT id, term, definition FROM flashcards WHERE set_id=?;"
         
-        if sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK
+        if sqlite3_prepare_v2(_db, _sql, -1, &_stmt, nil) == SQLITE_OK
         {
-            sqlite3_bind_int64(stmt, 1, targetSetId)
+            sqlite3_bind_int64(_stmt, 1, _targetSetId)
             
-            while sqlite3_step(stmt) == SQLITE_ROW
+            while sqlite3_step(_stmt) == SQLITE_ROW
             {
-                let flashcardId = sqlite3_column_int64(stmt, 0)
-                let term = sqlite3_column_text(stmt, 1)
-                    .flatMap { String(cString: $0) } ?? ""
-                let definition = sqlite3_column_text(stmt, 2)
-                    .flatMap { String(cString: $0) } ?? ""
+                let _flashcardId = sqlite3_column_int64(_stmt, 0)
+                let _term = sqlite3_column_text(_stmt, 1)
+                    .flatMap
+                    {
+                        String(cString: $0)
+                    } ?? ""
+                let _definition = sqlite3_column_text(_stmt, 2)
+                    .flatMap
+                    {
+                        String(cString: $0)
+                    } ?? ""
                 
                 // create unique key for this flashcard
-                let key = term + "\u{1F}" + definition
-                targetMap[key] = flashcardId
+                let _key = _term + "\u{1F}" + _definition
+                _targetMap[_key] = _flashcardId
             }
-            sqlite3_finalize(stmt)
+            sqlite3_finalize(_stmt)
         }
 
         // start transaction for progress migration
-        sqlite3_exec(db, "BEGIN IMMEDIATE;", nil, nil, nil)
+        sqlite3_exec(_db, "BEGIN IMMEDIATE;", nil, nil, nil)
 
         // process each source set
-        for sourceUrl in sourceURLs
+        for _sourceUrl in sourceURLs
         {
-            let sourceIdOpt = try? fetchSetId(forFilePath: sourceUrl.path, db: db)
-            guard let sourceSetId = sourceIdOpt, sourceSetId != 0 else 
+            let _sourceIdOpt = try? fetchSetId(forFilePath: _sourceUrl.path, db: _db)
+            guard let _sourceSetId = _sourceIdOpt, _sourceSetId != 0 else
             {
                 continue
             }
 
             // get flashcards from source set
-            var fcStmt: OpaquePointer?
-            let fcSql = "SELECT id, term, definition FROM flashcards WHERE set_id=?;"
-            if sqlite3_prepare_v2(db, fcSql, -1, &fcStmt, nil) == SQLITE_OK
+            var _fcStmt: OpaquePointer?
+            let _fcSql = "SELECT id, term, definition FROM flashcards WHERE set_id=?;"
+            if sqlite3_prepare_v2(_db, _fcSql, -1, &_fcStmt, nil) == SQLITE_OK
             {
-                sqlite3_bind_int64(fcStmt, 1, sourceSetId)
-                while sqlite3_step(fcStmt) == SQLITE_ROW
+                sqlite3_bind_int64(_fcStmt, 1, _sourceSetId)
+                while sqlite3_step(_fcStmt) == SQLITE_ROW
                 {
-                    let sourceFlashId = sqlite3_column_int64(fcStmt, 0)
-                    let term = sqlite3_column_text(fcStmt, 1)
-                        .flatMap { String(cString: $0) } ?? ""
-                    let definition = sqlite3_column_text(fcStmt, 2)
-                        .flatMap { String(cString: $0) } ?? ""
-                    let key = term + "\u{1F}" + definition
-                    guard let targetFlashId = targetMap[key] else { continue }
+                    let _sourceFlashId = sqlite3_column_int64(_fcStmt, 0)
+                    let _term = sqlite3_column_text(_fcStmt, 1)
+                        .flatMap
+                        {
+                            String(cString: $0)
+                        } ?? ""
+                    let _definition = sqlite3_column_text(_fcStmt, 2)
+                        .flatMap
+                        {
+                            String(cString: $0)
+                        } ?? ""
+                    let _key = _term + "\u{1F}" + _definition
+                    guard let _targetFlashId = _targetMap[_key] else
+                    {
+                        continue
+                    }
 
                     // track progress for both source and target flashcards
-                    var sourceProgress: (id: Int64, total: Int64, correct: Int64, streak: Int64, last: String?, next: String?)? = nil
-                    var targetProgress: (id: Int64, total: Int64, correct: Int64, streak: Int64, last: String?, next: String?)? = nil
+                    var _sourceProgress: (id: Int64, total: Int64, correct: Int64, streak: Int64, last: String?, next: String?)? = nil
+                    var _targetProgress: (id: Int64, total: Int64, correct: Int64, streak: Int64, last: String?, next: String?)? = nil
 
-                    var progressStmt: OpaquePointer?
-                    let selectProgressSql = "SELECT id, total_attempts, correct_attempts, streak, last_reviewed_at, next_due_at FROM flashcard_progress WHERE user_id=? AND flashcard_id=? LIMIT 1;"
-                    if sqlite3_prepare_v2(db, selectProgressSql, -1, &progressStmt, nil) == SQLITE_OK
+                    var _progressStmt: OpaquePointer?
+                    let _selectProgressSql = "SELECT id, total_attempts, correct_attempts, streak, last_reviewed_at, next_due_at FROM flashcard_progress WHERE user_id=? AND flashcard_id=? LIMIT 1;"
+                    if sqlite3_prepare_v2(_db, _selectProgressSql, -1, &_progressStmt, nil) == SQLITE_OK
                     {
                         // get source progress
-                        sqlite3_bind_int64(progressStmt, 1, sqlite3_int64(userId))
-                        sqlite3_bind_int64(progressStmt, 2, sourceFlashId)
-                        if sqlite3_step(progressStmt) == SQLITE_ROW
+                        sqlite3_bind_int64(_progressStmt, 1, sqlite3_int64(_userId))
+                        sqlite3_bind_int64(_progressStmt, 2, _sourceFlashId)
+                        if sqlite3_step(_progressStmt) == SQLITE_ROW
                         {
-                            let progressId = sqlite3_column_int64(progressStmt, 0)
-                            let totalAttempts = sqlite3_column_int64(progressStmt, 1)
-                            let correctAttempts = sqlite3_column_int64(progressStmt, 2)
-                            let streak = sqlite3_column_int64(progressStmt, 3)
-                            let lastReviewed = sqlite3_column_text(progressStmt, 4)
-                                .flatMap { String(cString: $0) }
-                            let nextDue = sqlite3_column_text(progressStmt, 5)
-                                .flatMap { String(cString: $0) }
-                            sourceProgress = (progressId, totalAttempts, correctAttempts, streak, lastReviewed, nextDue)
+                            let _progressId = sqlite3_column_int64(_progressStmt, 0)
+                            let _totalAttempts = sqlite3_column_int64(_progressStmt, 1)
+                            let _correctAttempts = sqlite3_column_int64(_progressStmt, 2)
+                            let _streak = sqlite3_column_int64(_progressStmt, 3)
+                            let _lastReviewed = sqlite3_column_text(_progressStmt, 4)
+                                .flatMap
+                                {
+                                    String(cString: $0)
+                                }
+                            let _nextDue = sqlite3_column_text(_progressStmt, 5)
+                                .flatMap
+                                {
+                                    String(cString: $0)
+                                }
+                            _sourceProgress = (_progressId, _totalAttempts, _correctAttempts, _streak, _lastReviewed, _nextDue)
                         }
                         
                         // get target progress
-                        sqlite3_reset(progressStmt)
-                        sqlite3_clear_bindings(progressStmt)
-                        sqlite3_bind_int64(progressStmt, 1, sqlite3_int64(userId))
-                        sqlite3_bind_int64(progressStmt, 2, targetFlashId)
-                        if sqlite3_step(progressStmt) == SQLITE_ROW
+                        sqlite3_reset(_progressStmt)
+                        sqlite3_clear_bindings(_progressStmt)
+                        sqlite3_bind_int64(_progressStmt, 1, sqlite3_int64(_userId))
+                        sqlite3_bind_int64(_progressStmt, 2, _targetFlashId)
+                        if sqlite3_step(_progressStmt) == SQLITE_ROW
                         {
-                            let progressId = sqlite3_column_int64(progressStmt, 0)
-                            let totalAttempts = sqlite3_column_int64(progressStmt, 1)
-                            let correctAttempts = sqlite3_column_int64(progressStmt, 2)
-                            let streak = sqlite3_column_int64(progressStmt, 3)
-                            let lastReviewed = sqlite3_column_text(progressStmt, 4)
-                                .flatMap { String(cString: $0) }
-                            let nextDue = sqlite3_column_text(progressStmt, 5)
-                                .flatMap { String(cString: $0) }
-                            targetProgress = (progressId, totalAttempts, correctAttempts, streak, lastReviewed, nextDue)
+                            let _progressId = sqlite3_column_int64(_progressStmt, 0)
+                            let _totalAttempts = sqlite3_column_int64(_progressStmt, 1)
+                            let _correctAttempts = sqlite3_column_int64(_progressStmt, 2)
+                            let _streak = sqlite3_column_int64(_progressStmt, 3)
+                            let _lastReviewed = sqlite3_column_text(_progressStmt, 4)
+                                .flatMap
+                                {
+                                    String(cString: $0)
+                                }
+                            let _nextDue = sqlite3_column_text(_progressStmt, 5)
+                                .flatMap
+                                {
+                                    String(cString: $0)
+                                }
+                            _targetProgress = (_progressId, _totalAttempts, _correctAttempts, _streak, _lastReviewed, _nextDue)
                         }
-                        sqlite3_finalize(progressStmt)
+                        sqlite3_finalize(_progressStmt)
                     }
 
                     // merge progress from source to target
-                    guard let sourceData = sourceProgress else { continue }
-                    if let targetData = targetProgress
+                    guard let _sourceData = _sourceProgress else
+                    {
+                        continue
+                    }
+                    if let _targetData = _targetProgress
                     {
                         // merge the progress data
-                        let newTotal = targetData.total + sourceData.total
-                        let newCorrect = targetData.correct + sourceData.correct
-                        let newStreak = max(targetData.streak, sourceData.streak)
-                        let newLastReviewed: String? = maxISO8601(targetData.last, sourceData.last)
-                        let newNextDue: String? = minISO8601(targetData.next, sourceData.next)
+                        let _newTotal = _targetData.total + _sourceData.total
+                        let _newCorrect = _targetData.correct + _sourceData.correct
+                        let _newStreak = max(_targetData.streak, _sourceData.streak)
+                        let _newLastReviewed: String? = maxISO8601(_targetData.last, _sourceData.last)
+                        let _newNextDue: String? = minISO8601(_targetData.next, _sourceData.next)
                         
                         // update target progress
-                        var updateStmt: OpaquePointer?
-                        let updateSql = "UPDATE flashcard_progress SET total_attempts=?, correct_attempts=?, streak=?, last_reviewed_at=?, next_due_at=? WHERE id=?;"
-                        if sqlite3_prepare_v2(db, updateSql, -1, &updateStmt, nil) == SQLITE_OK
+                        var _updateStmt: OpaquePointer?
+                        let _updateSql = "UPDATE flashcard_progress SET total_attempts=?, correct_attempts=?, streak=?, last_reviewed_at=?, next_due_at=? WHERE id=?;"
+                        if sqlite3_prepare_v2(_db, _updateSql, -1, &_updateStmt, nil) == SQLITE_OK
                         {
-                            let sqliteTransient = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
+                            let _sqliteTransient = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
                             
-                            sqlite3_bind_int64(updateStmt, 1, newTotal)
-                            sqlite3_bind_int64(updateStmt, 2, newCorrect)
-                            sqlite3_bind_int64(updateStmt, 3, newStreak)
+                            sqlite3_bind_int64(_updateStmt, 1, _newTotal)
+                            sqlite3_bind_int64(_updateStmt, 2, _newCorrect)
+                            sqlite3_bind_int64(_updateStmt, 3, _newStreak)
                             
-                            if let newLastReviewed = newLastReviewed
+                            if let _newLastReviewed = _newLastReviewed
                             {
-                                sqlite3_bind_text(updateStmt, 4, (newLastReviewed as NSString).utf8String, -1, sqliteTransient)
+                                sqlite3_bind_text(_updateStmt, 4, (_newLastReviewed as NSString).utf8String, -1, _sqliteTransient)
                             }
                             else
                             {
-                                sqlite3_bind_null(updateStmt, 4)
+                                sqlite3_bind_null(_updateStmt, 4)
                             }
                             
-                            if let newNextDue = newNextDue
+                            if let _newNextDue = _newNextDue
                             {
-                                sqlite3_bind_text(updateStmt, 5, (newNextDue as NSString).utf8String, -1, sqliteTransient)
+                                sqlite3_bind_text(_updateStmt, 5, (_newNextDue as NSString).utf8String, -1, _sqliteTransient)
                             }
                             else
                             {
-                                sqlite3_bind_null(updateStmt, 5)
+                                sqlite3_bind_null(_updateStmt, 5)
                             }
                             
-                            sqlite3_bind_int64(updateStmt, 6, targetData.id)
-                            _ = sqlite3_step(updateStmt)
-                            sqlite3_finalize(updateStmt)
+                            sqlite3_bind_int64(_updateStmt, 6, _targetData.id)
+                            _ = sqlite3_step(_updateStmt)
+                            sqlite3_finalize(_updateStmt)
                         }
                         // delete source progress record
-                        var deleteStmt: OpaquePointer?
-                        if sqlite3_prepare_v2(db, "DELETE FROM flashcard_progress WHERE id=?;", -1, &deleteStmt, nil) == SQLITE_OK
+                        var _deleteStmt: OpaquePointer?
+                        if sqlite3_prepare_v2(_db, "DELETE FROM flashcard_progress WHERE id=?;", -1, &_deleteStmt, nil) == SQLITE_OK
                         {
-                            sqlite3_bind_int64(deleteStmt, 1, sourceData.id)
-                            _ = sqlite3_step(deleteStmt)
-                            sqlite3_finalize(deleteStmt)
+                            sqlite3_bind_int64(_deleteStmt, 1, _sourceData.id)
+                            _ = sqlite3_step(_deleteStmt)
+                            sqlite3_finalize(_deleteStmt)
                         }
                     }
                     else
                     {
                         // create new progress record for target
-                        var insertStmt: OpaquePointer?
-                        let insertSql = "INSERT INTO flashcard_progress (id, user_id, flashcard_id, total_attempts, correct_attempts, streak, last_reviewed_at, next_due_at) VALUES (?,?,?,?,?,?,?,?);"
-                        if sqlite3_prepare_v2(db, insertSql, -1, &insertStmt, nil) == SQLITE_OK
+                        var _insertStmt: OpaquePointer?
+                        let _insertSql = "INSERT INTO flashcard_progress (id, user_id, flashcard_id, total_attempts, correct_attempts, streak, last_reviewed_at, next_due_at) VALUES (?,?,?,?,?,?,?,?);"
+                        if sqlite3_prepare_v2(_db, _insertSql, -1, &_insertStmt, nil) == SQLITE_OK
                         {
-                            let nextId = DatabaseManager.nextAvailableId(db: db, table: "flashcard_progress") ?? 1
+                            let _nextId = DatabaseManager.nextAvailableId(db: _db, table: "flashcard_progress") ?? 1
                             
-                            sqlite3_bind_int64(insertStmt, 1, sqlite3_int64(nextId))
-                            sqlite3_bind_int64(insertStmt, 2, sqlite3_int64(userId))
-                            sqlite3_bind_int64(insertStmt, 3, targetFlashId)
-                            sqlite3_bind_int64(insertStmt, 4, sourceData.total)
-                            sqlite3_bind_int64(insertStmt, 5, sourceData.correct)
-                            sqlite3_bind_int64(insertStmt, 6, sourceData.streak)
+                            sqlite3_bind_int64(_insertStmt, 1, sqlite3_int64(_nextId))
+                            sqlite3_bind_int64(_insertStmt, 2, sqlite3_int64(_userId))
+                            sqlite3_bind_int64(_insertStmt, 3, _targetFlashId)
+                            sqlite3_bind_int64(_insertStmt, 4, _sourceData.total)
+                            sqlite3_bind_int64(_insertStmt, 5, _sourceData.correct)
+                            sqlite3_bind_int64(_insertStmt, 6, _sourceData.streak)
                             
-                            let sqliteTransient = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
+                            let _sqliteTransient = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
                             
-                            if let lastReviewed = sourceData.last
+                            if let _lastReviewed = _sourceData.last
                             {
-                                sqlite3_bind_text(insertStmt, 7, (lastReviewed as NSString).utf8String, -1, sqliteTransient)
+                                sqlite3_bind_text(_insertStmt, 7, (_lastReviewed as NSString).utf8String, -1, _sqliteTransient)
                             }
                             else
                             {
-                                sqlite3_bind_null(insertStmt, 7)
+                                sqlite3_bind_null(_insertStmt, 7)
                             }
                             
-                            if let nextDue = sourceData.next
+                            if let _nextDue = _sourceData.next
                             {
-                                sqlite3_bind_text(insertStmt, 8, (nextDue as NSString).utf8String, -1, sqliteTransient)
+                                sqlite3_bind_text(_insertStmt, 8, (_nextDue as NSString).utf8String, -1, _sqliteTransient)
                             }
                             else
                             {
-                                sqlite3_bind_null(insertStmt, 8)
+                                sqlite3_bind_null(_insertStmt, 8)
                             }
                             
-                            _ = sqlite3_step(insertStmt)
-                            sqlite3_finalize(insertStmt)
+                            _ = sqlite3_step(_insertStmt)
+                            sqlite3_finalize(_insertStmt)
                         }
                         // delete source progress record
-                        var deleteStmt2: OpaquePointer?
-                        if sqlite3_prepare_v2(db, "DELETE FROM flashcard_progress WHERE id=?;", -1, &deleteStmt2, nil) == SQLITE_OK
+                        var _deleteStmt2: OpaquePointer?
+                        if sqlite3_prepare_v2(_db, "DELETE FROM flashcard_progress WHERE id=?;", -1, &_deleteStmt2, nil) == SQLITE_OK
                         {
-                            sqlite3_bind_int64(deleteStmt2, 1, sourceData.id)
-                            _ = sqlite3_step(deleteStmt2)
-                            sqlite3_finalize(deleteStmt2)
+                            sqlite3_bind_int64(_deleteStmt2, 1, _sourceData.id)
+                            _ = sqlite3_step(_deleteStmt2)
+                            sqlite3_finalize(_deleteStmt2)
                         }
                     }
                 }
-                sqlite3_finalize(fcStmt)
+                sqlite3_finalize(_fcStmt)
             }
 
             // clean up source set data
-            var deleteStmt: OpaquePointer?
-            if sqlite3_prepare_v2(db, "DELETE FROM set_progress WHERE set_id=?;", -1, &deleteStmt, nil) == SQLITE_OK
+            var _deleteStmt: OpaquePointer?
+            if sqlite3_prepare_v2(_db, "DELETE FROM set_progress WHERE set_id=?;", -1, &_deleteStmt, nil) == SQLITE_OK
             {
-                sqlite3_bind_int64(deleteStmt, 1, sourceSetId)
-                _ = sqlite3_step(deleteStmt)
-                sqlite3_finalize(deleteStmt)
+                sqlite3_bind_int64(_deleteStmt, 1, _sourceSetId)
+                _ = sqlite3_step(_deleteStmt)
+                sqlite3_finalize(_deleteStmt)
             }
             
-            if sqlite3_prepare_v2(db, "DELETE FROM flashcards WHERE set_id=?;", -1, &deleteStmt, nil) == SQLITE_OK
+            if sqlite3_prepare_v2(_db, "DELETE FROM flashcards WHERE set_id=?;", -1, &_deleteStmt, nil) == SQLITE_OK
             {
-                sqlite3_bind_int64(deleteStmt, 1, sourceSetId)
-                _ = sqlite3_step(deleteStmt)
-                sqlite3_finalize(deleteStmt)
+                sqlite3_bind_int64(_deleteStmt, 1, _sourceSetId)
+                _ = sqlite3_step(_deleteStmt)
+                sqlite3_finalize(_deleteStmt)
             }
         }
 
         // commit the transaction
-        sqlite3_exec(db, "COMMIT;", nil, nil, nil)
+        sqlite3_exec(_db, "COMMIT;", nil, nil, nil)
 
         // calculate aggregated progress for target set
-        var totalAttempts: Int64 = 0
-        var correctAttempts: Int64 = 0
-        var aggregateStmt: OpaquePointer?
-        let aggregateSql = "SELECT COALESCE(SUM(p.total_attempts),0), COALESCE(SUM(p.correct_attempts),0) FROM flashcard_progress p JOIN flashcards f ON f.id = p.flashcard_id WHERE p.user_id=? AND f.set_id=?;"
-        if sqlite3_prepare_v2(db, aggregateSql, -1, &aggregateStmt, nil) == SQLITE_OK
+        var _totalAttempts: Int64 = 0
+        var _correctAttempts: Int64 = 0
+        var _aggregateStmt: OpaquePointer?
+        let _aggregateSql = "SELECT COALESCE(SUM(p.total_attempts),0), COALESCE(SUM(p.correct_attempts),0) FROM flashcard_progress p JOIN flashcards f ON f.id = p.flashcard_id WHERE p.user_id=? AND f.set_id=?;"
+        if sqlite3_prepare_v2(_db, _aggregateSql, -1, &_aggregateStmt, nil) == SQLITE_OK
         {
-            sqlite3_bind_int64(aggregateStmt, 1, sqlite3_int64(userId))
-            sqlite3_bind_int64(aggregateStmt, 2, targetSetId)
-            if sqlite3_step(aggregateStmt) == SQLITE_ROW
+            sqlite3_bind_int64(_aggregateStmt, 1, sqlite3_int64(_userId))
+            sqlite3_bind_int64(_aggregateStmt, 2, _targetSetId)
+            if sqlite3_step(_aggregateStmt) == SQLITE_ROW
             {
-                totalAttempts = sqlite3_column_int64(aggregateStmt, 0)
-                correctAttempts = sqlite3_column_int64(aggregateStmt, 1)
+                _totalAttempts = sqlite3_column_int64(_aggregateStmt, 0)
+                _correctAttempts = sqlite3_column_int64(_aggregateStmt, 1)
             }
-            sqlite3_finalize(aggregateStmt)
+            sqlite3_finalize(_aggregateStmt)
         }
-        let avgDifficulty: Double = (totalAttempts > 0)
-            ? (Double(correctAttempts) / Double(totalAttempts))
+        let _avgDifficulty: Double = (_totalAttempts > 0)
+            ? (Double(_correctAttempts) / Double(_totalAttempts))
             : 0.0
 
         // check if set progress already exists
-        var checkStmt: OpaquePointer?
-        var existingId: Int64 = 0
-        if sqlite3_prepare_v2(db, "SELECT id FROM set_progress WHERE user_id=? AND set_id=? LIMIT 1;", -1, &checkStmt, nil) == SQLITE_OK
+        var _checkStmt: OpaquePointer?
+        var _existingId: Int64 = 0
+        if sqlite3_prepare_v2(_db, "SELECT id FROM set_progress WHERE user_id=? AND set_id=? LIMIT 1;", -1, &_checkStmt, nil) == SQLITE_OK
         {
-            sqlite3_bind_int64(checkStmt, 1, sqlite3_int64(userId))
-            sqlite3_bind_int64(checkStmt, 2, targetSetId)
-            if sqlite3_step(checkStmt) == SQLITE_ROW
+            sqlite3_bind_int64(_checkStmt, 1, sqlite3_int64(_userId))
+            sqlite3_bind_int64(_checkStmt, 2, _targetSetId)
+            if sqlite3_step(_checkStmt) == SQLITE_ROW
             {
-                existingId = sqlite3_column_int64(checkStmt, 0)
+                _existingId = sqlite3_column_int64(_checkStmt, 0)
             }
-            sqlite3_finalize(checkStmt)
+            sqlite3_finalize(_checkStmt)
         }
-        if existingId != 0
+        if _existingId != 0
         {
-            var updateStmt: OpaquePointer?
-            let updateSql = "UPDATE set_progress SET total_attempts=?, correct_attempts=?, avg_difficulty=?, updated_at=(strftime('%Y-%m-%dT%H:%M:%fZ','now')) WHERE id=?;"
-            if sqlite3_prepare_v2(db, updateSql, -1, &updateStmt, nil) == SQLITE_OK
+            var _updateStmt: OpaquePointer?
+            let _updateSql = "UPDATE set_progress SET total_attempts=?, correct_attempts=?, avg_difficulty=?, updated_at=(strftime('%Y-%m-%dT%H:%M:%fZ','now')) WHERE id=?;"
+            if sqlite3_prepare_v2(_db, _updateSql, -1, &_updateStmt, nil) == SQLITE_OK
             {
-                sqlite3_bind_int64(updateStmt, 1, totalAttempts)
-                sqlite3_bind_int64(updateStmt, 2, correctAttempts)
-                sqlite3_bind_double(updateStmt, 3, avgDifficulty)
-                sqlite3_bind_int64(updateStmt, 4, existingId)
-                _ = sqlite3_step(updateStmt)
-                sqlite3_finalize(updateStmt)
+                sqlite3_bind_int64(_updateStmt, 1, _totalAttempts)
+                sqlite3_bind_int64(_updateStmt, 2, _correctAttempts)
+                sqlite3_bind_double(_updateStmt, 3, _avgDifficulty)
+                sqlite3_bind_int64(_updateStmt, 4, _existingId)
+                _ = sqlite3_step(_updateStmt)
+                sqlite3_finalize(_updateStmt)
             }
         }
         else
         {
-            var insertStmt: OpaquePointer?
-            let nextId = DatabaseManager.nextAvailableId(db: db, table: "set_progress") ?? 1
-            let insertSql = "INSERT INTO set_progress (id, user_id, set_id, total_attempts, correct_attempts, avg_difficulty, updated_at) VALUES (?,?,?,?,?,?, strftime('%Y-%m-%dT%H:%M:%fZ','now'));"
-            if sqlite3_prepare_v2(db, insertSql, -1, &insertStmt, nil) == SQLITE_OK
+            var _insertStmt: OpaquePointer?
+            let _nextId = DatabaseManager.nextAvailableId(db: _db, table: "set_progress") ?? 1
+            let _insertSql = "INSERT INTO set_progress (id, user_id, set_id, total_attempts, correct_attempts, avg_difficulty, updated_at) VALUES (?,?,?,?,?,?, strftime('%Y-%m-%dT%H:%M:%fZ','now'));"
+            if sqlite3_prepare_v2(_db, _insertSql, -1, &_insertStmt, nil) == SQLITE_OK
             {
-                sqlite3_bind_int64(insertStmt, 1, sqlite3_int64(nextId))
-                sqlite3_bind_int64(insertStmt, 2, sqlite3_int64(userId))
-                sqlite3_bind_int64(insertStmt, 3, targetSetId)
-                sqlite3_bind_int64(insertStmt, 4, totalAttempts)
-                sqlite3_bind_int64(insertStmt, 5, correctAttempts)
-                sqlite3_bind_double(insertStmt, 6, avgDifficulty)
-                _ = sqlite3_step(insertStmt)
-                sqlite3_finalize(insertStmt)
+                sqlite3_bind_int64(_insertStmt, 1, sqlite3_int64(_nextId))
+                sqlite3_bind_int64(_insertStmt, 2, sqlite3_int64(_userId))
+                sqlite3_bind_int64(_insertStmt, 3, _targetSetId)
+                sqlite3_bind_int64(_insertStmt, 4, _totalAttempts)
+                sqlite3_bind_int64(_insertStmt, 5, _correctAttempts)
+                sqlite3_bind_double(_insertStmt, 6, _avgDifficulty)
+                _ = sqlite3_step(_insertStmt)
+                sqlite3_finalize(_insertStmt)
             }
         }
     }
 
-    // compares two iso-8601 timestamps and returns the lexicographically larger (more recent)
+    // compare two iso-8601 timestamps and return the lexicographically larger (more recent)
     private static func maxISO8601(_ a: String?, _ b: String?) -> String?
     {
         // if both are nil, return nil
@@ -1024,7 +1048,7 @@ struct SetPersistence
         return nil
     }
 
-    // compares two iso-8601 timestamps and returns the lexicographically smaller (earlier)
+    // compare two iso-8601 timestamps and return the lexicographically smaller (earlier)
     private static func minISO8601(_ a: String?, _ b: String?) -> String?
     {
         // if both are nil, return nil

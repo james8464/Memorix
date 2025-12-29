@@ -1,7 +1,9 @@
+// humanised
 import SwiftUI
 import Foundation
 import SQLite3
 
+// This is needed for SQLite to handle text data properly
 fileprivate let sqlLiteTransient = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
 
 
@@ -11,8 +13,26 @@ struct BlocksView : View
     let set: FlashcardSet
     var onBack: (() -> Void)? = nil
     @Environment(\.dismiss) private var _dismiss
-    @State private var grid: [[Color?]] = Array(repeating: Array(repeating: nil, count: 10), count: 10)
-    @State private var availableBlocks: [BlockShape?] = Array(repeating: nil, count: 3)
+    // Create a 10x10 grid filled with empty cells (nil means empty)
+    @State private var grid: [[Color?]] = {
+        var newGrid: [[Color?]] = []
+        for _ in 0..<10 {
+            var row: [Color?] = []
+            for _ in 0..<10 {
+                row.append(nil)
+            }
+            newGrid.append(row)
+        }
+        return newGrid
+    }()
+    // Create an array with 3 empty block slots
+    @State private var availableBlocks: [BlockShape?] = {
+        var blocks: [BlockShape?] = []
+        for _ in 0..<3 {
+            blocks.append(nil)
+        }
+        return blocks
+    }()
     @State private var shakeBlockHolder = false
     @State private var clearingCells: Set<GridPosition> = []
     @StateObject private var gameState = GameStateManager.shared
@@ -107,25 +127,42 @@ struct BlocksView : View
     // counts empty block slots, generates for empty slots only
     private func generateNewBlocks( )
     {
-        let emptySlots = availableBlocks.enumerated( ).compactMap
+        // Find all empty slots (where block is nil)
+        var emptySlots: [Int] = []
+        for index in 0..<availableBlocks.count
         {
-            idx, block in block == nil ? idx : nil
+            if availableBlocks[index] == nil
+            {
+                emptySlots.append(index)
+            }
         }
+        
         if emptySlots.count == 3
         {
+            // All slots are empty, generate 3 new blocks
             let newBlocks = generateRandomBlocksWithUniqueColors( count : 3 )
-            for ( idx, block ) in newBlocks.enumerated( )
+            for index in 0..<newBlocks.count
             {
-                availableBlocks[ idx ] = block
+                availableBlocks[ index ] = newBlocks[ index ]
             }
         }
         else
         {
-            var existingColors = availableBlocks.compactMap { $0?.color }
-            for idx in emptySlots
+            // Some slots are empty, get colors from existing blocks
+            var existingColors: [Color] = []
+            for block in availableBlocks
+            {
+                if let existingBlock = block
+                {
+                    existingColors.append(existingBlock.color)
+                }
+            }
+            
+            // Generate new blocks for empty slots
+            for slotIndex in emptySlots
             {
                 let newBlock = generateBlockWithUniqueColor( excluding : existingColors )
-                availableBlocks[ idx ] = newBlock
+                availableBlocks[ slotIndex ] = newBlock
                 existingColors.append( newBlock.color )
             }
         }
@@ -134,7 +171,18 @@ struct BlocksView : View
     // shows question popup when all blocks placed
     private func checkIfAllBlocksUsed( )
     {
-        if availableBlocks.allSatisfy( { $0 == nil } )
+        // Check if all blocks are nil (all used)
+        var allBlocksUsed = true
+        for block in availableBlocks
+        {
+            if block != nil
+            {
+                allBlocksUsed = false
+                break
+            }
+        }
+        
+        if allBlocksUsed
         {
             displayQuestionPopup( )
         }
@@ -147,17 +195,37 @@ struct BlocksView : View
     {
         guard let setUrl = UserSession.getSetURL( for : set.name )
         else { return [ ] }
-        return MarkupParser.loadFlashcardsFromJSON( fileURL : setUrl )
+        let _cards = MarkupParser.loadFlashcardsFromJSON( fileURL : setUrl )
+        
+        // preload all media for cards
+        var _allMediaPaths: [String] = []
+        for _card in _cards
+        {
+            if let _termPath = _card.termMediaPath, !_termPath.isEmpty
+            {
+                _allMediaPaths.append(_termPath)
+            }
+            if let _defPath = _card.definitionMediaPath, !_defPath.isEmpty
+            {
+                _allMediaPaths.append(_defPath)
+            }
+        }
+        MediaCache.shared.preloadMedia(paths: _allMediaPaths)
+        
+        return _cards
     }
 
     // fetches a random flashcard for quiz
     private func getRandomFlashcard( ) -> Flashcard?
     {
         let cards = loadCardsFromSet( )
-        guard !cards.isEmpty
-        else { return nil }
-        let index = Int.random( in : 0..<cards.count )
-        return cards[ index ]
+        if cards.isEmpty
+        {
+            return nil
+        }
+        // Pick a random number between 0 and the number of cards
+        let randomIndex = Int.random( in : 0..<cards.count )
+        return cards[ randomIndex ]
     }
 
     // shows the short popup quiz
@@ -247,9 +315,9 @@ struct BlocksView : View
             {
                 isAnimatingOut = true
             }
-            DispatchQueue.main.asyncAfter(
-                deadline : .now( ) + 0.3
-            )
+            // Wait 0.3 seconds then close popup and generate new blocks
+            let delayTime = DispatchTime.now() + 0.3
+            DispatchQueue.main.asyncAfter(deadline: delayTime)
             {
                 showQuestionPopup = false
                 isAnimatingOut = false
@@ -287,83 +355,83 @@ struct BlocksView : View
         // perform verification on background thread using MLX Swift
         Task
         {
-            do
+            // use the correct answer
+            let canonicalAnswer = question.plainDefinition
+            
+            // use MLX Swift for verification
+            let result = await AIEvaluator.shared.verify(
+                userAnswer: userAnswer,
+                canonicalAnswers: [canonicalAnswer]
+            )
+            
+            // Print the result
+            let resultText = result.isCorrect ? "Correct" : "Incorrect"
+            let confidenceText = String(format: "%.2f", result.confidence)
+            print( "[Blocks] Verify with AI: Result - \(resultText) (confidence: \(confidenceText))" )
+            
+            await MainActor.run
             {
-                // use the correct answer
-                let canonicalAnswer = question.plainDefinition
+                self.aiVerificationResult = result
+                self.isVerifyingWithAI = false
+                self.isDownloadingAI = false
+                self.aiDownloadProgress = 1.0
                 
-                // use MLX Swift for verification
-                let result = await AIEvaluator.shared.verify(
-                    userAnswer: userAnswer,
-                    canonicalAnswers: [canonicalAnswer]
-                )
-                
-                print( "[Blocks] Verify with AI: Result - \(result.isCorrect ? "Correct" : "Incorrect") (confidence: \(String(format: "%.2f", result.confidence)))" )
-                
-                await MainActor.run
+                // if AI says it's correct, update the answer correctness
+                if result.isCorrect
                 {
-                    self.aiVerificationResult = result
-                    self.isVerifyingWithAI = false
-                    self.isDownloadingAI = false
-                    self.aiDownloadProgress = 1.0
-                    
-                    // if AI says it's correct, update the answer correctness
-                    if result.isCorrect
+                    self.isAnswerCorrect = true
+                    // update the answered questions list
+                    if let question = self.currentQuestion
                     {
-                        self.isAnswerCorrect = true
-                        // update the answered questions list
-                        if let question = self.currentQuestion
+                        // remove the incorrect entry if it exists (compare by term and definition)
+                        var index = 0
+                        while index < self.answeredQuestions.count
                         {
-                            // remove the incorrect entry if it exists (compare by term and definition)
-                            var index = 0
-                            while index < self.answeredQuestions.count
+                            let answeredQuestion = self.answeredQuestions[index]
+                            let sameTerm = answeredQuestion.question.plainTerm == question.plainTerm
+                            let sameDefinition = answeredQuestion.question.plainDefinition == question.plainDefinition
+                            let isIncorrect = answeredQuestion.isCorrect == false
+                            
+                            // Check if this is the same question marked as incorrect
+                            if sameTerm && sameDefinition && isIncorrect
                             {
-                                let answeredQuestion = self.answeredQuestions[index]
-                                let sameTerm = answeredQuestion.question.plainTerm == question.plainTerm
-                                let sameDefinition = answeredQuestion.question.plainDefinition == question.plainDefinition
-                                let isIncorrect = answeredQuestion.isCorrect == false
-                                
-                                if sameTerm && sameDefinition && isIncorrect
-                                {
-                                    self.answeredQuestions.remove(at: index)
-                                }
-                                else
-                                {
-                                    index = index + 1
-                                }
+                                self.answeredQuestions.remove(at: index)
+                                // Don't increment index because we removed an item
                             }
-                            self.answeredQuestions.append( ( question : question, isCorrect : true ) )
+                            else
+                            {
+                                index = index + 1
+                            }
                         }
-                        // proceed with correct answer flow
-                        self.proceedWithCorrectAnswer( )
+                        // Add the question as correct
+                        let correctAnswer = (question: question, isCorrect: true)
+                        self.answeredQuestions.append(correctAnswer)
                     }
-                }
-            }
-            catch
-            {
-                await MainActor.run
-                {
-                    self.aiVerificationResult = AIVerificationResult(
-                        isCorrect: false,
-                        confidence: 0.0,
-                        explanation: "Verification failed: \(error.localizedDescription)",
-                        rawResponse: ""
-                    )
-                    self.isVerifyingWithAI = false
-                    self.isDownloadingAI = false
-                    self.aiDownloadProgress = 0.0
+                    // proceed with correct answer flow
+                    self.proceedWithCorrectAnswer( )
                 }
             }
         }
     }
     
     // observes download progress from AIEvaluator and updates published properties
-    private func startObservingDownloadProgress( )
+    private func startObservingDownloadProgress()
     {
         Task
         {
             @MainActor in
             let evaluator = AIEvaluator.shared
+            
+            // check initial state immediately
+            self.aiDownloadProgress = evaluator.downloadProgress
+            self.isDownloadingAI = evaluator.isDownloading
+            
+            // only observe if actually downloading
+            if !evaluator.isDownloading && evaluator.downloadProgress >= 1.0
+            {
+                return
+            }
+            
             while isVerifyingWithAI
             {
                 // update progress from evaluator
@@ -371,10 +439,13 @@ struct BlocksView : View
                 self.isDownloadingAI = evaluator.isDownloading
                 
                 // check every 50ms for progress updates
-                try? await Task.sleep( nanoseconds: 50_000_000 )
+                try? await Task.sleep(nanoseconds: 50_000_000)
                 
-                // stop observing if verification is complete or download is done
-                if !isVerifyingWithAI || ( !evaluator.isDownloading && evaluator.downloadProgress >= 1.0 )
+                // stop observing if verification is complete
+                let verificationComplete = !isVerifyingWithAI
+                let downloadComplete = !evaluator.isDownloading && evaluator.downloadProgress >= 1.0
+                
+                if verificationComplete || downloadComplete
                 {
                     // final update
                     self.aiDownloadProgress = evaluator.downloadProgress
@@ -467,10 +538,12 @@ struct BlocksView : View
         }
         if flashcardId == 0
         {
-            let nextId = DatabaseManager.nextAvailableId(
+            // Get the next available ID, or use 1 if none available
+            let optionalNextId = DatabaseManager.nextAvailableId(
                 db : db,
                 table : "flashcards"
-            ) ?? 1
+            )
+            let nextId = optionalNextId ?? 1
             let insertSql = "INSERT INTO flashcards (id, set_id, term, definition) VALUES (?,?,?,?);"
             if sqlite3_prepare_v2( db, insertSql, -1, &statement, nil ) == SQLITE_OK
             {
@@ -492,9 +565,23 @@ struct BlocksView : View
     private func commitAnsweredQuestions( )
     {
         guard let userId = sessionUserId else { return }
-        for ( question, isCorrect ) in answeredQuestions
+        
+        for answeredQuestion in answeredQuestions
         {
-            let score : Score = isCorrect ? .good : .blackout
+            let question = answeredQuestion.question
+            let isCorrect = answeredQuestion.isCorrect
+            
+            // Determine the score based on correctness
+            let score: Score
+            if isCorrect
+            {
+                score = .good
+            }
+            else
+            {
+                score = .blackout
+            }
+            
             let evaluation = Evaluation( score : score )
             if let flashcardId = ensureFlashcardId( for : question )
             {
@@ -662,17 +749,17 @@ struct BlocksView : View
     private func finishGame( )
     {
         commitAnsweredQuestions( )
-        if sessionStarted, !sessionEnded, let userId = sessionUserId, let setId = sessionSetId
+        // Check all conditions before proceeding
+        if sessionStarted && !sessionEnded
         {
+            if let userId = sessionUserId, let setId = sessionSetId
+            {
             sessionEnded = true // Mark as ended early to prevent re-entry
             
             // Open database connection
-            do
-            {
+            do {
                 _ = try DatabaseManager.ensureDatabaseExists()
-            }
-            catch
-            {
+            } catch {
                 loadAndPresentSummary()
                 showResults = true
                 return
@@ -699,7 +786,17 @@ struct BlocksView : View
                 blocksPlaced: blocksPlaced,
                 linesCleared: linesCleared,
                 hintsUsed: 3 - hintsRemaining,
-                questionsCorrect: answeredQuestions.filter { $0.isCorrect }.count,
+                questionsCorrect: {
+                    var correctCount = 0
+                    for answeredQuestion in answeredQuestions
+                    {
+                        if answeredQuestion.isCorrect
+                        {
+                            correctCount += 1
+                        }
+                    }
+                    return correctCount
+                }(),
                 questionsTotal: answeredQuestions.count,
                 placementData: placementJSON
             )
@@ -722,6 +819,7 @@ struct BlocksView : View
                 )
             case .failure(let error):
                 print("[Blocks] Failed to complete session: \(error.message)")
+            }
             }
         }
         loadAndPresentSummary( )
@@ -831,7 +929,17 @@ struct BlocksView : View
             blocksPlaced: blocksPlaced,
             linesCleared: linesCleared,
             hintsUsed: 3 - hintsRemaining,
-            questionsCorrect: answeredQuestions.filter { $0.isCorrect }.count,
+            questionsCorrect: {
+                var correctCount = 0
+                for answeredQuestion in answeredQuestions
+                {
+                    if answeredQuestion.isCorrect
+                    {
+                        correctCount += 1
+                    }
+                }
+                return correctCount
+            }(),
             questionsTotal: answeredQuestions.count,
             placementData: placementJSON
         )
@@ -864,12 +972,16 @@ struct BlocksView : View
             let score: Score = isCorrect ? .good : .blackout
             let evaluation = Evaluation(score: score)
             
-            if let flashcardId = await findOrCreateFlashcard(question: question, database: database) {
-                scheduler.updateProgress(
-                    for: Int(flashcardId),
-                    userId: sessionUserId!,
-                    evaluation: evaluation
-                )
+            if let flashcardId = await findOrCreateFlashcard(question: question, database: database)
+            {
+                if let userId = sessionUserId
+                {
+                    scheduler.updateProgress(
+                        for: Int(flashcardId),
+                        userId: userId,
+                        evaluation: evaluation
+                    )
+                }
             }
         }
     }
@@ -939,10 +1051,17 @@ struct BlocksView : View
         sqlite3_bind_text(statement, 3, (term as NSString).utf8String, -1, sqlLiteTransient)
         sqlite3_bind_text(statement, 4, (definition as NSString).utf8String, -1, sqlLiteTransient)
         
-        let result = sqlite3_step(statement) == SQLITE_DONE
+        let stepResult = sqlite3_step(statement) == SQLITE_DONE
         sqlite3_finalize(statement)
         
-        return result ? nextId : nil
+        if stepResult
+        {
+            return nextId
+        }
+        else
+        {
+            return nil
+        }
     }
 
     // MARK: - UI Components
@@ -957,10 +1076,14 @@ struct BlocksView : View
                     Button(
                         action :
                         {
-                            if let onBack
-                            { onBack( ) }
+                            if let onBack = onBack
+                            {
+                                onBack()
+                            }
                             else
-                            { _dismiss( ) }
+                            {
+                                _dismiss()
+                            }
                         }
                     )
                     {
@@ -1003,7 +1126,16 @@ struct BlocksView : View
                                 .foregroundStyle( .white.opacity( 0.7 ) )
                             Text( "\( highScore )" )
                                 .font( .system( size : 18, weight : .semibold ) )
-                                .foregroundStyle( highScore > 0 ? AppColors.successColor : .white.opacity( 0.6 ) )
+                                .foregroundStyle({
+                                    if highScore > 0
+                                    {
+                                        return AppColors.successColor
+                                    }
+                                    else
+                                    {
+                                        return .white.opacity(0.6)
+                                    }
+                                }())
                         }
                         .padding( .vertical, 6 )
                         .padding( .horizontal, 10 )
@@ -1031,14 +1163,41 @@ struct BlocksView : View
                     .padding( .vertical, 6 )
                     .background(
                         RoundedRectangle( cornerRadius : 8, style : .continuous )
-                            .fill( hintsRemaining == 0 ? AppColors.subtleText.opacity( 0.2 ) : AppColors.accentColor.opacity( 0.2 ) )
+                            .fill({
+                                if hintsRemaining == 0
+                                {
+                                    return AppColors.subtleText.opacity(0.2)
+                                }
+                                else
+                                {
+                                    return AppColors.accentColor.opacity(0.2)
+                                }
+                            }())
                     )
                     .overlay(
                         RoundedRectangle( cornerRadius : 8, style : .continuous )
-                            .stroke( hintsRemaining == 0 ? AppColors.subtleText : AppColors.accentColor, lineWidth : 1 )
+                            .stroke({
+                                if hintsRemaining == 0
+                                {
+                                    return AppColors.subtleText
+                                }
+                                else
+                                {
+                                    return AppColors.accentColor
+                                }
+                            }(), lineWidth : 1 )
                     )
                     .disabled( hintsRemaining == 0 || currentHint != nil )
-                    .opacity( hintsRemaining == 0 ? 0.4 : 1.0 )
+                    .opacity({
+                        if hintsRemaining == 0
+                        {
+                            return 0.4
+                        }
+                        else
+                        {
+                            return 1.0
+                        }
+                    }())
                     
                     Button( "End Session" )
                     {
@@ -1099,13 +1258,24 @@ struct BlocksView : View
         {
             setupDatabaseAndSession( )
             placementTracker.clear() // Reset placement tracking for new session
-            let allEmpty = availableBlocks.allSatisfy { $0 == nil }
+            
+            // Check if all blocks are empty
+            var allEmpty = true
+            for block in availableBlocks
+            {
+                if block != nil
+                {
+                    allEmpty = false
+                    break
+                }
+            }
+            
             if allEmpty
             {
                 let initialBlocks = generateRandomBlocksWithUniqueColors( count : 3 )
-                for ( idx, block ) in initialBlocks.enumerated( )
+                for index in 0..<initialBlocks.count
                 {
-                    availableBlocks[ idx ] = block
+                    availableBlocks[ index ] = initialBlocks[ index ]
                 }
             }
         }
@@ -1115,36 +1285,45 @@ struct BlocksView : View
         }
         .onDisappear
         {
-            if sessionStarted, !sessionEnded, let userId = sessionUserId, let setId = sessionSetId
+            // when user quits, just end session without checking achievements
+            // achievements should only be checked when game finishes properly
+            if sessionStarted && !sessionEnded
             {
-                // Complete the Blocks session with current stats
-                let currentScore = gameState.getScore()
-                let placementJSON = placementTracker.toJSON()
-                let result = blocksDAO.completeSession(
-                    userId: userId,
-                    setId: setId,
-                    finalScore: currentScore,
-                    blocksPlaced: blocksPlaced,
-                    linesCleared: linesCleared,
-                    hintsUsed: 3 - hintsRemaining,
-                    questionsCorrect: answeredQuestions.filter { $0.isCorrect }.count,
-                    questionsTotal: answeredQuestions.count,
-                    placementData: placementJSON
-                )
-                
-                switch result {
-                case .success(let sessionId):
-                    print("[Blocks] Session completed on disappear: \(sessionId)")
-                case .failure(let error):
-                    print("[Blocks] Failed to complete session on disappear: \(error.message)")
+                if let userId = sessionUserId, let setId = sessionSetId
+                {
+                    // complete session but don't check achievements (user quit, didn't finish)
+                    let currentScore = gameState.getScore()
+                    let placementJSON = placementTracker.toJSON()
+                    let _ = blocksDAO.completeSession(
+                        userId: userId,
+                        setId: setId,
+                        finalScore: currentScore,
+                        blocksPlaced: blocksPlaced,
+                        linesCleared: linesCleared,
+                        hintsUsed: 3 - hintsRemaining,
+                        questionsCorrect: {
+                            var correctCount = 0
+                            for answeredQuestion in answeredQuestions
+                            {
+                                if answeredQuestion.isCorrect
+                                {
+                                    correctCount += 1
+                                }
+                            }
+                            return correctCount
+                        }(),
+                        questionsTotal: answeredQuestions.count,
+                        placementData: placementJSON
+                    )
+                    
+                    // end session without checking achievements
+                    GameSessionTracker.shared.endSession(
+                        userId : userId,
+                        setId : setId,
+                        mode : .blocks
+                    )
+                    sessionEnded = true
                 }
-                
-                GameSessionTracker.shared.endSession(
-                    userId : userId,
-                    setId : setId,
-                    mode : .blocks
-                )
-                sessionEnded = true
             }
             if let db = database {
                 sqlite3_close(db)
@@ -1157,16 +1336,21 @@ struct BlocksView : View
                 if showAlmostModal
                 {
                     almostModalView
-                        .transition(.opacity.combined(with: .scale(scale: 0.9)))
+                        .transition(.asymmetric(
+                            insertion: .scale(scale: 0.9).combined(with: .opacity),
+                            removal: .scale(scale: 0.95).combined(with: .opacity)
+                        ))
+                        .animation(.spring(response: 0.4, dampingFraction: 0.8), value: showAlmostModal)
                 }
                 
                 if showQuestionPopup
                 {
                     questionPopupView
-                        .scaleEffect(animationScale)
-                        .opacity(animationOpacity)
-                        .animation( .easeInOut( duration : 0.3 ), value : isAnimatingOut )
-                        .animation( .easeOut( duration : 0.3 ), value : isAnimatingIn )
+                        .transition(.asymmetric(
+                            insertion: .scale(scale: 0.9).combined(with: .opacity),
+                            removal: .scale(scale: 0.95).combined(with: .opacity)
+                        ))
+                        .animation(.spring(response: 0.4, dampingFraction: 0.8), value: showQuestionPopup)
                 }
             }
         )
@@ -1176,9 +1360,11 @@ struct BlocksView : View
     @ViewBuilder
     private var resultsSheetView : some View
     {
+        // Get values from summary data if available, otherwise use current values
         let totalBlocksPlaced = summaryData?.totalBlocksPlaced ?? blocksPlaced
         let totalLinesCleared = summaryData?.totalLinesCleared ?? linesCleared
-        let finalScore = summaryData?.finalScore ?? gameState.getScore( )
+        let finalScore = summaryData?.finalScore ?? gameState.getScore()
+        
         VStack( spacing : 12 )
         {
             Text( "Game Over" )
@@ -1253,7 +1439,17 @@ struct BlocksView : View
                 Text( "Blocks Remaining" )
                     .foregroundStyle( AppColors.secondaryText )
                 Spacer( )
-                Text( "\(availableBlocks.compactMap { $0 }.count)" )
+                Text({
+                    var count = 0
+                    for block in availableBlocks
+                    {
+                        if block != nil
+                        {
+                            count += 1
+                        }
+                    }
+                    return "\(count)"
+                }())
                     .foregroundStyle( AppColors.primaryText )
             }
             HStack
@@ -1278,8 +1474,7 @@ struct BlocksView : View
         .padding( 20 )
         .background(
             RoundedRectangle( cornerRadius : 20, style : .continuous )
-                .fill( Color.clear )
-                .glassEffect( .regular, in : .rect( cornerRadius : 20 ) )
+                .fill( .regularMaterial )
         )
         .overlay(
             RoundedRectangle( cornerRadius : 20, style : .continuous )
@@ -1313,6 +1508,19 @@ struct BlocksView : View
                             Text( "What is the definition of:" )
                                 .font( .subheadline.weight( .medium ) )
                                 .foregroundStyle( AppColors.tertiaryText )
+                            
+                            // Display media if available
+                            if let termMediaPath = question.termMediaPath, !termMediaPath.isEmpty
+                            {
+                                let _ = print("[Blocks] Rendering MediaDisplayView for question, path: \(termMediaPath)")
+                                MediaDisplayView(mediaPath: termMediaPath, context: .term)
+                                    .padding(.horizontal, 16)
+                            }
+                            else
+                            {
+                                let _ = print("[Blocks] No media to display for question. termMediaPath: \(question.termMediaPath ?? "nil")")
+                            }
+                            
                             Text( question.formattedTerm )
                                 .multilineTextAlignment( .center )
                                 .lineLimit( 4 )
@@ -1329,7 +1537,7 @@ struct BlocksView : View
                         VStack( spacing : 8 )
                         {
                             TextField(
-                                "Type your answer here...",
+                                "Type the term",
                                 text: $userAnswer
                             )
                                 .textFieldStyle( .plain )
@@ -1374,40 +1582,69 @@ struct BlocksView : View
                                     HStack( spacing : 6 )
                                     {
                                         Image(
-                                            systemName : isCorrect
-                                                ? "checkmark.circle.fill"
-                                                : "xmark.circle.fill"
+                                            systemName: {
+                                                if isCorrect
+                                                {
+                                                    return "checkmark.circle.fill"
+                                                }
+                                                else
+                                                {
+                                                    return "xmark.circle.fill"
+                                                }
+                                            }()
                                         )
                                             .font( .caption.weight( .semibold ) )
-                                            .foregroundStyle(
-                                                isCorrect && isAnswerAlmost
-                                                    ? Color.orange
-                                                    : isCorrect
-                                                        ? AppColors.successColor
-                                                        : AppColors.errorColor
-                                            )
-                                        Text(
-                                            isCorrect && isAnswerAlmost
-                                                ? "Close enough"
-                                                : isCorrect
-                                                    ? "Correct!"
-                                                    : "Not quite right"
-                                        )
+                                            .foregroundStyle({
+                                                if isCorrect && isAnswerAlmost
+                                                {
+                                                    return Color.orange
+                                                }
+                                                else if isCorrect
+                                                {
+                                                    return AppColors.successColor
+                                                }
+                                                else
+                                                {
+                                                    return AppColors.errorColor
+                                                }
+                                            }())
+                                        Text({
+                                            if isCorrect && isAnswerAlmost
+                                            {
+                                                return "Close enough"
+                                            }
+                                            else if isCorrect
+                                            {
+                                                return "Correct!"
+                                            }
+                                            else
+                                            {
+                                                return "Not quite right"
+                                            }
+                                        }())
                                             .font( .caption.weight( .medium ) )
-                                            .foregroundStyle(
-                                                isCorrect && isAnswerAlmost
-                                                    ? Color.orange
-                                                    : isCorrect
-                                                        ? AppColors.successColor
-                                                        : AppColors.errorColor
-                                            )
+                                            .foregroundStyle({
+                                                if isCorrect && isAnswerAlmost
+                                                {
+                                                    return Color.orange
+                                                }
+                                                else if isCorrect
+                                                {
+                                                    return AppColors.successColor
+                                                }
+                                                else
+                                                {
+                                                    return AppColors.errorColor
+                                                }
+                                            }())
                                     }
                                     .transition(
-                                        .opacity.combined(
-                                            with :
-                                                .scale( scale : 0.9 )
+                                        .asymmetric(
+                                            insertion: .scale(scale: 0.8).combined(with: .opacity),
+                                            removal: .opacity
                                         )
                                     )
+                                    .animation(.spring(response: 0.3, dampingFraction: 0.7), value: isAnswerCorrect)
                                     
                                     // show "Verify with AI" button only when answer is incorrect
                                     if !isCorrect
@@ -1431,7 +1668,16 @@ struct BlocksView : View
                                                     {
                                                         Image( systemName : "sparkles" )
                                                     }
-                                                    Text( isVerifyingWithAI ? "Verifying..." : "Verify with AI" )
+                                                    Text({
+                                                        if isVerifyingWithAI
+                                                        {
+                                                            return "Verifying..."
+                                                        }
+                                                        else
+                                                        {
+                                                            return "Verify with AI"
+                                                        }
+                                                    }())
                                                         .font( .system( size : 14, weight : .medium ) )
                                                 }
                                                 .foregroundStyle( AppColors.accentColor )
@@ -1450,44 +1696,27 @@ struct BlocksView : View
                                             .buttonStyle( .plain )
                                             .disabled( isVerifyingWithAI )
                                             
-                                            // show download progress when downloading
+                                            // show download progress only when actually downloading
                                             if isDownloadingAI && aiDownloadProgress < 1.0
                                             {
-                                                VStack( spacing : 8 )
+                                                VStack(spacing: 12)
                                                 {
+                                                    ProgressView(value: aiDownloadProgress)
+                                                        .progressViewStyle(.linear)
+                                                        .tint(AppColors.accentColor)
+                                                    
                                                     HStack
                                                     {
-                                                        Text( "Downloading AI model..." )
-                                                            .font( .system( size : 12, weight : .medium ) )
-                                                            .foregroundStyle( AppColors.secondaryText )
-                                                        Spacer( )
-                                                        Text( "\(Int( aiDownloadProgress * 100 ))%" )
-                                                            .font( .system( size : 12, weight : .semibold ) )
-                                                            .foregroundStyle( AppColors.accentColor )
+                                                        Text("Downloading AI model")
+                                                            .font(.subheadline)
+                                                            .foregroundStyle(AppColors.secondaryText)
+                                                        Spacer()
+                                                        Text("\(Int(aiDownloadProgress * 100))%")
+                                                            .font(.subheadline.monospacedDigit())
+                                                            .foregroundStyle(AppColors.textOpacity80)
                                                     }
-                                                    
-                                                    GeometryReader
-                                                    {
-                                                        geometry in
-                                                        ZStack( alignment : .leading )
-                                                        {
-                                                            RoundedRectangle( cornerRadius : 4, style : .continuous )
-                                                                .fill( Color.clear )
-                                                                .glassEffect( .regular, in : .rect( cornerRadius : 4 ) )
-                                                                .overlay(
-                                                                    RoundedRectangle( cornerRadius : 4, style : .continuous )
-                                                                        .stroke( AppColors.borderColor, lineWidth : 1 )
-                                                                )
-                                                            
-                                                            RoundedRectangle( cornerRadius : 4, style : .continuous )
-                                                                .fill( AppColors.accentColor )
-                                                                .frame( width : geometry.size.width * aiDownloadProgress )
-                                                        }
-                                                    }
-                                                    .frame( height : 6 )
-                                                    .animation( .easeInOut( duration : 0.2 ), value : aiDownloadProgress )
                                                 }
-                                                .padding( .horizontal, 4 )
+                                                .padding(.horizontal, 4)
                                                 .transition( .opacity.combined( with : .scale( scale : 0.9 ) ) )
                                             }
                                         }
@@ -1497,13 +1726,49 @@ struct BlocksView : View
                                         {
                                             HStack
                                             {
-                                                Image( systemName : aiResult.isCorrect ? "checkmark.circle.fill" : "xmark.circle.fill" )
-                                                    .foregroundStyle( aiResult.isCorrect ? AppColors.successColor : AppColors.errorColor )
+                                                Image( systemName: {
+                                                    if aiResult.isCorrect
+                                                    {
+                                                        return "checkmark.circle.fill"
+                                                    }
+                                                    else
+                                                    {
+                                                        return "xmark.circle.fill"
+                                                    }
+                                                }() )
+                                                    .foregroundStyle({
+                                                        if aiResult.isCorrect
+                                                        {
+                                                            return AppColors.successColor
+                                                        }
+                                                        else
+                                                        {
+                                                            return AppColors.errorColor
+                                                        }
+                                                    }())
                                                 VStack( alignment : .leading, spacing : 4 )
                                                 {
-                                                    Text( aiResult.isCorrect ? "AI Verification: Correct" : "AI Verification: Incorrect" )
+                                                    Text({
+                                                        if aiResult.isCorrect
+                                                        {
+                                                            return "AI Verification: Correct"
+                                                        }
+                                                        else
+                                                        {
+                                                            return "AI Verification: Incorrect"
+                                                        }
+                                                    }())
                                                         .font( .system( size : 14, weight : .semibold ) )
-                                                        .foregroundStyle( aiResult.isCorrect ? AppColors.successColor : AppColors.errorColor )
+                                                        .foregroundStyle({
+                                                            if aiResult.isCorrect
+                                                            {
+                                                                return AppColors.successColor
+                                                            }
+                                                            else
+                                                            {
+                                                                return AppColors.errorColor
+                                                            }
+                                                        }())
                                                     Text( aiResult.explanation )
                                                         .font( .system( size : 12 ) )
                                                         .foregroundStyle( AppColors.secondaryText )
@@ -1514,7 +1779,16 @@ struct BlocksView : View
                                             .padding( .vertical, 8 )
                                             .background(
                                                 RoundedRectangle( cornerRadius : 8, style : .continuous )
-                                                    .fill( aiResult.isCorrect ? AppColors.successColor.opacity( 0.1 ) : AppColors.errorColor.opacity( 0.1 ) )
+                                                    .fill({
+                                                        if aiResult.isCorrect
+                                                        {
+                                                            return AppColors.successColor.opacity(0.1)
+                                                        }
+                                                        else
+                                                        {
+                                                            return AppColors.errorColor.opacity(0.1)
+                                                        }
+                                                    }())
                                             )
                                             .transition( .opacity.combined( with : .scale( scale : 0.9 ) ) )
                                         }
@@ -1524,11 +1798,13 @@ struct BlocksView : View
                         }
                         VStack( spacing : 12 )
                         {
+                            // Only show Submit Answer button when answer hasn't been submitted yet
+                            if isAnswerCorrect == nil
+                        {
                             Button(
                                 action :
                                 {
-                                    if isAnswerCorrect == nil
-                                        && !isWaitingForDelay
+                                        if !isWaitingForDelay
                                     {
                                         checkAnswer( )
                                     }
@@ -1554,19 +1830,13 @@ struct BlocksView : View
                                 )
                             }
                             .buttonStyle( .plain )
-                            .disabled(
-                                isAnswerCorrect != nil
-                                || isWaitingForDelay
-                            )
-                            .opacity(
-                                isAnswerCorrect == nil
-                                    || isWaitingForDelay
-                                    ? 1.0 : 0.6
-                            )
+                                .disabled( isWaitingForDelay )
+                                .opacity( isWaitingForDelay ? 0.6 : 1.0 )
                             .animation(
                                 .easeInOut( duration : 0.2 ),
-                                value : isAnswerCorrect
+                                    value : isWaitingForDelay
                             )
+                            }
                             
                             // show next question button when answer is submitted
                             if isAnswerCorrect != nil
@@ -1578,7 +1848,7 @@ struct BlocksView : View
                                 {
                                     HStack( spacing : 8 )
                                     {
-                                        Text( "Next Question" )
+                                        Text( "Continue" )
                                             .font( .body.weight( .semibold ) )
                                         Image( systemName : "chevron.right" )
                                             .font( .system( size : 16, weight : .semibold ) )
@@ -1596,7 +1866,16 @@ struct BlocksView : View
                                 }
                                 .buttonStyle( .plain )
                                 .disabled( isWaitingForDelay )
-                                .opacity( isWaitingForDelay ? 0.6 : 1.0 )
+                                .opacity({
+                                    if isWaitingForDelay
+                                    {
+                                        return 0.6
+                                    }
+                                    else
+                                    {
+                                        return 1.0
+                                    }
+                                }())
                                 .animation(
                                     .easeInOut( duration : 0.2 ),
                                     value : isWaitingForDelay
@@ -1631,13 +1910,6 @@ struct BlocksView : View
                 y : 10
             )
         }
-        .animation(
-            .spring(
-                response : 0.4,
-                dampingFraction : 0.8
-            ),
-            value : showQuestionPopup
-        )
     }
 
     // MARK: - Computed Properties
@@ -1653,7 +1925,14 @@ struct BlocksView : View
             return Color.orange.opacity(0.15)
         }
         
-        return isCorrect ? AppColors.successBackground : AppColors.errorBackground
+        if isCorrect
+        {
+            return AppColors.successBackground
+        }
+        else
+        {
+            return AppColors.errorBackground
+        }
     }
 
     // returns popup border colour based on answer
@@ -1667,7 +1946,14 @@ struct BlocksView : View
             return Color.orange
         }
         
-        return isCorrect ? AppColors.successColor : AppColors.errorColor
+        if isCorrect
+        {
+            return AppColors.successColor
+        }
+        else
+        {
+            return AppColors.errorColor
+        }
     }
 
     // returns button background colour according to answer correctness
@@ -1681,7 +1967,14 @@ struct BlocksView : View
             return Color.orange.opacity(0.8)
         }
         
-        return isCorrect ? AppColors.successBorder : AppColors.errorBorder
+        if isCorrect
+        {
+            return AppColors.successBorder
+        }
+        else
+        {
+            return AppColors.errorBorder
+        }
     }
 
     // decides popup button label
@@ -1693,15 +1986,30 @@ struct BlocksView : View
     // decides popup button icon
     private var submitButtonIcon : String
     {
-        if isWaitingForDelay {
-            return isAnswerCorrect == true ? "checkmark.circle.fill" : "paperplane.fill"
+        if isWaitingForDelay
+        {
+            if isAnswerCorrect == true
+            {
+                return "checkmark.circle.fill"
+            }
+            else
+            {
+                return "paperplane.fill"
+            }
         }
         
         guard let isCorrect = isAnswerCorrect else {
             return "paperplane.fill"
         }
         
-        return isCorrect ? "checkmark.circle.fill" : "paperplane.fill"
+        if isCorrect
+        {
+            return "checkmark.circle.fill"
+        }
+        else
+        {
+            return "paperplane.fill"
+        }
     }
     
     // MARK: - Almost Modal View
@@ -1790,7 +2098,10 @@ struct BlocksView : View
                             VStack(spacing: 8) {
                                 // User-friendly similarity display
                                 let similarityPercent = Int(result.score * 100)
-                                let thresholdCrossed = result.score >= 0.72 ? "Correct" : result.score >= 0.62 ? "Almost" : "Incorrect"
+                                
+                                // Determine which threshold was crossed
+                                let thresholdCrossed = result.score >= 0.72 ? "Correct" : (result.score >= 0.62 ? "Almost" : "Incorrect")
+                                
                                 Text("Similarity: \(similarityPercent)% (\(thresholdCrossed))")
                                     .font(.caption.weight(.medium))
                                     .foregroundStyle(AppColors.tertiaryText)
@@ -1850,8 +2161,7 @@ struct BlocksView : View
             }
             .background(
                 RoundedRectangle(cornerRadius: 24, style: .continuous)
-                    .fill(Color.clear)
-                    .glassEffect(.regular, in: .rect(cornerRadius: 24))
+                    .fill(.ultraThinMaterial)
             )
             .overlay(
                 RoundedRectangle(cornerRadius: 24, style: .continuous)

@@ -1,3 +1,5 @@
+// humanised
+
 import SwiftUI
 import Foundation
 import SQLite3
@@ -11,6 +13,7 @@ struct FlashcardReview: View
     @Environment(\.dismiss) private var dismiss
 
     @State private var cards: [(term: AttributedString, definition: AttributedString)] = []
+    @State private var cardMedia: [(termPath: String?, defPath: String?)] = []
     @State private var currentIndex: Int = 0
     @State private var showingFront: Bool = true
     @State private var isLoading: Bool = true
@@ -47,6 +50,11 @@ struct FlashcardReview: View
         guard hasCards, cards.indices.contains(currentIndex) else { return nil }
         return cards[currentIndex]
     }
+    private var currentCardMedia: (termPath: String?, defPath: String?)?
+    {
+        guard hasCards, cardMedia.indices.contains(currentIndex) else { return nil }
+        return cardMedia[currentIndex]
+    }
     private var isCurrentCardSelected: Bool
     {
         selections.indices.contains(currentIndex) && selections[currentIndex] != nil
@@ -72,7 +80,7 @@ struct FlashcardReview: View
         }
         .onDisappear
         {
-            // Only end and record the session if it was actually committed
+            // only end and record the session if it was actually committed
             if sessionCommitted, sessionStarted, !sessionEnded, let _uid = sessionUserId, let _sid = sessionSetId
             {
                 print("[FlashcardReview] onDisappear (committed) ending session user=\(_uid) set=\(_sid)")
@@ -125,11 +133,7 @@ struct FlashcardReview: View
         ZStack
         {
             RoundedRectangle(cornerRadius: 22, style: .continuous)
-                .fill(Color.clear)
-                .glassEffect(
-                    .regular.interactive(),
-                    in: .rect(cornerRadius: 22)
-                )
+                .fill(.ultraThinMaterial)
                 .overlay(
                     RoundedRectangle(cornerRadius: 22, style: .continuous)
                         .stroke(AppColors.borderColor, lineWidth: 1)
@@ -141,9 +145,40 @@ struct FlashcardReview: View
                     ProgressView()
                         .progressViewStyle(.circular)
                         .tint(AppColors.primaryText)
+                        .transition(.opacity.combined(with: .scale(scale: 0.9)))
                 }
                 else if let _card = currentCard
                 {
+                    VStack(spacing: 12)
+                    {
+                        // Media display - show term media on front, definition media on back
+                        if let media = currentCardMedia
+                        {
+                            if showingFront, let termPath = media.termPath, !termPath.isEmpty
+                            {
+                                let _ = print("[FlashcardReview] Rendering MediaDisplayView for term, path: \(termPath), showingFront: \(showingFront)")
+                                MediaDisplayView(mediaPath: termPath, context: .term)
+                                    .padding(.horizontal, 20)
+                                    .transition(.opacity.combined(with: .scale(scale: 0.95)))
+                            }
+                            else if !showingFront, let defPath = media.defPath, !defPath.isEmpty
+                            {
+                                let _ = print("[FlashcardReview] Rendering MediaDisplayView for definition, path: \(defPath), showingFront: \(showingFront)")
+                                MediaDisplayView(mediaPath: defPath, context: .definition)
+                                    .padding(.horizontal, 20)
+                                    .transition(.opacity.combined(with: .scale(scale: 0.95)))
+                            }
+                            else
+                            {
+                                let _ = print("[FlashcardReview] Media exists but path is empty or wrong side. termPath: \(media.termPath ?? "nil"), defPath: \(media.defPath ?? "nil"), showingFront: \(showingFront)")
+                            }
+                        }
+                        else
+                        {
+                            let _ = print("[FlashcardReview] No currentCardMedia available")
+                        }
+                        
+                        // Text content
                     ZStack
                     {
                         Text(_card.0)
@@ -168,12 +203,19 @@ struct FlashcardReview: View
                                 .degrees(showingFront ? -180 : 0),
                                 axis: (x: 0, y: 1, z: 0)
                             )
+                        }
                     }
                     .padding(.vertical, 40)
                     .scaleEffect(showingFront ? 1.0 : 0.985)
+                    .id("\(currentIndex)-\(showingFront)")
+                    .transition(.opacity)
                     .animation(
-                        .spring(response: 0.35, dampingFraction: 0.85),
+                        .easeInOut(duration: 0.2),
                         value: showingFront
+                    )
+                    .animation(
+                        .easeInOut(duration: 0.2),
+                        value: currentIndex
                     )
                 }
                 else
@@ -206,7 +248,7 @@ struct FlashcardReview: View
                     )
                     .overlay(
                         RoundedRectangle(cornerRadius: 8, style: .continuous)
-                            .stroke(AppColors.scoreButtonBorder, lineWidth: 1)
+                            .stroke(AppColors.scoreBorder, lineWidth: 1)
                     )
                     .padding(12)
                     .accessibilityLabel(showingFront ? "Term side" : "Definition side")
@@ -223,7 +265,7 @@ struct FlashcardReview: View
         .scaleEffect(hoveringCard ? 1.02 : 1.0)
         .onHover
         { _inside in
-            withAnimation(.spring(response: 0.35, dampingFraction: 0.85))
+            withAnimation(.easeInOut(duration: 0.2))
             {
                 hoveringCard = _inside
             }
@@ -269,7 +311,7 @@ struct FlashcardReview: View
                 Image(systemName: "chevron.left")
                     .font(.system(size: 18, weight: .semibold))
                     .foregroundStyle(AppColors.primaryText)
-                    .frame(width: 44, height: 38)
+                    .frame(width: 44, height: 44)
             }
             .buttonStyle(.plain)
             .disabled(!hasCards || currentIndex == 0)
@@ -280,7 +322,7 @@ struct FlashcardReview: View
                 Image(systemName: "arrow.2.circlepath")
                     .font(.system(size: 18, weight: .semibold))
                     .foregroundStyle(AppColors.primaryText)
-                    .frame(width: 44, height: 38)
+                    .frame(width: 44, height: 44)
             }
             .buttonStyle(.plain)
             .disabled(!hasCards)
@@ -291,7 +333,7 @@ struct FlashcardReview: View
                 Image(systemName: "chevron.right")
                     .font(.system(size: 18, weight: .semibold))
                     .foregroundStyle(AppColors.primaryText)
-                    .frame(width: 44, height: 38)
+                    .frame(width: 44, height: 44)
             }
             .buttonStyle(.plain)
             .disabled(
@@ -518,14 +560,20 @@ struct FlashcardReview: View
     // flips the current card
     private func flip()
     {
-        guard hasCards else { return }
+        guard hasCards else
+        {
+            return
+        }
         showingFront.toggle()
     }
 
     // moves to the previous card if possible
     private func prevCard()
     {
-        guard hasCards else { return }
+        guard hasCards else
+        {
+            return
+        }
         if currentIndex > 0
         {
             currentIndex -= 1
@@ -537,15 +585,18 @@ struct FlashcardReview: View
     // moves to the next card if possible
     private func nextCard()
     {
-        guard hasCards else { return }
+        guard hasCards else
+        {
+            return
+        }
         
-        // Record per-card response time start for averaging
-        // (We only need aggregate average, so we will compute duration from questionStartTime)
+        // record per-card response time start for averaging
+        // (we only need aggregate average, so we will compute duration from questionStartTime)
         
-        // Check if we're trying to advance from the last card
+        // check if we're trying to advance from the last card
         if currentIndex == cards.count - 1
         {
-            // If all cards are scored, commit session and show results
+            // if all cards are scored, commit session and show results
             if !sessionCommitted && selections.allSatisfy({ $0 != nil })
             {
                 commitSession()
@@ -553,7 +604,7 @@ struct FlashcardReview: View
             return
         }
         
-        // Otherwise, advance to next card
+        // otherwise, advance to next card
         if currentIndex < cards.count - 1
         {
             currentIndex += 1
@@ -569,26 +620,57 @@ struct FlashcardReview: View
         quality: Int
     )
     {
-        guard hasCards else { return }
-        guard let _root = UserSession.getCurrentUserRoot() else { return }
+        guard hasCards else
+        {
+            return
+        }
+        guard let _root = UserSession.getCurrentUserRoot() else
+        {
+            return
+        }
         let _plainTerm = stripped(flashcard.term)
             .trimmingCharacters(in: .whitespacesAndNewlines)
         let _plainDef = stripped(flashcard.definition)
             .trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !_plainTerm.isEmpty, !_plainDef.isEmpty else { return }
-        guard let _setURL = AllSetsActions.findSetFileURL(named: set.name, under: _root) else { return }
+        guard !_plainTerm.isEmpty, !_plainDef.isEmpty else
+        {
+            return
+        }
+        guard let _setURL = AllSetsActions.findSetFileURL(named: set.name, under: _root) else
+        {
+            return
+        }
 
         DispatchQueue.global(qos: .userInitiated).async
         {
-            do { _ = try DatabaseManager.ensureDatabaseExists() } catch { return }
+            do
+            {
+                _ = try DatabaseManager.ensureDatabaseExists()
+            }
+            catch
+            {
+                return
+            }
             var _db: OpaquePointer?
-            guard sqlite3_open(DatabaseManager.databaseURL.path, &_db) == SQLITE_OK else { return }
-            defer { if let _db { sqlite3_close(_db) } }
+            guard sqlite3_open(DatabaseManager.databaseURL.path, &_db) == SQLITE_OK else
+            {
+                return
+            }
+            defer
+            {
+                if let _db
+                {
+                    sqlite3_close(_db)
+                }
+            }
             _ = sqlite3_exec(_db, "PRAGMA foreign_keys = ON;", nil, nil, nil)
 
             // resolve user id
             guard let _username = UserSession.currentUsername,
-                  let _userId = dbUserId(for: _username, db: _db) else { return }
+                  let _userId = dbUserId(for: _username, db: _db) else
+            {
+                return
+            }
             var _setId: Int64 = 0
             var _stmt: OpaquePointer?
             let _setSQL = "SELECT id FROM flashcard_sets WHERE user_id=? AND file_path=? LIMIT 1;"
@@ -602,7 +684,10 @@ struct FlashcardReview: View
                 }
                 sqlite3_finalize(_stmt)
             }
-            guard _setId != 0 else { return }
+            guard _setId != 0 else
+            {
+                return
+            }
 
             var _flashcardId: Int64 = 0
             let _findFlashSQL = "SELECT id FROM flashcards WHERE set_id=? AND term=? AND definition=? LIMIT 1;"
@@ -634,9 +719,12 @@ struct FlashcardReview: View
                     sqlite3_finalize(_stmt)
                 }
             }
-            guard _flashcardId != 0 else { return }
+            guard _flashcardId != 0 else
+            {
+                return
+            }
 
-            // Use centralized progress update function
+            // use centralised progress update function
             DatabaseOperations.updateFlashcardProgress(
                 userId: sqlite3_int64(_userId),
                 flashcardId: _flashcardId,
@@ -655,29 +743,60 @@ struct FlashcardReview: View
     // selects a score for the current card and auto-commits when all are chosen
     private func selectScore(_ score: Score)
     {
-        guard hasCards else { return }
-        if selections.count != cards.count 
-        { 
-            selections = Array(repeating: nil, count: cards.count) 
+        guard hasCards else
+        {
+            return
         }
-        guard selections.indices.contains(currentIndex) else { return }
+        if selections.count != cards.count
+        {
+            selections = Array(repeating: nil, count: cards.count)
+        }
+        guard selections.indices.contains(currentIndex) else
+        {
+            return
+        }
         selections[currentIndex] = score
-        // Removed auto-commit - will commit when user advances from last card
+        // removed auto-commit - will commit when user advances from last card
     }
 
     // commits the session results to the database using SM-2 scheduling
     private func commitSession()
     {
-        guard hasCards else { return }
-        guard let _setURL = UserSession.getSetURL(for: set.name) else { return }
+        guard hasCards else
+        {
+            return
+        }
+        guard let _setURL = UserSession.getSetURL(for: set.name) else
+        {
+            return
+        }
         sessionCommitted = true
-        let _chosenScores: [Score] = selections.compactMap { $0 }
+        let _chosenScores: [Score] = selections.compactMap
+        {
+            $0
+        }
         DispatchQueue.global(qos: .userInitiated).async
         {
-            do { _ = try DatabaseManager.ensureDatabaseExists() } catch { return }
+            do
+            {
+                _ = try DatabaseManager.ensureDatabaseExists()
+            }
+            catch
+            {
+                return
+            }
             var _db: OpaquePointer?
-            guard sqlite3_open(DatabaseManager.databaseURL.path, &_db) == SQLITE_OK else { return }
-            defer { if let _db { sqlite3_close(_db) } }
+            guard sqlite3_open(DatabaseManager.databaseURL.path, &_db) == SQLITE_OK else
+            {
+                return
+            }
+            defer
+            {
+                if let _db
+                {
+                    sqlite3_close(_db)
+                }
+            }
             _ = sqlite3_exec(_db, "PRAGMA foreign_keys = ON;", nil, nil, nil)
 
             func _dbUserId(for _username: String, db: OpaquePointer?) -> Int?
@@ -691,7 +810,10 @@ struct FlashcardReview: View
                 return nil
             }
             guard let _username = UserSession.currentUsername,
-                  let _userId = _dbUserId(for: _username, db: _db) else { return }
+                  let _userId = _dbUserId(for: _username, db: _db) else
+            {
+                return
+            }
 
             var _setId: Int64 = 0
             var _stmt: OpaquePointer?
@@ -700,48 +822,60 @@ struct FlashcardReview: View
             {
                 sqlite3_bind_int64(_stmt, 1, sqlite3_int64(_userId))
                 sqlite3_bind_text(_stmt, 2, (_setURL.path as NSString).utf8String, -1, SQLITE_TRANSIENT)
-                if sqlite3_step(_stmt) == SQLITE_ROW { _setId = sqlite3_column_int64(_stmt, 0) }
+                if sqlite3_step(_stmt) == SQLITE_ROW
+                {
+                    _setId = sqlite3_column_int64(_stmt, 0)
+                }
                 sqlite3_finalize(_stmt)
             }
-            guard _setId != 0 else { return }
+            guard _setId != 0 else
+            {
+                return
+            }
 
-            if let _start = self.sessionStartTime {
-                let dur = Date().timeIntervalSince(_start)
-                print("[FlashcardReview] Committing session. user=\(_userId) set=\(Int(_setId)) duration=\(String(format: "%.2f", dur))s")
-            } else {
+            if let _start = self.sessionStartTime
+            {
+                let _dur = Date().timeIntervalSince(_start)
+                print("[FlashcardReview] Committing session. user=\(_userId) set=\(Int(_setId)) duration=\(String(format: "%.2f", _dur))s")
+            }
+            else
+            {
                 print("[FlashcardReview] Committing session. user=\(_userId) set=\(Int(_setId)) duration=unknown (no sessionStartTime)")
             }
 
             let _scheduler = SM2Scheduler()
         for (_index, _pair) in cards.enumerated()
         {
-            guard _index < selections.count, let _score = selections[_index] else {
+            guard _index < selections.count, let _score = selections[_index] else
+            {
                 continue
             }
             let _rawTerm = String(_pair.term.characters)
             let _rawDef = String(_pair.definition.characters)
             let _plainTerm = MarkupParser.stripMarkup(_rawTerm).trimmingCharacters(in: .whitespacesAndNewlines)
             let _plainDef = MarkupParser.stripMarkup(_rawDef).trimmingCharacters(in: .whitespacesAndNewlines)
-            if _plainTerm.isEmpty || _plainDef.isEmpty {
+            if _plainTerm.isEmpty || _plainDef.isEmpty
+            {
                 continue
             }
 
             var _flashcardId: Int64 = 0
 
-            // Try to find existing flashcard
+            // try to find existing flashcard
             let _findFlashSQL = "SELECT id FROM flashcards WHERE set_id=? AND term=? AND definition=? LIMIT 1;"
             if sqlite3_prepare_v2(_db, _findFlashSQL, -1, &_stmt, nil) == SQLITE_OK
             {
                 sqlite3_bind_int64(_stmt, 1, _setId)
                 sqlite3_bind_text(_stmt, 2, (_plainTerm as NSString).utf8String, -1, SQLITE_TRANSIENT)
                 sqlite3_bind_text(_stmt, 3, (_plainDef as NSString).utf8String, -1, SQLITE_TRANSIENT)
-                if sqlite3_step(_stmt) == SQLITE_ROW {
+                if sqlite3_step(_stmt) == SQLITE_ROW
+                {
                     _flashcardId = sqlite3_column_int64(_stmt, 0)
                 }
                 sqlite3_finalize(_stmt)
             }
 
-            // If not found, create new flashcard
+            // if not found, create new flashcard
             if _flashcardId == 0
             {
                 let _nextFlashId = DatabaseManager.nextAvailableId(db: _db, table: "flashcards") ?? 1
@@ -752,16 +886,17 @@ struct FlashcardReview: View
                     sqlite3_bind_int64(_stmt, 2, _setId)
                     sqlite3_bind_text(_stmt, 3, (_plainTerm as NSString).utf8String, -1, SQLITE_TRANSIENT)
                     sqlite3_bind_text(_stmt, 4, (_plainDef as NSString).utf8String, -1, SQLITE_TRANSIENT)
-                    let insertResult = sqlite3_step(_stmt)
+                    let _insertResult = sqlite3_step(_stmt)
                     sqlite3_finalize(_stmt)
 
-                    if insertResult == SQLITE_DONE {
+                    if _insertResult == SQLITE_DONE
+                    {
                         _flashcardId = _nextFlashId
                     }
                 }
             }
 
-            // Update progress if we have a valid flashcard ID
+            // update progress if we have a valid flashcard ID
             if _flashcardId != 0
             {
                 _scheduler.updateProgressWithConnection(
@@ -773,46 +908,68 @@ struct FlashcardReview: View
             }
         }
 
-            // Removed the entire set_progress update block here (per instructions)
+            // removed the entire set_progress update block here (per instructions)
 
-            // Persist session summary in flashcard_review_sessions
-            let startedISO = self.sessionStartTime.map { ISO8601DateFormatter().string(from: $0) } ?? ISO8601DateFormatter().string(from: Date())
-            let endedISO = ISO8601DateFormatter().string(from: Date())
-            let durationSec = self.sessionStartTime.map { Int(Date().timeIntervalSince($0)) }
-            let reviewed = _chosenScores.count
-            let correct = _chosenScores.filter { $0 == .perfect || $0 == .good || $0 == .hard }.count
-            let incorrect = reviewed - correct
-            // Average difficulty as used in summary mapping
-            let avgDifficulty: Double = {
-                guard reviewed > 0 else { return 0.0 }
-                let sum = _chosenScores.reduce(0.0) { acc, s in
-                    switch s {
-                    case .perfect: return acc + 5.0
-                    case .good: return acc + 4.0
-                    case .hard: return acc + 3.0
-                    case .nearMiss: return acc + 2.0
-                    case .blackout: return acc + 1.0
+            // persist session summary in flashcard_review_sessions
+            let _startedISO = self.sessionStartTime.map
+            {
+                ISO8601DateFormatter().string(from: $0)
+            } ?? ISO8601DateFormatter().string(from: Date())
+            let _endedISO = ISO8601DateFormatter().string(from: Date())
+            let _durationSec = self.sessionStartTime.map
+            {
+                Int(Date().timeIntervalSince($0))
+            }
+            let _reviewed = _chosenScores.count
+            let _correct = _chosenScores.filter
+            {
+                $0 == .perfect || $0 == .good || $0 == .hard
+            }
+            .count
+            let _incorrect = _reviewed - _correct
+            // average difficulty as used in summary mapping
+            let _avgDifficulty: Double =
+            {
+                guard _reviewed > 0 else
+                {
+                    return 0.0
+                }
+                let _sum = _chosenScores.reduce(0.0)
+                {
+                    _acc, _s in
+                    switch _s
+                    {
+                    case .perfect:
+                        return _acc + 5.0
+                    case .good:
+                        return _acc + 4.0
+                    case .hard:
+                        return _acc + 3.0
+                    case .nearMiss:
+                        return _acc + 2.0
+                    case .blackout:
+                        return _acc + 1.0
                     }
                 }
-                return sum / Double(reviewed)
+                return _sum / Double(_reviewed)
             }()
-            let scheduledTomorrow = reviewed // per summary assumptions
+            let _scheduledTomorrow = _reviewed // per summary assumptions
             FRSessionDAO.shared.insertSessionWithConnection(
                 db: _db,
                 userId: _userId,
                 setId: Int(_setId),
-                startedAtISO: startedISO,
-                endedAtISO: endedISO,
-                durationSec: durationSec,
-                cardsReviewed: reviewed,
-                correct: correct,
-                incorrect: incorrect,
-                avgDifficulty: avgDifficulty,
-                scheduledTomorrow: scheduledTomorrow
+                startedAtISO: _startedISO,
+                endedAtISO: _endedISO,
+                durationSec: _durationSec,
+                cardsReviewed: _reviewed,
+                correct: _correct,
+                incorrect: _incorrect,
+                avgDifficulty: _avgDifficulty,
+                scheduledTomorrow: _scheduledTomorrow
             )
 
-            // End session tracking AFTER all SM2Scheduler updates are complete
-            // Use the same database connection to avoid locking conflicts
+            // end session tracking AFTER all SM2Scheduler updates are complete
+            // use the same database connection to avoid locking conflicts
             GameSessionTracker.shared.endSessionWithConnection(
                 db: _db,
                 userId: _userId,
@@ -824,7 +981,6 @@ struct FlashcardReview: View
             {
                 self.sessionScores = _chosenScores
                 self.sessionEnded = true
-                // Play session complete sound
                 Sound.flashcardReviewComplete()
                 self.showBasicSummary()
             }
@@ -835,36 +991,52 @@ struct FlashcardReview: View
     // shows basic summary using current session data
     private func showBasicSummary()
     {
-        let totalReviewed = sessionScores.count
-        let correctCount = sessionScores.filter { $0 == .good || $0 == .perfect || $0 == .hard }.count
-        let percentCorrect = totalReviewed > 0 ? Double(correctCount) / Double(totalReviewed) : 0.0
+        let _totalReviewed = sessionScores.count
+        let _correctCount = sessionScores.filter
+        {
+            $0 == .good || $0 == .perfect || $0 == .hard
+        }
+        .count
+        let _percentCorrect = _totalReviewed > 0 ? Double(_correctCount) / Double(_totalReviewed) : 0.0
         
-        // Calculate average difficulty from scores
-        let avgDiff: Double
-        if totalReviewed > 0 {
-            let diffSum = sessionScores.reduce(0.0) { sum, score in
-                switch score {
-                case .perfect: return sum + 5.0
-                case .good: return sum + 4.0
-                case .hard: return sum + 3.0
-                case .blackout: return sum + 1.0
-                case .nearMiss: return sum + 2.0
+        // calculate average difficulty from scores
+        let _avgDiff: Double
+        if _totalReviewed > 0
+        {
+            let _diffSum = sessionScores.reduce(0.0)
+            {
+                _sum, _score in
+                switch _score
+                {
+                case .perfect:
+                    return _sum + 5.0
+                case .good:
+                    return _sum + 4.0
+                case .hard:
+                    return _sum + 3.0
+                case .blackout:
+                    return _sum + 1.0
+                case .nearMiss:
+                    return _sum + 2.0
                 }
             }
-            avgDiff = diffSum / Double(totalReviewed)
-        } else {
-            avgDiff = 0.0
+            _avgDiff = _diffSum / Double(_totalReviewed)
+        }
+        else
+        {
+            _avgDiff = 0.0
         }
         
-        // Count scheduled for tomorrow - SM-2 reschedules ALL cards, including failures (interval=1)
-        let tomorrowCount = totalReviewed  // All reviewed cards are scheduled
+        // count scheduled for tomorrow - SM-2 reschedules ALL cards, including failures (interval=1)
+        let _tomorrowCount = _totalReviewed  // all reviewed cards are scheduled
         
-        DispatchQueue.main.async {
+        DispatchQueue.main.async
+        {
             self.summaryData = SessionSummary(
-                totalReviewed: totalReviewed,
-                percentCorrect: percentCorrect,
-                averageDifficulty: avgDiff,
-                scheduledTomorrow: tomorrowCount
+                totalReviewed: _totalReviewed,
+                percentCorrect: _percentCorrect,
+                averageDifficulty: _avgDiff,
+                scheduledTomorrow: _tomorrowCount
             )
             self.showSummary = true
         }
@@ -878,7 +1050,10 @@ struct FlashcardReview: View
         var _avgDifficulty: Double = 0.0
         var _tomorrowCount: Int = 0
 
-        do { _ = try DatabaseManager.ensureDatabaseExists() }
+        do
+        {
+            _ = try DatabaseManager.ensureDatabaseExists()
+        }
         catch
         {
             DispatchQueue.main.async
@@ -908,7 +1083,13 @@ struct FlashcardReview: View
             }
             return
         }
-        defer { if let _db { sqlite3_close(_db) } }
+        defer
+        {
+            if let _db
+            {
+                sqlite3_close(_db)
+            }
+        }
         _ = sqlite3_exec(_db, "PRAGMA foreign_keys = ON;", nil, nil, nil)
 
         var _stmt: OpaquePointer?
@@ -944,8 +1125,8 @@ struct FlashcardReview: View
             sqlite3_finalize(_stmt)
         }
 
-        let _percent = _totalReviewed > 0 
-            ? (Double(_correctReviewed) / Double(_totalReviewed)) 
+        let _percent = _totalReviewed > 0
+            ? (Double(_correctReviewed) / Double(_totalReviewed))
             : 0.0
 
         DispatchQueue.main.async
@@ -965,8 +1146,14 @@ struct FlashcardReview: View
     {
         let _sql = "SELECT id FROM users WHERE username=? LIMIT 1;"
         var _stmt: OpaquePointer?
-        guard sqlite3_prepare_v2(db, _sql, -1, &_stmt, nil) == SQLITE_OK else { return nil }
-        defer { sqlite3_finalize(_stmt) }
+        guard sqlite3_prepare_v2(db, _sql, -1, &_stmt, nil) == SQLITE_OK else
+        {
+            return nil
+        }
+        defer
+        {
+            sqlite3_finalize(_stmt)
+        }
         sqlite3_bind_text(_stmt, 1, (username as NSString).utf8String, -1, SQLITE_TRANSIENT)
         if sqlite3_step(_stmt) == SQLITE_ROW
         {
@@ -1037,10 +1224,30 @@ struct FlashcardReview: View
                 }
             }
 
-            let _loaded = MarkupParser.loadFlashcardsWithMarkup(fileURL: _setURL)
+            let _loaded = MarkupParser.loadFlashcardsWithMarkupAndMedia(fileURL: _setURL)
+            
+            // collect all media paths for preloading
+            var _allMediaPaths: [String] = []
+            for _card in _loaded
+            {
+                if let _termPath = _card.termMediaPath, !_termPath.isEmpty
+                {
+                    _allMediaPaths.append(_termPath)
+                }
+                if let _defPath = _card.definitionMediaPath, !_defPath.isEmpty
+                {
+                    _allMediaPaths.append(_defPath)
+                }
+            }
+            
+            // preload all media
+            MediaCache.shared.preloadMedia(paths: _allMediaPaths)
+            
             DispatchQueue.main.async
             {
-                self.cards = _loaded
+                self.cards = _loaded.map { ($0.term, $0.definition) }
+                self.cardMedia = _loaded.map { ($0.termMediaPath, $0.definitionMediaPath) }
+                
                 self.selections = Array(repeating: nil, count: _loaded.count)
                 self.sessionCommitted = false
                 self.sessionScores = []

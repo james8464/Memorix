@@ -1,9 +1,4 @@
-//
-//  Duplicate.swift
-//  Memorix
-//
-//  Created by James Durup on 05/10/2025.
-//
+// humanised
 
 import SwiftUI
 import Foundation
@@ -16,7 +11,6 @@ private let SQLITE_TRANSIENT = unsafeBitCast(
 
 extension AllSetsActions
 {
-    // duplicates the provided node (folder or set)
     static func duplicate(_ node: Node)
     {
         guard let _root = resolveUserRoot() else
@@ -29,9 +23,9 @@ extension AllSetsActions
 
         switch node
         {
-        case .folder(let folder):
+        case .folder(let _folder):
             guard let _sourceUrl = findFolderURL(
-                named: folder.name,
+                named: _folder.name,
                 under: _root
             ) else
             {
@@ -100,9 +94,9 @@ extension AllSetsActions
             {
             }
 
-        case .set(let set):
+        case .set(let _set):
             guard let _sourceUrl = findSetFileURL(
-                named: set.name,
+                named: _set.name,
                 under: _root
             ) else
             {
@@ -157,12 +151,13 @@ extension AllSetsActions
     ) -> String
     {
         let _copyToken = " copy"
-        let _rootBase: String
-        let _startIndex: Int
+        var _rootBase = base
+        var _startIndex = 1
 
         if let _range = base.range(of: _copyToken, options: .backwards)
         {
-            let _suffix = base[_range.upperBound...]
+            let _suffixSlice = base[_range.upperBound...]
+            let _suffix = String(_suffixSlice)
             if _suffix.isEmpty
             {
                 _rootBase = String(base[..<_range.lowerBound])
@@ -179,11 +174,6 @@ extension AllSetsActions
                 _rootBase = base
                 _startIndex = 1
             }
-        }
-        else
-        {
-            _rootBase = base
-            _startIndex = 1
         }
 
         let _fm = FileManager.default
@@ -233,7 +223,10 @@ extension AllSetsActions
         destURL: URL
     )
     {
-        guard let _username = UserSession.currentUsername else { return }
+        guard let _username = UserSession.currentUsername else
+        {
+            return
+        }
         var _db: OpaquePointer?
         do
         {
@@ -290,7 +283,10 @@ extension AllSetsActions
         destURL: URL
     )
     {
-        guard let _username = UserSession.currentUsername else { return }
+        guard let _username = UserSession.currentUsername else
+        {
+            return
+        }
         SetPersistence.dbInsertSetRecord(
             fileURL: destURL,
             setName: destURL.deletingPathExtension().lastPathComponent,

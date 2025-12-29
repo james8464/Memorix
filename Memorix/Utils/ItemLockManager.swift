@@ -1,32 +1,27 @@
+// humanised
+
 import Foundation
 import SQLite3
 
-// handles password locking for sets and folders
 public struct ItemLockManager
 {
-    // sqlite needs this for string binding
     private static let SQLITE_TRANSIENT = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
 
-    // check if item is locked (directly or by parent)
     public static func isLocked(itemType: String, itemName: String, username: String) -> Bool
     {
-        // check direct lock first
         if isDirectlyLocked(itemType: itemType, itemName: itemName, username: username)
         {
             return true
         }
         
-        // sets can be locked by parent folders
         if itemType == "set"
         {
             return isLockedByParentFolder(setName: itemName, username: username)
         }
         
-        // folders can also be locked by parent
         return isLockedByParentFolder(folderName: itemName, username: username)
     }
     
-    // check if item has a direct lock (ignoring parent folders)
     private static func isDirectlyLocked(itemType: String, itemName: String, username: String) -> Bool
     {
         guard let _userId = getUserId(for: username)
@@ -70,32 +65,32 @@ public struct ItemLockManager
     // check if a set is locked by any parent folder
     private static func isLockedByParentFolder(setName: String, username: String) -> Bool
     {
-        let root = DatabaseManager.userFolderURL(username: username)
+        let _root = DatabaseManager.userFolderURL(username: username)
         
-        guard let setURL = findSetFileURLForParentCheck(named: setName, under: root)
+        guard let _setURL = findSetFileURLForParentCheck(named: setName, under: _root)
         else
         {
             return false
         }
         
-        let pathComponents = setURL.pathComponents
-        let rootComponents = root.pathComponents
+        let _pathComponents = _setURL.pathComponents
+        let _rootComponents = _root.pathComponents
         
-        guard pathComponents.count > rootComponents.count
+        guard _pathComponents.count > _rootComponents.count
         else
         {
             return false
         }
         
         // walk up the folder tree checking each parent
-        var currentPath = root
+        var _currentPath = _root
         
-        for i in rootComponents.count..<(pathComponents.count - 1)
+        for _i in _rootComponents.count..<(_pathComponents.count - 1)
         {
-            currentPath = currentPath.appendingPathComponent(pathComponents[i], isDirectory: true)
-            let folderName = pathComponents[i]
+            _currentPath = _currentPath.appendingPathComponent(_pathComponents[_i], isDirectory: true)
+            let _folderName = _pathComponents[_i]
             
-            if isDirectlyLocked(itemType: "folder", itemName: folderName, username: username)
+            if isDirectlyLocked(itemType: "folder", itemName: _folderName, username: username)
             {
                 return true
             }
@@ -107,32 +102,32 @@ public struct ItemLockManager
     // check if a folder is locked by any parent folder
     private static func isLockedByParentFolder(folderName: String, username: String) -> Bool
     {
-        let root = DatabaseManager.userFolderURL(username: username)
+        let _root = DatabaseManager.userFolderURL(username: username)
         
-        guard let folderURL = findFolderURLForParentCheck(named: folderName, under: root)
+        guard let _folderURL = findFolderURLForParentCheck(named: folderName, under: _root)
         else
         {
             return false
         }
         
-        let pathComponents = folderURL.pathComponents
-        let rootComponents = root.pathComponents
+        let _pathComponents = _folderURL.pathComponents
+        let _rootComponents = _root.pathComponents
         
-        guard pathComponents.count > rootComponents.count
+        guard _pathComponents.count > _rootComponents.count
         else
         {
             return false
         }
         
         // check each parent folder up the tree
-        var currentPath = root
+        var _currentPath = _root
         
-        for i in rootComponents.count..<(pathComponents.count - 1)
+        for _i in _rootComponents.count..<(_pathComponents.count - 1)
         {
-            currentPath = currentPath.appendingPathComponent(pathComponents[i], isDirectory: true)
-            let folderName = pathComponents[i]
+            _currentPath = _currentPath.appendingPathComponent(_pathComponents[_i], isDirectory: true)
+            let _folderName = _pathComponents[_i]
             
-            if isDirectlyLocked(itemType: "folder", itemName: folderName, username: username)
+            if isDirectlyLocked(itemType: "folder", itemName: _folderName, username: username)
             {
                 return true
             }
@@ -144,9 +139,9 @@ public struct ItemLockManager
     // find the set file so we can check its parent folders
     private static func findSetFileURLForParentCheck(named name: String, under root: URL) -> URL?
     {
-        let fileManager = FileManager.default
+        let _fileManager = FileManager.default
         
-        if let enumerator = fileManager.enumerator(
+        if let _enumerator = _fileManager.enumerator(
             at: root,
             includingPropertiesForKeys:
             [
@@ -158,17 +153,17 @@ public struct ItemLockManager
             ]
         )
         {
-            for case let url as URL in enumerator
+            for case let _url as URL in _enumerator
             {
-                let isFile = (try? url.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) ?? false
+                let _isFile = (try? _url.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) ?? false
                 
-                if isFile
+                if _isFile
                 {
-                    if url.pathExtension.lowercased() == "json"
+                    if _url.pathExtension.lowercased() == "json"
                     {
-                        if url.deletingPathExtension().lastPathComponent == name
+                        if _url.deletingPathExtension().lastPathComponent == name
                         {
-                            return url
+                            return _url
                         }
                     }
                 }
@@ -206,7 +201,10 @@ public struct ItemLockManager
             return false
         }
         
-        defer { sqlite3_close(_db) }
+        defer
+        {
+            sqlite3_close(_db)
+        }
         _ = sqlite3_exec(_db, "PRAGMA foreign_keys = ON;", nil, nil, nil)
         
         let _passwordHash = PasswordHash.hash(password: password)
@@ -240,38 +238,41 @@ public struct ItemLockManager
     // lock folder and all its children recursively
     private static func lockFolderRecursively(folderName: String, password: String, username: String) -> Bool
     {
-        let root = DatabaseManager.userFolderURL(username: username)
+        let _root = DatabaseManager.userFolderURL(username: username)
         
-        guard let folderURL = findFolderURL(named: folderName, under: root)
+        guard let _folderURL = findFolderURL(named: folderName, under: _root)
         else
         {
             return false
         }
         
-        let passwordHash = PasswordHash.hash(password: password)
+        let _passwordHash = PasswordHash.hash(password: password)
         
-        guard let userId = getUserId(for: username)
+        guard let _userId = getUserId(for: username)
         else
         {
             return false
         }
         
-        var db: OpaquePointer?
-        guard sqlite3_open(DatabaseManager.databaseURL.path, &db) == SQLITE_OK
+        var _db: OpaquePointer?
+        guard sqlite3_open(DatabaseManager.databaseURL.path, &_db) == SQLITE_OK
         else
         {
             return false
         }
         
-        defer { sqlite3_close(db) }
-        _ = sqlite3_exec(db, "PRAGMA foreign_keys = ON;", nil, nil, nil)
+        defer
+        {
+            sqlite3_close(_db)
+        }
+        _ = sqlite3_exec(_db, "PRAGMA foreign_keys = ON;", nil, nil, nil)
         
-        let fileManager = FileManager.default
-        var allItems: [(type: String, name: String)] = []
+        let _fileManager = FileManager.default
+        var _allItems: [(type: String, name: String)] = []
         
         // find all sets and subfolders
-        if let enumerator = fileManager.enumerator(
-            at: folderURL,
+        if let _enumerator = _fileManager.enumerator(
+            at: _folderURL,
             includingPropertiesForKeys:
             [
                 .isDirectoryKey,
@@ -283,73 +284,73 @@ public struct ItemLockManager
             ]
         )
         {
-            for case let url as URL in enumerator
+            for case let _url as URL in _enumerator
             {
                 // skip userSettings files
-                if url.lastPathComponent.lowercased() == "usersettings" || url.lastPathComponent.lowercased() == "usersettings.json"
+                if _url.lastPathComponent.lowercased() == "usersettings" || _url.lastPathComponent.lowercased() == "usersettings.json"
                 {
                     continue
                 }
                 
-                let isDir = (try? url.resourceValues(forKeys: [URLResourceKey.isDirectoryKey]).isDirectory) ?? false
+                let _isDir = (try? _url.resourceValues(forKeys: [URLResourceKey.isDirectoryKey]).isDirectory) ?? false
                 
-                if isDir
+                if _isDir
                 {
-                    let name = url.lastPathComponent
-                    allItems.append((type: "folder", name: name))
+                    let _name = _url.lastPathComponent
+                    _allItems.append((type: "folder", name: _name))
                 }
-                else if url.pathExtension.lowercased() == "json"
+                else if _url.pathExtension.lowercased() == "json"
                 {
-                    let name = url.deletingPathExtension().lastPathComponent
-                    allItems.append((type: "set", name: name))
+                    let _name = _url.deletingPathExtension().lastPathComponent
+                    _allItems.append((type: "set", name: _name))
                 }
             }
         }
         
         // include the parent folder itself
-        allItems.insert((type: "folder", name: folderName), at: 0)
+        _allItems.insert((type: "folder", name: folderName), at: 0)
         
         // lock everything with the same password
-        let sql = """
+        let _sql = """
             INSERT OR REPLACE INTO locked_items (user_id, item_type, item_name, password_hash)
             VALUES (?, ?, ?, ?);
         """
         
-        var success = true
+        var _success = true
         
-        for item in allItems
+        for _item in _allItems
         {
-            var stmt: OpaquePointer?
+            var _stmt: OpaquePointer?
             
-            if sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK
+            if sqlite3_prepare_v2(_db, _sql, -1, &_stmt, nil) == SQLITE_OK
             {
-                sqlite3_bind_int64(stmt, 1, Int64(userId))
-                sqlite3_bind_text(stmt, 2, (item.type as NSString).utf8String, -1, SQLITE_TRANSIENT)
-                sqlite3_bind_text(stmt, 3, (item.name as NSString).utf8String, -1, SQLITE_TRANSIENT)
-                sqlite3_bind_text(stmt, 4, (passwordHash as NSString).utf8String, -1, SQLITE_TRANSIENT)
+                sqlite3_bind_int64(_stmt, 1, Int64(_userId))
+                sqlite3_bind_text(_stmt, 2, (_item.type as NSString).utf8String, -1, SQLITE_TRANSIENT)
+                sqlite3_bind_text(_stmt, 3, (_item.name as NSString).utf8String, -1, SQLITE_TRANSIENT)
+                sqlite3_bind_text(_stmt, 4, (_passwordHash as NSString).utf8String, -1, SQLITE_TRANSIENT)
                 
-                if sqlite3_step(stmt) != SQLITE_DONE
+                if sqlite3_step(_stmt) != SQLITE_DONE
                 {
-                    success = false
+                    _success = false
                 }
                 
-                sqlite3_finalize(stmt)
+                sqlite3_finalize(_stmt)
             }
             else
             {
-                success = false
+                _success = false
             }
         }
         
-        return success
+        return _success
     }
     
     // find a folder by name within the root directory
     private static func findFolderURL(named name: String, under root: URL) -> URL?
     {
-        let fileManager = FileManager.default
+        let _fileManager = FileManager.default
         
-        if let enumerator = fileManager.enumerator(
+        if let _enumerator = _fileManager.enumerator(
             at: root,
             includingPropertiesForKeys:
             [
@@ -361,13 +362,13 @@ public struct ItemLockManager
             ]
         )
         {
-            for case let url as URL in enumerator
+            for case let _url as URL in _enumerator
             {
-                let isDir = (try? url.resourceValues(forKeys: [URLResourceKey.isDirectoryKey]).isDirectory) ?? false
+                let _isDir = (try? _url.resourceValues(forKeys: [URLResourceKey.isDirectoryKey]).isDirectory) ?? false
                 
-                if isDir && url.lastPathComponent == name
+                if _isDir && _url.lastPathComponent == name
                 {
-                    return url
+                    return _url
                 }
             }
         }
@@ -398,7 +399,10 @@ public struct ItemLockManager
             return false
         }
         
-        defer { sqlite3_close(_db) }
+        defer
+        {
+            sqlite3_close(_db)
+        }
         _ = sqlite3_exec(_db, "PRAGMA foreign_keys = ON;", nil, nil, nil)
         
         // check for direct lock first
@@ -454,66 +458,69 @@ public struct ItemLockManager
     // unlock folder and all children that share the same password
     private static func unlockFolderRecursively(folderName: String, password: String, username: String) -> Bool
     {
-        let root = DatabaseManager.userFolderURL(username: username)
+        let _root = DatabaseManager.userFolderURL(username: username)
         
-        guard let folderURL = findFolderURL(named: folderName, under: root)
+        guard let _folderURL = findFolderURL(named: folderName, under: _root)
         else
         {
             return false
         }
         
-        guard let userId = getUserId(for: username)
+        guard let _userId = getUserId(for: username)
         else
         {
             return false
         }
         
-        var db: OpaquePointer?
-        guard sqlite3_open(DatabaseManager.databaseURL.path, &db) == SQLITE_OK
+        var _db: OpaquePointer?
+        guard sqlite3_open(DatabaseManager.databaseURL.path, &_db) == SQLITE_OK
         else
         {
             return false
         }
         
-        defer { sqlite3_close(db) }
-        _ = sqlite3_exec(db, "PRAGMA foreign_keys = ON;", nil, nil, nil)
+        defer
+        {
+            sqlite3_close(_db)
+        }
+        _ = sqlite3_exec(_db, "PRAGMA foreign_keys = ON;", nil, nil, nil)
         
         // verify the folder's password first
-        var verifyStmt: OpaquePointer?
-        let verifySQL = "SELECT password_hash FROM locked_items WHERE user_id=? AND item_type=? AND item_name=? LIMIT 1;"
-        var storedHash: String?
+        var _verifyStmt: OpaquePointer?
+        let _verifySQL = "SELECT password_hash FROM locked_items WHERE user_id=? AND item_type=? AND item_name=? LIMIT 1;"
+        var _storedHash: String?
         
-        if sqlite3_prepare_v2(db, verifySQL, -1, &verifyStmt, nil) == SQLITE_OK
+        if sqlite3_prepare_v2(_db, _verifySQL, -1, &_verifyStmt, nil) == SQLITE_OK
         {
-            sqlite3_bind_int64(verifyStmt, 1, Int64(userId))
-            sqlite3_bind_text(verifyStmt, 2, ("folder" as NSString).utf8String, -1, SQLITE_TRANSIENT)
-            sqlite3_bind_text(verifyStmt, 3, (folderName as NSString).utf8String, -1, SQLITE_TRANSIENT)
+            sqlite3_bind_int64(_verifyStmt, 1, Int64(_userId))
+            sqlite3_bind_text(_verifyStmt, 2, ("folder" as NSString).utf8String, -1, SQLITE_TRANSIENT)
+            sqlite3_bind_text(_verifyStmt, 3, (folderName as NSString).utf8String, -1, SQLITE_TRANSIENT)
             
-            if sqlite3_step(verifyStmt) == SQLITE_ROW
+            if sqlite3_step(_verifyStmt) == SQLITE_ROW
             {
-                storedHash = String(cString: sqlite3_column_text(verifyStmt, 0))
+                _storedHash = String(cString: sqlite3_column_text(_verifyStmt, 0))
             }
             
-            sqlite3_finalize(verifyStmt)
+            sqlite3_finalize(_verifyStmt)
         }
         
-        guard let hash = storedHash
+        guard let _hash = _storedHash
         else
         {
             return false
         }
         
-        if !PasswordHash.verify(password: password, stored: hash)
+        if !PasswordHash.verify(password: password, stored: _hash)
         {
             return false
         }
         
-        let fileManager = FileManager.default
-        var allItems: [(type: String, name: String)] = []
+        let _fileManager = FileManager.default
+        var _allItems: [(type: String, name: String)] = []
         
         // find all children
-        if let enumerator = fileManager.enumerator(
-            at: folderURL,
+        if let _enumerator = _fileManager.enumerator(
+            at: _folderURL,
             includingPropertiesForKeys:
             [
                 .isDirectoryKey,
@@ -525,48 +532,48 @@ public struct ItemLockManager
             ]
         )
         {
-            for case let url as URL in enumerator
+            for case let _url as URL in _enumerator
             {
                 // skip userSettings
-                if url.lastPathComponent.lowercased() == "usersettings" || url.lastPathComponent.lowercased() == "usersettings.json"
+                if _url.lastPathComponent.lowercased() == "usersettings" || _url.lastPathComponent.lowercased() == "usersettings.json"
                 {
                     continue
                 }
                 
-                let isDir = (try? url.resourceValues(forKeys: [URLResourceKey.isDirectoryKey]).isDirectory) ?? false
+                let _isDir = (try? _url.resourceValues(forKeys: [URLResourceKey.isDirectoryKey]).isDirectory) ?? false
                 
-                if isDir
+                if _isDir
                 {
-                    let name = url.lastPathComponent
-                    allItems.append((type: "folder", name: name))
+                    let _name = _url.lastPathComponent
+                    _allItems.append((type: "folder", name: _name))
                 }
-                else if url.pathExtension.lowercased() == "json"
+                else if _url.pathExtension.lowercased() == "json"
                 {
-                    let name = url.deletingPathExtension().lastPathComponent
-                    allItems.append((type: "set", name: name))
+                    let _name = _url.deletingPathExtension().lastPathComponent
+                    _allItems.append((type: "set", name: _name))
                 }
             }
         }
         
         // include the parent folder
-        allItems.insert((type: "folder", name: folderName), at: 0)
+        _allItems.insert((type: "folder", name: folderName), at: 0)
         
         // only unlock items with the exact same password hash
-        let deleteSQL = "DELETE FROM locked_items WHERE user_id=? AND item_type=? AND item_name=? AND password_hash=?;"
+        let _deleteSQL = "DELETE FROM locked_items WHERE user_id=? AND item_type=? AND item_name=? AND password_hash=?;"
         
-        for item in allItems
+        for _item in _allItems
         {
-            var stmt: OpaquePointer?
+            var _stmt: OpaquePointer?
             
-            if sqlite3_prepare_v2(db, deleteSQL, -1, &stmt, nil) == SQLITE_OK
+            if sqlite3_prepare_v2(_db, _deleteSQL, -1, &_stmt, nil) == SQLITE_OK
             {
-                sqlite3_bind_int64(stmt, 1, Int64(userId))
-                sqlite3_bind_text(stmt, 2, (item.type as NSString).utf8String, -1, SQLITE_TRANSIENT)
-                sqlite3_bind_text(stmt, 3, (item.name as NSString).utf8String, -1, SQLITE_TRANSIENT)
-                sqlite3_bind_text(stmt, 4, (hash as NSString).utf8String, -1, SQLITE_TRANSIENT)
+                sqlite3_bind_int64(_stmt, 1, Int64(_userId))
+                sqlite3_bind_text(_stmt, 2, (_item.type as NSString).utf8String, -1, SQLITE_TRANSIENT)
+                sqlite3_bind_text(_stmt, 3, (_item.name as NSString).utf8String, -1, SQLITE_TRANSIENT)
+                sqlite3_bind_text(_stmt, 4, (_hash as NSString).utf8String, -1, SQLITE_TRANSIENT)
                 
-                _ = sqlite3_step(stmt)
-                sqlite3_finalize(stmt)
+                _ = sqlite3_step(_stmt)
+                sqlite3_finalize(_stmt)
             }
         }
         
@@ -576,66 +583,69 @@ public struct ItemLockManager
     // verify password against parent folder (for sets locked by parent)
     private static func verifyParentFolderPassword(setName: String, password: String, username: String) -> Bool
     {
-        let root = DatabaseManager.userFolderURL(username: username)
+        let _root = DatabaseManager.userFolderURL(username: username)
         
-        guard let setURL = findSetFileURLForParentCheck(named: setName, under: root)
+        guard let _setURL = findSetFileURLForParentCheck(named: setName, under: _root)
         else
         {
             return false
         }
         
-        guard let userId = getUserId(for: username)
+        guard let _userId = getUserId(for: username)
         else
         {
             return false
         }
         
-        let pathComponents = setURL.pathComponents
-        let rootComponents = root.pathComponents
+        let _pathComponents = _setURL.pathComponents
+        let _rootComponents = _root.pathComponents
         
-        guard pathComponents.count > rootComponents.count
+        guard _pathComponents.count > _rootComponents.count
         else
         {
             return false
         }
         
         // walk up the tree checking each parent folder
-        for i in (rootComponents.count..<(pathComponents.count - 1)).reversed()
+        for _i in (_rootComponents.count..<(_pathComponents.count - 1)).reversed()
         {
-            let folderName = pathComponents[i]
+            let _folderName = _pathComponents[_i]
             
-            var db: OpaquePointer?
-            guard sqlite3_open(DatabaseManager.databaseURL.path, &db) == SQLITE_OK
+            var _db: OpaquePointer?
+            guard sqlite3_open(DatabaseManager.databaseURL.path, &_db) == SQLITE_OK
             else
             {
                 continue
             }
             
-            defer { sqlite3_close(db) }
-            _ = sqlite3_exec(db, "PRAGMA foreign_keys = ON;", nil, nil, nil)
-            
-            var stmt: OpaquePointer?
-            let sql = "SELECT password_hash FROM locked_items WHERE user_id=? AND item_type=? AND item_name=? LIMIT 1;"
-            
-            if sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK
+            defer
             {
-                sqlite3_bind_int64(stmt, 1, Int64(userId))
-                sqlite3_bind_text(stmt, 2, ("folder" as NSString).utf8String, -1, SQLITE_TRANSIENT)
-                sqlite3_bind_text(stmt, 3, (folderName as NSString).utf8String, -1, SQLITE_TRANSIENT)
+                sqlite3_close(_db)
+            }
+            _ = sqlite3_exec(_db, "PRAGMA foreign_keys = ON;", nil, nil, nil)
+            
+            var _stmt: OpaquePointer?
+            let _sql = "SELECT password_hash FROM locked_items WHERE user_id=? AND item_type=? AND item_name=? LIMIT 1;"
+            
+            if sqlite3_prepare_v2(_db, _sql, -1, &_stmt, nil) == SQLITE_OK
+            {
+                sqlite3_bind_int64(_stmt, 1, Int64(_userId))
+                sqlite3_bind_text(_stmt, 2, ("folder" as NSString).utf8String, -1, SQLITE_TRANSIENT)
+                sqlite3_bind_text(_stmt, 3, (_folderName as NSString).utf8String, -1, SQLITE_TRANSIENT)
                 
-                if sqlite3_step(stmt) == SQLITE_ROW
+                if sqlite3_step(_stmt) == SQLITE_ROW
                 {
-                    let storedHash = String(cString: sqlite3_column_text(stmt, 0))
-                    sqlite3_finalize(stmt)
+                    let _storedHash = String(cString: sqlite3_column_text(_stmt, 0))
+                    sqlite3_finalize(_stmt)
                     
-                    if PasswordHash.verify(password: password, stored: storedHash)
+                    if PasswordHash.verify(password: password, stored: _storedHash)
                     {
                         return true
                     }
                 }
                 else
                 {
-                    sqlite3_finalize(stmt)
+                    sqlite3_finalize(_stmt)
                 }
             }
         }
@@ -660,7 +670,10 @@ public struct ItemLockManager
             return false
         }
         
-        defer { sqlite3_close(_db) }
+        defer
+        {
+            sqlite3_close(_db)
+        }
         _ = sqlite3_exec(_db, "PRAGMA foreign_keys = ON;", nil, nil, nil)
         
         var _stmt: OpaquePointer?
@@ -700,66 +713,69 @@ public struct ItemLockManager
     // verify password against parent folder (for folders locked by parent)
     private static func verifyParentFolderPassword(folderName: String, password: String, username: String) -> Bool
     {
-        let root = DatabaseManager.userFolderURL(username: username)
+        let _root = DatabaseManager.userFolderURL(username: username)
         
-        guard let folderURL = findFolderURLForParentCheck(named: folderName, under: root)
+        guard let _folderURL = findFolderURLForParentCheck(named: folderName, under: _root)
         else
         {
             return false
         }
         
-        guard let userId = getUserId(for: username)
+        guard let _userId = getUserId(for: username)
         else
         {
             return false
         }
         
-        let pathComponents = folderURL.pathComponents
-        let rootComponents = root.pathComponents
+        let _pathComponents = _folderURL.pathComponents
+        let _rootComponents = _root.pathComponents
         
-        guard pathComponents.count > rootComponents.count
+        guard _pathComponents.count > _rootComponents.count
         else
         {
             return false
         }
         
         // check each parent folder from closest to root
-        for i in (rootComponents.count..<(pathComponents.count - 1)).reversed()
+        for _i in (_rootComponents.count..<(_pathComponents.count - 1)).reversed()
         {
-            let parentFolderName = pathComponents[i]
+            let _parentFolderName = _pathComponents[_i]
             
-            var db: OpaquePointer?
-            guard sqlite3_open(DatabaseManager.databaseURL.path, &db) == SQLITE_OK
+            var _db: OpaquePointer?
+            guard sqlite3_open(DatabaseManager.databaseURL.path, &_db) == SQLITE_OK
             else
             {
                 continue
             }
             
-            defer { sqlite3_close(db) }
-            _ = sqlite3_exec(db, "PRAGMA foreign_keys = ON;", nil, nil, nil)
-            
-            var stmt: OpaquePointer?
-            let sql = "SELECT password_hash FROM locked_items WHERE user_id=? AND item_type=? AND item_name=? LIMIT 1;"
-            
-            if sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK
+            defer
             {
-                sqlite3_bind_int64(stmt, 1, Int64(userId))
-                sqlite3_bind_text(stmt, 2, ("folder" as NSString).utf8String, -1, SQLITE_TRANSIENT)
-                sqlite3_bind_text(stmt, 3, (parentFolderName as NSString).utf8String, -1, SQLITE_TRANSIENT)
+                sqlite3_close(_db)
+            }
+            _ = sqlite3_exec(_db, "PRAGMA foreign_keys = ON;", nil, nil, nil)
+            
+            var _stmt: OpaquePointer?
+            let _sql = "SELECT password_hash FROM locked_items WHERE user_id=? AND item_type=? AND item_name=? LIMIT 1;"
+            
+            if sqlite3_prepare_v2(_db, _sql, -1, &_stmt, nil) == SQLITE_OK
+            {
+                sqlite3_bind_int64(_stmt, 1, Int64(_userId))
+                sqlite3_bind_text(_stmt, 2, ("folder" as NSString).utf8String, -1, SQLITE_TRANSIENT)
+                sqlite3_bind_text(_stmt, 3, (_parentFolderName as NSString).utf8String, -1, SQLITE_TRANSIENT)
                 
-                if sqlite3_step(stmt) == SQLITE_ROW
+                if sqlite3_step(_stmt) == SQLITE_ROW
                 {
-                    let storedHash = String(cString: sqlite3_column_text(stmt, 0))
-                    sqlite3_finalize(stmt)
+                    let _storedHash = String(cString: sqlite3_column_text(_stmt, 0))
+                    sqlite3_finalize(_stmt)
                     
-                    if PasswordHash.verify(password: password, stored: storedHash)
+                    if PasswordHash.verify(password: password, stored: _storedHash)
                     {
                         return true
                     }
                 }
                 else
                 {
-                    sqlite3_finalize(stmt)
+                    sqlite3_finalize(_stmt)
                 }
             }
         }
@@ -777,7 +793,10 @@ public struct ItemLockManager
             return nil
         }
         
-        defer { sqlite3_close(_db) }
+        defer
+        {
+            sqlite3_close(_db)
+        }
         _ = sqlite3_exec(_db, "PRAGMA foreign_keys = ON;", nil, nil, nil)
         
         var _stmt: OpaquePointer?

@@ -1,14 +1,9 @@
+// humanised
+
 import Foundation
 
-// manages sound effect settings and preferences
 public enum SoundSettings 
 {
-    
-    // MARK: - legacy stuff (no longer used)
-    // all sound settings now use UserSettings JSON file instead of UserDefaults
-    
-    // MARK: - sound toggles
-    
     // master toggle for all sound effects
     public static var soundEffectsEnabled: Bool 
     {
@@ -23,7 +18,6 @@ public enum SoundSettings
         }
     }
     
-    // system sounds (move, copy, paste, etc.)
     public static var systemSoundsEnabled: Bool 
     {
         get 
@@ -37,7 +31,6 @@ public enum SoundSettings
         }
     }
     
-    // quiz game mode sounds
     public static var quizSoundsEnabled: Bool 
     {
         get 
@@ -51,7 +44,6 @@ public enum SoundSettings
         }
     }
     
-    // blocks game mode sounds
     public static var blocksSoundsEnabled: Bool 
     {
         get 
@@ -65,7 +57,6 @@ public enum SoundSettings
         }
     }
     
-    // tic tac toe game mode sounds
     public static var ticTacToeSoundsEnabled: Bool 
     {
         get 
@@ -79,7 +70,6 @@ public enum SoundSettings
         }
     }
     
-    // memory ladder game mode sounds
     public static var memoryLadderSoundsEnabled: Bool 
     {
         get 
@@ -93,7 +83,6 @@ public enum SoundSettings
         }
     }
     
-    // flashcard review game mode sounds
     public static var flashcardReviewSoundsEnabled: Bool 
     {
         get 
@@ -107,19 +96,13 @@ public enum SoundSettings
         }
     }
     
-    
-    // MARK: - helper methods
-    
-    // check if a specific game mode sound should play
     public static func shouldPlaySound(for gameMode: SoundGameMode) -> Bool 
     {
-        // if master toggle is off, no sounds play
         if !soundEffectsEnabled 
         {
             return false
         }
         
-        // check the specific game mode setting
         switch gameMode 
         {
         case .quiz:
@@ -139,23 +122,19 @@ public enum SoundSettings
         }
     }
     
-    // check if general app sounds should play
     public static func shouldPlayAppSound() -> Bool 
     {
         return soundEffectsEnabled
     }
 }
 
-
-// MARK: - game mode enum
-
 public enum SoundGameMode: String, CaseIterable 
 {
+    case flashcardReview = "Flashcard Review"
     case quiz = "Quiz"
     case blocks = "Blocks"
-    case ticTacToe = "TicTacToe"
     case memoryLadder = "Memory Ladder"
-    case flashcardReview = "Flashcard Review"
+    case ticTacToe = "TicTacToe"
     
     
     public var displayName: String 

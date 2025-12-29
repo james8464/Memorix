@@ -1,11 +1,10 @@
+// humanised
+
 import Foundation
 import AppKit
 
-// centralised sound effects for common app actions
 public enum Sound
 {
-
-    // plays sound when duplicating something
     public static func duplicate()
     {
         guard shouldPlaySystemSound()
@@ -18,7 +17,6 @@ public enum Sound
         )
     }
 
-    // plays sound when moving something
     public static func move()
     {
         guard shouldPlaySystemSound()
@@ -31,7 +29,6 @@ public enum Sound
         )
     }
 
-    // plays sound when deleting something
     public static func delete()
     {
         guard shouldPlaySystemSound()
@@ -44,7 +41,6 @@ public enum Sound
         )
     }
 
-    // plays sound for creating new folder
     public static func newFolder()
     {
         guard shouldPlaySystemSound()
@@ -57,7 +53,7 @@ public enum Sound
         )
     }
 
-    // plays sound for creating new set
+    // play sound for creating new set
     public static func newSet()
     {
         guard shouldPlaySystemSound()
@@ -70,7 +66,7 @@ public enum Sound
         )
     }
 
-    // plays special sound for creating account
+    // play special sound for creating account
     public static func createAccount()
     {
         playMacSound(
@@ -78,7 +74,7 @@ public enum Sound
         )
     }
 
-    // plays sound for save
+    // play sound for save
     public static func save()
     {
         guard shouldPlaySystemSound()
@@ -91,7 +87,7 @@ public enum Sound
         )
     }
 
-    // plays sound when there is success
+    // play sound when there is success
     public static func success()
     {
         guard shouldPlaySystemSound()
@@ -104,7 +100,7 @@ public enum Sound
         )
     }
 
-    // plays warning sound
+    // play warning sound
     public static func warning()
     {
         guard shouldPlaySystemSound()
@@ -117,7 +113,7 @@ public enum Sound
         )
     }
 
-    // plays error sound
+    // play error sound
     public static func error()
     {
         guard shouldPlaySystemSound()
@@ -130,7 +126,7 @@ public enum Sound
         )
     }
 
-    // plays sound for block placed in blocks game
+    // play sound for block placed in blocks game
     public static func blockPlaced()
     {
         guard shouldPlayBlocksSound()
@@ -143,7 +139,7 @@ public enum Sound
         )
     }
 
-    // plays sound for correct answer in blocks game
+    // play sound for correct answer in blocks game
     public static func correctAnswerBlocks()
     {
         guard shouldPlayBlocksSound()
@@ -156,7 +152,7 @@ public enum Sound
         )
     }
 
-    // plays sound when hint is activated in blocks game
+    // play sound when hint is activated in blocks game
     public static func hintActivated()
     {
         guard shouldPlayBlocksSound()
@@ -169,7 +165,7 @@ public enum Sound
         )
     }
 
-    // plays sound for move in tic tac toe
+    // play sound for move in tic tac toe
     public static func ticTacToeMove()
     {
         guard shouldPlayTicTacToeSound()
@@ -182,7 +178,7 @@ public enum Sound
         )
     }
 
-     // plays sound for correct answer in tic tac toe
+     // play sound for correct answer in tic tac toe
      public static func correctAnswerTicTacToe()
      {
          guard shouldPlayTicTacToeSound()
@@ -195,7 +191,7 @@ public enum Sound
          )
      }
 
-     // plays sound for correct answer in quiz
+     // play sound for correct answer in quiz
      public static func correctAnswerQuiz()
      {
          guard shouldPlayQuizSound()
@@ -208,7 +204,7 @@ public enum Sound
          )
      }
 
-     // plays sound for wrong answer in quiz
+     // play sound for wrong answer in quiz
      public static func wrongAnswerQuiz()
      {
          guard shouldPlayQuizSound()
@@ -221,7 +217,7 @@ public enum Sound
          )
      }
 
-     // plays sound when flashcard review session ends
+     // play sound when flashcard review session ends
      public static func flashcardReviewComplete()
      {
          guard shouldPlayFlashcardReviewSound()
@@ -234,8 +230,47 @@ public enum Sound
          )
      }
 
+     // play sound for memory ladder game events
+     public static func memoryLadderCorrect()
+     {
+         guard shouldPlayMemoryLadderSound()
+         else
+         {
+             return
+         }
+         playMacSound(
+             name: "Glass"
+         )
+     }
 
-    // checks if system sounds should be played
+     // play sound for memory ladder wrong answer
+     public static func memoryLadderWrong()
+     {
+         guard shouldPlayMemoryLadderSound()
+         else
+         {
+             return
+         }
+         playMacSound(
+             name: "Morse"
+         )
+     }
+
+     // play sound when memory ladder round completes
+     public static func memoryLadderRoundComplete()
+     {
+         guard shouldPlayMemoryLadderSound()
+         else
+         {
+             return
+         }
+         playMacSound(
+             name: "Hero"
+         )
+     }
+
+
+    // check if system sounds should be played
     private static func shouldPlaySystemSound() -> Bool
     {
         // if no user logged in, always play sounds
@@ -245,12 +280,12 @@ public enum Sound
         }
         
         // check both master toggle and system sounds toggle
-        let masterEnabled = SoundSettings.soundEffectsEnabled
-        let systemEnabled = SoundSettings.systemSoundsEnabled
-        return masterEnabled && systemEnabled
+        let _masterEnabled = SoundSettings.soundEffectsEnabled
+        let _systemEnabled = SoundSettings.systemSoundsEnabled
+        return _masterEnabled && _systemEnabled
     }
 
-    // checks if blocks game sounds should be played
+    // check if blocks game sounds should be played
     private static func shouldPlayBlocksSound() -> Bool
     {
         // if no user logged in, always play sounds
@@ -260,12 +295,12 @@ public enum Sound
         }
         
         // check both master toggle and blocks sounds toggle
-        let masterEnabled = SoundSettings.soundEffectsEnabled
-        let blocksEnabled = SoundSettings.blocksSoundsEnabled
-        return masterEnabled && blocksEnabled
+        let _masterEnabled = SoundSettings.soundEffectsEnabled
+        let _blocksEnabled = SoundSettings.blocksSoundsEnabled
+        return _masterEnabled && _blocksEnabled
     }
 
-    // checks if tic tac toe game sounds should be played
+    // check if tic tac toe game sounds should be played
     private static func shouldPlayTicTacToeSound() -> Bool
     {
         // if no user logged in, always play sounds
@@ -275,12 +310,12 @@ public enum Sound
         }
         
         // check both master toggle and tic tac toe sounds toggle
-        let masterEnabled = SoundSettings.soundEffectsEnabled
-        let tttEnabled = SoundSettings.ticTacToeSoundsEnabled
-        return masterEnabled && tttEnabled
+        let _masterEnabled = SoundSettings.soundEffectsEnabled
+        let _tttEnabled = SoundSettings.ticTacToeSoundsEnabled
+        return _masterEnabled && _tttEnabled
     }
 
-    // checks if quiz game sounds should be played
+    // check if quiz game sounds should be played
     private static func shouldPlayQuizSound() -> Bool
     {
         // if no user logged in, always play sounds
@@ -290,12 +325,12 @@ public enum Sound
         }
         
         // check both master toggle and quiz sounds toggle
-        let masterEnabled = SoundSettings.soundEffectsEnabled
-        let quizEnabled = SoundSettings.quizSoundsEnabled
-        return masterEnabled && quizEnabled
+        let _masterEnabled = SoundSettings.soundEffectsEnabled
+        let _quizEnabled = SoundSettings.quizSoundsEnabled
+        return _masterEnabled && _quizEnabled
     }
 
-    // checks if flashcard review game sounds should be played
+    // check if flashcard review game sounds should be played
     private static func shouldPlayFlashcardReviewSound() -> Bool
     {
         // if no user logged in, always play sounds
@@ -305,22 +340,37 @@ public enum Sound
         }
         
         // check both master toggle and flashcard review sounds toggle
-        let masterEnabled = SoundSettings.soundEffectsEnabled
-        let reviewEnabled = SoundSettings.flashcardReviewSoundsEnabled
-        return masterEnabled && reviewEnabled
+        let _masterEnabled = SoundSettings.soundEffectsEnabled
+        let _reviewEnabled = SoundSettings.flashcardReviewSoundsEnabled
+        return _masterEnabled && _reviewEnabled
+    }
+
+    // check if memory ladder game sounds should be played
+    private static func shouldPlayMemoryLadderSound() -> Bool
+    {
+        // if no user logged in, always play sounds
+        if UserSession.currentUsername == nil
+        {
+            return true
+        }
+        
+        // check both master toggle and memory ladder sounds toggle
+        let _masterEnabled = SoundSettings.soundEffectsEnabled
+        let _mlEnabled = SoundSettings.memoryLadderSoundsEnabled
+        return _masterEnabled && _mlEnabled
     }
 
 
-    // plays a sound by name with fallback to system beep for errors
+    // play a sound by name with fallback to system beep for errors
     private static func playMacSound(name: String)
     {
         // try to create the sound object
-        let soundName = NSSound.Name(name)
-        if let sound = NSSound(named: soundName)
+        let _soundName = NSSound.Name(name)
+        if let _sound = NSSound(named: _soundName)
         {
             // stop any existing playback and start fresh
-            sound.stop()
-            sound.play()
+            _sound.stop()
+            _sound.play()
             return
         }
 

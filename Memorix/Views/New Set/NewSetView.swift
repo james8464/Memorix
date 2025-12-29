@@ -1,12 +1,14 @@
+// humanised
+
 import SwiftUI
 import UniformTypeIdentifiers
 import AppKit
 import Foundation
 import SQLite3
+import AVFoundation
 
 fileprivate let SQLITE_TRANSIENT = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
 
-// main view for creating and editing flashcard sets
 struct NewSetView: View
 {
     var onBack: (() -> Void)? = nil
@@ -25,6 +27,8 @@ struct NewSetView: View
     @State private var isSaved: Bool = false
 
     @State private var difficultyLevelText: String = "—"
+    
+    @State private var gameModePlayCounts: [String: Int] = [:]
 
     @State private var boldActionTick = 0
     @State private var italicActionTick = 0
@@ -38,9 +42,11 @@ struct NewSetView: View
     @State private var superscriptActionTick = 0
 
     @State private var showImportSheet = false
+    @State private var showGenerateSheet = false
 
     @State private var showSaveLocationSelector = false
     @State private var chosenSaveFolder: URL? = nil
+    @State private var pendingGameMode: String? = nil
     
     @State private var showClearDataConfirmation = false
     @State private var clearDataMessage = ""
@@ -68,7 +74,7 @@ struct NewSetView: View
 
     // I split the main layout to make the compiler happier
     private var contentColumns: some View {
-        HStack(alignment: .top, spacing: 16) {
+        HStack(alignment: .top, spacing: 20) {
             FormattingToolbar(
                 boldActionTick: $boldActionTick,
                 italicActionTick: $italicActionTick,
@@ -82,10 +88,10 @@ struct NewSetView: View
                 superscriptActionTick: $superscriptActionTick
             )
             .frame(width: 56)
-            .padding(.top, 8)
+            .frame(maxHeight: .infinity, alignment: .center)
+            .offset(y: -60)
 
             VStack(alignment: .leading, spacing: 24) {
-                topBar.padding(.top, 8)
                 headerRow
                 draftsSection
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
@@ -141,9 +147,8 @@ struct NewSetView: View
                         .foregroundStyle(AppColors.primaryText)
                         .frame(width: 44, height: 44)
                 }
-                .buttonStyle(.plain)
-                .background(Circle().fill(Color.clear).glassEffect(.regular, in: .circle))
-                .overlay(Circle().stroke(AppColors.borderColor, lineWidth: 1))
+                .buttonStyle(.glass)
+                .buttonBorderShape(.circle)
                 .accessibilityLabel("Add flashcard")
                 Spacer(minLength: 8)
             }
@@ -156,10 +161,27 @@ struct NewSetView: View
     
     var body: some View
     {
-        ZStack {
+        ZStack(alignment: .topLeading)
+        {
             AppColors.background.ignoresSafeArea()
-            contentColumns
+            
+            VStack(spacing: 0)
+            {
+                // Main content area
+                contentColumns
+                    .padding(.horizontal, 24)
+                    .padding(.top, 8)
+            }
+            .padding(.top, 80)
+            
+            // Top bar at the top of the screen - high z-index so search results appear above content
+            topBar
+                .padding(.horizontal, 24)
+                .padding(.top, 24)
+                .padding(.bottom, 12)
+                .zIndex(1001)
         }
+        .ignoresSafeArea(.container, edges: .top)
         .alert("Saved", isPresented: $showSaveSuccess)
         {
             Button("OK", role: .cancel) {}
@@ -182,7 +204,7 @@ struct NewSetView: View
             }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("This will permanently delete all progress and statistics for this flashcard set. This action cannot be undone.")
+            Text("This action cannot be undone.")
         }
         .alert("Game Data Cleared", isPresented: $showClearDataResult) {
             Button("OK", role: .cancel) {}
@@ -217,19 +239,68 @@ struct NewSetView: View
                 isSaved = false
             }
         }
-        .sheet(isPresented: $showSaveLocationSelector) {
-            if let root = UserSession.getCurrentUserRoot() {
-                SaveLocationSelectorView(rootURL: root, initialFolder: root, onConfirm: { folder in
-                    showSaveLocationSelector = false
-                    chosenSaveFolder = folder
-                    // Trigger save now that folder is chosen
-                    saveSet()
-                }, onCancel: {
-                    showSaveLocationSelector = false
-                })
-            } else {
-                Text("Sign in to choose a save location").padding().foregroundStyle(Color.white)
+        .sheet(isPresented: $showSaveLocationSelector)
+        {
+            if let _root = UserSession.getCurrentUserRoot()
+            {
+                SaveLocationSelectorView(rootURL: _root, initialFolder: _root, onConfirm:
+                    { _folder in
+                        showSaveLocationSelector = false
+                        chosenSaveFolder = _folder
+                        if let _pendingMode = pendingGameMode
+                        {
+                            if saveSetSilently()
+                            {
+                                startGameModeAfterSave(_pendingMode)
+                            }
+                            pendingGameMode = nil
+                        }
+                        else
+                        {
+                            saveSet()
+                        }
+                    }, onCancel:
+                    {
+                        showSaveLocationSelector = false
+                        pendingGameMode = nil
+                    })
             }
+            else
+            {
+                Text("Sign in to choose a save location")
+                    .padding()
+                    .foregroundStyle(Color.white)
+            }
+        }
+        .sheet(isPresented: $showGenerateSheet)
+        {
+            GenerateCardsSheet(isPresented: $showGenerateSheet)
+            { _flashcards in
+                handleGeneratedFlashcards(_flashcards)
+            }
+        }
+        .onReceive(
+            NotificationCenter.default.publisher(
+                for: .saveSetRequested
+            )
+        )
+        { _ in
+            if savedFileURL == nil
+            {
+                showSaveLocationSelector = true
+            }
+            else
+            {
+                saveSet()
+            }
+        }
+        .onReceive(
+            NotificationCenter.default.publisher(
+                for: .importSetRequested
+            )
+        )
+        { _ in
+            showImportSheet = true
         }
         .onAppear
         {
@@ -246,6 +317,7 @@ struct NewSetView: View
                 applyDefaultsToAllDrafts()
                 didLoadEditing = true
                 loadDifficultyLevel()
+                loadGameModePlayCounts()
             }
         }
     }
@@ -253,7 +325,7 @@ struct NewSetView: View
     // top bar with back button and new set button
     private var topBar: some View
     {
-        HStack(spacing: 16)
+        HStack(spacing: 12)
         {
             Button(action:
             {
@@ -268,16 +340,19 @@ struct NewSetView: View
             })
             {
                 Image(systemName: "chevron.left")
-                    .font(.system(size: 16, weight: .semibold))
+                    .font(.system(size: 15, weight: .semibold))
                     .foregroundStyle(AppColors.primaryText)
-                    .frame(width: 44, height: 44)
+                    .frame(width: 32, height: 32)
                     .contentShape(Rectangle())
+                    .background(
+                        RoundedRectangle(cornerRadius: 6, style: .continuous)
+                            .fill(Color.clear)
+                    )
             }
             .buttonStyle(.plain)
 
             AppSearchBar { _ in }
                 .frame(maxWidth: 480)
-                .zIndex(1000)
 
             Spacer()
 
@@ -286,42 +361,66 @@ struct NewSetView: View
                 newSet()
             }
         }
-        .zIndex(10)
     }
 
     // header row with set info and actions
     private var headerRow: some View
     {
-        HStack(alignment: .top, spacing: 24)
-        {
-            VStack(alignment: .leading, spacing: 16)
+        GeometryReader { geometry in
+            HStack(alignment: .top, spacing: 24)
             {
-                TextField("Untitled Set", text: $setTitle)
-                    .textFieldStyle(.plain)
-                    .font(.title.weight(.semibold))
-                    .foregroundStyle(AppColors.primaryText)
-                    .autocorrectionDisabled(true)
-                    .onChange(of: setTitle) { _, _ in isSaved = false }
-
-                VStack(alignment: .leading, spacing: 8)
+                VStack(alignment: .leading, spacing: 16)
                 {
-                    infoRow(label: "Created on", value: "February 06, 2025")
-                    infoRow(label: "Number of Flashcards", value: "\(cardCount)")
-                    infoRow(label: "Difficulty Level", value: difficultyLevelText)
-                }
+                    TextField("Untitled Set", text: $setTitle)
+                        .textFieldStyle(.plain)
+                        .font(.title.weight(.semibold))
+                        .foregroundStyle(AppColors.primaryText)
+                        .autocorrectionDisabled(true)
+                        .onChange(of: setTitle) { _, _ in isSaved = false }
 
-                DashedAttachmentBox()
-                    .frame(height: 110)
-                    .padding(.top, 8)
-            }
-            .padding(16)
-            .frame(maxWidth: 520, alignment: .topLeading)
-            .background(
-                RoundedRectangle(cornerRadius: 16)
-                    .fill(Color.clear)
-                    .glassEffect(.regular, in: .rect(cornerRadius: 16))
-                    .shadow(color: AppColors.textShadowColor, radius: 16, x: 0, y: 8)
-            )
+                    VStack(alignment: .leading, spacing: 8)
+                    {
+                        infoRow(label: "Created on", value: "February 06, 2025")
+                        infoRow(label: "Number of Flashcards", value: "\(cardCount)")
+                        infoRow(label: "Difficulty Level", value: difficultyLevelText)
+                    }
+                    
+                    // Game mode play counts
+                    VStack(alignment: .leading, spacing: 8)
+                    {
+                        Text("Play Counts")
+                            .font(.headline.weight(.semibold))
+                            .foregroundStyle(AppColors.primaryText)
+                        
+                        HStack(spacing: 12)
+                        {
+                            gameModeStatView(mode: "Flashcard", count: gameModePlayCounts["Flashcard"] ?? 0, icon: "square.on.square")
+                            gameModeStatView(mode: "Quiz", count: gameModePlayCounts["Quiz"] ?? 0, icon: "questionmark.circle")
+                            gameModeStatView(mode: "Blocks", count: gameModePlayCounts["Blocks"] ?? 0, icon: "cube")
+                            gameModeStatView(mode: "Memory Ladder", count: gameModePlayCounts["Memory Ladder"] ?? 0, icon: "brain.head.profile")
+                            gameModeStatView(mode: "Tic Tac Toe", count: gameModePlayCounts["Tic Tac Toe"] ?? 0, icon: "grid")
+                        }
+                    }
+                    .padding(16)
+                    .background(
+                        RoundedRectangle(cornerRadius: 12, style: .continuous)
+                            .fill(.ultraThinMaterial)
+                    )
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 12, style: .continuous)
+                            .stroke(AppColors.borderColor, lineWidth: 1)
+                    )
+                }
+                .padding(16)
+                .frame(width: (geometry.size.width - 24) / 2, alignment: .topLeading)
+                .background(
+                    RoundedRectangle(cornerRadius: 16, style: .continuous)
+                        .fill(.ultraThinMaterial)
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: 16, style: .continuous)
+                        .stroke(AppColors.borderColor, lineWidth: 1)
+                )
 
             VStack(spacing: 16)
             {
@@ -332,18 +431,36 @@ struct NewSetView: View
                         .foregroundStyle(AppColors.primaryText)
                     WrapHStack(spacing: 8, lineSpacing: 8)
                     {
-                        GlassPillButton(title: "Flashcard", systemImage: "square.on.square") {}
-                        GlassPillButton(title: "Quiz", systemImage: "questionmark.circle") {}
-                        GlassPillButton(title: "Blocks", systemImage: "cube") {}
-                        GlassPillButton(title: "Memory Ladder", systemImage: "brain.head.profile") {}
+                        GlassPillButton(title: "Flashcard", systemImage: "square.on.square")
+                        {
+                            startGameMode("Flashcard")
+                        }
+                        GlassPillButton(title: "Quiz", systemImage: "questionmark.circle")
+                        {
+                            startGameMode("Quiz")
+                        }
+                        GlassPillButton(title: "Blocks", systemImage: "cube")
+                        {
+                            startGameMode("Blocks")
+                        }
+                        GlassPillButton(title: "Memory Ladder", systemImage: "brain.head.profile")
+                        {
+                            startGameMode("Memory Ladder")
+                        }
+                        GlassPillButton(title: "Tic Tac Toe", systemImage: "grid")
+                        {
+                            startGameMode("Tic Tac Toe")
+                        }
                     }
                 }
                 .padding(16)
                 .background(
-                    RoundedRectangle(cornerRadius: 16)
-                        .fill(Color.clear)
-                        .glassEffect(.regular, in: .rect(cornerRadius: 16))
-                        .shadow(color: AppColors.textShadowColor, radius: 16, x: 0, y: 8)
+                    RoundedRectangle(cornerRadius: 16, style: .continuous)
+                        .fill(.ultraThinMaterial)
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: 16, style: .continuous)
+                        .stroke(AppColors.borderColor, lineWidth: 1)
                 )
 
                 VStack(alignment: .leading, spacing: 8)
@@ -353,16 +470,27 @@ struct NewSetView: View
                             .font(.title3.weight(.semibold))
                             .foregroundStyle(AppColors.primaryText)
                         Spacer()
-                        Menu {
-                            Button("Share", systemImage: "square.and.arrow.up") { NewSetActions.shareSet() }
-                            Button("Print", systemImage: "printer") { NewSetActions.printSet() }
-                            Button("Export", systemImage: "arrow.up.doc") { NewSetActions.exportSet() }
-                            Button("Combine", systemImage: "square.stack.3d.up") { combineCurrentSet() }
+                        Menu
+                        {
+                            Button("Share", systemImage: "square.and.arrow.up")
+                            {
+                                NewSetActions.shareSet()
+                            }
+                            Button("Export", systemImage: "arrow.up.doc")
+                            {
+                                exportCurrentSet()
+                            }
+                            Button("Combine", systemImage: "square.stack.3d.up")
+                            {
+                                combineCurrentSet()
+                            }
                             Divider()
-                            Button("Clear Game Data", systemImage: "trash", role: .destructive) { 
+                            Button("Clear Game Data", systemImage: "trash", role: .destructive)
+                            {
                                 showClearDataConfirmation = true
                             }
-                        } label: {
+                        } label:
+                        {
                             Image(systemName: "line.3.horizontal")
                                 .font(.system(size: 14, weight: .semibold))
                                 .foregroundStyle(AppColors.primaryText)
@@ -394,18 +522,26 @@ struct NewSetView: View
                         GlassPillButton(title: "Import", systemImage: "square.and.arrow.down") {
                             showImportSheet = true
                         }
-                        GlowingPillButton(title: "Generate", systemImage: "sparkles") {}
+                        GlowingPillButton(title: "Generate", systemImage: "sparkles")
+                        {
+                            showGenerateSheet = true
+                        }
                     }
+                    .padding(.bottom, 8)
                 }
                 .padding(16)
                 .background(
-                    RoundedRectangle(cornerRadius: 16)
-                        .fill(Color.clear)
-                        .glassEffect(.regular, in: .rect(cornerRadius: 16))
-                        .shadow(color: AppColors.textShadowColor, radius: 16, x: 0, y: 8)
+                    RoundedRectangle(cornerRadius: 16, style: .continuous)
+                        .fill(.ultraThinMaterial)
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: 16, style: .continuous)
+                        .stroke(AppColors.borderColor, lineWidth: 1)
                 )
             }
+            }
         }
+        .frame(height: 280)
     }
 
     // info row for set details
@@ -421,6 +557,101 @@ struct NewSetView: View
                 .foregroundStyle(AppColors.primaryText)
         }
         .accessibilityElement(children: .combine)
+    }
+    
+    // game mode stat view for play counts
+    private func gameModeStatView(mode: String, count: Int, icon: String) -> some View
+    {
+        VStack(spacing: 4)
+        {
+            Image(systemName: icon)
+                .font(.system(size: 16, weight: .medium))
+                .foregroundStyle(AppColors.primaryText)
+            Text("\(count)")
+                .font(.system(size: 14, weight: .semibold))
+                .foregroundStyle(AppColors.primaryText)
+            Text(mode)
+                .font(.system(size: 10))
+                .foregroundStyle(AppColors.textOpacity70)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+        }
+        .frame(maxWidth: .infinity)
+    }
+    
+    // load game mode play counts from database
+    private func loadGameModePlayCounts()
+    {
+        guard let username = UserSession.currentUsername else { return }
+        
+        // Resolve set file path
+        var setURL: URL? = nil
+        if let s = editingSet {
+            setURL = UserSession.getSetURL(for: s.name)
+        } else if let saved = savedFileURL {
+            setURL = saved
+        }
+        guard let setURL else { return }
+        
+        DispatchQueue.global(qos: .userInitiated).async {
+            do { _ = try DatabaseManager.ensureDatabaseExists() } catch { return }
+            var db: OpaquePointer?
+            if sqlite3_open(DatabaseManager.databaseURL.path, &db) != SQLITE_OK { return }
+            defer { if let db { sqlite3_close(db) } }
+            _ = sqlite3_exec(db, "PRAGMA foreign_keys = ON;", nil, nil, nil)
+            
+            // Resolve user id
+            var uid: Int64 = 0
+            var stmt: OpaquePointer?
+            let userSQL = "SELECT id FROM users WHERE username=? LIMIT 1;"
+            if sqlite3_prepare_v2(db, userSQL, -1, &stmt, nil) == SQLITE_OK {
+                sqlite3_bind_text(stmt, 1, (username as NSString).utf8String, -1, SQLITE_TRANSIENT)
+                if sqlite3_step(stmt) == SQLITE_ROW { uid = sqlite3_column_int64(stmt, 0) }
+                sqlite3_finalize(stmt)
+            }
+            guard uid != 0 else { return }
+            
+            // Resolve set id by file path
+            var setId: Int64 = 0
+            let setSQL = "SELECT id FROM flashcard_sets WHERE user_id=? AND file_path=? LIMIT 1;"
+            if sqlite3_prepare_v2(db, setSQL, -1, &stmt, nil) == SQLITE_OK {
+                sqlite3_bind_int64(stmt, 1, uid)
+                sqlite3_bind_text(stmt, 2, (setURL.path as NSString).utf8String, -1, SQLITE_TRANSIENT)
+                if sqlite3_step(stmt) == SQLITE_ROW { setId = sqlite3_column_int64(stmt, 0) }
+                sqlite3_finalize(stmt)
+            }
+            guard setId != 0 else { return }
+            
+            var counts: [String: Int] = [:]
+            
+            // Query each game mode session count
+            let modes = [
+                ("Flashcard", "flashcard_review_sessions"),
+                ("Quiz", "quiz_sessions"),
+                ("Blocks", "blocks_sessions"),
+                ("Memory Ladder", "ladder_sessions"),
+                ("Tic Tac Toe", "ttt_sessions")
+            ]
+            
+            for (modeName, tableName) in modes {
+                let countSQL = "SELECT COUNT(*) FROM \(tableName) WHERE user_id=? AND set_id=? AND ended_at IS NOT NULL;"
+                if sqlite3_prepare_v2(db, countSQL, -1, &stmt, nil) == SQLITE_OK {
+                    sqlite3_bind_int64(stmt, 1, uid)
+                    sqlite3_bind_int64(stmt, 2, setId)
+                    if sqlite3_step(stmt) == SQLITE_ROW {
+                        let count = Int(sqlite3_column_int64(stmt, 0))
+                        if count > 0 {
+                            counts[modeName] = count
+                        }
+                    }
+                    sqlite3_finalize(stmt)
+                }
+            }
+            
+            DispatchQueue.main.async {
+                self.gameModePlayCounts = counts
+            }
+        }
     }
 
     // commit staged media files by copying them into app media folder and updating paths
@@ -490,8 +721,185 @@ struct NewSetView: View
             chosenSaveFolder = nil
         }
     }
+    
+    private func saveSetSilently() -> Bool
+    {
+        guard let _username = UserSession.currentUsername else
+        {
+            return false
+        }
+        commitStagedMediaForDrafts()
+        do
+        {
+            initializeDraftIfNeeded()
+            guard let _draftURL = draftFileURL else
+            {
+                return false
+            }
+            let _desiredName = sanitizedSetName(setTitle)
+            let _payload: [String: Any] =
+                [
+                    "name": _desiredName,
+                    "cards": cardsToPersist.map
+                    { _draft in
+                        var _d: [String: Any] =
+                            [
+                                "term": attributedStringToMarkdown(_draft.term),
+                                "definition": attributedStringToMarkdown(_draft.definition)
+                            ]
+                        if let _p = _draft.termMediaPath
+                        {
+                            _d["termMediaPath"] = _p
+                        }
+                        if let _p2 = _draft.definitionMediaPath
+                        {
+                            _d["definitionMediaPath"] = _p2
+                        }
+                        return _d
+                    }
+                ]
+            let _draftData = try JSONSerialization.data(withJSONObject: _payload, options: [.prettyPrinted])
+            try _draftData.write(to: _draftURL)
+            _ = try NewSetActions.saveSet(
+                draftURL: _draftURL,
+                desiredName: _desiredName,
+                username: _username,
+                savedFileURL: &savedFileURL,
+                setTitle: &setTitle,
+                destinationFolder: chosenSaveFolder
+            )
+            isSaved = true
+            chosenSaveFolder = nil
+            return true
+        }
+        catch
+        {
+            return false
+        }
+    }
+    
+    private func startGameMode(_ mode: String)
+    {
+        guard !validCards.isEmpty else
+        {
+            Sound.error()
+            showAlert("Please add at least one flashcard before starting a game.")
+            return
+        }
+        
+        if savedFileURL == nil
+        {
+            pendingGameMode = mode
+            showSaveLocationSelector = true
+            chosenSaveFolder = nil
+            return
+        }
+        
+        if !saveSetSilently()
+        {
+            Sound.error()
+            showAlert("Failed to save the set. Please try again.")
+            return
+        }
+        
+        startGameModeAfterSave(mode)
+    }
+    
+    private func startGameModeAfterSave(_ mode: String)
+    {
+        guard savedFileURL != nil else
+        {
+            Sound.error()
+            showAlert("Set not found. Please save the set first.")
+            return
+        }
+        
+        let _set = FlashcardSet(name: setTitle)
+        
+        if mode == "Flashcard"
+        {
+            NotificationCenter.default.post(name: .startFlashcardMode, object: _set)
+        }
+        else if mode == "Quiz"
+        {
+            NotificationCenter.default.post(name: .startQuizMode, object: _set)
+        }
+        else if mode == "Blocks"
+        {
+            NotificationCenter.default.post(name: .startBlocksMode, object: _set)
+        }
+        else if mode == "Memory Ladder"
+        {
+            if validCards.count >= 15
+            {
+                NotificationCenter.default.post(name: .startMemoryLadderMode, object: _set)
+            }
+            else
+            {
+                Sound.error()
+                showAlert("Memory Ladder requires at least 15 flashcards.")
+            }
+        }
+        else if mode == "Tic Tac Toe"
+        {
+            NotificationCenter.default.post(name: .startTicTacToeMode, object: _set)
+        }
+    }
 
-    // combine the current set with other sets (requires saved state)
+    private func handleGeneratedFlashcards(_ flashcards: [(String, String)])
+    {
+        var _pairIndex = 0
+        
+        for _idx in drafts.indices
+        {
+            let _termBlank = String(drafts[_idx].term.characters).trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            let _defBlank = String(drafts[_idx].definition.characters).trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            
+            if _termBlank && _defBlank && _pairIndex < flashcards.count
+            {
+                let _term = applyEditorDefaults(AttributedString(flashcards[_pairIndex].0))
+                let _definition = applyEditorDefaults(AttributedString(flashcards[_pairIndex].1))
+                drafts[_idx].term = _term
+                drafts[_idx].definition = _definition
+                _pairIndex += 1
+            }
+        }
+        
+        while _pairIndex < flashcards.count
+        {
+            let _term = applyEditorDefaults(AttributedString(flashcards[_pairIndex].0))
+            let _definition = applyEditorDefaults(AttributedString(flashcards[_pairIndex].1))
+            drafts.append(CardDraft(term: _term, definition: _definition))
+            _pairIndex += 1
+        }
+        
+        isSaved = false
+    }
+    
+    private func exportCurrentSet()
+    {
+        guard isSaved else
+        {
+            showAlert("Please save this set before exporting.")
+            return
+        }
+        
+        guard let _username = UserSession.currentUsername else
+        {
+            showAlert("You must be signed in to export a set.")
+            return
+        }
+        
+        let _setName = setTitle.trimmingCharacters(in: .whitespacesAndNewlines)
+        if _setName.isEmpty
+        {
+            showAlert("Please name your set before exporting.")
+            return
+        }
+        
+        AllSetsActions.exportSet(_setName, username: _username)
+    }
+    
     private func combineCurrentSet()
     {
         guard isSaved else
@@ -499,11 +907,13 @@ struct NewSetView: View
             showAlert("Save this set before combining with others.")
             return
         }
-        // We need a target set name. Use the current title.
-        let targetName = setTitle.trimmingCharacters(in: .whitespacesAndNewlines)
-        if targetName.isEmpty { showAlert("Please name your set before combining."); return }
-        // Call existing AllSets combine flow using the Node API.
-        AllSetsActions.combine(.set(FlashcardSet(name: targetName)))
+        let _targetName = setTitle.trimmingCharacters(in: .whitespacesAndNewlines)
+        if _targetName.isEmpty
+        {
+            showAlert("Please name your set before combining.")
+            return
+        }
+        AllSetsActions.combine(.set(FlashcardSet(name: _targetName)))
     }
     
     private func clearGameData()
@@ -1369,7 +1779,10 @@ private struct CardDraftRow: View
                     }
             }
             .padding(16)
-            DashedAttachmentBox(onTap: { openMediaPicker(for: "term") }, imagePath: termPreviewPath)
+            DashedAttachmentBox(
+                onTap: { openMediaPicker(for: "term") },
+                imagePath: termPreviewPath
+            )
                 .frame(width: 92, height: 64)
                 .padding(.horizontal, 12)
             Divider()
@@ -1459,7 +1872,10 @@ private struct CardDraftRow: View
             Spacer(minLength: 8)
             HStack(spacing: 8)
             {
-                DashedAttachmentBox(onTap: { openMediaPicker(for: "definition") }, imagePath: defPreviewPath)
+                DashedAttachmentBox(
+                    onTap: { openMediaPicker(for: "definition") },
+                    imagePath: defPreviewPath
+                )
                     .frame(width: 96, height: 64)
                 VStack(spacing: 8)
                 {
@@ -1474,9 +1890,21 @@ private struct CardDraftRow: View
                     .disabled(!canDelete)
                     Button(action:
                     {
-                        let tmp = term
+                        // swap text
+                        let _tmp = term
                         term = definition
-                        definition = tmp
+                        definition = _tmp
+                        
+                        // swap media paths
+                        let _tmpMediaPath = termMediaPath
+                        termMediaPath = defMediaPath
+                        defMediaPath = _tmpMediaPath
+                        
+                        // swap staged URLs
+                        let _tmpStagedURL = termStagedURL
+                        termStagedURL = defStagedURL
+                        defStagedURL = _tmpStagedURL
+                        
                         onChanged?()
                     })
                     {
@@ -1503,12 +1931,11 @@ private struct CardDraftRow: View
         }
         .frame(maxWidth: .infinity, minHeight: 92, alignment: .leading)
         .background(
-            RoundedRectangle(cornerRadius: 16)
-                .fill(Color.clear)
-                .glassEffect(.regular, in: .rect(cornerRadius: 16))
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                .fill(.ultraThinMaterial)
         )
         .overlay(
-            RoundedRectangle(cornerRadius: 16)
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
                 .stroke(AppColors.borderColor, lineWidth: 1)
         )
     }
@@ -1594,25 +2021,79 @@ private struct DashedAttachmentBox: View
 {
     var onTap: (() -> Void)? = nil
     var imagePath: String? = nil
+    
+    @State private var videoThumbnail: NSImage? = nil
+    @State private var isLoadingVideo: Bool = false
+    
+    // Computed property for immediate image loading
+    private var loadedImage: NSImage?
+    {
+        guard let path = imagePath, !path.isEmpty else { return nil }
+        
+        let fileURL = URL(fileURLWithPath: path)
+        let fileExtension = fileURL.pathExtension.lowercased()
+        let imageExtensions = ["png", "jpg", "jpeg", "gif", "heic"]
+        
+        if imageExtensions.contains(fileExtension)
+        {
+            return NSImage(contentsOfFile: path)
+        }
+        
+        return nil
+    }
+    
+    private var isVideoFile: Bool
+    {
+        guard let path = imagePath, !path.isEmpty else { return false }
+        let fileURL = URL(fileURLWithPath: path)
+        let fileExtension = fileURL.pathExtension.lowercased()
+        let videoExtensions = ["mp4", "mov", "m4v"]
+        return videoExtensions.contains(fileExtension)
+    }
 
     var body: some View
     {
-        // if there is an image path and it loads, show the picture instead of the paperclip
-        if let path = imagePath, let img = NSImage(contentsOfFile: path) {
-            let imageView = Image(nsImage: img)
-                .resizable()
-                .scaledToFill()
-                .clipShape(RoundedRectangle(cornerRadius: 16))
-            if let onTap {
-                Button(action: onTap) {
-                    imageView
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Attachment")
-            } else {
-                imageView
+        Group
+        {
+            if isLoadingVideo
+            {
+                ProgressView()
+                    .progressViewStyle(.circular)
+                    .tint(AppColors.textOpacity60)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
-        } else {
+            else if let img = loadedImage ?? videoThumbnail
+            {
+                ZStack
+                {
+                    Image(nsImage: img)
+                .resizable()
+                        .scaledToFit()
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .clipShape(RoundedRectangle(cornerRadius: 16))
+                        .background(
+                            RoundedRectangle(cornerRadius: 16)
+                                .fill(AppColors.cardBackground)
+                        )
+                    
+                    // Show play icon overlay for videos
+                    if isVideoFile
+                    {
+                        Image(systemName: "play.circle.fill")
+                            .font(.system(size: 24))
+                            .foregroundStyle(.white.opacity(0.9))
+                            .shadow(color: .black.opacity(0.3), radius: 4, x: 0, y: 2)
+                    }
+                }
+                .contentShape(Rectangle())
+                .onTapGesture
+                {
+                    onTap?()
+                }
+                .accessibilityLabel(isVideoFile ? "Video attachment" : "Image attachment")
+            }
+            else
+            {
             // base look of the dashed box
             let base = ZStack
             {
@@ -1642,6 +2123,70 @@ private struct DashedAttachmentBox: View
                 base
             }
         }
+        }
+        .onAppear
+        {
+            loadVideoThumbnailIfNeeded()
+        }
+        .onChange(of: imagePath)
+        { _, _ in
+            videoThumbnail = nil
+            isLoadingVideo = false
+            loadVideoThumbnailIfNeeded()
+        }
+    }
+    
+    private func loadVideoThumbnailIfNeeded()
+    {
+        guard isVideoFile, let path = imagePath, !path.isEmpty else { return }
+        
+        let fileURL = URL(fileURLWithPath: path)
+        isLoadingVideo = true
+        generateVideoThumbnail(from: fileURL)
+    }
+    
+    private func generateVideoThumbnail(from url: URL)
+    {
+        let asset = AVURLAsset(url: url)
+        let imageGenerator = AVAssetImageGenerator(asset: asset)
+        imageGenerator.appliesPreferredTrackTransform = true
+        imageGenerator.maximumSize = CGSize(width: 200, height: 200)
+        
+        let time = CMTime(seconds: 0.0, preferredTimescale: 600)
+        
+            imageGenerator.generateCGImagesAsynchronously(forTimes: [NSValue(time: time)])
+            { requestedTime, cgImage, actualTime, result, error in
+                DispatchQueue.main.async
+                {
+                    if let cgImage = cgImage, error == nil, result == .succeeded
+                    {
+                        let nsImage = NSImage(cgImage: cgImage, size: NSSize(width: cgImage.width, height: cgImage.height))
+                        self.videoThumbnail = nsImage
+                        self.isLoadingVideo = false
+                    }
+                    else
+                    {
+                        self.videoThumbnail = nil
+                        self.isLoadingVideo = false
+                    }
+                }
+            }
+    }
+}
+
+// Button style with press state for pill buttons
+private struct PillButtonStyle: ButtonStyle {
+    @State private var isHovered = false
+    
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed ? 0.96 : (isHovered ? 1.02 : 1.0))
+            .brightness(isHovered ? 0.05 : 0.0)
+            .animation(.easeInOut(duration: 0.1), value: configuration.isPressed)
+            .animation(.spring(response: 0.2, dampingFraction: 0.7), value: isHovered)
+            .onHover { hovering in
+                isHovered = hovering
+            }
     }
 }
 
@@ -1651,7 +2196,6 @@ private struct GlassPillButton: View
     var title: String
     var systemImage: String
     var action: () -> Void
-    @State private var isHovered = false
     
     var body: some View
     {
@@ -1675,14 +2219,23 @@ private struct GlassPillButton: View
                             .stroke(AppColors.borderColor, lineWidth: 1)
                     )
             )
-            .scaleEffect(isHovered ? 1.02 : 1.0)
-            .brightness(isHovered ? 0.05 : 0.0)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PillButtonStyle())
+    }
+}
+
+// Button style with press state for glowing pill buttons
+private struct GlowingPillButtonStyle: ButtonStyle {
+    @State private var isHovered = false
+    
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed ? 0.96 : (isHovered ? 1.02 : 1.0))
+            .brightness(isHovered ? 0.05 : 0.0)
+            .animation(.easeInOut(duration: 0.1), value: configuration.isPressed)
+            .animation(.spring(response: 0.2, dampingFraction: 0.7), value: isHovered)
         .onHover { hovering in
-            withAnimation(.spring(response: 0.2, dampingFraction: 0.7)) {
                 isHovered = hovering
-            }
         }
     }
 }
@@ -1692,7 +2245,6 @@ private struct GlowingPillButton: View {
     var systemImage: String = "sparkles"
     var action: () -> Void = {}
     @State private var phase: Double = 0
-    @State private var isHovered = false
 
     var body: some View {
         Button(action: action) {
@@ -1710,8 +2262,6 @@ private struct GlowingPillButton: View {
                     .fill(AppColors.cardBackgroundLight)
                     .background(.ultraThinMaterial.opacity(0.08))
             )
-            .scaleEffect(isHovered ? 1.02 : 1.0)
-            .brightness(isHovered ? 0.05 : 0.0)
             .overlay(
                 // Soft glow layer
                 RoundedRectangle(cornerRadius: 12, style: .continuous)
@@ -1752,12 +2302,7 @@ private struct GlowingPillButton: View {
             )
             .shadow(color: Color.accentColor.opacity(0.35), radius: 10, x: 0, y: 4)
         }
-        .buttonStyle(.plain)
-        .onHover { hovering in
-            withAnimation(.spring(response: 0.2, dampingFraction: 0.7)) {
-                isHovered = hovering
-            }
-        }
+        .buttonStyle(GlowingPillButtonStyle())
         .onAppear {
             withAnimation(.linear(duration: 4).repeatForever(autoreverses: false)) {
                 phase = 360

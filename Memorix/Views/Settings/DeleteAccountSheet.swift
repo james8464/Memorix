@@ -1,6 +1,6 @@
-import SwiftUI
+// humanised
 
-// MARK: - Delete Account Confirmation Sheet
+import SwiftUI
 
 struct DeleteAccountSheet: View
 {
@@ -19,7 +19,6 @@ struct DeleteAccountSheet: View
     {
         VStack(spacing: 24)
         {
-            // Header
             VStack(spacing: 12)
             {
                 Image(systemName: "exclamationmark.triangle.fill")
@@ -35,7 +34,6 @@ struct DeleteAccountSheet: View
                     .foregroundStyle(AppColors.errorColor)
             }
             
-            // Warning Message
             VStack(spacing: 16)
             {
                 Text("⚠️ WARNING ⚠️")
@@ -70,7 +68,6 @@ struct DeleteAccountSheet: View
                     .stroke(AppColors.errorColor.opacity(0.3), lineWidth: 1)
             )
             
-            // Confirmation Input
             VStack(spacing: 12)
             {
                 Text("To confirm deletion, type '\(_requiredText)' below:")
@@ -82,7 +79,6 @@ struct DeleteAccountSheet: View
                     .autocorrectionDisabled()
             }
             
-            // Error Message
             if _showError
             {
                 Text(_errorMessage)
@@ -91,8 +87,9 @@ struct DeleteAccountSheet: View
                     .padding(.horizontal)
             }
             
-            // Buttons
-            HStack(spacing: 16)
+            Spacer()
+            
+            HStack(spacing: 12)
             {
                 Button("Cancel")
                 {
@@ -109,20 +106,21 @@ struct DeleteAccountSheet: View
                 .tint(AppColors.errorColor)
                 .disabled(!canDelete || _isDeleting)
             }
+            .frame(maxWidth: .infinity, alignment: .trailing)
         }
         .padding(32)
         .background(AppColors.background)
         .frame(maxWidth: 500)
     }
     
-    // MARK: - Computed Properties
+    // computed properties
     
     private var canDelete: Bool
     {
         return _confirmationText.lowercased() == _requiredText
     }
     
-    // MARK: - Private Methods
+    // private methods
     
     private func deleteAccount()
     {
@@ -139,24 +137,26 @@ struct DeleteAccountSheet: View
         
         AccountDeletionManager.deleteAccount(
             username: _username,
-            onSuccess: {
-                // Clear user session
+            onSuccess:
+            {
+                // clear user session
                 UserSession.setCurrentUsername(nil)
                 
-                // Clear login persistence file
+                // clear login persistence file
                 LoginPersistenceManager.shared.clearLoginState()
                 
-                // Navigate to welcome screen
+                // navigate to welcome screen
                 withAnimation(.easeInOut(duration: 0.3))
                 {
                     currentScreen = .welcome
                 }
                 
-                // Close the sheet
+                // close the sheet
                 isPresented = false
             },
-            onError: { error in
-                _errorMessage = error
+            onError:
+            { _error in
+                _errorMessage = _error
                 _showError = true
                 _isDeleting = false
             }

@@ -1,21 +1,33 @@
+// humanised
+
 import Foundation
 import SQLite3
 
-// Evaluates streak-based achievements (consecutive days played)
 final class StreakAchievements: AchievementEvaluator
 {
     static let shared = StreakAchievements()
     private init() {}
     
-    // Public method to check streak achievements
     public func checkStreak(db: OpaquePointer?, userId: Int, facts: AchievementFacts) -> [String]
     {
         var _keys: [String] = []
         
-        if facts.streakDays >= 3 { _keys.append("streak.3_days") }
-        if facts.streakDays >= 7 { _keys.append("streak.7_days") }
-        if facts.streakDays >= 14 { _keys.append("streak.14_days") }
-        if facts.streakDays >= 30 { _keys.append("streak.30_days") }
+        if facts.streakDays >= 3
+        {
+            _keys.append("streak.3_days")
+        }
+        if facts.streakDays >= 7
+        {
+            _keys.append("streak.7_days")
+        }
+        if facts.streakDays >= 14
+        {
+            _keys.append("streak.14_days")
+        }
+        if facts.streakDays >= 30
+        {
+            _keys.append("streak.30_days")
+        }
         
         return _keys
     }

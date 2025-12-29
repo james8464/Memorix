@@ -31,6 +31,8 @@
 - Use abbreviations where appropriate: `cardBackgroundLight` → `cardLight`
 - Mix full names with shorter variants for readability
 - Examples: `ticTacToeBoardBg`, `selectedAnswerBg`, `defaultAnswerBg`
+- ensure british spelling is used
+- aim to have variable names no longer than two words (in camel case). same with file names
 
 ### 3. **Added Defensive Programming**
 - Include guard clauses for potential edge cases
@@ -133,3 +135,4 @@ case .dark:
 This guide can be used as a reference for applying similar humanization techniques to other AI-generated codebases.
 
 
+once a file has been humanised, insert a comment at the top of the file saying only: "humanised"

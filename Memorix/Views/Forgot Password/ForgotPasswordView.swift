@@ -1,3 +1,5 @@
+// humanised
+
 import SwiftUI
 import SQLite3
 import Foundation
@@ -16,7 +18,6 @@ class ForgotPasswordViewModel: ObservableObject
     
     private let _passwordValidator = PasswordValidator()
     
-    // verifies that the username exists in the database
     func verifyUsername()
     {
         let _trimmedUser = username.trimmingCharacters(
@@ -44,7 +45,6 @@ class ForgotPasswordViewModel: ObservableObject
         }
     }
     
-    // updates the password validation result when the user types
     func updatePasswordValidation()
     {
         passwordValidation = _passwordValidator.validate(
@@ -221,11 +221,8 @@ struct ForgotPasswordView: View
                     ZStack
                     {
                         Circle()
+                            .fill(.ultraThinMaterial)
                             .frame(width: 88, height: 88)
-                            .glassEffect(
-                                .regular.interactive(),
-                                in: .circle
-                            )
                         
                         Image(systemName: "key.fill")
                             .resizable()
@@ -322,6 +319,18 @@ struct ForgotPasswordView: View
                 .foregroundStyle(AppColors.textOpacity70)
                 .multilineTextAlignment(.center)
             
+            HStack(spacing: 4)
+            {
+                Text("Username")
+                    .font(.caption)
+                    .foregroundStyle(AppColors.textOpacity70)
+                Text("*")
+                    .font(.caption)
+                    .foregroundStyle(AppColors.statusYellow)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 4)
+            
             TextField("Username", text: $viewModel.username)
                 .textFieldStyle(.plain)
                 .textContentType(.username)
@@ -372,6 +381,18 @@ struct ForgotPasswordView: View
             {
                 passwordStrengthIndicator(result: _result)
             }
+            
+            HStack(spacing: 4)
+            {
+                Text("Confirm Password")
+                    .font(.caption)
+                    .foregroundStyle(AppColors.textOpacity70)
+                Text("*")
+                    .font(.caption)
+                    .foregroundStyle(AppColors.statusYellow)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 4)
             
             SecureField("Confirm Password", text: $viewModel.confirmPassword)
                 .textFieldStyle(.plain)
@@ -626,8 +647,7 @@ struct ForgotPasswordView: View
     private var contentCardBackground: some View
     {
         RoundedRectangle(cornerRadius: 24, style: .continuous)
-            .fill(AppColors.clear)
-            .glassEffect(.regular, in: .rect(cornerRadius: 24))
+            .fill(.ultraThinMaterial)
             .shadow(
                 color: AppColors.textShadowColor,
                 radius: 30,

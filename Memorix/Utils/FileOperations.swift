@@ -1,3 +1,5 @@
+// humanised
+
 import Foundation
 
 public class FileOperations
@@ -22,7 +24,6 @@ public class FileOperations
         return FileManager.default.fileExists(atPath: url.path)
     }
 
-    // creates parent dirs too if needed
     public static func createDirectoryIfNeeded(at url: URL) throws
     {
         try FileManager.default.createDirectory(
@@ -32,22 +33,12 @@ public class FileOperations
         )
     }
 
-    // only removes if it actually exists
     public static func safeRemoveItem(at url: URL) throws
     {
         if FileManager.default.fileExists(atPath: url.path)
         {
             try FileManager.default.removeItem(at: url)
         }
-    }
-
-    public static func contentsOfDirectory(at url: URL) throws -> [URL]
-    {
-        return try FileManager.default.contentsOfDirectory(
-            at: url,
-            includingPropertiesForKeys: nil,
-            options: []
-        )
     }
 
     public static func contentsOfDirectory(
@@ -60,16 +51,6 @@ public class FileOperations
             at: url,
             includingPropertiesForKeys: keys,
             options: mask
-        )
-    }
-
-    public static func createTemporaryDirectory() throws -> URL
-    {
-        return try FileManager.default.url(
-            for: .itemReplacementDirectory,
-            in: .userDomainMask,
-            appropriateFor: FileManager.default.temporaryDirectory,
-            create: true
         )
     }
 

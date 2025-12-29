@@ -1,7 +1,8 @@
+// humanised
+
 import SwiftUI
 import Foundation
 
-// Tracks active formatting state while parsing
 struct TextFormatting
 {
     var isBold = false
@@ -16,7 +17,7 @@ struct TextFormatting
 
 class MarkupParser
 {
-    // main parser - converts markup like **bold** and <mark>highlight</mark> to AttributedString
+    // converts markup like **bold** and <mark>highlight</mark> to AttributedString
     static func parseSavedMarkup(
         _ inputString: String,
         defaultFontSize: CGFloat = 18,
@@ -24,208 +25,208 @@ class MarkupParser
         defaultTextColor: Color = AppColors.primaryText
     ) -> AttributedString
     {
-        var result = AttributedString("")
-        var currentFormatting = TextFormatting()
-        let characters = Array(inputString)
-        var currentPosition = 0
-        var textBuffer = ""
+        var _result = AttributedString("")
+        var _currentFormatting = TextFormatting()
+        let _characters = Array(inputString)
+        var _currentPosition = 0
+        var _textBuffer = ""
 
-        while currentPosition < characters.count
+        while _currentPosition < _characters.count
         {
-            // handle escaped characters first so they don't get parsed as formatting
-            if isAtString(position: currentPosition, in: characters, lookingFor: "\\*")
+            // escaped chars need handling first to avoid being parsed as formatting
+            if isAtString(position: _currentPosition, in: _characters, lookingFor: "\\*")
             {
-                textBuffer.append("*")
-                currentPosition += 2
+                _textBuffer.append("*")
+                _currentPosition += 2
                 continue
             }
 
-            if isAtString(position: currentPosition, in: characters, lookingFor: "\\~")
+            if isAtString(position: _currentPosition, in: _characters, lookingFor: "\\~")
             {
-                textBuffer.append("~")
-                currentPosition += 2
+                _textBuffer.append("~")
+                _currentPosition += 2
                 continue
             }
             
-            // HTML entities need to be decoded
-            if isAtString(position: currentPosition, in: characters, lookingFor: "&lt;")
+            // decode HTML entities
+            if isAtString(position: _currentPosition, in: _characters, lookingFor: "&lt;")
             {
-                textBuffer.append("<")
-                currentPosition += 4
+                _textBuffer.append("<")
+                _currentPosition += 4
                 continue
             }
 
-            if isAtString(position: currentPosition, in: characters, lookingFor: "&gt;")
+            if isAtString(position: _currentPosition, in: _characters, lookingFor: "&gt;")
             {
-                textBuffer.append(">")
-                currentPosition += 4
+                _textBuffer.append(">")
+                _currentPosition += 4
                 continue
             }
 
             // bold uses ** so it doesn't conflict with single * for italic
-            if isAtString(position: currentPosition, in: characters, lookingFor: "**")
+            if isAtString(position: _currentPosition, in: _characters, lookingFor: "**")
             {
-                addFormattedText(text: textBuffer, to: &result, using: currentFormatting)
-                textBuffer = ""
-                currentFormatting.isBold.toggle()
-                currentPosition += 2
+                addFormattedText(text: _textBuffer, to: &_result, using: _currentFormatting)
+                _textBuffer = ""
+                _currentFormatting.isBold.toggle()
+                _currentPosition += 2
                 continue
             }
 
             // strikethrough with ~~
-            if isAtString(position: currentPosition, in: characters, lookingFor: "~~")
+            if isAtString(position: _currentPosition, in: _characters, lookingFor: "~~")
             {
-                addFormattedText(text: textBuffer, to: &result, using: currentFormatting)
-                textBuffer = ""
-                currentFormatting.isStrikethrough.toggle()
-                currentPosition += 2
+                addFormattedText(text: _textBuffer, to: &_result, using: _currentFormatting)
+                _textBuffer = ""
+                _currentFormatting.isStrikethrough.toggle()
+                _currentPosition += 2
                 continue
             }
             
             // single * for italic (check after ** to avoid conflicts)
-            if isAtString(position: currentPosition, in: characters, lookingFor: "*")
+            if isAtString(position: _currentPosition, in: _characters, lookingFor: "*")
             {
-                addFormattedText(text: textBuffer, to: &result, using: currentFormatting)
-                textBuffer = ""
-                currentFormatting.isItalic.toggle()
-                currentPosition += 1
+                addFormattedText(text: _textBuffer, to: &_result, using: _currentFormatting)
+                _textBuffer = ""
+                _currentFormatting.isItalic.toggle()
+                _currentPosition += 1
                 continue
             }
             
             // HTML underline tags
-            if isAtString(position: currentPosition, in: characters, lookingFor: "<u>")
+            if isAtString(position: _currentPosition, in: _characters, lookingFor: "<u>")
             {
-                addFormattedText(text: textBuffer, to: &result, using: currentFormatting)
-                textBuffer = ""
-                currentFormatting.isUnderlined = true
-                currentPosition += 3
+                addFormattedText(text: _textBuffer, to: &_result, using: _currentFormatting)
+                _textBuffer = ""
+                _currentFormatting.isUnderlined = true
+                _currentPosition += 3
                 continue
             }
             
-            if isAtString(position: currentPosition, in: characters, lookingFor: "</u>")
+            if isAtString(position: _currentPosition, in: _characters, lookingFor: "</u>")
             {
-                addFormattedText(text: textBuffer, to: &result, using: currentFormatting)
-                textBuffer = ""
-                currentFormatting.isUnderlined = false
-                currentPosition += 4
+                addFormattedText(text: _textBuffer, to: &_result, using: _currentFormatting)
+                _textBuffer = ""
+                _currentFormatting.isUnderlined = false
+                _currentPosition += 4
                 continue
             }
             
             // highlight tags can have custom colors via style attribute
-            if isAtString(position: currentPosition, in: characters, lookingFor: "<mark")
+            if isAtString(position: _currentPosition, in: _characters, lookingFor: "<mark")
             {
-                if let tagEnd = findTagEnd(startPosition: currentPosition, in: characters)
+                if let _tagEnd = findTagEnd(startPosition: _currentPosition, in: _characters)
                 {
-                    let tag = String(characters[currentPosition...tagEnd])
-                    addFormattedText(text: textBuffer, to: &result, using: currentFormatting)
-                    textBuffer = ""
+                    let _tag = String(_characters[_currentPosition..._tagEnd])
+                    addFormattedText(text: _textBuffer, to: &_result, using: _currentFormatting)
+                    _textBuffer = ""
                     
-                    if let color = extractColorFromStyle(tag: tag, styleAttribute: "style=\"background-color:")
+                    if let _color = extractColorFromStyle(tag: _tag, styleAttribute: "style=\"background-color:")
                     {
-                        currentFormatting.highlightColor = color
+                        _currentFormatting.highlightColor = _color
                     }
                     else
                     {
                         // default to yellow if no color specified
-                        currentFormatting.highlightColor = .yellow
+                        _currentFormatting.highlightColor = .yellow
                     }
                     
-                    currentPosition = tagEnd + 1
+                    _currentPosition = _tagEnd + 1
                     continue
                 }
             }
             
-            if isAtString(position: currentPosition, in: characters, lookingFor: "</mark>")
+            if isAtString(position: _currentPosition, in: _characters, lookingFor: "</mark>")
             {
-                addFormattedText(text: textBuffer, to: &result, using: currentFormatting)
-                textBuffer = ""
-                currentFormatting.highlightColor = nil
-                currentPosition += 7
+                addFormattedText(text: _textBuffer, to: &_result, using: _currentFormatting)
+                _textBuffer = ""
+                _currentFormatting.highlightColor = nil
+                _currentPosition += 7
                 continue
             }
             
             // subscript and superscript are mutually exclusive
-            if isAtString(position: currentPosition, in: characters, lookingFor: "<sub>")
+            if isAtString(position: _currentPosition, in: _characters, lookingFor: "<sub>")
             {
-                addFormattedText(text: textBuffer, to: &result, using: currentFormatting)
-                textBuffer = ""
-                currentFormatting.isSubscript = true
-                currentFormatting.isSuperscript = false
-                currentPosition += 5
+                addFormattedText(text: _textBuffer, to: &_result, using: _currentFormatting)
+                _textBuffer = ""
+                _currentFormatting.isSubscript = true
+                _currentFormatting.isSuperscript = false
+                _currentPosition += 5
                 continue
             }
             
-            if isAtString(position: currentPosition, in: characters, lookingFor: "</sub>")
+            if isAtString(position: _currentPosition, in: _characters, lookingFor: "</sub>")
             {
-                addFormattedText(text: textBuffer, to: &result, using: currentFormatting)
-                textBuffer = ""
-                currentFormatting.isSubscript = false
-                currentPosition += 6
+                addFormattedText(text: _textBuffer, to: &_result, using: _currentFormatting)
+                _textBuffer = ""
+                _currentFormatting.isSubscript = false
+                _currentPosition += 6
                 continue
             }
             
-            if isAtString(position: currentPosition, in: characters, lookingFor: "<sup>")
+            if isAtString(position: _currentPosition, in: _characters, lookingFor: "<sup>")
             {
-                addFormattedText(text: textBuffer, to: &result, using: currentFormatting)
-                textBuffer = ""
-                currentFormatting.isSuperscript = true
-                currentFormatting.isSubscript = false
-                currentPosition += 5
+                addFormattedText(text: _textBuffer, to: &_result, using: _currentFormatting)
+                _textBuffer = ""
+                _currentFormatting.isSuperscript = true
+                _currentFormatting.isSubscript = false
+                _currentPosition += 5
                 continue
             }
             
-            if isAtString(position: currentPosition, in: characters, lookingFor: "</sup>")
+            if isAtString(position: _currentPosition, in: _characters, lookingFor: "</sup>")
             {
-                addFormattedText(text: textBuffer, to: &result, using: currentFormatting)
-                textBuffer = ""
-                currentFormatting.isSuperscript = false
-                currentPosition += 6
+                addFormattedText(text: _textBuffer, to: &_result, using: _currentFormatting)
+                _textBuffer = ""
+                _currentFormatting.isSuperscript = false
+                _currentPosition += 6
                 continue
             }
             
             // span tags can set text color or highlight
-            if isAtString(position: currentPosition, in: characters, lookingFor: "<span")
+            if isAtString(position: _currentPosition, in: _characters, lookingFor: "<span")
             {
-                if let tagEnd = findTagEnd(startPosition: currentPosition, in: characters)
+                if let _tagEnd = findTagEnd(startPosition: _currentPosition, in: _characters)
                 {
-                    let tag = String(characters[currentPosition...tagEnd])
-                    addFormattedText(text: textBuffer, to: &result, using: currentFormatting)
-                    textBuffer = ""
+                    let _tag = String(_characters[_currentPosition..._tagEnd])
+                    addFormattedText(text: _textBuffer, to: &_result, using: _currentFormatting)
+                    _textBuffer = ""
                     
-                    if let color = extractColorFromStyle(tag: tag, styleAttribute: "style=\"color:")
+                    if let _color = extractColorFromStyle(tag: _tag, styleAttribute: "style=\"color:")
                     {
-                        currentFormatting.textColor = color
+                        _currentFormatting.textColor = _color
                     }
-                    else if let highlightColor = extractColorFromStyle(tag: tag, styleAttribute: "style=\"background-color:")
+                    else if let _highlightColor = extractColorFromStyle(tag: _tag, styleAttribute: "style=\"background-color:")
                     {
-                        currentFormatting.highlightColor = highlightColor
+                        _currentFormatting.highlightColor = _highlightColor
                     }
                     
-                    currentPosition = tagEnd + 1
+                    _currentPosition = _tagEnd + 1
                     continue
                 }
             }
             
-            if isAtString(position: currentPosition, in: characters, lookingFor: "</span>")
+            if isAtString(position: _currentPosition, in: _characters, lookingFor: "</span>")
             {
-                addFormattedText(text: textBuffer, to: &result, using: currentFormatting)
-                textBuffer = ""
-                currentFormatting.textColor = nil
-                currentFormatting.highlightColor = nil
-                currentPosition += 7
+                addFormattedText(text: _textBuffer, to: &_result, using: _currentFormatting)
+                _textBuffer = ""
+                _currentFormatting.textColor = nil
+                _currentFormatting.highlightColor = nil
+                _currentPosition += 7
                 continue
             }
             
             // regular character, just add it to the buffer
-            textBuffer.append(characters[currentPosition])
-            currentPosition += 1
+            _textBuffer.append(_characters[_currentPosition])
+            _currentPosition += 1
         }
         
         // flush any remaining buffered text
-        addFormattedText(text: textBuffer, to: &result, using: currentFormatting)
+        addFormattedText(text: _textBuffer, to: &_result, using: _currentFormatting)
         
         return applyDefaults(
-            to: result,
+            to: _result,
             fontSize: defaultFontSize,
             fontWeight: defaultFontWeight,
             textColor: defaultTextColor
@@ -235,19 +236,19 @@ class MarkupParser
     // remove all markup and return plain text
     static func stripMarkup(_ inputString: String) -> String
     {
-        var result = inputString
+        var _result = inputString
         
         // decode HTML entities first
-        result = result.replacingOccurrences(of: "&lt;", with: "<")
-        result = result.replacingOccurrences(of: "&gt;", with: ">")
+        _result = _result.replacingOccurrences(of: "&lt;", with: "<")
+        _result = _result.replacingOccurrences(of: "&gt;", with: ">")
         
         // strip markdown
-        result = result.replacingOccurrences(of: "**", with: "")
-        result = result.replacingOccurrences(of: "*", with: "")
-        result = result.replacingOccurrences(of: "~~", with: "")
+        _result = _result.replacingOccurrences(of: "**", with: "")
+        _result = _result.replacingOccurrences(of: "*", with: "")
+        _result = _result.replacingOccurrences(of: "~~", with: "")
         
         // remove closing tags
-        let simpleTags =
+        let _simpleTags =
             [
                 "<u>",
                 "</u>",
@@ -257,16 +258,16 @@ class MarkupParser
                 "</span>"
             ]
         
-        for tag in simpleTags
+        for _tag in _simpleTags
         {
-            result = result.replacingOccurrences(of: tag, with: "")
+            _result = _result.replacingOccurrences(of: _tag, with: "")
         }
         
         // opening tags with attributes need special handling
-        result = removeOpeningTag(from: result, tagName: "mark")
-        result = removeOpeningTag(from: result, tagName: "span")
+        _result = removeOpeningTag(from: _result, tagName: "mark")
+        _result = removeOpeningTag(from: _result, tagName: "span")
         
-        return result
+        return _result
     }
 }
 
@@ -289,142 +290,142 @@ private func addFormattedText(
         return
     }
     
-    var formattedText = AttributedString(text)
-    let textRange = formattedText.startIndex..<formattedText.endIndex
+    var _formattedText = AttributedString(text)
+    let _textRange = _formattedText.startIndex..<_formattedText.endIndex
     
-    // Bold and italic use presentation intent
-    var presentationIntent: InlinePresentationIntent = []
+    // bold and italic use presentation intent
+    var _presentationIntent: InlinePresentationIntent = []
     
     if formatting.isBold
     {
-        presentationIntent.insert(.stronglyEmphasized)
+        _presentationIntent.insert(.stronglyEmphasized)
     }
     
     if formatting.isItalic
     {
-        presentationIntent.insert(.emphasized)
+        _presentationIntent.insert(.emphasized)
     }
     
-    if !presentationIntent.isEmpty
+    if !_presentationIntent.isEmpty
     {
-        formattedText[textRange].inlinePresentationIntent = presentationIntent
+        _formattedText[_textRange].inlinePresentationIntent = _presentationIntent
     }
     
     if formatting.isUnderlined
     {
-        formattedText[textRange].underlineStyle = .single
+        _formattedText[_textRange].underlineStyle = .single
     }
     
     if formatting.isStrikethrough
     {
-        formattedText[textRange].strikethroughStyle = .single
+        _formattedText[_textRange].strikethroughStyle = .single
     }
     
-    if let highlightColor = formatting.highlightColor
+    if let _highlightColor = formatting.highlightColor
     {
-        formattedText[textRange].backgroundColor = highlightColor
+        _formattedText[_textRange].backgroundColor = _highlightColor
     }
     
-    if let textColor = formatting.textColor
+    if let _textColor = formatting.textColor
     {
-        formattedText[textRange].foregroundColor = textColor
+        _formattedText[_textRange].foregroundColor = _textColor
     }
     
-    // Subscript/superscript use baseline offset
+    // subscript/superscript use baseline offset
     if formatting.isSubscript
     {
-        formattedText[textRange].baselineOffset = -3
+        _formattedText[_textRange].baselineOffset = -3
     }
     
     if formatting.isSuperscript
     {
-        formattedText[textRange].baselineOffset = 3
+        _formattedText[_textRange].baselineOffset = 3
     }
     
-    result.append(formattedText)
+    result.append(_formattedText)
 }
 
-// Check if we're at the start of a specific string pattern
+// check if we're at the start of a specific string pattern
 private func isAtString(
     position: Int,
     in characters: [Character],
     lookingFor: String
 ) -> Bool
 {
-    let lookingForCount = lookingFor.count
+    let _lookingForCount = lookingFor.count
     
-    if position + lookingForCount > characters.count
+    if position + _lookingForCount > characters.count
     {
         return false
     }
     
-    let substring = String(characters[position..<(position + lookingForCount)])
-    return substring == lookingFor
+    let _substring = String(characters[position..<(position + _lookingForCount)])
+    return _substring == lookingFor
 }
 
-// Find where an HTML tag closes (the > character)
+// find where an HTML tag closes (the > character)
 private func findTagEnd(
     startPosition: Int,
     in characters: [Character]
 ) -> Int?
 {
-    var position = startPosition
+    var _position = startPosition
     
-    while position < characters.count
+    while _position < characters.count
     {
-        if characters[position] == ">"
+        if characters[_position] == ">"
         {
-            return position
+            return _position
         }
-        position += 1
+        _position += 1
     }
     
     return nil
 }
 
-// Extract color value from HTML style attribute like style="color: red"
+// extract color value from HTML style attribute like style="color: red"
 private func extractColorFromStyle(
     tag: String,
     styleAttribute: String
 ) -> Color?
 {
-    if let styleRange = tag.range(of: styleAttribute)
+    if let _styleRange = tag.range(of: styleAttribute)
     {
-        let afterStyle = tag[styleRange.upperBound...]
+        let _afterStyle = tag[_styleRange.upperBound...]
         
-        if let endQuote = afterStyle.firstIndex(of: "\"")
+        if let _endQuote = _afterStyle.firstIndex(of: "\"")
         {
-            let colorName = String(afterStyle[..<endQuote]).trimmingCharacters(in: .whitespaces)
-            return getColorFromName(colorName)
+            let _colorName = String(_afterStyle[..<_endQuote]).trimmingCharacters(in: .whitespaces)
+            return getColorFromName(_colorName)
         }
     }
     
     return nil
 }
 
-// Remove opening tags that might have attributes
+// remove opening tags that might have attributes
 private func removeOpeningTag(from text: String, tagName: String) -> String
 {
-    var result = text
-    let openingTag = "<\(tagName)"
+    var _result = text
+    let _openingTag = "<\(tagName)"
     
-    while let tagStart = result.range(of: openingTag)
+    while let _tagStart = _result.range(of: _openingTag)
     {
-        if let tagEnd = result[tagStart.lowerBound...].firstIndex(of: ">")
+        if let _tagEnd = _result[_tagStart.lowerBound...].firstIndex(of: ">")
         {
-            result.removeSubrange(tagStart.lowerBound...tagEnd)
+            _result.removeSubrange(_tagStart.lowerBound..._tagEnd)
         }
         else
         {
-            // Malformed tag, bail out
+            // malformed tag, bail out
             break
         }
     }
     
-    return result
+    return _result
 }
 
-// Apply default font and color to runs that don't have them set
+// apply default font and color to runs that don't have them set
 private func applyDefaults(
     to attributedString: AttributedString,
     fontSize: CGFloat,
@@ -432,62 +433,62 @@ private func applyDefaults(
     textColor: Color
 ) -> AttributedString
 {
-    var result = attributedString
+    var _result = attributedString
     
-    for run in result.runs
+    for _run in _result.runs
     {
-        let range = run.range
+        let _range = _run.range
         
-        if run.attributes.font == nil
+        if _run.attributes.font == nil
         {
-            result[range].font = .system(size: fontSize, weight: fontWeight)
+            _result[_range].font = .system(size: fontSize, weight: fontWeight)
         }
         
-        if run.attributes.foregroundColor == nil
+        if _run.attributes.foregroundColor == nil
         {
-            result[range].foregroundColor = textColor
+            _result[_range].foregroundColor = textColor
         }
     }
     
-    return result
+    return _result
 }
 
 // JSON loading helpers for flashcard sets
 
 extension MarkupParser
 {
-    // Load simple Flashcard objects - supports multiple key names for flexibility
+    // load simple Flashcard objects - support multiple key names for flexibility
     static func loadFlashcardsFromJSON(
         fileURL: URL,
         parseMarkup: Bool = false
     ) -> [Flashcard]
     {
-        guard let data = try? Data(contentsOf: fileURL)
+        guard let _data = try? Data(contentsOf: fileURL)
         else
         {
             return []
         }
         
-        guard let json = try? JSONSerialization.jsonObject(with: data, options: []) as? [String: Any]
+        guard let _json = try? JSONSerialization.jsonObject(with: _data, options: []) as? [String: Any]
         else
         {
             return []
         }
         
-        guard let cardsAny = json["cards"] as? [Any]
+        guard let _cardsAny = _json["cards"] as? [Any]
         else
         {
             return []
         }
         
-        var cards: [Flashcard] = []
+        var _cards: [Flashcard] = []
         
-        for item in cardsAny
+        for _item in _cardsAny
         {
-            if let dict = item as? [String: Any]
+            if let _dict = _item as? [String: Any]
             {
-                // Try different key names that various formats might use
-                let termKeys =
+                // try different key names that various formats might use
+                let _termKeys =
                     [
                         "term",
                         "front",
@@ -495,7 +496,7 @@ extension MarkupParser
                         "prompt"
                     ]
                 
-                let defKeys =
+                let _defKeys =
                     [
                         "definition",
                         "back",
@@ -503,130 +504,179 @@ extension MarkupParser
                         "response"
                     ]
                 
-                if let term = termKeys.compactMap({ dict[$0] as? String }).first,
-                   let def = defKeys.compactMap({ dict[$0] as? String }).first
+                if let _term = _termKeys.compactMap({ _dict[$0] as? String }).first,
+                   let _def = _defKeys.compactMap({ _dict[$0] as? String }).first
                 {
-                    cards.append(Flashcard(term: term, definition: def))
+                    let _termMedia = _dict["termMediaPath"] as? String
+                    let _defMedia = _dict["definitionMediaPath"] as? String
+                    _cards.append(Flashcard(term: _term, definition: _def, termMediaPath: _termMedia, definitionMediaPath: _defMedia))
                 }
             }
         }
         
-        return cards
+        return _cards
     }
     
-    // Load with markup already parsed into AttributedStrings
+    // load with markup already parsed into AttributedStrings
     static func loadFlashcardsWithMarkup(
         fileURL: URL
     ) -> [(AttributedString, AttributedString)]
     {
-        guard let data = try? Data(contentsOf: fileURL)
+        guard let _data = try? Data(contentsOf: fileURL)
         else
         {
             return []
         }
         
-        guard let json = try? JSONSerialization.jsonObject(with: data, options: []) as? [String: Any]
+        guard let _json = try? JSONSerialization.jsonObject(with: _data, options: []) as? [String: Any]
         else
         {
             return []
         }
         
-        guard let cardsAny = json["cards"] as? [[String: Any]]
+        guard let _cardsAny = _json["cards"] as? [[String: Any]]
         else
         {
             return []
         }
         
-        var loaded: [(AttributedString, AttributedString)] = []
+        var _loaded: [(AttributedString, AttributedString)] = []
         
-        for card in cardsAny
+        for _card in _cardsAny
         {
-            let rawTerm = (card["term"] as? String) ?? ""
-            let rawDef = (card["definition"] as? String) ?? ""
-            let termAttr = parseSavedMarkup(rawTerm)
-            let defAttr = parseSavedMarkup(rawDef)
+            let _rawTerm = (_card["term"] as? String) ?? ""
+            let _rawDef = (_card["definition"] as? String) ?? ""
+            let _termAttr = parseSavedMarkup(_rawTerm)
+            let _defAttr = parseSavedMarkup(_rawDef)
             
-            // Skip empty cards
-            let termPlain = String(termAttr.characters).trimmingCharacters(in: .whitespacesAndNewlines)
-            let defPlain = String(defAttr.characters).trimmingCharacters(in: .whitespacesAndNewlines)
+            // skip empty cards
+            let _termPlain = String(_termAttr.characters).trimmingCharacters(in: .whitespacesAndNewlines)
+            let _defPlain = String(_defAttr.characters).trimmingCharacters(in: .whitespacesAndNewlines)
             
-            if !termPlain.isEmpty, !defPlain.isEmpty
+            if !_termPlain.isEmpty, !_defPlain.isEmpty
             {
-                loaded.append((termAttr, defAttr))
+                _loaded.append((_termAttr, _defAttr))
             }
         }
         
-        return loaded
+        return _loaded
     }
     
-    // Load CardDrafts with media paths for the editor
+    // load with markup and media paths
+    static func loadFlashcardsWithMarkupAndMedia(
+        fileURL: URL
+    ) -> [(term: AttributedString, definition: AttributedString, termMediaPath: String?, definitionMediaPath: String?)]
+    {
+        guard let _data = try? Data(contentsOf: fileURL)
+        else
+        {
+            return []
+        }
+        
+        guard let _json = try? JSONSerialization.jsonObject(with: _data, options: []) as? [String: Any]
+        else
+        {
+            return []
+        }
+        
+        guard let _cardsAny = _json["cards"] as? [[String: Any]]
+        else
+        {
+            return []
+        }
+        
+        var _loaded: [(term: AttributedString, definition: AttributedString, termMediaPath: String?, definitionMediaPath: String?)] = []
+        
+        for _card in _cardsAny
+        {
+            let _rawTerm = (_card["term"] as? String) ?? ""
+            let _rawDef = (_card["definition"] as? String) ?? ""
+            let _termAttr = parseSavedMarkup(_rawTerm)
+            let _defAttr = parseSavedMarkup(_rawDef)
+            let _termMedia = _card["termMediaPath"] as? String
+            let _defMedia = _card["definitionMediaPath"] as? String
+            
+            // skip empty cards
+            let _termPlain = String(_termAttr.characters).trimmingCharacters(in: .whitespacesAndNewlines)
+            let _defPlain = String(_defAttr.characters).trimmingCharacters(in: .whitespacesAndNewlines)
+            
+            if !_termPlain.isEmpty, !_defPlain.isEmpty
+            {
+                _loaded.append((_termAttr, _defAttr, _termMedia, _defMedia))
+            }
+        }
+        
+        return _loaded
+    }
+    
+    // load CardDrafts with media paths for the editor
     static func loadCardDraftsFromJSON(
         fileURL: URL
     ) -> [CardDraft]
     {
-        guard let data = try? Data(contentsOf: fileURL)
+        guard let _data = try? Data(contentsOf: fileURL)
         else
         {
             return []
         }
         
-        guard let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
+        guard let _json = try? JSONSerialization.jsonObject(with: _data) as? [String: Any]
         else
         {
             return []
         }
         
-        guard let cards = json["cards"] as? [[String: Any]]
+        guard let _cards = _json["cards"] as? [[String: Any]]
         else
         {
             return []
         }
         
-        var loaded: [CardDraft] = []
+        var _loaded: [CardDraft] = []
         
-        for card in cards
+        for _card in _cards
         {
-            let termStr = (card["term"] as? String) ?? ""
-            let termAttr = parseSavedMarkup(termStr)
-            let defStr = (card["definition"] as? String) ?? ""
-            let defAttr = parseSavedMarkup(defStr)
-            let termMedia = card["termMediaPath"] as? String
-            let defMedia = card["definitionMediaPath"] as? String
+            let _termStr = (_card["term"] as? String) ?? ""
+            let _termAttr = parseSavedMarkup(_termStr)
+            let _defStr = (_card["definition"] as? String) ?? ""
+            let _defAttr = parseSavedMarkup(_defStr)
+            let _termMedia = _card["termMediaPath"] as? String
+            let _defMedia = _card["definitionMediaPath"] as? String
             
-            loaded.append(
+            _loaded.append(
                 CardDraft(
-                    term: termAttr,
-                    definition: defAttr,
-                    termMediaPath: termMedia,
-                    definitionMediaPath: defMedia
+                    term: _termAttr,
+                    definition: _defAttr,
+                    termMediaPath: _termMedia,
+                    definitionMediaPath: _defMedia
                 )
             )
         }
         
-        return loaded
+        return _loaded
     }
     
-    // Quick count without loading all the data
+    // quick count without loading all the data
     static func getCardCount(from fileURL: URL) -> Int
     {
-        guard let data = try? Data(contentsOf: fileURL)
+        guard let _data = try? Data(contentsOf: fileURL)
         else
         {
             return 0
         }
         
-        guard let json = try? JSONSerialization.jsonObject(with: data, options: []) as? [String: Any]
+        guard let _json = try? JSONSerialization.jsonObject(with: _data, options: []) as? [String: Any]
         else
         {
             return 0
         }
         
-        guard let cards = json["cards"] as? [Any]
+        guard let _cards = _json["cards"] as? [Any]
         else
         {
             return 0
         }
         
-        return cards.count
+        return _cards.count
     }
 }

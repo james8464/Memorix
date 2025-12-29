@@ -1,86 +1,74 @@
-//
-//  TicTacToeAI.swift
-//  Memorix
-//
-//  Minimax AI with alpha-beta pruning and adaptive difficulty
-//
+// humanised
 
 import Foundation
 
-/// Advanced AI engine for TicTacToe using minimax algorithm with alpha-beta pruning
-class TicTacToeAIEngine {
+// minimax with alpha-beta pruning and adaptive difficulty
+class TTTAIEngine
+{
+    private var _transpositionCache: [String: TranspositionEntry] = [:]
     
-    // MARK: - Properties
-    
-    /// Transposition table: board hash → (score, depth)
-    private var transpositionCache: [String: TranspositionEntry] = [:]
-    
-    /// Statistics for debugging
     private(set) var lastPrunedCount: Int = 0
     private(set) var lastCacheHits: Int = 0
-    private var nodesEvaluated: Int = 0
+    private var _nodesEvaluated: Int = 0
     
-    /// Maximum search depth (stored at start of search for depth-adjusted scoring)
-    private var maxDepth: Int = 0
+    private var _maxDepth: Int = 0
     
-    // MARK: - Public Interface
-    
-    /// Get the best move for the AI with adaptive difficulty
     func getBestMove(
         board: [[TicTacToeCellState]],
         depth: Int,
         tau: Double,
         player: TicTacToePlayer = .o
-    ) -> TicTacToePosition {
-
-        
-        // Reset statistics
+    ) -> TicTacToePosition
+    {
         lastPrunedCount = 0
         lastCacheHits = 0
-        nodesEvaluated = 0
+        _nodesEvaluated = 0
         
-        // Store max depth for depth-adjusted scoring (prefers faster wins, delays losses)
-        self.maxDepth = depth
+        self._maxDepth = depth
         
-        // Note: transpositionCache persists across moves within the same game
-        // Call clearCache() at the start of each new game to reset it
+        let _emptyPositions = getEmptyPositions(board: board)
         
-        let emptyPositions = getEmptyPositions(board: board)
-        
-        guard !emptyPositions.isEmpty else {
+        guard !_emptyPositions.isEmpty
+        else
+        {
             return TicTacToePosition(0, 0)
         }
         
-        // PRIORITY 1: Take immediate winning moves
-        for position in emptyPositions {
-            var testBoard = board
-            testBoard[position.row][position.column] = .occupied(player)
-            if hasWon(board: testBoard, player: player) {
-                return position
+        // PRIORITY 1: take immediate winning moves
+        for _position in _emptyPositions
+        {
+            var _testBoard = board
+            _testBoard[_position.row][_position.column] = .occupied(player)
+            if hasWon(board: _testBoard, player: player)
+            {
+                return _position
             }
         }
         
-        // PRIORITY 2: Block opponent's winning moves
-        let opponent = (player == .x) ? TicTacToePlayer.o : TicTacToePlayer.x
-        for position in emptyPositions {
-            var testBoard = board
-            testBoard[position.row][position.column] = .occupied(opponent)
-            if hasWon(board: testBoard, player: opponent) {
-                return position
+        // PRIORITY 2: block opponent's winning moves
+        let _opponent = (player == .x) ? TicTacToePlayer.o : TicTacToePlayer.x
+        for _position in _emptyPositions
+        {
+            var _testBoard = board
+            _testBoard[_position.row][_position.column] = .occupied(_opponent)
+            if hasWon(board: _testBoard, player: _opponent)
+            {
+                return _position
             }
         }
         
-        // PRIORITY 3: Use minimax for strategic moves
+        // PRIORITY 3: use minimax for strategic moves
         
-        // Evaluate all possible moves
-        var movesWithScores: [(position: TicTacToePosition, score: Double)] = []
+        // evaluate all possible moves
+        var _movesWithScores: [(position: TicTacToePosition, score: Double)] = []
         
-        for position in emptyPositions {
-            var testBoard = board
-            testBoard[position.row][position.column] = .occupied(player)
+        for _position in _emptyPositions
+        {
+            var _testBoard = board
+            _testBoard[_position.row][_position.column] = .occupied(player)
             
-            let score = minimax(
-                board: testBoard,
+            let _score = minimax(
+                board: _testBoard,
                 depth: depth - 1,
                 alpha: -Double.infinity,
                 beta: Double.infinity,
@@ -88,31 +76,32 @@ class TicTacToeAIEngine {
                 player: player
             ).score
             
-            movesWithScores.append((position: position, score: score))
+            _movesWithScores.append((position: _position, score: _score))
         }
         
-        // Sort moves by score (best first)
-        movesWithScores.sort { $0.score > $1.score }
+        // sort moves by score (best first)
+        _movesWithScores.sort { $0.score > $1.score }
         
-        // Filter out terrible moves (losing positions) unless no choice
-        let viableMoves = movesWithScores.filter { $0.score > -5.0 }
-        let finalMoves = viableMoves.isEmpty ? movesWithScores : viableMoves
+        // filter out terrible moves (losing positions) unless no choice
+        let _viableMoves = _movesWithScores.filter { $0.score > -5.0 }
+        let _finalMoves = _viableMoves.isEmpty ? _movesWithScores : _viableMoves
         
-        // Select move using temperature-based softmax
-        let selectedPosition = selectMoveWithTemperature(moves: finalMoves, tau: tau)
+        // select move using temperature-based softmax
+        let _selectedPosition = selectMoveWithTemperature(moves: _finalMoves, tau: tau)
         
-        return selectedPosition
+        return _selectedPosition
     }
     
-    /// Clear the transposition cache (call at start of each game)
-    func clearCache() {
-        transpositionCache.removeAll()
+    // clear the transposition cache (call at start of each game)
+    func clearCache()
+    {
+        _transpositionCache.removeAll()
     }
     
     // MARK: - Minimax Algorithm
     
-    /// Core minimax algorithm with alpha-beta pruning
-    /// - Returns: (score, position) where score is from maximizing player's perspective
+    // core minimax algorithm with alpha-beta pruning
+    // returns: (score, position) where score is from maximizing player's perspective
     private func minimax(
         board: [[TicTacToeCellState]],
         depth: Int,
@@ -120,304 +109,354 @@ class TicTacToeAIEngine {
         beta: Double,
         maximizing: Bool,
         player: TicTacToePlayer
-    ) -> (score: Double, position: TicTacToePosition?) {
+    ) -> (score: Double, position: TicTacToePosition?)
+    {
         
-        nodesEvaluated += 1
+        _nodesEvaluated += 1
         
-        // Check transposition cache
-        let boardHash = hashBoard(board: board)
-        if let cached = transpositionCache[boardHash], cached.depth >= depth {
+        // check transposition cache
+        let _boardHash = hashBoard(board: board)
+        if let _cached = _transpositionCache[_boardHash], _cached.depth >= depth
+        {
             lastCacheHits += 1
-            return (score: cached.score, position: nil)
+            return (score: _cached.score, position: nil)
         }
         
-        // Check terminal states
-        if let terminalScore = evaluateTerminal(board: board, player: player, depth: depth) {
-            return (score: terminalScore, position: nil)
+        // check terminal states
+        if let _terminalScore = evaluateTerminal(board: board, player: player, depth: depth)
+        {
+            return (score: _terminalScore, position: nil)
         }
         
-        // Depth limit reached - use static evaluation (heuristic for non-terminal positions)
-        if depth == 0 {
-            let heuristicScore = staticEvaluation(board: board, player: player)
-            return (score: heuristicScore, position: nil)
+        // depth limit reached - use static evaluation (heuristic for non-terminal positions)
+        if depth == 0
+        {
+            let _heuristicScore = staticEvaluation(board: board, player: player)
+            return (score: _heuristicScore, position: nil)
         }
         
-        let emptyPositions = getEmptyPositions(board: board)
+        let _emptyPositions = getEmptyPositions(board: board)
         
-        if emptyPositions.isEmpty {
-            // Draw
+        if _emptyPositions.isEmpty
+        {
+            // draw
             return (score: 0.0, position: nil)
         }
         
-        var alpha = alpha
-        var beta = beta
+        var _alpha = alpha
+        var _beta = beta
         
-        if maximizing {
-            // Maximizing player (AI)
-            var maxScore = -Double.infinity
-            var bestPosition: TicTacToePosition? = nil
+        if maximizing
+        {
+            // maximizing player (AI)
+            var _maxScore = -Double.infinity
+            var _bestPosition: TicTacToePosition? = nil
             
-            for position in emptyPositions {
-                var testBoard = board
-                testBoard[position.row][position.column] = .occupied(player)
+            for _position in _emptyPositions
+            {
+                var _testBoard = board
+                _testBoard[_position.row][_position.column] = .occupied(player)
                 
-                let score = minimax(
-                    board: testBoard,
+                let _score = minimax(
+                    board: _testBoard,
                     depth: depth - 1,
-                    alpha: alpha,
-                    beta: beta,
+                    alpha: _alpha,
+                    beta: _beta,
                     maximizing: false,
                     player: player
                 ).score
                 
-                if score > maxScore {
-                    maxScore = score
-                    bestPosition = position
+                if _score > _maxScore
+                {
+                    _maxScore = _score
+                    _bestPosition = _position
                 }
                 
-                alpha = max(alpha, score)
+                _alpha = max(_alpha, _score)
                 
-                // Beta cutoff (alpha-beta pruning)
-                if beta <= alpha {
+                // beta cutoff (alpha-beta pruning)
+                if _beta <= _alpha
+                {
                     lastPrunedCount += 1
                     break
                 }
             }
             
-            // Cache the result
-            transpositionCache[boardHash] = TranspositionEntry(score: maxScore, depth: depth)
+            // cache the result
+            _transpositionCache[_boardHash] = TranspositionEntry(score: _maxScore, depth: depth)
             
-            return (score: maxScore, position: bestPosition)
-        } else {
-            // Minimizing player (human)
-            var minScore = Double.infinity
-            var bestPosition: TicTacToePosition? = nil
+            return (score: _maxScore, position: _bestPosition)
+        }
+        else
+        {
+            // minimizing player (human)
+            var _minScore = Double.infinity
+            var _bestPosition: TicTacToePosition? = nil
             
-            let opponent = (player == .x) ? TicTacToePlayer.o : TicTacToePlayer.x
+            let _opponent = (player == .x) ? TicTacToePlayer.o : TicTacToePlayer.x
             
-            for position in emptyPositions {
-                var testBoard = board
-                testBoard[position.row][position.column] = .occupied(opponent)
+            for _position in _emptyPositions
+            {
+                var _testBoard = board
+                _testBoard[_position.row][_position.column] = .occupied(_opponent)
                 
-                let score = minimax(
-                    board: testBoard,
+                let _score = minimax(
+                    board: _testBoard,
                     depth: depth - 1,
-                    alpha: alpha,
-                    beta: beta,
+                    alpha: _alpha,
+                    beta: _beta,
                     maximizing: true,
                     player: player
                 ).score
                 
-                if score < minScore {
-                    minScore = score
-                    bestPosition = position
+                if _score < _minScore
+                {
+                    _minScore = _score
+                    _bestPosition = _position
                 }
                 
-                beta = min(beta, score)
+                _beta = min(_beta, _score)
                 
-                // Alpha cutoff (alpha-beta pruning)
-                if beta <= alpha {
+                // alpha cutoff (alpha-beta pruning)
+                if _beta <= _alpha
+                {
                     lastPrunedCount += 1
                     break
                 }
             }
             
-            // Cache the result
-            transpositionCache[boardHash] = TranspositionEntry(score: minScore, depth: depth)
+            // cache the result
+            _transpositionCache[_boardHash] = TranspositionEntry(score: _minScore, depth: depth)
             
-            return (score: minScore, position: bestPosition)
+            return (score: _minScore, position: _bestPosition)
         }
     }
     
     // MARK: - Temperature-Based Move Selection
     
-    /// Select a move using softmax with temperature parameter
-    /// Lower tau → more deterministic (picks best move)
-    /// Higher tau → more random (explores more)
+    // select a move using softmax with temperature parameter
+    // lower tau → more deterministic (picks best move)
+    // higher tau → more random (explores more)
     private func selectMoveWithTemperature(
         moves: [(position: TicTacToePosition, score: Double)],
         tau: Double
-    ) -> TicTacToePosition {
+    ) -> TicTacToePosition
+    {
         
-        guard moves.count > 1, tau > 0.0 else {
-            // Deterministic: return best move
+        guard moves.count > 1, tau > 0.0
+        else
+        {
+            // deterministic: return best move
             return moves.first?.position ?? TicTacToePosition(0, 0)
         }
         
-        // Compute softmax probabilities: P(move) ∝ exp(score / tau)
-        let expScores = moves.map { exp($0.score / tau) }
-        let sumExp = expScores.reduce(0.0, +)
-        let probabilities = expScores.map { $0 / sumExp }
+        // compute softmax probabilities: P(move) ∝ exp(score / tau)
+        let _expScores = moves.map { exp($0.score / tau) }
+        let _sumExp = _expScores.reduce(0.0, +)
+        let _probabilities = _expScores.map { $0 / _sumExp }
         
-        // Sample from probability distribution
-        let random = Double.random(in: 0.0..<1.0)
-        var cumulative = 0.0
+        // sample from probability distribution
+        let _random = Double.random(in: 0.0..<1.0)
+        var _cumulative = 0.0
         
-        for (index, probability) in probabilities.enumerated() {
-            cumulative += probability
-            if random < cumulative {
-                return moves[index].position
+        for (_index, _probability) in _probabilities.enumerated()
+        {
+            _cumulative += _probability
+            if _random < _cumulative
+            {
+                return moves[_index].position
             }
         }
         
-        // Fallback: return best move
+        // fallback: return best move
         return moves.first?.position ?? TicTacToePosition(0, 0)
     }
     
     // MARK: - Board Evaluation
     
-    /// Evaluate terminal board states with depth-adjusted scoring
-    /// Returns nil if not terminal, otherwise score from AI's perspective
-    /// Depth adjustment: Prefers winning quickly (higher score) and delays losses (less negative score)
-    private func evaluateTerminal(board: [[TicTacToeCellState]], player: TicTacToePlayer, depth: Int) -> Double? {
-        let opponent = (player == .x) ? TicTacToePlayer.o : TicTacToePlayer.x
+    // evaluate terminal board states with depth-adjusted scoring
+    // returns nil if not terminal, otherwise score from AI's perspective
+    // depth adjustment: prefers winning quickly (higher score) and delays losses (less negative score)
+    private func evaluateTerminal(board: [[TicTacToeCellState]], player: TicTacToePlayer, depth: Int) -> Double?
+    {
+        let _opponent = (player == .x) ? TicTacToePlayer.o : TicTacToePlayer.x
         
-        // Check for AI win
-        // Faster wins get higher scores: 10 - (maxDepth - depth)
+        // check for AI win
+        // faster wins get higher scores: 10 - (maxDepth - depth)
         // e.g., depth=4 when maxDepth=4 → 10 - 0 = 10 (immediate win)
         //       depth=2 when maxDepth=4 → 10 - 2 = 8 (win in 2 moves)
-        if hasWon(board: board, player: player) {
-            return 10.0 - Double(maxDepth - depth)
+        if hasWon(board: board, player: player)
+        {
+            return 10.0 - Double(_maxDepth - depth)
         }
         
-        // Check for opponent win
-        // Delayed losses get less negative scores: -10 + (maxDepth - depth)
+        // check for opponent win
+        // delayed losses get less negative scores: -10 + (maxDepth - depth)
         // e.g., depth=2 when maxDepth=4 → -10 + 2 = -8 (loss delayed 2 moves)
         //       depth=4 when maxDepth=4 → -10 + 0 = -10 (immediate loss)
-        if hasWon(board: board, player: opponent) {
-            return -10.0 + Double(maxDepth - depth)
+        if hasWon(board: board, player: _opponent)
+        {
+            return -10.0 + Double(_maxDepth - depth)
         }
         
-        // Check for draw
-        if isBoardFull(board: board) {
+        // check for draw
+        if isBoardFull(board: board)
+        {
             return 0.0
         }
         
-        // Not terminal
+        // not terminal
         return nil
     }
     
-    /// Static evaluation for non-terminal positions (used only at depth cutoff)
-    /// Returns a heuristic score based on potential winning lines
-    /// +1 for each line where AI has 2 pieces and 1 empty
-    /// -1 for each line where opponent has 2 pieces and 1 empty
-    private func staticEvaluation(board: [[TicTacToeCellState]], player: TicTacToePlayer) -> Double {
-        let opponent = (player == .x) ? TicTacToePlayer.o : TicTacToePlayer.x
-        let size = board.count
-        var score = 0.0
+    // static evaluation for non-terminal positions (used only at depth cutoff)
+    // returns a heuristic score based on potential winning lines
+    // +1 for each line where AI has 2 pieces and 1 empty
+    // -1 for each line where opponent has 2 pieces and 1 empty
+    private func staticEvaluation(board: [[TicTacToeCellState]], player: TicTacToePlayer) -> Double
+    {
+        let _opponent = (player == .x) ? TicTacToePlayer.o : TicTacToePlayer.x
+        let _size = board.count
+        var _score = 0.0
         
-        // Evaluate rows
-        for row in 0..<size {
-            let line = (0..<size).map { col in board[row][col] }
-            score += evaluateLine(line, player: player, opponent: opponent)
+        // evaluate rows
+        for _row in 0..<_size
+        {
+            let _line = (0..<_size).map { _col in board[_row][_col] }
+            _score += evaluateLine(_line, player: player, opponent: _opponent)
         }
         
-        // Evaluate columns
-        for col in 0..<size {
-            let line = (0..<size).map { row in board[row][col] }
-            score += evaluateLine(line, player: player, opponent: opponent)
+        // evaluate columns
+        for _col in 0..<_size
+        {
+            let _line = (0..<_size).map { _row in board[_row][_col] }
+            _score += evaluateLine(_line, player: player, opponent: _opponent)
         }
         
-        // Evaluate main diagonal
-        let mainDiag = (0..<size).map { i in board[i][i] }
-        score += evaluateLine(mainDiag, player: player, opponent: opponent)
+        // evaluate main diagonal
+        let _mainDiag = (0..<_size).map { _i in board[_i][_i] }
+        _score += evaluateLine(_mainDiag, player: player, opponent: _opponent)
         
-        // Evaluate anti-diagonal
-        let antiDiag = (0..<size).map { i in board[i][size - 1 - i] }
-        score += evaluateLine(antiDiag, player: player, opponent: opponent)
+        // evaluate anti-diagonal
+        let _antiDiag = (0..<_size).map { _i in board[_i][_size - 1 - _i] }
+        _score += evaluateLine(_antiDiag, player: player, opponent: _opponent)
         
-        return score
+        return _score
     }
     
-    /// Evaluate a single line (row/column/diagonal) for static evaluation
-    /// Returns +1 if AI has 2 and 1 empty, -1 if opponent has 2 and 1 empty, 0 otherwise
-    private func evaluateLine(_ line: [TicTacToeCellState], player: TicTacToePlayer, opponent: TicTacToePlayer) -> Double {
-        var playerCount = 0
-        var opponentCount = 0
-        var emptyCount = 0
+    // evaluate a single line (row/column/diagonal) for static evaluation
+    // returns +1 if AI has 2 and 1 empty, -1 if opponent has 2 and 1 empty, 0 otherwise
+    private func evaluateLine(_ line: [TicTacToeCellState], player: TicTacToePlayer, opponent: TicTacToePlayer) -> Double
+    {
+        var _playerCount = 0
+        var _opponentCount = 0
+        var _emptyCount = 0
         
-        for cell in line {
-            switch cell {
+        for _cell in line
+        {
+            switch _cell
+            {
             case .empty:
-                emptyCount += 1
-            case .occupied(let p):
-                if p == player {
-                    playerCount += 1
-                } else {
-                    opponentCount += 1
+                _emptyCount += 1
+                
+            case .occupied(let _p):
+                if _p == player
+                {
+                    _playerCount += 1
+                }
+                else
+                {
+                    _opponentCount += 1
                 }
             }
         }
         
         // AI has 2 pieces and 1 empty: potential win
-        if playerCount == 2 && emptyCount == 1 && opponentCount == 0 {
+        if _playerCount == 2 && _emptyCount == 1 && _opponentCount == 0
+        {
             return 1.0
         }
         
-        // Opponent has 2 pieces and 1 empty: must block
-        if opponentCount == 2 && emptyCount == 1 && playerCount == 0 {
+        // opponent has 2 pieces and 1 empty: must block
+        if _opponentCount == 2 && _emptyCount == 1 && _playerCount == 0
+        {
             return -1.0
         }
         
         return 0.0
     }
     
-    /// Check if a player has won
-    private func hasWon(board: [[TicTacToeCellState]], player: TicTacToePlayer) -> Bool {
-        let size = board.count
+    // check if a player has won
+    private func hasWon(board: [[TicTacToeCellState]], player: TicTacToePlayer) -> Bool
+    {
+        let _size = board.count
         
-        // Check rows
-        for row in 0..<size {
-            if (0..<size).allSatisfy({ col in
-                if case .occupied(let p) = board[row][col] {
-                    return p == player
+        // check rows
+        for _row in 0..<_size
+        {
+            if (0..<_size).allSatisfy({ _col in
+                if case .occupied(let _p) = board[_row][_col]
+                {
+                    return _p == player
                 }
                 return false
-            }) {
+            })
+            {
                 return true
             }
         }
         
-        // Check columns
-        for col in 0..<size {
-            if (0..<size).allSatisfy({ row in
-                if case .occupied(let p) = board[row][col] {
-                    return p == player
+        // check columns
+        for _col in 0..<_size
+        {
+            if (0..<_size).allSatisfy({ _row in
+                if case .occupied(let _p) = board[_row][_col]
+                {
+                    return _p == player
                 }
                 return false
-            }) {
+            })
+            {
                 return true
             }
         }
         
-        // Check main diagonal
-        if (0..<size).allSatisfy({ i in
-            if case .occupied(let p) = board[i][i] {
-                return p == player
+        // check main diagonal
+        if (0..<_size).allSatisfy({ _i in
+            if case .occupied(let _p) = board[_i][_i]
+            {
+                return _p == player
             }
             return false
-        }) {
+        })
+        {
             return true
         }
         
-        // Check anti-diagonal
-        if (0..<size).allSatisfy({ i in
-            if case .occupied(let p) = board[i][size - 1 - i] {
-                return p == player
+        // check anti-diagonal
+        if (0..<_size).allSatisfy({ _i in
+            if case .occupied(let _p) = board[_i][_size - 1 - _i]
+            {
+                return _p == player
             }
             return false
-        }) {
+        })
+        {
             return true
         }
         
         return false
     }
     
-    /// Check if board is full
-    private func isBoardFull(board: [[TicTacToeCellState]]) -> Bool {
-        for row in board {
-            for cell in row {
-                if cell == .empty {
+    // check if board is full
+    private func isBoardFull(board: [[TicTacToeCellState]]) -> Bool
+    {
+        for _row in board
+        {
+            for _cell in _row
+            {
+                if _cell == .empty
+                {
                     return false
                 }
             }
@@ -425,39 +464,49 @@ class TicTacToeAIEngine {
         return true
     }
     
-    /// Get all empty positions on the board
-    private func getEmptyPositions(board: [[TicTacToeCellState]]) -> [TicTacToePosition] {
-        var positions: [TicTacToePosition] = []
+    // get all empty positions on the board
+    private func getEmptyPositions(board: [[TicTacToeCellState]]) -> [TicTacToePosition]
+    {
+        var _positions: [TicTacToePosition] = []
         
-        for row in 0..<board.count {
-            for col in 0..<board[row].count {
-                if board[row][col] == .empty {
-                    positions.append(TicTacToePosition(row, col))
+        for _row in 0..<board.count
+        {
+            for _col in 0..<board[_row].count
+            {
+                if board[_row][_col] == .empty
+                {
+                    _positions.append(TicTacToePosition(_row, _col))
                 }
             }
         }
         
-        return positions
+        return _positions
     }
     
     // MARK: - Board Hashing
     
-    /// Create a hash string for the board state for transposition table
-    private func hashBoard(board: [[TicTacToeCellState]]) -> String {
-        var hash = ""
-        for row in board {
-            for cell in row {
-                switch cell {
+    // create a hash string for the board state for transposition table
+    private func hashBoard(board: [[TicTacToeCellState]]) -> String
+    {
+        var _hash = ""
+        for _row in board
+        {
+            for _cell in _row
+            {
+                switch _cell
+                {
                 case .empty:
-                    hash += "_"
+                    _hash += "_"
+                    
                 case .occupied(.x):
-                    hash += "X"
+                    _hash += "X"
+                    
                 case .occupied(.o):
-                    hash += "O"
+                    _hash += "O"
                 }
             }
         }
-        return hash
+        return _hash
     }
 }
 

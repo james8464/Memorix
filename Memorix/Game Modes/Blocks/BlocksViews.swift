@@ -1,3 +1,5 @@
+// humanised
+
 import SwiftUI
 
 struct BoardView: View 
@@ -15,15 +17,12 @@ struct BoardView: View
     var onLinesCleared: (Int) -> Void
     var placementTracker: PlacementTracker
 
-    // Corner radius for the board and cells
     private let boardCornerRadius: CGFloat = 16
     private let cellCornerRadius: CGFloat = 6
     
-    // Check if a cell is part of the current hint
     private func isHintCell(row: Int, col: Int) -> Bool {
         guard let hint = currentHint else { return false }
         
-        // Calculate if this cell would be filled by the hint placement
         for cell in hint.move.block.cells {
             let targetRow = hint.move.targetRow + (cell.row - hint.move.anchorRow)
             let targetCol = hint.move.targetCol + (cell.col - hint.move.anchorCol)
@@ -34,42 +33,54 @@ struct BoardView: View
         return false
     }
     
-    // Get the hint color for highlighting
-    private func getHintColor() -> Color {
-        guard let hint = currentHint else { return Color.yellow }
-        return hint.move.block.color
+    private func getHintColor() -> Color
+    {
+        guard let _hint = currentHint else
+        {
+            return Color.yellow
+        }
+        return _hint.move.block.color
     }
 
-    // Clear any row or column that is fully filled
-    private func clearCompletedLines() {
-        let gridSize = 10
+    private func clearCompletedLines()
+    {
+        let _gridSize = 10
 
-        // Find rows to clear
-        let rowsToClear = (0..<gridSize).filter { row in
-            (0..<gridSize).allSatisfy { col in grid[row][col] != nil }
+        // find rows to clear
+        let _rowsToClear = (0..<_gridSize).filter
+        { _row in
+            (0..<_gridSize).allSatisfy
+            { _col in grid[_row][_col] != nil }
         }
 
         // Find columns to clear
-        let colsToClear = (0..<gridSize).filter { col in
-            (0..<gridSize).allSatisfy { row in grid[row][col] != nil }
+        let _colsToClear = (0..<_gridSize).filter
+        { _col in
+            (0..<_gridSize).allSatisfy
+            { _row in grid[_row][_col] != nil }
         }
 
         // If there are lines to clear, animate them
-        if !rowsToClear.isEmpty || !colsToClear.isEmpty {
+        if !_rowsToClear.isEmpty || !_colsToClear.isEmpty
+        {
             // Mark cells for clearing animation
             var cellsToClear: Set<GridPosition> = []
             
             // Add row cells
-            for row in rowsToClear {
-                for col in 0..<gridSize {
-                    cellsToClear.insert(GridPosition(row, col))
+            for _row in _rowsToClear
+            {
+                for _col in 0..<_gridSize
+                {
+                    cellsToClear.insert(GridPosition(_row, _col))
                 }
             }
             
             // Add column cells
-            for col in colsToClear {
-                for row in 0..<gridSize {
-                    cellsToClear.insert(GridPosition(row, col))
+            for _col in _colsToClear
+            {
+                for _row in 0..<_gridSize
+                {
+                    cellsToClear.insert(GridPosition(_row, _col))
                 }
             }
             
@@ -77,18 +88,23 @@ struct BoardView: View
             clearingCells = cellsToClear
             
             // Clear the cells after animation delay
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.3)
+            {
                 // Clear rows
-                for row in rowsToClear {
-                    for col in 0..<gridSize {
-                        grid[row][col] = nil
+                for _row in _rowsToClear
+                {
+                    for _col in 0..<_gridSize
+                    {
+                        grid[_row][_col] = nil
                     }
                 }
 
                 // Clear columns
-                for col in colsToClear {
-                    for row in 0..<gridSize {
-                        grid[row][col] = nil
+                for _col in _colsToClear
+                {
+                    for _row in 0..<_gridSize
+                    {
+                        grid[_row][_col] = nil
                     }
                 }
                 
@@ -96,9 +112,9 @@ struct BoardView: View
                 clearingCells.removeAll()
                 
                 // Update score
-                let totalLinesCleared = rowsToClear.count + colsToClear.count
-                GameStateManager.shared.clearLines(totalLinesCleared)
-                onLinesCleared(totalLinesCleared)
+                let _totalLinesCleared = _rowsToClear.count + _colsToClear.count
+                GameStateManager.shared.clearLines(_totalLinesCleared)
+                onLinesCleared(_totalLinesCleared)
             }
         }
     }

@@ -1,12 +1,7 @@
-//
-//  CombineSelectorView.swift
-//  Memorix
-//
-//  Created by James Durup on 05/10/2025.
-//
+// humanised
 
 import SwiftUI
-// picker for combining multiple decks into one
+
 public struct CombineSelectorView: View
 {
     let rootURL: URL
@@ -40,8 +35,7 @@ public struct CombineSelectorView: View
         .frame(minWidth: 520, minHeight: 480)
         .background(
             RoundedRectangle(cornerRadius: 20, style: .continuous)
-                .fill(Color.clear)
-                .glassEffect(.regular, in: .rect(cornerRadius: 20))
+                .fill(.ultraThinMaterial)
                 .shadow(color: Color.black.opacity(0.25), radius: 20, x: 0, y: 12)
         )
         .overlay(
@@ -50,7 +44,6 @@ public struct CombineSelectorView: View
         )
     }
 
-    // displays the header section
     private var header: some View
     {
         VStack(alignment: .leading, spacing: 6)
@@ -65,7 +58,6 @@ public struct CombineSelectorView: View
         }
     }
 
-    // displays the breadcrumb navigation
     private var breadcrumb: some View
     {
         ScrollView(.horizontal, showsIndicators: false)
@@ -85,10 +77,36 @@ public struct CombineSelectorView: View
                         {
                             if idx == 0 { Image(systemName: "house") }
                             Text(url.lastPathComponent)
-                                .font(.footnote.weight(idx == comps.count - 1 ? .semibold : .regular))
+                                .font(
+                                    {
+                                        let _weight: Font.Weight
+                                        if idx == comps.count - 1
+                                        {
+                                            _weight = .semibold
+                                        }
+                                        else
+                                        {
+                                            _weight = .regular
+                                        }
+                                        return .footnote.weight(_weight)
+                                    }()
+                                )
                                 .lineLimit(1)
                         }
-                        .foregroundStyle(Color.white.opacity(idx == comps.count - 1 ? 0.95 : 0.8))
+                        .foregroundStyle(
+                            {
+                                let _opacity: Double
+                                if idx == comps.count - 1
+                                {
+                                    _opacity = 0.95
+                                }
+                                else
+                                {
+                                    _opacity = 0.8
+                                }
+                                return Color.white.opacity(_opacity)
+                            }()
+                        )
                     }
                     .buttonStyle(.plain)
                     if idx < comps.count - 1
@@ -103,8 +121,7 @@ public struct CombineSelectorView: View
         }
         .background(
             RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .fill(Color.clear)
-                .glassEffect(.regular, in: .rect(cornerRadius: 14))
+                .fill(.ultraThinMaterial)
         )
         .overlay(
             RoundedRectangle(cornerRadius: 14, style: .continuous)
@@ -209,7 +226,15 @@ public struct CombineSelectorView: View
             .buttonStyle(.plain)
             .keyboardShortcut(.defaultAction)
             .disabled(selections.isEmpty)
-            .opacity(selections.isEmpty ? 0.6 : 1.0)
+            .opacity(
+                {
+                    if selections.isEmpty
+                    {
+                        return 0.6
+                    }
+                    return 1.0
+                }()
+            )
         }
     }
 
@@ -266,21 +291,60 @@ public struct CombineSelectorView: View
                     .font(.system(size: 15, weight: .medium))
                     .lineLimit(1)
             }
-            .foregroundStyle(Color.white.opacity(disabled ? 0.6 : 0.95))
+            .foregroundStyle(
+                Color.white.opacity(
+                    {
+                        if disabled
+                        {
+                            return 0.6
+                        }
+                        return 0.95
+                    }()
+                )
+            )
         }
         .toggleStyle(.switch)
         .padding(.vertical, 6)
         .padding(.horizontal, 6)
         .background(
             RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .fill(Color.white.opacity(selections.contains(file) ? 0.12 : 0.0))
+                .fill(
+                    Color.white.opacity(
+                        {
+                            if selections.contains(file)
+                            {
+                                return 0.12
+                            }
+                            return 0.0
+                        }()
+                    )
+                )
         )
         .overlay(
             RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .stroke(Color.white.opacity(selections.contains(file) ? 0.20 : 0.0), lineWidth: 1)
+                .stroke(
+                    Color.white.opacity(
+                        {
+                            if selections.contains(file)
+                            {
+                                return 0.20
+                            }
+                            return 0.0
+                        }()
+                    ),
+                    lineWidth: 1
+                )
         )
         .disabled(disabled)
-        .opacity(disabled ? 0.6 : 1.0)
+        .opacity(
+            {
+                if disabled
+                {
+                    return 0.6
+                }
+                return 1.0
+            }()
+        )
     }
 
     // lists folders and sets in a directory

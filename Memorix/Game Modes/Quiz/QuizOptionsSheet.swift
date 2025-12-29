@@ -1,8 +1,10 @@
+// humanised
+
 import SwiftUI
 import Foundation
 
-// Quiz options popup sheet
-struct QuizOptionsSheet: View {
+struct QuizOptionsSheet: View
+{
     let deckName: String
     let flashcardSet: FlashcardSet?
     @Binding var shuffle: Bool
@@ -17,29 +19,29 @@ struct QuizOptionsSheet: View {
     var onCancel: () -> Void
     var onStart: (Int) -> Void
 
-    var body: some View {
-        VStack(spacing: 16) {
-            // Header
-            HStack(alignment: .firstTextBaseline) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Start Quiz")
-                        .font(.title2.weight(.semibold))
-                        .foregroundStyle(.primary)
-                    if !deckName.isEmpty {
-                        Text(deckName)
-                            .foregroundStyle(.secondary)
-                            .font(.subheadline)
-                    }
+    var body: some View
+    {
+        VStack(spacing: 16)
+        {
+            VStack(alignment: .leading, spacing: 2)
+            {
+                Text("Start Quiz")
+                    .font(.title2.weight(.semibold))
+                    .foregroundStyle(.primary)
+                if !deckName.isEmpty
+                {
+                    Text(deckName)
+                        .foregroundStyle(.secondary)
+                        .font(.subheadline)
                 }
-                Spacer()
-                Button("Cancel", role: .cancel) { onCancel() }
-                    .buttonStyle(.borderless)
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 4)
 
-            VStack(spacing: 0) {
-                // Shuffle
-                HStack {
+            VStack(spacing: 0)
+            {
+                HStack
+                {
                     Label("Shuffle Questions", systemImage: "shuffle")
                     Spacer()
                     Toggle("", isOn: $shuffle)
@@ -50,15 +52,16 @@ struct QuizOptionsSheet: View {
 
                 Divider().overlay(Color.white.opacity(0.08))
 
-                // Directions section
-                VStack(alignment: .leading, spacing: 8) {
+                VStack(alignment: .leading, spacing: 8)
+                {
                     Text("Question Directions")
                         .font(.headline)
                         .foregroundStyle(.primary)
                         .padding(.horizontal, 12)
                         .padding(.top, 10)
 
-                    HStack {
+                    HStack
+                    {
                         Label("Term → Definition", systemImage: "arrow.right.circle")
                         Spacer()
                         Toggle("", isOn: $includeTermToDef)
@@ -68,7 +71,8 @@ struct QuizOptionsSheet: View {
                     .padding(.horizontal, 12)
                     .padding(.vertical, 6)
 
-                    HStack {
+                    HStack
+                    {
                         Label("Definition → Term", systemImage: "arrow.left.circle")
                         Spacer()
                         Toggle("", isOn: $includeDefToTerm)
@@ -87,15 +91,16 @@ struct QuizOptionsSheet: View {
 
                 Divider().overlay(Color.white.opacity(0.08))
 
-                // Answer type section
-                VStack(alignment: .leading, spacing: 8) {
+                VStack(alignment: .leading, spacing: 8)
+                {
                     Text("Answer Types")
                         .font(.headline)
                         .foregroundStyle(.primary)
                         .padding(.horizontal, 12)
                         .padding(.top, 10)
 
-                    HStack {
+                    HStack
+                    {
                         Label("Typed Answers", systemImage: "keyboard")
                         Spacer()
                         Toggle("", isOn: $allowTypedAnswers)
@@ -105,7 +110,8 @@ struct QuizOptionsSheet: View {
                     .padding(.horizontal, 12)
                     .padding(.vertical, 6)
 
-                    HStack {
+                    HStack
+                    {
                         Label("Multiple Choice", systemImage: "list.bullet")
                         Spacer()
                         Toggle("", isOn: $allowMultipleChoice)
@@ -124,17 +130,26 @@ struct QuizOptionsSheet: View {
 
                 Divider().overlay(Color.white.opacity(0.08))
 
-                // Count section
-                VStack(alignment: .leading, spacing: 8) {
+                VStack(alignment: .leading, spacing: 8)
+                {
                     Text("Number of Questions")
                         .font(.headline)
                         .foregroundStyle(.primary)
-                    HStack(spacing: 12) {
+                    HStack(spacing: 12)
+                    {
                         TextField("e.g. 10", text: $questionCountText)
                             .textFieldStyle(RoundedBorderTextFieldStyle())
-                            .onChange(of: questionCountText) { _, newValue in
-                                let digits = newValue.filter { $0.isNumber }
-                                if digits != newValue { questionCountText = digits }
+                            .onChange(of: questionCountText)
+                            {
+                                _, _newValue in
+                                let _digits = _newValue.filter
+                                {
+                                    $0.isNumber
+                                }
+                                if _digits != _newValue
+                                {
+                                    questionCountText = _digits
+                                }
                             }
                     }
                     Text("Enter the number of questions you want to answer.")
@@ -144,90 +159,114 @@ struct QuizOptionsSheet: View {
                 .padding(12)
             }
 
-            // Primary action
-            Button(action: {
-                startQuiz()
-            }) {
-                HStack(spacing: 8) {
-                    if isLoading {
-                        ProgressView()
-                            .scaleEffect(0.8)
-                    } else {
-                        Image(systemName: "play.fill")
-                    }
-                    Text("Start Quiz")
+            Spacer()
+            
+            // Action buttons - positioned at bottom trailing corner (macOS HIG requirement)
+            HStack(spacing: 12)
+            {
+                Button("Cancel", role: .cancel)
+                {
+                    onCancel()
                 }
-                .font(.system(size: 15, weight: .semibold))
-                .foregroundStyle(.white)
-                .padding(.vertical, 10)
-                .padding(.horizontal, 14)
-                .frame(maxWidth: .infinity)
-                .background(
-                    RoundedRectangle(cornerRadius: 14, style: .continuous)
-                        .fill(Color.blue)
-                )
+                .buttonStyle(.bordered)
+                
+                Button(action:
+                {
+                    startQuiz()
+                })
+                {
+                    HStack(spacing: 8)
+                    {
+                        if isLoading
+                        {
+                            ProgressView()
+                                .scaleEffect(0.8)
+                        }
+                        else
+                        {
+                            Image(systemName: "play.fill")
+                        }
+                        Text("Start Quiz")
+                    }
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .padding(.vertical, 10)
+                    .padding(.horizontal, 14)
+                    .background(
+                        RoundedRectangle(cornerRadius: 14, style: .continuous)
+                            .fill(Color.blue)
+                    )
+                }
+                .buttonStyle(.plain)
+                .disabled(isLoading)
             }
-            .buttonStyle(.plain)
-            .disabled(isLoading)
+            .frame(maxWidth: .infinity, alignment: .trailing)
         }
         .padding(20)
         .frame(maxWidth: 400)
         .background(
             RoundedRectangle(cornerRadius: 20, style: .continuous)
-                .fill(AppColors.background.opacity(0.85))
-                .glassEffect(.regular, in: .rect(cornerRadius: 20))
+                .fill(.ultraThinMaterial)
         )
         .overlay(
             RoundedRectangle(cornerRadius: 20, style: .continuous)
                 .stroke(AppColors.strongBorderColor, lineWidth: 1)
         )
-        .alert("Validation Error", isPresented: $showValidationAlert) {
+        .alert("Validation Error", isPresented: $showValidationAlert)
+        {
             Button("OK", role: .cancel) {}
-        } message: {
+        }
+        message:
+        {
             Text(validationMessage)
         }
     }
     
-    private func startQuiz() {
-        // Validate input format
-        guard let requestedCount = Int(questionCountText), requestedCount > 0 else {
+    private func startQuiz()
+    {
+        // validate input format
+        guard let _requestedCount = Int(questionCountText), _requestedCount > 0 else
+        {
             validationMessage = "Please enter a valid number of questions (at least 1)."
             Sound.error()
             showValidationAlert = true
             return
         }
         
-        // Validate directions
-        if !(includeTermToDef || includeDefToTerm) {
+        // validate directions
+        if !(includeTermToDef || includeDefToTerm)
+        {
             validationMessage = "Select at least one question direction."
             Sound.error()
             showValidationAlert = true
             return
         }
         
-        // Validate answer types
-        if !(allowTypedAnswers || allowMultipleChoice) {
+        // validate answer types
+        if !(allowTypedAnswers || allowMultipleChoice)
+        {
             validationMessage = "Select at least one answer type."
             Sound.error()
             showValidationAlert = true
             return
         }
         
-        // Validate against reasonable maximum (1000 cards should be enough for any set)
-        if requestedCount > 1000 {
+        // validate against reasonable maximum (1000 cards should be enough for any set)
+        if _requestedCount > 1000
+        {
             validationMessage = "Please enter a number of questions between 1 and 1000."
             Sound.error()
             showValidationAlert = true
             return
         }
         
-        // Start the quiz
-        onStart(requestedCount)
+        onStart(_requestedCount)
     }
     
 }
 
-#Preview {
+#Preview
+{
     QuizOptionsSheet(
         deckName: "Sample Deck",
         flashcardSet: FlashcardSet(name: "Sample Deck"),
@@ -238,6 +277,9 @@ struct QuizOptionsSheet: View {
         allowMultipleChoice: .constant(false),
         questionCountText: .constant("10"),
         onCancel: {},
-        onStart: { _ in }
+        onStart:
+        {
+            _ in
+        }
     )
 }

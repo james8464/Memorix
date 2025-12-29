@@ -1,13 +1,13 @@
+// humanised
+
 import Foundation
 import SQLite3
 
-// Evaluates perfect score achievements
 final class PerfectScoreAchievements: AchievementEvaluator
 {
     static let shared = PerfectScoreAchievements()
     private init() {}
     
-    // Public method to check perfect score achievements
     public func checkPerfectScores(db: OpaquePointer?, userId: Int, facts: AchievementFacts) -> [String]
     {
         var _keys: [String] = []

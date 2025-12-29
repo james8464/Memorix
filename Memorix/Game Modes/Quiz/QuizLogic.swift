@@ -1,22 +1,12 @@
-//
-//  QuizLogic.swift
-//  Memorix
-//
-//  Created by James Durup on 05/10/2025.
-//
+// humanised
 
 import SwiftUI
 import Foundation
 import SQLite3
 
-// MARK: - QuizViewModel
-
-// The main view model that controls the quiz
 @MainActor
 class QuizViewModel: ObservableObject
 {
-    // MARK: - Published Properties
-    
     @Published var currentQuestionIndex: Int
     @Published var currentQuestion: Flashcard?
     @Published var answerOptions: [String]
@@ -30,30 +20,26 @@ class QuizViewModel: ObservableObject
     @Published var showSummary: Bool = false
     @Published var summaryData: QuizSummary? = nil
     
-    // Almost Correct functionality
     @Published var matchResult: EvaluationResult?
     @Published var userAnswer: String = ""
     @Published var correctAnswer: String = ""
     
-    // AI Verification functionality
     @Published var aiVerificationResult: AIVerificationResult?
     @Published var isVerifyingWithAI: Bool = false
     @Published var aiDownloadProgress: Double = 0.0
     @Published var isDownloadingAI: Bool = false
 
     let session: QuizSession
-
-    // MARK: - Private Properties
     
     private let scheduler = SM2Scheduler()
     private var database: OpaquePointer?
     private var setId: Int64 = 0
-    private var userId: Int? 
+    private var userId: Int?
     {
         return session.userId
     }
 
-    // Arrays to track quiz progress
+    // arrays to track quiz progress
     private var questionOrder: [Flashcard]
     private var userSelections: [Int?] = []
     private var answerCorrectness: [Bool?] = []
@@ -63,7 +49,7 @@ class QuizViewModel: ObservableObject
     
     private var sessionStartTime: Date = Date()
     
-    // Session tracking
+    // session tracking
     private var sessionStarted: Bool = false
     private var sessionEnded: Bool = false
 
@@ -89,18 +75,18 @@ class QuizViewModel: ObservableObject
     private func startQuiz()
     {
         self.setupDatabaseAndSession()
-        Task 
-        { 
+        Task
+        {
             @MainActor in
-            var attempts = 0
-            while attempts < 20
+            var _attempts = 0
+            while _attempts < 20
             {
-                let hasCards = !self.session.cards.isEmpty
-                if hasCards
+                let _hasCards = !self.session.cards.isEmpty
+                if _hasCards
                 {
                     break
                 }
-                attempts += 1
+                _attempts += 1
                 try? await Task.sleep(nanoseconds: 50_000_000)
             }
             self.prepareQuestions()
@@ -110,75 +96,81 @@ class QuizViewModel: ObservableObject
 
     private func setupDatabaseAndSession()
     {
-        let setName = self.session.setName
-        let userId = self.userId
+        let _setName = self.session.setName
+        let _userId = self.userId
         
-        DispatchQueue.global(qos: .userInitiated).async 
+        DispatchQueue.global(qos: .userInitiated).async
         {
-            do 
-            { 
-                _ = try DatabaseManager.ensureDatabaseExists() 
-            } 
-            catch 
-            { 
-                return 
+            do
+            {
+                _ = try DatabaseManager.ensureDatabaseExists()
+            }
+            catch
+            {
+                return
             }
             
-            var database: OpaquePointer?
-            if sqlite3_open(DatabaseManager.databaseURL.path, &database) == SQLITE_OK 
+            var _database: OpaquePointer?
+            if sqlite3_open(DatabaseManager.databaseURL.path, &_database) == SQLITE_OK
             {
-                DispatchQueue.main.async 
+                DispatchQueue.main.async
                 {
-                    self.database = database
+                    self.database = _database
                 }
-                _ = sqlite3_exec(database, "PRAGMA foreign_keys = ON;", nil, nil, nil)
+                _ = sqlite3_exec(_database, "PRAGMA foreign_keys = ON;", nil, nil, nil)
                 
-                // Find the set ID in the database
-                if let userId = userId,
-                   let setURL = UserSession.getSetURL(for: setName) 
+                // find the set ID in the database
+                if let _userId = _userId,
+                   let _setURL = UserSession.getSetURL(for: _setName)
                 {
-                    var statement: OpaquePointer?
-                    let sql = "SELECT id FROM flashcard_sets WHERE user_id=? AND file_path=? LIMIT 1;"
+                    var _statement: OpaquePointer?
+                    let _sql = "SELECT id FROM flashcard_sets WHERE user_id=? AND file_path=? LIMIT 1;"
                     
-                    if sqlite3_prepare_v2(database, sql, -1, &statement, nil) == SQLITE_OK 
+                    if sqlite3_prepare_v2(_database, _sql, -1, &_statement, nil) == SQLITE_OK
                     {
-                        sqlite3_bind_int64(statement, 1, sqlite3_int64(userId))
-                        sqlite3_bind_text(statement, 2, (setURL.path as NSString).utf8String, -1, unsafeBitCast(-1, to: sqlite3_destructor_type.self))
+                        sqlite3_bind_int64(_statement, 1, sqlite3_int64(_userId))
+                        sqlite3_bind_text(_statement, 2, (_setURL.path as NSString).utf8String, -1, unsafeBitCast(-1, to: sqlite3_destructor_type.self))
                         
-                        if sqlite3_step(statement) == SQLITE_ROW 
+                        if sqlite3_step(_statement) == SQLITE_ROW
                         {
-                            let setId = sqlite3_column_int64(statement, 0)
-                            DispatchQueue.main.async 
-                            { 
-                                self.setId = setId
-                                if setId != 0 && !self.sessionStarted
+                            let _setId = sqlite3_column_int64(_statement, 0)
+                            DispatchQueue.main.async
+                            {
+                                self.setId = _setId
+                                if _setId != 0 && !self.sessionStarted
                                 {
-                                    GameSessionTracker.shared.startSession(userId: userId, setId: Int(setId), mode: .quiz)
+                                    GameSessionTracker.shared.startSession(userId: _userId, setId: Int(_setId), mode: .quiz)
                                     self.sessionStarted = true
                                 }
                             }
-                        } else {
-                            sqlite3_finalize(statement)
-                            // Fallback: match by set name if file_path lookup fails
-                            let byNameSQL = "SELECT id FROM flashcard_sets WHERE user_id=? AND name=? LIMIT 1;"
-                            if sqlite3_prepare_v2(database, byNameSQL, -1, &statement, nil) == SQLITE_OK {
-                                sqlite3_bind_int64(statement, 1, sqlite3_int64(userId))
-                                sqlite3_bind_text(statement, 2, (setName as NSString).utf8String, -1, unsafeBitCast(-1, to: sqlite3_destructor_type.self))
-                                if sqlite3_step(statement) == SQLITE_ROW {
-                                    let setId = sqlite3_column_int64(statement, 0)
-                                    DispatchQueue.main.async {
-                                        self.setId = setId
-                                        if setId != 0 && !self.sessionStarted {
-                                            GameSessionTracker.shared.startSession(userId: userId, setId: Int(setId), mode: .quiz)
+                        }
+                        else
+                        {
+                            sqlite3_finalize(_statement)
+                            // fallback: match by set name if file_path lookup fails
+                            let _byNameSQL = "SELECT id FROM flashcard_sets WHERE user_id=? AND name=? LIMIT 1;"
+                            if sqlite3_prepare_v2(_database, _byNameSQL, -1, &_statement, nil) == SQLITE_OK
+                            {
+                                sqlite3_bind_int64(_statement, 1, sqlite3_int64(_userId))
+                                sqlite3_bind_text(_statement, 2, (_setName as NSString).utf8String, -1, unsafeBitCast(-1, to: sqlite3_destructor_type.self))
+                                if sqlite3_step(_statement) == SQLITE_ROW
+                                {
+                                    let _setId = sqlite3_column_int64(_statement, 0)
+                                    DispatchQueue.main.async
+                                    {
+                                        self.setId = _setId
+                                        if _setId != 0 && !self.sessionStarted
+                                        {
+                                            GameSessionTracker.shared.startSession(userId: _userId, setId: Int(_setId), mode: .quiz)
                                             self.sessionStarted = true
                                         }
                                     }
                                 }
-                                sqlite3_finalize(statement)
+                                sqlite3_finalize(_statement)
                             }
                             return
                         }
-                        sqlite3_finalize(statement)
+                        sqlite3_finalize(_statement)
                     }
                 }
             }
@@ -187,21 +179,30 @@ class QuizViewModel: ObservableObject
 
     private func ensureFlashcardId(for question: Flashcard) -> Int64?
     {
-        guard let database = self.database else { return nil }
-        guard self.setId != 0 else { return nil }
+        guard let _database = self.database else
+        {
+            return nil
+        }
+        guard self.setId != 0 else
+        {
+            return nil
+        }
         
-        var statement: OpaquePointer?
+        var _statement: OpaquePointer?
         
-        let term = question.plainTerm
-        let definition = question.plainDefinition
+        let _term = question.plainTerm
+        let _definition = question.plainDefinition
         
-        guard !term.isEmpty, !definition.isEmpty else { return nil }
+        guard !_term.isEmpty, !_definition.isEmpty else
+        {
+            return nil
+        }
         
-        var flashcardId: Int64 = 0
+        var _flashcardId: Int64 = 0
         
-        // Try both directions to find existing flashcard
-        // This handles cases where quiz direction is flipped
-        let findSQL = """
+        // try both directions to find existing flashcard
+        // this handles cases where quiz direction is flipped
+        let _findSQL = """
             SELECT id FROM flashcards 
             WHERE set_id=? AND (
                 (term=? AND definition=?) OR 
@@ -210,42 +211,42 @@ class QuizViewModel: ObservableObject
             LIMIT 1;
         """
         
-        if sqlite3_prepare_v2(database, findSQL, -1, &statement, nil) == SQLITE_OK 
+        if sqlite3_prepare_v2(_database, _findSQL, -1, &_statement, nil) == SQLITE_OK
         {
-            sqlite3_bind_int64(statement, 1, setId)
-            // Try original direction
-            sqlite3_bind_text(statement, 2, (term as NSString).utf8String, -1, unsafeBitCast(-1, to: sqlite3_destructor_type.self))
-            sqlite3_bind_text(statement, 3, (definition as NSString).utf8String, -1, unsafeBitCast(-1, to: sqlite3_destructor_type.self))
-            // Try swapped direction
-            sqlite3_bind_text(statement, 4, (definition as NSString).utf8String, -1, unsafeBitCast(-1, to: sqlite3_destructor_type.self))
-            sqlite3_bind_text(statement, 5, (term as NSString).utf8String, -1, unsafeBitCast(-1, to: sqlite3_destructor_type.self))
+            sqlite3_bind_int64(_statement, 1, setId)
+            // try original direction
+            sqlite3_bind_text(_statement, 2, (_term as NSString).utf8String, -1, unsafeBitCast(-1, to: sqlite3_destructor_type.self))
+            sqlite3_bind_text(_statement, 3, (_definition as NSString).utf8String, -1, unsafeBitCast(-1, to: sqlite3_destructor_type.self))
+            // try swapped direction
+            sqlite3_bind_text(_statement, 4, (_definition as NSString).utf8String, -1, unsafeBitCast(-1, to: sqlite3_destructor_type.self))
+            sqlite3_bind_text(_statement, 5, (_term as NSString).utf8String, -1, unsafeBitCast(-1, to: sqlite3_destructor_type.self))
             
-            if sqlite3_step(statement) == SQLITE_ROW 
+            if sqlite3_step(_statement) == SQLITE_ROW
             {
-                flashcardId = sqlite3_column_int64(statement, 0)
+                _flashcardId = sqlite3_column_int64(_statement, 0)
             }
-            sqlite3_finalize(statement)
+            sqlite3_finalize(_statement)
         }
         
-        // DO NOT create new flashcard if not found - this prevents duplicates
-        // The flashcard should already exist in the database
-        if flashcardId == 0
+        // do not create new flashcard if not found - this prevents duplicates
+        // the flashcard should already exist in the database
+        if _flashcardId == 0
         {
-            print("[Quiz] WARNING: Could not find flashcard for term='\(term)' def='\(definition)' in set_id=\(setId)")
+            print("[Quiz] WARNING: Could not find flashcard for term='\(_term)' def='\(_definition)' in set_id=\(setId)")
         }
         
-        return flashcardId != 0 ? flashcardId : nil
+        return _flashcardId != 0 ? _flashcardId : nil
     }
 
     // MARK: - Question Management
     
-    // Prepare the list of questions for the quiz
+    // prepare the list of questions for the quiz
     func prepareQuestions()
     {
-        var availableCards = session.cards
-        let desiredQuestionCount = session.totalQuestions
+        var _availableCards = session.cards
+        let _desiredQuestionCount = session.totalQuestions
         
-        if availableCards.isEmpty 
+        if _availableCards.isEmpty
         {
             self.questionOrder = []
             self.userSelections = []
@@ -254,22 +255,38 @@ class QuizViewModel: ObservableObject
             return
         }
         
-        let questionsToUse = min(desiredQuestionCount, availableCards.count)
+        let _questionsToUse = min(_desiredQuestionCount, _availableCards.count)
         
-        if availableCards.count > questionsToUse 
+        if _availableCards.count > _questionsToUse
         {
-            availableCards.shuffle()
-            availableCards = Array(availableCards.prefix(questionsToUse))
+            _availableCards.shuffle()
+            _availableCards = Array(_availableCards.prefix(_questionsToUse))
         }
         
-        self.questionOrder = availableCards
+        self.questionOrder = _availableCards
+        
+        // preload all media for selected questions
+        var _allMediaPaths: [String] = []
+        for _card in _availableCards
+        {
+            if let _termPath = _card.termMediaPath, !_termPath.isEmpty
+            {
+                _allMediaPaths.append(_termPath)
+            }
+            if let _defPath = _card.definitionMediaPath, !_defPath.isEmpty
+            {
+                _allMediaPaths.append(_defPath)
+            }
+        }
+        MediaCache.shared.preloadMedia(paths: _allMediaPaths)
+        
         self.userSelections = Array(repeating: nil, count: self.questionOrder.count)
         self.answerCorrectness = Array(repeating: nil, count: self.questionOrder.count)
         self.optionsForEachQuestion = Array(repeating: nil, count: self.questionOrder.count)
         self.typedAnswers = Array(repeating: "", count: self.questionOrder.count)
     }
 
-    // Load the current question and create answer options
+    // load the current question and create answer options
     func loadCurrentQuestion()
     {
         if questionOrder.isEmpty
@@ -283,95 +300,114 @@ class QuizViewModel: ObservableObject
             return
         }
 
-        let question = questionOrder[currentQuestionIndex]
-        self.currentQuestion = question
+        let _question = questionOrder[currentQuestionIndex]
+        self.currentQuestion = _question
 
-        // Determine answer mode for this question
-        let shouldUseTyped: Bool
-        if session.allowTypedAnswers && session.allowMultipleChoice {
-            // Both are allowed, randomly choose between them
-            shouldUseTyped = Bool.random()
-        } else if session.allowTypedAnswers {
-            // Only typed answers allowed
-            shouldUseTyped = true
-        } else if session.allowMultipleChoice {
-            // Only multiple choice allowed
-            shouldUseTyped = false
-        } else {
-            // Neither allowed (shouldn't happen, but fallback to typed)
-            shouldUseTyped = true
-        }
-        self.isTypedAnswerMode = shouldUseTyped
-
-        // Restore previous selection if going back to a question
-        if currentQuestionIndex < userSelections.count 
+        // determine answer mode for this question
+        let _shouldUseTyped: Bool
+        if session.allowTypedAnswers && session.allowMultipleChoice
         {
-            if isTypedAnswerMode {
+            // both are allowed, randomly choose between them
+            _shouldUseTyped = Bool.random()
+        }
+        else if session.allowTypedAnswers
+        {
+            // only typed answers allowed
+            _shouldUseTyped = true
+        }
+        else if session.allowMultipleChoice
+        {
+            // only multiple choice allowed
+            _shouldUseTyped = false
+        }
+        else
+        {
+            // neither allowed (shouldn't happen, but fallback to typed)
+            _shouldUseTyped = true
+        }
+        self.isTypedAnswerMode = _shouldUseTyped
+
+        // restore previous selection if going back to a question
+        if currentQuestionIndex < userSelections.count
+        {
+            if isTypedAnswerMode
+            {
                 self.typedAnswer = typedAnswers[currentQuestionIndex]
                 self.selectedAnswerIndex = nil
-            } else {
+            }
+            else
+            {
                 self.selectedAnswerIndex = userSelections[currentQuestionIndex]
                 self.typedAnswer = ""
             }
             self.isAnswerCorrect = answerCorrectness[currentQuestionIndex]
-            // Clear matchResult when loading a question that's already been answered
-            // This prevents the almost modal from showing for already-processed questions
+            // clear matchResult when loading a question that's already been answered
+            // this prevents the almost modal from showing for already-processed questions
             if answerCorrectness[currentQuestionIndex] != nil
             {
                 self.matchResult = nil
                 self.almostModalProcessed = true
             }
-        } 
-        else 
+        }
+        else
         {
             self.selectedAnswerIndex = nil
-            // Don't reset isAnswerCorrect for new questions - let it persist until user moves forward
+            // don't reset isAnswerCorrect for new questions - let it persist until user moves forward
             self.typedAnswer = ""
-            // Clear matchResult for new questions
+            // clear matchResult for new questions
             self.matchResult = nil
             self.almostModalProcessed = false
         }
 
-        // Use cached options or create new ones (only for multiple choice)
-        if !isTypedAnswerMode {
-            if currentQuestionIndex < optionsForEachQuestion.count, 
-               let cachedOptions = optionsForEachQuestion[currentQuestionIndex] 
+        // use cached options or create new ones (only for multiple choice)
+        if !isTypedAnswerMode
+        {
+            if currentQuestionIndex < optionsForEachQuestion.count,
+               let _cachedOptions = optionsForEachQuestion[currentQuestionIndex]
             {
-                self.answerOptions = cachedOptions
-            } 
-            else 
+                self.answerOptions = _cachedOptions
+            }
+            else
             {
-                let allCards = session.cards
-                let correctAnswer = question.plainDefinition
+                let _allCards = session.cards
+                let _correctAnswer = _question.plainDefinition
                 
-                // Get wrong answers (distractors)
-                var wrongAnswers = allCards
-                    .map { $0.definition }
-                    .filter { quizStripped($0).trimmingCharacters(in: .whitespacesAndNewlines) != correctAnswer }
+                // get wrong answers (distractors)
+                var _wrongAnswers = _allCards
+                    .map
+                    {
+                        $0.definition
+                    }
+                    .filter
+                    {
+                        quizStripped($0).trimmingCharacters(in: .whitespacesAndNewlines) != _correctAnswer
+                    }
                 
-                wrongAnswers.shuffle()
+                _wrongAnswers.shuffle()
                 
-                // Create four options: 3 wrong + 1 correct
-                var fourOptions = Array(wrongAnswers.prefix(3))
-                fourOptions.append(question.definition)
-                fourOptions.shuffle()
+                // create four options: 3 wrong + 1 correct
+                var _fourOptions = Array(_wrongAnswers.prefix(3))
+                _fourOptions.append(_question.definition)
+                _fourOptions.shuffle()
                 
-                self.answerOptions = fourOptions
+                self.answerOptions = _fourOptions
                 
-                // Cache the options
-                if currentQuestionIndex < self.optionsForEachQuestion.count 
+                // cache the options
+                if currentQuestionIndex < self.optionsForEachQuestion.count
                 {
-                    self.optionsForEachQuestion[currentQuestionIndex] = fourOptions
+                    self.optionsForEachQuestion[currentQuestionIndex] = _fourOptions
                 }
             }
-        } else {
+        }
+        else
+        {
             self.answerOptions = []
         }
     }
 
     // MARK: - Answer Handling
     
-    // Handle when user selects an answer option
+    // handle when user selects an answer option
     func selectOption(index: Int)
     {
         guard selectedAnswerIndex == nil else
@@ -381,36 +417,34 @@ class QuizViewModel: ObservableObject
         
         self.selectedAnswerIndex = index
         
-        if let question = currentQuestion
+        if let _question = currentQuestion
         {
-            let chosenAnswer = answerOptions[index]
-            let isCorrect = quizStripped(chosenAnswer).trimmingCharacters(in: .whitespacesAndNewlines) == question.plainDefinition
+            let _chosenAnswer = answerOptions[index]
+            let _isCorrect = quizStripped(_chosenAnswer).trimmingCharacters(in: .whitespacesAndNewlines) == _question.plainDefinition
             
-            self.isAnswerCorrect = isCorrect
+            self.isAnswerCorrect = _isCorrect
             
-            // Save the selection and correctness
-            if currentQuestionIndex < userSelections.count 
+            // save the selection and correctness
+            if currentQuestionIndex < userSelections.count
             {
                 userSelections[currentQuestionIndex] = index
-                answerCorrectness[currentQuestionIndex] = isCorrect
+                answerCorrectness[currentQuestionIndex] = _isCorrect
             }
             
-            // Update score if correct
-            if isCorrect
+            // update score if correct
+            if _isCorrect
             {
                 self.score += 1
-                // Play correct answer sound
                 Sound.correctAnswerQuiz()
             }
             else
             {
-                // Play wrong answer sound
                 Sound.wrongAnswerQuiz()
             }
         }
     }
     
-    // Handle typed answer submission
+    // handle typed answer submission
     func submitTypedAnswer()
     {
         guard !typedAnswer.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else
@@ -418,52 +452,50 @@ class QuizViewModel: ObservableObject
             return
         }
         
-        // Prevent multiple submissions
+        // prevent multiple submissions
         guard isAnswerCorrect == nil else
         {
             return
         }
         
-        if let question = currentQuestion
+        if let _question = currentQuestion
         {
-            let userAnswerTrimmed = typedAnswer.trimmingCharacters(in: .whitespacesAndNewlines)
-            let correctAnswerTrimmed = question.plainDefinition
+            let _userAnswerTrimmed = typedAnswer.trimmingCharacters(in: .whitespacesAndNewlines)
+            let _correctAnswerTrimmed = _question.plainDefinition
             
-            // Store for almost modal display
-            self.userAnswer = userAnswerTrimmed
-            self.correctAnswer = correctAnswerTrimmed
+            // store for almost modal display
+            self.userAnswer = _userAnswerTrimmed
+            self.correctAnswer = _correctAnswerTrimmed
             
-            // Use semantic similarity for answer evaluation
-            let result = ManualEvaluator.evaluate(userAnswer: userAnswerTrimmed, canonicalAnswers: [correctAnswerTrimmed])
-            self.matchResult = result
+            // use semantic similarity for answer evaluation
+            let _result = ManualEvaluator.evaluate(userAnswer: _userAnswerTrimmed, canonicalAnswers: [_correctAnswerTrimmed])
+            self.matchResult = _result
             
-            // Handle different evaluation results
-            switch result.decision
+            // handle different evaluation results
+            switch _result.decision
             {
             case .correct:
                 self.isAnswerCorrect = true
                 
-                // Update score
+                // update score
                 self.score += 1
-                // Play correct answer sound
                 Sound.correctAnswerQuiz()
                 
             case .almost:
-                // Show blocking modal for user to Accept/Reject
+                // show blocking modal for user to Accept/Reject
                 self.isAnswerCorrect = nil
                 self.almostModalProcessed = false
                 return
                 
             case .incorrect:
                 self.isAnswerCorrect = false
-                // Reset AI verification when answer is marked incorrect
+                // reset AI verification when answer is marked incorrect
                 self.aiVerificationResult = nil
-                // Play incorrect answer sound
                 Sound.wrongAnswerQuiz()
             }
             
-            // Save the typed answer and correctness immediately
-            if currentQuestionIndex < typedAnswers.count 
+            // save the typed answer and correctness immediately
+            if currentQuestionIndex < typedAnswers.count
             {
                 typedAnswers[currentQuestionIndex] = typedAnswer
                 answerCorrectness[currentQuestionIndex] = self.isAnswerCorrect
@@ -474,94 +506,96 @@ class QuizViewModel: ObservableObject
     
     // MARK: - AI Verification
     
-    /// Verifies the current answer using MLX Swift LLM
-    /// Only available when answer is marked as incorrect
+    // verifies the current answer using MLX Swift LLM
+    // only available when answer is marked as incorrect
     func verifyWithAI()
     {
         print("[Quiz] Verify with AI: Starting verification")
         
         guard isAnswerCorrect == false,
-              let question = currentQuestion else
+              let _question = currentQuestion else
         {
             return
         }
         
         isVerifyingWithAI = true
         
-        // Start observing download progress
+        // start observing download progress
         startObservingDownloadProgress()
         
-        // Perform verification on background thread using MLX Swift
+        // perform verification on background thread using MLX Swift
         Task
         {
-            do {
-                // Use the correct answer - quiz shows term, user provides definition
-                // So canonical answer should be question.plainDefinition
-                let canonicalAnswer = question.plainDefinition
+            // use the correct answer - quiz shows term, user provides definition
+            // so canonical answer should be question.plainDefinition
+            let _canonicalAnswer = _question.plainDefinition
+            
+            // use MLX Swift for verification
+            let _result = await AIEvaluator.shared.verify(
+                userAnswer: userAnswer,
+                canonicalAnswers: [_canonicalAnswer]
+            )
+            
+            print("[Quiz] Verify with AI: Result - \(_result.isCorrect ? "Correct" : "Incorrect") (confidence: \(String(format: "%.2f", _result.confidence)))")
+            
+            await MainActor.run
+            {
+                self.aiVerificationResult = _result
+                self.isVerifyingWithAI = false
+                self.isDownloadingAI = false
+                self.aiDownloadProgress = 1.0
                 
-                // Use MLX Swift for verification
-                let result = await AIEvaluator.shared.verify(
-                    userAnswer: userAnswer,
-                    canonicalAnswers: [canonicalAnswer]
-                )
-                
-                print("[Quiz] Verify with AI: Result - \(result.isCorrect ? "Correct" : "Incorrect") (confidence: \(String(format: "%.2f", result.confidence)))")
-                
-                await MainActor.run
+                // if AI says it's correct, update the answer correctness
+                if _result.isCorrect
                 {
-                    self.aiVerificationResult = result
-                    self.isVerifyingWithAI = false
-                    self.isDownloadingAI = false
-                    self.aiDownloadProgress = 1.0
-                    
-                    // If AI says it's correct, update the answer correctness
-                    if result.isCorrect
+                    self.isAnswerCorrect = true
+                    self.score += 1
+                    // clear matchResult to prevent almost modal from reappearing
+                    self.matchResult = nil
+                    self.almostModalProcessed = true
+                    // update the stored correctness
+                    if currentQuestionIndex < answerCorrectness.count
                     {
-                        self.isAnswerCorrect = true
-                        self.score += 1
-                        // Clear matchResult to prevent almost modal from reappearing
-                        self.matchResult = nil
-                        self.almostModalProcessed = true
-                        // Update the stored correctness
-                        if currentQuestionIndex < answerCorrectness.count
-                        {
-                            answerCorrectness[currentQuestionIndex] = true
-                        }
+                        answerCorrectness[currentQuestionIndex] = true
                     }
-                }
-            } catch {
-                await MainActor.run {
-                    self.aiVerificationResult = AIVerificationResult(
-                        isCorrect: false,
-                        confidence: 0.0,
-                        explanation: "Verification failed: \(error.localizedDescription)",
-                        rawResponse: ""
-                    )
-                    self.isVerifyingWithAI = false
-                    self.isDownloadingAI = false
-                    self.aiDownloadProgress = 0.0
                 }
             }
         }
     }
     
-    /// Observes download progress from AIEvaluator and updates published properties
-    private func startObservingDownloadProgress() {
-        Task { @MainActor in
-            let evaluator = AIEvaluator.shared
-            while isVerifyingWithAI {
-                // Update progress from evaluator
-                self.aiDownloadProgress = evaluator.downloadProgress
-                self.isDownloadingAI = evaluator.isDownloading
+    // observes download progress from AIEvaluator and updates published properties
+    private func startObservingDownloadProgress()
+    {
+        Task
+        {
+            @MainActor in
+            let _evaluator = AIEvaluator.shared
+            
+            // check initial state immediately
+            self.aiDownloadProgress = _evaluator.downloadProgress
+            self.isDownloadingAI = _evaluator.isDownloading
+            
+            // only observe if actually downloading
+            if !_evaluator.isDownloading && _evaluator.downloadProgress >= 1.0
+            {
+                return
+            }
+            
+            while isVerifyingWithAI
+            {
+                // update progress from evaluator
+                self.aiDownloadProgress = _evaluator.downloadProgress
+                self.isDownloadingAI = _evaluator.isDownloading
                 
-                // Check every 50ms for progress updates (more responsive)
+                // check every 50ms for progress updates (more responsive)
                 try? await Task.sleep(nanoseconds: 50_000_000)
                 
-                // Stop observing if verification is complete or download is done
-                if !isVerifyingWithAI || (!evaluator.isDownloading && evaluator.downloadProgress >= 1.0) {
-                    // Final update
-                    self.aiDownloadProgress = evaluator.downloadProgress
-                    self.isDownloadingAI = evaluator.isDownloading
+                // stop observing if verification is complete or download is done
+                if !isVerifyingWithAI || (!_evaluator.isDownloading && _evaluator.downloadProgress >= 1.0)
+                {
+                    // final update
+                    self.aiDownloadProgress = _evaluator.downloadProgress
+                    self.isDownloadingAI = _evaluator.isDownloading
                     break
                 }
             }
@@ -572,18 +606,25 @@ class QuizViewModel: ObservableObject
     
     func acceptAlmostAnswer()
     {
-        guard almostModalProcessed == false else { return }
+        guard almostModalProcessed == false else
+        {
+            return
+        }
         
-        // Treat as correct
+        // treat as correct
         self.isAnswerCorrect = true
         self.score += 1
         self.almostModalProcessed = true
         
-        // Play correct answer sound
+        // clear matchResult to prevent popup from showing on next question
+        self.matchResult = nil
+        self.userAnswer = ""
+        self.correctAnswer = ""
+        
         Sound.correctAnswerQuiz()
         
-        // Save the typed answer and correctness
-        if currentQuestionIndex < typedAnswers.count 
+        // save the typed answer and correctness
+        if currentQuestionIndex < typedAnswers.count
         {
             typedAnswers[currentQuestionIndex] = typedAnswer
             answerCorrectness[currentQuestionIndex] = true
@@ -592,17 +633,24 @@ class QuizViewModel: ObservableObject
     
     func rejectAlmostAnswer()
     {
-        guard almostModalProcessed == false else { return }
+        guard almostModalProcessed == false else
+        {
+            return
+        }
         
-        // Treat as incorrect
+        // treat as incorrect
         self.isAnswerCorrect = false
         self.almostModalProcessed = true
         
-        // Play incorrect answer sound
+        // clear matchResult to prevent popup from showing on next question
+        self.matchResult = nil
+        self.userAnswer = ""
+        self.correctAnswer = ""
+        
         Sound.wrongAnswerQuiz()
         
-        // Save the typed answer and correctness
-        if currentQuestionIndex < typedAnswers.count 
+        // save the typed answer and correctness
+        if currentQuestionIndex < typedAnswers.count
         {
             typedAnswers[currentQuestionIndex] = typedAnswer
             answerCorrectness[currentQuestionIndex] = false
@@ -611,32 +659,40 @@ class QuizViewModel: ObservableObject
 
     // MARK: - Navigation
     
-    // Move to the next question or finish the quiz
+    // move to the next question or finish the quiz
     func goForward()
     {
-        if isTypedAnswerMode {
+        if isTypedAnswerMode
+        {
             guard !typedAnswer.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else
             {
                 return
             }
-            // Must have submitted an answer before advancing
+            // must have submitted an answer before advancing
             guard isAnswerCorrect != nil else
             {
                 return
             }
-        } else {
+        }
+        else
+        {
             guard selectedAnswerIndex != nil else
             {
                 return
             }
         }
         
-        // Reset answer state before moving to next question
+        // reset answer state before moving to next question
         self.isAnswerCorrect = nil
+        // clear matchResult and related state to prevent popup from showing on next question
+        self.matchResult = nil
+        self.userAnswer = ""
+        self.correctAnswer = ""
+        self.almostModalProcessed = false
         
         self.currentQuestionIndex += 1
         
-        if currentQuestionIndex >= questionOrder.count 
+        if currentQuestionIndex >= questionOrder.count
         {
             self.finishQuiz()
             return
@@ -645,12 +701,12 @@ class QuizViewModel: ObservableObject
         self.loadCurrentQuestion()
     }
 
-    // Move to the previous question
+    // move to the previous question
     func goBack()
     {
-        guard currentQuestionIndex > 0 else 
-        { 
-            return 
+        guard currentQuestionIndex > 0 else
+        {
+            return
         }
         
         self.currentQuestionIndex -= 1
@@ -661,154 +717,206 @@ class QuizViewModel: ObservableObject
     
     private func commitSession()
     {
-        guard !self.questionOrder.isEmpty else 
-        { 
-            return 
+        guard !self.questionOrder.isEmpty else
+        {
+            return
         }
 
-        // Resolve userId and setId robustly (mirror Flashcard Review flow)
-        var resolvedUserId: Int = self.userId ?? 0
-        var resolvedSetId: Int64 = self.setId
-        if resolvedUserId == 0 || resolvedSetId == 0 {
-            if let username = UserSession.currentUsername {
-                do { _ = try DatabaseManager.ensureDatabaseExists() } catch { }
-                var db: OpaquePointer?
-                if sqlite3_open(DatabaseManager.databaseURL.path, &db) == SQLITE_OK {
-                    defer { if let db { sqlite3_close(db) } }
-                    _ = sqlite3_exec(db, "PRAGMA foreign_keys = ON;", nil, nil, nil)
-                    var stmt: OpaquePointer?
-                    if sqlite3_prepare_v2(db, "SELECT id FROM users WHERE username=? LIMIT 1;", -1, &stmt, nil) == SQLITE_OK {
-                        sqlite3_bind_text(stmt, 1, (username as NSString).utf8String, -1, unsafeBitCast(-1, to: sqlite3_destructor_type.self))
-                        if sqlite3_step(stmt) == SQLITE_ROW { resolvedUserId = Int(sqlite3_column_int64(stmt, 0)) }
-                        sqlite3_finalize(stmt)
+        // resolve userId and setId robustly (mirror Flashcard Review flow)
+        var _resolvedUserId: Int = self.userId ?? 0
+        var _resolvedSetId: Int64 = self.setId
+        if _resolvedUserId == 0 || _resolvedSetId == 0
+        {
+            if let _username = UserSession.currentUsername
+            {
+                do
+                {
+                    _ = try DatabaseManager.ensureDatabaseExists()
+                }
+                catch
+                {
+                }
+                var _db: OpaquePointer?
+                if sqlite3_open(DatabaseManager.databaseURL.path, &_db) == SQLITE_OK
+                {
+                    defer
+                    {
+                        if let _db
+                        {
+                            sqlite3_close(_db)
+                        }
                     }
-                    if resolvedUserId != 0 && resolvedSetId == 0 {
-                        if let setURL = UserSession.getSetURL(for: self.session.setName) {
-                            if sqlite3_prepare_v2(db, "SELECT id FROM flashcard_sets WHERE user_id=? AND file_path=? LIMIT 1;", -1, &stmt, nil) == SQLITE_OK {
-                                sqlite3_bind_int64(stmt, 1, sqlite3_int64(resolvedUserId))
-                                sqlite3_bind_text(stmt, 2, (setURL.path as NSString).utf8String, -1, unsafeBitCast(-1, to: sqlite3_destructor_type.self))
-                                if sqlite3_step(stmt) == SQLITE_ROW { resolvedSetId = sqlite3_column_int64(stmt, 0) }
-                                sqlite3_finalize(stmt)
+                    _ = sqlite3_exec(_db, "PRAGMA foreign_keys = ON;", nil, nil, nil)
+                    var _stmt: OpaquePointer?
+                    if sqlite3_prepare_v2(_db, "SELECT id FROM users WHERE username=? LIMIT 1;", -1, &_stmt, nil) == SQLITE_OK
+                    {
+                        sqlite3_bind_text(_stmt, 1, (_username as NSString).utf8String, -1, unsafeBitCast(-1, to: sqlite3_destructor_type.self))
+                        if sqlite3_step(_stmt) == SQLITE_ROW
+                        {
+                            _resolvedUserId = Int(sqlite3_column_int64(_stmt, 0))
+                        }
+                        sqlite3_finalize(_stmt)
+                    }
+                    if _resolvedUserId != 0 && _resolvedSetId == 0
+                    {
+                        if let _setURL = UserSession.getSetURL(for: self.session.setName)
+                        {
+                            if sqlite3_prepare_v2(_db, "SELECT id FROM flashcard_sets WHERE user_id=? AND file_path=? LIMIT 1;", -1, &_stmt, nil) == SQLITE_OK
+                            {
+                                sqlite3_bind_int64(_stmt, 1, sqlite3_int64(_resolvedUserId))
+                                sqlite3_bind_text(_stmt, 2, (_setURL.path as NSString).utf8String, -1, unsafeBitCast(-1, to: sqlite3_destructor_type.self))
+                                if sqlite3_step(_stmt) == SQLITE_ROW
+                                {
+                                    _resolvedSetId = sqlite3_column_int64(_stmt, 0)
+                                }
+                                sqlite3_finalize(_stmt)
                             }
                         }
-                        if resolvedSetId == 0 {
-                            if sqlite3_prepare_v2(db, "SELECT id FROM flashcard_sets WHERE user_id=? AND name=? LIMIT 1;", -1, &stmt, nil) == SQLITE_OK {
-                                sqlite3_bind_int64(stmt, 1, sqlite3_int64(resolvedUserId))
-                                sqlite3_bind_text(stmt, 2, (self.session.setName as NSString).utf8String, -1, unsafeBitCast(-1, to: sqlite3_destructor_type.self))
-                                if sqlite3_step(stmt) == SQLITE_ROW { resolvedSetId = sqlite3_column_int64(stmt, 0) }
-                                sqlite3_finalize(stmt)
+                        if _resolvedSetId == 0
+                        {
+                            if sqlite3_prepare_v2(_db, "SELECT id FROM flashcard_sets WHERE user_id=? AND name=? LIMIT 1;", -1, &_stmt, nil) == SQLITE_OK
+                            {
+                                sqlite3_bind_int64(_stmt, 1, sqlite3_int64(_resolvedUserId))
+                                sqlite3_bind_text(_stmt, 2, (self.session.setName as NSString).utf8String, -1, unsafeBitCast(-1, to: sqlite3_destructor_type.self))
+                                if sqlite3_step(_stmt) == SQLITE_ROW
+                                {
+                                    _resolvedSetId = sqlite3_column_int64(_stmt, 0)
+                                }
+                                sqlite3_finalize(_stmt)
                             }
                         }
                     }
                 }
             }
         }
-        guard resolvedUserId != 0 && resolvedSetId != 0 else { return }
+        guard _resolvedUserId != 0 && _resolvedSetId != 0 else
+        {
+            return
+        }
 
-        // Get database connection for session tracking
+        // get database connection for session tracking
         var _db: OpaquePointer?
         guard sqlite3_open(DatabaseManager.databaseURL.path, &_db) == SQLITE_OK else
         {
             return
         }
-        defer { sqlite3_close(_db) }
+        defer
+        {
+            sqlite3_close(_db)
+        }
         _ = sqlite3_exec(_db, "PRAGMA foreign_keys = ON;", nil, nil, nil)
         
         
-        for (questionIndex, question) in self.questionOrder.enumerated() 
+        for (_questionIndex, _question) in self.questionOrder.enumerated()
         {
-            var processed = false
+            var _processed = false
             
-            // Check if we have a typed answer for this question
-            if questionIndex < self.typedAnswers.count && !self.typedAnswers[questionIndex].isEmpty
+            // check if we have a typed answer for this question
+            if _questionIndex < self.typedAnswers.count && !self.typedAnswers[_questionIndex].isEmpty
             {
-                // Process typed answer
-                let isCorrect = (questionIndex < self.answerCorrectness.count) ? (self.answerCorrectness[questionIndex] ?? false) : false
-                let score: Score = isCorrect ? .good : .blackout
+                // process typed answer
+                let _isCorrect = (_questionIndex < self.answerCorrectness.count) ? (self.answerCorrectness[_questionIndex] ?? false) : false
+                let _score: Score = _isCorrect ? .good : .blackout
                 
-                if let flashcardId = ensureFlashcardId(for: question) 
+                if let _flashcardId = ensureFlashcardId(for: _question)
                 {
-                    let evaluation = Evaluation(score: score)
+                    let _evaluation = Evaluation(score: _score)
                     self.scheduler.updateProgressWithConnection(
                         db: _db,
-                        for: Int(flashcardId),
-                        userId: resolvedUserId,
-                        evaluation: evaluation
+                        for: Int(_flashcardId),
+                        userId: _resolvedUserId,
+                        evaluation: _evaluation
                     )
-                    processed = true
+                    _processed = true
                 }
             }
             
-            // Check if we have a multiple choice selection for this question
-            if !processed && questionIndex < self.userSelections.count, 
-               let selectedIndex = self.userSelections[questionIndex]
+            // check if we have a multiple choice selection for this question
+            if !_processed && _questionIndex < self.userSelections.count,
+               let _selectedIndex = self.userSelections[_questionIndex]
             {
-                let options = (questionIndex < self.optionsForEachQuestion.count ? self.optionsForEachQuestion[questionIndex] : nil)
-                let selectedAnswer = (options?.indices.contains(selectedIndex) == true) ? options![selectedIndex] : nil
-                let isCorrect = (selectedAnswer != nil) ? (quizStripped(selectedAnswer!).trimmingCharacters(in: .whitespacesAndNewlines) == question.plainDefinition) : false
+                let _options = (_questionIndex < self.optionsForEachQuestion.count ? self.optionsForEachQuestion[_questionIndex] : nil)
+                let _selectedAnswer = (_options?.indices.contains(_selectedIndex) == true) ? _options![_selectedIndex] : nil
+                let _isCorrect = (_selectedAnswer != nil) ? (quizStripped(_selectedAnswer!).trimmingCharacters(in: .whitespacesAndNewlines) == _question.plainDefinition) : false
                 
-                let score: Score = isCorrect ? .good : .blackout
+                let _score: Score = _isCorrect ? .good : .blackout
                 
-                if let flashcardId = ensureFlashcardId(for: question) 
+                if let _flashcardId = ensureFlashcardId(for: _question)
                 {
-                    let evaluation = Evaluation(score: score)
+                    let _evaluation = Evaluation(score: _score)
                     self.scheduler.updateProgressWithConnection(
                         db: _db,
-                        for: Int(flashcardId),
-                        userId: resolvedUserId,
-                        evaluation: evaluation
+                        for: Int(_flashcardId),
+                        userId: _resolvedUserId,
+                        evaluation: _evaluation
                     )
                 }
             }
         }
         
-        // End session tracking AFTER all SM2Scheduler updates are complete
-        // Use the same database connection to avoid locking conflicts
+        // end session tracking AFTER all SM2Scheduler updates are complete
+        // use the same database connection to avoid locking conflicts
         if !self.sessionEnded
         {
-            // Persist session summary in quiz_sessions
-            let startedISO = ISO8601DateFormatter().string(from: self.sessionStartTime)
-            let endedISO = ISO8601DateFormatter().string(from: Date())
-            let durationSec = Int(Date().timeIntervalSince(self.sessionStartTime))
+            // persist session summary in quiz_sessions
+            let _startedISO = ISO8601DateFormatter().string(from: self.sessionStartTime)
+            let _endedISO = ISO8601DateFormatter().string(from: Date())
+            let _durationSec = Int(Date().timeIntervalSince(self.sessionStartTime))
 
-            let totalQuestions = self.questionOrder.count
-            let correctCount = self.answerCorrectness.compactMap { $0 }.filter { $0 }.count
-            let typedCount = self.typedAnswers.filter { !$0.isEmpty }.count
-            let usedMC = self.userSelections.contains { $0 != nil }
-            let usedTyped = typedCount > 0
-            let mode: String = (usedMC && usedTyped) ? "mixed" : (usedTyped ? "typed" : "multiple_choice")
-            let almostAccepted = 0 // Not tracked granularly yet
+            let _totalQuestions = self.questionOrder.count
+            let _correctCount = self.answerCorrectness.compactMap
+            {
+                $0
+            }
+            .filter
+            {
+                $0
+            }
+            .count
+            let _typedCount = self.typedAnswers.filter
+            {
+                !$0.isEmpty
+            }
+            .count
+            let _usedMC = self.userSelections.contains
+            {
+                $0 != nil
+            }
+            let _usedTyped = _typedCount > 0
+            let _mode: String = (_usedMC && _usedTyped) ? "mixed" : (_usedTyped ? "typed" : "multiple_choice")
+            let _almostAccepted = 0 // not tracked granularly yet
 
-            let ok = QuizSessionDAO.shared.insertSessionWithConnection(
+            let _ok = QuizSessionDAO.shared.insertSessionWithConnection(
                 db: _db,
-                userId: resolvedUserId,
-                setId: Int(resolvedSetId),
-                startedAtISO: startedISO,
-                endedAtISO: endedISO,
-                durationSec: durationSec,
-                questionsTotal: totalQuestions,
-                questionsCorrect: correctCount,
-                mode: mode,
-                almostAccepted: almostAccepted,
-                typedAnswers: typedCount
+                userId: _resolvedUserId,
+                setId: Int(_resolvedSetId),
+                startedAtISO: _startedISO,
+                endedAtISO: _endedISO,
+                durationSec: _durationSec,
+                questionsTotal: _totalQuestions,
+                questionsCorrect: _correctCount,
+                mode: _mode,
+                almostAccepted: _almostAccepted,
+                typedAnswers: _typedCount
             )
             #if DEBUG
-            if !ok {
-                print("[Quiz][ERROR] Failed to insert quiz_sessions row user=\(resolvedUserId) set=\(resolvedSetId) total=\(totalQuestions) correct=\(correctCount) mode=\(mode)")
+            if !_ok
+            {
+                print("[Quiz][ERROR] Failed to insert quiz_sessions row user=\(_resolvedUserId) set=\(_resolvedSetId) total=\(_totalQuestions) correct=\(_correctCount) mode=\(_mode)")
             }
             #endif
 
             GameSessionTracker.shared.endSessionWithConnection(
                 db: _db,
-                userId: resolvedUserId,
-                setId: Int(resolvedSetId),
+                userId: _resolvedUserId,
+                setId: Int(_resolvedSetId),
                 mode: .quiz
             )
             self.sessionEnded = true
         }
     }
 
-    // Mark the quiz as finished and show results
+    // mark the quiz as finished and show results
     func finishQuiz()
     {
         self.commitSession()
@@ -816,7 +924,6 @@ class QuizViewModel: ObservableObject
         self.showSummary = true
         self.showBasicSummary()
         
-        // Play session complete sound
         Sound.flashcardReviewComplete()
     }
     
@@ -824,74 +931,74 @@ class QuizViewModel: ObservableObject
     
     private func loadAndPresentSummary()
     {
-        guard let userId = self.userId, self.setId != 0 else 
+        guard let _userId = self.userId, self.setId != 0 else
         {
             self.showBasicSummary()
             return
         }
         
-        do 
-        { 
-            _ = try DatabaseManager.ensureDatabaseExists() 
-        } 
-        catch 
+        do
+        {
+            _ = try DatabaseManager.ensureDatabaseExists()
+        }
+        catch
         {
             self.showBasicSummary()
             return
         }
         
-        var database: OpaquePointer?
-        guard sqlite3_open(DatabaseManager.databaseURL.path, &database) == SQLITE_OK else 
+        var _database: OpaquePointer?
+        guard sqlite3_open(DatabaseManager.databaseURL.path, &_database) == SQLITE_OK else
         {
             self.showBasicSummary()
             return
         }
         
-        defer 
-        { 
-            if let database 
-            { 
-                sqlite3_close(database) 
-            } 
-        }
-        
-        _ = sqlite3_exec(database, "PRAGMA foreign_keys = ON;", nil, nil, nil)
-
-        var totalAttempts: Int = 0
-        var correctAttempts: Int = 0
-        var avgDifficulty: Double = 0.0
-        var sessionsCountQuiz: Int = 0
-        var avgTimeTakenQuiz: Double = 0.0
-
-        var statement: OpaquePointer?
-        let sql = "SELECT total_attempts, correct_attempts, avg_difficulty, sessions_count_quiz, avg_time_taken_quiz FROM set_progress WHERE user_id=? AND set_id=? LIMIT 1;"
-        
-        if sqlite3_prepare_v2(database, sql, -1, &statement, nil) == SQLITE_OK 
+        defer
         {
-            sqlite3_bind_int64(statement, 1, sqlite3_int64(userId))
-            sqlite3_bind_int64(statement, 2, sqlite3_int64(self.setId))
-            
-            if sqlite3_step(statement) == SQLITE_ROW 
+            if let _database
             {
-                totalAttempts = Int(sqlite3_column_int64(statement, 0))
-                correctAttempts = Int(sqlite3_column_int64(statement, 1))
-                avgDifficulty = sqlite3_column_double(statement, 2)
-                sessionsCountQuiz = Int(sqlite3_column_int64(statement, 3))
-                avgTimeTakenQuiz = sqlite3_column_double(statement, 4)
+                sqlite3_close(_database)
             }
-            sqlite3_finalize(statement)
+        }
+        
+        _ = sqlite3_exec(_database, "PRAGMA foreign_keys = ON;", nil, nil, nil)
+
+        var _totalAttempts: Int = 0
+        var _correctAttempts: Int = 0
+        var _avgDifficulty: Double = 0.0
+        var _sessionsCountQuiz: Int = 0
+        var _avgTimeTakenQuiz: Double = 0.0
+
+        var _statement: OpaquePointer?
+        let _sql = "SELECT total_attempts, correct_attempts, avg_difficulty, sessions_count_quiz, avg_time_taken_quiz FROM set_progress WHERE user_id=? AND set_id=? LIMIT 1;"
+        
+        if sqlite3_prepare_v2(_database, _sql, -1, &_statement, nil) == SQLITE_OK
+        {
+            sqlite3_bind_int64(_statement, 1, sqlite3_int64(_userId))
+            sqlite3_bind_int64(_statement, 2, sqlite3_int64(self.setId))
+            
+            if sqlite3_step(_statement) == SQLITE_ROW
+            {
+                _totalAttempts = Int(sqlite3_column_int64(_statement, 0))
+                _correctAttempts = Int(sqlite3_column_int64(_statement, 1))
+                _avgDifficulty = sqlite3_column_double(_statement, 2)
+                _sessionsCountQuiz = Int(sqlite3_column_int64(_statement, 3))
+                _avgTimeTakenQuiz = sqlite3_column_double(_statement, 4)
+            }
+            sqlite3_finalize(_statement)
         }
 
-        let percentCorrect = totalAttempts > 0 ? (Double(correctAttempts) / Double(totalAttempts)) : 0.0
+        let _percentCorrect = _totalAttempts > 0 ? (Double(_correctAttempts) / Double(_totalAttempts)) : 0.0
 
-        DispatchQueue.main.async 
+        DispatchQueue.main.async
         {
             self.summaryData = QuizSummary(
-                totalReviewed: totalAttempts,
-                percentCorrect: percentCorrect,
-                averageDifficulty: avgDifficulty,
-                sessionsCountQuiz: sessionsCountQuiz,
-                avgTimeTakenQuiz: avgTimeTakenQuiz
+                totalReviewed: _totalAttempts,
+                percentCorrect: _percentCorrect,
+                averageDifficulty: _avgDifficulty,
+                sessionsCountQuiz: _sessionsCountQuiz,
+                avgTimeTakenQuiz: _avgTimeTakenQuiz
             )
             self.showSummary = true
         }
@@ -899,24 +1006,24 @@ class QuizViewModel: ObservableObject
     
     private func showBasicSummary()
     {
-        DispatchQueue.main.async 
+        DispatchQueue.main.async
         {
-            let totalReviewed = min(self.session.totalQuestions, self.currentQuestionIndex)
-            let percentCorrect = self.currentQuestionIndex > 0 ? Double(self.score) / Double(totalReviewed) : 0.0
+            let _totalReviewed = min(self.session.totalQuestions, self.currentQuestionIndex)
+            let _percentCorrect = self.currentQuestionIndex > 0 ? Double(self.score) / Double(_totalReviewed) : 0.0
             
-            // Calculate average difficulty from answers
-            // Good answers = difficulty 4, Wrong answers = difficulty 1
-            let avgDifficulty = totalReviewed > 0 ? (Double(self.score) * 4.0 + Double(totalReviewed - self.score) * 1.0) / Double(totalReviewed) : 0.0
+            // calculate average difficulty from answers
+            // good answers = difficulty 4, wrong answers = difficulty 1
+            let _avgDifficulty = _totalReviewed > 0 ? (Double(self.score) * 4.0 + Double(_totalReviewed - self.score) * 1.0) / Double(_totalReviewed) : 0.0
             
-            // Count cards scheduled for tomorrow (all cards with correct answers get 1-day interval)
-            let scheduledTomorrow = self.score
+            // count cards scheduled for tomorrow (all cards with correct answers get 1-day interval)
+            let _scheduledTomorrow = self.score
             
             self.summaryData = QuizSummary(
-                totalReviewed: totalReviewed, 
-                percentCorrect: percentCorrect, 
-                averageDifficulty: avgDifficulty, 
-                sessionsCountQuiz: scheduledTomorrow, // Reuse this field for "scheduled tomorrow"
-                avgTimeTakenQuiz: 0.0 // Keep as 0 since we don't track time
+                totalReviewed: _totalReviewed,
+                percentCorrect: _percentCorrect,
+                averageDifficulty: _avgDifficulty,
+                sessionsCountQuiz: _scheduledTomorrow, // reuse this field for "scheduled tomorrow"
+                avgTimeTakenQuiz: 0.0 // keep as 0 since we don't track time
             )
             self.showSummary = true
         }

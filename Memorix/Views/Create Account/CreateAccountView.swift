@@ -1,11 +1,11 @@
-// Initialization & properties
+// humanised
+
 import SwiftUI
 import SQLite3
 import Foundation
 
 class CreateAccountVM: ObservableObject
 {
-    // stores and manages account creation state
     @Published var username = ""
     @Published var password = ""
     @Published var confirmPassword = ""
@@ -14,25 +14,40 @@ class CreateAccountVM: ObservableObject
     @Published var didCreate = false
     @Published var showSuccess = false
     @Published var successMessage = ""
-    private let passwordValidator = PasswordValidator()
+    private let _passwordValidator = PasswordValidator()
     @Published var passwordValidation: PasswordValidationResult? = nil
+    @Published var usernameValidation: UsernameValidationResult? = nil
 
-    // checks if password and confirm password match
     var passwordsMatch: Bool
     {
         !password.isEmpty && confirmPassword == password
     }
 
-    // checks if password is strong enough
     var isPasswordStrongEnough: Bool
     {
         passwordValidation?.passed ?? false
     }
+    
+    var isUsernameValid: Bool
+    {
+        usernameValidation?.isValid ?? false
+    }
 
-    // updates password validation result
     func updatePasswordValidation()
     {
-        passwordValidation = passwordValidator.validate(password: password)
+        passwordValidation = _passwordValidator.validate(password: password)
+    }
+    
+    // updates username validation result
+    func updateUsernameValidation()
+    {
+        let trimmed = username.trimmingCharacters(in: .whitespacesAndNewlines)
+        if trimmed.isEmpty
+        {
+            usernameValidation = nil
+            return
+        }
+        usernameValidation = UsernameValidationResult(username: trimmed)
     }
 
     // creates a new user account
@@ -71,7 +86,7 @@ class CreateAccountVM: ObservableObject
             return
         }
 
-        let _validation = passwordValidator.validate(password: _trimmedPass)
+        let _validation = _passwordValidator.validate(password: _trimmedPass)
         passwordValidation = _validation
 
         if !_validation.passed
@@ -93,12 +108,15 @@ class CreateAccountVM: ObservableObject
                 password: _trimmedPass
             )
         }
-        catch
+        catch let _error
         {
-            // Show user-friendly error messages
-            if error.localizedDescription.contains("Username already exists") {
+            // show user-friendly error messages
+            if _error.localizedDescription.contains("Username already exists")
+            {
                 errorMessage = "This username is already taken. Please choose a different username."
-            } else {
+            }
+            else
+            {
                 errorMessage = "Failed to create account. Please try again."
             }
             Sound.error()
@@ -131,26 +149,32 @@ class CreateAccountVM: ObservableObject
         passwordValidation = nil
     }
 
-    // inserts a new user into the database using centralized database operations
+    // inserts a new user into the database using centralised database operations
     private func insertUser(
         username: String,
         password: String
     ) throws
     {
-        // Hash the password with a random salt before storing it in the database
-        let saltedHash = PasswordHash.hash(password: password)
+        // hash the password with a random salt before storing it in the database
+        let _saltedHash = PasswordHash.hash(password: password)
         
-        // Use centralized database operation
-        let result = DatabaseOperations.createUser(username: username, passwordHash: saltedHash)
-        if result.success {
-            // User created successfully
-        } else {
-            let errorMessage = result.error ?? "Unknown error occurred"
+        // use centralised database operation
+        let _result = DatabaseOperations.createUser(
+            username: username,
+            passwordHash: _saltedHash
+        )
+        if _result.success
+        {
+            // user created successfully
+        }
+        else
+        {
+            let _errorMessage = _result.error ?? "Unknown error occurred"
             throw NSError(
                 domain: "CreateAccountVM",
                 code: 100,
                 userInfo: [
-                    NSLocalizedDescriptionKey: errorMessage
+                    NSLocalizedDescriptionKey: _errorMessage
                 ]
             )
         }
@@ -234,6 +258,28 @@ struct CreateAccountView: View
         
         return AppColors.cardBackgroundStrong
     }
+    
+    private var usernameBorderColor: Color
+    {
+        if viewModel.username.isEmpty
+        {
+            return AppColors.cardBackgroundStrong
+        }
+        
+        if let _result = viewModel.usernameValidation
+        {
+            if _result.isValid
+            {
+                return AppColors.successColor
+            }
+            else
+            {
+                return AppColors.errorColor
+            }
+        }
+        
+        return AppColors.cardBackgroundStrong
+    }
 
     // renders the create account screen
     var body: some View
@@ -249,11 +295,8 @@ struct CreateAccountView: View
                     ZStack
                     {
                         Circle()
+                            .fill(.ultraThinMaterial)
                             .frame(width: 88, height: 88)
-                            .glassEffect(
-                                .regular.interactive(),
-                                in: .circle
-                            )
 
                         Image(systemName: "person.crop.circle.badge.plus")
                             .resizable()
@@ -279,6 +322,18 @@ struct CreateAccountView: View
 
                 VStack(spacing: 14)
                 {
+                    HStack(spacing: 4)
+                    {
+                        Text("Username")
+                            .font(.caption)
+                            .foregroundStyle(AppColors.textOpacity70)
+                        Text("*")
+                            .font(.caption)
+                            .foregroundStyle(AppColors.statusYellow)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 4)
+                    
                     TextField(
                         "Username",
                         text: $viewModel.username
@@ -306,8 +361,12 @@ struct CreateAccountView: View
                         .stroke(
                             focusedField == .username
                                 ? AppColors.accentColorSemi
-                                : AppColors.cardBackgroundStrong,
+                                : usernameBorderColor,
                             lineWidth: focusedField == .username ? 2 : 1
+                        )
+                        .animation(
+                            .easeInOut(duration: 0.25),
+                            value: usernameBorderColor
                         )
                         .animation(
                             .easeInOut(duration: 0.2),
@@ -320,6 +379,92 @@ struct CreateAccountView: View
                     .onSubmit
                     {
                         focusedField = .password
+                    }
+                    .onChange(of: viewModel.username)
+                    { _, _ in
+                        viewModel.updateUsernameValidation()
+                    }
+                    
+                    // Username validation feedback
+                    if let _result = viewModel.usernameValidation,
+                       !viewModel.username.isEmpty
+                    {
+                        VStack(alignment: .leading, spacing: 8)
+                        {
+                            // Username status indicator
+                            HStack(spacing: 8)
+                            {
+                                Text("Username Status")
+                                    .font(.caption.weight(.medium))
+                                    .foregroundStyle(AppColors.tertiaryText)
+                                
+                                Spacer()
+                                
+                                Text(_result.isValid ? "Valid" : "Invalid")
+                                    .font(.caption.weight(.semibold))
+                                    .foregroundStyle(usernameBorderColor)
+                            }
+                            .transition(.opacity.combined(with: .scale(scale: 0.95)))
+                            
+                            // Progress bar
+                            GeometryReader { _geometry in
+                                ZStack(alignment: .leading)
+                                {
+                                    RoundedRectangle(cornerRadius: 4)
+                                        .fill(AppColors.borderColor)
+                                        .frame(height: 6)
+                                    
+                                    RoundedRectangle(cornerRadius: 4)
+                                        .fill(usernameBorderColor)
+                                        .frame(
+                                            width: _geometry.size.width * (_result.isValid ? 1.0 : 0.0),
+                                            height: 6
+                                        )
+                                        .animation(.easeInOut(duration: 0.3), value: _result.isValid)
+                                }
+                            }
+                            .frame(height: 6)
+                            .transition(.opacity.combined(with: .scale(scale: 0.95)))
+                            
+                            // Validation messages
+                            if !_result.isValid
+                            {
+                                VStack(alignment: .leading, spacing: 4)
+                                {
+                                    if let _errorMessage = _result.errorMessage
+                                    {
+                                        HStack(alignment: .top, spacing: 6)
+                                        {
+                                            Image(systemName: "exclamationmark.circle")
+                                                .foregroundStyle(AppColors.statusYellow)
+                                            
+                                            Text(_errorMessage)
+                                                .font(.caption)
+                                                .foregroundStyle(AppColors.textOpacity90)
+                                        }
+                                        .transition(.opacity.combined(with: .move(edge: .top)))
+                                        .animation(.easeInOut(duration: 0.3), value: _result.errorMessage)
+                                    }
+                                }
+                            }
+                            else
+                            {
+                                HStack(alignment: .top, spacing: 6)
+                                {
+                                    Image(systemName: "checkmark.circle.fill")
+                                        .foregroundStyle(AppColors.successColor)
+                                    
+                                    Text("Username is available")
+                                        .font(.caption)
+                                        .foregroundStyle(AppColors.successColor)
+                                }
+                                .transition(.opacity.combined(with: .move(edge: .top)))
+                                .animation(.easeInOut(duration: 0.3), value: _result.isValid)
+                            }
+                        }
+                        .padding(.horizontal, 4)
+                        .transition(.opacity.combined(with: .move(edge: .top)))
+                        .animation(.easeInOut(duration: 0.4), value: viewModel.usernameValidation)
                     }
 
                     SecureField(
@@ -372,7 +517,7 @@ struct CreateAccountView: View
                     {
                         VStack(alignment: .leading, spacing: 8)
                         {
-                            // Password strength indicator
+                            // password strength indicator
                             HStack(spacing: 8)
                             {
                                 Text("Password Strength")
@@ -387,8 +532,9 @@ struct CreateAccountView: View
                             }
                             .transition(.opacity.combined(with: .scale(scale: 0.95)))
                             
-                            // Progress bar
-                            GeometryReader { _geometry in
+                            // progress bar
+                            GeometryReader
+                            { _geometry in
                                 ZStack(alignment: .leading)
                                 {
                                     RoundedRectangle(cornerRadius: 4)
@@ -407,7 +553,7 @@ struct CreateAccountView: View
                             .frame(height: 6)
                             .transition(.opacity.combined(with: .scale(scale: 0.95)))
                             
-                            // Validation messages
+                            // validation messages
                             if !_result.passed
                             {
                                 VStack(alignment: .leading, spacing: 4)
@@ -438,6 +584,18 @@ struct CreateAccountView: View
                         .animation(.easeInOut(duration: 0.4), value: passwordIssuesCount)
                     }
 
+                    HStack(spacing: 4)
+                    {
+                        Text("Confirm Password")
+                            .font(.caption)
+                            .foregroundStyle(AppColors.textOpacity70)
+                        Text("*")
+                            .font(.caption)
+                            .foregroundStyle(AppColors.statusYellow)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 4)
+                    
                     SecureField(
                         "Confirm Password",
                         text: $viewModel.confirmPassword
@@ -511,14 +669,20 @@ struct CreateAccountView: View
                 )
                 .simultaneousGesture(
                     DragGesture(minimumDistance: 0)
-                        .onChanged { _ in isPressed = true }
-                        .onEnded { _ in isPressed = false }
+                        .onChanged
+                        { _ in
+                            isPressed = true
+                        }
+                        .onEnded
+                        { _ in
+                            isPressed = false
+                        }
                 )
                 .disabled(
-                    !(viewModel.passwordsMatch && viewModel.isPasswordStrongEnough)
+                    !(viewModel.isUsernameValid && viewModel.passwordsMatch && viewModel.isPasswordStrongEnough)
                 )
                 .opacity(
-                    (viewModel.passwordsMatch && viewModel.isPasswordStrongEnough)
+                    (viewModel.isUsernameValid && viewModel.passwordsMatch && viewModel.isPasswordStrongEnough)
                         ? 1.0
                         : 0.6
                 )
@@ -568,11 +732,7 @@ struct CreateAccountView: View
                     cornerRadius: 24,
                     style: .continuous
                 )
-                .fill(AppColors.clear)
-                .glassEffect(
-                    .regular,
-                    in: .rect(cornerRadius: 24)
-                )
+                .fill(.ultraThinMaterial)
                 .shadow(
                     color: AppColors.textShadowColor,
                     radius: 30,

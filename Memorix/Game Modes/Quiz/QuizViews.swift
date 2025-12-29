@@ -1,14 +1,7 @@
-//
-//  QuizViews.swift
-//  Memorix
-//
-//  Created by James Durup on 05/10/2025.
-//
+// humanised
 
 import SwiftUI
 import Foundation
-
-// MARK: - QuizView
 
 struct QuizView: View
 {
@@ -78,10 +71,10 @@ struct QuizView: View
     
     @ViewBuilder func summarySheetView() -> some View
     {
-        let total = viewModel.summaryData?.totalReviewed ?? 0
-        let percent = viewModel.summaryData?.percentCorrect ?? 0
-        let avg = viewModel.summaryData?.averageDifficulty ?? 0
-        let tomorrow = viewModel.summaryData?.sessionsCountQuiz ?? 0
+        let _total = viewModel.summaryData?.totalReviewed ?? 0
+        let _percent = viewModel.summaryData?.percentCorrect ?? 0
+        let _avg = viewModel.summaryData?.averageDifficulty ?? 0
+        let _tomorrow = viewModel.summaryData?.sessionsCountQuiz ?? 0
         
         VStack(spacing: 12)
         {
@@ -89,25 +82,29 @@ struct QuizView: View
                 .font(.title2.weight(.semibold))
                 .foregroundStyle(AppColors.primaryText)
             
-            HStack {
+            HStack
+            {
                 Text("Total cards reviewed").foregroundStyle(AppColors.secondaryText)
                 Spacer()
-                Text("\(total)").foregroundStyle(AppColors.primaryText)
+                Text("\(_total)").foregroundStyle(AppColors.primaryText)
             }
-            HStack {
+            HStack
+            {
                 Text("% correct").foregroundStyle(AppColors.secondaryText)
                 Spacer()
-                Text(String(format: "%.0f%%", percent * 100)).foregroundStyle(AppColors.primaryText)
+                Text(String(format: "%.0f%%", _percent * 100)).foregroundStyle(AppColors.primaryText)
             }
-            HStack {
+            HStack
+            {
                 Text("Average difficulty").foregroundStyle(AppColors.secondaryText)
                 Spacer()
-                Text(DifficultyLabeler.label(forAverage: avg)).foregroundStyle(AppColors.primaryText)
+                Text(DifficultyLabeler.label(forAverage: _avg)).foregroundStyle(AppColors.primaryText)
             }
-            HStack {
+            HStack
+            {
                 Text("Scheduled for tomorrow").foregroundStyle(AppColors.secondaryText)
                 Spacer()
-                Text("\(tomorrow)").foregroundStyle(AppColors.primaryText)
+                Text("\(_tomorrow)").foregroundStyle(AppColors.primaryText)
             }
             
             Button("Done")
@@ -121,16 +118,18 @@ struct QuizView: View
         .padding(20)
         .background(
             RoundedRectangle(cornerRadius: 20, style: .continuous)
-                .fill(Color.clear)
-                .glassEffect(.regular, in: .rect(cornerRadius: 20))
+                .fill(.ultraThinMaterial)
         )
     }
 
     // MARK: - Header View
     
-    @ViewBuilder func headerView() -> some View {
-        HStack(spacing: 12) {
-            Button(action: onBackAction) {
+    @ViewBuilder func headerView() -> some View
+    {
+        HStack(spacing: 12)
+        {
+            Button(action: onBackAction)
+            {
                 Image(systemName: "xmark")
                     .font(.system(size: 16, weight: .semibold))
                     .foregroundStyle(AppColors.primaryText)
@@ -138,7 +137,8 @@ struct QuizView: View
             }
             .buttonStyle(.plain)
 
-            VStack(alignment: .leading, spacing: 4) {
+            VStack(alignment: .leading, spacing: 4)
+            {
                 Text(session.deckName)
                     .font(.title)
                     .bold()
@@ -162,11 +162,7 @@ struct QuizView: View
             ZStack
             {
                 RoundedRectangle(cornerRadius: 22, style: .continuous)
-                    .fill(Color.clear)
-                    .glassEffect(
-                        .regular.interactive(),
-                        in: .rect(cornerRadius: 22)
-                    )
+                .fill(.ultraThinMaterial)
                     .overlay(
                         RoundedRectangle(cornerRadius: 22, style: .continuous)
                             .stroke(AppColors.borderColor, lineWidth: 1)
@@ -174,11 +170,25 @@ struct QuizView: View
                 VStack(spacing: 12)
                 {
                     Spacer()
+                    
+                    // Display media if available
+                    if let termMediaPath = question.termMediaPath, !termMediaPath.isEmpty
+                    {
+                        let _ = print("[Quiz] Rendering MediaDisplayView for question, path: \(termMediaPath)")
+                        MediaDisplayView(mediaPath: termMediaPath, context: .term)
+                            .padding(.horizontal, 20)
+                    }
+                    else
+                    {
+                        let _ = print("[Quiz] No media to display for question. termMediaPath: \(question.termMediaPath ?? "nil")")
+                    }
+                    
                     Text(question.formattedTerm)
                         .multilineTextAlignment(.center)
                         .padding(.horizontal, 20)
                         .minimumScaleFactor(0.7)
                         .accessibilityLabel("Term: \(question.term)")
+                    
                     Spacer()
                 }
                 .padding(.vertical, 40)
@@ -194,7 +204,7 @@ struct QuizView: View
             )
             .scaleEffect(hoveringCard ? 1.02 : 1.0)
             .onHover { inside in
-                withAnimation(.spring(response: 0.35, dampingFraction: 0.85))
+                withAnimation(.easeInOut(duration: 0.2))
                 {
                     hoveringCard = inside
                 }
@@ -223,15 +233,15 @@ struct QuizView: View
     {
         VStack(spacing: 16)
         {
-            // TEMPORARY: Display correct answer for testing
-            if let question = viewModel.currentQuestion
+            // temporary: show correct answer for testing
+            if let _question = viewModel.currentQuestion
             {
                 VStack(alignment: .leading, spacing: 4)
                 {
                     Text("Expected Answer (for testing):")
                         .font(.caption)
                         .foregroundStyle(AppColors.secondaryText)
-                    Text(question.plainDefinition)
+                    Text(_question.plainDefinition)
                         .font(.system(size: 14, weight: .medium))
                         .foregroundStyle(AppColors.accentColor)
                         .padding(.horizontal, 12)
@@ -248,7 +258,7 @@ struct QuizView: View
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
             
-            TextField("Type your answer here...", text: $viewModel.typedAnswer)
+            TextField("Type the definition", text: $viewModel.typedAnswer)
                 .textFieldStyle(.plain)
                 .font(.system(size: 18, weight: .medium))
                 .foregroundStyle(AppColors.primaryText)
@@ -262,39 +272,59 @@ struct QuizView: View
                     RoundedRectangle(cornerRadius: 16, style: .continuous)
                         .stroke(typedAnswerBorderColor, lineWidth: 1)
                 )
-                .disabled(viewModel.isAnswerCorrect != nil) // Disable editing after answer is submitted
-                .onSubmit {
-                    if viewModel.isAnswerCorrect == nil {
+                .disabled(viewModel.isAnswerCorrect != nil) // disable editing after answer is submitted
+                .onSubmit
+                {
+                    if viewModel.isAnswerCorrect == nil
+                    {
                         viewModel.submitTypedAnswer()
-                    } else {
+                    }
+                    else
+                    {
                         viewModel.goForward()
                     }
                 }
                 .animation(.easeInOut(duration: 0.2), value: viewModel.isAnswerCorrect)
             
-            if let isCorrect = viewModel.isAnswerCorrect {
-                VStack(spacing: 12) {
-                    HStack {
-                        Image(systemName: isCorrect ? "checkmark.circle.fill" : "xmark.circle.fill")
-                            .foregroundStyle(isCorrect ? AppColors.successColor : AppColors.errorColor)
-                        Text(isCorrect ? "Correct!" : "Incorrect")
+            if let _isCorrect = viewModel.isAnswerCorrect
+            {
+                VStack(spacing: 12)
+                {
+                    HStack
+                    {
+                        Image(systemName: _isCorrect ? "checkmark.circle.fill" : "xmark.circle.fill")
+                            .foregroundStyle(_isCorrect ? AppColors.successColor : AppColors.errorColor)
+                        Text(_isCorrect ? "Correct!" : "Incorrect")
                             .font(.system(size: 16, weight: .semibold))
-                            .foregroundStyle(isCorrect ? AppColors.successColor : AppColors.errorColor)
+                            .foregroundStyle(_isCorrect ? AppColors.successColor : AppColors.errorColor)
                         Spacer()
                     }
+                    .transition(.asymmetric(
+                        insertion: .scale(scale: 0.8).combined(with: .opacity),
+                        removal: .opacity
+                    ))
+                    .animation(.spring(response: 0.3, dampingFraction: 0.7), value: viewModel.isAnswerCorrect)
                     
-                    // Show "Verify with AI" button only when answer is incorrect
-                    if !isCorrect {
-                        VStack(spacing: 12) {
-                            Button(action: {
+                    // show "Verify with AI" button only when answer is incorrect
+                    if !_isCorrect
+                    {
+                        VStack(spacing: 12)
+                        {
+                            Button(action:
+                            {
                                 viewModel.verifyWithAI()
-                            }) {
-                                HStack {
-                                    if viewModel.isVerifyingWithAI {
+                            })
+                            {
+                                HStack
+                                {
+                                    if viewModel.isVerifyingWithAI
+                                    {
                                         ProgressView()
                                             .scaleEffect(0.8)
                                             .progressViewStyle(CircularProgressViewStyle(tint: AppColors.accentColor))
-                                    } else {
+                                    }
+                                    else
+                                    {
                                         Image(systemName: "sparkles")
                                     }
                                     Text(viewModel.isVerifyingWithAI ? "Verifying..." : "Verify with AI")
@@ -316,52 +346,44 @@ struct QuizView: View
                             .buttonStyle(.plain)
                             .disabled(viewModel.isVerifyingWithAI)
                             
-                            // Show download progress when downloading
-                            if viewModel.isDownloadingAI && viewModel.aiDownloadProgress < 1.0 {
-                                VStack(spacing: 8) {
-                                    HStack {
-                                        Text("Downloading AI model...")
-                                            .font(.system(size: 12, weight: .medium))
+                            // show download progress only when actually downloading
+                            if viewModel.isDownloadingAI && viewModel.aiDownloadProgress < 1.0
+                            {
+                                VStack(spacing: 12)
+                                {
+                                    ProgressView(value: viewModel.aiDownloadProgress)
+                                        .progressViewStyle(.linear)
+                                        .tint(AppColors.accentColor)
+                                    
+                                    HStack
+                                    {
+                                        Text("Downloading AI model")
+                                            .font(.subheadline)
                                             .foregroundStyle(AppColors.secondaryText)
                                         Spacer()
                                         Text("\(Int(viewModel.aiDownloadProgress * 100))%")
-                                            .font(.system(size: 12, weight: .semibold))
-                                            .foregroundStyle(AppColors.accentColor)
+                                            .font(.subheadline.monospacedDigit())
+                                            .foregroundStyle(AppColors.textOpacity80)
                                     }
-                                    
-                                    GeometryReader { geometry in
-                                        ZStack(alignment: .leading) {
-                                            RoundedRectangle(cornerRadius: 4, style: .continuous)
-                                                .fill(Color.clear)
-                                                .glassEffect(.regular, in: .rect(cornerRadius: 4))
-                                                .overlay(
-                                                    RoundedRectangle(cornerRadius: 4, style: .continuous)
-                                                        .stroke(AppColors.borderColor, lineWidth: 1)
-                                                )
-                                            
-                                            RoundedRectangle(cornerRadius: 4, style: .continuous)
-                                                .fill(AppColors.accentColor)
-                                                .frame(width: geometry.size.width * viewModel.aiDownloadProgress)
-                                        }
-                                    }
-                                    .frame(height: 6)
-                                    .animation(.easeInOut(duration: 0.2), value: viewModel.aiDownloadProgress)
                                 }
                                 .padding(.horizontal, 4)
                                 .transition(.opacity.combined(with: .scale(scale: 0.9)))
                             }
                         }
                         
-                        // Show AI verification result if available
-                        if let aiResult = viewModel.aiVerificationResult {
-                            HStack {
-                                Image(systemName: aiResult.isCorrect ? "checkmark.circle.fill" : "xmark.circle.fill")
-                                    .foregroundStyle(aiResult.isCorrect ? AppColors.successColor : AppColors.errorColor)
-                                VStack(alignment: .leading, spacing: 4) {
-                                    Text(aiResult.isCorrect ? "AI Verification: Correct" : "AI Verification: Incorrect")
+                        // show AI verification result if available
+                        if let _aiResult = viewModel.aiVerificationResult
+                        {
+                            HStack
+                            {
+                                Image(systemName: _aiResult.isCorrect ? "checkmark.circle.fill" : "xmark.circle.fill")
+                                    .foregroundStyle(_aiResult.isCorrect ? AppColors.successColor : AppColors.errorColor)
+                                VStack(alignment: .leading, spacing: 4)
+                                {
+                                    Text(_aiResult.isCorrect ? "AI Verification: Correct" : "AI Verification: Incorrect")
                                         .font(.system(size: 14, weight: .semibold))
-                                        .foregroundStyle(aiResult.isCorrect ? AppColors.successColor : AppColors.errorColor)
-                                    Text(aiResult.explanation)
+                                        .foregroundStyle(_aiResult.isCorrect ? AppColors.successColor : AppColors.errorColor)
+                                    Text(_aiResult.explanation)
                                         .font(.system(size: 12))
                                         .foregroundStyle(AppColors.secondaryText)
                                 }
@@ -371,7 +393,7 @@ struct QuizView: View
                             .padding(.vertical, 8)
                             .background(
                                 RoundedRectangle(cornerRadius: 8, style: .continuous)
-                                    .fill(aiResult.isCorrect ? AppColors.successColor.opacity(0.1) : AppColors.errorColor.opacity(0.1))
+                                    .fill(_aiResult.isCorrect ? AppColors.successColor.opacity(0.1) : AppColors.errorColor.opacity(0.1))
                             )
                             .transition(.opacity.combined(with: .scale(scale: 0.9)))
                         }
@@ -386,29 +408,35 @@ struct QuizView: View
     
     @ViewBuilder func multipleChoiceView() -> some View
     {
-        let cols = [
-            GridItem(.flexible(minimum: 140), spacing: 14),
-            GridItem(.flexible(minimum: 140), spacing: 14)
-        ]
+        let _cols =
+            [
+                GridItem(.flexible(minimum: 140), spacing: 14),
+                GridItem(.flexible(minimum: 140), spacing: 14)
+            ]
         
-        LazyVGrid(columns: cols, spacing: 14)
+        LazyVGrid(columns: _cols, spacing: 14)
         {
-            ForEach(viewModel.answerOptions.indices, id: \.self) { idx in
-                let text = viewModel.answerOptions[idx]
+            ForEach(viewModel.answerOptions.indices, id: \.self)
+            {
+                _idx in
+                let _text = viewModel.answerOptions[_idx]
                 
-                Button(action: { viewModel.selectOption(index: idx) })
+                Button(action:
+                {
+                    viewModel.selectOption(index: _idx)
+                })
                 {
                     ZStack(alignment: .leading)
                     {
                         RoundedRectangle(cornerRadius: 16, style: .continuous)
-                            .fill(optionBackgroundColor(index: idx))
+                            .fill(optionBackgroundColor(index: _idx))
                             .overlay(
                                 RoundedRectangle(cornerRadius: 16, style: .continuous)
                                     .stroke(AppColors.strongBorderColor, lineWidth: 1)
                             )
                         HStack(alignment: .top, spacing: 8)
                         {
-                            Text(quizParseSavedMarkup(text))
+                            Text(quizParseSavedMarkup(_text))
                                 .font(.body.weight(.semibold))
                                 .foregroundStyle(AppColors.primaryText)
                                 .multilineTextAlignment(.leading)
@@ -419,12 +447,12 @@ struct QuizView: View
                         .padding(.vertical, 12)
                     }
                     .frame(maxWidth: .infinity, minHeight: 56, alignment: .leading)
-                    .opacity(optionOpacity(index: idx))
+                    .opacity(optionOpacity(index: _idx))
                 }
                 .buttonStyle(.plain)
                 .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-                .accessibilityLabel("Option \(idx + 1): \(text)")
-                .accessibilityAddTraits(viewModel.selectedAnswerIndex == idx ? .isSelected : [])
+                .accessibilityLabel("Option \(_idx + 1): \(_text)")
+                .accessibilityAddTraits(viewModel.selectedAnswerIndex == _idx ? .isSelected : [])
                 .disabled(viewModel.selectedAnswerIndex != nil)
             }
         }
@@ -442,7 +470,7 @@ struct QuizView: View
                 Image(systemName: "chevron.left")
                     .font(.system(size: 18, weight: .semibold))
                     .foregroundStyle(AppColors.primaryText)
-                    .frame(width: 44, height: 38)
+                    .frame(width: 44, height: 44)
             }
             .buttonStyle(.plain)
             .disabled(isBackDisabled)
@@ -454,7 +482,7 @@ struct QuizView: View
                 Image(systemName: "chevron.right")
                     .font(.system(size: 18, weight: .semibold))
                     .foregroundStyle(AppColors.primaryText)
-                    .frame(width: 44, height: 38)
+                    .frame(width: 44, height: 44)
             }
             .buttonStyle(.plain)
             .disabled(isForwardDisabled)
@@ -480,11 +508,15 @@ struct QuizView: View
     
     // MARK: - Helper Methods
     
-    private var progressBarView: some View {
-        let prog = totalQuestionsDisplay > 0 ? Double(viewModel.currentQuestionIndex) / Double(totalQuestionsDisplay) : 0.0
+    private var progressBarView: some View
+    {
+        let _prog = totalQuestionsDisplay > 0 ? Double(viewModel.currentQuestionIndex) / Double(totalQuestionsDisplay) : 0.0
         
-        return GeometryReader { geo in
-            ZStack(alignment: .leading) {
+        return GeometryReader
+        {
+            _geo in
+            ZStack(alignment: .leading)
+            {
                 RoundedRectangle(cornerRadius: 6, style: .continuous)
                     .fill(Color.clear)
                     .glassEffect(.regular, in: .rect(cornerRadius: 6))
@@ -495,15 +527,23 @@ struct QuizView: View
                 
                 RoundedRectangle(cornerRadius: 6, style: .continuous)
                     .fill(AppColors.accentColor)
-                    .frame(width: geo.size.width * prog)
+                    .frame(width: _geo.size.width * _prog)
             }
         }
         .frame(width: 120, height: 8)
         .animation(.spring(response: 0.5, dampingFraction: 0.8, blendDuration: 0.2), value: viewModel.currentQuestionIndex)
     }
     
-    private func onBackAction() {
-        if let onBack { onBack() } else { dismiss() }
+    private func onBackAction()
+    {
+        if let onBack
+        {
+            onBack()
+        }
+        else
+        {
+            dismiss()
+        }
     }
     
     private var currentQuestionDisplay: Int {
@@ -514,28 +554,42 @@ struct QuizView: View
         min(viewModel.session.totalQuestions, viewModel.session.cards.count)
     }
     
-    private var isBackDisabled: Bool { viewModel.currentQuestionIndex == 0 }
-    private var isForwardDisabled: Bool {
-        if viewModel.isTypedAnswerMode {
+    private var isBackDisabled: Bool
+    {
+        viewModel.currentQuestionIndex == 0
+    }
+    
+    private var isForwardDisabled: Bool
+    {
+        if viewModel.isTypedAnswerMode
+        {
             return viewModel.typedAnswer.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || viewModel.isAnswerCorrect == nil
-        } else {
+        }
+        else
+        {
             return viewModel.selectedAnswerIndex == nil
         }
     }
     
     private func optionBackgroundColor(index: Int) -> Color
     {
-        guard let selected = viewModel.selectedAnswerIndex else {
+        guard let _selected = viewModel.selectedAnswerIndex else
+        {
             return AppColors.selectedAnswerBackground
         }
         
-        if selected == index {
+        if _selected == index
+        {
             return (viewModel.isAnswerCorrect == true) ? AppColors.correctAnswerBackground : AppColors.incorrectAnswerBackground
         }
         
-        if viewModel.isAnswerCorrect == false, let question = viewModel.currentQuestion {
-            let isCorrect = viewModel.answerOptions.indices.contains(index) && quizStripped(viewModel.answerOptions[index]).trimmingCharacters(in: .whitespacesAndNewlines) == question.plainDefinition
-            if isCorrect { return AppColors.correctAnswerBackground }
+        if viewModel.isAnswerCorrect == false, let _question = viewModel.currentQuestion
+        {
+            let _isCorrect = viewModel.answerOptions.indices.contains(index) && quizStripped(viewModel.answerOptions[index]).trimmingCharacters(in: .whitespacesAndNewlines) == _question.plainDefinition
+            if _isCorrect
+            {
+                return AppColors.correctAnswerBackground
+            }
         }
         
         return AppColors.defaultAnswerBackground
@@ -543,23 +597,36 @@ struct QuizView: View
     
     private func optionOpacity(index: Int) -> Double
     {
-        guard let selected = viewModel.selectedAnswerIndex else { return 1.0 }
-        return selected == index ? 1.0 : 0.55
+        guard let _selected = viewModel.selectedAnswerIndex else
+        {
+            return 1.0
+        }
+        return _selected == index ? 1.0 : 0.55
     }
     
-    private var typedAnswerBackgroundColor: Color {
-        switch viewModel.isAnswerCorrect {
-        case .some(true): return AppColors.successBackground
-        case .some(false): return AppColors.errorBackground
-        case .none: return Color.clear
+    private var typedAnswerBackgroundColor: Color
+    {
+        switch viewModel.isAnswerCorrect
+        {
+        case .some(true):
+            return AppColors.successBackground
+        case .some(false):
+            return AppColors.errorBackground
+        case .none:
+            return Color.clear
         }
     }
     
-    private var typedAnswerBorderColor: Color {
-        switch viewModel.isAnswerCorrect {
-        case .some(true): return AppColors.successColor
-        case .some(false): return AppColors.errorColor
-        case .none: return AppColors.strongBorderColor
+    private var typedAnswerBorderColor: Color
+    {
+        switch viewModel.isAnswerCorrect
+        {
+        case .some(true):
+            return AppColors.successColor
+        case .some(false):
+            return AppColors.errorColor
+        case .none:
+            return AppColors.strongBorderColor
         }
     }
     
@@ -571,7 +638,10 @@ struct QuizView: View
         {
             Color.black.opacity(0.4)
                 .ignoresSafeArea()
-                .onTapGesture { /* Prevent dismissal by tapping outside */ }
+                .onTapGesture
+                {
+                    // prevent dismissal by tapping outside
+                }
             
             VStack(spacing: 0)
             {
@@ -634,11 +704,11 @@ struct QuizView: View
                                 )
                         }
                         
-                        if let result = viewModel.matchResult
+                        if let _result = viewModel.matchResult
                         {
-                            let pct = Int(result.score * 100)
-                            let threshold = (result.score >= 0.72) ? "Correct" : (result.score >= 0.62 ? "Almost" : "Incorrect")
-                            Text("Similarity: \(pct)% (\(threshold))")
+                            let _pct = Int(_result.score * 100)
+                            let _threshold = (_result.score >= 0.72) ? "Correct" : (_result.score >= 0.62 ? "Almost" : "Incorrect")
+                            Text("Similarity: \(_pct)% (\(_threshold))")
                                 .font(.caption.weight(.medium))
                                 .foregroundStyle(AppColors.tertiaryText)
                         }
@@ -650,7 +720,10 @@ struct QuizView: View
                 
                 VStack(spacing: 12)
                 {
-                    Button(action: { viewModel.acceptAlmostAnswer() })
+                    Button(action:
+                    {
+                        viewModel.acceptAlmostAnswer()
+                    })
                     {
                         HStack(spacing: 8)
                         {
@@ -674,7 +747,10 @@ struct QuizView: View
                     }
                     .buttonStyle(.plain)
                     
-                    Button(action: { viewModel.rejectAlmostAnswer() })
+                    Button(action:
+                    {
+                        viewModel.rejectAlmostAnswer()
+                    })
                     {
                         HStack(spacing: 8)
                         {
@@ -703,8 +779,7 @@ struct QuizView: View
             }
             .background(
                 RoundedRectangle(cornerRadius: 24, style: .continuous)
-                    .fill(Color.clear)
-                    .glassEffect(.regular, in: .rect(cornerRadius: 24))
+                    .fill(.ultraThinMaterial)
             )
             .overlay(
                 RoundedRectangle(cornerRadius: 24, style: .continuous)
@@ -714,29 +789,5 @@ struct QuizView: View
             .shadow(color: AppColors.shadowColor, radius: 20, x: 0, y: 10)
         }
     }
-}
-
-// MARK: - Preview
-
-#Preview
-{
-    let sampleCards = [
-        Flashcard(term: "Sample Term 1", definition: "Sample Definition 1"),
-        Flashcard(term: "Sample Term 2", definition: "Sample Definition 2"),
-        Flashcard(term: "Sample Term 3", definition: "Sample Definition 3")
-    ]
-    
-    let session = QuizSession(
-        deckName: "Sample Deck",
-        setName: "Sample Set",
-        userId: 1,
-        cards: sampleCards,
-        totalQuestions: 3,
-        allowTypedAnswers: true,
-        allowMultipleChoice: true
-    )
-    
-    return QuizView(session: session, onDone: {})
-        .frame(width: 800, height: 600)
 }
 

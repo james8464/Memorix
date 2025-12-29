@@ -1,10 +1,10 @@
+// humanised
+
 import Foundation
 import SwiftUI
 
-// MARK: - TicTacToe Analytics Data Models
-
-/// Represents aggregated analytics data for a user's TicTacToe sessions
-struct TTTAnalyticsData {
+struct TTTAnalyticsData
+{
     let totalSessions: Int
     let totalGames: Int
     let wins: Int
@@ -18,8 +18,8 @@ struct TTTAnalyticsData {
     let recentSessions: [TTTSessionSummary]
 }
 
-/// Summary of a single TicTacToe session for analytics
-struct TTTSessionSummary {
+struct TTTSessionSummary
+{
     let sessionId: Int64
     let totalGames: Int
     let sessionDate: Date
@@ -28,8 +28,8 @@ struct TTTSessionSummary {
     let aiTau: Double?
 }
 
-/// Detailed information for a single TicTacToe session
-struct TTTSessionDetail {
+struct TTTSessionDetail
+{
     let sessionId: Int64
     let totalGames: Int
     let startDate: Date
@@ -40,8 +40,8 @@ struct TTTSessionDetail {
     let games: [TTTGameSummary]
 }
 
-/// Summary of a single TicTacToe game within a session
-struct TTTGameSummary {
+struct TTTGameSummary
+{
     let gameId: Int64
     let result: String // "win", "loss", "draw"
     let aiDepth: Int
@@ -57,8 +57,9 @@ struct TTTGameSummary {
 
 // MARK: - Memory Ladder Analytics Data Models
 
-/// Represents aggregated analytics data for a user's Memory Ladder sessions
-struct MLAnalyticsData {
+// represents aggregated analytics data for a user's Memory Ladder sessions
+struct MLAnalyticsData
+{
     let totalSessions: Int
     let totalRounds: Int
     let highestLevelReached: Int
@@ -68,8 +69,9 @@ struct MLAnalyticsData {
     let recentSessions: [MLSessionSummary]
 }
 
-/// Summary of a single Memory Ladder session for analytics
-struct MLSessionSummary {
+// summary of a single Memory Ladder session for analytics
+struct MLSessionSummary
+{
     let sessionId: Int64
     let totalRounds: Int
     let highestLevel: Int
@@ -78,8 +80,9 @@ struct MLSessionSummary {
     let duration: TimeInterval?
 }
 
-/// Detailed information for a single Memory Ladder session
-struct MLSessionDetail {
+// detailed information for a single Memory Ladder session
+struct MLSessionDetail
+{
     let sessionId: Int64
     let totalRounds: Int
     let highestLevel: Int
@@ -90,8 +93,9 @@ struct MLSessionDetail {
     let rounds: [MLRoundSummary]
 }
 
-/// Summary of a single Memory Ladder round within a session
-struct MLRoundSummary {
+// summary of a single Memory Ladder round within a session
+struct MLRoundSummary
+{
     let roundId: Int64
     let level: Int
     let score: Double

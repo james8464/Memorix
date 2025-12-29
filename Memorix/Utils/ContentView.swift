@@ -1,8 +1,11 @@
+// humanised
+
 import SwiftUI
 import Foundation
 import SQLite3
 
-public enum AppScreen {
+public enum AppScreen
+{
     case welcome
     case login
     case createAccount
@@ -10,7 +13,9 @@ public enum AppScreen {
     case home
 }
 
-public enum HomeSection {
+public enum HomeSection: Hashable
+{
+    case search
     case overview
     case allSets
     case newSet
@@ -24,7 +29,8 @@ public enum HomeSection {
     case memoryLadder
 }
 
-struct ContentView: View {
+struct ContentView: View
+{
     @StateObject private var loginPersistence = LoginPersistenceManager.shared
     @State private var currentScreen: AppScreen
     @ObservedObject private var settingsManager = UserSettingsManager.shared
@@ -32,11 +38,11 @@ struct ContentView: View {
     
     init()
     {
-        let loginManager = LoginPersistenceManager.shared
-        if loginManager.hasValidRememberedLogin,
-           let savedUsername = loginManager.rememberedUsername
+        let _loginManager = LoginPersistenceManager.shared
+        if _loginManager.hasValidRememberedLogin,
+           let _savedUsername = _loginManager.rememberedUsername
         {
-            UserSession.setCurrentUsername(savedUsername)
+            UserSession.setCurrentUsername(_savedUsername)
             _currentScreen = State(initialValue: .home)
         }
         else
@@ -45,11 +51,8 @@ struct ContentView: View {
         }
     }
     
-    // Home section navigation state
     @State private var selectedSection: HomeSection = .overview
-    @State private var navObserverAdded: Bool = false
     @State private var editingSetForNewSet: FlashcardSet? = nil
-    @State private var flashcardSetToPresent: FlashcardSet? = nil
     @State private var reviewingSet: FlashcardSet? = nil
     @State private var quizSession: QuizSession? = nil
     @State private var blocksSet: FlashcardSet? = nil
@@ -69,73 +72,108 @@ struct ContentView: View {
     @State private var pendingTicTacToeSet: FlashcardSet? = nil
     @State private var ticTacToeGameMode: TicTacToeGameMode = .playerVsPlayer
 
-    private func getCardCountFromDatabase(for set: FlashcardSet) -> Int {
-        guard let currentUsername = UserSession.currentUsername else { return 0 }
-        guard let setFilePath = UserSession.getSetURL(for: set.name) else { return 0 }
-
-        do {
-            _ = try DatabaseManager.ensureDatabaseExists()
-        } catch {
+    private func getCardCountFromDatabase(for set: FlashcardSet) -> Int
+    {
+        guard let _currentUsername = UserSession.currentUsername else
+        {
+            return 0
+        }
+        guard let _setFilePath = UserSession.getSetURL(for: set.name) else
+        {
             return 0
         }
 
-        var database: OpaquePointer?
-        guard sqlite3_open(DatabaseManager.databaseURL.path, &database) == SQLITE_OK else { return 0 }
-        defer { sqlite3_close(database) }
-
-        var userId: Int64 = 0
-        var sqlStatement: OpaquePointer?
-        let userQuery = "SELECT id FROM users WHERE username=? LIMIT 1;"
-
-        if sqlite3_prepare_v2(database, userQuery, -1, &sqlStatement, nil) == SQLITE_OK {
-            sqlite3_bind_text(sqlStatement, 1, (currentUsername as NSString).utf8String, -1, unsafeBitCast(-1, to: sqlite3_destructor_type.self))
-            if sqlite3_step(sqlStatement) == SQLITE_ROW {
-                userId = sqlite3_column_int64(sqlStatement, 0)
-            }
-            sqlite3_finalize(sqlStatement)
+        do
+        {
+            _ = try DatabaseManager.ensureDatabaseExists()
+        }
+        catch
+        {
+            return 0
         }
 
-        guard userId != 0 else { return 0 }
-
-        var setId: Int64 = 0
-        let setQuery = "SELECT id FROM flashcard_sets WHERE user_id=? AND file_path=? LIMIT 1;"
-
-        if sqlite3_prepare_v2(database, setQuery, -1, &sqlStatement, nil) == SQLITE_OK {
-            sqlite3_bind_int64(sqlStatement, 1, userId)
-            sqlite3_bind_text(sqlStatement, 2, (setFilePath.path as NSString).utf8String, -1, unsafeBitCast(-1, to: sqlite3_destructor_type.self))
-            if sqlite3_step(sqlStatement) == SQLITE_ROW {
-                setId = sqlite3_column_int64(sqlStatement, 0)
-            }
-            sqlite3_finalize(sqlStatement)
+        var _database: OpaquePointer?
+        guard sqlite3_open(DatabaseManager.databaseURL.path, &_database) == SQLITE_OK else
+        {
+            return 0
+        }
+        defer
+        {
+            sqlite3_close(_database)
         }
 
-        guard setId != 0 else { return 0 }
+        var _userId: Int64 = 0
+        var _sqlStatement: OpaquePointer?
+        let _userQuery = "SELECT id FROM users WHERE username=? LIMIT 1;"
 
-        var cardCount: Int = 0
-        let countQuery = "SELECT COUNT(*) FROM flashcards WHERE set_id=?;"
-
-        if sqlite3_prepare_v2(database, countQuery, -1, &sqlStatement, nil) == SQLITE_OK {
-            sqlite3_bind_int64(sqlStatement, 1, setId)
-            if sqlite3_step(sqlStatement) == SQLITE_ROW {
-                cardCount = Int(sqlite3_column_int(sqlStatement, 0))
+        if sqlite3_prepare_v2(_database, _userQuery, -1, &_sqlStatement, nil) == SQLITE_OK
+        {
+            sqlite3_bind_text(_sqlStatement, 1, (_currentUsername as NSString).utf8String, -1, unsafeBitCast(-1, to: sqlite3_destructor_type.self))
+            if sqlite3_step(_sqlStatement) == SQLITE_ROW
+            {
+                _userId = sqlite3_column_int64(_sqlStatement, 0)
             }
-            sqlite3_finalize(sqlStatement)
+            sqlite3_finalize(_sqlStatement)
         }
 
-        return cardCount
+        guard _userId != 0 else
+        {
+            return 0
+        }
+
+        var _setId: Int64 = 0
+        let _setQuery = "SELECT id FROM flashcard_sets WHERE user_id=? AND file_path=? LIMIT 1;"
+
+        if sqlite3_prepare_v2(_database, _setQuery, -1, &_sqlStatement, nil) == SQLITE_OK
+        {
+            sqlite3_bind_int64(_sqlStatement, 1, _userId)
+            sqlite3_bind_text(_sqlStatement, 2, (_setFilePath.path as NSString).utf8String, -1, unsafeBitCast(-1, to: sqlite3_destructor_type.self))
+            if sqlite3_step(_sqlStatement) == SQLITE_ROW
+            {
+                _setId = sqlite3_column_int64(_sqlStatement, 0)
+            }
+            sqlite3_finalize(_sqlStatement)
+        }
+
+        guard _setId != 0 else
+        {
+            return 0
+        }
+
+        var _cardCount: Int = 0
+        let _countQuery = "SELECT COUNT(*) FROM flashcards WHERE set_id=?;"
+
+        if sqlite3_prepare_v2(_database, _countQuery, -1, &_sqlStatement, nil) == SQLITE_OK
+        {
+            sqlite3_bind_int64(_sqlStatement, 1, _setId)
+            if sqlite3_step(_sqlStatement) == SQLITE_ROW
+            {
+                _cardCount = Int(sqlite3_column_int(_sqlStatement, 0))
+            }
+            sqlite3_finalize(_sqlStatement)
+        }
+
+        return _cardCount
     }
 
-    var body: some View {
-        ZStack {
-            switch currentScreen {
+    var body: some View
+    {
+        ZStack
+        {
+            switch currentScreen
+            {
             case .welcome:
-                WelcomeView(currentScreen: $currentScreen).transition(.opacity)
+                WelcomeView(currentScreen: $currentScreen)
+                    .transition(.opacity)
             case .login:
-                LoginView(currentScreen: $currentScreen).transition(.opacity)
+                LoginView(currentScreen: $currentScreen)
+                    .transition(.opacity)
             case .createAccount:
-                CreateAccountView(currentScreen: $currentScreen).transition(.opacity)
+                CreateAccountView(currentScreen: $currentScreen)
+                    .transition(.opacity)
             case .forgotPassword:
-                ForgotPasswordView(currentScreen: $currentScreen).transition(.opacity)
+                ForgotPasswordView(currentScreen: $currentScreen)
+                    .transition(.opacity)
             case .home:
                 HomeView(
                     currentScreen: $currentScreen,
@@ -157,30 +195,24 @@ struct ContentView: View {
                     showTicTacToeOptions: $showTicTacToeOptions,
                     pendingTicTacToeSet: $pendingTicTacToeSet,
                     ticTacToeGameMode: $ticTacToeGameMode
-                ).transition(.opacity)
+                )
+                .transition(.opacity)
             }
         }
-        .animation(.easeInOut(duration: 0.3), value: currentScreen)
-        .id("\(settingsManager.settings.theme.rawValue)-\(themeRefreshId.uuidString)")
-        .animation(.easeInOut(duration: 0.5), value: settingsManager.settings.theme)
-        .onChange(of: settingsManager.settings.theme) { _, _ in
-            // Force immediate refresh when theme changes with smooth animation
-            withAnimation(.easeInOut(duration: 0.5)) {
+        .background(WindowActivityObserver())
+        .animation(.easeInOut(duration: 0.2), value: currentScreen)
+        .onReceive(NotificationCenter.default.publisher(for: NSNotification.Name("SystemAppearanceChanged")))
+        {
+            _ in
+            withAnimation(.easeInOut(duration: 0.5))
+            {
                 themeRefreshId = UUID()
             }
         }
-        .onReceive(NotificationCenter.default.publisher(for: NSNotification.Name("SystemAppearanceChanged"))) { _ in
-            // Force refresh when system appearance changes (only relevant when theme is System)
-            if settingsManager.settings.theme == .system {
-                withAnimation(.easeInOut(duration: 0.5)) {
-                    themeRefreshId = UUID()
-                }
-            }
-        }
         .onChange(of: currentScreen)
-        { oldValue, newValue in
-            // Reset selectedSection to overview when navigating to home after login or account creation
-            if newValue == .home && (oldValue == .login || oldValue == .createAccount)
+        {
+            _oldValue, _newValue in
+            if _newValue == .home && (_oldValue == .login || _oldValue == .createAccount)
             {
                 selectedSection = .overview
             }
@@ -194,6 +226,62 @@ struct ContentView: View {
             withAnimation(.easeInOut(duration: 0.2))
             {
                 selectedSection = .allSets
+            }
+        }
+        .onReceive(
+            NotificationCenter.default.publisher(
+                for: .navigateToSettingsRequested
+            )
+        )
+        { _ in
+            if currentScreen == .home
+            {
+                withAnimation(.easeInOut(duration: 0.2))
+                {
+                    selectedSection = .account
+                }
+            }
+        }
+        .onReceive(
+            NotificationCenter.default.publisher(
+                for: .navigateToHomeRequested
+            )
+        )
+        { _ in
+            if currentScreen == .home
+            {
+                withAnimation(.easeInOut(duration: 0.2))
+                {
+                    selectedSection = .overview
+                }
+            }
+        }
+        .onReceive(
+            NotificationCenter.default.publisher(
+                for: .navigateToStatsRequested
+            )
+        )
+        { _ in
+            if currentScreen == .home
+            {
+                withAnimation(.easeInOut(duration: 0.2))
+                {
+                    selectedSection = .stats
+                }
+            }
+        }
+        .onReceive(
+            NotificationCenter.default.publisher(
+                for: .navigateToAchievementsRequested
+            )
+        )
+        { _ in
+            if currentScreen == .home
+            {
+                withAnimation(.easeInOut(duration: 0.2))
+                {
+                    selectedSection = .achievements
+                }
             }
         }
         .onReceive(
@@ -237,13 +325,14 @@ struct ContentView: View {
                 for: .startQuizMode
             )
         )
-        { _notification in
-            if let _set = _notification.object as? FlashcardSet {
-                // Get card count from database
-                let cardCount = getCardCountFromDatabase(for: _set)
+        {
+            _notification in
+            if let _set = _notification.object as? FlashcardSet
+            {
+                let _cardCount = getCardCountFromDatabase(for: _set)
                 
-                if cardCount == 0 {
-                    // Show error - set has no cards
+                if _cardCount == 0
+                {
                     return
                 }
                 
@@ -253,7 +342,7 @@ struct ContentView: View {
                 quizIncludeDefToTerm = true
                 quizAllowTypedAnswers = true
                 quizAllowMultipleChoice = false
-                quizQuestionCountText = "\(min(10, cardCount))"
+                quizQuestionCountText = "\(min(10, _cardCount))"
                 showQuizOptions = true
             }
         }
@@ -261,10 +350,14 @@ struct ContentView: View {
             NotificationCenter.default.publisher(
                 for: .startBlocksMode
             )
-        ) { _notification in
-            if let _set = _notification.object as? FlashcardSet {
+        )
+        {
+            _notification in
+            if let _set = _notification.object as? FlashcardSet
+            {
                 blocksSet = _set
-                withAnimation(.easeInOut(duration: 0.2)) {
+                withAnimation(.easeInOut(duration: 0.2))
+                {
                     selectedSection = .blocks
                 }
             }
@@ -273,9 +366,11 @@ struct ContentView: View {
             NotificationCenter.default.publisher(
                 for: .startTicTacToeMode
             )
-        ) { _notification in
-            if let _set = _notification.object as? FlashcardSet {
-                // Reset Tic Tac Toe options to defaults
+        )
+        {
+            _notification in
+            if let _set = _notification.object as? FlashcardSet
+            {
                 ticTacToeGameMode = .playerVsPlayer
                 pendingTicTacToeSet = _set
                 showTicTacToeOptions = true
@@ -285,15 +380,19 @@ struct ContentView: View {
             NotificationCenter.default.publisher(
                 for: .startMemoryLadderMode
             )
-        ) { _notification in
-            if let _set = _notification.object as? FlashcardSet {
+        )
+        {
+            _notification in
+            if let _set = _notification.object as? FlashcardSet
+            {
                 memoryLadderSet = _set
-                withAnimation(.easeInOut(duration: 0.2)) {
+                withAnimation(.easeInOut(duration: 0.2))
+                {
                     selectedSection = .memoryLadder
                 }
             }
         }
-        // Quiz options sheet
+        // quiz options sheet
         .sheet(isPresented: $showQuizOptions)
         {
             QuizOptionsSheet(
@@ -308,10 +407,12 @@ struct ContentView: View {
                 onCancel: {
                     showQuizOptions = false
                 },
-                onStart: { _count in
-                    if let set = pendingQuizSet,
-                       let session = buildQuizSession(
-                            for: set,
+                onStart:
+                {
+                    _count in
+                    if let _set = pendingQuizSet,
+                       let _session = buildQuizSession(
+                            for: _set,
                             shuffle: quizShuffle,
                             includeTermToDef: quizIncludeTermToDef,
                             includeDefToTerm: quizIncludeDefToTerm,
@@ -320,7 +421,7 @@ struct ContentView: View {
                             questionCount: _count
                        )
                     {
-                        quizSession = session
+                        quizSession = _session
                         withAnimation(.easeInOut(duration: 0.2))
                         {
                             selectedSection = .quiz
@@ -333,7 +434,6 @@ struct ContentView: View {
             .presentationCornerRadius(20)
             .presentationBackground(.clear)
         }
-        // TicTacToe options sheet
         .sheet(isPresented: $showTicTacToeOptions)
         {
             TicTacToeOptionsSheet(
@@ -342,10 +442,11 @@ struct ContentView: View {
                 onCancel: {
                     showTicTacToeOptions = false
                 },
-                onStart: {
-                    if let set = pendingTicTacToeSet
+                onStart:
+                {
+                    if let _set = pendingTicTacToeSet
                     {
-                        ticTacToeSet = set
+                        ticTacToeSet = _set
                         withAnimation(.easeInOut(duration: 0.2))
                         {
                             selectedSection = .ticTacToe
@@ -360,36 +461,6 @@ struct ContentView: View {
         }
     }
     
-    // MARK: - Remember Me Functionality
-    
-    /// Check if there's a remembered login and automatically log the user in
-    private func checkForRememberedLogin() {
-        if loginPersistence.hasValidRememberedLogin,
-           let username = loginPersistence.rememberedUsername {
-            // Set the current user session
-            UserSession.setCurrentUsername(username)
-            
-            // Navigate directly to home screen
-            withAnimation(.easeInOut(duration: 0.3)) {
-                currentScreen = .home
-            }
-        }
-    }
-    
-    // triggers pending search navigation if needed
-    private func consumePendingSearchIfNeeded()
-    {
-        if let _hit = SearchNavigationCoordinator.shared.pendingHit
-        {
-            NotificationCenter.default.post(
-                name: .navigateToAllSetsRequested,
-                object: _hit
-            )
-
-            SearchNavigationCoordinator.shared.pendingHit = nil
-        }
-    }
-    
     private func buildQuizSession(
         for set: FlashcardSet,
         shuffle: Bool = true,
@@ -398,92 +469,137 @@ struct ContentView: View {
         allowTypedAnswers: Bool = true,
         allowMultipleChoice: Bool = true,
         questionCount: Int? = nil
-    ) -> QuizSession? {
-        guard let currentUsername = UserSession.currentUsername else { return nil }
-
-        var userId: Int? = nil
-        do {
-            _ = try DatabaseManager.ensureDatabaseExists()
-        } catch {
-            userId = nil
+    ) -> QuizSession?
+    {
+        guard let _currentUsername = UserSession.currentUsername else
+        {
+            return nil
         }
 
-        var database: OpaquePointer?
-        if sqlite3_open(DatabaseManager.databaseURL.path, &database) == SQLITE_OK {
-            defer { if let db = database { sqlite3_close(db) } }
-            _ = sqlite3_exec(database, "PRAGMA foreign_keys = ON;", nil, nil, nil)
+        var _userId: Int? = nil
+        do
+        {
+            _ = try DatabaseManager.ensureDatabaseExists()
+        }
+        catch
+        {
+            _userId = nil
+        }
 
-            var sqlStatement: OpaquePointer?
-            let userQuery = "SELECT id FROM users WHERE username=? LIMIT 1;"
-
-            if sqlite3_prepare_v2(database, userQuery, -1, &sqlStatement, nil) == SQLITE_OK {
-                sqlite3_bind_text(sqlStatement, 1, (currentUsername as NSString).utf8String, -1, unsafeBitCast(-1, to: sqlite3_destructor_type.self))
-                if sqlite3_step(sqlStatement) == SQLITE_ROW {
-                    userId = Int(sqlite3_column_int64(sqlStatement, 0))
+        var _database: OpaquePointer?
+        if sqlite3_open(DatabaseManager.databaseURL.path, &_database) == SQLITE_OK
+        {
+            defer
+            {
+                if let _db = _database
+                {
+                    sqlite3_close(_db)
                 }
-                sqlite3_finalize(sqlStatement)
+            }
+            _ = sqlite3_exec(_database, "PRAGMA foreign_keys = ON;", nil, nil, nil)
+
+            var _sqlStatement: OpaquePointer?
+            let _userQuery = "SELECT id FROM users WHERE username=? LIMIT 1;"
+
+            if sqlite3_prepare_v2(_database, _userQuery, -1, &_sqlStatement, nil) == SQLITE_OK
+            {
+                sqlite3_bind_text(_sqlStatement, 1, (_currentUsername as NSString).utf8String, -1, unsafeBitCast(-1, to: sqlite3_destructor_type.self))
+                if sqlite3_step(_sqlStatement) == SQLITE_ROW
+                {
+                    _userId = Int(sqlite3_column_int64(_sqlStatement, 0))
+                }
+                sqlite3_finalize(_sqlStatement)
             }
         }
 
-        guard let setFileURL = UserSession.getSetURL(for: set.name) else { return nil }
-        let loadedCards = MarkupParser.loadFlashcardsFromJSON(fileURL: setFileURL)
-        guard !loadedCards.isEmpty else { return nil }
+        guard let _setFileURL = UserSession.getSetURL(for: set.name) else
+        {
+            return nil
+        }
+        let _loadedCards = MarkupParser.loadFlashcardsFromJSON(fileURL: _setFileURL)
+        guard !_loadedCards.isEmpty else
+        {
+            return nil
+        }
 
-        enum QuestionDirection { case termToDef, defToTerm }
-        struct QuestionAnswer { let question: String; let answer: String; let direction: QuestionDirection }
+        enum QuestionDirection
+        {
+            case termToDef
+            case defToTerm
+        }
+        struct QuestionAnswer
+        {
+            let question: String
+            let answer: String
+            let questionMediaPath: String?  // media for the question (term when termToDef, definition when defToTerm)
+            let answerMediaPath: String?     // media for the answer (definition when termToDef, term when defToTerm)
+            let direction: QuestionDirection
+        }
 
-        var questionPool = [QuestionAnswer]()
-        if includeTermToDef {
-            for card in loadedCards {
-                questionPool.append(QuestionAnswer(
-                    question: card.term,
-                    answer: card.definition,
+        var _questionPool: [QuestionAnswer] = []
+        if includeTermToDef
+        {
+            for _card in _loadedCards
+            {
+                _questionPool.append(QuestionAnswer(
+                    question: _card.term,
+                    answer: _card.definition,
+                    questionMediaPath: _card.termMediaPath,
+                    answerMediaPath: _card.definitionMediaPath,
                     direction: .termToDef
                 ))
             }
         }
-        if includeDefToTerm {
-            for card in loadedCards {
-                questionPool.append(QuestionAnswer(
-                    question: card.definition,
-                    answer: card.term,
+        if includeDefToTerm
+        {
+            for _card in _loadedCards
+            {
+                _questionPool.append(QuestionAnswer(
+                    question: _card.definition,
+                    answer: _card.term,
+                    questionMediaPath: _card.definitionMediaPath,  // When asking for definition, show definition media
+                    answerMediaPath: _card.termMediaPath,          // Answer is term, so show term media
                     direction: .defToTerm
                 ))
             }
         }
-        guard !questionPool.isEmpty else { return nil }
-
-        var randomGenerator = SystemRandomNumberGenerator()
-        if shuffle {
-            questionPool.shuffle(using: &randomGenerator)
+        guard !_questionPool.isEmpty else
+        {
+            return nil
         }
 
-        let requestedCount = questionCount ?? questionPool.count
-        let actualCount = max(1, min(requestedCount, questionPool.count))
-        let selectedQuestions = Array(questionPool.prefix(actualCount))
-
-        var finalFlashcards = [Flashcard]()
-        for qa in selectedQuestions {
-            switch qa.direction {
-            case .termToDef:
-                finalFlashcards.append(Flashcard(term: qa.question, definition: qa.answer))
-            case .defToTerm:
-                finalFlashcards.append(Flashcard(term: qa.question, definition: qa.answer))
-            }
+        var _randomGenerator = SystemRandomNumberGenerator()
+        if shuffle
+        {
+            _questionPool.shuffle(using: &_randomGenerator)
         }
 
-        let totalQuestionCount = finalFlashcards.count
+        let _requestedCount = questionCount ?? _questionPool.count
+        let _actualCount = max(1, min(_requestedCount, _questionPool.count))
+        let _selectedQuestions = Array(_questionPool.prefix(_actualCount))
+
+        var _finalFlashcards: [Flashcard] = []
+        for (_, _qa) in _selectedQuestions.enumerated()
+        {
+            // preserve media paths: question media goes to termMediaPath, answer media goes to definitionMediaPath
+            let _flashcard = Flashcard(
+                term: _qa.question,
+                definition: _qa.answer,
+                termMediaPath: _qa.questionMediaPath,
+                definitionMediaPath: _qa.answerMediaPath
+            )
+            _finalFlashcards.append(_flashcard)
+        }
+
+        let _totalQuestionCount = _finalFlashcards.count
         return QuizSession(
             deckName: set.name,
             setName: set.name,
-            userId: userId,
-            cards: finalFlashcards,
-            totalQuestions: totalQuestionCount,
+            userId: _userId,
+            cards: _finalFlashcards,
+            totalQuestions: _totalQuestionCount,
             allowTypedAnswers: allowTypedAnswers,
             allowMultipleChoice: allowMultipleChoice
         )
     }
 }
-
-// (no AppKit background hacks; use SwiftUI sheet styling)
-

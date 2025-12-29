@@ -1,28 +1,18 @@
+// humanised
+
 import Foundation
 import SQLite3
 import SwiftUI
 
-// SQLite helper: define SQLITE_TRANSIENT for sqlite3_bind_text in Swift
 private let SQLITE_TRANSIENT = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
 
-/// Handles username changes including database updates, file system changes, and user logout
 public enum UsernameChangeManager {
-    
-    // MARK: - Public Interface
-    
-    /// Changes a user's username and handles all necessary updates
-    /// - Parameters:
-    ///   - oldUsername: The current username
-    ///   - newUsername: The desired new username
-    ///   - onSuccess: Callback when the change is successful (user will be logged out)
-    ///   - onError: Callback when an error occurs
     public static func changeUsername(
         from oldUsername: String,
         to newUsername: String,
         onSuccess: @escaping () -> Void,
         onError: @escaping (String) -> Void
     ) {
-        // Validate input
         guard !oldUsername.isEmpty, !newUsername.isEmpty else {
             onError("Username cannot be empty")
             return

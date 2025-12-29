@@ -1,3 +1,5 @@
+// humanised
+
 import SwiftUI
 
 public struct SaveLocationSelectorView: View
@@ -17,12 +19,20 @@ public struct SaveLocationSelectorView: View
     )
     {
         self.rootURL = rootURL
-        self._currentFolder = State(initialValue: initialFolder ?? rootURL)
+        let _initial: URL
+        if let _folder = initialFolder
+        {
+            _initial = _folder
+        }
+        else
+        {
+            _initial = rootURL
+        }
+        self._currentFolder = State(initialValue: _initial)
         self.onConfirm = onConfirm
         self.onCancel = onCancel
     }
 
-    // displays the save location selection interface
     public var body: some View
     {
         VStack(spacing: 20)
@@ -37,11 +47,7 @@ public struct SaveLocationSelectorView: View
         .frame(minWidth: 520, minHeight: 420)
         .background(
             RoundedRectangle(cornerRadius: 20, style: .continuous)
-                .fill(Color.clear)
-                .glassEffect(
-                    .regular,
-                    in: .rect(cornerRadius: 20)
-                )
+                .fill(.ultraThinMaterial)
                 .shadow(
                     color: Color.black.opacity(0.25),
                     radius: 20,
@@ -55,7 +61,6 @@ public struct SaveLocationSelectorView: View
         )
     }
 
-    // shows the header and breadcrumb navigation
     private var header: some View
     {
         VStack(alignment: .leading, spacing: 8)
@@ -91,19 +96,33 @@ public struct SaveLocationSelectorView: View
                                 Text(_segment.lastPathComponent)
                                     .lineLimit(1)
                                     .font(
-                                        .subheadline.weight(
-                                            _index == _segments.count - 1
-                                                ? .semibold
-                                                : .regular
-                                        )
+                                        {
+                                            let _weight: Font.Weight
+                                            if _index == _segments.count - 1
+                                            {
+                                                _weight = .semibold
+                                            }
+                                            else
+                                            {
+                                                _weight = .regular
+                                            }
+                                            return .subheadline.weight(_weight)
+                                        }()
                                     )
                             }
                             .foregroundStyle(
-                                Color.white.opacity(
-                                    _index == _segments.count - 1
-                                        ? 0.95
-                                        : 0.8
-                                )
+                                {
+                                    let _opacity: Double
+                                    if _index == _segments.count - 1
+                                    {
+                                        _opacity = 0.95
+                                    }
+                                    else
+                                    {
+                                        _opacity = 0.6
+                                    }
+                                    return Color.white.opacity(_opacity)
+                                }()
                             )
                         }
                         .buttonStyle(.plain)
@@ -122,11 +141,7 @@ public struct SaveLocationSelectorView: View
             }
             .background(
                 RoundedRectangle(cornerRadius: 14, style: .continuous)
-                    .fill(Color.clear)
-                    .glassEffect(
-                        .regular,
-                        in: .rect(cornerRadius: 14)
-                    )
+                    .fill(.ultraThinMaterial)
             )
             .overlay(
                 RoundedRectangle(cornerRadius: 14, style: .continuous)
@@ -149,7 +164,13 @@ public struct SaveLocationSelectorView: View
                     Image(systemName: "folder")
                         .foregroundStyle(
                             Color.white.opacity(
-                                _isSelected ? 1.0 : 0.9
+                                {
+                                    if _isSelected
+                                    {
+                                        return 1.0
+                                    }
+                                    return 0.9
+                                }()
                             )
                         )
 
@@ -162,7 +183,13 @@ public struct SaveLocationSelectorView: View
                         )
                         .foregroundStyle(
                             Color.white.opacity(
-                                _isSelected ? 1.0 : 0.95
+                                {
+                                    if _isSelected
+                                    {
+                                        return 1.0
+                                    }
+                                    return 0.95
+                                }()
                             )
                         )
                         .lineLimit(1)
@@ -172,7 +199,13 @@ public struct SaveLocationSelectorView: View
                     Image(systemName: "chevron.right")
                         .foregroundStyle(
                             Color.white.opacity(
-                                _isSelected ? 0.9 : 0.6
+                                {
+                                    if _isSelected
+                                    {
+                                        return 0.9
+                                    }
+                                    return 0.6
+                                }()
                             )
                         )
                 }
@@ -192,7 +225,13 @@ public struct SaveLocationSelectorView: View
                     RoundedRectangle(cornerRadius: 10, style: .continuous)
                         .fill(
                             Color.white.opacity(
-                                _isSelected ? 0.12 : 0.0
+                                {
+                                    if _isSelected
+                                    {
+                                        return 0.12
+                                    }
+                                    return 0.0
+                                }()
                             )
                         )
                 )
@@ -200,7 +239,13 @@ public struct SaveLocationSelectorView: View
                     RoundedRectangle(cornerRadius: 10, style: .continuous)
                         .stroke(
                             Color.white.opacity(
-                                _isSelected ? 0.20 : 0.0
+                                {
+                                    if _isSelected
+                                    {
+                                        return 0.20
+                                    }
+                                    return 0.0
+                                }()
                             ),
                             lineWidth: 1
                         )

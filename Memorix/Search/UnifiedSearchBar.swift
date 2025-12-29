@@ -1,5 +1,4 @@
-// UnifiedSearchBar.swift
-// a single, consistent search bar with inline results used across the app
+// humanised
 
 import SwiftUI
 import Foundation
@@ -37,7 +36,7 @@ public struct UnifiedSearchBar: View
     @State private var indexBuilt: Bool = false
     @State private var results: [SearchHit] = []
     @State private var hoveredId: Int64? = nil
-    @State private var debounceWorkItem: DispatchWorkItem? = nil
+    @State private var debounceTimer: Timer? = nil
 
     @FocusState private var fieldFocused: Bool
     @State private var fieldWidth: CGFloat = 0
@@ -45,15 +44,34 @@ public struct UnifiedSearchBar: View
 
     private var shouldShowDropdown: Bool
     {
-        (errorMessage != nil && !(errorMessage ?? "").isEmpty) ||
-        isSearching ||
-        (!query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty &&
-         !results.isEmpty)
+        if errorMessage != nil
+        {
+            if let _msg = errorMessage
+            {
+                if !_msg.isEmpty
+                {
+                    return true
+                }
+            }
+        }
+        if isSearching
+        {
+            return true
+        }
+        let _trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !_trimmed.isEmpty
+        {
+            if !results.isEmpty
+            {
+                return true
+            }
+        }
+        return false
     }
 
     public init(
         username: String?,
-        placeholder: String = "Search",
+        placeholder: String = "Search flashcards, notes, and study materials",
         onSelect: @escaping (SearchHit) -> Void
     )
     {
@@ -79,7 +97,7 @@ public struct UnifiedSearchBar: View
 
 private extension UnifiedSearchBar
 {
-    // renders the search field and clear button
+    // render the search field and clear button
     @ViewBuilder
     func fieldView() -> some View
     {
@@ -99,7 +117,8 @@ private extension UnifiedSearchBar
                     }
                 }
                 .onChange(of: query)
-                { _, _newValue in
+                {
+                    _, _newValue in
                     debounceSearch(with: _newValue)
                 }
                 .focused($fieldFocused)
@@ -136,7 +155,8 @@ private extension UnifiedSearchBar
         )
         .background(
             GeometryReader
-            { _proxy in
+            {
+                _proxy in
                 Color.clear
                     .onAppear
                     {
@@ -144,7 +164,8 @@ private extension UnifiedSearchBar
                         fieldHeight = _proxy.size.height
                     }
                     .onChange(of: _proxy.size)
-                    { _, _newSize in
+                    {
+                        _, _newSize in
                         fieldWidth = _newSize.width
                         fieldHeight = _newSize.height
                     }
@@ -152,7 +173,7 @@ private extension UnifiedSearchBar
         )
     }
 
-    // renders the dropdown with suggestions, errors, or loading
+    // render the dropdown with suggestions, errors, or loading
     @ViewBuilder
     func suggestionsDropdown() -> some View
     {
@@ -203,8 +224,12 @@ private extension UnifiedSearchBar
                         VStack(spacing: 0)
                         {
                             ForEach(results)
-                            { _hit in
-                                Button(action: { select(_hit) })
+                            {
+                                _hit in
+                                Button(action:
+                                {
+                                    select(_hit)
+                                })
                                 {
                                     UnifiedSearchRow(
                                         hit: _hit,
@@ -212,12 +237,21 @@ private extension UnifiedSearchBar
                                     )
                                 }
                                 .buttonStyle(.plain)
-                                .onHover
-                                { _hovering in
-                                    hoveredId = _hovering
-                                        ? _hit.id
-                                        : (hoveredId == _hit.id ? nil : hoveredId)
-                                }
+                .onHover
+                {
+                    _hovering in
+                    if _hovering
+                    {
+                        hoveredId = _hit.id
+                    }
+                    else
+                    {
+                        if hoveredId == _hit.id
+                        {
+                            hoveredId = nil
+                        }
+                    }
+                }
                                 Divider()
                                     .overlay(Color.white.opacity(0.06))
                                     .padding(.leading, 52)
@@ -244,25 +278,30 @@ private extension UnifiedSearchBar
         }
     }
 
-    // clears the search field and results
+    // clear the search field and results
     func clear()
     {
         query = ""
         errorMessage = nil
         isSearching = false
         results = []
+        fieldFocused = false // Dismiss keyboard on macOS (HIG requirement)
     }
 
-    // debounces the search input before performing search
+    // debounce the search input before performing search
     func debounceSearch(with raw: String)
     {
-        debounceWorkItem?.cancel()
+        if let _timer = debounceTimer
+        {
+            _timer.invalidate()
+        }
         let _trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         if _trimmed.isEmpty
         {
             errorMessage = nil
             isSearching = false
             results = []
+            debounceTimer = nil
             return
         }
         else
@@ -270,18 +309,14 @@ private extension UnifiedSearchBar
             isSearching = true
             errorMessage = nil
         }
-        let _item = DispatchWorkItem
+        debounceTimer = Timer.scheduledTimer(withTimeInterval: 0.15, repeats: false)
         {
-            performSearch(for: raw)
+            _ in
+            self.performSearch(for: raw)
         }
-        debounceWorkItem = _item
-        DispatchQueue.main.asyncAfter(
-            deadline: .now() + 0.30,
-            execute: _item
-        )
     }
 
-    // performs the actual search using SearchIndex
+    // perform the actual search using SearchIndex
     func performSearch(for raw: String)
     {
         let _q = raw.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -292,7 +327,7 @@ private extension UnifiedSearchBar
             errorMessage = nil
             return
         }
-        guard let username
+        guard let _username = username
         else
         {
             errorMessage = "You must be signed in to search"
@@ -308,21 +343,30 @@ private extension UnifiedSearchBar
         {
             do
             {
-                let _idx = try SearchIndex(username: username)
+                let _idx = try SearchIndex(username: _username)
                 if !indexBuilt
                 {
                     try _idx.build()
-                    DispatchQueue.main.async { indexBuilt = true }
+                    DispatchQueue.main.async
+                    {
+                        indexBuilt = true
+                    }
                 }
                 let _rawHits = try _idx.search(query: _q)
-                let _hits = _rawHits.map
-                { _tuple in
-                    SearchHit(
-                        id: _tuple.0,
-                        type: _tuple.1,
-                        name: _tuple.2,
-                        score: _tuple.3
+                var _hits: [SearchHit] = []
+                for _tuple in _rawHits
+                {
+                    let _id = _tuple.0
+                    let _type = _tuple.1
+                    let _name = _tuple.2
+                    let _score = _tuple.3
+                    let _hit = SearchHit(
+                        id: _id,
+                        type: _type,
+                        name: _name,
+                        score: _score
                     )
+                    _hits.append(_hit)
                 }
                 DispatchQueue.main.async
                 {
@@ -343,7 +387,7 @@ private extension UnifiedSearchBar
         }
     }
 
-    // handles selection of a search result
+    // handle selection of a search result
     func select(_ hit: SearchHit)
     {
         onSelect(hit)

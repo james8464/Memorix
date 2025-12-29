@@ -1,9 +1,4 @@
-//
-//  Move.swift
-//  Memorix
-//
-//  Created by James Durup on 05/10/2025.
-//
+// humanised
 
 import SwiftUI
 import Foundation
@@ -11,13 +6,11 @@ import AppKit
 import SQLite3
 import UniformTypeIdentifiers
 
-// provides SQLITE_TRANSIENT for SQLite3 bindings
 fileprivate let SQLITE_TRANSIENT = unsafeBitCast(
     -1,
     to: sqlite3_destructor_type.self
 )
 
-// drag and drop support for moving folders and sets
 enum DragDropSupport
 {
     struct DragItem: Codable
@@ -26,7 +19,6 @@ enum DragDropSupport
         let name: String
     }
 
-    // creates an item provider for the given node for drag and drop
     static func itemProvider(for node: Node) -> NSItemProvider
     {
         let _drag: DragItem
@@ -38,10 +30,16 @@ enum DragDropSupport
             _drag = DragItem(kind: "set", name: _s.name)
         }
         let _json: String
-        if let _data = try? JSONEncoder().encode(_drag),
-           let _str = String(data: _data, encoding: .utf8)
+        if let _data = try? JSONEncoder().encode(_drag)
         {
-            _json = _str
+            if let _str = String(data: _data, encoding: .utf8)
+            {
+                _json = _str
+            }
+            else
+            {
+                _json = "{\"kind\":\"unknown\",\"name\":\"\"}"
+            }
         }
         else
         {
@@ -50,17 +48,20 @@ enum DragDropSupport
         return NSItemProvider(object: NSString(string: _json))
     }
 
-    // handles a drop by decoding the dragged node and moving it to the destination folder
     @discardableResult
     static func handleDrop(
         providers: [NSItemProvider],
         destinationFolderName: String
     ) -> Bool
     {
-        guard let _provider = providers.first,
-              _provider.hasItemConformingToTypeIdentifier(
-                  UTType.plainText.identifier
-              ) else { return false }
+        guard let _provider = providers.first else
+        {
+            return false
+        }
+        if !_provider.hasItemConformingToTypeIdentifier(UTType.plainText.identifier)
+        {
+            return false
+        }
         _provider.loadItem(
             forTypeIdentifier: UTType.plainText.identifier,
             options: nil
@@ -83,12 +84,18 @@ enum DragDropSupport
             {
                 _text = nil
             }
-            guard let _text,
-                  let _data = _text.data(using: .utf8),
-                  let _drag = try? JSONDecoder().decode(
-                      DragItem.self,
-                      from: _data
-                  ) else { return }
+            guard let _text else
+            {
+                return
+            }
+            guard let _data = _text.data(using: .utf8) else
+            {
+                return
+            }
+            guard let _drag = try? JSONDecoder().decode(DragItem.self, from: _data) else
+            {
+                return
+            }
             let _draggedNode: Node
             if _drag.kind == "folder"
             {
@@ -112,7 +119,10 @@ extension AllSetsActions
 {
     static func move(_ dragged: Node, intoFolderNamed destFolderName: String)
     {
-        guard let _root = resolveUserRoot() else { return }
+        guard let _root = resolveUserRoot() else
+        {
+            return
+        }
         let _fm = FileManager.default
         let _sourceUrl: URL?
         switch dragged
@@ -122,13 +132,19 @@ extension AllSetsActions
         case .set(let _set):
             _sourceUrl = findSetFileURL(named: _set.name, under: _root)
         }
-        guard let _srcUrl = _sourceUrl else { return }
+        guard let _srcUrl = _sourceUrl else
+        {
+            return
+        }
         var _destUrl = findFolderURL(named: destFolderName, under: _root)
         if _destUrl == nil && destFolderName == _root.lastPathComponent
         {
             _destUrl = _root
         }
-        guard let _destFolderUrl = _destUrl else { return }
+        guard let _destFolderUrl = _destUrl else
+        {
+            return
+        }
         switch dragged
         {
         case .folder:
@@ -149,7 +165,7 @@ extension AllSetsActions
             var _isDir: ObjCBool = false
             if _fm.fileExists(atPath: _finalUrl.path, isDirectory: &_isDir)
             {
-                // Show error message and play sound for duplicate folder name
+                // show error message and play sound for duplicate folder name
                 Sound.error()
                 showAlert(
                     "A folder named '\(_srcUrl.lastPathComponent)' already exists in the destination folder.",
@@ -268,7 +284,7 @@ extension AllSetsActions
             var _isDir: ObjCBool = false
             if _fm.fileExists(atPath: _finalUrl.path, isDirectory: &_isDir)
             {
-                // Show error message and play sound for duplicate set name
+                // show error message and play sound for duplicate set name
                 Sound.error()
                 showAlert(
                     "A flashcard set named '\(_baseName)' already exists in the destination folder.",

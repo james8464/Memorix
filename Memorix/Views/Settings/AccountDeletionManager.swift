@@ -1,15 +1,12 @@
+// humanised
+
 import Foundation
 import SQLite3
 
-// Provide SQLITE_TRANSIENT for Swift SQLite3 bindings
 fileprivate let SQLITE_TRANSIENT = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
-
-// MARK: - Account Deletion Manager
 
 class AccountDeletionManager
 {
-    // MARK: - Public Methods
-    
     static func deleteAccount(
         username: String,
         onSuccess: @escaping () -> Void,
@@ -18,7 +15,6 @@ class AccountDeletionManager
     {
         do
         {
-            // Get user ID using centralized database operation
             guard let userData = DatabaseOperations.getUserByUsername(username)
             else
             {
@@ -28,13 +24,15 @@ class AccountDeletionManager
             
             let userId = Int64(userData.id)
             
-            // Get database connection for complex deletion operations
             let _dbURL = try DatabaseManager.ensureDatabaseExists()
             var _db: OpaquePointer?
             
-            guard sqlite3_open(_dbURL.path, &_db) == SQLITE_OK,
-                  let _database = _db
-            else
+            if sqlite3_open(_dbURL.path, &_db) != SQLITE_OK
+            {
+                onError("Failed to open database")
+                return
+            }
+            guard let _database = _db else
             {
                 onError("Failed to open database")
                 return
@@ -45,19 +43,14 @@ class AccountDeletionManager
                 sqlite3_close(_database)
             }
             
-            // Ensure foreign keys are enforced on this connection
             _ = sqlite3_exec(_database, "PRAGMA foreign_keys = ON;", nil, nil, nil)
 
-            // Delete all user data from database
             try deleteUserData(from: _database, userId: userId)
             
-            // Delete user folder from file system
             try deleteUserFolder(username: username)
             
-            // Play success sound
             Sound.success()
             
-            // Call success callback
             onSuccess()
         }
         catch
@@ -65,8 +58,6 @@ class AccountDeletionManager
             onError("Failed to delete account: \(error.localizedDescription)")
         }
     }
-    
-    // MARK: - Private Methods
     
     private static func getUserId(
         from db: OpaquePointer,

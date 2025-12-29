@@ -1,3 +1,5 @@
+// humanised
+
 import Foundation
 import SwiftUI
 import SQLite3
@@ -6,29 +8,27 @@ fileprivate let sqliteTransient = unsafeBitCast(-1, to: sqlite3_destructor_type.
 
 extension MemoryLadder
 {
-
-    // loads and sets up all game data needed for a memory ladder round
     func loadGameData()
     {
         isLoading = true
 
-        guard let username = UserSession.currentUsername
+        guard let _username = UserSession.currentUsername
         else
         {
             isLoading = false
             return
         }
 
-        guard let root = UserSession.getCurrentUserRoot()
+        guard let _root = UserSession.getCurrentUserRoot()
         else
         {
             isLoading = false
             return
         }
 
-        guard let setUrl = AllSetsActions.findSetFileURL(
+        guard let _setUrl = AllSetsActions.findSetFileURL(
             named: set.name,
-            under: root
+            under: _root
         )
         else
         {
@@ -38,9 +38,24 @@ extension MemoryLadder
 
         DispatchQueue.global(qos: .userInitiated).async
         {
-            let cards = MarkupParser.loadFlashcardsFromJSON(
-                fileURL: setUrl
+            let _cards = MarkupParser.loadFlashcardsFromJSON(
+                fileURL: _setUrl
             )
+            
+            // preload all media for cards
+            var _allMediaPaths: [String] = []
+            for _card in _cards
+            {
+                if let _termPath = _card.termMediaPath, !_termPath.isEmpty
+                {
+                    _allMediaPaths.append(_termPath)
+                }
+                if let _defPath = _card.definitionMediaPath, !_defPath.isEmpty
+                {
+                    _allMediaPaths.append(_defPath)
+                }
+            }
+            MediaCache.shared.preloadMedia(paths: _allMediaPaths)
 
             do
             {
@@ -51,10 +66,10 @@ extension MemoryLadder
                 return
             }
 
-            var db: OpaquePointer?
+            var _db: OpaquePointer?
             guard sqlite3_open(
                 DatabaseManager.databaseURL.path,
-                &db
+                &_db
             ) == SQLITE_OK
             else
             {
@@ -63,94 +78,91 @@ extension MemoryLadder
 
             defer
             {
-                if let db
+                if let _db
                 {
-                    sqlite3_close(db)
+                    sqlite3_close(_db)
                 }
             }
 
             _ = sqlite3_exec(
-                db,
+                _db,
                 "PRAGMA foreign_keys = ON;",
                 nil,
                 nil,
                 nil
             )
 
-            if let userId = dbUserId(
-                for: username,
-                db: db
+            if let _userId = dbUserId(
+                for: _username,
+                db: _db
             )
             {
-                var setId: Int64 = 0
-                var stmt: OpaquePointer?
-                let setSql =
+                var _setId: Int64 = 0
+                var _stmt: OpaquePointer?
+                let _setSql =
                     "SELECT id FROM flashcard_sets WHERE user_id=? AND file_path=? LIMIT 1;"
 
                 if sqlite3_prepare_v2(
-                    db,
-                    setSql,
+                    _db,
+                    _setSql,
                     -1,
-                    &stmt,
+                    &_stmt,
                     nil
                 ) == SQLITE_OK
                 {
                     sqlite3_bind_int64(
-                        stmt,
+                        _stmt,
                         1,
-                        sqlite3_int64(userId)
+                        sqlite3_int64(_userId)
                     )
                     sqlite3_bind_text(
-                        stmt,
+                        _stmt,
                         2,
-                        (setUrl.path as NSString).utf8String,
+                        (_setUrl.path as NSString).utf8String,
                         -1,
                         sqliteTransient
                     )
-                    if sqlite3_step(stmt) == SQLITE_ROW
+                    if sqlite3_step(_stmt) == SQLITE_ROW
                     {
-                        setId = sqlite3_column_int64(stmt, 0)
+                        _setId = sqlite3_column_int64(_stmt, 0)
                     }
-                    sqlite3_finalize(stmt)
+                    sqlite3_finalize(_stmt)
                 }
 
-                if setId != 0
+                if _setId != 0
                 {
                     GameSessionTracker.shared.startSession(
-                        userId: userId,
-                        setId: Int(setId),
+                        userId: _userId,
+                        setId: Int(_setId),
                         mode: .memoryLadder
                     )
 
                     DispatchQueue.main.async
                     {
-                        // Session started
-                        self.sessionUserId = userId
-                        self.sessionSetId = Int(setId)
+                        self.sessionUserId = _userId
+                        self.sessionSetId = Int(_setId)
                         self.sessionEnded = false
-
-                        // Session will be created/updated by persistRoundTransactionally() on first round
                     }
                 }
             }
 
             DispatchQueue.main.async
             {
-                self.availableCards = cards
-                self.allAvailableCards = cards
+                self.availableCards = _cards
+                self.allAvailableCards = _cards
                 self.isLoading = false
             }
         }
     }
 
-    // marks start of a memory ladder game
+    // mark start of a memory ladder game
     func startGame()
     {
         gameStarted = true
         generateNewBatch()
     }
 
-    // starts a new batch of cards for a round
+    // start a new batch of cards for a round
     func generateNewBatch()
     {
         let _level = currentLevelData
@@ -175,14 +187,20 @@ extension MemoryLadder
             requestedCount: _requestedBatchSize
         )
 
-        // Deduplicate cards by flashcard ID to prevent duplicate cards in batch
+        // deduplicate cards by flashcard ID to prevent duplicate cards in batch
         var _seenIds = Set<Int>()
-        let _uniqueCards = _selectedCards.filter { card in
-            guard let id = card.flashcardId else { return true }
-            if _seenIds.contains(id) {
+        let _uniqueCards = _selectedCards.filter
+        {
+            _card in
+            guard let _id = _card.flashcardId else
+            {
+                return true
+            }
+            if _seenIds.contains(_id)
+            {
                 return false
             }
-            _seenIds.insert(id)
+            _seenIds.insert(_id)
             return true
         }
 
@@ -201,23 +219,25 @@ extension MemoryLadder
             from: currentBatch
         )
 
-        // Final assertion to catch any remaining duplicates
-        let _ids = orderedBatch.compactMap { $0.flashcardId }
+        // final assertion to catch any remaining duplicates
+        let _ids = orderedBatch.compactMap
+        {
+            $0.flashcardId
+        }
         let _uniqueIds = Set(_ids)
         if _ids.count != _uniqueIds.count
         {
-            // Duplicate card IDs found in orderedBatch
+            // duplicate card IDs found in orderedBatch
         }
 
         currentCardIndex = 0
         showingFront = true
-        // userAnswer removed - using multiple choice now
         roundAborted = false
 
         activateCurrentCard()
     }
 
-    // activates timer for the currently displayed card
+    // activate timer for the currently displayed card
     private func activateCurrentCard()
     {
         timeRemaining = currentLevelData.timeLimit
@@ -226,44 +246,54 @@ extension MemoryLadder
         generateAnswerOptions()
     }
     
-    // generates 4 answer options for the current card (Quiz-style)
+    // generate 4 answer options for the current card (Quiz-style)
     private func generateAnswerOptions()
     {
-        guard let currentCard = currentCard else { return }
+        guard let _currentCard = currentCard else
+        {
+            return
+        }
         
-        let correctAnswer = currentCard.flashcard.definition
+        let _correctAnswer = _currentCard.flashcard.definition
         
-        // Get all available definitions as wrong answers
-        var wrongAnswers = allAvailableCards
-            .map { $0.definition }
-            .filter { $0 != correctAnswer }
+        // get all available definitions as wrong answers
+        var _wrongAnswers = allAvailableCards
+            .map
+            {
+                $0.definition
+            }
+            .filter
+            {
+                $0 != _correctAnswer
+            }
         
-        wrongAnswers.shuffle()
+        _wrongAnswers.shuffle()
         
-        // Create four options: 3 wrong + 1 correct
-        var fourOptions = Array(wrongAnswers.prefix(3))
-        fourOptions.append(correctAnswer)
-        fourOptions.shuffle()
+        // create four options: 3 wrong + 1 correct
+        var _fourOptions = Array(_wrongAnswers.prefix(3))
+        _fourOptions.append(_correctAnswer)
+        _fourOptions.shuffle()
         
-        answerOptions = fourOptions
+        answerOptions = _fourOptions
         selectedAnswerIndex = nil
         isAnswerCorrect = nil
     }
 
-    // starts the countdown timer for user input on the current card
+    // start the countdown timer for user input on the current card
     func startTimer()
     {
         timer?.invalidate()
         isTimerRunning = false
 
         timer = Timer.scheduledTimer(
-            withTimeInterval: 0.1,
+            withTimeInterval: 0.5,
             repeats: true
         )
-        { _ in
+        {
+            _ in
             if self.timeRemaining > 0
             {
-                self.timeRemaining = max(0, self.timeRemaining - 0.1)
+                self.timeRemaining = max(0, self.timeRemaining - 0.5)
             }
             else
             {
@@ -280,20 +310,21 @@ extension MemoryLadder
         isTimerRunning = true
     }
 
-    // resumes the countdown timer after a pause without resetting remaining time
+    // resume the countdown timer after a pause without resetting remaining time
     func resumeTimer()
     {
         timer?.invalidate()
         isTimerRunning = false
 
         timer = Timer.scheduledTimer(
-            withTimeInterval: 0.1,
+            withTimeInterval: 0.5,
             repeats: true
         )
-        { _ in
+        {
+            _ in
             if self.timeRemaining > 0
             {
-                self.timeRemaining = max(0, self.timeRemaining - 0.1)
+                self.timeRemaining = max(0, self.timeRemaining - 0.5)
             }
             else
             {
@@ -339,7 +370,7 @@ extension MemoryLadder
         }
     }
 
-    // processes answer input from user and moves to next card or ends round
+    // process answer input from user and move to next card or end round
     func submitAnswer(isCorrect: Bool? = nil)
     {
         guard let _card = currentCard
@@ -374,7 +405,7 @@ extension MemoryLadder
 
         var _currentCard = orderedBatch[currentCardIndex]
 
-        // Calculate time-adjusted difficulty based on SM2 quality score
+        // calculate time-adjusted difficulty based on SM2 quality score
         let _adjustedDifficulty = calculateTimeAdjustedDifficulty(
             sm2Quality: _quality,
             responseTime: _responseTime,
@@ -387,6 +418,16 @@ extension MemoryLadder
         _currentCard.difficulty = _adjustedDifficulty
         orderedBatch[currentCardIndex] = _currentCard
 
+        // play sound based on answer correctness
+        if _correct
+        {
+            Sound.memoryLadderCorrect()
+        }
+        else
+        {
+            Sound.memoryLadderWrong()
+        }
+
         if !_correct
         {
             handleRehabilitation(for: _card)
@@ -398,53 +439,64 @@ extension MemoryLadder
         {
             currentCardIndex += 1
             showingFront = true
-            // userAnswer removed - using multiple choice now
             activateCurrentCard()
         }
         else
         {
-            // Clear answer state before ending round
+            // clear answer state before ending round
             selectedAnswerIndex = nil
             isAnswerCorrect = nil
             answerOptions = []
             
-            // End round and persist data - results will show only on successful save
-            Task {
+            // play round complete sound
+            Sound.memoryLadderRoundComplete()
+            
+            // end round and persist data - results will show only on successful save
+            Task
+            {
                 await endRound()
             }
         }
     }
     
-    // handles multiple choice answer selection (Quiz-style)
+    // handle multiple choice answer selection (Quiz-style)
     func selectAnswerOption(index: Int)
     {
-        guard selectedAnswerIndex == nil else { return }
+        guard selectedAnswerIndex == nil else
+        {
+            return
+        }
         
         selectedAnswerIndex = index
         
-        guard let currentCard = currentCard else { return }
+        guard let _currentCard = currentCard else
+        {
+            return
+        }
         
-        let chosenAnswer = answerOptions[index]
-        let isCorrect = chosenAnswer == currentCard.flashcard.definition
+        let _chosenAnswer = answerOptions[index]
+        let _isCorrect = _chosenAnswer == _currentCard.flashcard.definition
         
-        isAnswerCorrect = isCorrect
+        isAnswerCorrect = _isCorrect
         
-        // Auto-advance after 0.3 seconds
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
-            self.submitAnswer(isCorrect: isCorrect)
-            // Reset state after submission to ensure clean round ending
+        // auto-advance after 0.3 seconds
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3)
+        {
+            self.submitAnswer(isCorrect: _isCorrect)
+            // reset state after submission to ensure clean round ending
             self.selectedAnswerIndex = nil
             self.isAnswerCorrect = nil
         }
     }
 
-    // updates the numeric score for the current batch/round
+    // update the numeric score for the current batch/round
     func updateRoundScore()
     {
         let _correctCount = orderedBatch.filter
         {
             $0.isCorrect == true
-        }.count
+        }
+        .count
 
         let _totalCount = orderedBatch.count
 
@@ -453,7 +505,7 @@ extension MemoryLadder
             : 0
     }
 
-    // finalises a round and processes promotion/demotion logic
+    // finalise a round and process promotion/demotion logic
     func endRound() async
     {
         let _summary = calculateRoundSummary()
@@ -464,17 +516,18 @@ extension MemoryLadder
 
         switch roundResult
         {
-            case .promote:
-                if currentLevel < LadderLevel.levels.count
-                {
-                    currentLevel += 1
-                }
-            case .demote:
-                if currentLevel > 1
-                {
-                    currentLevel -= 1
-                }
-            default: break
+        case .promote:
+            if currentLevel < LadderLevel.levels.count
+            {
+                currentLevel += 1
+            }
+        case .demote:
+            if currentLevel > 1
+            {
+                currentLevel -= 1
+            }
+        default:
+            break
         }
 
         await persistRoundTransactionally(
@@ -483,10 +536,10 @@ extension MemoryLadder
         )
     }
 
-    // persists all round data in a single atomic database transaction
+    // persist all round data in a single atomic database transaction
     func persistRoundTransactionally(summary: RoundSummary, levelUsed: Int) async
     {
-        // Guard against duplicate persistence
+        // guard against duplicate persistence
         guard !hasPersistedThisRound else
         {
             return
@@ -505,18 +558,20 @@ extension MemoryLadder
             return
         }
 
-        // Call DAO synchronously on background queue
-        let _result = await withCheckedContinuation { continuation in
+        // call DAO synchronously on background queue
+        let _result = await withCheckedContinuation
+        {
+            _continuation in
             DatabaseManager.databaseQueue.async
             {
-                let result = LadderSessionDao.shared.persistRoundTransactionally(
+                let _result = LadderSessionDao.shared.persistRoundTransactionally(
                     userId: _userId,
                     setId: _setId,
                     level: levelUsed,
                     summary: summary,
                     cards: self.orderedBatch
                 )
-                continuation.resume(returning: result)
+                _continuation.resume(returning: _result)
             }
         }
 
@@ -524,22 +579,22 @@ extension MemoryLadder
         {
             switch _result
             {
-                case .success(let _ids):
-                    let (_sessionId, _roundId) = _ids
-                    self.currentSessionId = _sessionId
-                    self.currentRoundId = _roundId
-                    self.hasPersistedThisRound = true
-                    self.showResults = true
-                case .failure(let _error):
-                    self.saveErrorMessage = _error.message
-                    self.showSaveError = true
-                    self.hasPersistedThisRound = false
-                    // Don't show results on database failure - user should retry
+            case .success(let _ids):
+                let (_sessionId, _roundId) = _ids
+                self.currentSessionId = _sessionId
+                self.currentRoundId = _roundId
+                self.hasPersistedThisRound = true
+                self.showResults = true
+            case .failure(let _error):
+                self.saveErrorMessage = _error.message
+                self.showSaveError = true
+                self.hasPersistedThisRound = false
+                // don't show results on database failure - user should retry
             }
         }
     }
 
-    // retries saving the round data after a failed attempt
+    // retry saving the round data after a failed attempt
     func retrySaveRound() async
     {
         guard let _summary = roundSummary
@@ -568,7 +623,7 @@ extension MemoryLadder
         let lastReviewed: Double
     }
 
-    // loads and returns SM-2 progress data for a user and flashcard set
+    // load and return SM-2 progress data for a user and flashcard set
     private func prefetchSm2(for userId: Int, setId: Int) -> [Int: Any]
     {
         var _snapshots: [Int: Any] = [:]
@@ -653,7 +708,7 @@ extension MemoryLadder
                 )?.timeIntervalSince1970 ?? 0
                 : 0
 
-            // Populate flashcard ID cache
+            // populate flashcard ID cache
             if let _term = _termText, let _definition = _definitionText
             {
                 let _termStr = String(cString: _term)
@@ -662,37 +717,43 @@ extension MemoryLadder
                 flashcardIds[_cacheKey] = _flashcardId
             }
 
-            _snapshots[_flashcardId] = [
-                "nextDueAt": _nextDueAt,
-                "intervalDays": _intervalDays,
-                "easeFactor": _easeFactor,
-                "lastReviewed": _lastReviewed
-            ]
+            _snapshots[_flashcardId] =
+                [
+                    "nextDueAt": _nextDueAt,
+                    "intervalDays": _intervalDays,
+                    "easeFactor": _easeFactor,
+                    "lastReviewed": _lastReviewed
+                ]
         }
         sqlite3_finalize(_stmt)
         return _snapshots
     }
 
-    // maps SM-2 quality value from int to evaluation for scheduling
+    // map SM-2 quality value from int to evaluation for scheduling
     private func evaluationFromQuality(_ q: Int) -> Evaluation
     {
         switch q
         {
-        case 5: return Evaluation(score: .perfect)
-        case 4: return Evaluation(score: .good)
-        case 3: return Evaluation(score: .hard)
-        case 2: return Evaluation(score: .nearMiss)
-        default: return Evaluation(score: .blackout)
+        case 5:
+            return Evaluation(score: .perfect)
+        case 4:
+            return Evaluation(score: .good)
+        case 3:
+            return Evaluation(score: .hard)
+        case 2:
+            return Evaluation(score: .nearMiss)
+        default:
+            return Evaluation(score: .blackout)
         }
     }
 
-    // aborts a round, optionally persisting results if any progress was made
+    // abort a round, optionally persisting results if any progress was made
     func abortRound()
     {
         guard gameStarted,
               !gameEnded,
               !roundAborted,
-              !hasPersistedThisRound  // Don't abort if already persisted successfully
+              !hasPersistedThisRound  // don't abort if already persisted successfully
         else
         {
             return
@@ -727,7 +788,8 @@ extension MemoryLadder
 
             switch _result
             {
-            case .success(_): break
+            case .success(_):
+                break
             case .failure(_):
                 break
             }
@@ -735,7 +797,7 @@ extension MemoryLadder
     }
 
 
-    // fully ends a session/game and ensures all state is cleanly exited
+    // fully end a session/game and ensure all state is cleanly exited
     func endGame()
     {
         gameEnded = true
@@ -743,7 +805,7 @@ extension MemoryLadder
         endSession()
     }
 
-    // resets all round/game state back to start
+    // reset all round/game state back to start
     func resetGame()
     {
         currentLevel = 1
@@ -754,11 +816,8 @@ extension MemoryLadder
         timeRemaining = 0
         gameStarted = false
         gameEnded = false
-        // userAnswer removed - using multiple choice now
-        // showAnswer removed - using multiple choice now
         isCorrect = false
         roundScore = 0
-        // showRoundResult removed - using showResults now
         roundResult = .hold
         roundSummary = nil
         totalMsBudget = 0
@@ -768,15 +827,21 @@ extension MemoryLadder
         timer?.invalidate()
     }
 
-    // ends the memory ladder session and updates session/end in db
+    // end the memory ladder session and update session/end in db
     func endSession()
     {
-        guard !sessionEnded else { return }
-        guard let _uid = sessionUserId, let _sid = sessionSetId else { return }
+        guard !sessionEnded else
+        {
+            return
+        }
+        guard let _uid = sessionUserId, let _sid = sessionSetId else
+        {
+            return
+        }
         
         sessionEnded = true
         
-        // Open database connection
+        // open database connection
         do
         {
             _ = try DatabaseManager.ensureDatabaseExists()
@@ -791,22 +856,25 @@ extension MemoryLadder
         {
             return
         }
-        defer { sqlite3_close(_db) }
+        defer
+        {
+            sqlite3_close(_db)
+        }
         _ = sqlite3_exec(_db, "PRAGMA foreign_keys = ON;", nil, nil, nil)
         
-        // End the session in the database first (sets ended_at)
-        // Only proceed if session was actually ended
+        // end the session in the database first (sets ended_at)
+        // only proceed if session was actually ended
         guard LadderSessionDao.shared.endActiveSessionWithConnection(
             db: _db,
             userId: _uid,
             setId: _sid
         ) != nil else
         {
-            // No active session to end - user likely exited without starting
+            // no active session to end - user likely exited without starting
             return
         }
         
-        // Then call GameSessionTracker which will check achievements
+        // then call GameSessionTracker which will check achievements
         GameSessionTracker.shared.endSessionWithConnection(
             db: _db,
             userId: _uid,
@@ -815,21 +883,21 @@ extension MemoryLadder
         )
     }
 
-    // resets all state and loads new set/session data for a deck
+    // reset all state and load new set/session data for a deck
     func startSession(for set: FlashcardSet)
     {
         resetGame()
         loadGameData()
     }
 
-    // predicts probability of user success on a card using Rasch
+    // predict probability of user success on a card using Rasch
     func predictedP(theta: Double, d: Double) -> Double
     {
         let _raw = 1.0 / (1.0 + exp(-(theta - d)))
         return max(0.05, min(0.95, _raw))
     }
 
-    // predicts probability of user success for a flashcard using cached value or 0
+    // predict probability of user success for a flashcard using cached value or 0
     func predictedP(for flashcard: Flashcard) -> Double
     {
         guard let _flashcardId = getCachedFlashcardId(for: flashcard)
@@ -842,14 +910,14 @@ extension MemoryLadder
         return predictedP(theta: userTheta, d: _difficulty)
     }
 
-    // gets the flashcard id from cache for the given card (no DB query)
+    // get the flashcard id from cache for the given card (no DB query)
     private func getCachedFlashcardId(for flashcard: Flashcard) -> Int?
     {
         let _cacheKey = "\(flashcard.term)|\(flashcard.definition)"
         return flashcardIds[_cacheKey]
     }
 
-    // gets the flashcard id from the db for the given card in this set if it exists
+    // get the flashcard id from the db for the given card in this set if it exists
     private func getFlashcardId(for flashcard: Flashcard) -> Int?
     {
         guard let _ = sessionUserId,
@@ -917,7 +985,7 @@ extension MemoryLadder
         let flashcardId: Int?
     }
 
-    // scores each available card and picks those best fit for the round
+    // score each available card and pick those best fit for the round
     private func scoreAndSelectCardsWithFallback(requestedCount: Int) -> ([ScoredCard], Int)
     {
         var _scoredCards: [ScoredCard] = []
@@ -928,7 +996,10 @@ extension MemoryLadder
             _scoredCards.append(_score)
         }
 
-        _scoredCards.sort { $0.score > $1.score }
+        _scoredCards.sort
+        {
+            $0.score > $1.score
+        }
 
         var _selected = Array(_scoredCards.prefix(requestedCount))
         var _effectiveCount = _selected.count
@@ -966,7 +1037,7 @@ extension MemoryLadder
         return (_selected, _effectiveCount)
     }
 
-    // calculates a composite score for the flashcard based on learning priorities
+    // calculate a composite score for the flashcard based on learning priorities
     private func calculateCardScore(for flashcard: Flashcard, id: Int?) -> ScoredCard
     {
         let _urgency = calculateUrgency(for: flashcard, id: id)
@@ -991,7 +1062,7 @@ extension MemoryLadder
         )
     }
 
-    // returns card urgency based on when it should next be reviewed (SM2)
+    // return card urgency based on when it should next be reviewed (SM2)
     private func calculateUrgency(for flashcard: Flashcard, id: Int?) -> Double
     {
         guard let _id = id,
@@ -1017,14 +1088,14 @@ extension MemoryLadder
         }
     }
 
-    // returns target gap from predicted probability to desired target
+    // return target gap from predicted probability to desired target
     private func calculateGapToTarget(for flashcard: Flashcard, id: Int?) -> Double
     {
         let _pred = predictedP(for: flashcard)
         return abs(_pred - targetProbability)
     }
 
-    // returns a value representing retention stability for this card
+    // return a value representing retention stability for this card
     private func calculateStability(for flashcard: Flashcard, id: Int?) -> Double
     {
         guard let _id = id,
@@ -1037,7 +1108,7 @@ extension MemoryLadder
         return min(1.0, _interval / 365.0)
     }
 
-    // computes novelty (how long since last shown) for a card
+    // compute novelty (how long since last shown) for a card
     private func calculateNovelty(for flashcard: Flashcard, id: Int?) -> Double
     {
         guard let _id = id,
@@ -1052,7 +1123,7 @@ extension MemoryLadder
         return min(1.0, _days / 7.0)
     }
 
-    // creates a round order for cards to optimise recall and difficulty throughout
+    // create a round order for cards to optimise recall and difficulty throughout
     private func createOptimalSequence(from cards: [LadderCard]) -> [LadderCard]
     {
         guard !cards.isEmpty
@@ -1085,12 +1156,21 @@ extension MemoryLadder
         let _middle = Array(_withProb[_midStart..<_midEnd])
         let _final = Array(_withProb.suffix(_finalCount))
 
-        return _first.map { $0.card }
-            + _middle.map { $0.card }
-            + _final.map { $0.card }
+        return _first.map
+        {
+            $0.card
+        }
+            + _middle.map
+        {
+            $0.card
+        }
+            + _final.map
+        {
+            $0.card
+        }
     }
 
-    // re-inserts incorrectly answered card at a future position for repetition
+    // re-insert incorrectly answered card at a future position for repetition
     private func handleRehabilitation(for card: LadderCard)
     {
         let _remaining = orderedBatch.count - currentCardIndex - 1
@@ -1110,19 +1190,29 @@ extension MemoryLadder
         orderedBatch.insert(_rehabCard, at: _insertIdx)
     }
 
-    // builds overall metrics for a round and determines promotion/demotion/hold
+    // build overall metrics for a round and determine promotion/demotion/hold
     private func calculateRoundSummary() -> RoundSummary
     {
         let _budget = currentLevelData.timeLimit
-        let _answered = orderedBatch.filter { $0.isCorrect != nil }
+        let _answered = orderedBatch.filter
+        {
+            $0.isCorrect != nil
+        }
         let _cardsAnswered = _answered.count
-        let _cardsCorrect = _answered.filter { $0.isCorrect == true }.count
+        let _cardsCorrect = _answered.filter
+        {
+            $0.isCorrect == true
+        }
+        .count
 
         let _accuracy = _cardsAnswered > 0
             ? Double(_cardsCorrect) / Double(_cardsAnswered)
             : 0
 
-        let _times = _answered.compactMap { $0.responseTime }
+        let _times = _answered.compactMap
+        {
+            $0.responseTime
+        }
         let _avg = _times.isEmpty
             ? 0
             : _times.reduce(0, +) / Double(_times.count)
@@ -1137,7 +1227,8 @@ extension MemoryLadder
             let _var = _times.map
             {
                 pow($0 - _avg, 2)
-            }.reduce(0, +) / Double(_times.count - 1)
+            }
+            .reduce(0, +) / Double(_times.count - 1)
             _std = sqrt(_var)
         }
 
@@ -1173,7 +1264,7 @@ extension MemoryLadder
         )
     }
 
-    // maps correctness+speed to SM2 quality 5..2 only (for this mode)
+    // map correctness+speed to SM2 quality 5..2 only (for this mode)
     private func sm2Quality(correct: Bool, elapsedMs: Int, budgetMs: Int) -> Int
     {
         if correct
@@ -1199,7 +1290,7 @@ extension MemoryLadder
 
 }
 
-// returns user database id for a given username
+// return user database id for a given username
 func dbUserId(for username: String, db: OpaquePointer?) -> Int?
 {
     var _stmt: OpaquePointer?

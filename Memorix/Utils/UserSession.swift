@@ -1,7 +1,7 @@
+// humanised
+
 import Foundation
 
-// simple session management - stores current user in UserDefaults
-// call setCurrentUsername() on login, read currentUsername elsewhere
 enum UserSession
 {
     private static let usernameKey = "UserSession.currentUsername"
@@ -14,65 +14,56 @@ enum UserSession
         }
     }
 
-    static func setCurrentUsername(_ username: String?)
+    static func setCurrentUsername(_ _username: String?)
     {
-        let defaults = UserDefaults.standard
+        let _defaults = UserDefaults.standard
         
-        // only store non-empty usernames
-        if let username, !username.isEmpty
+        if let _username, !_username.isEmpty
         {
-            defaults.set(username, forKey: usernameKey)
+            _defaults.set(_username, forKey: usernameKey)
         }
         else
         {
-            // clear any existing session
-            defaults.removeObject(forKey: usernameKey)
+            _defaults.removeObject(forKey: usernameKey)
         }
     }
     
-    // MARK: - user path helpers
-    
-    // get user's root directory - nil if not logged in
     static func getCurrentUserRoot() -> URL?
     {
-        guard let username = currentUsername else 
+        guard let _username = currentUsername else
         {
             return nil
         }
-        return DatabaseManager.userFolderURL(username: username)
+        return DatabaseManager.userFolderURL(username: _username)
     }
     
-    // find a specific flashcard set for current user
     static func getSetURL(for setName: String) -> URL?
     {
-        guard let root = getCurrentUserRoot() else 
+        guard let _root = getCurrentUserRoot() else
         {
             return nil
         }
         
-        // let AllSetsActions handle the actual file searching
-        return AllSetsActions.findSetFileURL(named: setName, under: root)
+        return AllSetsActions.findSetFileURL(named: setName, under: _root)
     }
     
-    // find a folder within current user's directory
     static func getFolderURL(for folderName: String) -> URL?
     {
-        guard let root = getCurrentUserRoot() else 
+        guard let _root = getCurrentUserRoot() else
         {
             return nil
         }
-        return AllSetsActions.findFolderURL(named: folderName, under: root)
+        return AllSetsActions.findFolderURL(named: folderName, under: _root)
     }
     
-    // getter for the path to the user's settings file
     static func getUserSettingsURL() -> URL?
     {
-        guard let username = currentUsername else 
+        guard let _username = currentUsername else
         {
             return nil
         }
         
-        let userRoot = DatabaseManager.userFolderURL(username: username)
-        return userRoot.appendingPathComponent("userSettings.json")
+        let _userRoot = DatabaseManager.userFolderURL(username: _username)
+        return _userRoot.appendingPathComponent("userSettings.json")
     }
 }

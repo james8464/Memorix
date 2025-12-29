@@ -1,16 +1,8 @@
-//
-//  QuizModels.swift
-//  Memorix
-//
-//  Created by James Durup on 05/10/2025.
-//
+// humanised
 
 import SwiftUI
 import Foundation
 
-// MARK: - Quiz-specific formatting helpers
-
-/// Parse saved markup for quiz display with quiz-specific defaults
 func quizParseSavedMarkup(_ inputString: String) -> AttributedString
 {
     return MarkupParser.parseSavedMarkup(
@@ -21,48 +13,53 @@ func quizParseSavedMarkup(_ inputString: String) -> AttributedString
     )
 }
 
-/// Strip all formatting from text for quiz comparisons
 func quizStripped(_ inputString: String) -> String
 {
     return MarkupParser.stripMarkup(inputString)
 }
 
-// MARK: - Data Structures
-
-// A simple struct representing a flashcard with a term and definition
 public struct Flashcard
 {
     let term: String
     let definition: String
+    let termMediaPath: String?
+    let definitionMediaPath: String?
 
-    // Get the term with formatting applied for display
+    init(term: String, definition: String, termMediaPath: String? = nil, definitionMediaPath: String? = nil)
+    {
+        self.term = term
+        self.definition = definition
+        self.termMediaPath = termMediaPath
+        self.definitionMediaPath = definitionMediaPath
+    }
+
     var formattedTerm: AttributedString
     {
         return quizParseSavedMarkup(term)
     }
     
-    // Get the definition with formatting applied for display
+    // get the definition with formatting applied for display
     var formattedDefinition: AttributedString
     {
         return quizParseSavedMarkup(definition)
     }
 
-    // Get the term without any formatting for comparisons
+    // get the term without any formatting for comparisons
     var plainTerm: String
     {
-        let stripped = quizStripped(term)
-        return stripped.trimmingCharacters(in: .whitespacesAndNewlines)
+        let _stripped = quizStripped(term)
+        return _stripped.trimmingCharacters(in: .whitespacesAndNewlines)
     }
     
-    // Get the definition without any formatting for comparisons
+    // get the definition without any formatting for comparisons
     var plainDefinition: String
     {
-        let stripped = quizStripped(definition)
-        return stripped.trimmingCharacters(in: .whitespacesAndNewlines)
+        let _stripped = quizStripped(definition)
+        return _stripped.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 }
 
-// A simple class to hold information about a game session
+// simple class to hold information about a game session
 class GameSession
 {
     let deckName: String
@@ -75,7 +72,7 @@ class GameSession
     }
 }
 
-// A class for quiz sessions that extends GameSession
+// class for quiz sessions that extends GameSession
 class QuizSession: GameSession
 {
     let totalQuestions: Int
@@ -103,7 +100,7 @@ class QuizSession: GameSession
     }
 }
 
-// A struct to hold quiz summary information
+// struct to hold quiz summary information
 struct QuizSummary
 {
     let totalReviewed: Int

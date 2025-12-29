@@ -1,9 +1,4 @@
-//
-//  Rename.swift
-//  Memorix
-//
-//  Created by James Durup on 05/10/2025.
-//
+// humanised
 
 import SwiftUI
 import Foundation
@@ -15,7 +10,6 @@ fileprivate let SQLITE_TRANSIENT = unsafeBitCast(
     to: sqlite3_destructor_type.self
 )
 
-// renames a folder or set node
 extension AllSetsActions
 {
     static func rename(_ node: Node)
@@ -36,7 +30,6 @@ extension AllSetsActions
             return
         }
         
-        // Check if item is locked and require password
         let itemType: String
         let itemName: String
         switch node
@@ -49,14 +42,12 @@ extension AllSetsActions
             itemName = set.name
         }
         
-        // Require unlock before rename
         requireUnlockIfLocked(itemType: itemType, itemName: itemName, username: username)
         {
             performRename(node: node, root: _root)
         }
     }
     
-    // performs the actual rename after unlock verification
     private static func performRename(node: Node, root: URL)
     {
         switch node
@@ -291,21 +282,30 @@ extension AllSetsActions
 {
     static func rr_resolveUserRoot() -> URL?
     {
-        guard let _username = UserSession.currentUsername else { return nil }
+        guard let _username = UserSession.currentUsername else
+        {
+            return nil
+        }
         return DatabaseManager.userFolderURL(username: _username)
     }
 
     // finds a folder URL by name under a root
     static func rr_findFolderURL(named name: String, under root: URL) -> URL?
     {
-        if root.lastPathComponent == name { return root }
+        if root.lastPathComponent == name
+        {
+            return root
+        }
         let _fm = FileManager.default
         let _keys: Set<URLResourceKey> = [.isDirectoryKey]
         guard let _enumerator = _fm.enumerator(
             at: root,
             includingPropertiesForKeys: Array(_keys),
             options: [.skipsHiddenFiles, .skipsPackageDescendants]
-        ) else { return nil }
+        ) else
+        {
+            return nil
+        }
         for case let _url as URL in _enumerator
         {
             if let _values = try? _url.resourceValues(forKeys: _keys),
@@ -327,7 +327,10 @@ extension AllSetsActions
             at: root,
             includingPropertiesForKeys: Array(_keys),
             options: [.skipsHiddenFiles, .skipsPackageDescendants]
-        ) else { return nil }
+        ) else
+        {
+            return nil
+        }
         for case let _url as URL in _enumerator
         {
             if let _values = try? _url.resourceValues(forKeys: _keys),
@@ -346,9 +349,18 @@ extension AllSetsActions
     static func rr_isValidFolderName(_ name: String) -> Bool
     {
         let _trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        if _trimmed.isEmpty { return false }
-        if _trimmed.contains("/") || _trimmed.contains(":") { return false }
-        if _trimmed == "." || _trimmed == ".." { return false }
+        if _trimmed.isEmpty
+        {
+            return false
+        }
+        if _trimmed.contains("/") || _trimmed.contains(":")
+        {
+            return false
+        }
+        if _trimmed == "." || _trimmed == ".."
+        {
+            return false
+        }
         return true
     }
 
@@ -442,7 +454,10 @@ extension AllSetsActions
         var _parent: Int32? = nil
         for _name in components
         {
-            if _name.isEmpty { continue }
+            if _name.isEmpty
+            {
+                continue
+            }
             let _sql: String
             if _parent == nil
             {

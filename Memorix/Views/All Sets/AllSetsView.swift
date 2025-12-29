@@ -1,10 +1,9 @@
+// humanised
+
 import SwiftUI
 import UniformTypeIdentifiers
 import AppKit
 
-// MARK: - Models
-
-/// A node represents either a folder (with children) or a flashcard set (leaf).
 enum Node: Identifiable, Hashable
 {
     case folder(Folder)
@@ -14,8 +13,10 @@ enum Node: Identifiable, Hashable
     {
         switch self
         {
-        case .folder(let f): return f.id
-        case .set(let s): return s.id
+        case .folder(let _f):
+            return _f.id
+        case .set(let _s):
+            return _s.id
         }
     }
 
@@ -23,8 +24,10 @@ enum Node: Identifiable, Hashable
     {
         switch self
         {
-        case .folder(let f): return f.name
-        case .set(let s): return s.name
+        case .folder(let _f):
+            return _f.name
+        case .set(let _s):
+            return _s.name
         }
     }
 
@@ -32,14 +35,23 @@ enum Node: Identifiable, Hashable
     {
         switch self
         {
-        case .folder(let f): return f.children
-        case .set: return []
+        case .folder(let _f):
+            return _f.children
+        case .set:
+            return []
         }
     }
 
     var isFolder: Bool
     {
-        if case .folder = self { return true } else { return false }
+        if case .folder = self
+        {
+            return true
+        }
+        else
+        {
+            return false
+        }
     }
 }
 
@@ -69,22 +81,24 @@ struct FlashcardSet: Identifiable, Hashable
     }
 }
 
-// MARK: - Column Browser View
+// column browser view
 
 struct AllSetsView: View
 {
     @State private var roots: [Node] = []
 
-    // Tracks a path of selected nodes for each column
+    // tracks a path of selected nodes for each column
     @State private var selectionPath: [Node] = []
     
-    // Width of each column, adjustable by user
+    // width of each column, adjustable by user
     @State private var columnWidth: CGFloat = 260
 
     @State private var navObserver: Any? = nil
-    @Environment(\.colorScheme) private var colorScheme
 
-    private var sessionUsername: String? { UserSession.currentUsername }
+    private var sessionUsername: String?
+    {
+        UserSession.currentUsername
+    }
 
     private var usernameForTitle: String
     {
@@ -100,15 +114,15 @@ struct AllSetsView: View
                 VStack(spacing: 16)
                 {
                     AppSearchBar(username: sessionUsername)
-                    { hit in
-                        selectSearchHit(hit)
+                    { _hit in
+                        selectSearchHit(_hit)
                     }
                     .frame(maxWidth: .infinity)
-                    .padding(.top, 8)
+                    .padding(.top, 24)
                     .padding(.horizontal, 16)
                     .zIndex(1000)
 
-                    // Middle: columns + detail
+                    // middle: columns + detail
                     HStack(spacing: 16)
                     {
                         ColumnBrowser(
@@ -123,19 +137,20 @@ struct AllSetsView: View
                     .padding(.horizontal, 16)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
 
-                    // Bottom toolbar row for actions
+                    // bottom toolbar row for actions
                     BottomToolbar(sessionUsername: sessionUsername, selectionPath: selectionPath)
-                        .padding(.horizontal, 16)
-                        .padding(.bottom, 16)
+                    .padding(.horizontal, 16)
+                    .padding(.bottom, 16)
                 }
             }
+            .ignoresSafeArea(.container, edges: .top)
             .navigationTitle("All Sets")
             .onAppear
             {
                 loadUserRoot()
-                if let hit = SearchNavigationCoordinator.shared.pendingHit
+                if let _hit = SearchNavigationCoordinator.shared.pendingHit
                 {
-                    selectSearchHit(hit)
+                    selectSearchHit(_hit)
                     SearchNavigationCoordinator.shared.pendingHit = nil
                 }
             }
@@ -144,10 +159,10 @@ struct AllSetsView: View
                 loadUserRoot()
             }
             .onReceive(NotificationCenter.default.publisher(for: .navigateToAllSetsRequested))
-            { notification in
-                if let hit = notification.object as? SearchHit
+            { _notification in
+                if let _hit = _notification.object as? SearchHit
                 {
-                    selectSearchHit(hit)
+                    selectSearchHit(_hit)
                 }
             }
         }
@@ -156,77 +171,84 @@ struct AllSetsView: View
     // loads the current user's root folder and initialises the browser state
     private func loadUserRoot()
     {
-        guard let username = sessionUsername
+        guard let _username = sessionUsername
         else
         {
             roots = []
             return
         }
-        let fm = FileManager.default
-        // Resolve Application Support directory for the app
-        guard let appSupport = try? fm.url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
+        let _fm = FileManager.default
+        // resolve Application Support directory for the app
+        guard let _appSupport = try? _fm.url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
         else
         {
             roots = []
             return
         }
-        // Build: Application Support/appData/<username>
-        let base = appSupport.appendingPathComponent("appData", isDirectory: true).appendingPathComponent(username, isDirectory: true)
-        // Create the directory if missing (simple, no heavy error handling)
-        _ = try? fm.createDirectory(at: base, withIntermediateDirectories: true)
-        // Load directory contents recursively into Node models
-        roots = [loadFolder(at: base)]
-        if let root = roots.first
+        // build: Application Support/appData/<username>
+        let _base = _appSupport.appendingPathComponent("appData", isDirectory: true).appendingPathComponent(_username, isDirectory: true)
+        // create the directory if missing (simple, no heavy error handling)
+        _ = try? _fm.createDirectory(at: _base, withIntermediateDirectories: true)
+        // load directory contents recursively into Node models
+        roots = [loadFolder(at: _base)]
+        if let _root = roots.first
         {
-            selectionPath = [root]
+            selectionPath = [_root]
         }
     }
 
     // loads a folder recursively from disk into a node tree
     private func loadFolder(at url: URL) -> Node
     {
-        let fm = FileManager.default
-        let name = url.lastPathComponent
-        var children: [Node] = []
-        if let items = try? fm.contentsOfDirectory(at: url, includingPropertiesForKeys: [.isDirectoryKey], options: [.skipsHiddenFiles])
+        let _fm = FileManager.default
+        let _name = url.lastPathComponent
+        var _children: [Node] = []
+        if let _items = try? _fm.contentsOfDirectory(at: url, includingPropertiesForKeys: [.isDirectoryKey], options: [.skipsHiddenFiles])
         {
-            for item in items
+            for _item in _items
             {
-                let isDir = (try? item.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) ?? false
-                if isDir
+                let _isDir = (try? _item.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) ?? false
+                if _isDir
                 {
-                    children.append(loadFolder(at: item))
+                    _children.append(loadFolder(at: _item))
                 }
                 else
                 {
-                    // Skip userSettings.json file
-                    if item.lastPathComponent != "userSettings.json" {
-                        children.append(.set(FlashcardSet(name: item.deletingPathExtension().lastPathComponent)))
+                    // skip userSettings.json file
+                    if _item.lastPathComponent != "userSettings.json"
+                    {
+                        _children.append(.set(FlashcardSet(name: _item.deletingPathExtension().lastPathComponent)))
                     }
                 }
             }
         }
-        return .folder(Folder(name: name, children: children.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }))
+        return .folder(Folder(name: _name, children: _children.sorted
+        {
+            $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending
+        }))
     }
     
     // selects a search result and navigates to it in the column browser
     private func selectSearchHit(_ hit: SearchHit)
     {
-        guard let username = sessionUsername else { return }
+        guard let _username = sessionUsername else
+        {
+            return
+        }
         DispatchQueue.global(qos: .userInitiated).async
         {
             do
             {
-                let idx = try SearchIndex(username: username)
-                let segments = try idx.pathForNode(id: hit.id)
+                let _idx = try SearchIndex(username: _username)
+                let _segments = try _idx.pathForNode(id: hit.id)
                 DispatchQueue.main.async
                 {
-                    navigateToPath(segments)
+                    navigateToPath(_segments)
                 }
             }
             catch
             {
-                // Optionally handle error
+                // optionally handle error
             }
         }
     }
@@ -234,49 +256,74 @@ struct AllSetsView: View
     // navigates to a sequence of path segments in the column browser
     private func navigateToPath(_ segments: [(type: String, name: String)])
     {
-        guard !roots.isEmpty else { return }
-        var newPath: [Node] = []
-        let rootNode = roots[0]
-        if let first = segments.first, rootNode.name == first.name
+        guard !roots.isEmpty else
         {
-            newPath.append(rootNode)
+            return
+        }
+        var _newPath: [Node] = []
+        let _rootNode = roots[0]
+        if let _first = segments.first, _rootNode.name == _first.name
+        {
+            _newPath.append(_rootNode)
         }
         else
         {
-            newPath.append(rootNode)
+            _newPath.append(_rootNode)
         }
-        var currentNode = newPath[0]
-        for seg in segments.dropFirst()
+        var _currentNode = _newPath[0]
+        for _seg in segments.dropFirst()
         {
-            let children = currentNode.children
-            if seg.type == "folder"
+            let _children = _currentNode.children
+            if _seg.type == "folder"
             {
-                if let next = children.first(where: { node in
-                    if case .folder(let f) = node { return f.name == seg.name } else { return false }
+                if let _next = _children.first(where:
+                { _node in
+                    if case .folder(let _f) = _node
+                    {
+                        return _f.name == _seg.name
+                    }
+                    else
+                    {
+                        return false
+                    }
                 })
                 {
-                    newPath.append(next)
-                    currentNode = next
+                    _newPath.append(_next)
+                    _currentNode = _next
                 }
-                else { break }
+                else
+                {
+                    break
+                }
             }
             else
             {
-                if let next = children.first(where: { node in
-                    if case .set(let s) = node { return s.name == seg.name } else { return false }
+                if let _next = _children.first(where:
+                { _node in
+                    if case .set(let _s) = _node
+                    {
+                        return _s.name == _seg.name
+                    }
+                    else
+                    {
+                        return false
+                    }
                 })
                 {
-                    newPath.append(next)
-                    currentNode = next
+                    _newPath.append(_next)
+                    _currentNode = _next
                 }
-                else { break }
+                else
+                {
+                    break
+                }
             }
         }
-        selectionPath = newPath
+        selectionPath = _newPath
     }
 }
 
-// MARK: - Column Browser Implementation
+// column browser implementation
 
 fileprivate struct ColumnBrowser: View
 {
@@ -284,19 +331,21 @@ fileprivate struct ColumnBrowser: View
     @Binding var selectionPath: [Node]
     @Binding var columnWidth: CGFloat
     let sessionUsername: String
-    @Environment(\.colorScheme) private var colorScheme
 
-    private var rootTitle: String { sessionUsername }
+    private var rootTitle: String
+    {
+        sessionUsername
+    }
 
     var body: some View
     {
         ScrollViewReader
-        { proxy in
+        { _proxy in
             ScrollView(.horizontal)
             {
                 HStack(spacing: 12)
                 {
-                    // Root column
+                    // root column
                     ColumnWithResizer(
                         title: rootTitle,
                         nodes: roots,
@@ -305,18 +354,18 @@ fileprivate struct ColumnBrowser: View
                         selectionPath: selectionPath
                     )
                         .id("col-0")
-                    // Child columns for each selection depth
+                    // child columns for each selection depth
                     ForEach(Array(selectionPath.enumerated()), id: \.element.id)
-                    { index, node in
-                        let children = node.children
+                    { _index, _node in
+                        let _children = _node.children
                         ColumnWithResizer(
-                            title: node.name,
-                            nodes: children,
-                            selection: bindingForIndex(index + 1),
+                            title: _node.name,
+                            nodes: _children,
+                            selection: bindingForIndex(_index + 1),
                             columnWidth: $columnWidth,
                             selectionPath: selectionPath
                         )
-                            .id("col-\(index + 1)")
+                            .id("col-\(_index + 1)")
                     }
                 }
             }
@@ -325,9 +374,13 @@ fileprivate struct ColumnBrowser: View
             .padding(.bottom, 64)
             .background(
                 RoundedRectangle(cornerRadius: 24, style: .continuous)
-                    .fill(Color.clear)
-                    .glassEffect(.regular.interactive(), in: .rect(cornerRadius: 24))
-                    .shadow(color: AppColors.textShadowColor, radius: 24, x: 0, y: 16)
+                    .fill(.ultraThinMaterial)
+                    .shadow(
+                        color: AppColors.textShadowColor,
+                        radius: 24,
+                        x: 0,
+                        y: 12
+                    )
             )
             .overlay(
                 RoundedRectangle(cornerRadius: 24, style: .continuous)
@@ -342,9 +395,10 @@ fileprivate struct ColumnBrowser: View
                         .frame(height: 1)
                     PathBar(
                         selectionPath: selectionPath,
-                        onPathItemTapped: { index in
-                            // Navigate to the tapped path item by truncating selectionPath
-                            selectionPath = Array(selectionPath.prefix(index + 1))
+                        onPathItemTapped:
+                        { _index in
+                            // navigate to the tapped path item by truncating selectionPath
+                            selectionPath = Array(selectionPath.prefix(_index + 1))
                         }
                     )
                         .padding(.horizontal, 8)
@@ -352,17 +406,17 @@ fileprivate struct ColumnBrowser: View
                 }
             }
             .onChange(of: selectionPath)
-            { _, path in
+            { _, _path in
                 withAnimation(.easeOut(duration: 0.2))
                 {
-                    proxy.scrollTo("col-\(path.count)", anchor: .trailing)
+                    _proxy.scrollTo("col-\(_path.count)", anchor: .trailing)
                 }
             }
             .onAppear
             {
                 withAnimation(.easeOut(duration: 0.2))
                 {
-                    proxy.scrollTo("col-\(selectionPath.count)", anchor: .trailing)
+                    _proxy.scrollTo("col-\(selectionPath.count)", anchor: .trailing)
                 }
             }
         }
@@ -374,27 +428,27 @@ fileprivate struct ColumnBrowser: View
         Binding<Node?>(
             get:
             {
-                // Column 0 reflects the first selected item (if any)
+                // column 0 reflects the first selected item (if any)
                 if index == 0
                 {
                     return selectionPath.first
                 }
-                // For columns beyond 0, ensure the index exists in the path
-                let pathIndex = index
-                if pathIndex >= 0 && pathIndex < selectionPath.count
+                // for columns beyond 0, ensure the index exists in the path
+                let _pathIndex = index
+                if _pathIndex >= 0 && _pathIndex < selectionPath.count
                 {
-                    return selectionPath[pathIndex]
+                    return selectionPath[_pathIndex]
                 }
                 return nil
             },
             set:
-            { newValue in
+            { _newValue in
                 if index == 0
                 {
-                    // Reset path to just the new root selection or clear it
-                    if let newValue
+                    // reset path to just the new root selection or clear it
+                    if let _newValue
                     {
-                        selectionPath = [newValue]
+                        selectionPath = [_newValue]
                     }
                     else
                     {
@@ -403,27 +457,27 @@ fileprivate struct ColumnBrowser: View
                     return
                 }
 
-                // Ensure we don't keep stale deeper selections
+                // ensure we don't keep stale deeper selections
                 if selectionPath.count > index
                 {
                     selectionPath = Array(selectionPath.prefix(index))
                 }
                 else if selectionPath.count < index
                 {
-                    // If somehow we're setting beyond current depth, align to current count (no-op for safety)
+                    // if somehow we're setting beyond current depth, align to current count (no-op for safety)
                     selectionPath = Array(selectionPath.prefix(selectionPath.count))
                 }
 
-                if let newValue
+                if let _newValue
                 {
-                    // Append or replace at this depth
+                    // append or replace at this depth
                     if selectionPath.count == index
                     {
-                        selectionPath.append(newValue)
+                        selectionPath.append(_newValue)
                     }
                     else if index >= 0 && index < selectionPath.count
                     {
-                        selectionPath[index] = newValue
+                        selectionPath[index] = _newValue
                     }
                 }
             }
@@ -445,7 +499,7 @@ fileprivate struct ColumnWithResizer: View
         {
             ColumnList(title: title, nodes: nodes, selection: $selection, selectionPath: selectionPath)
                 .frame(width: columnWidth)
-            // Resizer grabber
+            // resizer grabber
             Rectangle()
                 .fill(.clear)
                 .frame(width: 8)
@@ -463,9 +517,9 @@ fileprivate struct ColumnWithResizer: View
                 .gesture(
                     DragGesture(minimumDistance: 0)
                         .onChanged
-                        { value in
-                            let newWidth = max(180, min(400, columnWidth + value.translation.width))
-                            columnWidth = newWidth
+                        { _value in
+                            let _newWidth = max(180, min(400, columnWidth + _value.translation.width))
+                            columnWidth = _newWidth
                         }
                 )
                 .accessibilityLabel("Resize column")
@@ -479,7 +533,6 @@ fileprivate struct ColumnList: View
     let nodes: [Node]
     @Binding var selection: Node?
     let selectionPath: [Node]
-    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View
     {
@@ -504,8 +557,8 @@ fileprivate struct ColumnList: View
             List
             {
                 ForEach(nodes)
-                { node in
-                    ColumnRow(node: node, selection: $selection, selectionPath: selectionPath)
+                { _node in
+                    ColumnRow(node: _node, selection: $selection, selectionPath: selectionPath)
                 }
             }
             .scrollContentBackground(.hidden)
@@ -524,26 +577,25 @@ fileprivate struct ColumnRow: View
     @Binding var selection: Node?
     let selectionPath: [Node]
     @State private var showDeleteConfirm: Bool = false
-    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View
     {
-        let isFolder = node.isFolder
-        let isSelected = (selection == node)
+        let _isFolder = node.isFolder
+        let _isSelected = (selection == node)
         HStack
         {
-            Image(systemName: isFolder ? "folder" : "rectangle.stack")
+            Image(systemName: _isFolder ? "folder" : "rectangle.stack")
                 .font(.system(size: 14, weight: .medium))
-                .foregroundStyle(AppColors.primaryText.opacity(isSelected ? 1.0 : 0.9))
+                .foregroundStyle(AppColors.primaryText.opacity(_isSelected ? 1.0 : 0.9))
                 .frame(width: 16)
             Text(node.name)
                 .font(.body)
-                .foregroundStyle(AppColors.primaryText.opacity(isSelected ? 1.0 : 0.95))
+                .foregroundStyle(AppColors.primaryText.opacity(_isSelected ? 1.0 : 0.95))
                 .lineLimit(1)
             
-            // Show lock icon if item is locked
-            if let username = UserSession.currentUsername,
-               ItemLockManager.isLocked(itemType: isFolder ? "folder" : "set", itemName: node.name, username: username)
+            // show lock icon if item is locked
+            if let _username = UserSession.currentUsername,
+               ItemLockManager.isLocked(itemType: _isFolder ? "folder" : "set", itemName: node.name, username: _username)
             {
                 Image(systemName: "lock.fill")
                     .font(.system(size: 12, weight: .semibold))
@@ -551,7 +603,7 @@ fileprivate struct ColumnRow: View
             }
             
             Spacer()
-            if isFolder
+            if _isFolder
             {
                 Image(systemName: "chevron.right")
                     .font(.system(size: 12, weight: .semibold))
@@ -563,31 +615,34 @@ fileprivate struct ColumnRow: View
         {
             selection = node
         }
-        .onDrag { DragDropSupport.itemProvider(for: node) }
+        .onDrag
+        {
+            DragDropSupport.itemProvider(for: node)
+        }
         .onDrop(of: [UTType.plainText], isTargeted: nil)
-        { providers in
-            if case .folder(let f) = node
+        { _providers in
+            if case .folder(let _f) = node
             {
-                return DragDropSupport.handleDrop(providers: providers, destinationFolderName: f.name)
+                return DragDropSupport.handleDrop(providers: _providers, destinationFolderName: _f.name)
             }
             return false
         }
         .contextMenu
         {
-            contextMenu(isFolder: isFolder)
+            contextMenu(isFolder: _isFolder)
         }
         .padding(.vertical, 8)
         .padding(.horizontal, 8)
         .background(
             RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .fill(Color.white.opacity(isSelected ? 0.12 : 0.0))
+                .fill(Color.white.opacity(_isSelected ? 0.12 : 0.0))
         )
         .overlay(
             RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .stroke(Color.white.opacity(isSelected ? 0.20 : 0.0), lineWidth: 1)
+                .stroke(Color.white.opacity(_isSelected ? 0.20 : 0.0), lineWidth: 1)
         )
-        .animation(.easeOut(duration: 0.15), value: isSelected)
-        .accessibilityAddTraits(isSelected ? .isSelected : [])
+        .animation(.easeOut(duration: 0.15), value: _isSelected)
+        .accessibilityAddTraits(_isSelected ? .isSelected : [])
         .confirmationDialog(
             nodeTitleForDelete(),
             isPresented: $showDeleteConfirm,
@@ -596,7 +651,7 @@ fileprivate struct ColumnRow: View
         {
             Button("Delete", role: .destructive)
             {
-                // Password check is already done in the button that triggers showDeleteConfirm
+                // password check is already done in the button that triggers showDeleteConfirm
                 AllSetsActions.delete(node, selectionPath: selectionPath, skipPasswordCheck: true)
             }
             Button("Cancel", role: .cancel) {}
@@ -692,42 +747,46 @@ fileprivate struct ColumnRow: View
         switch node
         {
         case .folder(let f):
-            return "Delete folder ‘\(f.name)’?"
+            // Truncate long names to keep title on single line (HIG requirement)
+            let truncatedName = f.name.count > 30 ? String(f.name.prefix(27)) + "..." : f.name
+            return "Delete folder '\(truncatedName)'?"
         case .set(let s):
-            return "Delete set ‘\(s.name)’?"
+            // Truncate long names to keep title on single line (HIG requirement)
+            let truncatedName = s.name.count > 30 ? String(s.name.prefix(27)) + "..." : s.name
+            return "Delete set '\(truncatedName)'?"
         }
     }
 }
 
-// MARK: - Detail Pane
+// detail pane
 
 fileprivate struct DetailPane: View
 {
     let selectionPath: [Node]
-    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View
     {
-        let selected = selectionPath.last
+        let _selected = selectionPath.last
+
         Group
         {
-            if let selected
+            if let _selected
             {
-                switch selected
+                switch _selected
                 {
-                case .folder(let folder):
+                case .folder(let _folder):
                     VStack(alignment: .leading, spacing: 8)
                     {
-                        Label(folder.name, systemImage: "folder")
+                        Label(_folder.name, systemImage: "folder")
                             .font(.title3.weight(.semibold))
                             .foregroundStyle(AppColors.primaryText)
-                        Text("This folder has \(folder.children.count) item\(folder.children.count == 1 ? "" : "s").")
+                        Text("This folder has \(_folder.children.count) item\(_folder.children.count == 1 ? "" : "s").")
                             .foregroundStyle(AppColors.textOpacity70)
                         Spacer()
                     }
                     .padding()
-                case .set(let set):
-                    SetDetailView(set: set, selectionPath: selectionPath)
+                case .set(let _set):
+                    SetDetailView(set: _set, selectionPath: selectionPath)
                         .padding()
                 }
             }
@@ -750,8 +809,7 @@ fileprivate struct DetailPane: View
         .padding(4)
         .background(
             RoundedRectangle(cornerRadius: 24, style: .continuous)
-                .fill(Color.clear)
-                .glassEffect(.regular, in: .rect(cornerRadius: 24))
+                .fill(.ultraThinMaterial)
                 .shadow(color: AppColors.textShadowColor, radius: 24, x: 0, y: 16)
         )
         .overlay(
@@ -786,23 +844,24 @@ fileprivate struct PathBar: View
                 else
                 {
                     ForEach(Array(selectionPath.enumerated()), id: \.element.id)
-                    { index, node in
-                        Button(action: {
-                            if let onTap = onPathItemTapped
+                    { _index, _node in
+                        Button(action:
+                        {
+                            if let _onTap = onPathItemTapped
                             {
-                                onTap(index)
+                                _onTap(_index)
                             }
                         })
                         {
                         HStack(spacing: 6)
                         {
-                            Image(systemName: node.isFolder ? "folder" : "rectangle.stack")
+                            Image(systemName: _node.isFolder ? "folder" : "rectangle.stack")
                                     .font(.system(size: 12, weight: .medium))
-                            Text(node.name)
+                            Text(_node.name)
                                 .font(.subheadline.weight(.semibold))
                         }
                             .foregroundStyle(
-                                index == selectionPath.count - 1 ?
+                                _index == selectionPath.count - 1 ?
                                 AppColors.primaryText :
                                 AppColors.textOpacity80
                             )
@@ -811,7 +870,7 @@ fileprivate struct PathBar: View
                             .background(
                                 RoundedRectangle(cornerRadius: 8, style: .continuous)
                                     .fill(
-                                        index == selectionPath.count - 1 ?
+                                        _index == selectionPath.count - 1 ?
                                         AppColors.selectionBackground.opacity(0.5) :
                                         Color.clear
                                     )
@@ -819,7 +878,7 @@ fileprivate struct PathBar: View
                         }
                         .buttonStyle(.plain)
                         
-                        if index < selectionPath.count - 1
+                        if _index < selectionPath.count - 1
                         {
                             Image(systemName: "chevron.right")
                                 .font(.system(size: 10, weight: .semibold))
@@ -833,8 +892,7 @@ fileprivate struct PathBar: View
         }
         .background(
             RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .fill(Color.clear)
-                .glassEffect(.regular, in: .rect(cornerRadius: 14))
+                .fill(.ultraThinMaterial)
         )
         .overlay(
             RoundedRectangle(cornerRadius: 14, style: .continuous)
@@ -848,82 +906,94 @@ fileprivate struct BottomToolbar: View
     let sessionUsername: String?
     let selectionPath: [Node]
     @State private var hoveredButton: String? = nil
-    @Environment(\.colorScheme) private var colorScheme
     
-    // Group actions logically per HIG
+    // group actions logically per HIG
     private let sharingActions: [String] = ["square.and.arrow.up", "arrow.down.circle"]
     private let securityAction: String = "lock"
 
     var body: some View
     {
-        HStack(spacing: 16)
+        HStack(spacing: 0)
         {
-            // Creation actions group (left side)
-            HStack(spacing: 12)
+            // creation actions group (left side)
+            HStack(spacing: 8)
             {
                 toolbarTextButton(
                     title: "New Folder",
                     systemImage: "folder.badge.plus"
-                ) {
-                    if let folderNode = destinationFolderNode() {
-                        AllSetsActions.newFolder(in: folderNode)
+                )
+                {
+                    if let _folderNode = destinationFolderNode()
+                    {
+                        AllSetsActions.newFolder(in: _folderNode)
                     }
                 }
                 
                 toolbarTextButton(
-                    title: "New Flashcard Set",
+                    title: "New Set",
                     systemImage: "doc.text.fill"
-                ) {
-                    if let folderNode = destinationFolderNode() {
-                        AllSetsActions.newFlashcardSet(in: folderNode)
+                )
+                {
+                    if let _folderNode = destinationFolderNode()
+                    {
+                        AllSetsActions.newFlashcardSet(in: _folderNode)
                     }
                 }
             }
+            .padding(.leading, 12)
             
             Spacer()
             
-            // Item actions group (right side)
-            HStack(spacing: 8)
+            // item actions group (right side)
+            HStack(spacing: 0)
             {
-                // Sharing/Output actions group
-            GlassEffectContainer(spacing: 8)
-            {
-                HStack(spacing: 8)
+                // sharing/output actions group
+                HStack(spacing: 0)
                 {
-                        ForEach(Array(sharingActions.enumerated()), id: \.element)
-                        { index, symbol in
-                            toolbarIconButton(symbol: symbol)
+                    ForEach(Array(sharingActions.enumerated()), id: \.element)
+                    { _index, _symbol in
+                        toolbarIconButton(symbol: _symbol)
                     }
                 }
-            }
-            .padding(.horizontal, 6)
                 
-                // Small gap before security action (visual separation)
+                // divider before security action
                 Rectangle()
-                    .fill(Color.clear)
-                    .frame(width: 4)
+                    .fill(AppColors.dividerColor)
+                    .frame(width: 0.5, height: 20)
+                    .padding(.horizontal, 6)
                 
-                // Security action (separate grouping)
+                // security action (separate grouping)
                 toolbarIconButton(symbol: securityAction)
             }
+            .padding(.trailing, 12)
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 12)
-        .frame(height: 48)
+        .frame(height: 44)
         .background(
-            RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .fill(Color.clear)
-                .glassEffect(.regular, in: .rect(cornerRadius: 16))
+            // Subtle background with top border divider
+            VStack(spacing: 0)
+            {
+                // Top divider line
+                Rectangle()
+                    .fill(AppColors.dividerColor)
+                    .frame(height: 0.5)
+                
+                // Subtle background
+                Rectangle()
+                    .fill(AppColors.background)
+            }
         )
     }
     
     // gets the selected set from the selection path
     private var selectedSet: FlashcardSet?
     {
-        guard let lastNode = selectionPath.last else { return nil }
-        if case .set(let set) = lastNode
+        guard let _lastNode = selectionPath.last else
         {
-            return set
+            return nil
+        }
+        if case .set(let _set) = _lastNode
+        {
+            return _set
         }
         return nil
     }
@@ -939,8 +1009,8 @@ fileprivate struct BottomToolbar: View
     // handles action for a toolbar button symbol
     private func handleAction(for symbol: String)
     {
-        // Check if no item is selected
-        guard let lastNode = selectionPath.last else
+        // check if no item is selected
+        guard let _lastNode = selectionPath.last else
         {
             showNoSelectionMessage(for: symbol)
             return
@@ -949,8 +1019,8 @@ fileprivate struct BottomToolbar: View
         switch symbol
         {
         case "square.and.arrow.up":
-            // Share - only works for sets
-            if let set = selectedSet
+            // share - only works for sets
+            if selectedSet != nil
             {
                 selectedSymbol = symbol
             }
@@ -959,13 +1029,16 @@ fileprivate struct BottomToolbar: View
                 showNoSelectionMessage(for: symbol)
             }
         case "arrow.down.circle":
-            // Export - only works for sets
-            if let set = selectedSet
+            // export - only works for sets
+            if let _set = selectedSet
             {
-                guard let username = sessionUsername else { return }
-                AllSetsActions.requireUnlockIfLocked(itemType: "set", itemName: set.name, username: username)
+                guard let _username = sessionUsername else
                 {
-                    AllSetsActions.exportSet(set.name, username: sessionUsername)
+                    return
+                }
+                AllSetsActions.requireUnlockIfLocked(itemType: "set", itemName: _set.name, username: _username)
+                {
+                    AllSetsActions.exportSet(_set.name, username: sessionUsername)
                 }
             }
             else
@@ -973,14 +1046,14 @@ fileprivate struct BottomToolbar: View
                 showNoSelectionMessage(for: symbol)
             }
         case "lock":
-            // Lock/Unlock - works for both sets and folders
-            if case .set(let set) = lastNode
+            // lock/Unlock - works for both sets and folders
+            if case .set(let _set) = _lastNode
             {
-                AllSetsActions.promptLockUnlock(itemType: "set", itemName: set.name, username: sessionUsername)
+                AllSetsActions.promptLockUnlock(itemType: "set", itemName: _set.name, username: sessionUsername)
             }
-            else if case .folder(let folder) = lastNode
+            else if case .folder(let _folder) = _lastNode
             {
-                AllSetsActions.promptLockUnlock(itemType: "folder", itemName: folder.name, username: sessionUsername)
+                AllSetsActions.promptLockUnlock(itemType: "folder", itemName: _folder.name, username: sessionUsername)
             }
         default:
             break
@@ -992,89 +1065,108 @@ fileprivate struct BottomToolbar: View
     {
         Sound.error()
         
-        let actionName: String
-        let message: String
+        let _message: String
         
         switch symbol
         {
         case "square.and.arrow.up":
-            actionName = "Share"
-            message = "Please select a flashcard set to share."
+            _message = "Please select a flashcard set to share."
         case "arrow.down.circle":
-            actionName = "Export"
-            message = "Please select a flashcard set to export."
+            _message = "Please select a flashcard set to export."
         case "lock":
-            actionName = "Lock"
-            message = "Please select a folder or flashcard set to lock."
+            _message = "Please select a folder or flashcard set to lock."
         default:
-            actionName = "Action"
-            message = "Please select an item first."
+            _message = "Please select an item first."
         }
         
-        let alert = NSAlert()
-        alert.alertStyle = .informational
-        alert.messageText = "No Item Selected"
-        alert.informativeText = message
-        alert.addButton(withTitle: "OK")
+        let _alert = NSAlert()
+        _alert.alertStyle = .informational
+        _alert.messageText = "No Item Selected"
+        _alert.informativeText = _message
+        _alert.addButton(withTitle: "OK")
         NSApp.activate(ignoringOtherApps: true)
-        _ = alert.runModal()
+        _ = _alert.runModal()
     }
 
     // determines the destination folder for new items based on selection
-    private func destinationFolderNode() -> Node? {
-        // Prefer the last selected folder; if a set is selected, use its parent folder.
-        if let last = selectionPath.last {
-            switch last {
+    private func destinationFolderNode() -> Node?
+    {
+        // prefer the last selected folder; if a set is selected, use its parent folder
+        if let _last = selectionPath.last
+        {
+            switch _last
+            {
             case .folder:
-                return last
+                return _last
             case .set:
-                if let parent = selectionPath.dropLast().last {
-                    if case .folder = parent {
-                        return parent
+                if let _parent = selectionPath.dropLast().last
+                {
+                    if case .folder = _parent
+                    {
+                        return _parent
                     }
                 }
             }
         }
-        // Fall back to the user's root folder if available
-        if let username = sessionUsername {
-            return .folder(Folder(name: username))
+        // fall back to the user's root folder if available
+        if let _username = sessionUsername
+        {
+            return .folder(Folder(name: _username))
         }
         return nil
     }
 
     // builds a toolbar button with text and an icon (for creation actions)
+    // Button style with press state for toolbar text buttons
+    private struct ToolbarTextButtonStyle: ButtonStyle {
+        func makeBody(configuration: Configuration) -> some View {
+            configuration.label
+                .scaleEffect(configuration.isPressed ? 0.96 : 1.0)
+                .animation(.easeInOut(duration: 0.1), value: configuration.isPressed)
+        }
+    }
+    
     @ViewBuilder
     private func toolbarTextButton(title: String, systemImage: String, action: @escaping () -> Void) -> some View
     {
+        let _isHovered = hoveredButton == title
+        
         Button(action: action)
         {
-            HStack(spacing: 8)
+            HStack(spacing: 6)
             {
                 Image(systemName: systemImage)
-                    .font(.system(size: 14, weight: .semibold))
+                    .font(.system(size: 13, weight: .medium))
                 Text(title)
-                    .font(.system(size: 14, weight: .semibold))
+                    .font(.system(size: 13, weight: .medium))
             }
             .foregroundStyle(AppColors.primaryText)
-            .padding(.vertical, 10)
-            .padding(.horizontal, 16)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 6)
             .background(
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .fill(AppColors.cardBackgroundLight)
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 12, style: .continuous)
-                            .stroke(AppColors.borderColor, lineWidth: 1)
-                    )
+                RoundedRectangle(cornerRadius: 6, style: .continuous)
+                    .fill(_isHovered ? AppColors.cardBackgroundMedium : Color.clear)
             )
-            .scaleEffect(hoveredButton == title ? 1.02 : 1.0)
-            .brightness(hoveredButton == title ? 0.05 : 0.0)
         }
-        .buttonStyle(.plain)
-        .onHover { isHovering in
-            withAnimation(.spring(response: 0.2, dampingFraction: 0.7))
+        .buttonStyle(ToolbarTextButtonStyle())
+        .onHover
+        { _isHovering in
+            withAnimation(.easeInOut(duration: 0.15))
             {
-                hoveredButton = isHovering ? title : nil
+                hoveredButton = _isHovering ? title : nil
             }
+        }
+    }
+    
+    // Button style with press state for toolbar icon buttons
+    private struct ToolbarIconButtonStyle: ButtonStyle {
+        let isEnabled: Bool
+        let isHovered: Bool
+        
+        func makeBody(configuration: Configuration) -> some View {
+            configuration.label
+                .scaleEffect(configuration.isPressed ? 0.96 : 1.0)
+                .animation(.easeInOut(duration: 0.1), value: configuration.isPressed)
         }
     }
     
@@ -1082,55 +1174,52 @@ fileprivate struct BottomToolbar: View
     @ViewBuilder
     private func toolbarIconButton(symbol: String) -> some View
     {
-        let isEnabled = selectedNode != nil
-        let isHovered = hoveredButton == symbol
+        let _isEnabled = selectedNode != nil
+        let _isHovered = hoveredButton == symbol
         
-        Button(action: {
+        Button(action:
+        {
             handleAction(for: symbol)
         })
         {
             Image(systemName: symbol)
-                .font(.system(size: 16, weight: .semibold))
-                .foregroundStyle(isEnabled ? AppColors.primaryText : AppColors.textOpacity50)
-                .frame(width: 32, height: 32)
+                .font(.system(size: 15, weight: .medium))
+                .foregroundStyle(_isEnabled ? AppColors.primaryText : AppColors.textOpacity50)
+                .frame(width: 44, height: 44)
                 .background(
-                    RoundedRectangle(cornerRadius: 10, style: .continuous)
-                        .fill(isEnabled ? AppColors.cardBackgroundLight : AppColors.cardBackground)
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                .stroke(
-                                    isEnabled ? AppColors.borderColor : AppColors.borderColor.opacity(0.5),
-                                    lineWidth: 1
-                                )
-                        )
+                    RoundedRectangle(cornerRadius: 5, style: .continuous)
+                        .fill(_isHovered && _isEnabled ? AppColors.cardBackgroundMedium : Color.clear)
                 )
-                .scaleEffect(isHovered && isEnabled ? 1.05 : 1.0)
-                .brightness(isHovered && isEnabled ? 0.08 : 0.0)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(ToolbarIconButtonStyle(isEnabled: _isEnabled, isHovered: _isHovered))
         .accessibilityLabel(Text(symbol))
-        .onHover { hovering in
-            if isEnabled
+        .onHover
+        { _hovering in
+            if _isEnabled
             {
-                withAnimation(.spring(response: 0.2, dampingFraction: 0.7))
+                withAnimation(.easeInOut(duration: 0.15))
                 {
-                    hoveredButton = hovering ? symbol : nil
+                    hoveredButton = _hovering ? symbol : nil
                 }
             }
         }
         .background(
             Group
             {
-                // Only attach ShareButtonHelper to the share button
+                // only attach ShareButtonHelper to the share button
                 if symbol == "square.and.arrow.up"
                 {
-                    GeometryReader { geometry in
+                    GeometryReader
+                    { _geometry in
                         ShareButtonHelper(
                             symbol: selectedSymbol,
                             set: selectedSet,
                             username: sessionUsername,
-                            buttonFrame: geometry.frame(in: .global),
-                            onShareTriggered: { selectedSymbol = nil }
+                            buttonFrame: _geometry.frame(in: .global),
+                            onShareTriggered:
+                            {
+                                selectedSymbol = nil
+                            }
                         )
                     }
                 }
@@ -1139,7 +1228,7 @@ fileprivate struct BottomToolbar: View
     }
 }
 
-// Helper view for triggering share picker with proper NSView context
+// helper view for triggering share picker with proper NSView context
 fileprivate struct ShareButtonHelper: NSViewRepresentable
 {
     let symbol: String?
@@ -1150,65 +1239,71 @@ fileprivate struct ShareButtonHelper: NSViewRepresentable
     
     func makeNSView(context: Context) -> NSView
     {
-        let view = NSView(frame: .zero)
-        view.isHidden = true // Hide the helper view itself
-        return view
+        let _view = NSView(frame: .zero)
+        _view.isHidden = true // hide the helper view itself
+        return _view
     }
     
     func updateNSView(_ nsView: NSView, context: Context)
     {
-        guard let symbol = symbol,
-              symbol == "square.and.arrow.up",
-              let set = set,
-              let fileURL = AllSetsActions.getSetFileURL(for: set.name, username: username),
-              FileManager.default.fileExists(atPath: fileURL.path)
-        else { return }
+        guard let _symbol = symbol,
+              _symbol == "square.and.arrow.up",
+              let _set = set,
+              let _fileURL = AllSetsActions.getSetFileURL(for: _set.name, username: username),
+              FileManager.default.fileExists(atPath: _fileURL.path)
+        else
+        {
+            return
+        }
         
-        // Wait a moment for layout to complete, then show the picker
+        // wait a moment for layout to complete, then show the picker
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.1)
         {
-            guard let window = NSApplication.shared.keyWindow,
-                  let contentView = window.contentView else { return }
+            guard let _window = NSApplication.shared.keyWindow,
+                  let _contentView = _window.contentView else
+            {
+                return
+            }
             
-            // Get the NSView's actual frame after SwiftUI has laid it out
-            var finalRect: NSRect
+            // get the NSView's actual frame after SwiftUI has laid it out
+            var _finalRect: NSRect
             
-            // Try to use the NSView's actual position in the view hierarchy
-            if let superview = nsView.superview,
+            // try to use the NSView's actual position in the view hierarchy
+            if let _superview = nsView.superview,
                nsView.frame.width > 0 && nsView.frame.height > 0
             {
-                // Convert from the NSView's coordinate space to the contentView's coordinate space
-                let viewFrame = nsView.frame
-                let converted = superview.convert(viewFrame, to: contentView)
-                finalRect = NSRect(
-                    x: converted.origin.x,
-                    y: converted.origin.y,
-                    width: converted.width > 0 ? converted.width : buttonFrame.width,
-                    height: converted.height > 0 ? converted.height : buttonFrame.height
+                // convert from the NSView's coordinate space to the contentView's coordinate space
+                let _viewFrame = nsView.frame
+                let _converted = _superview.convert(_viewFrame, to: _contentView)
+                _finalRect = NSRect(
+                    x: _converted.origin.x,
+                    y: _converted.origin.y,
+                    width: _converted.width > 0 ? _converted.width : buttonFrame.width,
+                    height: _converted.height > 0 ? _converted.height : buttonFrame.height
                 )
             }
             else
             {
-                // Fallback: Use GeometryReader coordinates, converting from SwiftUI to AppKit
-                let screenFrame = NSScreen.main?.frame ?? .zero
-                let windowFrame = window.frame
+                // fallback: use GeometryReader coordinates, converting from SwiftUI to AppKit
+                let _screenFrame = NSScreen.main?.frame ?? .zero
+                let _windowFrame = _window.frame
                 
-                // Convert SwiftUI global (top-left origin) to AppKit window-relative (bottom-left origin)
-                let buttonX = buttonFrame.origin.x - windowFrame.origin.x
-                let buttonYInScreen = screenFrame.height - buttonFrame.origin.y - buttonFrame.height
-                let windowYInScreen = screenFrame.height - windowFrame.origin.y - windowFrame.height
-                let buttonY = buttonYInScreen - windowYInScreen
+                // convert SwiftUI global (top-left origin) to AppKit window-relative (bottom-left origin)
+                let _buttonX = buttonFrame.origin.x - _windowFrame.origin.x
+                let _buttonYInScreen = _screenFrame.height - buttonFrame.origin.y - buttonFrame.height
+                let _windowYInScreen = _screenFrame.height - _windowFrame.origin.y - _windowFrame.height
+                let _buttonY = _buttonYInScreen - _windowYInScreen
                 
-                finalRect = NSRect(
-                    x: buttonX,
-                    y: buttonY,
+                _finalRect = NSRect(
+                    x: _buttonX,
+                    y: _buttonY,
                     width: buttonFrame.width,
                     height: buttonFrame.height
                 )
             }
             
-            let sharingPicker = NSSharingServicePicker(items: [fileURL])
-            sharingPicker.show(relativeTo: finalRect, of: contentView, preferredEdge: .minY)
+            let _sharingPicker = NSSharingServicePicker(items: [_fileURL])
+            _sharingPicker.show(relativeTo: _finalRect, of: _contentView, preferredEdge: .minY)
             onShareTriggered()
         }
     }

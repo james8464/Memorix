@@ -1,9 +1,4 @@
-//
-//  NewFlashcardSet.swift
-//  Memorix
-//
-//  Created by James Durup on 05/10/2025.
-//
+// humanised
 
 import SwiftUI
 import Foundation
@@ -15,7 +10,6 @@ fileprivate let SQLITE_TRANSIENT = unsafeBitCast(
     to: sqlite3_destructor_type.self
 )
 
-// creates a new flashcard set in the selected folder
 extension AllSetsActions
 {
     static func newFlashcardSet(in node: Node)
@@ -36,20 +30,26 @@ extension AllSetsActions
             notImplemented("newFlashcardSet can only be used on folders")
             return
         }
-        guard let _username = UserSession.currentUsername else { return }
+        guard let _username = UserSession.currentUsername else
+        {
+            return
+        }
         let _root = DatabaseManager.userFolderURL(username: _username)
         var _parentUrl: URL? = nil
         switch node
         {
-        case .folder(let folder):
+        case .folder(let _folder):
             _parentUrl = AllSetsActions.nsf_findFolderURL(
-                named: folder.name,
+                named: _folder.name,
                 under: _root
             )
         default:
             _parentUrl = nil
         }
-        if _parentUrl == nil { return }
+        if _parentUrl == nil
+        {
+            return
+        }
         let _alert = NSAlert()
         _alert.alertStyle = NSAlert.Style.informational
         _alert.messageText = "New Flashcard Set"
@@ -122,7 +122,10 @@ fileprivate extension AllSetsActions
 {
     static func nsf_findFolderURL(named name: String, under root: URL) -> URL?
     {
-        if root.lastPathComponent == name { return root }
+        if root.lastPathComponent == name
+        {
+            return root
+        }
         let _fm = FileManager.default
         let _keys: Set<URLResourceKey> = [.isDirectoryKey]
         let _enumerator = _fm.enumerator(
@@ -130,7 +133,10 @@ fileprivate extension AllSetsActions
             includingPropertiesForKeys: Array(_keys),
             options: [.skipsHiddenFiles, .skipsPackageDescendants]
         )
-        if _enumerator == nil { return nil }
+        if _enumerator == nil
+        {
+            return nil
+        }
         for _item in _enumerator!
         {
             if let _url = _item as? URL
@@ -175,11 +181,26 @@ fileprivate extension AllSetsActions
     {
         let _trimmed = name
             .trimmingCharacters(in: CharacterSet.whitespacesAndNewlines)
-        if _trimmed.isEmpty { return false }
-        if _trimmed.contains("/") { return false }
-        if _trimmed.contains(":") { return false }
-        if _trimmed == "." { return false }
-        if _trimmed == ".." { return false }
+        if _trimmed.isEmpty
+        {
+            return false
+        }
+        if _trimmed.contains("/")
+        {
+            return false
+        }
+        if _trimmed.contains(":")
+        {
+            return false
+        }
+        if _trimmed == "."
+        {
+            return false
+        }
+        if _trimmed == ".."
+        {
+            return false
+        }
         return true
     }
 

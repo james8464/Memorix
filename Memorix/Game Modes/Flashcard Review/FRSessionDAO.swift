@@ -1,3 +1,5 @@
+// humanised
+
 import Foundation
 import SQLite3
 
@@ -34,7 +36,6 @@ final class FRSessionDAO {
     static let shared = FRSessionDAO()
     private init() {}
 
-    // Insert using an existing open DB connection (same transaction/connection as caller)
     @discardableResult
     func insertSessionWithConnection(
         db: OpaquePointer?,
@@ -48,30 +49,49 @@ final class FRSessionDAO {
         incorrect: Int,
         avgDifficulty: Double,
         scheduledTomorrow: Int
-    ) -> Bool {
-        guard let db = db else { return false }
-        _ = sqlite3_exec(db, "PRAGMA foreign_keys = ON;", nil, nil, nil)
+    ) -> Bool
+    {
+        guard let _db = db else
+        {
+            return false
+        }
+        _ = sqlite3_exec(_db, "PRAGMA foreign_keys = ON;", nil, nil, nil)
 
-        var stmt: OpaquePointer?
-        let sql = """
+        var _stmt: OpaquePointer?
+        let _sql = """
             INSERT INTO flashcard_review_sessions
                 (user_id, set_id, started_at, ended_at, duration_sec, cards_reviewed, correct, incorrect, avg_difficulty, scheduled_tomorrow)
             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
         """
-        if sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK {
-            sqlite3_bind_int64(stmt, 1, sqlite3_int64(userId))
-            sqlite3_bind_int64(stmt, 2, sqlite3_int64(setId))
-            sqlite3_bind_text(stmt, 3, (startedAtISO as NSString).utf8String, -1, SQLITE_TRANSIENT)
-            if let endedAtISO { sqlite3_bind_text(stmt, 4, (endedAtISO as NSString).utf8String, -1, SQLITE_TRANSIENT) } else { sqlite3_bind_null(stmt, 4) }
-            if let durationSec { sqlite3_bind_int64(stmt, 5, sqlite3_int64(durationSec)) } else { sqlite3_bind_null(stmt, 5) }
-            sqlite3_bind_int64(stmt, 6, sqlite3_int64(cardsReviewed))
-            sqlite3_bind_int64(stmt, 7, sqlite3_int64(correct))
-            sqlite3_bind_int64(stmt, 8, sqlite3_int64(incorrect))
-            sqlite3_bind_double(stmt, 9, avgDifficulty)
-            sqlite3_bind_int64(stmt, 10, sqlite3_int64(scheduledTomorrow))
-            let rc = sqlite3_step(stmt)
-            sqlite3_finalize(stmt)
-            return rc == SQLITE_DONE
+        if sqlite3_prepare_v2(_db, _sql, -1, &_stmt, nil) == SQLITE_OK
+        {
+            sqlite3_bind_int64(_stmt, 1, sqlite3_int64(userId))
+            sqlite3_bind_int64(_stmt, 2, sqlite3_int64(setId))
+            sqlite3_bind_text(_stmt, 3, (startedAtISO as NSString).utf8String, -1, SQLITE_TRANSIENT)
+            if let endedAtISO
+            {
+                sqlite3_bind_text(_stmt, 4, (endedAtISO as NSString).utf8String, -1, SQLITE_TRANSIENT)
+            }
+            else
+            {
+                sqlite3_bind_null(_stmt, 4)
+            }
+            if let durationSec
+            {
+                sqlite3_bind_int64(_stmt, 5, sqlite3_int64(durationSec))
+            }
+            else
+            {
+                sqlite3_bind_null(_stmt, 5)
+            }
+            sqlite3_bind_int64(_stmt, 6, sqlite3_int64(cardsReviewed))
+            sqlite3_bind_int64(_stmt, 7, sqlite3_int64(correct))
+            sqlite3_bind_int64(_stmt, 8, sqlite3_int64(incorrect))
+            sqlite3_bind_double(_stmt, 9, avgDifficulty)
+            sqlite3_bind_int64(_stmt, 10, sqlite3_int64(scheduledTomorrow))
+            let _rc = sqlite3_step(_stmt)
+            sqlite3_finalize(_stmt)
+            return _rc == SQLITE_DONE
         }
         return false
     }
@@ -87,16 +107,31 @@ final class FRSessionDAO {
         incorrect: Int,
         avgDifficulty: Double,
         scheduledTomorrow: Int
-    ) {
-        DatabaseManager.databaseQueue.async {
-            do { _ = try DatabaseManager.ensureDatabaseExists() } catch { return }
-            var db: OpaquePointer?
-            guard sqlite3_open(DatabaseManager.databaseURL.path, &db) == SQLITE_OK else { return }
-            defer { sqlite3_close(db) }
-            _ = sqlite3_exec(db, "PRAGMA foreign_keys = ON;", nil, nil, nil)
+    )
+    {
+        DatabaseManager.databaseQueue.async
+        {
+            do
+            {
+                _ = try DatabaseManager.ensureDatabaseExists()
+            }
+            catch
+            {
+                return
+            }
+            var _db: OpaquePointer?
+            guard sqlite3_open(DatabaseManager.databaseURL.path, &_db) == SQLITE_OK else
+            {
+                return
+            }
+            defer
+            {
+                sqlite3_close(_db)
+            }
+            _ = sqlite3_exec(_db, "PRAGMA foreign_keys = ON;", nil, nil, nil)
 
             _ = self.insertSessionWithConnection(
-                db: db,
+                db: _db,
                 userId: userId,
                 setId: setId,
                 startedAtISO: startedAtISO,
@@ -111,12 +146,26 @@ final class FRSessionDAO {
         }
     }
 
-    func getAnalyticsData(userId: Int, setId: Int) -> FRAnalyticsData? {
-        do { _ = try DatabaseManager.ensureDatabaseExists() } catch { return nil }
-        var db: OpaquePointer?
-        guard sqlite3_open(DatabaseManager.databaseURL.path, &db) == SQLITE_OK else { return nil }
-        defer { sqlite3_close(db) }
-        let sql = setId == 0 ? """
+    func getAnalyticsData(userId: Int, setId: Int) -> FRAnalyticsData?
+    {
+        do
+        {
+            _ = try DatabaseManager.ensureDatabaseExists()
+        }
+        catch
+        {
+            return nil
+        }
+        var _db: OpaquePointer?
+        guard sqlite3_open(DatabaseManager.databaseURL.path, &_db) == SQLITE_OK else
+        {
+            return nil
+        }
+        defer
+        {
+            sqlite3_close(_db)
+        }
+        let _sql = setId == 0 ? """
             SELECT COUNT(1), COALESCE(SUM(cards_reviewed),0), COALESCE(SUM(correct),0)
             FROM flashcard_review_sessions
             WHERE user_id=? AND ended_at IS NOT NULL;
@@ -125,30 +174,49 @@ final class FRSessionDAO {
             FROM flashcard_review_sessions
             WHERE user_id=? AND set_id=? AND ended_at IS NOT NULL;
         """
-        var stmt: OpaquePointer?
-        var totalSessions = 0
-        var totalReviewed = 0
-        var totalCorrect = 0
-        if sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK {
-            sqlite3_bind_int64(stmt, 1, sqlite3_int64(userId))
-            if setId != 0 { sqlite3_bind_int64(stmt, 2, sqlite3_int64(setId)) }
-            if sqlite3_step(stmt) == SQLITE_ROW {
-                totalSessions = Int(sqlite3_column_int64(stmt, 0))
-                totalReviewed = Int(sqlite3_column_int64(stmt, 1))
-                totalCorrect = Int(sqlite3_column_int64(stmt, 2))
+        var _stmt: OpaquePointer?
+        var _totalSessions = 0
+        var _totalReviewed = 0
+        var _totalCorrect = 0
+        if sqlite3_prepare_v2(_db, _sql, -1, &_stmt, nil) == SQLITE_OK
+        {
+            sqlite3_bind_int64(_stmt, 1, sqlite3_int64(userId))
+            if setId != 0
+            {
+                sqlite3_bind_int64(_stmt, 2, sqlite3_int64(setId))
             }
-            sqlite3_finalize(stmt)
+            if sqlite3_step(_stmt) == SQLITE_ROW
+            {
+                _totalSessions = Int(sqlite3_column_int64(_stmt, 0))
+                _totalReviewed = Int(sqlite3_column_int64(_stmt, 1))
+                _totalCorrect = Int(sqlite3_column_int64(_stmt, 2))
+            }
+            sqlite3_finalize(_stmt)
         }
-        let avgAcc = totalReviewed > 0 ? Double(totalCorrect) / Double(totalReviewed) : 0.0
-        return FRAnalyticsData(totalSessions: totalSessions, totalReviewed: totalReviewed, totalCorrect: totalCorrect, averageAccuracy: avgAcc)
+        let _avgAcc = _totalReviewed > 0 ? Double(_totalCorrect) / Double(_totalReviewed) : 0.0
+        return FRAnalyticsData(totalSessions: _totalSessions, totalReviewed: _totalReviewed, totalCorrect: _totalCorrect, averageAccuracy: _avgAcc)
     }
 
-    func getAllSessions(userId: Int, setId: Int) -> [FRSessionSummary] {
-        do { _ = try DatabaseManager.ensureDatabaseExists() } catch { return [] }
-        var db: OpaquePointer?
-        guard sqlite3_open(DatabaseManager.databaseURL.path, &db) == SQLITE_OK else { return [] }
-        defer { sqlite3_close(db) }
-        let sql = setId == 0 ? """
+    func getAllSessions(userId: Int, setId: Int) -> [FRSessionSummary]
+    {
+        do
+        {
+            _ = try DatabaseManager.ensureDatabaseExists()
+        }
+        catch
+        {
+            return []
+        }
+        var _db: OpaquePointer?
+        guard sqlite3_open(DatabaseManager.databaseURL.path, &_db) == SQLITE_OK else
+        {
+            return []
+        }
+        defer
+        {
+            sqlite3_close(_db)
+        }
+        let _sql = setId == 0 ? """
             SELECT id, cards_reviewed, correct, started_at, ended_at
             FROM flashcard_review_sessions
             WHERE user_id=? AND ended_at IS NOT NULL
@@ -159,70 +227,107 @@ final class FRSessionDAO {
             WHERE user_id=? AND set_id=? AND ended_at IS NOT NULL
             ORDER BY started_at DESC;
         """
-        var stmt: OpaquePointer?
-        var sessions: [FRSessionSummary] = []
-        if sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK {
-            sqlite3_bind_int64(stmt, 1, sqlite3_int64(userId))
-            if setId != 0 { sqlite3_bind_int64(stmt, 2, sqlite3_int64(setId)) }
-            while sqlite3_step(stmt) == SQLITE_ROW {
-                let id = sqlite3_column_int64(stmt, 0)
-                let reviewed = Int(sqlite3_column_int64(stmt, 1))
-                let correct = Int(sqlite3_column_int64(stmt, 2))
-                var startDate = Date()
-                if let cstr = sqlite3_column_text(stmt, 3) {
-                    let s = String(cString: cstr)
-                    if let d = ISO8601DateFormatter().date(from: s) { startDate = d }
-                }
-                var endDate: Date?
-                if let cstr = sqlite3_column_text(stmt, 4) {
-                    let s = String(cString: cstr)
-                    endDate = ISO8601DateFormatter().date(from: s)
-                }
-                var duration: TimeInterval?
-                if let end = endDate { duration = end.timeIntervalSince(startDate) }
-                sessions.append(FRSessionSummary(sessionId: id, cardsReviewed: reviewed, correct: correct, sessionDate: startDate, duration: duration))
+        var _stmt: OpaquePointer?
+        var _sessions: [FRSessionSummary] = []
+        if sqlite3_prepare_v2(_db, _sql, -1, &_stmt, nil) == SQLITE_OK
+        {
+            sqlite3_bind_int64(_stmt, 1, sqlite3_int64(userId))
+            if setId != 0
+            {
+                sqlite3_bind_int64(_stmt, 2, sqlite3_int64(setId))
             }
-            sqlite3_finalize(stmt)
+            while sqlite3_step(_stmt) == SQLITE_ROW
+            {
+                let _id = sqlite3_column_int64(_stmt, 0)
+                let _reviewed = Int(sqlite3_column_int64(_stmt, 1))
+                let _correct = Int(sqlite3_column_int64(_stmt, 2))
+                var _startDate = Date()
+                if let _cstr = sqlite3_column_text(_stmt, 3)
+                {
+                    let _s = String(cString: _cstr)
+                    if let _d = ISO8601DateFormatter().date(from: _s)
+                    {
+                        _startDate = _d
+                    }
+                }
+                var _endDate: Date?
+                if let _cstr = sqlite3_column_text(_stmt, 4)
+                {
+                    let _s = String(cString: _cstr)
+                    _endDate = ISO8601DateFormatter().date(from: _s)
+                }
+                var _duration: TimeInterval?
+                if let _end = _endDate
+                {
+                    _duration = _end.timeIntervalSince(_startDate)
+                }
+                _sessions.append(FRSessionSummary(sessionId: _id, cardsReviewed: _reviewed, correct: _correct, sessionDate: _startDate, duration: _duration))
+            }
+            sqlite3_finalize(_stmt)
         }
-        return sessions
+        return _sessions
     }
 
-    func getSessionDetail(sessionId: Int64) -> FRSessionDetail? {
-        do { _ = try DatabaseManager.ensureDatabaseExists() } catch { return nil }
-        var db: OpaquePointer?
-        guard sqlite3_open(DatabaseManager.databaseURL.path, &db) == SQLITE_OK else { return nil }
-        defer { sqlite3_close(db) }
-        let sql = """
+    func getSessionDetail(sessionId: Int64) -> FRSessionDetail?
+    {
+        do
+        {
+            _ = try DatabaseManager.ensureDatabaseExists()
+        }
+        catch
+        {
+            return nil
+        }
+        var _db: OpaquePointer?
+        guard sqlite3_open(DatabaseManager.databaseURL.path, &_db) == SQLITE_OK else
+        {
+            return nil
+        }
+        defer
+        {
+            sqlite3_close(_db)
+        }
+        let _sql = """
             SELECT started_at, ended_at, duration_sec, cards_reviewed, correct, incorrect, avg_difficulty, scheduled_tomorrow
             FROM flashcard_review_sessions WHERE id=?;
         """
-        var stmt: OpaquePointer?
-        var detail: FRSessionDetail?
-        if sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK {
-            sqlite3_bind_int64(stmt, 1, sessionId)
-            if sqlite3_step(stmt) == SQLITE_ROW {
-                var startDate = Date()
-                if let cstr = sqlite3_column_text(stmt, 0) {
-                    let s = String(cString: cstr)
-                    if let d = ISO8601DateFormatter().date(from: s) { startDate = d }
+        var _stmt: OpaquePointer?
+        var _detail: FRSessionDetail?
+        if sqlite3_prepare_v2(_db, _sql, -1, &_stmt, nil) == SQLITE_OK
+        {
+            sqlite3_bind_int64(_stmt, 1, sessionId)
+            if sqlite3_step(_stmt) == SQLITE_ROW
+            {
+                var _startDate = Date()
+                if let _cstr = sqlite3_column_text(_stmt, 0)
+                {
+                    let _s = String(cString: _cstr)
+                    if let _d = ISO8601DateFormatter().date(from: _s)
+                    {
+                        _startDate = _d
+                    }
                 }
-                var endDate: Date?
-                if let cstr = sqlite3_column_text(stmt, 1) {
-                    let s = String(cString: cstr)
-                    endDate = ISO8601DateFormatter().date(from: s)
+                var _endDate: Date?
+                if let _cstr = sqlite3_column_text(_stmt, 1)
+                {
+                    let _s = String(cString: _cstr)
+                    _endDate = ISO8601DateFormatter().date(from: _s)
                 }
-                var duration: TimeInterval?
-                if let end = endDate { duration = end.timeIntervalSince(startDate) }
-                let reviewed = Int(sqlite3_column_int64(stmt, 3))
-                let correct = Int(sqlite3_column_int64(stmt, 4))
-                let incorrect = Int(sqlite3_column_int64(stmt, 5))
-                let avgDiff = sqlite3_column_double(stmt, 6)
-                let tomorrow = Int(sqlite3_column_int64(stmt, 7))
-                detail = FRSessionDetail(sessionId: sessionId, startedAt: startDate, endedAt: endDate, duration: duration, cardsReviewed: reviewed, correct: correct, incorrect: incorrect, avgDifficulty: avgDiff, scheduledTomorrow: tomorrow)
+                var _duration: TimeInterval?
+                if let _end = _endDate
+                {
+                    _duration = _end.timeIntervalSince(_startDate)
+                }
+                let _reviewed = Int(sqlite3_column_int64(_stmt, 3))
+                let _correct = Int(sqlite3_column_int64(_stmt, 4))
+                let _incorrect = Int(sqlite3_column_int64(_stmt, 5))
+                let _avgDiff = sqlite3_column_double(_stmt, 6)
+                let _tomorrow = Int(sqlite3_column_int64(_stmt, 7))
+                _detail = FRSessionDetail(sessionId: sessionId, startedAt: _startDate, endedAt: _endDate, duration: _duration, cardsReviewed: _reviewed, correct: _correct, incorrect: _incorrect, avgDifficulty: _avgDiff, scheduledTomorrow: _tomorrow)
             }
-            sqlite3_finalize(stmt)
+            sqlite3_finalize(_stmt)
         }
-        return detail
+        return _detail
     }
 }
 

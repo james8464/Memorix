@@ -1,17 +1,23 @@
+// humanised
+
 import SwiftUI
 
-struct StatsEmptyStateView: View {
+struct StatsEmptyStateView: View
+{
     let title: String
     let message: String
     let icon: String
     let actionTitle: String?
     let action: (() -> Void)?
     
-    var body: some View {
-        ZStack {
+    var body: some View
+    {
+        ZStack
+        {
             Color.clear
             
-            VStack(spacing: 18) {
+            VStack(spacing: 18)
+            {
                 Image(systemName: icon)
                     .font(.system(size: 72, weight: .regular))
                     .foregroundColor(.orange)
@@ -30,8 +36,9 @@ struct StatsEmptyStateView: View {
                     .multilineTextAlignment(.center)
                     .frame(maxWidth: 420)
                 
-                if let actionTitle, let action {
-                    Button(actionTitle, action: action)
+                if let _actionTitle = actionTitle, let _action = action
+                {
+                    Button(_actionTitle, action: _action)
                         .buttonStyle(.borderedProminent)
                         .controlSize(.regular)
                         .padding(.top, 6)

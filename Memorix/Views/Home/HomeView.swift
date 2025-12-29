@@ -1,10 +1,11 @@
+// humanised
+
 import Foundation
 import SwiftUI
 import SQLite3
 
 fileprivate let SQLITE_TRANSIENT = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
 
-// main home screen view
 struct HomeView: View
 {
     @Binding var currentScreen: AppScreen
@@ -43,19 +44,19 @@ struct HomeView: View
     
     @StateObject private var settingsManager = UserSettingsManager.shared
     @State private var homeContentDisplay: HomeContentOption = .recent
+    @State private var isFirstAppearance: Bool = true
     @Environment(\.colorScheme) private var colorScheme
     
-    // renders the main home view
     var body: some View
     {
+        NavigationSplitView
+        {
+            AppSidebar(selectedSection: $selectedSection)
+        } detail: {
         ZStack
         {
             AppColors.background
                 .ignoresSafeArea()
-
-            HStack(spacing: 16)
-            {
-                sidebar
 
                 mainContent()
                     .id(selectedSection)
@@ -65,18 +66,39 @@ struct HomeView: View
                         maxHeight: .infinity,
                         alignment: .topLeading
                     )
+                    .padding(.top, 24)
                     .padding(.trailing, 16)
                     .animation(
                         .easeInOut(duration: 0.2),
                         value: selectedSection
                     )
             }
-            .padding(.horizontal, 8)
+            .ignoresSafeArea(.container, edges: .top)
+            .transaction
+            { transaction in
+                if isFirstAppearance && transaction.animation != nil
+                {
+                    transaction.animation = nil
+                }
+            }
         }
+        .constrainSidebarWidth(minWidth: 220, maxWidth: 300)
         .onAppear
         {
             homeContentDisplay = settingsManager.settings.homeContentDisplay
             loadDashboardData()
+            // mark that we've appeared, so future animations work normally
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.1)
+            {
+                isFirstAppearance = false
+            }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .navigateToAchievementsRequested))
+        { _ in
+            withAnimation(.easeInOut(duration: 0.2))
+            {
+                selectedSection = .achievements
+            }
         }
     }
     
@@ -476,142 +498,15 @@ struct HomeView: View
         return String(first).uppercased() + s.dropFirst()
     }
 
-    // renders the sidebar navigation for the home screen
-    private var sidebar: some View
-    {
-        VStack(alignment: .leading, spacing: 12)
-        {
-            sidebarItem(
-                title: "Home",
-                systemImage: "square.grid.2x2",
-                target: .overview
-            )
-            .padding(.bottom, 8)
-
-            Divider()
-                .overlay(AppColors.highlightBackground)
-
-            VStack(alignment: .leading, spacing: 8)
-            {
-                sidebarItem(
-                    title: "All Sets",
-                    systemImage: "tray.full",
-                    target: .allSets
-                )
-                sidebarItem(
-                    title: "New Set",
-                    systemImage: "sparkles",
-                    target: .newSet
-                )
-                sidebarItem(
-                    title: "Stats",
-                    systemImage: "chart.bar",
-                    target: .stats
-                )
-                sidebarItem(
-                    title: "Achievements",
-                    systemImage: "trophy",
-                    target: .achievements
-                )
-                sidebarItem(
-                    title: "Settings",
-                    systemImage: "gearshape",
-                    target: .account
-                )
-            }
-
-            Spacer()
-        }
-        .padding(16)
-        .frame(maxHeight: .infinity, alignment: .top)
-        .frame(width: 240, alignment: .top)
-        .background(
-            RoundedRectangle(cornerRadius: 20, style: .continuous)
-                .fill(AppColors.clear)
-                .glassEffect(
-                    .regular,
-                    in: .rect(cornerRadius: 20)
-                )
-                .shadow(
-                    color: AppColors.textShadowColor,
-                    radius: 20,
-                    x: 0,
-                    y: 12
-                )
-        )
-        .padding(.vertical, 20)
-        .padding(.leading, 10)
-    }
-
-    // renders a sidebar navigation item
-    @ViewBuilder
-    private func sidebarItem(
-        title: String,
-        systemImage: String,
-        target: HomeSection
-    ) -> some View
-    {
-        Button
-        {
-            withAnimation(.easeInOut(duration: 0.18))
-            {
-                selectedSection = target
-            }
-        }
-        label:
-        {
-            HStack(spacing: 10)
-            {
-                Image(systemName: systemImage)
-                    .foregroundStyle(
-                        selectedSection == target
-                            ? AppColors.accentColor
-                            : AppColors.textOpacity90
-                    )
-
-                Text(title)
-                    .foregroundStyle(
-                        selectedSection == target
-                            ? AppColors.primaryText
-                            : AppColors.textOpacity80
-                    )
-            }
-            .font(.body)
-            .padding(.vertical, 10)
-            .padding(.horizontal, 12)
-            .background(
-                RoundedRectangle(
-                    cornerRadius: 12,
-                    style: .continuous
-                )
-                .fill(
-                    selectedSection == target
-                        ? AppColors.selectionBackground
-                        : AppColors.cardBackground
-                )
-            )
-            .overlay(
-                RoundedRectangle(
-                    cornerRadius: 12,
-                    style: .continuous
-                )
-                .stroke(
-                    selectedSection == target
-                        ? AppColors.accentColor.opacity(0.4)
-                        : AppColors.borderColor,
-                    lineWidth: selectedSection == target ? 1.5 : 1
-                )
-            )
-        }
-        .buttonStyle(.plain)
-    }
-
     // renders the main content area for the selected section
     @ViewBuilder
     private func mainContent() -> some View
     {
         switch selectedSection
         {
+        case .search:
+            searchContent
+            
         case .overview:
             overviewContent
 
@@ -727,6 +622,36 @@ struct HomeView: View
         }
     }
     
+    // search content view - enhanced full-screen search experience
+    private var searchContent: some View
+    {
+        Search(
+            username: UserSession.currentUsername,
+            onSelect: { hit in
+                // Navigation is handled by SearchNavigationCoordinator
+                // Switch to appropriate view based on hit type
+                withAnimation(.easeInOut(duration: 0.2))
+                {
+                    if hit.type == "achievement"
+                    {
+                        selectedSection = .achievements
+                    }
+                    else
+                    {
+                        selectedSection = .allSets
+                    }
+                }
+            }
+        )
+        .onReceive(NotificationCenter.default.publisher(for: .navigateToAchievementsRequested))
+        { notification in
+            withAnimation(.easeInOut(duration: 0.2))
+            {
+                selectedSection = .achievements
+            }
+        }
+    }
+    
     // overview dashboard content
     private var overviewContent: some View
     {
@@ -736,37 +661,6 @@ struct HomeView: View
         {
                 VStack(alignment: .leading, spacing: 32)
             {
-                    // header with title
-                    HStack(spacing: 24)
-                {
-                        VStack(alignment: .leading, spacing: 8)
-                    {
-                        Text("Dashboard")
-                                .font(.largeTitle)
-                                .fontWeight(.bold)
-                            .foregroundStyle(AppColors.primaryText)
-                        
-                        if let _username = UserSession.currentUsername
-                        {
-                            Text("Welcome back, \(_username)")
-                                .font(.subheadline)
-                                .foregroundStyle(AppColors.textOpacity70)
-                        }
-                    }
-                    
-                    Spacer()
-                    
-                        // Placeholder space for search bar and account button
-                        HStack(spacing: 16)
-                        {
-                            Color.clear
-                                .frame(width: 360, height: 40)
-                            
-                            Color.clear
-                                .frame(width: 100, height: 40) // Placeholder for account button
-                        }
-                    }
-                
                 // Greeting card (time-based greeting with quick stats)
                 if let _stats = dashboardStats
                 {
@@ -799,52 +693,62 @@ struct HomeView: View
                     Spacer(minLength: 32)
             }
                 .padding(.horizontal, 24)
-                .padding(.vertical, 24)
+                .padding(.top, 104)
+                .padding(.bottom, 32)
         }
         .scrollIndicators(.never)
             
-            // Search bar and account button overlaid at top level
-            HStack(spacing: 24)
+            // Top bar with title, search and profile
+            VStack(alignment: .leading, spacing: 0)
             {
-                Spacer()
-                
-                AppSearchBar
-                { _hit in
-                }
-                .frame(maxWidth: 360)
-                .zIndex(1000)
-                
-                Button
+                HStack(alignment: .center)
                 {
-                    withAnimation(.easeInOut(duration: 0.2))
-                    {
-                        selectedSection = .account
+                    Text("Dashboard")
+                        .font(.largeTitle)
+                        .fontWeight(.bold)
+                        .foregroundStyle(AppColors.primaryText)
+                    
+                    Spacer()
+                    
+                    AppSearchBar
+                    { _hit in
                     }
+                    .frame(maxWidth: 360)
+                    
+                    Button
+                    {
+                        withAnimation(.easeInOut(duration: 0.2))
+                        {
+                            selectedSection = .account
+                        }
+                    }
+                    label:
+                    {
+                        ProfilePill(
+                            username: UserSession.currentUsername ?? "guest"
+                        )
+                    }
+                    .buttonStyle(.plain)
                 }
-                label:
-                {
-                    ProfilePill(
-                        username: UserSession.currentUsername ?? "guest"
-                    )
-                }
-                .buttonStyle(.plain)
+                .padding(.bottom, 16)
             }
             .padding(.horizontal, 24)
             .padding(.top, 24)
             .zIndex(1001)
         }
+        .ignoresSafeArea(.container, edges: .top)
     }
     
     // Greeting card with quick stats (compact, thin version)
     private func greetingCard(stats: DashboardStats) -> some View
     {
-        HStack(alignment: .center, spacing: 16)
+        HStack(alignment: .center, spacing: 24)
         {
             // Greeting icon
             ZStack
             {
                 Circle()
-                    .frame(width: 58, height: 58)
+                    .frame(width: 56, height: 56)
                     .glassEffect(
                         .regular.interactive(),
                         in: .circle
@@ -860,7 +764,7 @@ struct HomeView: View
             }
             
             // Greeting text
-            VStack(alignment: .leading, spacing: 4)
+            VStack(alignment: .leading, spacing: 8)
             {
                 Text(greetingText)
                     .font(.system(size: 18, weight: .semibold))
@@ -915,14 +819,10 @@ struct HomeView: View
                 .buttonStyle(.plain)
             }
         }
-        .padding(16)
+        .padding(24)
         .background(
             RoundedRectangle(cornerRadius: 20, style: .continuous)
-                .fill(Color.clear)
-                .glassEffect(
-                    .regular,
-                    in: .rect(cornerRadius: 20)
-                )
+                .fill(.ultraThinMaterial)
                 .overlay(
                     RoundedRectangle(cornerRadius: 20, style: .continuous)
                         .stroke(AppColors.borderColor, lineWidth: 1)
@@ -960,7 +860,7 @@ struct HomeView: View
     {
         VStack(spacing: 6)
         {
-            HStack(spacing: 6)
+            HStack(spacing: 8)
             {
                 Image(systemName: icon)
                     .font(.system(size: 14, weight: .semibold))
@@ -979,8 +879,7 @@ struct HomeView: View
         .padding(.horizontal, 16)
         .background(
             RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .fill(AppColors.cardBackgroundLight)
-                .glassEffect(.regular, in: .rect(cornerRadius: 16))
+                .fill(.ultraThinMaterial)
                 )
         .overlay(
             RoundedRectangle(cornerRadius: 16, style: .continuous)
@@ -1067,7 +966,7 @@ struct HomeView: View
     // prominent streak widget - standardized per HIG
     private func streakWidget(days: Int) -> some View
     {
-        VStack(spacing: 16)
+        VStack(spacing: 20)
         {
             Image(systemName: "flame.fill")
                 .font(.system(size: 44, weight: .bold))
@@ -1091,14 +990,10 @@ struct HomeView: View
         }
         .frame(maxWidth: .infinity)
         .frame(height: 200)
-        .padding(16)
+        .padding(20)
         .background(
             RoundedRectangle(cornerRadius: 20, style: .continuous)
-                .fill(Color.clear)
-                .glassEffect(
-                    .regular,
-                    in: .rect(cornerRadius: 20)
-                )
+                .fill(.ultraThinMaterial)
                 .overlay(
                     RoundedRectangle(cornerRadius: 20, style: .continuous)
                         .stroke(AppColors.borderColor, lineWidth: 1)
@@ -1123,7 +1018,7 @@ struct HomeView: View
     // recent achievement widget - standardized per HIG
     private func achievementWidget(achievement: AchievementInfo) -> some View
     {
-        VStack(spacing: 16)
+        VStack(spacing: 20)
         {
             ZStack
             {
@@ -1166,14 +1061,10 @@ struct HomeView: View
         }
         .frame(maxWidth: .infinity)
         .frame(height: 200)
-        .padding(16)
+        .padding(20)
         .background(
             RoundedRectangle(cornerRadius: 20, style: .continuous)
-                .fill(Color.clear)
-                .glassEffect(
-                    .regular,
-                    in: .rect(cornerRadius: 20)
-                )
+                .fill(.ultraThinMaterial)
                 .overlay(
                     RoundedRectangle(cornerRadius: 20, style: .continuous)
                         .stroke(AppColors.borderColor, lineWidth: 1)
@@ -1198,7 +1089,7 @@ struct HomeView: View
     // stats widget (shows questions or time) - standardized per HIG
     private func statsWidget(questions: Int, minutes: Int) -> some View
     {
-        VStack(spacing: 16)
+        VStack(spacing: 20)
         {
             Image(systemName: "number.circle.fill")
                 .font(.system(size: 44, weight: .bold))
@@ -1225,14 +1116,10 @@ struct HomeView: View
         }
         .frame(maxWidth: .infinity)
         .frame(height: 200)
-        .padding(16)
+        .padding(20)
         .background(
             RoundedRectangle(cornerRadius: 20, style: .continuous)
-                .fill(Color.clear)
-                .glassEffect(
-                    .regular,
-                    in: .rect(cornerRadius: 20)
-                )
+                .fill(.ultraThinMaterial)
                 .overlay(
                     RoundedRectangle(cornerRadius: 20, style: .continuous)
                         .stroke(AppColors.borderColor, lineWidth: 1)
@@ -1361,6 +1248,15 @@ struct HomeView: View
         }
     }
 
+    // Button style with press state for quick action buttons
+    private struct QuickActionButtonStyle: ButtonStyle {
+        func makeBody(configuration: Configuration) -> some View {
+            configuration.label
+                .scaleEffect(configuration.isPressed ? 0.96 : 1.0)
+                .animation(.easeInOut(duration: 0.1), value: configuration.isPressed)
+        }
+    }
+
     // renders a quick action button - no liquid glass effect
     @ViewBuilder
     private func quickActionButton(
@@ -1372,7 +1268,7 @@ struct HomeView: View
     {
         Button(action: action)
         {
-            HStack(spacing: 12)
+            HStack(spacing: 10)
             {
                 Image(systemName: systemImage)
                     .font(.system(size: 16, weight: .semibold))
@@ -1393,7 +1289,7 @@ struct HomeView: View
                     )
             )
         }
-        .buttonStyle(.plain)
+        .buttonStyle(QuickActionButtonStyle())
     }
     
     // recent sets section - improved spacing per HIG
@@ -1401,7 +1297,7 @@ struct HomeView: View
     {
         VStack(alignment: .leading, spacing: 16)
         {
-            HStack
+            HStack(alignment: .center)
             {
                 Menu
                 {
@@ -1497,7 +1393,7 @@ struct HomeView: View
     {
         VStack(alignment: .leading, spacing: 16)
         {
-            HStack
+            HStack(alignment: .center)
             {
                 Menu
                 {
@@ -1596,7 +1492,7 @@ struct HomeView: View
         }
         label:
         {
-            VStack(spacing: 12)
+            VStack(spacing: 16)
             {
                 Image(systemName: "plus.circle.fill")
                     .font(.system(size: 32, weight: .light))
@@ -1667,7 +1563,7 @@ struct HomeView: View
                         .font(.body)
                         .fontWeight(.semibold)
                         .foregroundStyle(AppColors.primaryText)
-                        .padding(.vertical, 12)
+                        .padding(.vertical, 14)
                         .padding(.horizontal, 24)
                         .background(
                             RoundedRectangle(cornerRadius: 16, style: .continuous)
@@ -1686,8 +1582,7 @@ struct HomeView: View
             .padding(.horizontal, 32)
             .background(
                 RoundedRectangle(cornerRadius: 20, style: .continuous)
-                    .fill(Color.clear)
-                    .glassEffect(.regular, in: .rect(cornerRadius: 20))
+                    .fill(.ultraThinMaterial)
                     .overlay(
                         RoundedRectangle(cornerRadius: 20, style: .continuous)
                             .stroke(AppColors.borderColor, lineWidth: 1)
@@ -1715,7 +1610,7 @@ struct HomeView: View
         {
             Button(action: onTap)
         {
-                VStack(alignment: .leading, spacing: 12)
+                VStack(alignment: .leading, spacing: 16)
             {
                 HStack
                 {
@@ -1776,7 +1671,7 @@ struct HomeView: View
                     }
                 }
             }
-            .padding(16)
+            .padding(20)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .background(
                 RoundedRectangle(cornerRadius: 18, style: .continuous)
@@ -1787,7 +1682,7 @@ struct HomeView: View
                     )
                     .overlay(
                         RoundedRectangle(cornerRadius: 18, style: .continuous)
-                            .stroke(AppColors.borderColor, lineWidth: 1)
+                            .stroke(AppColors.borderColor.opacity(0.5), style: StrokeStyle(lineWidth: 1, dash: [5, 5]))
                     )
             )
                 .contentShape(Rectangle())
@@ -1985,14 +1880,27 @@ struct HomeView: View
     {
         let username: String
         @Environment(\.colorScheme) private var colorScheme
+        @StateObject private var settingsManager = UserSettingsManager.shared
+        @State private var profileImage: NSImage? = nil
 
         var body: some View
         {
             HStack(spacing: 10)
             {
-                Image(systemName: "person.crop.circle.fill")
-                    .font(.system(size: 20))
-                    .foregroundStyle(AppColors.accentColor)
+                if let profileImage = profileImage
+                {
+                    Image(nsImage: profileImage)
+                        .resizable()
+                        .aspectRatio(contentMode: .fill)
+                        .frame(width: 20, height: 20)
+                        .clipShape(Circle())
+                }
+                else
+                {
+                    Image(systemName: "person.crop.circle.fill")
+                        .font(.system(size: 20))
+                        .foregroundStyle(AppColors.accentColor)
+                }
                 
                 Text(username)
                     .font(.system(size: 14, weight: .medium))
@@ -2009,11 +1917,39 @@ struct HomeView: View
                 RoundedRectangle(cornerRadius: 16, style: .continuous)
                     .stroke(AppColors.borderColor, lineWidth: 1)
             )
+            .onAppear
+            {
+                settingsManager.loadSettings()
+                loadProfileImage()
+            }
+            .onChange(of: settingsManager.settings.profilePicPath) { _, _ in
+                loadProfileImage()
+            }
+        }
+        
+        private func loadProfileImage()
+        {
+            if let _path = settingsManager.settings.profilePicPath,
+               FileOperations.fileExists(at: URL(fileURLWithPath: _path)),
+               let _image = NSImage(contentsOf: URL(fileURLWithPath: _path))
+            {
+                DispatchQueue.main.async
+                {
+                    self.profileImage = _image
+                }
+            }
+            else
+            {
+                DispatchQueue.main.async
+                {
+                    self.profileImage = nil
+                }
+            }
         }
     }
 }
 
-// MARK: - Data Models
+// data models
 
 private struct DashboardStats
 {
@@ -2040,3 +1976,4 @@ extension Notification.Name
         "navigateToNewSetRequested"
     )
 }
+

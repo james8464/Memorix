@@ -1,6 +1,7 @@
+// humanised
+
 import Foundation
 
-// handles remember me login stuff
 class LoginPersistenceManager: ObservableObject
 {
     static let shared = LoginPersistenceManager()
@@ -8,34 +9,32 @@ class LoginPersistenceManager: ObservableObject
     @Published var shouldRememberUser: Bool = false
     @Published var rememberedUsername: String? = nil
 
-    // tokens expire after 30 days
     private let tokenExpirationTime: TimeInterval = 30 * 24 * 60 * 60
     
-    // session changes daily for security
+    // session rotates daily for security
     private var sessionId: String
     {
-        let hostName = ProcessInfo.processInfo.hostName
-        let bundleId = Bundle.main.bundleIdentifier ?? "Memorix"
-        let dayTimestamp = Int(Date().timeIntervalSince1970) / (24 * 60 * 60)
-        return "\(bundleId)_\(hostName)_\(dayTimestamp)_session_2025"
+        let _hostName = ProcessInfo.processInfo.hostName
+        let _bundleId = Bundle.main.bundleIdentifier ?? "Memorix"
+        let _dayTimestamp = Int(Date().timeIntervalSince1970) / (24 * 60 * 60)
+        return "\(_bundleId)_\(_hostName)_\(_dayTimestamp)_session_2025"
     }
     
     private var persistenceFileURL: URL
     {
-        let appSupportURL = FileManager.default.urls(
+        let _appSupportURL = FileManager.default.urls(
             for: .applicationSupportDirectory,
             in: .userDomainMask
         ).first!
         
-        let memorixFolder = appSupportURL.appendingPathComponent("Memorix")
+        let _memorixFolder = _appSupportURL.appendingPathComponent("Memorix")
         
-        // make sure folder exists
         try? FileManager.default.createDirectory(
-            at: memorixFolder,
+            at: _memorixFolder,
             withIntermediateDirectories: true
         )
         
-        return memorixFolder.appendingPathComponent("loginPersistence.json")
+        return _memorixFolder.appendingPathComponent("loginPersistence.json")
     }
     
     private init()
@@ -66,7 +65,7 @@ class LoginPersistenceManager: ObservableObject
             return
         }
 
-        let tokenData = SimpleTokenData(
+        let _tokenData = SimpleTokenData(
             username: username,
             timestamp: Date().timeIntervalSince1970,
             deviceId: generateDeviceId(),
@@ -75,8 +74,8 @@ class LoginPersistenceManager: ObservableObject
 
         do
         {
-            let data = try JSONEncoder().encode(tokenData)
-            try data.write(to: persistenceFileURL)
+            let _data = try JSONEncoder().encode(_tokenData)
+            try _data.write(to: persistenceFileURL)
         }
         catch
         {
@@ -131,10 +130,10 @@ class LoginPersistenceManager: ObservableObject
 
         do
         {
-            let data = try Data(contentsOf: persistenceFileURL)
-            let tokenData = try JSONDecoder().decode(SimpleTokenData.self, from: data)
+            let _data = try Data(contentsOf: persistenceFileURL)
+            let _tokenData = try JSONDecoder().decode(SimpleTokenData.self, from: _data)
 
-            guard validateToken(tokenData)
+            guard validateToken(_tokenData)
             else
             {
                 // token is invalid so clear it
@@ -143,7 +142,7 @@ class LoginPersistenceManager: ObservableObject
             }
 
             shouldRememberUser = true
-            rememberedUsername = tokenData.username
+            rememberedUsername = _tokenData.username
         }
         catch
         {
@@ -155,36 +154,32 @@ class LoginPersistenceManager: ObservableObject
     
     private func validateToken(_ tokenData: SimpleTokenData) -> Bool
     {
-        let currentTime = Date().timeIntervalSince1970
+        let _currentTime = Date().timeIntervalSince1970
         
         // check if expired
-        if currentTime - tokenData.timestamp > tokenExpirationTime
+        if _currentTime - tokenData.timestamp > tokenExpirationTime
         {
             return false
         }
 
         // check device matches
-        let currentDeviceId = generateDeviceId()
-        if currentDeviceId != tokenData.deviceId
+        let _currentDeviceId = generateDeviceId()
+        if _currentDeviceId != tokenData.deviceId
         {
             return false
         }
 
-        // check session matches
-        let currentSessionId = sessionId
-        if currentSessionId != tokenData.sessionId
-        {
-            return false
-        }
+        // session ID check removed - it changes daily which breaks "remember me" functionality
+        // device ID check and 30-day expiration provide sufficient security
 
         return true
     }
     
     private func generateDeviceId() -> String
     {
-        let hostName = ProcessInfo.processInfo.hostName
-        let bundleId = Bundle.main.bundleIdentifier ?? "Memorix"
-        return "\(bundleId)_\(hostName)"
+        let _hostName = ProcessInfo.processInfo.hostName
+        let _bundleId = Bundle.main.bundleIdentifier ?? "Memorix"
+        return "\(_bundleId)_\(_hostName)"
     }
 
     private func clearLoginStateInternal()

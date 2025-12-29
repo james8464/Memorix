@@ -1,9 +1,4 @@
-//
-//  Clipboard.swift
-//  Memorix
-//
-//  Created by James Durup on 05/10/2025.
-//
+// humanised
 
 import SwiftUI
 import Foundation
@@ -16,36 +11,34 @@ fileprivate let SQLITE_TRANSIENT = unsafeBitCast(
 
 extension AllSetsActions
 {
-    // clipboard model for folders and sets
     fileprivate enum ClipboardItem
     {
         case folder(name: String)
         case set(name: String)
     }
 
-    // in-memory clipboard for the app
     fileprivate static var _clipboard: ClipboardItem? = nil
 
-    // copies a node (folder or set) to the clipboard
     static func copy(_ node: Node)
     {
-        guard let username = UserSession.currentUsername else { return }
-        
-        // Check if item is locked and require password
-        let itemType: String
-        let itemName: String
-        switch node
+        guard let _username = UserSession.currentUsername else
         {
-        case .folder(let folder):
-            itemType = "folder"
-            itemName = folder.name
-        case .set(let set):
-            itemType = "set"
-            itemName = set.name
+            return
         }
         
-        // Require unlock before copying
-        requireUnlockIfLocked(itemType: itemType, itemName: itemName, username: username)
+        let _itemType: String
+        let _itemName: String
+        switch node
+        {
+        case .folder(let _folder):
+            _itemType = "folder"
+            _itemName = _folder.name
+        case .set(let _set):
+            _itemType = "set"
+            _itemName = _set.name
+        }
+        
+        requireUnlockIfLocked(itemType: _itemType, itemName: _itemName, username: _username)
         {
         switch node
         {
@@ -57,40 +50,50 @@ extension AllSetsActions
         }
     }
 
-    // checks if the clipboard has an item
     static func hasClipboardItem() -> Bool
     {
-        _clipboard != nil
+        if _clipboard != nil
+        {
+            return true
+        }
+        return false
     }
 
-    // checks if paste is possible into a node
     static func canPaste(into node: Node) -> Bool
     {
-        _clipboard != nil
+        if _clipboard != nil
+        {
+            return true
+        }
+        return false
     }
 
-    // pastes the clipboard item into the given node
     static func paste(into node: Node)
     {
         guard let _root = resolveUserRoot(),
-              let _username = UserSession.currentUsername else { return }
-        guard let _item = _clipboard else { return }
-        
-        // Check if source item in clipboard is locked and require password
-        let sourceItemType: String
-        let sourceItemName: String
-        switch _item
+              let _username = UserSession.currentUsername else
         {
-        case .folder(let name):
-            sourceItemType = "folder"
-            sourceItemName = name
-        case .set(let name):
-            sourceItemType = "set"
-            sourceItemName = name
+            return
+        }
+        guard let _item = _clipboard else
+        {
+            return
         }
         
-        // Require unlock before pasting (checking the source item, not the destination)
-        requireUnlockIfLocked(itemType: sourceItemType, itemName: sourceItemName, username: _username)
+        let _sourceItemType: String
+        let _sourceItemName: String
+        switch _item
+        {
+        case .folder(let _name):
+            _sourceItemType = "folder"
+            _sourceItemName = _name
+        case .set(let _name):
+            _sourceItemType = "set"
+            _sourceItemName = _name
+        }
+        
+        // require unlock before pasting (checking the source item, not the destination)
+        requireUnlockIfLocked(itemType: _sourceItemType, itemName: _sourceItemName, username: _username)
         {
             performPaste(into: node, item: _item, root: _root, username: _username)
         }
@@ -115,7 +118,10 @@ extension AllSetsActions
                 _destFolderUrl = nil
             }
         }
-        guard let _destination = _destFolderUrl else { return }
+        guard let _destination = _destFolderUrl else
+        {
+            return
+        }
 
         do
         {
@@ -239,7 +245,10 @@ fileprivate extension AllSetsActions
             at: folder,
             includingPropertiesForKeys: [.isDirectoryKey],
             options: [.skipsHiddenFiles]
-        ) else { return }
+        ) else
+        {
+            return
+        }
         for case let _url as URL in _enumerator
         {
             let _isDir = (try? _url.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) ?? false
@@ -323,10 +332,21 @@ fileprivate extension AllSetsActions
             return
         }
 
-        let _rootPath = root.path.hasSuffix("/") ? root.path : root.path + "/"
+        let _rootPath: String
+        if root.path.hasSuffix("/")
+        {
+            _rootPath = root.path
+        }
+        else
+        {
+            _rootPath = root.path + "/"
+        }
         let _rel = url.path.replacingOccurrences(of: _rootPath, with: "")
         let _components = _rel.split(separator: "/").map(String.init)
-        if _components.isEmpty { return }
+        if _components.isEmpty
+        {
+            return
+        }
 
         var _parentId: Int? = nil
         for _name in _components where !_name.isEmpty

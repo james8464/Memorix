@@ -1,8 +1,9 @@
+// humanised
+
 import SwiftUI
 import SQLite3
 import Foundation
 
-// view model for login screen logic
 class LoginScreenViewModel: ObservableObject
 {
     @Published var username: String = ""
@@ -12,7 +13,6 @@ class LoginScreenViewModel: ObservableObject
     @Published var loginErrorMessage: String = ""
     @Published var rememberMe: Bool = false
 
-    // attempts to sign in with the entered credentials
     func signIn()
     {
         let _trimmedUser = username
@@ -37,14 +37,14 @@ class LoginScreenViewModel: ObservableObject
                 UserSession.setCurrentUsername(_trimmedUser)
                 isLoggedIn = true
                 
-                // Handle remember me functionality
-                if rememberMe {
+                if rememberMe
+                {
                     LoginPersistenceManager.shared.saveLoginState(username: _trimmedUser, shouldRemember: true)
-                } else {
+                }
+                else
+                {
                     LoginPersistenceManager.shared.clearLoginState()
                 }
-                
-                // Check for first login achievement
                 if let _userData = DatabaseOperations.getUserByUsername(_trimmedUser)
                 {
                     AchievementsService.shared.checkFirstLogin(userId: _userData.id)
@@ -66,19 +66,22 @@ class LoginScreenViewModel: ObservableObject
         }
     }
 
-    // checks the supplied credentials against the database using centralized database operations
+    // checks the supplied credentials against the database using centralised database operations
     private func checkCredentials(
         username: String,
         password: String
     ) throws -> Bool
     {
-        // Use centralized database operation to get user data
-        if let userData = DatabaseOperations.getUserByUsername(username) {
+        // use centralised database operation to get user data
+        if let _userData = DatabaseOperations.getUserByUsername(username)
+        {
             return PasswordHash.verify(
                 password: password,
-                stored: userData.passwordHash
+                stored: _userData.passwordHash
             )
-        } else {
+        }
+        else
+        {
             return false
         }
     }
@@ -113,11 +116,8 @@ struct LoginView: View
                     ZStack
                     {
                         Circle()
+                            .fill(.ultraThinMaterial)
                             .frame(width: 88, height: 88)
-                            .glassEffect(
-                                .regular.interactive(),
-                                in: .circle
-                            )
                         Image(systemName: "person.crop.circle.fill")
                             .resizable()
                             .scaledToFit()
@@ -140,6 +140,18 @@ struct LoginView: View
                 }
                 VStack(spacing: 14)
                 {
+                    HStack(spacing: 4)
+                    {
+                        Text("Username")
+                            .font(.caption)
+                            .foregroundStyle(Color.white.opacity(0.7))
+                        Text("*")
+                            .font(.caption)
+                            .foregroundStyle(Color.yellow.opacity(0.8))
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 4)
+                    
                     TextField(
                         "Username",
                         text: $viewModel.username
@@ -373,11 +385,7 @@ struct LoginView: View
                     cornerRadius: 24,
                     style: .continuous
                 )
-                .fill(Color.clear)
-                .glassEffect(
-                    .regular,
-                    in: .rect(cornerRadius: 24)
-                )
+                .fill(.ultraThinMaterial)
                 .shadow(
                     color: Color.black.opacity(0.35),
                     radius: 30,
@@ -401,7 +409,8 @@ struct LoginView: View
                 if loggedIn
                 {
                     focusedField = nil
-                    withAnimation(.easeInOut)
+                    // Disable animation to prevent NavigationSplitView swipe animation
+                    withAnimation(nil)
                     {
                         currentScreen = .home
                     }

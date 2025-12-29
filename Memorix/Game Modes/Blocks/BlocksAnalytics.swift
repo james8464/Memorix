@@ -1,7 +1,7 @@
+// humanised
+
 import Foundation
 import SwiftUI
-
-// MARK: - Placement Analytics
 
 class PlacementTracker
 {
@@ -32,7 +32,6 @@ class PlacementTracker
         placements[_key]?.blockTypes[blockType, default: 0] += 1
     }
     
-    // convert to JSON for storing in the database
     func toJSON() -> String
     {
         var _jsonDict: [String: Any] = [:]

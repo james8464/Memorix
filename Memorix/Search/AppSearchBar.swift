@@ -1,14 +1,14 @@
+// humanised
+
 import SwiftUI
 import Foundation
 
-// holds default values for the search bar
 public enum AppSearchBarDefaults
 {
-    public static let placeholder: String = 
+    public static let placeholder: String =
     "Search flashcards, notes, and study materials"
 }
 
-// displays the search bar and handles selection
 public struct AppSearchBar: View
 {
     private let username: String?
@@ -26,15 +26,15 @@ public struct AppSearchBar: View
         self.onSelect = onSelect
     }
 
-    // renders the search bar ui
     public var body: some View
     {
         let _resolvedUsername = username ?? UserSession.currentUsername
         UnifiedSearchBar(
             username: _resolvedUsername,
             placeholder: placeholder,
-            onSelect: 
-            { _hit in
+            onSelect:
+            {
+                _hit in
                 SearchNavigationCoordinator.shared.handleSelected(_hit)
                 onSelect(_hit)
             }

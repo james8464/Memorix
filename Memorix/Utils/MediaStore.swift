@@ -1,51 +1,51 @@
+// humanised
+
 import Foundation
 
 struct MediaStore
 {
-    // staging area for media before it's committed - lives in caches so it can be cleaned up
     static func stagingFolderURL() -> URL
     {
-        let cachesURL = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first!
-        let stagingURL = cachesURL.appendingPathComponent("Memorix/TempMedia", isDirectory: true)
-        createDirectoryIfNeeded(at: stagingURL)
-        return stagingURL
+        let _cachesURL = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first!
+        let _stagingURL = _cachesURL.appendingPathComponent("Memorix/TempMedia", isDirectory: true)
+        createDirectoryIfNeeded(at: _stagingURL)
+        return _stagingURL
     }
 
-    // permanent media storage in app support
     static func appMediaFolderURL() -> URL
     {
-        let mediaURL = DatabaseManager.baseAppSupportURL.appendingPathComponent("Media", isDirectory: true)
-        createDirectoryIfNeeded(at: mediaURL)
-        return mediaURL
+        let _mediaURL = DatabaseManager.baseAppSupportURL.appendingPathComponent("Media", isDirectory: true)
+        createDirectoryIfNeeded(at: _mediaURL)
+        return _mediaURL
     }
 
     static func isUnderStaging(_ path: String) -> Bool
     {
-        let standardized = URL(fileURLWithPath: path).standardizedFileURL
-        let staging = stagingFolderURL().standardizedFileURL
-        return standardized.path.hasPrefix(staging.path)
+        let _standardized = URL(fileURLWithPath: path).standardizedFileURL
+        let _staging = stagingFolderURL().standardizedFileURL
+        return _standardized.path.hasPrefix(_staging.path)
     }
 
     static func isUnderAppMedia(_ path: String) -> Bool
     {
-        let standardized = URL(fileURLWithPath: path).standardizedFileURL
-        let appMedia = appMediaFolderURL().standardizedFileURL
-        return standardized.path.hasPrefix(appMedia.path)
+        let _standardized = URL(fileURLWithPath: path).standardizedFileURL
+        let _appMedia = appMediaFolderURL().standardizedFileURL
+        return _standardized.path.hasPrefix(_appMedia.path)
     }
 
     // copy a file to staging with a unique name
     static func stageCopy(of url: URL) -> String?
     {
-        let stagingDir = stagingFolderURL()
-        let uuid = UUID().uuidString
-        let ext = url.pathExtension
-        let filename = ext.isEmpty ? uuid : "\(uuid).\(ext)"
-        let destination = stagingDir.appendingPathComponent(filename, isDirectory: false)
+        let _stagingDir = stagingFolderURL()
+        let _uuid = UUID().uuidString
+        let _ext = url.pathExtension
+        let _filename = _ext.isEmpty ? _uuid : "\(_uuid).\(_ext)"
+        let _destination = _stagingDir.appendingPathComponent(_filename, isDirectory: false)
 
         do
         {
-            try FileOperations.copyItem(from: url, to: destination)
-            return destination.path
+            try FileOperations.copyItem(from: url, to: _destination)
+            return _destination.path
         }
         catch
         {
@@ -56,25 +56,25 @@ struct MediaStore
     // move from staging to permanent storage, or copy if it's external
     static func commitIfStaged(path: String) -> String
     {
-        let fileURL = URL(fileURLWithPath: path)
+        let _fileURL = URL(fileURLWithPath: path)
         
         if isUnderStaging(path)
         {
             // moving from staging to permanent
-            let ext = fileURL.pathExtension
-            let uuid = UUID().uuidString
-            let filename = ext.isEmpty ? uuid : "\(uuid).\(ext)"
-            let destURL = appMediaFolderURL().appendingPathComponent(filename, isDirectory: false)
+            let _ext = _fileURL.pathExtension
+            let _uuid = UUID().uuidString
+            let _filename = _ext.isEmpty ? _uuid : "\(_uuid).\(_ext)"
+            let _destURL = appMediaFolderURL().appendingPathComponent(_filename, isDirectory: false)
             
             do
             {
-                try FileOperations.copyItem(from: fileURL, to: destURL)
+                try FileOperations.copyItem(from: _fileURL, to: _destURL)
                 deleteFileIfExists(atPath: path)
-                return destURL.path
+                return _destURL.path
             }
             catch
             {
-                // If copy fails, return original path to avoid data loss
+                // if copy fails, return original path to avoid data loss
                 return path
             }
         }
@@ -86,15 +86,15 @@ struct MediaStore
         else
         {
             // external file, copy it to permanent storage
-            let ext = fileURL.pathExtension
-            let uuid = UUID().uuidString
-            let filename = ext.isEmpty ? uuid : "\(uuid).\(ext)"
-            let destURL = appMediaFolderURL().appendingPathComponent(filename, isDirectory: false)
+            let _ext = _fileURL.pathExtension
+            let _uuid = UUID().uuidString
+            let _filename = _ext.isEmpty ? _uuid : "\(_uuid).\(_ext)"
+            let _destURL = appMediaFolderURL().appendingPathComponent(_filename, isDirectory: false)
             
             do
             {
-                try FileOperations.copyItem(from: fileURL, to: destURL)
-                return destURL.path
+                try FileOperations.copyItem(from: _fileURL, to: _destURL)
+                return _destURL.path
             }
             catch
             {
@@ -106,11 +106,11 @@ struct MediaStore
 
     static func deleteFileIfExists(atPath path: String)
     {
-        let fileURL = URL(fileURLWithPath: path)
+        let _fileURL = URL(fileURLWithPath: path)
         
-        if FileOperations.fileExists(at: fileURL)
+        if FileOperations.fileExists(at: _fileURL)
         {
-            try? FileOperations.safeRemoveItem(at: fileURL)
+            try? FileOperations.safeRemoveItem(at: _fileURL)
         }
     }
 
@@ -126,30 +126,30 @@ struct MediaStore
     // remove media files that aren't referenced anywhere in the app data
     static func cleanupUnusedMedia()
     {
-        let appDataURL = DatabaseManager.appDataURL
-        let mediaFolder = appMediaFolderURL()
-        let usedPaths = collectUsedMediaPaths(from: appDataURL)
-        let fm = FileManager.default
+        let _appDataURL = DatabaseManager.appDataURL
+        let _mediaFolder = appMediaFolderURL()
+        let _usedPaths = collectUsedMediaPaths(from: _appDataURL)
+        let _fm = FileManager.default
 
-        guard let enumerator = fm.enumerator(at: mediaFolder, includingPropertiesForKeys: nil)
+        guard let _enumerator = _fm.enumerator(at: _mediaFolder, includingPropertiesForKeys: nil)
         else
         {
             return
         }
 
-        for case let fileURL as URL in enumerator
+        for case let _fileURL as URL in _enumerator
         {
-            guard !fileURL.hasDirectoryPath
+            guard !_fileURL.hasDirectoryPath
             else
             {
                 continue
             }
             
-            let standardized = fileURL.standardizedFileURL.path
+            let _standardized = _fileURL.standardizedFileURL.path
             
-            if !usedPaths.contains(standardized)
+            if !_usedPaths.contains(_standardized)
             {
-                try? FileOperations.safeRemoveItem(at: fileURL)
+                try? FileOperations.safeRemoveItem(at: _fileURL)
             }
         }
     }
@@ -167,52 +167,52 @@ struct MediaStore
     // scan all JSON files to find media path references
     private static func collectUsedMediaPaths(from rootURL: URL) -> Set<String>
     {
-        var foundPaths = Set<String>()
-        let fm = FileManager.default
+        var _foundPaths = Set<String>()
+        let _fm = FileManager.default
         
-        guard let enumerator = fm.enumerator(at: rootURL, includingPropertiesForKeys: nil)
+        guard let _enumerator = _fm.enumerator(at: rootURL, includingPropertiesForKeys: nil)
         else
         {
-            return foundPaths
+            return _foundPaths
         }
 
-        for case let fileURL as URL in enumerator
+        for case let _fileURL as URL in _enumerator
         {
-            if fileURL.pathExtension.lowercased() == "json", let data = try? Data(contentsOf: fileURL)
+            if _fileURL.pathExtension.lowercased() == "json", let _data = try? Data(contentsOf: _fileURL)
             {
-                if let jsonObject = try? JSONSerialization.jsonObject(with: data)
+                if let _jsonObject = try? JSONSerialization.jsonObject(with: _data)
                 {
-                    extractMediaPaths(from: jsonObject, into: &foundPaths)
+                    extractMediaPaths(from: _jsonObject, into: &_foundPaths)
                 }
             }
         }
         
-        return foundPaths
+        return _foundPaths
     }
 
     // recursively extract media paths from JSON structures
     private static func extractMediaPaths(from object: Any, into set: inout Set<String>)
     {
-        if let dict = object as? [String: Any]
+        if let _dict = object as? [String: Any]
         {
-            for (key, value) in dict
+            for (_key, _value) in _dict
             {
-                if (key == "termMediaPath" || key == "definitionMediaPath"), let pathStr = value as? String
+                if (_key == "termMediaPath" || _key == "definitionMediaPath"), let _pathStr = _value as? String
                 {
-                    let path = URL(fileURLWithPath: pathStr).standardizedFileURL.path
-                    set.insert(path)
+                    let _path = URL(fileURLWithPath: _pathStr).standardizedFileURL.path
+                    set.insert(_path)
                 }
                 else
                 {
-                    extractMediaPaths(from: value, into: &set)
+                    extractMediaPaths(from: _value, into: &set)
                 }
             }
         }
-        else if let arr = object as? [Any]
+        else if let _arr = object as? [Any]
         {
-            for item in arr
+            for _item in _arr
             {
-                extractMediaPaths(from: item, into: &set)
+                extractMediaPaths(from: _item, into: &set)
             }
         }
     }

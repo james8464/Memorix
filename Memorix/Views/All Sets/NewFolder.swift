@@ -1,9 +1,4 @@
-//
-//  NewFolder.swift
-//  Memorix
-//
-//  Created by James Durup on 05/10/2025.
-//
+// humanised
 
 import SwiftUI
 import Foundation
@@ -12,44 +7,42 @@ import AppKit
 
 fileprivate let SQLITE_TRANSIENT = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
 
-// creates a new folder in the selected node
 extension AllSetsActions
 {
     static func newFolder(in node: Node)
     {
-        let presentPrompt: () -> Void =
+        let _presentPrompt: () -> Void =
         {
-            let alert = NSAlert()
-            alert.alertStyle = .informational
-            alert.messageText = "New Folder"
-            alert.informativeText = "Enter a name for the new folder"
-            alert.addButton(withTitle: "Create")
-            alert.addButton(withTitle: "Cancel")
-            let textField = NSTextField(string: "New Folder")
-            textField.frame = NSRect(x: 0, y: 0, width: 260, height: 24)
-            alert.accessoryView = textField
+            let _alert = NSAlert()
+            _alert.alertStyle = .informational
+            _alert.messageText = "New Folder"
+            _alert.informativeText = "Enter a name for the new folder"
+            _alert.addButton(withTitle: "Create")
+            _alert.addButton(withTitle: "Cancel")
+            let _textField = NSTextField(string: "New Folder")
+            _textField.frame = NSRect(x: 0, y: 0, width: 260, height: 24)
+            _alert.accessoryView = _textField
             NSApp.activate(ignoringOtherApps: true)
-            let response = alert.runModal()
-            if response == .alertFirstButtonReturn
+            let _response = _alert.runModal()
+            if _response == .alertFirstButtonReturn
             {
-                let name = textField.stringValue
-                createFolder(named: name, in: node)
+                let _name = _textField.stringValue
+                createFolder(named: _name, in: node)
             }
         }
         if Thread.isMainThread
         {
-            presentPrompt()
+            _presentPrompt()
         }
         else
         {
             DispatchQueue.main.async
             {
-                presentPrompt()
+                _presentPrompt()
             }
         }
     }
 
-    // creates the folder and updates the database
     static func createFolder(named enteredName: String, in node: Node)
     {
         if !Thread.isMainThread
@@ -60,19 +53,28 @@ extension AllSetsActions
             }
             return
         }
-        guard let root = UserSession.getCurrentUserRoot() else { return }
+        guard let root = UserSession.getCurrentUserRoot() else
+        {
+            return
+        }
         let parentURL: URL
         switch node
         {
         case .folder(let folder):
-            guard let url = nf_findFolderURL(named: folder.name, under: root) else { return }
+            guard let url = nf_findFolderURL(named: folder.name, under: root) else
+            {
+                return
+            }
             parentURL = url
         case .set(let set):
-            guard let setURL = nf_findSetFileURL(named: set.name, under: root) else { return }
+            guard let setURL = nf_findSetFileURL(named: set.name, under: root) else
+            {
+                return
+            }
             parentURL = setURL.deletingLastPathComponent()
         }
         let name = enteredName.trimmingCharacters(in: CharacterSet.whitespacesAndNewlines)
-        guard nf_isValidFolderName(name) else
+        if !nf_isValidFolderName(name)
         {
             Sound.error()
             nf_showInfo(title: "Invalid Name", message: "Please enter a valid folder name Names cannot be empty, '.', '..', or contain '/' or ':'")
@@ -84,7 +86,7 @@ extension AllSetsActions
         if fm.fileExists(atPath: newURL.path, isDirectory: &isDir)
         {
             Sound.error()
-            nf_showInfo(title: "Name Taken", message: "A folder named ‘\(name)’ already exists in this location")
+            nf_showInfo(title: "Name Taken", message: "A folder named '\(name)' already exists in this location")
             return
         }
         do
@@ -95,7 +97,10 @@ extension AllSetsActions
         {
             return
         }
-        guard let username = UserSession.currentUsername else { return }
+        guard let username = UserSession.currentUsername else
+        {
+            return
+        }
         nf_dbInsertFolder(at: newURL, underRoot: root, username: username)
         AllSetsActions.notifyDataChanged()
     }
@@ -103,17 +108,23 @@ extension AllSetsActions
     // finds a folder URL by name under a root
     private static func nf_findFolderURL(named name: String, under root: URL) -> URL?
     {
-        if root.lastPathComponent == name { return root }
-        let fm = FileManager.default
-        let keys: Set<URLResourceKey> = [.isDirectoryKey]
-        guard let enumerator = fm.enumerator(at: root, includingPropertiesForKeys: Array(keys), options: [.skipsHiddenFiles, .skipsPackageDescendants]) else { return nil }
-        for case let url as URL in enumerator
+        if root.lastPathComponent == name
         {
-            if let values = try? url.resourceValues(forKeys: keys)
+            return root
+        }
+        let _fm = FileManager.default
+        let _keys: Set<URLResourceKey> = [.isDirectoryKey]
+        guard let _enumerator = _fm.enumerator(at: root, includingPropertiesForKeys: Array(_keys), options: [.skipsHiddenFiles, .skipsPackageDescendants]) else
+        {
+            return nil
+        }
+        for case let _url as URL in _enumerator
+        {
+            if let _values = try? _url.resourceValues(forKeys: _keys)
             {
-                if values.isDirectory == true && url.lastPathComponent == name
+                if _values.isDirectory == true && _url.lastPathComponent == name
                 {
-                    return url
+                    return _url
                 }
             }
         }
@@ -123,18 +134,21 @@ extension AllSetsActions
     // finds a set file URL by name under a root
     private static func nf_findSetFileURL(named name: String, under root: URL) -> URL?
     {
-        let fm = FileManager.default
-        let keys: Set<URLResourceKey> = [.isRegularFileKey]
-        guard let enumerator = fm.enumerator(at: root, includingPropertiesForKeys: Array(keys), options: [.skipsHiddenFiles, .skipsPackageDescendants]) else { return nil }
-        for case let url as URL in enumerator
+        let _fm = FileManager.default
+        let _keys: Set<URLResourceKey> = [.isRegularFileKey]
+        guard let _enumerator = _fm.enumerator(at: root, includingPropertiesForKeys: Array(_keys), options: [.skipsHiddenFiles, .skipsPackageDescendants]) else
         {
-            if let values = try? url.resourceValues(forKeys: keys)
+            return nil
+        }
+        for case let _url as URL in _enumerator
+        {
+            if let _values = try? _url.resourceValues(forKeys: _keys)
             {
-                if values.isRegularFile == true
+                if _values.isRegularFile == true
                 {
-                    if url.deletingPathExtension().lastPathComponent == name
+                    if _url.deletingPathExtension().lastPathComponent == name
                     {
-                        return url
+                        return _url
                     }
                 }
             }
@@ -145,12 +159,27 @@ extension AllSetsActions
     // checks if a folder name is valid
     private static func nf_isValidFolderName(_ name: String) -> Bool
     {
-        let trimmed = name.trimmingCharacters(in: CharacterSet.whitespacesAndNewlines)
-        if trimmed.isEmpty { return false }
-        if trimmed.contains("/") { return false }
-        if trimmed.contains(":") { return false }
-        if trimmed == "." { return false }
-        if trimmed == ".." { return false }
+        let _trimmed = name.trimmingCharacters(in: CharacterSet.whitespacesAndNewlines)
+        if _trimmed.isEmpty
+        {
+            return false
+        }
+        if _trimmed.contains("/")
+        {
+            return false
+        }
+        if _trimmed.contains(":")
+        {
+            return false
+        }
+        if _trimmed == "."
+        {
+            return false
+        }
+        if _trimmed == ".."
+        {
+            return false
+        }
         return true
     }
 
@@ -158,47 +187,81 @@ extension AllSetsActions
     @discardableResult
     private static func nf_showInfo(title: String, message: String) -> NSApplication.ModalResponse
     {
-        let alert = NSAlert()
-        alert.alertStyle = .informational
-        alert.messageText = title
-        alert.informativeText = message
-        alert.addButton(withTitle: "OK")
+        let _alert = NSAlert()
+        _alert.alertStyle = .informational
+        _alert.messageText = title
+        _alert.informativeText = message
+        _alert.addButton(withTitle: "OK")
         NSApp.activate(ignoringOtherApps: true)
-        return alert.runModal()
+        return _alert.runModal()
     }
 
     // inserts a folder into the database
     private static func nf_dbInsertFolder(at url: URL, underRoot root: URL, username: String)
     {
-        do { _ = try DatabaseManager.ensureDatabaseExists() } catch { return }
-        var db: OpaquePointer?
-        if sqlite3_open(DatabaseManager.databaseURL.path, &db) != SQLITE_OK { return }
-        defer { if let db = db { sqlite3_close(db) } }
-        guard let userId = nf_dbUserId(for: username, db: db) else { return }
-        let rootPath: String = root.path.hasSuffix("/") ? root.path : root.path + "/"
-        let rel = url.path.replacingOccurrences(of: rootPath, with: "")
-        let components = rel.split(separator: "/").map { String($0) }
-        if components.isEmpty { return }
-        var parentId: Int? = nil
-        for name in components
+        do
         {
-            if name.isEmpty { continue }
-            guard let id = nf_dbFindOrCreateFolder(userId: userId, parentId: parentId, name: name, db: db) else { return }
-            parentId = id
+            _ = try DatabaseManager.ensureDatabaseExists()
+        }
+        catch
+        {
+            return
+        }
+        var _db: OpaquePointer?
+        if sqlite3_open(DatabaseManager.databaseURL.path, &_db) != SQLITE_OK
+        {
+            return
+        }
+        defer
+        {
+            if let _db = _db
+            {
+                sqlite3_close(_db)
+            }
+        }
+        guard let _userId = nf_dbUserId(for: username, db: _db) else
+        {
+            return
+        }
+        let _rootPath: String = root.path.hasSuffix("/") ? root.path : root.path + "/"
+        let _rel = url.path.replacingOccurrences(of: _rootPath, with: "")
+        let _components = _rel.split(separator: "/").map { String($0) }
+        if _components.isEmpty
+        {
+            return
+        }
+        var _parentId: Int? = nil
+        for _name in _components
+        {
+            if _name.isEmpty
+            {
+                continue
+            }
+            guard let _id = nf_dbFindOrCreateFolder(userId: _userId, parentId: _parentId, name: _name, db: _db) else
+            {
+                return
+            }
+            _parentId = _id
         }
     }
 
     // gets the user id from the database
     private static func nf_dbUserId(for username: String, db: OpaquePointer?) -> Int?
     {
-        let sql = "SELECT id FROM users WHERE username=? LIMIT 1;"
-        var stmt: OpaquePointer?
-        guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else { return nil }
-        defer { sqlite3_finalize(stmt) }
-        sqlite3_bind_text(stmt, 1, (username as NSString).utf8String, -1, SQLITE_TRANSIENT)
-        if sqlite3_step(stmt) == SQLITE_ROW
+        let _sql = "SELECT id FROM users WHERE username=? LIMIT 1;"
+        var _stmt: OpaquePointer?
+        guard sqlite3_prepare_v2(db, _sql, -1, &_stmt, nil) == SQLITE_OK else
         {
-            return Int(sqlite3_column_int64(stmt, 0))
+            return nil
+        }
+        defer
+        {
+            sqlite3_finalize(_stmt)
+        }
+        sqlite3_bind_text(_stmt, 1, (username as NSString).utf8String, -1, SQLITE_TRANSIENT)
+        if sqlite3_step(_stmt) == SQLITE_ROW
+        {
+            return Int(sqlite3_column_int64(_stmt, 0))
         }
         return nil
     }
@@ -206,60 +269,69 @@ extension AllSetsActions
     // finds or creates a folder row in the database
     private static func nf_dbFindOrCreateFolder(userId: Int, parentId: Int?, name: String, db: OpaquePointer?) -> Int?
     {
-        let selectSQL: String
+        let _selectSQL: String
         if parentId == nil
         {
-            selectSQL = "SELECT id FROM folders WHERE user_id=? AND parent_id IS NULL AND name=? LIMIT 1;"
+            _selectSQL = "SELECT id FROM folders WHERE user_id=? AND parent_id IS NULL AND name=? LIMIT 1;"
         }
         else
         {
-            selectSQL = "SELECT id FROM folders WHERE user_id=? AND parent_id=? AND name=? LIMIT 1;"
+            _selectSQL = "SELECT id FROM folders WHERE user_id=? AND parent_id=? AND name=? LIMIT 1;"
         }
-        var stmt: OpaquePointer?
-        guard sqlite3_prepare_v2(db, selectSQL, -1, &stmt, nil) == SQLITE_OK else { return nil }
-        sqlite3_bind_int64(stmt, 1, sqlite3_int64(userId))
-        if let pid = parentId
+        var _stmt: OpaquePointer?
+        guard sqlite3_prepare_v2(db, _selectSQL, -1, &_stmt, nil) == SQLITE_OK else
         {
-            sqlite3_bind_int64(stmt, 2, sqlite3_int64(pid))
-            sqlite3_bind_text(stmt, 3, (name as NSString).utf8String, -1, SQLITE_TRANSIENT)
-        }
-        else
-        {
-            sqlite3_bind_text(stmt, 2, (name as NSString).utf8String, -1, SQLITE_TRANSIENT)
-        }
-        var foundId: Int? = nil
-        if sqlite3_step(stmt) == SQLITE_ROW
-        {
-            foundId = Int(sqlite3_column_int64(stmt, 0))
-        }
-        sqlite3_finalize(stmt)
-        if let id = foundId { return id }
-
-        let nextFolderId = DatabaseManager.nextAvailableId(db: db, table: "folders") ?? 1
-
-        let insertSQL: String
-        if parentId == nil
-        {
-            insertSQL = "INSERT INTO folders (id, user_id, name, parent_id) VALUES (?,?,?,NULL);"
-        }
-        else
-        {
-            insertSQL = "INSERT INTO folders (id, user_id, name, parent_id) VALUES (?,?,?,?);"
-        }
-        guard sqlite3_prepare_v2(db, insertSQL, -1, &stmt, nil) == SQLITE_OK else { return nil }
-        sqlite3_bind_int64(stmt, 1, sqlite3_int64(nextFolderId))
-        sqlite3_bind_int64(stmt, 2, sqlite3_int64(userId))
-        sqlite3_bind_text(stmt, 3, (name as NSString).utf8String, -1, SQLITE_TRANSIENT)
-        if let pid = parentId
-        {
-            sqlite3_bind_int64(stmt, 4, sqlite3_int64(pid))
-        }
-        if sqlite3_step(stmt) != SQLITE_DONE
-        {
-            sqlite3_finalize(stmt)
             return nil
         }
-        sqlite3_finalize(stmt)
-        return Int(nextFolderId)
+        sqlite3_bind_int64(_stmt, 1, sqlite3_int64(userId))
+        if let _pid = parentId
+        {
+            sqlite3_bind_int64(_stmt, 2, sqlite3_int64(_pid))
+            sqlite3_bind_text(_stmt, 3, (name as NSString).utf8String, -1, SQLITE_TRANSIENT)
+        }
+        else
+        {
+            sqlite3_bind_text(_stmt, 2, (name as NSString).utf8String, -1, SQLITE_TRANSIENT)
+        }
+        var _foundId: Int? = nil
+        if sqlite3_step(_stmt) == SQLITE_ROW
+        {
+            _foundId = Int(sqlite3_column_int64(_stmt, 0))
+        }
+        sqlite3_finalize(_stmt)
+        if let _id = _foundId
+        {
+            return _id
+        }
+
+        let _nextFolderId = DatabaseManager.nextAvailableId(db: db, table: "folders") ?? 1
+
+        let _insertSQL: String
+        if parentId == nil
+        {
+            _insertSQL = "INSERT INTO folders (id, user_id, name, parent_id) VALUES (?,?,?,NULL);"
+        }
+        else
+        {
+            _insertSQL = "INSERT INTO folders (id, user_id, name, parent_id) VALUES (?,?,?,?);"
+        }
+        guard sqlite3_prepare_v2(db, _insertSQL, -1, &_stmt, nil) == SQLITE_OK else
+        {
+            return nil
+        }
+        sqlite3_bind_int64(_stmt, 1, sqlite3_int64(_nextFolderId))
+        sqlite3_bind_int64(_stmt, 2, sqlite3_int64(userId))
+        sqlite3_bind_text(_stmt, 3, (name as NSString).utf8String, -1, SQLITE_TRANSIENT)
+        if let _pid = parentId
+        {
+            sqlite3_bind_int64(_stmt, 4, sqlite3_int64(_pid))
+        }
+        if sqlite3_step(_stmt) != SQLITE_DONE
+        {
+            sqlite3_finalize(_stmt)
+            return nil
+        }
+        sqlite3_finalize(_stmt)
+        return Int(_nextFolderId)
     }
 }

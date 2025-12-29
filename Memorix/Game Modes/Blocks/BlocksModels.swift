@@ -1,17 +1,14 @@
+// humanised
+
 import SwiftUI
 import Foundation
 
-// MARK: - Colors
-
-// Get a random color for blocks
-private func getRandomBlockColor() -> Color {
+private func getRandomBlockColor() -> Color
+{
     AppColors.blockColors.randomElement() ?? AppColors.defaultBlockColor
 }
 
-// MARK: - Block Shapes
-
-// What all block shapes need to have
-protocol BlockShape 
+protocol BlockShape
 {
     var id: UUID { get }
     var cells: [BlockCell] { get }
@@ -20,8 +17,7 @@ protocol BlockShape
     var shapeType: BlockShapeType { get }
 }
 
-// All the different types of block shapes
-enum BlockShapeType: String, CaseIterable 
+enum BlockShapeType: String, CaseIterable
 {
     case single = "block1"
     case twoHorizontal = "block2"
@@ -36,41 +32,68 @@ enum BlockShapeType: String, CaseIterable
     case corner = "block11"
     case step = "block12"
     
-    var description: String {
-        switch self {
-        case .single: return "Single square block"
-        case .twoHorizontal: return "Two-block shape (2x1 horizontal)"
-        case .threeHorizontal: return "Three-block line (3x1 horizontal)"
-        case .fourHorizontal: return "Four-block line (4x1 horizontal)"
-        case .fiveHorizontal: return "Five-block line (5x1 horizontal)"
-        case .lShape: return "L-shape (3 blocks)"
-        case .tShape: return "T-shape (4 blocks)"
-        case .square: return "2x2 square (4 blocks)"
-        case .zShape: return "Z-shape (4 blocks)"
-        case .plusShape: return "Plus-shape (5 blocks)"
-        case .corner: return "Corner shape (3 blocks)"
-        case .step: return "Step shape (3 blocks)"
+    var description: String
+    {
+        switch self
+        {
+        case .single:
+            return "Single square block"
+            
+        case .twoHorizontal:
+            return "Two-block shape (2x1 horizontal)"
+            
+        case .threeHorizontal:
+            return "Three-block line (3x1 horizontal)"
+            
+        case .fourHorizontal:
+            return "Four-block line (4x1 horizontal)"
+            
+        case .fiveHorizontal:
+            return "Five-block line (5x1 horizontal)"
+            
+        case .lShape:
+            return "L-shape (3 blocks)"
+            
+        case .tShape:
+            return "T-shape (4 blocks)"
+            
+        case .square:
+            return "2x2 square (4 blocks)"
+            
+        case .zShape:
+            return "Z-shape (4 blocks)"
+            
+        case .plusShape:
+            return "Plus-shape (5 blocks)"
+            
+        case .corner:
+            return "Corner shape (3 blocks)"
+            
+        case .step:
+            return "Step shape (3 blocks)"
         }
     }
 }
 
-// One cell in a block shape
-struct BlockCell: Equatable, Hashable {
+struct BlockCell: Equatable, Hashable
+{
     let row: Int
     let col: Int
     
-    init(_ row: Int, _ col: Int) {
+    init(_ row: Int, _ col: Int)
+    {
         self.row = row
         self.col = col
     }
 }
 
-// A position in the grid for animations
-struct GridPosition: Equatable, Hashable {
+struct GridPosition: Equatable, Hashable
+{
     let row: Int
     let col: Int
     
-    init(_ row: Int, _ col: Int) {
+    init(_ row: Int, _ col: Int)
+    {
         self.row = row
         self.col = col
     }
@@ -78,22 +101,24 @@ struct GridPosition: Equatable, Hashable {
 
 // MARK: - Block Shape Classes
 
-// Base class for all block shapes
-class BaseBlockShape: BlockShape {
+class BaseBlockShape: BlockShape
+{
     let id = UUID()
     let color: Color
     let shapeType: BlockShapeType
     
-    // Each shape must say what cells it has
-    var cells: [BlockCell] {
+    var cells: [BlockCell]
+    {
         fatalError("Subclasses must implement cells")
     }
     
-    var dragPayload: String {
+    var dragPayload: String
+    {
         shapeType.rawValue
     }
     
-    init(shapeType: BlockShapeType) {
+    init(shapeType: BlockShapeType)
+    {
         self.shapeType = shapeType
         self.color = getRandomBlockColor()
     }
@@ -101,169 +126,210 @@ class BaseBlockShape: BlockShape {
 
 // MARK: - Individual Block Shapes
 
-// Single square block
-class SingleBlock: BaseBlockShape 
+class SingleBlock: BaseBlockShape
 {
-    override var cells: [BlockCell] 
+    override var cells: [BlockCell]
     {
-        return [BlockCell(0, 0)]
+        return [
+            BlockCell(0, 0)
+        ]
     }
     
-    init() 
+    init()
     {
         super.init(shapeType: .single)
     }
 }
 
-// Two-block shape (2x1 horizontal)
-class TwoBlockShape: BaseBlockShape 
+class TwoBlockShape: BaseBlockShape
 {
-    override var cells: [BlockCell] 
+    override var cells: [BlockCell]
     {
-        return [BlockCell(0, 0), BlockCell(0, 1)]
+        return [
+            BlockCell(0, 0),
+            BlockCell(0, 1)
+        ]
     }
     
-    init() 
+    init()
     {
         super.init(shapeType: .twoHorizontal)
     }
 }
 
-// Three-block line (3x1 horizontal)
-class ThreeBlockShape: BaseBlockShape 
+class ThreeBlockShape: BaseBlockShape
 {
-    override var cells: [BlockCell] 
+    override var cells: [BlockCell]
     {
-        return [BlockCell(0, 0), BlockCell(0, 1), BlockCell(0, 2)]
+        return [
+            BlockCell(0, 0),
+            BlockCell(0, 1),
+            BlockCell(0, 2)
+        ]
     }
     
-    init() 
+    init()
     {
         super.init(shapeType: .threeHorizontal)
     }
 }
 
-// Four-block line (4x1 horizontal)
-class FourBlockShape: BaseBlockShape 
+class FourBlockShape: BaseBlockShape
 {
-    override var cells: [BlockCell] 
+    override var cells: [BlockCell]
     {
-        return [BlockCell(0, 0), BlockCell(0, 1), BlockCell(0, 2), BlockCell(0, 3)]
+        return [
+            BlockCell(0, 0),
+            BlockCell(0, 1),
+            BlockCell(0, 2),
+            BlockCell(0, 3)
+        ]
     }
     
-    init() 
+    init()
     {
         super.init(shapeType: .fourHorizontal)
     }
 }
 
-// Five-block line (5x1 horizontal)
-class FiveBlockShape: BaseBlockShape 
+class FiveBlockShape: BaseBlockShape
 {
-    override var cells: [BlockCell] 
+    override var cells: [BlockCell]
     {
-        return [BlockCell(0, 0), BlockCell(0, 1), BlockCell(0, 2), BlockCell(0, 3), BlockCell(0, 4)]
+        return [
+            BlockCell(0, 0),
+            BlockCell(0, 1),
+            BlockCell(0, 2),
+            BlockCell(0, 3),
+            BlockCell(0, 4)
+        ]
     }
     
-    init() 
+    init()
     {
         super.init(shapeType: .fiveHorizontal)
     }
 }
 
-// L-shape (3 blocks)
-class LBlockShape: BaseBlockShape 
+class LBlockShape: BaseBlockShape
 {
-    override var cells: [BlockCell] 
+    override var cells: [BlockCell]
     {
-        return [BlockCell(0, 0), BlockCell(1, 0), BlockCell(1, 1)]
+        return [
+            BlockCell(0, 0),
+            BlockCell(1, 0),
+            BlockCell(1, 1)
+        ]
     }
     
-    init() 
+    init()
     {
         super.init(shapeType: .lShape)
     }
 }
 
-// T-shape (4 blocks)
-class TBlockShape: BaseBlockShape 
+class TBlockShape: BaseBlockShape
 {
-    override var cells: [BlockCell] 
+    override var cells: [BlockCell]
     {
-        return [BlockCell(0, 1), BlockCell(1, 0), BlockCell(1, 1), BlockCell(1, 2)]
+        return [
+            BlockCell(0, 1),
+            BlockCell(1, 0),
+            BlockCell(1, 1),
+            BlockCell(1, 2)
+        ]
     }
     
-    init() 
+    init()
     {
         super.init(shapeType: .tShape)
     }
 }
 
-// 2x2 square (4 blocks)
-class SquareBlockShape: BaseBlockShape 
+class SquareBlockShape: BaseBlockShape
 {
-    override var cells: [BlockCell] 
+    override var cells: [BlockCell]
     {
-        return [BlockCell(0, 0), BlockCell(0, 1), BlockCell(1, 0), BlockCell(1, 1)]
+        return [
+            BlockCell(0, 0),
+            BlockCell(0, 1),
+            BlockCell(1, 0),
+            BlockCell(1, 1)
+        ]
     }
     
-    init() 
+    init()
     {
         super.init(shapeType: .square)
     }
 }
 
-// Z-shape (4 blocks)
-class ZBlockShape: BaseBlockShape 
+class ZBlockShape: BaseBlockShape
 {
-    override var cells: [BlockCell] 
+    override var cells: [BlockCell]
     {
-        return [BlockCell(0, 0), BlockCell(0, 1), BlockCell(1, 1), BlockCell(1, 2)]
+        return [
+            BlockCell(0, 0),
+            BlockCell(0, 1),
+            BlockCell(1, 1),
+            BlockCell(1, 2)
+        ]
     }
     
-    init() 
+    init()
     {
         super.init(shapeType: .zShape)
     }
 }
 
-// Plus-shape (5 blocks)
-class PlusBlockShape: BaseBlockShape 
+class PlusBlockShape: BaseBlockShape
 {
-    override var cells: [BlockCell] 
+    override var cells: [BlockCell]
     {
-        return [BlockCell(0, 1), BlockCell(1, 0), BlockCell(1, 1), BlockCell(1, 2), BlockCell(2, 1)]
+        return [
+            BlockCell(0, 1),
+            BlockCell(1, 0),
+            BlockCell(1, 1),
+            BlockCell(1, 2),
+            BlockCell(2, 1)
+        ]
     }
     
-    init() 
+    init()
     {
         super.init(shapeType: .plusShape)
     }
 }
 
-// Corner shape (3 blocks)
-class CornerBlockShape: BaseBlockShape 
+class CornerBlockShape: BaseBlockShape
 {
-    override var cells: [BlockCell] 
+    override var cells: [BlockCell]
     {
-        return [BlockCell(0, 0), BlockCell(0, 1), BlockCell(1, 1)]
+        return [
+            BlockCell(0, 0),
+            BlockCell(0, 1),
+            BlockCell(1, 1)
+        ]
     }
     
-    init() 
+    init()
     {
         super.init(shapeType: .corner)
     }
 }
 
-// Step shape (3 blocks)
-class StepBlockShape: BaseBlockShape 
+class StepBlockShape: BaseBlockShape
 {
-    override var cells: [BlockCell] 
+    override var cells: [BlockCell]
     {
-        return [BlockCell(0, 0), BlockCell(1, 0), BlockCell(1, 1)]
+        return [
+            BlockCell(0, 0),
+            BlockCell(1, 0),
+            BlockCell(1, 1)
+        ]
     }
     
-    init() 
+    init()
     {
         super.init(shapeType: .step)
     }
@@ -271,183 +337,233 @@ class StepBlockShape: BaseBlockShape
 
 // MARK: - Block Shape Classes with Specific Colors
 
-// Base class for block shapes with specific colors
-class BaseBlockShapeWithColor: BlockShape 
+class BaseBlockShapeWithColor: BlockShape
 {
     let id = UUID()
     let color: Color
     let shapeType: BlockShapeType
     
-    // Each shape must say what cells it has
-    var cells: [BlockCell] 
+    var cells: [BlockCell]
     {
         fatalError("Subclasses must implement cells")
     }
     
-    var dragPayload: String 
+    var dragPayload: String
     {
         return shapeType.rawValue
     }
     
-    init(shapeType: BlockShapeType, color: Color) 
+    init(shapeType: BlockShapeType, color: Color)
     {
         self.shapeType = shapeType
         self.color = color
     }
 }
 
-// Color-specific block shapes
-class SingleBlockWithColor: BaseBlockShapeWithColor 
+class SingleBlockWithColor: BaseBlockShapeWithColor
 {
-    override var cells: [BlockCell] 
+    override var cells: [BlockCell]
     {
-        return [BlockCell(0, 0)]
+        return [
+            BlockCell(0, 0)
+        ]
     }
     
-    init(color: Color) 
+    init(color: Color)
     {
         super.init(shapeType: .single, color: color)
     }
 }
 
-class TwoBlockShapeWithColor: BaseBlockShapeWithColor 
+class TwoBlockShapeWithColor: BaseBlockShapeWithColor
 {
-    override var cells: [BlockCell] 
+    override var cells: [BlockCell]
     {
-        return [BlockCell(0, 0), BlockCell(0, 1)]
+        return [
+            BlockCell(0, 0),
+            BlockCell(0, 1)
+        ]
     }
     
-    init(color: Color) 
+    init(color: Color)
     {
         super.init(shapeType: .twoHorizontal, color: color)
     }
 }
 
-class ThreeBlockShapeWithColor: BaseBlockShapeWithColor 
+class ThreeBlockShapeWithColor: BaseBlockShapeWithColor
 {
-    override var cells: [BlockCell] 
+    override var cells: [BlockCell]
     {
-        return [BlockCell(0, 0), BlockCell(0, 1), BlockCell(0, 2)]
+        return [
+            BlockCell(0, 0),
+            BlockCell(0, 1),
+            BlockCell(0, 2)
+        ]
     }
     
-    init(color: Color) 
+    init(color: Color)
     {
         super.init(shapeType: .threeHorizontal, color: color)
     }
 }
 
-class FourBlockShapeWithColor: BaseBlockShapeWithColor 
+class FourBlockShapeWithColor: BaseBlockShapeWithColor
 {
-    override var cells: [BlockCell] 
+    override var cells: [BlockCell]
     {
-        return [BlockCell(0, 0), BlockCell(0, 1), BlockCell(0, 2), BlockCell(0, 3)]
+        return [
+            BlockCell(0, 0),
+            BlockCell(0, 1),
+            BlockCell(0, 2),
+            BlockCell(0, 3)
+        ]
     }
     
-    init(color: Color) 
+    init(color: Color)
     {
         super.init(shapeType: .fourHorizontal, color: color)
     }
 }
 
-class FiveBlockShapeWithColor: BaseBlockShapeWithColor 
+class FiveBlockShapeWithColor: BaseBlockShapeWithColor
 {
-    override var cells: [BlockCell] 
+    override var cells: [BlockCell]
     {
-        return [BlockCell(0, 0), BlockCell(0, 1), BlockCell(0, 2), BlockCell(0, 3), BlockCell(0, 4)]
+        return [
+            BlockCell(0, 0),
+            BlockCell(0, 1),
+            BlockCell(0, 2),
+            BlockCell(0, 3),
+            BlockCell(0, 4)
+        ]
     }
     
-    init(color: Color) 
+    init(color: Color)
     {
         super.init(shapeType: .fiveHorizontal, color: color)
     }
 }
 
-class LBlockShapeWithColor: BaseBlockShapeWithColor 
+class LBlockShapeWithColor: BaseBlockShapeWithColor
 {
-    override var cells: [BlockCell] 
+    override var cells: [BlockCell]
     {
-        return [BlockCell(0, 0), BlockCell(1, 0), BlockCell(1, 1)]
+        return [
+            BlockCell(0, 0),
+            BlockCell(1, 0),
+            BlockCell(1, 1)
+        ]
     }
     
-    init(color: Color) 
+    init(color: Color)
     {
         super.init(shapeType: .lShape, color: color)
     }
 }
 
-class TBlockShapeWithColor: BaseBlockShapeWithColor 
+class TBlockShapeWithColor: BaseBlockShapeWithColor
 {
-    override var cells: [BlockCell] 
+    override var cells: [BlockCell]
     {
-        return [BlockCell(0, 1), BlockCell(1, 0), BlockCell(1, 1), BlockCell(1, 2)]
+        return [
+            BlockCell(0, 1),
+            BlockCell(1, 0),
+            BlockCell(1, 1),
+            BlockCell(1, 2)
+        ]
     }
     
-    init(color: Color) 
+    init(color: Color)
     {
         super.init(shapeType: .tShape, color: color)
     }
 }
 
-class SquareBlockShapeWithColor: BaseBlockShapeWithColor 
+class SquareBlockShapeWithColor: BaseBlockShapeWithColor
 {
-    override var cells: [BlockCell] 
+    override var cells: [BlockCell]
     {
-        return [BlockCell(0, 0), BlockCell(0, 1), BlockCell(1, 0), BlockCell(1, 1)]
+        return [
+            BlockCell(0, 0),
+            BlockCell(0, 1),
+            BlockCell(1, 0),
+            BlockCell(1, 1)
+        ]
     }
     
-    init(color: Color) 
+    init(color: Color)
     {
         super.init(shapeType: .square, color: color)
     }
 }
 
-class ZBlockShapeWithColor: BaseBlockShapeWithColor 
+class ZBlockShapeWithColor: BaseBlockShapeWithColor
 {
-    override var cells: [BlockCell] 
+    override var cells: [BlockCell]
     {
-        return [BlockCell(0, 0), BlockCell(0, 1), BlockCell(1, 1), BlockCell(1, 2)]
+        return [
+            BlockCell(0, 0),
+            BlockCell(0, 1),
+            BlockCell(1, 1),
+            BlockCell(1, 2)
+        ]
     }
     
-    init(color: Color) 
+    init(color: Color)
     {
         super.init(shapeType: .zShape, color: color)
     }
 }
 
-class PlusBlockShapeWithColor: BaseBlockShapeWithColor 
+class PlusBlockShapeWithColor: BaseBlockShapeWithColor
 {
-    override var cells: [BlockCell] 
+    override var cells: [BlockCell]
     {
-        return [BlockCell(0, 1), BlockCell(1, 0), BlockCell(1, 1), BlockCell(1, 2), BlockCell(2, 1)]
+        return [
+            BlockCell(0, 1),
+            BlockCell(1, 0),
+            BlockCell(1, 1),
+            BlockCell(1, 2),
+            BlockCell(2, 1)
+        ]
     }
     
-    init(color: Color) 
+    init(color: Color)
     {
         super.init(shapeType: .plusShape, color: color)
     }
 }
 
-class CornerBlockShapeWithColor: BaseBlockShapeWithColor 
+class CornerBlockShapeWithColor: BaseBlockShapeWithColor
 {
-    override var cells: [BlockCell] 
+    override var cells: [BlockCell]
     {
-        return [BlockCell(0, 0), BlockCell(0, 1), BlockCell(1, 1)]
+        return [
+            BlockCell(0, 0),
+            BlockCell(0, 1),
+            BlockCell(1, 1)
+        ]
     }
     
-    init(color: Color) 
+    init(color: Color)
     {
         super.init(shapeType: .corner, color: color)
     }
 }
 
-class StepBlockShapeWithColor: BaseBlockShapeWithColor 
+class StepBlockShapeWithColor: BaseBlockShapeWithColor
 {
-    override var cells: [BlockCell] 
+    override var cells: [BlockCell]
     {
-        return [BlockCell(0, 0), BlockCell(1, 0), BlockCell(1, 1)]
+        return [
+            BlockCell(0, 0),
+            BlockCell(1, 0),
+            BlockCell(1, 1)
+        ]
     }
     
-    init(color: Color) 
+    init(color: Color)
     {
         super.init(shapeType: .step, color: color)
     }

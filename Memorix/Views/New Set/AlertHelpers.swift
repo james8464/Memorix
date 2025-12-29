@@ -1,14 +1,14 @@
+// humanised
+
 import Foundation
 import AppKit
 
-// shows a simple informational alert on the main thread without blocking background callers
 @discardableResult
 public func showAlert(
     _ message: String,
     title: String = "Notice"
 ) -> Bool
 {
-    // ensure runs on main thread
     if !Thread.isMainThread
     {
         DispatchQueue.main.async

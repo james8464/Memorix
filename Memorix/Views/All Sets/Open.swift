@@ -1,21 +1,26 @@
-//
-//  Open.swift
-//  Memorix
-//
-//  Created by James Durup on 05/10/2025.
-//
+// humanised
 
 import Foundation
 import SwiftUI
 
-extension AllSetsActions {
-    /// Open the tapped node. For folders this typically means selecting it; for sets, show details.
-    /// - Parameters:
-    ///   - node: The node to open.
-    ///   - selection: A binding to the current column selection so we can update it.
-    static func open(_ node: Node, selection: Binding<Node?>) {
-        // For now, just select the node in-place. Real navigation can be implemented later.
-        selection.wrappedValue = node
+extension AllSetsActions
+{
+    static func open(_ node: Node, selection: Binding<Node?>)
+    {
+        switch node
+        {
+        case .folder(_):
+            selection.wrappedValue = node
+        case .set(let _set):
+            guard let _username = UserSession.currentUsername else
+            {
+                return
+            }
+            requireUnlockIfLocked(itemType: "set", itemName: _set.name, username: _username)
+            {
+                NotificationCenter.default.post(name: .navigateToNewSetRequested, object: _set)
+            }
+        }
     }
 }
 

@@ -1,3 +1,5 @@
+// humanised
+
 import Foundation
 import SQLite3
 
@@ -16,7 +18,6 @@ public final class GameSessionTracker
 
     private init() {}
 
-    // track active sessions by "userId-setId-mode"
     private var _activeSessions: [String: Date] = [:]
     private let _lock = NSLock()
 

@@ -1,51 +1,48 @@
+// humanised
+
 import Foundation
 import SQLite3
 
-// simple streak tracking system
-// tracks user streaks based on completed game sessions across all modes
+// tracks consecutive days with completed sessions across all game modes
 public final class StreakTracker
 {
     public static let shared = StreakTracker()
     
     private init() {}
     
-    // computes the current streak (consecutive days with completed sessions)
     public func getStreak(userId: Int) -> Int
     {
-        guard let db = openDatabase() else 
+        guard let _db = openDatabase() else
         {
             return 0
         }
         defer 
         {
-            sqlite3_close(db)
+            sqlite3_close(_db)
         }
         
-        let activeDays = getActiveDays(userId: userId, db: db)
-        let streak = calculateConsecutiveDays(from: activeDays)
-        return streak
+        let _activeDays = getActiveDays(userId: userId, db: _db)
+        let _streak = calculateConsecutiveDays(from: _activeDays)
+        return _streak
     }
     
-    // gets all days that have completed sessions (for calendar display)
     public func getActiveDays(userId: Int) -> Set<String>
     {
-        guard let db = openDatabase() else 
+        guard let _db = openDatabase() else
         {
             return []
         }
         defer 
         {
-            sqlite3_close(db)
+            sqlite3_close(_db)
         }
         
-        let days = getActiveDays(userId: userId, db: db)
-        return days
+        let _days = getActiveDays(userId: userId, db: _db)
+        return _days
     }
     
-    // opens database connection
     private func openDatabase() -> OpaquePointer?
     {
-        // make sure database exists first
         do
         {
             _ = try DatabaseManager.ensureDatabaseExists()
@@ -55,38 +52,33 @@ public final class StreakTracker
             return nil
         }
         
-        // try to open the database
-        var db: OpaquePointer?
-        let dbPath = DatabaseManager.databaseURL.path
-        let result = sqlite3_open(dbPath, &db)
+        var _db: OpaquePointer?
+        let _dbPath = DatabaseManager.databaseURL.path
+        let _result = sqlite3_open(_dbPath, &_db)
         
-        if result != SQLITE_OK
+        if _result != SQLITE_OK
         {
             return nil
         }
         
-        // enable foreign keys
-        sqlite3_exec(db, "PRAGMA foreign_keys = ON;", nil, nil, nil)
-        return db
+        sqlite3_exec(_db, "PRAGMA foreign_keys = ON;", nil, nil, nil)
+        return _db
     }
     
-    // gets distinct days with completed sessions
     private func getActiveDays(userId: Int, db: OpaquePointer?) -> Set<String>
     {
-        guard let db = db else 
+        guard let _db = db else
         {
             return []
         }
         
-        var activeDays = Set<String>()
+        var _activeDays = Set<String>()
         
-        // set up date formatter
-        let formatter = DateFormatter()
-        formatter.timeZone = TimeZone(secondsFromGMT: 0)
-        formatter.dateFormat = "yyyy-MM-dd"
+        let _formatter = DateFormatter()
+        _formatter.timeZone = TimeZone(secondsFromGMT: 0)
+        _formatter.dateFormat = "yyyy-MM-dd"
         
-        // query all session tables for completed sessions
-        let sql = """
+        let _sql = """
             SELECT DISTINCT date(ended_at) as session_date
             FROM (
                 SELECT ended_at FROM quiz_sessions WHERE user_id=? AND ended_at IS NOT NULL
@@ -98,104 +90,95 @@ public final class StreakTracker
             ORDER BY session_date DESC;
         """
         
-        // prepare the SQL statement
-        var stmt: OpaquePointer?
-        let prepareResult = sqlite3_prepare_v2(db, sql, -1, &stmt, nil)
+        var _stmt: OpaquePointer?
+        let _prepareResult = sqlite3_prepare_v2(_db, _sql, -1, &_stmt, nil)
         
-        if prepareResult != SQLITE_OK
+        if _prepareResult != SQLITE_OK
         {
             return []
         }
         
-        // bind the user ID to all 5 placeholders
-        let userIdInt64 = sqlite3_int64(userId)
-        sqlite3_bind_int64(stmt, 1, userIdInt64)
-        sqlite3_bind_int64(stmt, 2, userIdInt64)
-        sqlite3_bind_int64(stmt, 3, userIdInt64)
-        sqlite3_bind_int64(stmt, 4, userIdInt64)
-        sqlite3_bind_int64(stmt, 5, userIdInt64)
+        let _userIdInt64 = sqlite3_int64(userId)
+        sqlite3_bind_int64(_stmt, 1, _userIdInt64)
+        sqlite3_bind_int64(_stmt, 2, _userIdInt64)
+        sqlite3_bind_int64(_stmt, 3, _userIdInt64)
+        sqlite3_bind_int64(_stmt, 4, _userIdInt64)
+        sqlite3_bind_int64(_stmt, 5, _userIdInt64)
         
         defer 
         {
-            sqlite3_finalize(stmt)
+            sqlite3_finalize(_stmt)
         }
         
-        // execute the query and collect results
-        while sqlite3_step(stmt) == SQLITE_ROW
+        while sqlite3_step(_stmt) == SQLITE_ROW
         {
-            let text = sqlite3_column_text(stmt, 0)
-            if text != nil
+            let _text = sqlite3_column_text(_stmt, 0)
+            if _text != nil
             {
-                let dayStr = String(cString: text!)
-                activeDays.insert(dayStr)
+                let _dayStr = String(cString: _text!)
+                _activeDays.insert(_dayStr)
             }
         }
         
-        return activeDays
+        return _activeDays
     }
     
-    // calculates consecutive days from today backwards
     private func calculateConsecutiveDays(from activeDays: Set<String>) -> Int
     {
-        // no active days means no streak
         if activeDays.isEmpty
         {
             return 0
         }
         
-        // set up date formatter
-        let formatter = DateFormatter()
-        formatter.timeZone = TimeZone(secondsFromGMT: 0)
-        formatter.dateFormat = "yyyy-MM-dd"
+        let _formatter = DateFormatter()
+        _formatter.timeZone = TimeZone(secondsFromGMT: 0)
+        _formatter.dateFormat = "yyyy-MM-dd"
         
-        let calendar = Calendar.current
-        let today = calendar.startOfDay(for: Date())
-        var expectedDate = today
-        var consecutiveDays = 0
-        var isConsecutive = true
+        let _calendar = Calendar.current
+        let _today = _calendar.startOfDay(for: Date())
+        var _expectedDate = _today
+        var _consecutiveDays = 0
+        var _isConsecutive = true
         
-        // convert string dates to actual dates
-        var dates: [Date] = []
-        for dayString in activeDays
+        var _dates: [Date] = []
+        for _dayString in activeDays
         {
-            if let date = formatter.date(from: dayString)
+            if let _date = _formatter.date(from: _dayString)
             {
-                let dayStart = calendar.startOfDay(for: date)
-                dates.append(dayStart)
+                let _dayStart = _calendar.startOfDay(for: _date)
+                _dates.append(_dayStart)
             }
         }
         
-        // sort dates with most recent first
-        dates.sort { $0 > $1 }
-        
-        // check each date to see if it continues the streak
-        for sessionDate in dates
+        _dates.sort
         {
-            if !isConsecutive
+            $0 > $1
+        }
+        
+        for _sessionDate in _dates
+        {
+            if !_isConsecutive
             {
                 break
             }
             
-            let isSameDay = calendar.isDate(sessionDate, inSameDayAs: expectedDate)
-            if isSameDay
+            let _isSameDay = _calendar.isDate(_sessionDate, inSameDayAs: _expectedDate)
+            if _isSameDay
             {
-                consecutiveDays += 1
+                _consecutiveDays += 1
                 
-                // move to previous day for next check
-                if let previousDay = calendar.date(byAdding: .day, value: -1, to: expectedDate)
+                if let _previousDay = _calendar.date(byAdding: .day, value: -1, to: _expectedDate)
                 {
-                    expectedDate = previousDay
+                    _expectedDate = _previousDay
                 }
-                // if we can't get previous day, keep current date (shouldn't happen)
             }
             else
             {
-                // gap found, streak is broken
-                isConsecutive = false
+                _isConsecutive = false
             }
         }
         
-        return consecutiveDays
+        return _consecutiveDays
     }
 }
 

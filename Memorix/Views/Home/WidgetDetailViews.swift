@@ -1,10 +1,10 @@
+// humanised
+
 import SwiftUI
 import Foundation
 import SQLite3
 
 fileprivate let SQLITE_TRANSIENT = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
-
-// MARK: - Calendar Day Info
 
 private struct CalendarDayInfo: Hashable
 {
@@ -12,8 +12,6 @@ private struct CalendarDayInfo: Hashable
     let isActive: Bool
     let isToday: Bool
 }
-
-// MARK: - Achievement Info
 
 struct AchievementInfo
 {
@@ -23,8 +21,6 @@ struct AchievementInfo
     let icon: String
     let points: Int
 }
-
-// MARK: - Streak Detail View
 
 struct StreakDetailView: View
 {
@@ -41,8 +37,7 @@ struct StreakDetailView: View
                 .ignoresSafeArea()
             
             RoundedRectangle(cornerRadius: 24, style: .continuous)
-                .fill(Color.clear)
-                .glassEffect(.regular, in: .rect(cornerRadius: 24))
+                .fill(.ultraThinMaterial)
                 .overlay(
                     RoundedRectangle(cornerRadius: 24, style: .continuous)
                         .stroke(AppColors.borderColor, lineWidth: 1)
@@ -51,10 +46,10 @@ struct StreakDetailView: View
             
             VStack(alignment: .leading, spacing: 20)
             {
-                // Stats section - clean, minimal design like Duolingo (no card backgrounds)
+                // stats section - clean, minimal design like Duolingo (no card backgrounds)
                 HStack(spacing: 40)
                 {
-                    // Streak stat - clean text display
+                    // streak stat - clean text display
                     VStack(alignment: .leading, spacing: 4)
                     {
                         Text("\(streak)")
@@ -67,7 +62,7 @@ struct StreakDetailView: View
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     
-                    // Active days stat - clean text display
+                    // active days stat - clean text display
                     VStack(alignment: .trailing, spacing: 4)
                     {
                         Text("\(activeDays.count)")
@@ -81,7 +76,7 @@ struct StreakDetailView: View
                     .frame(maxWidth: .infinity, alignment: .trailing)
                 }
                 .padding(.leading, 24)
-                .padding(.trailing, 60) // Extra trailing padding to avoid close button overlap
+                .padding(.trailing, 60) // extra trailing padding to avoid close button overlap
                 .padding(.top, 24)
                 
                 // calendar view section
@@ -97,8 +92,11 @@ struct StreakDetailView: View
                 .padding(.bottom, 24)
             }
             
-            // Close button in top trailing corner - positioned clearly outside stat cards
-            Button(action: { dismiss() })
+            // close button in top trailing corner - positioned clearly outside stat cards
+            Button(action:
+            {
+                dismiss()
+            })
             {
                 Image(systemName: "xmark")
                     .foregroundStyle(AppColors.textOpacity85)
@@ -338,8 +336,7 @@ struct QuestionsDetailView: View
                 .ignoresSafeArea()
             
             RoundedRectangle(cornerRadius: 24, style: .continuous)
-                .fill(Color.clear)
-                .glassEffect(.regular, in: .rect(cornerRadius: 24))
+                .fill(.ultraThinMaterial)
                 .overlay(
                     RoundedRectangle(cornerRadius: 24, style: .continuous)
                         .stroke(AppColors.borderColor, lineWidth: 1)
@@ -563,8 +560,7 @@ struct QuestionsDetailView: View
         .padding(16)
         .background(
             RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .fill(Color.clear)
-                .glassEffect(.regular, in: .rect(cornerRadius: 12))
+                .fill(.ultraThinMaterial)
                 .overlay(
                     RoundedRectangle(cornerRadius: 12, style: .continuous)
                         .stroke(AppColors.borderColor, lineWidth: 1)
@@ -639,8 +635,7 @@ struct AchievementDetailView: View
                     ZStack
                     {
                         Circle()
-                            .fill(Color.clear)
-                            .glassEffect(.regular, in: .circle)
+                            .fill(.ultraThinMaterial)
                             .overlay(Circle().stroke(AppColors.borderColor, lineWidth: 1))
                             .frame(width: 140, height: 140)
                         
@@ -728,8 +723,7 @@ struct DueCardsDetailView: View
                 .ignoresSafeArea()
             
             RoundedRectangle(cornerRadius: 24, style: .continuous)
-                .fill(Color.clear)
-                .glassEffect(.regular, in: .rect(cornerRadius: 24))
+                .fill(.ultraThinMaterial)
                 .overlay(
                     RoundedRectangle(cornerRadius: 24, style: .continuous)
                         .stroke(AppColors.borderColor, lineWidth: 1)

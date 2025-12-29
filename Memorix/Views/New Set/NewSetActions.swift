@@ -1,10 +1,11 @@
+// humanised
+
 import SwiftUI
 import Foundation
 import SQLite3
 
 struct NewSetActions
 {
-    // saves the current draft to disk and updates the database
     static func saveSet(
         draftURL: URL,
         desiredName: String,

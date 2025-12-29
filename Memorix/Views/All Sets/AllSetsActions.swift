@@ -1,8 +1,9 @@
+// humanised
+
 import SwiftUI
 import AppKit
 import Foundation
 
-/// Central namespace for context menu actions used by AllSetsView
 public enum AllSetsActions {}
 
 public extension Notification.Name
@@ -21,22 +22,22 @@ public extension Notification.Name
 
 public extension AllSetsActions
 {
-    // prints a not implemented message in debug builds
     static func notImplemented(_ message: String = "")
     {
     }
 
-    // posts a notification to refresh deck data and cleans unused media
     static func notifyDataChanged()
     {
-        DispatchQueue.main.async {
+        DispatchQueue.main.async
+        {
             NotificationCenter.default.post(
                 name: .allSetsDataDidChange,
                 object: nil
             )
         }
-        // Perform any heavy cleanup work off the main thread
-        DispatchQueue.global(qos: .utility).async {
+        // perform any heavy cleanup work off the main thread
+        DispatchQueue.global(qos: .utility).async
+        {
             MediaStore.cleanupUnusedMediaInBackground()
         }
     }
@@ -50,7 +51,10 @@ public extension AllSetsActions
     // finds a folder url by name under the given root directory
     static func findFolderURL(named name: String, under root: URL) -> URL?
     {
-        if root.lastPathComponent == name { return root }
+        if root.lastPathComponent == name
+        {
+            return root
+        }
         let _fm = FileManager.default
         let _keys: [URLResourceKey] = [.isDirectoryKey]
         guard let _enumerator = _fm.enumerator(
@@ -101,16 +105,19 @@ public extension AllSetsActions
     // gets the file URL for a selected set by name
     static func getSetFileURL(for setName: String, username: String?) -> URL?
     {
-        guard let root = resolveUserRoot()
-        else { return nil }
-        return findSetFileURL(named: setName, under: root)
+        guard let _root = resolveUserRoot()
+        else
+        {
+            return nil
+        }
+        return findSetFileURL(named: setName, under: _root)
     }
     
     // shares a flashcard set using macOS sharing services
     static func shareSet(_ setName: String, username: String?, from view: NSView? = nil)
     {
-        guard let fileURL = getSetFileURL(for: setName, username: username),
-              FileManager.default.fileExists(atPath: fileURL.path)
+        guard let _fileURL = getSetFileURL(for: setName, username: username),
+              FileManager.default.fileExists(atPath: _fileURL.path)
         else
         {
             return
@@ -118,16 +125,16 @@ public extension AllSetsActions
         
         DispatchQueue.main.async
         {
-            let sharingPicker = NSSharingServicePicker(items: [fileURL])
-            if let view = view
+            let _sharingPicker = NSSharingServicePicker(items: [_fileURL])
+            if let _view = view
             {
-                sharingPicker.show(relativeTo: view.bounds, of: view, preferredEdge: .minY)
+                _sharingPicker.show(relativeTo: _view.bounds, of: _view, preferredEdge: .minY)
             }
-            else if let window = NSApplication.shared.keyWindow,
-                    let contentView = window.contentView
+            else if let _window = NSApplication.shared.keyWindow,
+                    let _contentView = _window.contentView
             {
-                let rect = NSRect(x: window.frame.midX, y: window.frame.midY, width: 0, height: 0)
-                sharingPicker.show(relativeTo: rect, of: contentView, preferredEdge: .minY)
+                let _rect = NSRect(x: _window.frame.midX, y: _window.frame.midY, width: 0, height: 0)
+                _sharingPicker.show(relativeTo: _rect, of: _contentView, preferredEdge: .minY)
             }
         }
     }
@@ -135,8 +142,8 @@ public extension AllSetsActions
     // exports a flashcard set to a location chosen by the user
     static func exportSet(_ setName: String, username: String?)
     {
-        guard let sourceURL = getSetFileURL(for: setName, username: username),
-              FileManager.default.fileExists(atPath: sourceURL.path)
+        guard let _sourceURL = getSetFileURL(for: setName, username: username),
+              FileManager.default.fileExists(atPath: _sourceURL.path)
         else
         {
             return
@@ -144,18 +151,19 @@ public extension AllSetsActions
         
         DispatchQueue.main.async
         {
-            let savePanel = NSSavePanel()
-            savePanel.allowedContentTypes = [.json]
-            savePanel.nameFieldStringValue = "\(setName).json"
-            savePanel.canCreateDirectories = true
-            savePanel.title = "Export Flashcard Set"
+            let _savePanel = NSSavePanel()
+            _savePanel.allowedContentTypes = [.json]
+            _savePanel.nameFieldStringValue = "\(setName).json"
+            _savePanel.canCreateDirectories = true
+            _savePanel.title = "Export Flashcard Set"
             
-            savePanel.begin { response in
-                if response == .OK, let destinationURL = savePanel.url
+            _savePanel.begin
+            { _response in
+                if _response == .OK, let _destinationURL = _savePanel.url
                 {
                     do
                     {
-                        try FileManager.default.copyItem(at: sourceURL, to: destinationURL)
+                        try FileManager.default.copyItem(at: _sourceURL, to: _destinationURL)
                     }
                     catch
                     {
@@ -168,28 +176,36 @@ public extension AllSetsActions
     // presents password prompt for locking/unlocking an item
     static func promptLockUnlock(itemType: String, itemName: String, username: String?)
     {
-        guard let username = username else { return }
+        guard let _username = username else
+        {
+            return
+        }
         
-        let isLocked = ItemLockManager.isLocked(itemType: itemType, itemName: itemName, username: username)
-        let title = isLocked ? "Unlock \(itemType == "set" ? "Set" : "Folder")" : "Lock \(itemType == "set" ? "Set" : "Folder")"
-        let message = isLocked 
+        let _isLocked = ItemLockManager.isLocked(itemType: itemType, itemName: itemName, username: _username)
+        let _title = _isLocked ? "Unlock \(itemType == "set" ? "Set" : "Folder")" : "Lock \(itemType == "set" ? "Set" : "Folder")"
+        let _message = _isLocked 
             ? "Enter the password to unlock \"\(itemName)\""
             : "Enter a password to lock \"\(itemName)\""
         
         class WindowBox { var window: NSWindow? }
-        let box = WindowBox()
+        let _box = WindowBox()
         
-        let content = PasswordPromptView(
-            title: title,
-            message: message,
-            isForUnlock: isLocked,
-            onConfirm: { password in
-            if let w = box.window { w.sheetParent?.endSheet(w); w.close() }
-            
-            if isLocked
+        let _content = PasswordPromptView(
+            title: _title,
+            message: _message,
+            isForUnlock: _isLocked,
+            onConfirm:
+            { _password in
+            if let _w = _box.window
             {
-                // Unlock (password already verified in view)
-                if ItemLockManager.unlockItem(itemType: itemType, itemName: itemName, password: password, username: username)
+                _w.sheetParent?.endSheet(_w)
+                _w.close()
+            }
+            
+            if _isLocked
+            {
+                // unlock (password already verified in view)
+                if ItemLockManager.unlockItem(itemType: itemType, itemName: itemName, password: _password, username: _username)
                 {
                     Sound.success()
                     notifyDataChanged()
@@ -202,8 +218,8 @@ public extension AllSetsActions
             }
             else
             {
-                // Lock
-                if ItemLockManager.lockItem(itemType: itemType, itemName: itemName, password: password, username: username)
+                // lock
+                if ItemLockManager.lockItem(itemType: itemType, itemName: itemName, password: _password, username: _username)
                 {
                     Sound.success()
                     notifyDataChanged()
@@ -215,29 +231,35 @@ public extension AllSetsActions
                 }
             }
         },
-        onCancel: {
-            if let w = box.window { w.sheetParent?.endSheet(w); w.close() }
+        onCancel:
+        {
+            if let _w = _box.window
+            {
+                _w.sheetParent?.endSheet(_w)
+                _w.close()
+            }
         },
-        verifyPassword: isLocked ? { password in
-            ItemLockManager.verifyPassword(itemType: itemType, itemName: itemName, password: password, username: username)
+        verifyPassword: _isLocked ?
+        { _password in
+            ItemLockManager.verifyPassword(itemType: itemType, itemName: itemName, password: _password, username: _username)
         } : nil
         )
         
-        let hosting = NSHostingController(rootView: content)
-        let window = NSWindow(contentViewController: hosting)
-        window.title = title
-        window.setContentSize(NSSize(width: 400, height: isLocked ? 280 : 360))
-        window.styleMask = [NSWindow.StyleMask.titled, NSWindow.StyleMask.closable]
-        window.isReleasedWhenClosed = false
-        box.window = window
+        let _hosting = NSHostingController(rootView: _content)
+        let _window = NSWindow(contentViewController: _hosting)
+        _window.title = _title
+        _window.setContentSize(NSSize(width: 400, height: _isLocked ? 280 : 360))
+        _window.styleMask = [NSWindow.StyleMask.titled, NSWindow.StyleMask.closable]
+        _window.isReleasedWhenClosed = false
+        _box.window = _window
         
-        if let key = NSApp.keyWindow
+        if let _key = NSApp.keyWindow
         {
-            key.beginSheet(window, completionHandler: nil)
+            _key.beginSheet(_window, completionHandler: nil)
         }
         else
         {
-            window.makeKeyAndOrderFront(nil)
+            _window.makeKeyAndOrderFront(nil)
             NSApp.activate(ignoringOtherApps: true)
         }
     }
@@ -251,53 +273,67 @@ public extension AllSetsActions
     // checks if an item is locked and prompts for password if needed
     static func requireUnlockIfLocked(itemType: String, itemName: String, username: String?, onUnlocked: @escaping () -> Void)
     {
-        guard let username = username else { return }
-        
-        if !ItemLockManager.isLocked(itemType: itemType, itemName: itemName, username: username)
+        guard let _username = username else
         {
-            // Not locked, proceed directly
+            return
+        }
+        
+        if !ItemLockManager.isLocked(itemType: itemType, itemName: itemName, username: _username)
+        {
+            // not locked, proceed directly
             onUnlocked()
             return
         }
         
-        // Item is locked, show password prompt
+        // item is locked, show password prompt
         class WindowBox { var window: NSWindow? }
-        let box = WindowBox()
+        let _box = WindowBox()
         
-        let content = PasswordPromptView(
+        let _content = PasswordPromptView(
             title: "Unlock Required",
             message: "This \(itemType == "set" ? "set" : "folder") is locked. Enter the password to continue.",
             isForUnlock: true,
-            onConfirm: { password in
-                if let w = box.window { w.sheetParent?.endSheet(w); w.close() }
+            onConfirm:
+            { _password in
+                if let _w = _box.window
+                {
+                    _w.sheetParent?.endSheet(_w)
+                    _w.close()
+                }
                 
-                // Password already verified in the view, just execute the callback
+                // password already verified in the view, just execute the callback
                 Sound.success()
                 onUnlocked()
             },
-            onCancel: {
-                if let w = box.window { w.sheetParent?.endSheet(w); w.close() }
+            onCancel:
+            {
+                if let _w = _box.window
+                {
+                    _w.sheetParent?.endSheet(_w)
+                    _w.close()
+                }
             },
-            verifyPassword: { password in
-                ItemLockManager.verifyPassword(itemType: itemType, itemName: itemName, password: password, username: username)
+            verifyPassword:
+            { _password in
+                ItemLockManager.verifyPassword(itemType: itemType, itemName: itemName, password: _password, username: _username)
             }
         )
         
-        let hosting = NSHostingController(rootView: content)
-        let window = NSWindow(contentViewController: hosting)
-        window.title = "Unlock Required"
-        window.setContentSize(NSSize(width: 400, height: 280))
-        window.styleMask = [NSWindow.StyleMask.titled, NSWindow.StyleMask.closable]
-        window.isReleasedWhenClosed = false
-        box.window = window
+        let _hosting = NSHostingController(rootView: _content)
+        let _window = NSWindow(contentViewController: _hosting)
+        _window.title = "Unlock Required"
+        _window.setContentSize(NSSize(width: 400, height: 280))
+        _window.styleMask = [NSWindow.StyleMask.titled, NSWindow.StyleMask.closable]
+        _window.isReleasedWhenClosed = false
+        _box.window = _window
         
-        if let key = NSApp.keyWindow
+        if let _key = NSApp.keyWindow
         {
-            key.beginSheet(window, completionHandler: nil)
+            _key.beginSheet(_window, completionHandler: nil)
         }
         else
         {
-            window.makeKeyAndOrderFront(nil)
+            _window.makeKeyAndOrderFront(nil)
             NSApp.activate(ignoringOtherApps: true)
         }
     }

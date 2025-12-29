@@ -1,6 +1,7 @@
+// humanised
+
 import SwiftUI
 
-/// A password prompt dialog for locking/unlocking items
 struct PasswordPromptView: View
 {
     let title: String
@@ -33,14 +34,29 @@ struct PasswordPromptView: View
     {
         VStack(spacing: 24)
         {
-            // Header with lock icon
             VStack(spacing: 12)
             {
-                Image(systemName: isUnlocked ? "lock.open" : "lock")
+                Image(systemName:
+                    {
+                        if isUnlocked
+                        {
+                            return "lock.open"
+                        }
+                        return "lock"
+                    }()
+                )
                     .font(.system(size: 40, weight: .semibold))
-                    .foregroundStyle(isUnlocked ? AppColors.accentColor : AppColors.accentColor)
+                    .foregroundStyle(AppColors.accentColor)
                     .symbolEffect(.bounce, value: isUnlocked)
-                    .scaleEffect(isUnlocked ? 1.1 : 1.0)
+                    .scaleEffect(
+                        {
+                            if isUnlocked
+                            {
+                                return 1.1
+                            }
+                            return 1.0
+                        }()
+                    )
                     .animation(.spring(response: 0.4, dampingFraction: 0.6), value: isUnlocked)
                 
                 Text(title)
@@ -56,7 +72,6 @@ struct PasswordPromptView: View
             }
             .padding(.top, 32)
             
-            // Password fields with error state
             VStack(spacing: 16)
             {
                 VStack(alignment: .leading, spacing: 8)
@@ -66,21 +81,50 @@ struct PasswordPromptView: View
                         .padding(14)
                         .background(
                             RoundedRectangle(cornerRadius: 12, style: .continuous)
-                                .fill(AppColors.inputBackground)
-                                .glassEffect(.regular, in: .rect(cornerRadius: 12))
+                                .fill(.ultraThinMaterial)
                         )
                         .overlay(
                             RoundedRectangle(cornerRadius: 12, style: .continuous)
                                 .stroke(
-                                    showError && password.isEmpty ? AppColors.errorColor : 
-                                    (isPasswordFocused ? AppColors.accentColor : AppColors.borderColor),
-                                    lineWidth: isPasswordFocused ? 2 : 1
+                                    {
+                                        let _color: Color
+                                        if showError && password.isEmpty
+                                        {
+                                            _color = AppColors.errorColor
+                                        }
+                                        else if isPasswordFocused
+                                        {
+                                            _color = AppColors.accentColor
+                                        }
+                                        else
+                                        {
+                                            _color = AppColors.borderColor
+                                        }
+                                        return _color
+                                    }(),
+                                    lineWidth:
+                                    {
+                                        if isPasswordFocused
+                                        {
+                                            return 2
+                                        }
+                                        return 1
+                                    }()
                                 )
                         )
-                        .focused($isPasswordFocused)
-                        .scaleEffect(isPasswordFocused ? 1.02 : 1.0)
+                            .focused($isPasswordFocused)
+                        .scaleEffect(
+                            {
+                                if isPasswordFocused
+                                {
+                                    return 1.02
+                                }
+                                return 1.0
+                            }()
+                        )
                         .animation(.spring(response: 0.2, dampingFraction: 0.7), value: isPasswordFocused)
-                        .onSubmit {
+                        .onSubmit
+                        {
                             if isForUnlock || !confirmPassword.isEmpty
                             {
                                 handleConfirm()
@@ -91,7 +135,6 @@ struct PasswordPromptView: View
                             }
                         }
                     
-                    // Inline error message for password field
                     if showError && !isForUnlock && password.isEmpty
                     {
                         HStack(spacing: 6)
@@ -122,19 +165,49 @@ struct PasswordPromptView: View
                             .overlay(
                                 RoundedRectangle(cornerRadius: 12, style: .continuous)
                                     .stroke(
-                                        showError && (confirmPassword.isEmpty || password != confirmPassword) ? AppColors.errorColor :
-                                        (isConfirmPasswordFocused ? AppColors.accentColor : AppColors.borderColor),
-                                        lineWidth: isConfirmPasswordFocused ? 2 : 1
+                                        {
+                                            let _color: Color
+                                            if showError && (confirmPassword.isEmpty || password != confirmPassword)
+                                            {
+                                                _color = AppColors.errorColor
+                                            }
+                                            else if isConfirmPasswordFocused
+                                            {
+                                                _color = AppColors.accentColor
+                                            }
+                                            else
+                                            {
+                                                _color = AppColors.borderColor
+                                            }
+                                            return _color
+                                        }(),
+                                        lineWidth:
+                                        {
+                                            if isConfirmPasswordFocused
+                                            {
+                                                return 2
+                                            }
+                                            return 1
+                                        }()
                                     )
                             )
                             .focused($isConfirmPasswordFocused)
-                            .scaleEffect(isConfirmPasswordFocused ? 1.02 : 1.0)
+                            .scaleEffect(
+                                {
+                                    if isConfirmPasswordFocused
+                                    {
+                                        return 1.02
+                                    }
+                                    return 1.0
+                                }()
+                            )
                             .animation(.spring(response: 0.2, dampingFraction: 0.7), value: isConfirmPasswordFocused)
-                            .onSubmit {
+                            .onSubmit
+                            {
                                 handleConfirm()
                             }
                         
-                        // Inline error message for confirm password field
+                        // inline error message for confirm password field
                         if showError && (confirmPassword.isEmpty || password != confirmPassword)
                         {
                             HStack(spacing: 6)
@@ -151,7 +224,7 @@ struct PasswordPromptView: View
                     }
                 }
                 
-                // Error message for unlock (incorrect password)
+                // error message for unlock (incorrect password)
                 if showError && isForUnlock
                 {
                     HStack(spacing: 8)
@@ -181,11 +254,12 @@ struct PasswordPromptView: View
             
             Spacer()
             
-            // Buttons - macOS native style
+            // buttons - macOS native style
             HStack(spacing: 12)
             {
-                // Cancel button
-                Button(action: {
+                // cancel button
+                Button(action:
+                {
                     onCancel()
                 })
                 {
@@ -206,12 +280,21 @@ struct PasswordPromptView: View
                 .buttonStyle(.plain)
                 .keyboardShortcut(.escape)
                 
-                // Primary action button
-                Button(action: {
+                // primary action button
+                Button(action:
+                {
                     handleConfirm()
                 })
                 {
-                    Text(isForUnlock ? "Unlock" : "Lock")
+                    Text(
+                        {
+                            if isForUnlock
+                            {
+                                return "Unlock"
+                            }
+                            return "Lock"
+                        }()
+                    )
                         .font(.body.weight(.semibold))
                         .foregroundStyle(.white)
                         .frame(maxWidth: .infinity)
@@ -219,9 +302,18 @@ struct PasswordPromptView: View
                         .background(
                             RoundedRectangle(cornerRadius: 10, style: .continuous)
                                 .fill(
-                                    password.isEmpty || (!isForUnlock && confirmPassword.isEmpty) ?
-                                    AppColors.accentColor.opacity(0.5) :
-                                    AppColors.accentColor
+                                    {
+                                        let _color: Color
+                                        if password.isEmpty || (!isForUnlock && confirmPassword.isEmpty)
+                                        {
+                                            _color = AppColors.accentColor.opacity(0.5)
+                                        }
+                                        else
+                                        {
+                                            _color = AppColors.accentColor
+                                        }
+                                        return _color
+                                    }()
                                 )
                         )
                 }
@@ -232,11 +324,18 @@ struct PasswordPromptView: View
             .padding(.horizontal, 24)
             .padding(.bottom, 24)
         }
-        .frame(width: 400, height: isForUnlock ? 320 : 400)
+        .frame(width: 400, height:
+            {
+                if isForUnlock
+                {
+                    return 320
+                }
+                return 400
+            }()
+        )
         .background(
             RoundedRectangle(cornerRadius: 24, style: .continuous)
-                .fill(Color.clear)
-                .glassEffect(.regular, in: .rect(cornerRadius: 24))
+                .fill(.ultraThinMaterial)
                 .shadow(color: AppColors.textShadowColor, radius: 24, x: 0, y: 16)
         )
         .overlay(
@@ -245,7 +344,8 @@ struct PasswordPromptView: View
         )
         .onAppear
         {
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.1)
+            {
                 isPasswordFocused = true
             }
         }
@@ -264,27 +364,27 @@ struct PasswordPromptView: View
                 return
             }
             
-            // Verify password if verification closure provided
-            if let verify = verifyPassword
+            // verify password if verification closure provided
+            if let _verify = verifyPassword
             {
-                if verify(password)
+                if _verify(password)
                 {
-                    // Password correct - animate unlock
+                    // password correct - animate unlock
                     showError = false
                     animateUnlockThenConfirm()
                 }
                 else
                 {
-                    // Password incorrect - show error with shake animation
+                    // password incorrect - show error with shake animation
                     showError = true
                     errorMessage = "Incorrect password"
                     triggerShakeAnimation()
-                    password = "" // Clear password on incorrect attempt
+                    password = "" // clear password on incorrect attempt
                 }
             }
             else
             {
-                // No verification closure, just confirm
+                // no verification closure, just confirm
                 showError = false
                 onConfirm(password)
             }
@@ -319,12 +419,15 @@ struct PasswordPromptView: View
     
     private func triggerShakeAnimation()
     {
-        withAnimation(.spring(response: 0.1, dampingFraction: 0.3).repeatCount(3, autoreverses: true)) {
+        withAnimation(.spring(response: 0.1, dampingFraction: 0.3).repeatCount(3, autoreverses: true))
+        {
             shakeOffset = 10
         }
         
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
-            withAnimation(.spring(response: 0.2, dampingFraction: 0.7)) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3)
+        {
+            withAnimation(.spring(response: 0.2, dampingFraction: 0.7))
+            {
                 shakeOffset = 0
             }
         }
@@ -332,13 +435,15 @@ struct PasswordPromptView: View
     
     private func animateUnlockThenConfirm()
     {
-        // Animate to unlocked state with enhanced animation
-        withAnimation(.spring(response: 0.4, dampingFraction: 0.6)) {
+        // animate to unlocked state with enhanced animation
+        withAnimation(.spring(response: 0.4, dampingFraction: 0.6))
+        {
             isUnlocked = true
         }
         
-        // Wait for animation to complete, then confirm
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.7) {
+        // wait for animation to complete, then confirm
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.7)
+        {
             onConfirm(password)
         }
     }
