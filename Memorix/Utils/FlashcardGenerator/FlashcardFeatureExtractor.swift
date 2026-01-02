@@ -17,7 +17,6 @@ class FlashcardFeatureExtractor
         let _defWords = _definition.components(separatedBy: .whitespaces).filter { !$0.isEmpty }
         let _defWordCount = Double(_defWords.count)
         
-        // calculate ratio
         var _ratio = 0.0
         if _defLength > 0
         {
@@ -28,10 +27,8 @@ class FlashcardFeatureExtractor
             _ratio = 999.0
         }
         
-        // check for question mark
         let _hasQuestionMark = _term.contains("?") ? 1.0 : 0.0
         
-        // check for vague words
         let _vagueWords =
         [
             "thing",
@@ -52,7 +49,6 @@ class FlashcardFeatureExtractor
             }
         }
         
-        // average word lengths
         var _avgTermWord = 0.0
         if _termWordCount > 0
         {
@@ -67,7 +63,6 @@ class FlashcardFeatureExtractor
             _avgDefWord = Double(_totalChars) / _defWordCount
         }
         
-        // check for special characters
         let _specialChars = "!@#$%^&*()[]{}|;:'\",.<>?/~`"
         var _hasSpecial = 0.0
         for _char in _specialChars
@@ -79,8 +74,12 @@ class FlashcardFeatureExtractor
             }
         }
         
-        // count sentences in definition
-        let _sentenceEnders: [Character] = [".", "!", "?"]
+        let _sentenceEnders: [Character] =
+        [
+            ".",
+            "!",
+            "?"
+        ]
         var _sentenceCount = 0
         for _char in _sentenceEnders
         {
@@ -91,7 +90,6 @@ class FlashcardFeatureExtractor
             _sentenceCount = 1
         }
         
-        // capitalization ratio
         var _capRatio = 0.0
         let _letters = _term.filter { $0.isLetter }
         if !_letters.isEmpty
@@ -116,4 +114,3 @@ class FlashcardFeatureExtractor
         ]
     }
 }
-

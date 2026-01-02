@@ -2,21 +2,18 @@
 
 import Foundation
 
-struct FlashcardWithQuality
-{
-    let term: String
-    let definition: String
-    let quality: QualityScore
-}
-
 class FlashcardGenerator
 {
+    typealias ProgressCallback = (String) throws -> Void
+    
     static func generate(
         from notes: String,
-        onProgress: @escaping (String) -> Void
+        onProgress: @escaping ProgressCallback
     ) async throws -> [FlashcardWithQuality]
     {
-        onProgress("Cleaning notes...")
+        try Task.checkCancellation()
+        
+        try onProgress("Cleaning notes...")
         
         let _cleanedNotes = NoteCleaner.clean(notes)
         
@@ -25,22 +22,26 @@ class FlashcardGenerator
             throw FlashcardGenerationError.emptyInput
         }
         
-        onProgress("Generating flashcards...")
+        try Task.checkCancellation()
         
-        // access MainActor-isolated shared property on MainActor
-        let _rawFlashcards = try await Task
-        { @MainActor in
-            let _generator = FlashcardLLMGenerator.shared
-            return try await _generator.generateFlashcards(from: _cleanedNotes)
+        try onProgress("Generating flashcards...")
+        
+        let _rawFlashcards = try await Task { @MainActor in
+            try Task.checkCancellation()
+            return try await FlashcardLLMGenerator.shared.generateFlashcards(from: _cleanedNotes)
         }.value
         
-        onProgress("Assessing quality...")
+        try Task.checkCancellation()
+        
+        try onProgress("Assessing quality...")
         
         let _assessor = FlashcardQualityAssessor.shared
         var _flashcardsWithQuality: [FlashcardWithQuality] = []
         
-        for _flashcard in _rawFlashcards
+        for (_, _flashcard) in _rawFlashcards.enumerated()
         {
+            try Task.checkCancellation()
+            
             let _quality = _assessor.assessQuality(_flashcard)
             _flashcardsWithQuality.append(
                 FlashcardWithQuality(
@@ -51,30 +52,19 @@ class FlashcardGenerator
             )
         }
         
-        onProgress("Complete")
+        try onProgress("Complete")
         
         return _flashcardsWithQuality
     }
     
     static func generate(
         from documentURL: URL,
-        onProgress: @escaping (String) -> Void
+        onProgress: @escaping ProgressCallback
     ) async throws -> [FlashcardWithQuality]
     {
-        print("🔵 [FlashcardGenerator] Starting generation from document: \(documentURL.lastPathComponent)")
-        onProgress("Extracting text from document...")
+        try onProgress("Extracting text from document...")
         
-        do
-        {
-            let _text = try DocumentExtractor.extractText(from: documentURL)
-            print("🟢 [FlashcardGenerator] Document extraction successful, text length: \(_text.count)")
-            return try await generate(from: _text, onProgress: onProgress)
-        }
-        catch
-        {
-            print("🔴 [FlashcardGenerator] Document extraction failed: \(error.localizedDescription)")
-            throw error
-        }
+        let _text = try await DocumentExtractor.extractText(from: documentURL)
+        return try await generate(from: _text, onProgress: onProgress)
     }
 }
-

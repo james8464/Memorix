@@ -4,6 +4,8 @@ import SwiftUI
 import Foundation
 import SQLite3
 
+fileprivate let SQLITE_TRANSIENT = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
+
 @MainActor
 class QuizViewModel: ObservableObject
 {
@@ -136,7 +138,7 @@ class QuizViewModel: ObservableObject
                     if sqlite3_prepare_v2(_database, _sql, -1, &_statement, nil) == SQLITE_OK
                     {
                         sqlite3_bind_int64(_statement, 1, sqlite3_int64(_userId))
-                        sqlite3_bind_text(_statement, 2, (_setURL.path as NSString).utf8String, -1, unsafeBitCast(-1, to: sqlite3_destructor_type.self))
+                        sqlite3_bind_text(_statement, 2, (_setURL.path as NSString).utf8String, -1, SQLITE_TRANSIENT)
                         
                         if sqlite3_step(_statement) == SQLITE_ROW
                         {
@@ -159,7 +161,7 @@ class QuizViewModel: ObservableObject
                             if sqlite3_prepare_v2(_database, _byNameSQL, -1, &_statement, nil) == SQLITE_OK
                             {
                                 sqlite3_bind_int64(_statement, 1, sqlite3_int64(_userId))
-                                sqlite3_bind_text(_statement, 2, (_setName as NSString).utf8String, -1, unsafeBitCast(-1, to: sqlite3_destructor_type.self))
+                                sqlite3_bind_text(_statement, 2, (_setName as NSString).utf8String, -1, SQLITE_TRANSIENT)
                                 if sqlite3_step(_statement) == SQLITE_ROW
                                 {
                                     let _setId = sqlite3_column_int64(_statement, 0)
@@ -222,11 +224,11 @@ class QuizViewModel: ObservableObject
         {
             sqlite3_bind_int64(_statement, 1, setId)
             // try original direction
-            sqlite3_bind_text(_statement, 2, (_term as NSString).utf8String, -1, unsafeBitCast(-1, to: sqlite3_destructor_type.self))
-            sqlite3_bind_text(_statement, 3, (_definition as NSString).utf8String, -1, unsafeBitCast(-1, to: sqlite3_destructor_type.self))
+            sqlite3_bind_text(_statement, 2, (_term as NSString).utf8String, -1, SQLITE_TRANSIENT)
+            sqlite3_bind_text(_statement, 3, (_definition as NSString).utf8String, -1, SQLITE_TRANSIENT)
             // try swapped direction
-            sqlite3_bind_text(_statement, 4, (_definition as NSString).utf8String, -1, unsafeBitCast(-1, to: sqlite3_destructor_type.self))
-            sqlite3_bind_text(_statement, 5, (_term as NSString).utf8String, -1, unsafeBitCast(-1, to: sqlite3_destructor_type.self))
+            sqlite3_bind_text(_statement, 4, (_definition as NSString).utf8String, -1, SQLITE_TRANSIENT)
+            sqlite3_bind_text(_statement, 5, (_term as NSString).utf8String, -1, SQLITE_TRANSIENT)
             
             if sqlite3_step(_statement) == SQLITE_ROW
             {
@@ -764,7 +766,7 @@ class QuizViewModel: ObservableObject
                     var _stmt: OpaquePointer?
                     if sqlite3_prepare_v2(_db, "SELECT id FROM users WHERE username=? LIMIT 1;", -1, &_stmt, nil) == SQLITE_OK
                     {
-                        sqlite3_bind_text(_stmt, 1, (_username as NSString).utf8String, -1, unsafeBitCast(-1, to: sqlite3_destructor_type.self))
+                        sqlite3_bind_text(_stmt, 1, (_username as NSString).utf8String, -1, SQLITE_TRANSIENT)
                         if sqlite3_step(_stmt) == SQLITE_ROW
                         {
                             _resolvedUserId = Int(sqlite3_column_int64(_stmt, 0))
@@ -778,7 +780,7 @@ class QuizViewModel: ObservableObject
                             if sqlite3_prepare_v2(_db, "SELECT id FROM flashcard_sets WHERE user_id=? AND file_path=? LIMIT 1;", -1, &_stmt, nil) == SQLITE_OK
                             {
                                 sqlite3_bind_int64(_stmt, 1, sqlite3_int64(_resolvedUserId))
-                                sqlite3_bind_text(_stmt, 2, (_setURL.path as NSString).utf8String, -1, unsafeBitCast(-1, to: sqlite3_destructor_type.self))
+                                sqlite3_bind_text(_stmt, 2, (_setURL.path as NSString).utf8String, -1, SQLITE_TRANSIENT)
                                 if sqlite3_step(_stmt) == SQLITE_ROW
                                 {
                                     _resolvedSetId = sqlite3_column_int64(_stmt, 0)
@@ -791,7 +793,7 @@ class QuizViewModel: ObservableObject
                             if sqlite3_prepare_v2(_db, "SELECT id FROM flashcard_sets WHERE user_id=? AND name=? LIMIT 1;", -1, &_stmt, nil) == SQLITE_OK
                             {
                                 sqlite3_bind_int64(_stmt, 1, sqlite3_int64(_resolvedUserId))
-                                sqlite3_bind_text(_stmt, 2, (self.session.setName as NSString).utf8String, -1, unsafeBitCast(-1, to: sqlite3_destructor_type.self))
+                                sqlite3_bind_text(_stmt, 2, (self.session.setName as NSString).utf8String, -1, SQLITE_TRANSIENT)
                                 if sqlite3_step(_stmt) == SQLITE_ROW
                                 {
                                     _resolvedSetId = sqlite3_column_int64(_stmt, 0)

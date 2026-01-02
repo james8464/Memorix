@@ -80,12 +80,10 @@ struct PasswordPromptView: View
                         .textFieldStyle(.plain)
                         .padding(14)
                         .background(
-                            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                                .fill(.ultraThinMaterial)
+                            ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true)                                .fill(.ultraThinMaterial)
                         )
                         .overlay(
-                            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                                .stroke(
+                            ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true)                                .stroke(
                                     {
                                         let _color: Color
                                         if showError && password.isEmpty
@@ -158,13 +156,11 @@ struct PasswordPromptView: View
                             .textFieldStyle(.plain)
                             .padding(14)
                             .background(
-                                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                                    .fill(AppColors.inputBackground)
+                                ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true)                                    .fill(AppColors.inputBackground)
                                     .glassEffect(.regular, in: .rect(cornerRadius: 12))
                             )
                             .overlay(
-                                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                                    .stroke(
+                                ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true)                                    .stroke(
                                         {
                                             let _color: Color
                                             if showError && (confirmPassword.isEmpty || password != confirmPassword)
@@ -239,11 +235,9 @@ struct PasswordPromptView: View
                     .padding(.horizontal, 8)
                     .padding(.vertical, 10)
                     .background(
-                        RoundedRectangle(cornerRadius: 10, style: .continuous)
-                            .fill(AppColors.errorBackground)
+                        ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                            .fill(AppColors.errorBackground)
                             .overlay(
-                                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                    .stroke(AppColors.errorColor.opacity(0.3), lineWidth: 1)
+                                ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                                    .stroke(AppColors.errorColor.opacity(0.3), lineWidth: 1)
                             )
                     )
                     .transition(.opacity.combined(with: .scale(scale: 0.95)))
@@ -269,11 +263,9 @@ struct PasswordPromptView: View
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 12)
                         .background(
-                            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                .fill(AppColors.cardBackgroundLight)
+                            ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                                .fill(AppColors.cardBackgroundLight)
                                 .overlay(
-                                    RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                        .stroke(AppColors.borderColor, lineWidth: 1)
+                                    ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                                        .stroke(AppColors.borderColor, lineWidth: 1)
                                 )
                         )
                 }
@@ -300,8 +292,7 @@ struct PasswordPromptView: View
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 12)
                         .background(
-                            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                .fill(
+                            ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true)                                .fill(
                                     {
                                         let _color: Color
                                         if password.isEmpty || (!isForUnlock && confirmPassword.isEmpty)
@@ -334,13 +325,11 @@ struct PasswordPromptView: View
             }()
         )
         .background(
-            RoundedRectangle(cornerRadius: 24, style: .continuous)
-                .fill(.ultraThinMaterial)
+            ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)                .fill(.ultraThinMaterial)
                 .shadow(color: AppColors.textShadowColor, radius: 24, x: 0, y: 16)
         )
         .overlay(
-            RoundedRectangle(cornerRadius: 24, style: .continuous)
-                .stroke(AppColors.borderColor, lineWidth: 1)
+            ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true)                .stroke(AppColors.borderColor, lineWidth: 1)
         )
         .onAppear
         {

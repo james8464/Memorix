@@ -50,7 +50,6 @@ class FlashcardQualityAssessor
     
     private func loadModels()
     {
-        // load structural model (tabular)
         var _structuralURL = Bundle.main.url(forResource: "FlashcardStructuralModel", withExtension: "mlmodelc")
         
         if _structuralURL == nil
@@ -63,19 +62,13 @@ class FlashcardQualityAssessor
             do
             {
                 _structuralModel = try FlashcardStructuralModel(contentsOf: _url)
-                print("✅ [FlashcardQualityAssessor] Structural model loaded successfully")
             }
             catch
             {
                 print("🔴 [FlashcardQualityAssessor] Failed to load structural model: \(error)")
             }
         }
-        else
-        {
-            print("⚠️ [FlashcardQualityAssessor] Structural model file not found")
-        }
         
-        // load content model (text classification)
         var _contentURL = Bundle.main.url(forResource: "FlashcardContentModel", withExtension: "mlmodelc")
         
         if _contentURL == nil
@@ -88,16 +81,11 @@ class FlashcardQualityAssessor
             do
             {
                 _contentModel = try FlashcardContentModel(contentsOf: _url)
-                print("✅ [FlashcardQualityAssessor] Content model loaded successfully")
             }
             catch
             {
                 print("🔴 [FlashcardQualityAssessor] Failed to load content model: \(error)")
             }
-        }
-        else
-        {
-            print("⚠️ [FlashcardQualityAssessor] Content model file not found")
         }
     }
     
@@ -229,12 +217,9 @@ class FlashcardQualityAssessor
             _overallScore -= 0.2
         }
         
-        // use structural model (tabular) for length issues
         if let _model = _structuralModel
         {
             let _structuralResult = assessWithStructuralModel(flashcard, model: _model)
-            
-            // only flag if confidence is high enough (reduce false positives)
             let _structuralConfidenceThreshold = 0.7
             
             if let _issue = _structuralResult.issue, _issue != "Good", _structuralResult.confidence >= _structuralConfidenceThreshold
@@ -252,21 +237,15 @@ class FlashcardQualityAssessor
             }
         }
         
-        // use content model (text classification) for pattern-based issues
         if let _model = _contentModel
         {
             let _contentResult = assessWithContentModel(flashcard, model: _model)
-            
-            // only flag if confidence is high enough (reduce false positives)
-            // increased threshold to require very high confidence before flagging TermRepetition
             let _contentConfidenceThreshold = 0.90
             
             if let _issue = _contentResult.issue, _issue != "Good", _contentResult.confidence >= _contentConfidenceThreshold
             {
-                // additional post-processing to catch obvious false positives
                 if shouldIgnoreContentIssue(_issue, flashcard: flashcard)
                 {
-                    // ignore this prediction - likely false positive
                     return QualityScore(
                         overallScore: _overallScore,
                         isDuplicate: _isDuplicate,
@@ -289,7 +268,6 @@ class FlashcardQualityAssessor
             }
         }
         
-        // primary issue: structural takes priority, then content
         if let _structural = _structuralIssue, _structural != "Good"
         {
             _primaryIssue = _structural
@@ -315,18 +293,13 @@ class FlashcardQualityAssessor
     
     private func checkVagueness(_ term: String, _ definition: String) -> Bool
     {
-        // only flag truly vague words that indicate lack of specificity
-        // "various" in context like "various functions" is actually informative
         let _defLower = definition.lowercased()
         
-        // check for vague words, but be more specific
-        // "various" alone isn't vague if it's describing specific things
         if _defLower.contains(" thing") || _defLower.contains(" stuff") || _defLower.contains(" something")
         {
             return true
         }
         
-        // very short definitions might be vague
         if definition.count < 10
         {
             return true
@@ -357,19 +330,32 @@ class FlashcardQualityAssessor
     {
         let _features = FlashcardFeatureExtractor.extractFeatures(from: flashcard)
         
+        let _termLength = Int64(_features["term_length"] ?? 0)
+        let _termWordCount = Int64(_features["term_word_count"] ?? 0)
+        let _defLength = Int64(_features["definition_length"] ?? 0)
+        let _defWordCount = Int64(_features["definition_word_count"] ?? 0)
+        let _ratio = _features["term_definition_ratio"] ?? 0
+        let _hasQuestionMark = Int64(_features["has_question_mark"] ?? 0)
+        let _hasVague = Int64(_features["has_vague_words"] ?? 0)
+        let _avgTermWord = _features["avg_word_length_term"] ?? 0
+        let _avgDefWord = _features["avg_word_length_definition"] ?? 0
+        let _hasSpecial = Int64(_features["has_special_chars"] ?? 0)
+        let _sentenceCount = Int64(_features["definition_sentence_count"] ?? 0)
+        let _capRatio = _features["term_capitalization_ratio"] ?? 0
+        
         let _input = FlashcardStructuralModelInput(
-            term_length: Int64(_features["term_length"] ?? 0),
-            term_word_count: Int64(_features["term_word_count"] ?? 0),
-            definition_length: Int64(_features["definition_length"] ?? 0),
-            definition_word_count: Int64(_features["definition_word_count"] ?? 0),
-            term_definition_ratio: _features["term_definition_ratio"] ?? 0,
-            has_question_mark: Int64(_features["has_question_mark"] ?? 0),
-            has_vague_words: Int64(_features["has_vague_words"] ?? 0),
-            avg_word_length_term: _features["avg_word_length_term"] ?? 0,
-            avg_word_length_definition: _features["avg_word_length_definition"] ?? 0,
-            has_special_chars: Int64(_features["has_special_chars"] ?? 0),
-            definition_sentence_count: Int64(_features["definition_sentence_count"] ?? 0),
-            term_capitalization_ratio: _features["term_capitalization_ratio"] ?? 0
+            term_length: _termLength,
+            term_word_count: _termWordCount,
+            definition_length: _defLength,
+            definition_word_count: _defWordCount,
+            term_definition_ratio: _ratio,
+            has_question_mark: _hasQuestionMark,
+            has_vague_words: _hasVague,
+            avg_word_length_term: _avgTermWord,
+            avg_word_length_definition: _avgDefWord,
+            has_special_chars: _hasSpecial,
+            definition_sentence_count: _sentenceCount,
+            term_capitalization_ratio: _capRatio
         )
         
         do
@@ -382,28 +368,21 @@ class FlashcardQualityAssessor
         }
         catch
         {
-            print("🔴 [FlashcardQualityAssessor] Structural model prediction failed: \(error)")
             return (nil, 0.0)
         }
     }
     
     private func assessWithContentModel(_ flashcard: (term: String, definition: String), model: FlashcardContentModel) -> (issue: String?, confidence: Double)
     {
-        // combine term and definition with separator (as per training data format)
         let _combinedText = "\(flashcard.term) | \(flashcard.definition)"
-        
         let _input = FlashcardContentModelInput(text: _combinedText)
         
         do
         {
             let _prediction = try model.prediction(input: _input)
             let _issue = _prediction.label
+            var _confidence = 0.8
             
-            // try to get confidence from prediction probabilities
-            // BERT models may have different output structures
-            var _confidence = 0.8 // default confidence
-            
-            // try to access probabilities if available (varies by model type)
             if let _mirror = Mirror(reflecting: _prediction).children.first(where: { $0.label == "probabilities" || $0.label == "labelProbability" })
             {
                 if let _probs = _mirror.value as? [String: Double], let _prob = _probs[_issue]
@@ -416,79 +395,100 @@ class FlashcardQualityAssessor
         }
         catch
         {
-            print("🔴 [FlashcardQualityAssessor] Content model prediction failed: \(error)")
             return (nil, 0.0)
         }
     }
     
     private func shouldIgnoreContentIssue(_ issue: String, flashcard: (term: String, definition: String)) -> Bool
     {
-        // post-processing rules to catch obvious false positives
-        
         if issue == "TermRepetition"
         {
             let _termWords = Set(flashcard.term.lowercased().components(separatedBy: .whitespacesAndNewlines).filter { !$0.isEmpty })
             let _defWords = flashcard.definition.lowercased().components(separatedBy: .whitespacesAndNewlines).filter { !$0.isEmpty }
             
-            // extract key term word (usually the main noun/concept)
+            let _stopWords =
+            [
+                "what",
+                "is",
+                "how",
+                "does",
+                "do",
+                "define",
+                "a",
+                "an",
+                "the",
+                "of",
+                "by",
+                "for",
+                "with",
+                "through"
+            ]
             let _keyTermWords = _termWords.filter { _word in
-                // filter out common question words and stop words
-                let _stopWords = ["what", "is", "how", "does", "do", "define", "a", "an", "the", "of", "by", "for", "with", "through"]
-                return !_stopWords.contains(_word) && _word.count > 2
+                !_stopWords.contains(_word) && _word.count > 2
             }
             
-            // check if definition is circular (term appears multiple times with no new info)
             let _defLower = flashcard.definition.lowercased()
-            
-            // count how many times key term words appear in definition
             var _totalTermAppearances = 0
             for _keyWord in _keyTermWords
             {
-                // count occurrences of this word in definition
                 let _occurrences = _defLower.components(separatedBy: _keyWord).count - 1
                 _totalTermAppearances += max(0, _occurrences)
             }
             
-            // if key term words appear 2+ times total in definition, it's likely circular/repetitive
-            // don't ignore these - they should be flagged
             if _totalTermAppearances >= 2
             {
-                return false // don't ignore - likely real issue
+                return false
             }
             
-            // if definition has many unique words beyond the term, it's likely informative
             let _uniqueDefWords = Set(_defWords).subtracting(_termWords)
             
-            // if definition has 5+ unique words not in term, it's probably informative
             if _uniqueDefWords.count >= 5
             {
-                return true // ignore - likely false positive
+                return true
             }
             
-            // check if definition provides meaningful information
-            // but exclude "process" if it's part of a circular pattern like "X is the process of X"
-            let _informativeWords = ["method", "system", "structure", "function", "contains", "made", "uses", "produces", "creates", "maintains", "controls", "transmits", "converts", "divides", "bonds", "attracts", "moves", "flows", "converts", "transforms", "generates"]
+            let _informativeWords =
+            [
+                "method",
+                "system",
+                "structure",
+                "function",
+                "contains",
+                "made",
+                "uses",
+                "produces",
+                "creates",
+                "maintains",
+                "controls",
+                "transmits",
+                "converts",
+                "divides",
+                "bonds",
+                "attracts",
+                "moves",
+                "flows",
+                "transforms",
+                "generates"
+            ]
             
-            // check for "process" but only if it's not part of circular pattern
             let _hasProcess = _defLower.contains("process")
             let _isCircularProcess = _totalTermAppearances >= 1 && _defLower.contains("process of") && _defLower.contains(_keyTermWords.first ?? "")
             
             if _hasProcess && _isCircularProcess
             {
-                return false // don't ignore - "process of X" where X is the term is circular
+                return false
             }
             
             for _word in _informativeWords
             {
                 if _defLower.contains(_word)
                 {
-                    // definition contains informative words, likely not just repetition
-                    return true // ignore - likely false positive
+                    return true
                 }
             }
         }
         
-        return false // don't ignore
+        return false
     }
     
     func filterByQuality(

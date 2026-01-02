@@ -66,11 +66,10 @@ struct FormattingToolbar: View
         }
         .padding(10)
         .background(
-            RoundedRectangle(cornerRadius: 18, style: .continuous)
-                .fill(.ultraThinMaterial)
+            ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)                .fill(.ultraThinMaterial)
                 .shadow(color: AppColors.textShadowColor, radius: 16, x: 0, y: 8)
         )
-        .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .clipShape(ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true))
     }
 
     private var highlightMenu: some View
@@ -168,16 +167,14 @@ struct FormattingToolbar: View
                 .font(.system(size: 16, weight: .semibold))
                 .foregroundStyle(AppColors.textOpacity90)
                 .frame(width: 36, height: 36)
-                .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .contentShape(ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true))
         }
         .buttonStyle(.plain)
         .background(
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .fill(AppColors.cardBackground)
+            ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                .fill(AppColors.cardBackground)
         )
         .overlay(
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .stroke(AppColors.borderColor, lineWidth: 1)
+            ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                .stroke(AppColors.borderColor, lineWidth: 1)
         )
         .accessibilityLabel(Text(systemName.replacingOccurrences(of: ".", with: " ")))
     }

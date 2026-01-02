@@ -68,7 +68,7 @@ struct MediaDisplayView: View
                         .frame(maxWidth: .infinity)
                         .frame(height: 100)
                         .background(
-                            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                            ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true)
                                 .fill(AppColors.inputBackground)
                         )
                         .accessibilityLabel("Media unavailable")
@@ -127,7 +127,7 @@ struct MediaDisplayView: View
                     .frame(maxWidth: 300)
                     .frame(maxHeight: 200)
                     .frame(minHeight: 100)
-                    .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                    .clipShape(ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true))
                     .shadow(color: AppColors.textShadowColor.opacity(0.3), radius: 8, x: 0, y: 4)
                     .accessibilityLabel(context == .term ? "Term image" : "Definition image")
             }
@@ -174,12 +174,10 @@ struct MediaDisplayView: View
         }
         .padding(12)
         .background(
-            RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .fill(AppColors.inputBackground)
+            ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true)                .fill(AppColors.inputBackground)
         )
         .overlay(
-            RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .stroke(AppColors.borderColor, lineWidth: 1)
+            ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true)                .stroke(AppColors.borderColor, lineWidth: 1)
         )
         .frame(maxWidth: 300)
     }
@@ -195,7 +193,7 @@ struct MediaDisplayView: View
                 VideoPlayer(player: player)
                     .frame(maxWidth: 300)
                     .frame(height: 200)
-                    .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                    .clipShape(ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true))
                     .onAppear
                     {
                         player.play()
@@ -210,8 +208,7 @@ struct MediaDisplayView: View
                 // Video thumbnail with play button
                 ZStack
                 {
-                    RoundedRectangle(cornerRadius: 16, style: .continuous)
-                        .fill(AppColors.inputBackground)
+                    ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true)                        .fill(AppColors.inputBackground)
                         .frame(maxWidth: 300)
                         .frame(height: 200)
                     

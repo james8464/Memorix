@@ -221,8 +221,9 @@ struct MediaStore
                         // if json parsing fails, just continue
                     }
                     if let _jsonObject = _jsonObject
-                {
-                    extractMediaPaths(from: _jsonObject, into: &_foundPaths)
+                    {
+                        extractMediaPaths(from: _jsonObject, into: &_foundPaths)
+                    }
                 }
             }
         }

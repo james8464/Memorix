@@ -576,10 +576,10 @@ struct TicTacToeView: View
         .id(_gameResetTrigger)
         .padding(20)
         .background(
-            RoundedRectangle(cornerRadius: 16)
+            ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)
                 .fill(AppColors.ticTacToeBoardBackground)
                 .overlay(
-                    RoundedRectangle(cornerRadius: 16)
+                    ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)
                         .stroke(AppColors.borderColor, lineWidth: 1)
                 )
         )
@@ -1451,11 +1451,9 @@ struct TicTacToeView: View
                                 .padding(.horizontal, 16)
                                 .padding(.vertical, 14)
                                 .background(
-                                    RoundedRectangle(cornerRadius: 14, style: .continuous)
-                                        .fill(answerFieldBackgroundColor)
+                                    ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true)                                        .fill(answerFieldBackgroundColor)
                                         .overlay(
-                                            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                                                .stroke(answerFieldBorderColor, lineWidth: 1.5)
+                                            ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true)                                                .stroke(answerFieldBorderColor, lineWidth: 1.5)
                                         )
                                 )
                                 .disabled(_isAnswerCorrect != nil || _isWaitingForDelay)
@@ -1529,13 +1527,11 @@ struct TicTacToeView: View
                                                 .padding(.horizontal, 16)
                                                 .padding(.vertical, 10)
                                                 .background(
-                                                    RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                                        .fill(Color.clear)
+                                                    ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                                                        .fill(Color.clear)
                                                         .glassEffect(.regular, in: .rect(cornerRadius: 10))
                                                 )
                                                 .overlay(
-                                                    RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                                        .stroke(AppColors.accentColor.opacity(0.4), lineWidth: 1)
+                                                    ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                                                        .stroke(AppColors.accentColor.opacity(0.4), lineWidth: 1)
                                                 )
                                             }
                                             .buttonStyle(.plain)
@@ -1587,8 +1583,7 @@ struct TicTacToeView: View
                                             .padding(.horizontal, 12)
                                             .padding(.vertical, 8)
                                             .background(
-                                                RoundedRectangle(cornerRadius: 8, style: .continuous)
-                                                    .fill(aiResult.isCorrect ? AppColors.successColor.opacity(0.1) : AppColors.errorColor.opacity(0.1))
+                                                ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                                                    .fill(aiResult.isCorrect ? AppColors.successColor.opacity(0.1) : AppColors.errorColor.opacity(0.1))
                                             )
                                             .transition(.opacity.combined(with: .scale(scale: 0.9)))
                                         }
@@ -1623,8 +1618,7 @@ struct TicTacToeView: View
                                 .frame(maxWidth: .infinity)
                                 .padding(.vertical, 14)
                                 .background(
-                                    RoundedRectangle(cornerRadius: 14, style: .continuous)
-                                        .fill(submitButtonBackgroundColor)
+                                    ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                                        .fill(submitButtonBackgroundColor)
                                 )
                             }
                             .buttonStyle(.plain)
@@ -1638,12 +1632,10 @@ struct TicTacToeView: View
                 }
             }
             .background(
-                RoundedRectangle(cornerRadius: 24, style: .continuous)
-                    .fill(.ultraThinMaterial)
+                ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)                    .fill(.ultraThinMaterial)
             )
             .overlay(
-                RoundedRectangle(cornerRadius: 24, style: .continuous)
-                    .stroke(AppColors.strongBorderColor, lineWidth: 1)
+                ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true)                    .stroke(AppColors.strongBorderColor, lineWidth: 1)
             )
             .frame(maxWidth: 420)
             .shadow(color: AppColors.shadowColor, radius: 20, x: 0, y: 10)
@@ -1771,12 +1763,10 @@ struct TicTacToeView: View
                                 .padding(.horizontal, 12)
                                 .padding(.vertical, 8)
                                 .background(
-                                    RoundedRectangle(cornerRadius: 8, style: .continuous)
-                                        .fill(Color.orange.opacity(0.15))
+                                    ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                                        .fill(Color.orange.opacity(0.15))
                                 )
                                 .overlay(
-                                    RoundedRectangle(cornerRadius: 8, style: .continuous)
-                                        .stroke(Color.orange.opacity(0.3), lineWidth: 1)
+                                    ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                                        .stroke(Color.orange.opacity(0.3), lineWidth: 1)
                                 )
                         }
                         
@@ -1794,12 +1784,10 @@ struct TicTacToeView: View
                                     .padding(.horizontal, 12)
                                     .padding(.vertical, 8)
                                     .background(
-                                        RoundedRectangle(cornerRadius: 8, style: .continuous)
-                                            .fill(AppColors.successBackground)
+                                        ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                                            .fill(AppColors.successBackground)
                                     )
                                     .overlay(
-                                        RoundedRectangle(cornerRadius: 8, style: .continuous)
-                                            .stroke(AppColors.successColor.opacity(0.3), lineWidth: 1)
+                                        ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                                            .stroke(AppColors.successColor.opacity(0.3), lineWidth: 1)
                                     )
                             }
                         }
@@ -1840,8 +1828,7 @@ struct TicTacToeView: View
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 14)
                         .background(
-                            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                                .fill(AppColors.successColor)
+                            ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                                .fill(AppColors.successColor)
                         )
                     }
                     .buttonStyle(.plain)
@@ -1860,8 +1847,7 @@ struct TicTacToeView: View
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 14)
                         .background(
-                            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                                .fill(AppColors.errorColor)
+                            ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                                .fill(AppColors.errorColor)
                         )
                     }
                     .buttonStyle(.plain)
@@ -1870,13 +1856,11 @@ struct TicTacToeView: View
                 .padding(.bottom, 24)
             }
             .background(
-                RoundedRectangle(cornerRadius: 24, style: .continuous)
-                    .fill(Color.clear)
+                ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)                    .fill(Color.clear)
                     .glassEffect(.regular, in: .rect(cornerRadius: 24))
             )
             .overlay(
-                RoundedRectangle(cornerRadius: 24, style: .continuous)
-                    .stroke(AppColors.strongBorderColor, lineWidth: 1)
+                ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)                    .stroke(AppColors.strongBorderColor, lineWidth: 1)
             )
             .frame(maxWidth: 440)
             .shadow(color: AppColors.shadowColor, radius: 20, x: 0, y: 10)
@@ -1898,10 +1882,10 @@ struct TicTacToeCellView: View
     {
         ZStack
         {
-            RoundedRectangle(cornerRadius: 8)
+            ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)
                 .fill(cellBackgroundColor)
                 .overlay(
-                    RoundedRectangle(cornerRadius: 8)
+                    ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)
                         .stroke(cellBorderColor, lineWidth: 1)
                 )
             
@@ -1988,10 +1972,10 @@ struct TicTacToeButtonStyle: ButtonStyle
             .padding(.horizontal, 24)
             .padding(.vertical, 12)
             .background(
-                RoundedRectangle(cornerRadius: 12)
+                ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)
                     .fill(isSecondary ? AppColors.clear : AppColors.buttonBackground)
                     .overlay(
-                        RoundedRectangle(cornerRadius: 12)
+                        ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)
                             .stroke(
                                 isSecondary ? AppColors.borderColor : AppColors.clear,
                                 lineWidth: 1

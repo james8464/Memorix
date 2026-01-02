@@ -140,18 +140,6 @@ struct LoginView: View
                 }
                 VStack(spacing: 14)
                 {
-                    HStack(spacing: 4)
-                    {
-                        Text("Username")
-                            .font(.caption)
-                            .foregroundStyle(Color.white.opacity(0.7))
-                        Text("*")
-                            .font(.caption)
-                            .foregroundStyle(Color.yellow.opacity(0.8))
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, 4)
-                    
                     TextField(
                         "Username",
                         text: $viewModel.username
@@ -162,20 +150,14 @@ struct LoginView: View
                     .padding(.horizontal, 16)
                     .padding(.vertical, 16)
                     .background(
-                        RoundedRectangle(
-                            cornerRadius: 14,
-                            style: .continuous
-                        )
+                        ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true)
                         .fill(Color.white.opacity(0.04))
                         .background(
                             .ultraThinMaterial.opacity(0.12)
                         )
                     )
                     .overlay(
-                        RoundedRectangle(
-                            cornerRadius: 14,
-                            style: .continuous
-                        )
+                        ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true)
                         .stroke(
                             focusedField == .username
                                 ? Color.accentColor.opacity(0.5)
@@ -221,20 +203,14 @@ struct LoginView: View
                     .padding(.trailing, 44) // Add trailing padding for the icon
                     .padding(.vertical, 16)
                     .background(
-                        RoundedRectangle(
-                            cornerRadius: 14,
-                            style: .continuous
-                        )
+                        ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true)
                         .fill(Color.white.opacity(0.04))
                         .background(
                             .ultraThinMaterial.opacity(0.12)
                         )
                     )
                     .overlay(
-                        RoundedRectangle(
-                            cornerRadius: 14,
-                            style: .continuous
-                        )
+                        ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true)
                         .stroke(
                             focusedField == .password
                                 ? Color.accentColor.opacity(0.5)
@@ -358,17 +334,11 @@ struct LoginView: View
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 12)
                         .background(
-                            RoundedRectangle(
-                                cornerRadius: 14,
-                                style: .continuous
-                            )
+                            ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true)
                             .fill(Color.white.opacity(0.06))
                         )
                         .overlay(
-                            RoundedRectangle(
-                                cornerRadius: 14,
-                                style: .continuous
-                            )
+                            ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true)
                             .stroke(
                                 Color.white.opacity(0.12),
                                 lineWidth: 1
@@ -381,10 +351,7 @@ struct LoginView: View
             .padding(28)
             .frame(maxWidth: 480)
             .background(
-                RoundedRectangle(
-                    cornerRadius: 24,
-                    style: .continuous
-                )
+                ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)
                 .fill(.ultraThinMaterial)
                 .shadow(
                     color: Color.black.opacity(0.35),

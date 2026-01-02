@@ -93,6 +93,14 @@ struct HomeView: View
                 isFirstAppearance = false
             }
         }
+        .onChange(of: selectedSection)
+        { _, newSection in
+            // refresh data whenever user navigates to overview/home section
+            if newSection == .overview
+            {
+                loadDashboardData()
+            }
+        }
         .onReceive(NotificationCenter.default.publisher(for: .navigateToAchievementsRequested))
         { _ in
             withAnimation(.easeInOut(duration: 0.2))
@@ -693,7 +701,7 @@ struct HomeView: View
                     Spacer(minLength: 32)
             }
                 .padding(.horizontal, 24)
-                .padding(.top, 104)
+                .padding(.top, 88)
                 .padding(.bottom, 32)
         }
         .scrollIndicators(.never)
@@ -821,11 +829,9 @@ struct HomeView: View
         }
         .padding(24)
         .background(
-            RoundedRectangle(cornerRadius: 20, style: .continuous)
-                .fill(.ultraThinMaterial)
+            ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)                .fill(.ultraThinMaterial)
                 .overlay(
-                    RoundedRectangle(cornerRadius: 20, style: .continuous)
-                        .stroke(AppColors.borderColor, lineWidth: 1)
+                    ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)                        .stroke(AppColors.borderColor, lineWidth: 1)
                 )
                 .shadow(
                     color: AppColors.textShadowColor,
@@ -878,12 +884,10 @@ struct HomeView: View
         .padding(.vertical, 12)
         .padding(.horizontal, 16)
         .background(
-            RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .fill(.ultraThinMaterial)
+            ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)                .fill(.ultraThinMaterial)
                 )
         .overlay(
-            RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .stroke(AppColors.borderColor, lineWidth: 1)
+            ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)                .stroke(AppColors.borderColor, lineWidth: 1)
         )
     }
     
@@ -992,11 +996,9 @@ struct HomeView: View
         .frame(height: 200)
         .padding(20)
         .background(
-            RoundedRectangle(cornerRadius: 20, style: .continuous)
-                .fill(.ultraThinMaterial)
+            ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)                .fill(.ultraThinMaterial)
                 .overlay(
-                    RoundedRectangle(cornerRadius: 20, style: .continuous)
-                        .stroke(AppColors.borderColor, lineWidth: 1)
+                    ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)                        .stroke(AppColors.borderColor, lineWidth: 1)
                 )
                 .shadow(
                     color: AppColors.textShadowColor,
@@ -1063,11 +1065,9 @@ struct HomeView: View
         .frame(height: 200)
         .padding(20)
         .background(
-            RoundedRectangle(cornerRadius: 20, style: .continuous)
-                .fill(.ultraThinMaterial)
+            ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)                .fill(.ultraThinMaterial)
                 .overlay(
-                    RoundedRectangle(cornerRadius: 20, style: .continuous)
-                        .stroke(AppColors.borderColor, lineWidth: 1)
+                    ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)                        .stroke(AppColors.borderColor, lineWidth: 1)
                 )
                 .shadow(
                     color: AppColors.textShadowColor,
@@ -1118,11 +1118,9 @@ struct HomeView: View
         .frame(height: 200)
         .padding(20)
         .background(
-            RoundedRectangle(cornerRadius: 20, style: .continuous)
-                .fill(.ultraThinMaterial)
+            ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)                .fill(.ultraThinMaterial)
                 .overlay(
-                    RoundedRectangle(cornerRadius: 20, style: .continuous)
-                        .stroke(AppColors.borderColor, lineWidth: 1)
+                    ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)                        .stroke(AppColors.borderColor, lineWidth: 1)
                 )
                 .shadow(
                     color: AppColors.textShadowColor,
@@ -1195,7 +1193,7 @@ struct HomeView: View
             HStack(spacing: 16)
             {
                 quickActionButton(
-                    title: "New Deck",
+                    title: "New Set",
                     systemImage: "plus",
                     tint: .blue,
                     action: {
@@ -1203,6 +1201,18 @@ struct HomeView: View
                         {
                             selectedSection = .newSet
                             editingSetForNewSet = nil
+                        }
+                    }
+                )
+                
+                quickActionButton(
+                    title: "All Sets",
+                    systemImage: "tray.full",
+                    tint: .purple,
+                    action: {
+                        withAnimation(.easeInOut(duration: 0.2))
+                        {
+                            selectedSection = .allSets
                         }
                     }
                 )
@@ -1227,18 +1237,6 @@ struct HomeView: View
                         withAnimation(.easeInOut(duration: 0.2))
                         {
                             selectedSection = .achievements
-                        }
-                    }
-                )
-                
-                quickActionButton(
-                    title: "All Sets",
-                    systemImage: "tray.full",
-                    tint: .purple,
-                    action: {
-                        withAnimation(.easeInOut(duration: 0.2))
-                        {
-                            selectedSection = .allSets
                         }
                     }
                 )
@@ -1281,11 +1279,9 @@ struct HomeView: View
             .padding(.vertical, 14)
             .padding(.horizontal, 24)
             .background(
-                RoundedRectangle(cornerRadius: 16, style: .continuous)
-                    .fill(tint.opacity(0.15))
+                ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                    .fill(tint.opacity(0.15))
                     .overlay(
-                        RoundedRectangle(cornerRadius: 16, style: .continuous)
-                            .stroke(tint.opacity(0.3), lineWidth: 1)
+                        ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                            .stroke(tint.opacity(0.3), lineWidth: 1)
                     )
             )
         }
@@ -1505,15 +1501,13 @@ struct HomeView: View
             .frame(maxWidth: .infinity)
             .frame(height: 140)
             .background(
-                RoundedRectangle(cornerRadius: 18, style: .continuous)
-                    .fill(Color.clear)
+                ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                    .fill(Color.clear)
                     .glassEffect(
                         .regular,
                         in: .rect(cornerRadius: 18)
                     )
                     .overlay(
-                        RoundedRectangle(cornerRadius: 18, style: .continuous)
-                            .stroke(AppColors.borderColor.opacity(0.5), style: StrokeStyle(lineWidth: 1, dash: [5, 5]))
+                        ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                            .stroke(AppColors.borderColor.opacity(0.5), style: StrokeStyle(lineWidth: 1, dash: [5, 5]))
                     )
             )
         }
@@ -1566,13 +1560,11 @@ struct HomeView: View
                         .padding(.vertical, 14)
                         .padding(.horizontal, 24)
                         .background(
-                            RoundedRectangle(cornerRadius: 16, style: .continuous)
-                                .fill(AppColors.accentColor.opacity(0.2))
+                            ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                                .fill(AppColors.accentColor.opacity(0.2))
                                 .glassEffect(.regular, in: .rect(cornerRadius: 16))
                         )
                         .overlay(
-                            RoundedRectangle(cornerRadius: 16, style: .continuous)
-                                .stroke(AppColors.accentColor.opacity(0.5), lineWidth: 1.5)
+                            ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)                                .stroke(AppColors.accentColor.opacity(0.5), lineWidth: 1.5)
                         )
                 }
                 .buttonStyle(.plain)
@@ -1581,11 +1573,9 @@ struct HomeView: View
             .padding(.vertical, 48)
             .padding(.horizontal, 32)
             .background(
-                RoundedRectangle(cornerRadius: 20, style: .continuous)
-                    .fill(.ultraThinMaterial)
+                ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)                    .fill(.ultraThinMaterial)
                     .overlay(
-                        RoundedRectangle(cornerRadius: 20, style: .continuous)
-                            .stroke(AppColors.borderColor, lineWidth: 1)
+                        ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)                            .stroke(AppColors.borderColor, lineWidth: 1)
                     )
             )
         }
@@ -1674,15 +1664,13 @@ struct HomeView: View
             .padding(20)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .background(
-                RoundedRectangle(cornerRadius: 18, style: .continuous)
-                    .fill(Color.clear)
+                ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                    .fill(Color.clear)
                     .glassEffect(
                         .regular,
                         in: .rect(cornerRadius: 18)
                     )
                     .overlay(
-                        RoundedRectangle(cornerRadius: 18, style: .continuous)
-                            .stroke(AppColors.borderColor.opacity(0.5), style: StrokeStyle(lineWidth: 1, dash: [5, 5]))
+                        ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                            .stroke(AppColors.borderColor.opacity(0.5), style: StrokeStyle(lineWidth: 1, dash: [5, 5]))
                     )
             )
                 .contentShape(Rectangle())
@@ -1909,13 +1897,11 @@ struct HomeView: View
             .padding(.vertical, 8)
             .padding(.horizontal, 14)
             .background(
-                RoundedRectangle(cornerRadius: 16, style: .continuous)
-                    .fill(AppColors.cardBackgroundLight)
+                ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true)                    .fill(AppColors.cardBackgroundLight)
                     .glassEffect(.regular, in: .rect(cornerRadius: 16))
             )
             .overlay(
-                RoundedRectangle(cornerRadius: 16, style: .continuous)
-                    .stroke(AppColors.borderColor, lineWidth: 1)
+                ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                    .stroke(AppColors.borderColor, lineWidth: 1)
             )
             .onAppear
             {

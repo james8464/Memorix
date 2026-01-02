@@ -156,7 +156,11 @@ struct AllSetsView: View
             }
             .onReceive(NotificationCenter.default.publisher(for: .allSetsDataDidChange))
             { _ in
+                // preserve current selection path before reloading
+                let _preservedPath = selectionPath
                 loadUserRoot()
+                // try to restore the preserved path
+                restoreSelectionPath(_preservedPath)
             }
             .onReceive(NotificationCenter.default.publisher(for: .navigateToAllSetsRequested))
             { _notification in
@@ -205,10 +209,102 @@ struct AllSetsView: View
         }
         // load directory contents recursively into Node models
         roots = [loadFolder(at: _base)]
-        if let _root = roots.first
+        // ensure root is always selected by default
+        if let _root = roots.first, selectionPath.isEmpty
         {
             selectionPath = [_root]
         }
+    }
+    
+    // tries to restore a previously selected path after data reload
+    private func restoreSelectionPath(_ preservedPath: [Node])
+    {
+        guard !preservedPath.isEmpty, !roots.isEmpty else
+        {
+            // if no preserved path or no roots, set to root
+            if let _root = roots.first
+            {
+                selectionPath = [_root]
+            }
+            return
+        }
+        
+        // start from root
+        var _restoredPath: [Node] = []
+        guard let _root = roots.first else { return }
+        
+        // verify first item matches root (should always be the user folder)
+        if preservedPath.first?.name == _root.name
+        {
+            _restoredPath.append(_root)
+        }
+        else
+        {
+            // root doesn't match, just use root
+            selectionPath = [_root]
+            return
+        }
+        
+        // try to restore each subsequent item in the path
+        var _currentNode = _root
+        let _preservedItems = Array(preservedPath.dropFirst())
+        for (_index, _preservedNode) in _preservedItems.enumerated()
+        {
+            // find matching child in current node's children
+            let _children = _currentNode.children
+            
+            // first try exact match by ID or name
+            if let _matchingChild = _children.first(where: { $0.id == _preservedNode.id || $0.name == _preservedNode.name })
+            {
+                _restoredPath.append(_matchingChild)
+                _currentNode = _matchingChild
+            }
+            else
+            {
+                // if it's a set and we can't find it, it might have been renamed
+                if !_preservedNode.isFolder
+                {
+                    let _setsInFolder = _children.filter { !$0.isFolder }
+                    if _setsInFolder.count == 1
+                    {
+                        // only one set in folder, likely the renamed one
+                        _restoredPath.append(_setsInFolder[0])
+                        _currentNode = _setsInFolder[0]
+                    }
+                    else if _setsInFolder.count > 1
+                    {
+                        // multiple sets - can't reliably determine which one was renamed
+                        // but if this is the last item in preserved path, try to keep selection
+                        // by using the first set (better than losing selection entirely)
+                        let _isLastItem = _index == _preservedItems.count - 1
+                        if _isLastItem
+                        {
+                            // it's the selected item, try to preserve selection by using first set
+                            // (in practice, if user renamed a set, it's likely the only one or first one)
+                            _restoredPath.append(_setsInFolder[0])
+                            _currentNode = _setsInFolder[0]
+                        }
+                        else
+                        {
+                            // not the last item, can't determine which one - stop here
+                            break
+                        }
+                    }
+                    else
+                    {
+                        // no sets in folder - set was probably deleted, stop here
+                        break
+                    }
+                }
+                else
+                {
+                    // it's a folder and we can't find it - stop here
+                    break
+                }
+            }
+        }
+        
+        selectionPath = _restoredPath
     }
 
     // loads a folder recursively from disk into a node tree
@@ -387,18 +483,23 @@ fileprivate struct ColumnBrowser: View
                         selectionPath: selectionPath
                     )
                         .id("col-0")
-                    // child columns for each selection depth
+                    // child columns for each folder in the selection path
+                    // only create columns for folders (sets don't have children to show)
                     ForEach(Array(selectionPath.enumerated()), id: \.element.id)
                     { _index, _node in
-                        let _children = _node.children
-                        ColumnWithResizer(
-                            title: _node.name,
-                            nodes: _children,
-                            selection: bindingForIndex(_index + 1),
-                            columnWidth: $columnWidth,
-                            selectionPath: selectionPath
-                        )
-                            .id("col-\(_index + 1)")
+                        // only show column if this node is a folder (has children to display)
+                        if _node.isFolder
+                        {
+                            let _children = _node.children
+                            ColumnWithResizer(
+                                title: _node.name,
+                                nodes: _children,
+                                selection: bindingForIndex(_index + 1),
+                                columnWidth: $columnWidth,
+                                selectionPath: selectionPath
+                            )
+                                .id("col-\(_index + 1)")
+                        }
                     }
                 }
             }
@@ -406,8 +507,7 @@ fileprivate struct ColumnBrowser: View
             .padding(.horizontal, 8)
             .padding(.bottom, 64)
             .background(
-                RoundedRectangle(cornerRadius: 24, style: .continuous)
-                    .fill(.ultraThinMaterial)
+                ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)                    .fill(.ultraThinMaterial)
                     .shadow(
                         color: AppColors.textShadowColor,
                         radius: 24,
@@ -416,8 +516,7 @@ fileprivate struct ColumnBrowser: View
                     )
             )
             .overlay(
-                RoundedRectangle(cornerRadius: 24, style: .continuous)
-                    .stroke(AppColors.borderColor, lineWidth: 1)
+                ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)                    .stroke(AppColors.borderColor, lineWidth: 1)
             )
             .overlay(alignment: .bottom)
             {
@@ -440,16 +539,34 @@ fileprivate struct ColumnBrowser: View
             }
             .onChange(of: selectionPath)
             { _, _path in
-                withAnimation(.easeOut(duration: 0.2))
+                // calculate which column to scroll to
+                // col-0 is root, then each folder in path gets a column
+                // find the index of the last folder in the path
+                let _lastFolderIndex = _path.lastIndex(where: { $0.isFolder }) ?? -1
+                // column ID is index + 1 (since col-0 is root)
+                // if no folder found, scroll to root (col-0)
+                let _targetColumn = _lastFolderIndex >= 0 ? _lastFolderIndex + 1 : 0
+                // use a small delay to ensure the column is rendered before scrolling
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.05)
                 {
-                    _proxy.scrollTo("col-\(_path.count)", anchor: .trailing)
+                    withAnimation(.easeOut(duration: 0.2))
+                    {
+                        _proxy.scrollTo("col-\(_targetColumn)", anchor: .trailing)
+                    }
                 }
             }
             .onAppear
             {
-                withAnimation(.easeOut(duration: 0.2))
+                // calculate which column to scroll to
+                let _lastFolderIndex = selectionPath.lastIndex(where: { $0.isFolder }) ?? -1
+                let _targetColumn = _lastFolderIndex >= 0 ? _lastFolderIndex + 1 : 0
+                // use a small delay to ensure the column is rendered before scrolling
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.05)
                 {
-                    _proxy.scrollTo("col-\(selectionPath.count)", anchor: .trailing)
+                    withAnimation(.easeOut(duration: 0.2))
+                    {
+                        _proxy.scrollTo("col-\(_targetColumn)", anchor: .trailing)
+                    }
                 }
             }
         }
@@ -490,27 +607,51 @@ fileprivate struct ColumnBrowser: View
                     return
                 }
 
-                // ensure we don't keep stale deeper selections
-                if selectionPath.count > index
-                {
-                    selectionPath = Array(selectionPath.prefix(index))
-                }
-                else if selectionPath.count < index
-                {
-                    // if somehow we're setting beyond current depth, align to current count (no-op for safety)
-                    selectionPath = Array(selectionPath.prefix(selectionPath.count))
-                }
-
                 if let _newValue
                 {
-                    // append or replace at this depth
-                    if selectionPath.count == index
+                    // only append if it's a folder (sets don't create new columns)
+                    if _newValue.isFolder
                     {
-                        selectionPath.append(_newValue)
+                        // for folders: append if at the end, or replace and truncate if in the middle
+                        if selectionPath.count == index
+                        {
+                            // at the end, append to create new column
+                            selectionPath.append(_newValue)
+                        }
+                        else if index >= 0 && index < selectionPath.count
+                        {
+                            // in the middle, replace and truncate deeper selections
+                            selectionPath[index] = _newValue
+                            if selectionPath.count > index + 1
+                            {
+                                selectionPath = Array(selectionPath.prefix(index + 1))
+                            }
+                        }
                     }
-                    else if index >= 0 && index < selectionPath.count
+                    else
                     {
-                        selectionPath[index] = _newValue
+                        // for sets: append to path but don't create new column (columns only created for folders)
+                        // keep all folder columns open, just update the selection
+                        if !selectionPath.isEmpty
+                        {
+                            // check if last item is already a set - if so, replace it
+                            // otherwise, append the set (this keeps folder columns open)
+                            if let _last = selectionPath.last, !_last.isFolder
+                            {
+                                // last item is a set, replace it
+                                selectionPath[selectionPath.count - 1] = _newValue
+                            }
+                            else
+                            {
+                                // last item is a folder, append the set (keeps folder columns visible)
+                                selectionPath.append(_newValue)
+                            }
+                        }
+                        else
+                        {
+                            // if path is empty (shouldn't happen), just set it
+                            selectionPath = [_newValue]
+                        }
                     }
                 }
             }
@@ -667,12 +808,10 @@ fileprivate struct ColumnRow: View
         .padding(.vertical, 8)
         .padding(.horizontal, 8)
         .background(
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .fill(Color.white.opacity(_isSelected ? 0.12 : 0.0))
+            ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                .fill(Color.white.opacity(_isSelected ? 0.12 : 0.0))
         )
         .overlay(
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .stroke(Color.white.opacity(_isSelected ? 0.20 : 0.0), lineWidth: 1)
+            ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                .stroke(Color.white.opacity(_isSelected ? 0.20 : 0.0), lineWidth: 1)
         )
         .animation(.easeOut(duration: 0.15), value: _isSelected)
         .accessibilityAddTraits(_isSelected ? .isSelected : [])
@@ -841,13 +980,11 @@ fileprivate struct DetailPane: View
         }
         .padding(4)
         .background(
-            RoundedRectangle(cornerRadius: 24, style: .continuous)
-                .fill(.ultraThinMaterial)
+            ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)                .fill(.ultraThinMaterial)
                 .shadow(color: AppColors.textShadowColor, radius: 24, x: 0, y: 16)
         )
         .overlay(
-            RoundedRectangle(cornerRadius: 24, style: .continuous)
-                .stroke(AppColors.borderColor, lineWidth: 1)
+            ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)                .stroke(AppColors.borderColor, lineWidth: 1)
         )
     }
 }
@@ -901,8 +1038,7 @@ fileprivate struct PathBar: View
                             .padding(.horizontal, 8)
                             .padding(.vertical, 6)
                             .background(
-                                RoundedRectangle(cornerRadius: 8, style: .continuous)
-                                    .fill(
+                                ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                                    .fill(
                                         _index == selectionPath.count - 1 ?
                                         AppColors.selectionBackground.opacity(0.5) :
                                         Color.clear
@@ -924,12 +1060,10 @@ fileprivate struct PathBar: View
             .padding(.vertical, 10)
         }
         .background(
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .fill(.ultraThinMaterial)
+            ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)                .fill(.ultraThinMaterial)
         )
         .overlay(
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .stroke(AppColors.borderColor, lineWidth: 1)
+            ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true)                .stroke(AppColors.borderColor, lineWidth: 1)
         )
     }
 }
@@ -1177,8 +1311,7 @@ fileprivate struct BottomToolbar: View
             .padding(.horizontal, 12)
             .padding(.vertical, 6)
             .background(
-                RoundedRectangle(cornerRadius: 6, style: .continuous)
-                    .fill(_isHovered ? AppColors.cardBackgroundMedium : Color.clear)
+                ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                    .fill(_isHovered ? AppColors.cardBackgroundMedium : Color.clear)
             )
         }
         .buttonStyle(ToolbarTextButtonStyle())
@@ -1220,8 +1353,7 @@ fileprivate struct BottomToolbar: View
                 .foregroundStyle(_isEnabled ? AppColors.primaryText : AppColors.textOpacity50)
                 .frame(width: 44, height: 44)
                 .background(
-                    RoundedRectangle(cornerRadius: 5, style: .continuous)
-                        .fill(_isHovered && _isEnabled ? AppColors.cardBackgroundMedium : Color.clear)
+                    ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                        .fill(_isHovered && _isEnabled ? AppColors.cardBackgroundMedium : Color.clear)
                 )
         }
         .buttonStyle(ToolbarIconButtonStyle(isEnabled: _isEnabled, isHovered: _isHovered))
@@ -1352,4 +1484,5 @@ struct AllSetsView_Previews: PreviewProvider
             .padding()
     }
 }
+
 

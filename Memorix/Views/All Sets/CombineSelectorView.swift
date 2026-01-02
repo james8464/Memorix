@@ -34,13 +34,11 @@ public struct CombineSelectorView: View
         .padding(20)
         .frame(minWidth: 520, minHeight: 480)
         .background(
-            RoundedRectangle(cornerRadius: 20, style: .continuous)
-                .fill(.ultraThinMaterial)
+            ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)                .fill(.ultraThinMaterial)
                 .shadow(color: Color.black.opacity(0.25), radius: 20, x: 0, y: 12)
         )
         .overlay(
-            RoundedRectangle(cornerRadius: 20, style: .continuous)
-                .stroke(Color.white.opacity(0.10), lineWidth: 1)
+            ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)                .stroke(Color.white.opacity(0.10), lineWidth: 1)
         )
     }
 
@@ -120,12 +118,10 @@ public struct CombineSelectorView: View
             .padding(.vertical, 6)
         }
         .background(
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .fill(.ultraThinMaterial)
+            ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)                .fill(.ultraThinMaterial)
         )
         .overlay(
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .stroke(Color.white.opacity(0.10), lineWidth: 1)
+            ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)                .stroke(Color.white.opacity(0.10), lineWidth: 1)
         )
     }
 
@@ -260,12 +256,10 @@ public struct CombineSelectorView: View
         .padding(.vertical, 6)
         .padding(.horizontal, 6)
         .background(
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .fill(Color.white.opacity(0.0))
+            ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                .fill(Color.white.opacity(0.0))
         )
         .overlay(
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .stroke(Color.white.opacity(0.0), lineWidth: 1)
+            ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                .stroke(Color.white.opacity(0.0), lineWidth: 1)
         )
     }
 
@@ -307,8 +301,7 @@ public struct CombineSelectorView: View
         .padding(.vertical, 6)
         .padding(.horizontal, 6)
         .background(
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .fill(
+            ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                .fill(
                     Color.white.opacity(
                         {
                             if selections.contains(file)
@@ -321,8 +314,7 @@ public struct CombineSelectorView: View
                 )
         )
         .overlay(
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .stroke(
+            ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true)                .stroke(
                     Color.white.opacity(
                         {
                             if selections.contains(file)

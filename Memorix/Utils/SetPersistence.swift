@@ -687,7 +687,7 @@ struct SetPersistence
         }
 
         // get target set ID
-        var _targetSetIdOpt: Int? = nil
+        var _targetSetIdOpt: Int64? = nil
         do
         {
             _targetSetIdOpt = try fetchSetId(forFilePath: targetURL.path, db: _db)
@@ -738,7 +738,7 @@ struct SetPersistence
         // process each source set
         for _sourceUrl in sourceURLs
         {
-            var _sourceIdOpt: Int? = nil
+            var _sourceIdOpt: Int64? = nil
             do
             {
                 _sourceIdOpt = try fetchSetId(forFilePath: _sourceUrl.path, db: _db)
@@ -968,7 +968,7 @@ struct SetPersistence
         let _aggregateSql = "SELECT COALESCE(SUM(p.total_attempts),0), COALESCE(SUM(p.correct_attempts),0) FROM flashcard_progress p JOIN flashcards f ON f.id = p.flashcard_id WHERE p.user_id=? AND f.set_id=?;"
         if sqlite3_prepare_v2(_db, _aggregateSql, -1, &_aggregateStmt, nil) == SQLITE_OK
         {
-            sqlite3_bind_int64(_aggregateStmt, 1, sqlite3_int64(_userId))
+            sqlite3_bind_int64(_aggregateStmt, 1, Int64(_userId))
             sqlite3_bind_int64(_aggregateStmt, 2, _targetSetId)
             if sqlite3_step(_aggregateStmt) == SQLITE_ROW
             {
@@ -986,7 +986,7 @@ struct SetPersistence
         var _existingId: Int64 = 0
         if sqlite3_prepare_v2(_db, "SELECT id FROM set_progress WHERE user_id=? AND set_id=? LIMIT 1;", -1, &_checkStmt, nil) == SQLITE_OK
         {
-            sqlite3_bind_int64(_checkStmt, 1, sqlite3_int64(_userId))
+            sqlite3_bind_int64(_checkStmt, 1, Int64(_userId))
             sqlite3_bind_int64(_checkStmt, 2, _targetSetId)
             if sqlite3_step(_checkStmt) == SQLITE_ROW
             {
@@ -1015,8 +1015,8 @@ struct SetPersistence
             let _insertSql = "INSERT INTO set_progress (id, user_id, set_id, total_attempts, correct_attempts, avg_difficulty, updated_at) VALUES (?,?,?,?,?,?, strftime('%Y-%m-%dT%H:%M:%fZ','now'));"
             if sqlite3_prepare_v2(_db, _insertSql, -1, &_insertStmt, nil) == SQLITE_OK
             {
-                sqlite3_bind_int64(_insertStmt, 1, sqlite3_int64(_nextId))
-                sqlite3_bind_int64(_insertStmt, 2, sqlite3_int64(_userId))
+                sqlite3_bind_int64(_insertStmt, 1, Int64(_nextId))
+                sqlite3_bind_int64(_insertStmt, 2, Int64(_userId))
                 sqlite3_bind_int64(_insertStmt, 3, _targetSetId)
                 sqlite3_bind_int64(_insertStmt, 4, _totalAttempts)
                 sqlite3_bind_int64(_insertStmt, 5, _correctAttempts)

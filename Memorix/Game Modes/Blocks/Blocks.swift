@@ -4,7 +4,7 @@ import Foundation
 import SQLite3
 
 // This is needed for SQLite to handle text data properly
-fileprivate let sqlLiteTransient = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
+fileprivate let SQLITE_TRANSIENT = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
 
 
 struct BlocksView : View
@@ -67,6 +67,9 @@ struct BlocksView : View
     @State private var currentHint: HintSuggestion? = nil
     @State private var showHintAnimation: Bool = false
     @State private var placementTracker = PlacementTracker()
+    @State private var allCards: [Flashcard] = []
+    @State private var flashcardIdMapping: [String: Int] = [:]
+    @State private var sm2Snapshots: [Int: AdaptiveCardSelector.SM2Snapshot] = [:]
     
     // AI Verification functionality
     @State private var aiVerificationResult: AIVerificationResult?
@@ -215,17 +218,36 @@ struct BlocksView : View
         return _cards
     }
 
-    // fetches a random flashcard for quiz
+    // fetches a flashcard adaptively based on SM2 data
     private func getRandomFlashcard( ) -> Flashcard?
     {
-        let cards = loadCardsFromSet( )
-        if cards.isEmpty
+        if allCards.isEmpty
+        {
+            allCards = loadCardsFromSet()
+        }
+        
+        guard !allCards.isEmpty
+        else
         {
             return nil
         }
-        // Pick a random number between 0 and the number of cards
-        let randomIndex = Int.random( in : 0..<cards.count )
-        return cards[ randomIndex ]
+        
+        // use adaptive selection if we have SM2 data
+        if let _ = sessionUserId, let _ = sessionSetId, !sm2Snapshots.isEmpty, !flashcardIdMapping.isEmpty
+        {
+            let _selected = AdaptiveCardSelector.selectCards(
+                flashcards: allCards,
+                flashcardIdMapping: flashcardIdMapping,
+                sm2Snapshots: sm2Snapshots,
+                count: 1,
+                targetDifficulty: 0.7
+            )
+            return _selected.first
+        }
+        
+        // fallback to random if no adaptive data
+        let randomIndex = Int.random( in : 0..<allCards.count )
+        return allCards[ randomIndex ]
     }
 
     // shows the short popup quiz
@@ -535,8 +557,8 @@ struct BlocksView : View
         if sqlite3_prepare_v2( db, sqlFind, -1, &statement, nil ) == SQLITE_OK
         {
             sqlite3_bind_int64( statement, 1, Int64( setId ) )
-            sqlite3_bind_text( statement, 2, (term as NSString).utf8String, -1, sqlLiteTransient )
-            sqlite3_bind_text( statement, 3, (definition as NSString).utf8String, -1, sqlLiteTransient )
+            sqlite3_bind_text( statement, 2, (term as NSString).utf8String, -1, SQLITE_TRANSIENT )
+            sqlite3_bind_text( statement, 3, (definition as NSString).utf8String, -1, SQLITE_TRANSIENT )
             if sqlite3_step( statement ) == SQLITE_ROW
             {
                 flashcardId = sqlite3_column_int64( statement, 0 )
@@ -556,8 +578,8 @@ struct BlocksView : View
             {
                 sqlite3_bind_int64( statement, 1, sqlite3_int64( nextId ) )
                 sqlite3_bind_int64( statement, 2, Int64( setId ) )
-                sqlite3_bind_text( statement, 3, (term as NSString).utf8String, -1, sqlLiteTransient )
-                sqlite3_bind_text( statement, 4, (definition as NSString).utf8String, -1, sqlLiteTransient )
+                sqlite3_bind_text( statement, 3, (term as NSString).utf8String, -1, SQLITE_TRANSIENT )
+                sqlite3_bind_text( statement, 4, (definition as NSString).utf8String, -1, SQLITE_TRANSIENT )
                 if sqlite3_step( statement ) == SQLITE_DONE
                 {
                     flashcardId = sqlite3_int64( nextId )
@@ -590,12 +612,13 @@ struct BlocksView : View
             }
             
             let evaluation = Evaluation( score : score )
-            if let flashcardId = ensureFlashcardId( for : question )
+            if let flashcardId = ensureFlashcardId( for : question ), let db = database
             {
-                scheduler.updateProgress(
-                    for : Int( flashcardId ),
-                    userId : userId,
-                    evaluation : evaluation
+                scheduler.updateProgressWithConnection(
+                    db: db,
+                    for: Int(flashcardId),
+                    userId: userId,
+                    evaluation: evaluation
                 )
             }
         }
@@ -727,7 +750,7 @@ struct BlocksView : View
         let sql = "SELECT id FROM flashcard_sets WHERE name=? LIMIT 1;"
         if sqlite3_prepare_v2( database, sql, -1, &statement, nil ) == SQLITE_OK
         {
-            sqlite3_bind_text( statement, 1, ( setName as NSString ).utf8String, -1, sqlLiteTransient )
+            sqlite3_bind_text( statement, 1, ( setName as NSString ).utf8String, -1, SQLITE_TRANSIENT )
             if sqlite3_step( statement ) == SQLITE_ROW
             {
                 sessionSetId = Int( sqlite3_column_int64( statement, 0 ) )
@@ -741,6 +764,18 @@ struct BlocksView : View
             
             // Load high score
             highScore = blocksDAO.getHighScore(userId: userId, setId: setId)
+            
+            // load cards and setup adaptive selection
+            allCards = loadCardsFromSet()
+            flashcardIdMapping = AdaptiveCardSelector.createFlashcardIdMapping(
+                userId: userId,
+                setId: setId,
+                flashcards: allCards
+            )
+            sm2Snapshots = AdaptiveCardSelector.prefetchSM2Data(
+                userId: userId,
+                setId: setId
+            )
             
             GameSessionTracker.shared.startSession(
                 userId : userId,
@@ -979,25 +1014,25 @@ struct BlocksView : View
             let score: Score = isCorrect ? .good : .blackout
             let evaluation = Evaluation(score: score)
             
-            if let flashcardId = await findOrCreateFlashcard(question: question, database: database)
+            if let flashcardId = await findOrCreateFlashcard(question: question, database: database),
+               let userId = sessionUserId
             {
-                if let userId = sessionUserId
-                {
-                    scheduler.updateProgress(
-                        for: Int(flashcardId),
-                        userId: userId,
-                        evaluation: evaluation
-                    )
-                }
+                scheduler.updateProgressWithConnection(
+                    db: database,
+                    for: Int(flashcardId),
+                    userId: userId,
+                    evaluation: evaluation
+                )
             }
         }
     }
     
     // Helper method to end session in background
     private func endSessionInBackground() async {
-        guard let userId = sessionUserId, let setId = sessionSetId else { return }
+        guard let userId = sessionUserId, let setId = sessionSetId, let db = database else { return }
         
-        GameSessionTracker.shared.endSession(
+        GameSessionTracker.shared.endSessionWithConnection(
+            db: db,
             userId: userId,
             setId: setId,
             mode: .blocks
@@ -1032,8 +1067,8 @@ struct BlocksView : View
         guard sqlite3_prepare_v2(database, sql, -1, &statement, nil) == SQLITE_OK else { return nil }
         
         sqlite3_bind_int64(statement, 1, sqlite3_int64(setId))
-        sqlite3_bind_text(statement, 2, (term as NSString).utf8String, -1, sqlLiteTransient)
-        sqlite3_bind_text(statement, 3, (definition as NSString).utf8String, -1, sqlLiteTransient)
+        sqlite3_bind_text(statement, 2, (term as NSString).utf8String, -1, SQLITE_TRANSIENT)
+        sqlite3_bind_text(statement, 3, (definition as NSString).utf8String, -1, SQLITE_TRANSIENT)
         
         var flashcardId: Int64 = 0
         if sqlite3_step(statement) == SQLITE_ROW {
@@ -1055,8 +1090,8 @@ struct BlocksView : View
         
         sqlite3_bind_int64(statement, 1, nextId)
         sqlite3_bind_int64(statement, 2, sqlite3_int64(setId))
-        sqlite3_bind_text(statement, 3, (term as NSString).utf8String, -1, sqlLiteTransient)
-        sqlite3_bind_text(statement, 4, (definition as NSString).utf8String, -1, sqlLiteTransient)
+        sqlite3_bind_text(statement, 3, (term as NSString).utf8String, -1, SQLITE_TRANSIENT)
+        sqlite3_bind_text(statement, 4, (definition as NSString).utf8String, -1, SQLITE_TRANSIENT)
         
         let stepResult = sqlite3_step(statement) == SQLITE_DONE
         sqlite3_finalize(statement)
@@ -1118,12 +1153,9 @@ struct BlocksView : View
                         .padding( .vertical, 6 )
                         .padding( .horizontal, 10 )
                         .background(
-                            RoundedRectangle(
-                                cornerRadius : 10,
-                                style : .continuous
-                            )
+                            ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)
                                 .fill( Color.clear )
-                                .glassEffect( .regular, in : .rect( cornerRadius : 10 ) )
+                                .glassEffect( .regular, in : .rect(cornerRadius: 10) )
                         )
                         
                         VStack( spacing : 2 )
@@ -1147,12 +1179,9 @@ struct BlocksView : View
                         .padding( .vertical, 6 )
                         .padding( .horizontal, 10 )
                         .background(
-                            RoundedRectangle(
-                                cornerRadius : 10,
-                                style : .continuous
-                            )
+                            ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)
                                 .fill( Color.clear )
-                                .glassEffect( .regular, in : .rect( cornerRadius : 10 ) )
+                                .glassEffect( .regular, in : .rect(cornerRadius: 10) )
                         )
                     }
                     Button( action: { requestHint() } )
@@ -1169,8 +1198,7 @@ struct BlocksView : View
                     .padding( .horizontal, 12 )
                     .padding( .vertical, 6 )
                     .background(
-                        RoundedRectangle( cornerRadius : 8, style : .continuous )
-                            .fill({
+                        ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)                            .fill({
                                 if hintsRemaining == 0
                                 {
                                     return AppColors.subtleText.opacity(0.2)
@@ -1182,8 +1210,7 @@ struct BlocksView : View
                             }())
                     )
                     .overlay(
-                        RoundedRectangle( cornerRadius : 8, style : .continuous )
-                            .stroke({
+                        ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)                            .stroke({
                                 if hintsRemaining == 0
                                 {
                                     return AppColors.subtleText
@@ -1218,12 +1245,10 @@ struct BlocksView : View
                     .padding( .horizontal, 12 )
                     .padding( .vertical, 6 )
                     .background(
-                        RoundedRectangle( cornerRadius : 8, style : .continuous )
-                            .fill( AppColors.errorColor.opacity( 0.2 ) )
+                        ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                            .fill( AppColors.errorColor.opacity( 0.2 ) )
                     )
                     .overlay(
-                        RoundedRectangle( cornerRadius : 8, style : .continuous )
-                            .stroke( AppColors.errorColor, lineWidth : 1 )
+                        ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                            .stroke( AppColors.errorColor, lineWidth : 1 )
                     )
                 }
                 Spacer( minLength : 8 )
@@ -1324,15 +1349,20 @@ struct BlocksView : View
                     )
                     
                     // end session without checking achievements
-                    GameSessionTracker.shared.endSession(
-                        userId : userId,
-                        setId : setId,
-                        mode : .blocks
-                    )
+                    if let db = database
+                    {
+                        GameSessionTracker.shared.endSessionWithConnection(
+                            db: db,
+                            userId: userId,
+                            setId: setId,
+                            mode: .blocks
+                        )
+                    }
                     sessionEnded = true
                 }
             }
-            if let db = database {
+            if let db = database
+            {
                 sqlite3_close(db)
                 self.database = nil
             }
@@ -1417,12 +1447,10 @@ struct BlocksView : View
                 .padding( .vertical, 8 )
                 .padding( .horizontal, 12 )
                 .background(
-                    RoundedRectangle( cornerRadius : 8, style : .continuous )
-                        .fill( AppColors.successColor.opacity( 0.1 ) )
+                    ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                        .fill( AppColors.successColor.opacity( 0.1 ) )
                 )
                 .overlay(
-                    RoundedRectangle( cornerRadius : 8, style : .continuous )
-                        .stroke( AppColors.successColor.opacity( 0.3 ), lineWidth : 1 )
+                    ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                        .stroke( AppColors.successColor.opacity( 0.3 ), lineWidth : 1 )
                 )
             }
             HStack
@@ -1480,12 +1508,10 @@ struct BlocksView : View
         }
         .padding( 20 )
         .background(
-            RoundedRectangle( cornerRadius : 20, style : .continuous )
-                .fill( .regularMaterial )
+            ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                .fill( .regularMaterial )
         )
         .overlay(
-            RoundedRectangle( cornerRadius : 20, style : .continuous )
-                .stroke( AppColors.borderColor, lineWidth : 1 )
+            ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                .stroke( AppColors.borderColor, lineWidth : 1 )
         )
     }
 
@@ -1553,16 +1579,10 @@ struct BlocksView : View
                                 .padding( .horizontal, 16 )
                                 .padding( .vertical, 14 )
                                 .background(
-                                    RoundedRectangle(
-                                        cornerRadius : 14,
-                                        style : .continuous
-                                    )
+                                    ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true)
                                         .fill( answerFieldBackgroundColor )
                                         .overlay(
-                                            RoundedRectangle(
-                                                cornerRadius : 14,
-                                                style : .continuous
-                                            )
+                                            ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true)
                                                 .stroke( answerFieldBorderColor, lineWidth : 1.5 )
                                         )
                                 )
@@ -1691,13 +1711,11 @@ struct BlocksView : View
                                                 .padding( .horizontal, 16 )
                                                 .padding( .vertical, 10 )
                                                 .background(
-                                                    RoundedRectangle( cornerRadius : 10, style : .continuous )
-                                                        .fill( Color.clear )
-                                                        .glassEffect( .regular, in : .rect( cornerRadius : 10 ) )
+                                                    ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                                                        .fill( Color.clear )
+                                                        .glassEffect( .regular, in : .rect(cornerRadius: 10) )
                                                 )
                                                 .overlay(
-                                                    RoundedRectangle( cornerRadius : 10, style : .continuous )
-                                                        .stroke( AppColors.accentColor.opacity( 0.4 ), lineWidth : 1 )
+                                                    ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                                                        .stroke( AppColors.accentColor.opacity( 0.4 ), lineWidth : 1 )
                                                 )
                                             }
                                             .buttonStyle( .plain )
@@ -1785,8 +1803,7 @@ struct BlocksView : View
                                             .padding( .horizontal, 12 )
                                             .padding( .vertical, 8 )
                                             .background(
-                                                RoundedRectangle( cornerRadius : 8, style : .continuous )
-                                                    .fill({
+                                                ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                                                    .fill({
                                                         if aiResult.isCorrect
                                                         {
                                                             return AppColors.successColor.opacity(0.1)
@@ -1829,10 +1846,7 @@ struct BlocksView : View
                                 .frame( maxWidth : .infinity )
                                 .padding( .vertical, 14 )
                                 .background(
-                                    RoundedRectangle(
-                                        cornerRadius : 14,
-                                        style : .continuous
-                                    )
+                                    ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)
                                         .fill( submitButtonBackgroundColor )
                                 )
                             }
@@ -1864,10 +1878,7 @@ struct BlocksView : View
                                     .frame( maxWidth : .infinity )
                                     .padding( .vertical, 14 )
                                     .background(
-                                        RoundedRectangle(
-                                            cornerRadius : 14,
-                                            style : .continuous
-                                        )
+                                        ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)
                                             .fill( AppColors.buttonBackground )
                                     )
                                 }
@@ -1895,18 +1906,12 @@ struct BlocksView : View
                 }
             }
             .background(
-                RoundedRectangle(
-                    cornerRadius : 24,
-                    style : .continuous
-                )
+                ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)
                     .fill( Color.clear )
-                    .glassEffect( .regular, in : .rect( cornerRadius : 24 ) )
+                    .glassEffect( .regular, in : .rect(cornerRadius: 24) )
             )
             .overlay(
-                RoundedRectangle(
-                    cornerRadius : 24,
-                    style : .continuous
-                )
+                ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)
                     .stroke( AppColors.strongBorderColor, lineWidth : 1 )
             )
             .frame( maxWidth : 420 )
@@ -2066,12 +2071,10 @@ struct BlocksView : View
                                 .padding(.horizontal, 12)
                                 .padding(.vertical, 8)
                                 .background(
-                                    RoundedRectangle(cornerRadius: 8, style: .continuous)
-                                        .fill(Color.orange.opacity(0.15))
+                                    ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                                        .fill(Color.orange.opacity(0.15))
                                 )
                                 .overlay(
-                                    RoundedRectangle(cornerRadius: 8, style: .continuous)
-                                        .stroke(Color.orange.opacity(0.3), lineWidth: 1)
+                                    ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                                        .stroke(Color.orange.opacity(0.3), lineWidth: 1)
                                 )
                         }
                         
@@ -2089,12 +2092,10 @@ struct BlocksView : View
                                     .padding(.horizontal, 12)
                                     .padding(.vertical, 8)
                                     .background(
-                                        RoundedRectangle(cornerRadius: 8, style: .continuous)
-                                            .fill(AppColors.successBackground)
+                                        ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                                            .fill(AppColors.successBackground)
                                     )
                                     .overlay(
-                                        RoundedRectangle(cornerRadius: 8, style: .continuous)
-                                            .stroke(AppColors.successColor.opacity(0.3), lineWidth: 1)
+                                        ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                                            .stroke(AppColors.successColor.opacity(0.3), lineWidth: 1)
                                     )
                             }
                         }
@@ -2137,8 +2138,7 @@ struct BlocksView : View
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 14)
                         .background(
-                            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                                .fill(AppColors.successColor)
+                            ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                                .fill(AppColors.successColor)
                         )
                     }
                     .buttonStyle(.plain)
@@ -2157,8 +2157,7 @@ struct BlocksView : View
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 14)
                         .background(
-                            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                                .fill(AppColors.errorColor)
+                            ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)                                .fill(AppColors.errorColor)
                         )
                     }
                     .buttonStyle(.plain)
@@ -2167,12 +2166,10 @@ struct BlocksView : View
                 .padding(.bottom, 24)
             }
             .background(
-                RoundedRectangle(cornerRadius: 24, style: .continuous)
-                    .fill(.ultraThinMaterial)
+                ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)                    .fill(.ultraThinMaterial)
             )
             .overlay(
-                RoundedRectangle(cornerRadius: 24, style: .continuous)
-                    .stroke(AppColors.strongBorderColor, lineWidth: 1)
+                ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)                    .stroke(AppColors.strongBorderColor, lineWidth: 1)
             )
             .frame(maxWidth: 440)
             .shadow(color: AppColors.shadowColor, radius: 20, x: 0, y: 10)

@@ -3,7 +3,7 @@
 import Foundation
 import SQLite3
 
-private let sqliteTransient = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
+private let SQLITE_TRANSIENT = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
 
 enum LadderPersistenceError: Error
 {
@@ -126,7 +126,7 @@ final class LadderSessionDao
                 sqlite3_bind_int64(_stmt, 1, _nextId)
                 sqlite3_bind_int64(_stmt, 2, sqlite3_int64(userId))
                 sqlite3_bind_int64(_stmt, 3, sqlite3_int64(setId))
-                sqlite3_bind_text(_stmt, 4, (_now as NSString).utf8String, -1, sqliteTransient)
+                sqlite3_bind_text(_stmt, 4, (_now as NSString).utf8String, -1, SQLITE_TRANSIENT)
                 _ = sqlite3_step(_stmt)
                 sqlite3_finalize(_stmt)
             }
@@ -264,12 +264,12 @@ final class LadderSessionDao
                 sqlite3_bind_int64(_stmt, 1, _nextId)
                 sqlite3_bind_int64(_stmt, 2, _sessionId)
                 sqlite3_bind_int64(_stmt, 3, sqlite3_int64(level))
-                sqlite3_bind_text(_stmt, 4, (_now as NSString).utf8String, -1, sqliteTransient)
+                sqlite3_bind_text(_stmt, 4, (_now as NSString).utf8String, -1, SQLITE_TRANSIENT)
                 sqlite3_bind_double(_stmt, 5, accuracy)
                 sqlite3_bind_double(_stmt, 6, avgResponseTime)
                 sqlite3_bind_int64(_stmt, 7, sqlite3_int64(cardsAnswered))
                 sqlite3_bind_int64(_stmt, 8, sqlite3_int64(cardsCorrect))
-                sqlite3_bind_text(_stmt, 9, (result as NSString).utf8String, -1, sqliteTransient)
+                sqlite3_bind_text(_stmt, 9, (result as NSString).utf8String, -1, SQLITE_TRANSIENT)
                 let _result = sqlite3_step(_stmt)
                 if _result == SQLITE_DONE
                 {
@@ -323,7 +323,7 @@ final class LadderSessionDao
         if sqlite3_prepare_v2(_db, _sqlUpdate, -1, &_stmt, nil) == SQLITE_OK
         {
             let _now = ISO8601DateFormatter().string(from: Date())
-            sqlite3_bind_text(_stmt, 1, (_now as NSString).utf8String, -1, sqliteTransient)
+            sqlite3_bind_text(_stmt, 1, (_now as NSString).utf8String, -1, SQLITE_TRANSIENT)
             sqlite3_bind_int64(_stmt, 2, _rowId)
             let _result = sqlite3_step(_stmt)
             if _result == SQLITE_DONE
@@ -394,7 +394,7 @@ final class LadderSessionDao
         if sqlite3_prepare_v2(_db, _sqlUpdate, -1, &_stmt, nil) == SQLITE_OK
         {
             let _now = ISO8601DateFormatter().string(from: Date())
-            sqlite3_bind_text(_stmt, 1, (_now as NSString).utf8String, -1, sqliteTransient)
+            sqlite3_bind_text(_stmt, 1, (_now as NSString).utf8String, -1, SQLITE_TRANSIENT)
             sqlite3_bind_int64(_stmt, 2, _rowId)
             let _result = sqlite3_step(_stmt)
             if _result == SQLITE_DONE
@@ -463,7 +463,7 @@ final class LadderSessionDao
             if sqlite3_prepare_v2(_db, _sqlUpdate, -1, &_stmt, nil) == SQLITE_OK
             {
                 let _now = ISO8601DateFormatter().string(from: Date())
-                sqlite3_bind_text(_stmt, 1, (_now as NSString).utf8String, -1, sqliteTransient)
+                sqlite3_bind_text(_stmt, 1, (_now as NSString).utf8String, -1, SQLITE_TRANSIENT)
                 sqlite3_bind_int64(_stmt, 2, _rowId)
                 let _result = sqlite3_step(_stmt)
                 if _result == SQLITE_DONE
@@ -556,7 +556,7 @@ final class LadderSessionDao
                 sqlite3_bind_int64(_stmt, 1, _nextId)
                 sqlite3_bind_int64(_stmt, 2, sqlite3_int64(userId))
                 sqlite3_bind_int64(_stmt, 3, sqlite3_int64(setId))
-                sqlite3_bind_text(_stmt, 4, (_now as NSString).utf8String, -1, sqliteTransient)
+                sqlite3_bind_text(_stmt, 4, (_now as NSString).utf8String, -1, SQLITE_TRANSIENT)
                 if sqlite3_step(_stmt) == SQLITE_DONE
                 {
                     _sessionId = _nextId
@@ -618,12 +618,12 @@ final class LadderSessionDao
             sqlite3_bind_int64(_stmt, 1, _nextRoundId)
             sqlite3_bind_int64(_stmt, 2, _sessionId)
             sqlite3_bind_int64(_stmt, 3, sqlite3_int64(level))
-            sqlite3_bind_text(_stmt, 4, (_now as NSString).utf8String, -1, sqliteTransient)
+            sqlite3_bind_text(_stmt, 4, (_now as NSString).utf8String, -1, SQLITE_TRANSIENT)
             sqlite3_bind_double(_stmt, 5, summary.accuracy)
             sqlite3_bind_double(_stmt, 6, summary.averageResponseTime)
             sqlite3_bind_int64(_stmt, 7, sqlite3_int64(summary.cardsAnswered))
             sqlite3_bind_int64(_stmt, 8, sqlite3_int64(summary.cardsCorrect))
-            sqlite3_bind_text(_stmt, 9, (summary.result.databaseValue as NSString).utf8String, -1, sqliteTransient)
+            sqlite3_bind_text(_stmt, 9, (summary.result.databaseValue as NSString).utf8String, -1, SQLITE_TRANSIENT)
             if sqlite3_step(_stmt) == SQLITE_DONE
             {
                 _roundId = _nextRoundId
@@ -803,7 +803,7 @@ final class LadderSessionDao
             let _now = ISO8601DateFormatter().string(from: Date())
             sqlite3_bind_int64(_stmt, 1, sqlite3_int64(userId))
             sqlite3_bind_int64(_stmt, 2, sqlite3_int64(setId))
-            sqlite3_bind_text(_stmt, 3, (_now as NSString).utf8String, -1, sqliteTransient)
+            sqlite3_bind_text(_stmt, 3, (_now as NSString).utf8String, -1, SQLITE_TRANSIENT)
             sqlite3_bind_int64(_stmt, 4, _setTotalAttempts)
             sqlite3_bind_int64(_stmt, 5, _setCorrectAttempts)
             sqlite3_bind_double(_stmt, 6, _setAvgDifficulty)
@@ -1013,7 +1013,7 @@ final class LadderSessionDao
                 sqlite3_bind_int64(_stmt, 1, _nextId)
                 sqlite3_bind_int64(_stmt, 2, sqlite3_int64(userId))
                 sqlite3_bind_int64(_stmt, 3, sqlite3_int64(setId))
-                sqlite3_bind_text(_stmt, 4, (_now as NSString).utf8String, -1, sqliteTransient)
+                sqlite3_bind_text(_stmt, 4, (_now as NSString).utf8String, -1, SQLITE_TRANSIENT)
                 if sqlite3_step(_stmt) == SQLITE_DONE
                 {
                     _sessionId = _nextId
@@ -1057,12 +1057,12 @@ final class LadderSessionDao
             sqlite3_bind_int64(_stmt, 1, _nextRoundId)
             sqlite3_bind_int64(_stmt, 2, _sessionId)
             sqlite3_bind_int64(_stmt, 3, sqlite3_int64(level))
-            sqlite3_bind_text(_stmt, 4, (_now as NSString).utf8String, -1, sqliteTransient)
+            sqlite3_bind_text(_stmt, 4, (_now as NSString).utf8String, -1, SQLITE_TRANSIENT)
             sqlite3_bind_double(_stmt, 5, _accuracy)
             sqlite3_bind_double(_stmt, 6, _avgResponseTime)
             sqlite3_bind_int64(_stmt, 7, sqlite3_int64(cardsAnswered))
             sqlite3_bind_int64(_stmt, 8, sqlite3_int64(_correctCount))
-            sqlite3_bind_text(_stmt, 9, ("aborted" as NSString).utf8String, -1, sqliteTransient)
+            sqlite3_bind_text(_stmt, 9, ("aborted" as NSString).utf8String, -1, SQLITE_TRANSIENT)
             if sqlite3_step(_stmt) == SQLITE_DONE
             {
                 _roundId = _nextRoundId

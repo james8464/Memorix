@@ -4,7 +4,7 @@ import Foundation
 import SwiftUI
 import SQLite3
 
-fileprivate let sqliteTransient = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
+fileprivate let SQLITE_TRANSIENT = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
 
 extension MemoryLadder
 {
@@ -92,7 +92,7 @@ extension MemoryLadder
                 nil
             )
 
-            if let _userId = dbUserId(
+            if let _userId = SetPersistence.dbUserId(
                 for: _username,
                 db: _db
             )
@@ -120,7 +120,7 @@ extension MemoryLadder
                         2,
                         (_setUrl.path as NSString).utf8String,
                         -1,
-                        sqliteTransient
+                        SQLITE_TRANSIENT
                     )
                     if sqlite3_step(_stmt) == SQLITE_ROW
                     {
@@ -962,8 +962,8 @@ extension MemoryLadder
         }
 
         sqlite3_bind_int64(_stmt, 1, sqlite3_int64(_setId))
-        sqlite3_bind_text(_stmt, 2, (flashcard.term as NSString).utf8String, -1, sqliteTransient)
-        sqlite3_bind_text(_stmt, 3, (flashcard.definition as NSString).utf8String, -1, sqliteTransient)
+        sqlite3_bind_text(_stmt, 2, (flashcard.term as NSString).utf8String, -1, SQLITE_TRANSIENT)
+        sqlite3_bind_text(_stmt, 3, (flashcard.definition as NSString).utf8String, -1, SQLITE_TRANSIENT)
 
         var _flashcardId: Int? = nil
         if sqlite3_step(_stmt) == SQLITE_ROW
@@ -1288,25 +1288,6 @@ extension MemoryLadder
         }
     }
 
-}
-
-// return user database id for a given username
-func dbUserId(for username: String, db: OpaquePointer?) -> Int?
-{
-    var _stmt: OpaquePointer?
-    let _sql = "SELECT id FROM users WHERE username=? LIMIT 1;"
-    if sqlite3_prepare_v2(db, _sql, -1, &_stmt, nil) == SQLITE_OK
-    {
-        sqlite3_bind_text(_stmt, 1, (username as NSString).utf8String, -1, sqliteTransient)
-        if sqlite3_step(_stmt) == SQLITE_ROW
-        {
-            let _id = Int(sqlite3_column_int64(_stmt, 0))
-            sqlite3_finalize(_stmt)
-            return _id
-        }
-        sqlite3_finalize(_stmt)
-    }
-    return nil
 }
 
 

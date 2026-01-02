@@ -60,12 +60,10 @@ struct DeleteAccountSheet: View
             }
             .padding(20)
             .background(
-                RoundedRectangle(cornerRadius: 16, style: .continuous)
-                    .fill(AppColors.errorColor.opacity(0.1))
+                ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                    .fill(AppColors.errorColor.opacity(0.1))
             )
             .overlay(
-                RoundedRectangle(cornerRadius: 16, style: .continuous)
-                    .stroke(AppColors.errorColor.opacity(0.3), lineWidth: 1)
+                ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true)                    .stroke(AppColors.errorColor.opacity(0.3), lineWidth: 1)
             )
             
             VStack(spacing: 12)

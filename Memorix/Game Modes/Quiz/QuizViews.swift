@@ -117,8 +117,7 @@ struct QuizView: View
         }
         .padding(20)
         .background(
-            RoundedRectangle(cornerRadius: 20, style: .continuous)
-                .fill(.ultraThinMaterial)
+            ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)                .fill(.ultraThinMaterial)
         )
     }
 
@@ -161,11 +160,9 @@ struct QuizView: View
         {
             ZStack
             {
-                RoundedRectangle(cornerRadius: 22, style: .continuous)
-                .fill(.ultraThinMaterial)
+                ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)                .fill(.ultraThinMaterial)
                     .overlay(
-                        RoundedRectangle(cornerRadius: 22, style: .continuous)
-                            .stroke(AppColors.borderColor, lineWidth: 1)
+                        ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)                            .stroke(AppColors.borderColor, lineWidth: 1)
                     )
                 VStack(spacing: 12)
                 {
@@ -247,12 +244,10 @@ struct QuizView: View
                         .padding(.horizontal, 12)
                         .padding(.vertical, 8)
                         .background(
-                            RoundedRectangle(cornerRadius: 8, style: .continuous)
-                                .fill(AppColors.accentColor.opacity(0.1))
+                            ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true)                                .fill(AppColors.accentColor.opacity(0.1))
                         )
                         .overlay(
-                            RoundedRectangle(cornerRadius: 8, style: .continuous)
-                                .stroke(AppColors.accentColor.opacity(0.3), lineWidth: 1)
+                            ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true)                                .stroke(AppColors.accentColor.opacity(0.3), lineWidth: 1)
                         )
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -265,12 +260,10 @@ struct QuizView: View
                 .padding(.horizontal, 20)
                 .padding(.vertical, 16)
                 .background(
-                    RoundedRectangle(cornerRadius: 16, style: .continuous)
-                        .fill(typedAnswerBackgroundColor)
+                    ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true)                        .fill(typedAnswerBackgroundColor)
                 )
                 .overlay(
-                    RoundedRectangle(cornerRadius: 16, style: .continuous)
-                        .stroke(typedAnswerBorderColor, lineWidth: 1)
+                    ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true)                        .stroke(typedAnswerBorderColor, lineWidth: 1)
                 )
                 .disabled(viewModel.isAnswerCorrect != nil) // disable editing after answer is submitted
                 .onSubmit
@@ -334,13 +327,11 @@ struct QuizView: View
                                 .padding(.horizontal, 16)
                                 .padding(.vertical, 10)
                                 .background(
-                                    RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                        .fill(Color.clear)
+                                    ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                                        .fill(Color.clear)
                                         .glassEffect(.regular, in: .rect(cornerRadius: 10))
                                 )
                                 .overlay(
-                                    RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                        .stroke(AppColors.accentColor.opacity(0.4), lineWidth: 1)
+                                    ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                                        .stroke(AppColors.accentColor.opacity(0.4), lineWidth: 1)
                                 )
                             }
                             .buttonStyle(.plain)
@@ -392,8 +383,7 @@ struct QuizView: View
                             .padding(.horizontal, 12)
                             .padding(.vertical, 8)
                             .background(
-                                RoundedRectangle(cornerRadius: 8, style: .continuous)
-                                    .fill(_aiResult.isCorrect ? AppColors.successColor.opacity(0.1) : AppColors.errorColor.opacity(0.1))
+                                ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                                    .fill(_aiResult.isCorrect ? AppColors.successColor.opacity(0.1) : AppColors.errorColor.opacity(0.1))
                             )
                             .transition(.opacity.combined(with: .scale(scale: 0.9)))
                         }
@@ -428,11 +418,9 @@ struct QuizView: View
                 {
                     ZStack(alignment: .leading)
                     {
-                        RoundedRectangle(cornerRadius: 16, style: .continuous)
-                            .fill(optionBackgroundColor(index: _idx))
+                        ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                            .fill(optionBackgroundColor(index: _idx))
                             .overlay(
-                                RoundedRectangle(cornerRadius: 16, style: .continuous)
-                                    .stroke(AppColors.strongBorderColor, lineWidth: 1)
+                                ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                                    .stroke(AppColors.strongBorderColor, lineWidth: 1)
                             )
                         HStack(alignment: .top, spacing: 8)
                         {
@@ -450,7 +438,7 @@ struct QuizView: View
                     .opacity(optionOpacity(index: _idx))
                 }
                 .buttonStyle(.plain)
-                .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                .contentShape(ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true))
                 .accessibilityLabel("Option \(_idx + 1): \(_text)")
                 .accessibilityAddTraits(viewModel.selectedAnswerIndex == _idx ? .isSelected : [])
                 .disabled(viewModel.selectedAnswerIndex != nil)
@@ -492,13 +480,11 @@ struct QuizView: View
         .padding(.vertical, 10)
         .padding(.horizontal, 12)
         .background(
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .fill(Color.clear)
+            ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                .fill(Color.clear)
                 .glassEffect(.regular, in: .rect(cornerRadius: 14))
         )
         .overlay(
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .stroke(Color.white.opacity(0.10), lineWidth: 1)
+            ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                .stroke(Color.white.opacity(0.10), lineWidth: 1)
         )
         .padding(.top, 8)
         .frame(maxWidth: 420)
@@ -517,16 +503,13 @@ struct QuizView: View
             _geo in
             ZStack(alignment: .leading)
             {
-                RoundedRectangle(cornerRadius: 6, style: .continuous)
-                    .fill(Color.clear)
+                ConcentricRectangle(corners: .concentric(minimum: 6), isUniform: true)                    .fill(Color.clear)
                     .glassEffect(.regular, in: .rect(cornerRadius: 6))
                     .overlay(
-                        RoundedRectangle(cornerRadius: 6, style: .continuous)
-                            .stroke(AppColors.borderColor, lineWidth: 1)
+                        ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true)                            .stroke(AppColors.borderColor, lineWidth: 1)
                     )
                 
-                RoundedRectangle(cornerRadius: 6, style: .continuous)
-                    .fill(AppColors.accentColor)
+                ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true)                    .fill(AppColors.accentColor)
                     .frame(width: _geo.size.width * _prog)
             }
         }
@@ -675,12 +658,10 @@ struct QuizView: View
                                 .padding(.horizontal, 12)
                                 .padding(.vertical, 8)
                                 .background(
-                                    RoundedRectangle(cornerRadius: 8, style: .continuous)
-                                        .fill(Color.orange.opacity(0.15))
+                                    ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                                        .fill(Color.orange.opacity(0.15))
                                 )
                                 .overlay(
-                                    RoundedRectangle(cornerRadius: 8, style: .continuous)
-                                        .stroke(Color.orange.opacity(0.3), lineWidth: 1)
+                                    ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                                        .stroke(Color.orange.opacity(0.3), lineWidth: 1)
                                 )
                         }
                         
@@ -695,12 +676,10 @@ struct QuizView: View
                                 .padding(.horizontal, 12)
                                 .padding(.vertical, 8)
                                 .background(
-                                    RoundedRectangle(cornerRadius: 8, style: .continuous)
-                                        .fill(AppColors.successBackground)
+                                    ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                                        .fill(AppColors.successBackground)
                                 )
                                 .overlay(
-                                    RoundedRectangle(cornerRadius: 8, style: .continuous)
-                                        .stroke(AppColors.successColor.opacity(0.3), lineWidth: 1)
+                                    ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                                        .stroke(AppColors.successColor.opacity(0.3), lineWidth: 1)
                                 )
                         }
                         
@@ -736,13 +715,11 @@ struct QuizView: View
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 14)
                         .background(
-                            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                                .fill(Color.clear)
+                            ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                                .fill(Color.clear)
                                 .glassEffect(.regular, in: .rect(cornerRadius: 14))
                         )
                         .overlay(
-                            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                                .stroke(AppColors.successColor.opacity(0.4), lineWidth: 1)
+                            ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                                .stroke(AppColors.successColor.opacity(0.4), lineWidth: 1)
                         )
                     }
                     .buttonStyle(.plain)
@@ -763,13 +740,11 @@ struct QuizView: View
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 14)
                         .background(
-                            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                                .fill(Color.clear)
+                            ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                                .fill(Color.clear)
                                 .glassEffect(.regular, in: .rect(cornerRadius: 14))
                         )
                         .overlay(
-                            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                                .stroke(AppColors.errorColor.opacity(0.4), lineWidth: 1)
+                            ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)                                .stroke(AppColors.errorColor.opacity(0.4), lineWidth: 1)
                         )
                     }
                     .buttonStyle(.plain)
@@ -778,12 +753,10 @@ struct QuizView: View
                 .padding(.bottom, 24)
             }
             .background(
-                RoundedRectangle(cornerRadius: 24, style: .continuous)
-                    .fill(.ultraThinMaterial)
+                ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)                    .fill(.ultraThinMaterial)
             )
             .overlay(
-                RoundedRectangle(cornerRadius: 24, style: .continuous)
-                    .stroke(AppColors.strongBorderColor, lineWidth: 1)
+                ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)                    .stroke(AppColors.strongBorderColor, lineWidth: 1)
             )
             .frame(maxWidth: 440)
             .shadow(color: AppColors.shadowColor, radius: 20, x: 0, y: 10)

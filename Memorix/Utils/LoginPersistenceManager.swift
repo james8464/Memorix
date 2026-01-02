@@ -40,7 +40,6 @@ class LoginPersistenceManager: ObservableObject
         {
             // if directory creation fails, just continue
         }
-        )
         
         return _memorixFolder.appendingPathComponent("loginPersistence.json")
     }

@@ -70,11 +70,11 @@ struct TicTacToeOptionsSheet: View
                         .padding(.horizontal, 12)
                         .padding(.vertical, 10)
                         .background(
-                            RoundedRectangle(cornerRadius: 10)
+                            ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)
                                 .fill(gameMode == .playerVsPlayer ? AppColors.selectionBackground : AppColors.clear)
                         )
                         .overlay(
-                            RoundedRectangle(cornerRadius: 10)
+                            ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)
                                 .stroke(gameMode == .playerVsPlayer ? AppColors.selectionBorder : AppColors.borderColor, lineWidth: 1)
                         )
                     }
@@ -111,11 +111,11 @@ struct TicTacToeOptionsSheet: View
                         .padding(.horizontal, 12)
                         .padding(.vertical, 10)
                         .background(
-                            RoundedRectangle(cornerRadius: 10)
+                            ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)
                                 .fill(gameMode == .playerVsComputer ? AppColors.selectionBackground : AppColors.clear)
                         )
                         .overlay(
-                            RoundedRectangle(cornerRadius: 10)
+                            ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)
                                 .stroke(gameMode == .playerVsComputer ? AppColors.selectionBorder : AppColors.borderColor, lineWidth: 1)
                         )
                     }
@@ -162,8 +162,7 @@ struct TicTacToeOptionsSheet: View
                     .padding(.vertical, 10)
                     .padding(.horizontal, 14)
                     .background(
-                        RoundedRectangle(cornerRadius: 14, style: .continuous)
-                            .fill(AppColors.buttonBackground)
+                        ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                            .fill(AppColors.buttonBackground)
                     )
                 }
                 .buttonStyle(.plain)
@@ -173,12 +172,10 @@ struct TicTacToeOptionsSheet: View
         .padding(20)
         .frame(maxWidth: 400)
         .background(
-            RoundedRectangle(cornerRadius: 20, style: .continuous)
-                .fill(.ultraThinMaterial)
+            ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)                .fill(.ultraThinMaterial)
         )
         .overlay(
-            RoundedRectangle(cornerRadius: 20, style: .continuous)
-                .stroke(AppColors.strongBorderColor, lineWidth: 1)
+            ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)                .stroke(AppColors.strongBorderColor, lineWidth: 1)
         )
     }
 }

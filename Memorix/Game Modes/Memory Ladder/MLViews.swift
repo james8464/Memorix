@@ -287,8 +287,7 @@ extension MemoryLadder
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 12)
                     .background(
-                        RoundedRectangle(cornerRadius: 10, style: .continuous)
-                            .fill(AppColors.accentColor)
+                        ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                            .fill(AppColors.accentColor)
                     )
                 }
                 .buttonStyle(.plain)
@@ -305,12 +304,10 @@ extension MemoryLadder
             .padding(.bottom, 20)
         }
         .background(
-            RoundedRectangle(cornerRadius: 24, style: .continuous)
-                .fill(.ultraThinMaterial)
+            ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)                .fill(.ultraThinMaterial)
         )
         .overlay(
-            RoundedRectangle(cornerRadius: 24, style: .continuous)
-                .stroke(AppColors.strongBorderColor, lineWidth: 1)
+            ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)                .stroke(AppColors.strongBorderColor, lineWidth: 1)
         )
         .frame(maxWidth: 420)
         .shadow(color: AppColors.shadowColor, radius: 20, x: 0, y: 10)
@@ -373,7 +370,7 @@ extension MemoryLadder
         }
         .padding()
         .background(
-            RoundedRectangle(cornerRadius: 12)
+            ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)
                 .fill(AppColors.cardBackground)
                 .stroke(AppColors.borderColor, lineWidth: 1)
         )
@@ -398,7 +395,7 @@ extension MemoryLadder
         .padding(.horizontal, 8)
         .padding(.vertical, 4)
         .background(
-            RoundedRectangle(cornerRadius: 6)
+            ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)
                 .fill(level.id == currentLevel ? AppColors.accentColor.opacity(0.2) : Color.clear)
         )
     }
@@ -487,8 +484,7 @@ extension MemoryLadder
                 .padding(.vertical, 6)
                 .padding(.horizontal, 10)
                 .background(
-                    RoundedRectangle(cornerRadius: 10, style: .continuous)
-                        .fill(Color.clear)
+                    ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                        .fill(Color.clear)
                         .glassEffect(.regular, in: .rect(cornerRadius: 10))
                 )
             }
@@ -501,15 +497,13 @@ extension MemoryLadder
     {
         ZStack
         {
-            RoundedRectangle(cornerRadius: 22, style: .continuous)
-                .fill(Color.clear)
+            ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                .fill(Color.clear)
                 .glassEffect(
                     .regular.interactive(),
                     in: .rect(cornerRadius: 22)
                 )
                 .overlay(
-                    RoundedRectangle(cornerRadius: 22, style: .continuous)
-                        .stroke(AppColors.borderColor, lineWidth: 1)
+                    ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                        .stroke(AppColors.borderColor, lineWidth: 1)
                 )
             Group
             {
@@ -591,11 +585,9 @@ extension MemoryLadder
                 {
                     ZStack(alignment: .leading)
                     {
-                        RoundedRectangle(cornerRadius: 16, style: .continuous)
-                            .fill(optionBackgroundColor(index: _optionIndex))
+                        ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                            .fill(optionBackgroundColor(index: _optionIndex))
                             .overlay(
-                                RoundedRectangle(cornerRadius: 16, style: .continuous)
-                                    .stroke(AppColors.strongBorderColor, lineWidth: 1)
+                                ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                                    .stroke(AppColors.strongBorderColor, lineWidth: 1)
                             )
                         HStack(alignment: .top, spacing: 8)
                         {
@@ -611,7 +603,7 @@ extension MemoryLadder
                     .opacity(optionOpacity(index: _optionIndex))
                 }
                 .buttonStyle(.plain)
-                .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                .contentShape(ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true))
                 .accessibilityLabel("Option \(_optionIndex + 1): \(_optionText)")
                 .accessibilityAddTraits(selectedAnswerIndex == _optionIndex ? .isSelected : [])
                 .disabled(selectedAnswerIndex != nil)
@@ -712,8 +704,7 @@ extension MemoryLadder
                 .padding(.vertical, 12)
                 .padding(.horizontal, 16)
                 .background(
-                    RoundedRectangle(cornerRadius: 10, style: .continuous)
-                        .fill(AppColors.accentColor)
+                    ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                        .fill(AppColors.accentColor)
                 )
                 .scaleEffect(configuration.isPressed ? 0.96 : 1.0)
                 .animation(.easeInOut(duration: 0.1), value: configuration.isPressed)
@@ -729,11 +720,9 @@ extension MemoryLadder
                 .padding(.vertical, 12)
                 .padding(.horizontal, 16)
                 .background(
-                    RoundedRectangle(cornerRadius: 10, style: .continuous)
-                        .fill(Color.secondary.opacity(0.1))
+                    ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                        .fill(Color.secondary.opacity(0.1))
                         .overlay(
-                            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                .stroke(Color.secondary.opacity(0.2), lineWidth: 1)
+                            ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                                .stroke(Color.secondary.opacity(0.2), lineWidth: 1)
                         )
                 )
                 .scaleEffect(configuration.isPressed ? 0.96 : 1.0)

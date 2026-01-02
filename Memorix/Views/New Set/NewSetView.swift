@@ -345,8 +345,7 @@ struct NewSetView: View
                     .frame(width: 32, height: 32)
                     .contentShape(Rectangle())
                     .background(
-                        RoundedRectangle(cornerRadius: 6, style: .continuous)
-                            .fill(Color.clear)
+                        ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                            .fill(Color.clear)
                     )
             }
             .buttonStyle(.plain)
@@ -403,23 +402,19 @@ struct NewSetView: View
                     }
                     .padding(16)
                     .background(
-                        RoundedRectangle(cornerRadius: 12, style: .continuous)
-                            .fill(.ultraThinMaterial)
+                        ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)                            .fill(.ultraThinMaterial)
                     )
                     .overlay(
-                        RoundedRectangle(cornerRadius: 12, style: .continuous)
-                            .stroke(AppColors.borderColor, lineWidth: 1)
+                        ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)                            .stroke(AppColors.borderColor, lineWidth: 1)
                     )
                 }
                 .padding(16)
                 .frame(width: (geometry.size.width - 24) / 2, alignment: .topLeading)
                 .background(
-                    RoundedRectangle(cornerRadius: 16, style: .continuous)
-                        .fill(.ultraThinMaterial)
+                    ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)                        .fill(.ultraThinMaterial)
                 )
                 .overlay(
-                    RoundedRectangle(cornerRadius: 16, style: .continuous)
-                        .stroke(AppColors.borderColor, lineWidth: 1)
+                    ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)                        .stroke(AppColors.borderColor, lineWidth: 1)
                 )
 
             VStack(spacing: 16)
@@ -455,12 +450,10 @@ struct NewSetView: View
                 }
                 .padding(16)
                 .background(
-                    RoundedRectangle(cornerRadius: 16, style: .continuous)
-                        .fill(.ultraThinMaterial)
+                    ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)                        .fill(.ultraThinMaterial)
                 )
                 .overlay(
-                    RoundedRectangle(cornerRadius: 16, style: .continuous)
-                        .stroke(AppColors.borderColor, lineWidth: 1)
+                    ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)                        .stroke(AppColors.borderColor, lineWidth: 1)
                 )
 
                 VStack(alignment: .leading, spacing: 8)
@@ -496,12 +489,10 @@ struct NewSetView: View
                                 .foregroundStyle(AppColors.primaryText)
                                 .frame(width: 32, height: 32)
                                 .background(
-                                    RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                        .fill(AppColors.cardBackgroundLight)
+                                    ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                                        .fill(AppColors.cardBackgroundLight)
                                 )
                                 .overlay(
-                                    RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                        .stroke(AppColors.borderColor, lineWidth: 1)
+                                    ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                                        .stroke(AppColors.borderColor, lineWidth: 1)
                                 )
                                 .accessibilityLabel("More actions")
                         }
@@ -531,12 +522,10 @@ struct NewSetView: View
                 }
                 .padding(16)
                 .background(
-                    RoundedRectangle(cornerRadius: 16, style: .continuous)
-                        .fill(.ultraThinMaterial)
+                    ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)                        .fill(.ultraThinMaterial)
                 )
                 .overlay(
-                    RoundedRectangle(cornerRadius: 16, style: .continuous)
-                        .stroke(AppColors.borderColor, lineWidth: 1)
+                    ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)                        .stroke(AppColors.borderColor, lineWidth: 1)
                 )
             }
             }
@@ -1967,12 +1956,10 @@ private struct CardDraftRow: View
         }
         .frame(maxWidth: .infinity, minHeight: 92, alignment: .leading)
         .background(
-            RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .fill(.ultraThinMaterial)
+            ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)                .fill(.ultraThinMaterial)
         )
         .overlay(
-            RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .stroke(AppColors.borderColor, lineWidth: 1)
+            ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)                .stroke(AppColors.borderColor, lineWidth: 1)
         )
     }
 
@@ -2117,9 +2104,9 @@ private struct DashedAttachmentBox: View
                 .resizable()
                         .scaledToFit()
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .clipShape(RoundedRectangle(cornerRadius: 16))
+                .clipShape(ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true))
                         .background(
-                            RoundedRectangle(cornerRadius: 16)
+                            ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)
                                 .fill(AppColors.cardBackground)
                         )
                     
@@ -2144,14 +2131,14 @@ private struct DashedAttachmentBox: View
             // base look of the dashed box
             let base = ZStack
             {
-                RoundedRectangle(cornerRadius: 16)
+                ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)
                     .stroke(style: StrokeStyle(lineWidth: 2, dash: [6, 6]))
                     .foregroundStyle(AppColors.textOpacity60)
                 Image(systemName: "paperclip")
                     .foregroundStyle(AppColors.textOpacity60)
             }
             .background(
-                RoundedRectangle(cornerRadius: 16)
+                ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)
                     .fill(AppColors.cardBackground)
             )
 
@@ -2259,11 +2246,9 @@ private struct GlassPillButton: View
             .padding(.vertical, 10)
             .padding(.horizontal, 16)
             .background(
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .fill(AppColors.cardBackgroundLight)
+                ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                    .fill(AppColors.cardBackgroundLight)
                     .overlay(
-                        RoundedRectangle(cornerRadius: 12, style: .continuous)
-                            .stroke(AppColors.borderColor, lineWidth: 1)
+                        ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                            .stroke(AppColors.borderColor, lineWidth: 1)
                     )
             )
         }
@@ -2305,14 +2290,12 @@ private struct GlowingPillButton: View {
             .padding(.vertical, 10)
             .padding(.horizontal, 16)
             .background(
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .fill(AppColors.cardBackgroundLight)
+                ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)                    .fill(AppColors.cardBackgroundLight)
                     .background(.ultraThinMaterial.opacity(0.08))
             )
             .overlay(
                 // Soft glow layer
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .stroke(
+                ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)                    .stroke(
                         AngularGradient(
                             gradient: Gradient(colors: [
                                 Color.accentColor,
@@ -2331,8 +2314,7 @@ private struct GlowingPillButton: View {
             )
             .overlay(
                 // Crisp inner stroke
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .stroke(
+                ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true)                    .stroke(
                         AngularGradient(
                             gradient: Gradient(colors: [
                                 Color.accentColor.opacity(0.95),

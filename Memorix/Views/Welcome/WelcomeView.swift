@@ -41,7 +41,7 @@ struct WelcomeView: View
                         .resizable()
                         .aspectRatio(contentMode: .fit)
                         .frame(width: 180, height: 180)
-                        .clipShape(RoundedRectangle(cornerRadius: 32))
+                        .clipShape(ConcentricRectangle(corners: .concentric(minimum: 8), isUniform: true))
                         .shadow(color: .black.opacity(0.15), radius: 30, x: 0, y: 15)
                         .scaleEffect(1.0 + 0.02 * sin(Double(animationPhase)))
                 }

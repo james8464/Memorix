@@ -4,6 +4,8 @@ import SwiftUI
 import Foundation
 import SQLite3
 
+fileprivate let SQLITE_TRANSIENT = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
+
 public enum AppScreen
 {
     case welcome
@@ -503,7 +505,7 @@ struct ContentView: View
 
             if sqlite3_prepare_v2(_database, _userQuery, -1, &_sqlStatement, nil) == SQLITE_OK
             {
-                sqlite3_bind_text(_sqlStatement, 1, (_currentUsername as NSString).utf8String, -1, unsafeBitCast(-1, to: sqlite3_destructor_type.self))
+                sqlite3_bind_text(_sqlStatement, 1, (_currentUsername as NSString).utf8String, -1, SQLITE_TRANSIENT)
                 if sqlite3_step(_sqlStatement) == SQLITE_ROW
                 {
                     _userId = Int(sqlite3_column_int64(_sqlStatement, 0))
@@ -522,6 +524,61 @@ struct ContentView: View
             return nil
         }
 
+        // get setId for adaptive selection
+        var _setId: Int? = nil
+        if let _db = _database
+        {
+            var _stmt: OpaquePointer?
+            let _setQuery = "SELECT id FROM flashcard_sets WHERE name=? LIMIT 1;"
+            if sqlite3_prepare_v2(_db, _setQuery, -1, &_stmt, nil) == SQLITE_OK
+            {
+                sqlite3_bind_text(_stmt, 1, (set.name as NSString).utf8String, -1, SQLITE_TRANSIENT)
+                if sqlite3_step(_stmt) == SQLITE_ROW
+                {
+                    _setId = Int(sqlite3_column_int64(_stmt, 0))
+                }
+                sqlite3_finalize(_stmt)
+            }
+        }
+
+        // use adaptive selection if we have userId and setId
+        let _selectedCards: [Flashcard]
+        if let _uid = _userId, let _sid = _setId
+        {
+            let _flashcardIdMapping = AdaptiveCardSelector.createFlashcardIdMapping(
+                userId: _uid,
+                setId: _sid,
+                flashcards: _loadedCards
+            )
+            let _sm2Snapshots = AdaptiveCardSelector.prefetchSM2Data(
+                userId: _uid,
+                setId: _sid
+            )
+            
+            let _requestedCount = questionCount ?? _loadedCards.count
+            let _count = max(1, min(_requestedCount, _loadedCards.count))
+            
+            _selectedCards = AdaptiveCardSelector.selectCards(
+                flashcards: _loadedCards,
+                flashcardIdMapping: _flashcardIdMapping,
+                sm2Snapshots: _sm2Snapshots,
+                count: _count,
+                targetDifficulty: 0.7
+            )
+        }
+        else
+        {
+            // fallback to random selection if no user/set data
+            var _cards = _loadedCards
+            if shuffle
+            {
+                _cards.shuffle()
+            }
+            let _requestedCount = questionCount ?? _cards.count
+            let _count = max(1, min(_requestedCount, _cards.count))
+            _selectedCards = Array(_cards.prefix(_count))
+        }
+
         enum QuestionDirection
         {
             case termToDef
@@ -531,15 +588,15 @@ struct ContentView: View
         {
             let question: String
             let answer: String
-            let questionMediaPath: String?  // media for the question (term when termToDef, definition when defToTerm)
-            let answerMediaPath: String?     // media for the answer (definition when termToDef, term when defToTerm)
+            let questionMediaPath: String?
+            let answerMediaPath: String?
             let direction: QuestionDirection
         }
 
         var _questionPool: [QuestionAnswer] = []
         if includeTermToDef
         {
-            for _card in _loadedCards
+            for _card in _selectedCards
             {
                 _questionPool.append(QuestionAnswer(
                     question: _card.term,
@@ -552,13 +609,13 @@ struct ContentView: View
         }
         if includeDefToTerm
         {
-            for _card in _loadedCards
+            for _card in _selectedCards
             {
                 _questionPool.append(QuestionAnswer(
                     question: _card.definition,
                     answer: _card.term,
-                    questionMediaPath: _card.definitionMediaPath,  // When asking for definition, show definition media
-                    answerMediaPath: _card.termMediaPath,          // Answer is term, so show term media
+                    questionMediaPath: _card.definitionMediaPath,
+                    answerMediaPath: _card.termMediaPath,
                     direction: .defToTerm
                 ))
             }
@@ -568,15 +625,13 @@ struct ContentView: View
             return nil
         }
 
-        var _randomGenerator = SystemRandomNumberGenerator()
+        // shuffle question pool if requested (after adaptive selection)
         if shuffle
         {
-            _questionPool.shuffle(using: &_randomGenerator)
+            _questionPool.shuffle()
         }
 
-        let _requestedCount = questionCount ?? _questionPool.count
-        let _actualCount = max(1, min(_requestedCount, _questionPool.count))
-        let _selectedQuestions = Array(_questionPool.prefix(_actualCount))
+        let _selectedQuestions = _questionPool
 
         var _finalFlashcards: [Flashcard] = []
         for (_, _qa) in _selectedQuestions.enumerated()

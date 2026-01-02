@@ -319,18 +319,6 @@ struct ForgotPasswordView: View
                 .foregroundStyle(AppColors.textOpacity70)
                 .multilineTextAlignment(.center)
             
-            HStack(spacing: 4)
-            {
-                Text("Username")
-                    .font(.caption)
-                    .foregroundStyle(AppColors.textOpacity70)
-                Text("*")
-                    .font(.caption)
-                    .foregroundStyle(AppColors.statusYellow)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, 4)
-            
             TextField("Username", text: $viewModel.username)
                 .textFieldStyle(.plain)
                 .textContentType(.username)
@@ -382,18 +370,6 @@ struct ForgotPasswordView: View
                 passwordStrengthIndicator(result: _result)
             }
             
-            HStack(spacing: 4)
-            {
-                Text("Confirm Password")
-                    .font(.caption)
-                    .foregroundStyle(AppColors.textOpacity70)
-                Text("*")
-                    .font(.caption)
-                    .foregroundStyle(AppColors.statusYellow)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, 4)
-            
             SecureField("Confirm Password", text: $viewModel.confirmPassword)
                 .textFieldStyle(.plain)
                 .textContentType(.newPassword)
@@ -417,7 +393,7 @@ struct ForgotPasswordView: View
     // background for username text field
     private var usernameFieldBackground: some View
     {
-        RoundedRectangle(cornerRadius: 14, style: .continuous)
+        ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true)
             .fill(AppColors.cardBackground)
             .background(.ultraThinMaterial.opacity(0.12))
     }
@@ -425,7 +401,7 @@ struct ForgotPasswordView: View
     // border overlay for username text field
     private var usernameFieldBorder: some View
     {
-        RoundedRectangle(cornerRadius: 14, style: .continuous)
+        ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true)
             .stroke(
                 focusedField == .username
                     ? AppColors.accentColorSemi
@@ -438,7 +414,7 @@ struct ForgotPasswordView: View
     // background for password text field
     private var passwordFieldBackground: some View
     {
-        RoundedRectangle(cornerRadius: 14, style: .continuous)
+        ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true)
             .fill(AppColors.cardBackground)
             .background(.ultraThinMaterial.opacity(0.12))
     }
@@ -446,7 +422,7 @@ struct ForgotPasswordView: View
     // border overlay for password text field
     private var passwordFieldBorder: some View
     {
-        RoundedRectangle(cornerRadius: 14, style: .continuous)
+        ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true)
             .stroke(
                 passwordBorderColor,
                 lineWidth: focusedField == .password ? 2 : 1
@@ -457,7 +433,7 @@ struct ForgotPasswordView: View
     // background for confirm password text field
     private var confirmFieldBackground: some View
     {
-        RoundedRectangle(cornerRadius: 14, style: .continuous)
+        ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true)
             .fill(AppColors.cardBackground)
             .background(.ultraThinMaterial.opacity(0.12))
     }
@@ -465,7 +441,7 @@ struct ForgotPasswordView: View
     // border overlay for confirm password text field
     private var confirmFieldBorder: some View
     {
-        RoundedRectangle(cornerRadius: 14, style: .continuous)
+        ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true)
             .stroke(
                 confirmBorderColor,
                 lineWidth: focusedField == .confirm ? 2 : 1
@@ -498,11 +474,11 @@ struct ForgotPasswordView: View
             { _geometry in
                 ZStack(alignment: .leading)
                 {
-                    RoundedRectangle(cornerRadius: 4)
+                    ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true)
                         .fill(AppColors.borderColor)
                         .frame(height: 6)
                     
-                    RoundedRectangle(cornerRadius: 4)
+                    ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true)
                         .fill(passwordBorderColor)
                         .frame(
                             width: _geometry.size.width * (Double(result.score) / Double(result.maxScore)),
@@ -625,17 +601,11 @@ struct ForgotPasswordView: View
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 12)
                 .background(
-                    RoundedRectangle(
-                        cornerRadius: 14,
-                        style: .continuous
-                    )
+                    ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)
                     .fill(AppColors.cardBackgroundLight)
                 )
                 .overlay(
-                    RoundedRectangle(
-                        cornerRadius: 14,
-                        style: .continuous
-                    )
+                    ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)
                     .stroke(AppColors.cardBackgroundStrong, lineWidth: 1)
                 )
                 .foregroundStyle(AppColors.textOpacity90)
@@ -646,7 +616,7 @@ struct ForgotPasswordView: View
     // main content card background
     private var contentCardBackground: some View
     {
-        RoundedRectangle(cornerRadius: 24, style: .continuous)
+        ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)
             .fill(.ultraThinMaterial)
             .shadow(
                 color: AppColors.textShadowColor,

@@ -119,8 +119,7 @@ struct FlashcardReview: View
                     .padding(.vertical, 6)
                     .padding(.horizontal, 10)
                     .background(
-                        RoundedRectangle(cornerRadius: 10, style: .continuous)
-                            .fill(Color.clear)
+                        ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                            .fill(Color.clear)
                             .glassEffect(.regular, in: .rect(cornerRadius: 10))
                     )
             }
@@ -132,11 +131,9 @@ struct FlashcardReview: View
     {
         ZStack
         {
-            RoundedRectangle(cornerRadius: 22, style: .continuous)
-                .fill(.ultraThinMaterial)
+            ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)                .fill(.ultraThinMaterial)
                 .overlay(
-                    RoundedRectangle(cornerRadius: 22, style: .continuous)
-                        .stroke(AppColors.borderColor, lineWidth: 1)
+                    ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)                        .stroke(AppColors.borderColor, lineWidth: 1)
                 )
             Group
             {
@@ -242,13 +239,11 @@ struct FlashcardReview: View
                     .padding(.vertical, 4)
                     .padding(.horizontal, 8)
                     .background(
-                        RoundedRectangle(cornerRadius: 8, style: .continuous)
-                            .fill(AppColors.inputBackground)
+                        ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true)                            .fill(AppColors.inputBackground)
                             .glassEffect(.regular, in: .rect(cornerRadius: 8))
                     )
                     .overlay(
-                        RoundedRectangle(cornerRadius: 8, style: .continuous)
-                            .stroke(AppColors.scoreBorder, lineWidth: 1)
+                        ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true)                            .stroke(AppColors.scoreBorder, lineWidth: 1)
                     )
                     .padding(12)
                     .accessibilityLabel(showingFront ? "Term side" : "Definition side")
@@ -348,13 +343,11 @@ struct FlashcardReview: View
         .padding(.vertical, 10)
         .padding(.horizontal, 12)
         .background(
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .fill(Color.clear)
+            ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                .fill(Color.clear)
                 .glassEffect(.regular, in: .rect(cornerRadius: 14))
         )
         .overlay(
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .stroke(Color.white.opacity(0.10), lineWidth: 1)
+            ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                .stroke(Color.white.opacity(0.10), lineWidth: 1)
         )
         .padding(.top, 8)
     }
@@ -382,8 +375,7 @@ struct FlashcardReview: View
             .buttonStyle(.plain)
             .disabled(!hasCards)
             .background(
-                RoundedRectangle(cornerRadius: 14, style: .continuous)
-                    .fill(Color.clear)
+                ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                    .fill(Color.clear)
                     .glassEffect(
                         .regular.tint(
                             (_selectedScore == .perfect) 
@@ -394,8 +386,7 @@ struct FlashcardReview: View
                     )
             )
             .overlay(
-                RoundedRectangle(cornerRadius: 14, style: .continuous)
-                    .stroke(Color.white.opacity(0.10), lineWidth: 1)
+                ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                    .stroke(Color.white.opacity(0.10), lineWidth: 1)
             )
             .opacity((_anySelected && _selectedScore != .perfect) ? 0.6 : 1.0)
 
@@ -414,8 +405,7 @@ struct FlashcardReview: View
             .buttonStyle(.plain)
             .disabled(!hasCards)
             .background(
-                RoundedRectangle(cornerRadius: 14, style: .continuous)
-                    .fill(Color.clear)
+                ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                    .fill(Color.clear)
                     .glassEffect(
                         .regular.tint(
                             (_selectedScore == .good) 
@@ -426,8 +416,7 @@ struct FlashcardReview: View
                     )
             )
             .overlay(
-                RoundedRectangle(cornerRadius: 14, style: .continuous)
-                    .stroke(Color.white.opacity(0.10), lineWidth: 1)
+                ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                    .stroke(Color.white.opacity(0.10), lineWidth: 1)
             )
             .opacity((_anySelected && _selectedScore != .good) ? 0.6 : 1.0)
 
@@ -446,8 +435,7 @@ struct FlashcardReview: View
             .buttonStyle(.plain)
             .disabled(!hasCards)
             .background(
-                RoundedRectangle(cornerRadius: 14, style: .continuous)
-                    .fill(Color.clear)
+                ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                    .fill(Color.clear)
                     .glassEffect(
                         .regular.tint(
                             (_selectedScore == .hard) 
@@ -458,8 +446,7 @@ struct FlashcardReview: View
                     )
             )
             .overlay(
-                RoundedRectangle(cornerRadius: 14, style: .continuous)
-                    .stroke(Color.white.opacity(0.10), lineWidth: 1)
+                ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true)                    .stroke(Color.white.opacity(0.10), lineWidth: 1)
             )
             .opacity((_anySelected && _selectedScore != .hard) ? 0.6 : 1.0)
 
@@ -478,8 +465,7 @@ struct FlashcardReview: View
             .buttonStyle(.plain)
             .disabled(!hasCards)
             .background(
-                RoundedRectangle(cornerRadius: 14, style: .continuous)
-                    .fill(Color.clear)
+                ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                    .fill(Color.clear)
                     .glassEffect(
                         .regular.tint(
                             (_selectedScore == .blackout) 
@@ -490,8 +476,7 @@ struct FlashcardReview: View
                     )
             )
             .overlay(
-                RoundedRectangle(cornerRadius: 14, style: .continuous)
-                    .stroke(Color.white.opacity(0.10), lineWidth: 1)
+                ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                    .stroke(Color.white.opacity(0.10), lineWidth: 1)
             )
             .opacity((_anySelected && _selectedScore != .blackout) ? AppColors.disabledButtonOpacity : 1.0)
         }
@@ -546,13 +531,11 @@ struct FlashcardReview: View
         }
         .padding(20)
         .background(
-            RoundedRectangle(cornerRadius: 20, style: .continuous)
-                .fill(Color.clear)
+            ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                .fill(Color.clear)
                 .glassEffect(.regular, in: .rect(cornerRadius: 20))
         )
         .overlay(
-            RoundedRectangle(cornerRadius: 20, style: .continuous)
-                .stroke(AppColors.borderColor, lineWidth: 1)
+            ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                .stroke(AppColors.borderColor, lineWidth: 1)
         )
     }
 
@@ -667,7 +650,7 @@ struct FlashcardReview: View
 
             // resolve user id
             guard let _username = UserSession.currentUsername,
-                  let _userId = dbUserId(for: _username, db: _db) else
+                  let _userId = SetPersistence.dbUserId(for: _username, db: _db) else
             {
                 return
             }
@@ -801,13 +784,7 @@ struct FlashcardReview: View
 
             func _dbUserId(for _username: String, db: OpaquePointer?) -> Int?
             {
-                let _sql = "SELECT id FROM users WHERE username=? LIMIT 1;"
-                var _stmt: OpaquePointer?
-                guard sqlite3_prepare_v2(db, _sql, -1, &_stmt, nil) == SQLITE_OK else { return nil }
-                defer { sqlite3_finalize(_stmt) }
-                sqlite3_bind_text(_stmt, 1, (_username as NSString).utf8String, -1, SQLITE_TRANSIENT)
-                if sqlite3_step(_stmt) == SQLITE_ROW { return Int(sqlite3_column_int64(_stmt, 0)) }
-                return nil
+                return SetPersistence.dbUserId(for: _username, db: db)
             }
             guard let _username = UserSession.currentUsername,
                   let _userId = _dbUserId(for: _username, db: _db) else
@@ -1141,26 +1118,6 @@ struct FlashcardReview: View
         }
     }
 
-    // helper: get user id
-    private func dbUserId(for username: String, db: OpaquePointer?) -> Int?
-    {
-        let _sql = "SELECT id FROM users WHERE username=? LIMIT 1;"
-        var _stmt: OpaquePointer?
-        guard sqlite3_prepare_v2(db, _sql, -1, &_stmt, nil) == SQLITE_OK else
-        {
-            return nil
-        }
-        defer
-        {
-            sqlite3_finalize(_stmt)
-        }
-        sqlite3_bind_text(_stmt, 1, (username as NSString).utf8String, -1, SQLITE_TRANSIENT)
-        if sqlite3_step(_stmt) == SQLITE_ROW
-        {
-            return Int(sqlite3_column_int64(_stmt, 0))
-        }
-        return nil
-    }
 
     // MARK: - Data Loading
     // loads cards from the selected set and prepares the review session state
@@ -1183,14 +1140,25 @@ struct FlashcardReview: View
         }
         DispatchQueue.global(qos: .userInitiated).async
         {
-            do { _ = try DatabaseManager.ensureDatabaseExists() } catch { }
+            do
+            {
+                _ = try DatabaseManager.ensureDatabaseExists()
+            }
+            catch
+            {
+                DispatchQueue.main.async
+                {
+                    self.isLoading = false
+                }
+                return
+            }
             var _db: OpaquePointer?
             if sqlite3_open(DatabaseManager.databaseURL.path, &_db) == SQLITE_OK
             {
                 defer { if let _db { sqlite3_close(_db) } }
                 _ = sqlite3_exec(_db, "PRAGMA foreign_keys = ON;", nil, nil, nil)
                 guard let _username = UserSession.currentUsername else { return }
-                if let _uid = dbUserId(for: _username, db: _db)
+                if let _uid = SetPersistence.dbUserId(for: _username, db: _db)
                 {
                     var _setId: Int64 = 0
                     var _stmt: OpaquePointer?
@@ -1226,9 +1194,69 @@ struct FlashcardReview: View
 
             let _loaded = MarkupParser.loadFlashcardsWithMarkupAndMedia(fileURL: _setURL)
             
+            // convert tuples to Flashcard objects for adaptive selection
+            // Note: We convert AttributedString to plain String since AdaptiveCardSelector
+            // uses plainTerm/plainDefinition for matching (which strip markup anyway)
+            let _flashcardsForSelection = _loaded.map { tuple in
+                Flashcard(
+                    term: String(tuple.term.characters),
+                    definition: String(tuple.definition.characters),
+                    termMediaPath: tuple.termMediaPath,
+                    definitionMediaPath: tuple.definitionMediaPath
+                )
+            }
+            
+            // use adaptive selection to order cards if we have user/set data
+            var _orderedCards = _loaded
+            if let _uid = self.sessionUserId, let _setId = self.sessionSetId, _setId != 0
+            {
+                let _flashcardIdMapping = AdaptiveCardSelector.createFlashcardIdMapping(
+                    userId: _uid,
+                    setId: _setId,
+                    flashcards: _flashcardsForSelection
+                )
+                let _sm2Snapshots = AdaptiveCardSelector.prefetchSM2Data(
+                    userId: _uid,
+                    setId: _setId
+                )
+                
+                // select all cards but in adaptive order (most urgent first)
+                let _selectedFlashcards = AdaptiveCardSelector.selectCards(
+                    flashcards: _flashcardsForSelection,
+                    flashcardIdMapping: _flashcardIdMapping,
+                    sm2Snapshots: _sm2Snapshots,
+                    count: _flashcardsForSelection.count,
+                    targetDifficulty: 0.7
+                )
+                
+                // create a mapping from Flashcard to original tuple for preserving formatting
+                var _originalTuplesByContent: [String: (term: AttributedString, definition: AttributedString, termMediaPath: String?, definitionMediaPath: String?)] = [:]
+                for _tuple in _loaded
+                {
+                    let _key = "\(String(_tuple.term.characters))|\(String(_tuple.definition.characters))"
+                    _originalTuplesByContent[_key] = _tuple
+                }
+                
+                // convert selected Flashcard objects back to tuples, preserving original formatting
+                _orderedCards = _selectedFlashcards.compactMap { flashcard in
+                    let _key = "\(flashcard.plainTerm)|\(flashcard.plainDefinition)"
+                    if let _original = _originalTuplesByContent[_key]
+                    {
+                        return _original
+                    }
+                    // fallback: create new AttributedString from plain text (no formatting)
+                    return (
+                        term: AttributedString(flashcard.term),
+                        definition: AttributedString(flashcard.definition),
+                        termMediaPath: flashcard.termMediaPath,
+                        definitionMediaPath: flashcard.definitionMediaPath
+                    )
+                }
+            }
+            
             // collect all media paths for preloading
             var _allMediaPaths: [String] = []
-            for _card in _loaded
+            for _card in _orderedCards
             {
                 if let _termPath = _card.termMediaPath, !_termPath.isEmpty
                 {
@@ -1245,8 +1273,8 @@ struct FlashcardReview: View
             
             DispatchQueue.main.async
             {
-                self.cards = _loaded.map { ($0.term, $0.definition) }
-                self.cardMedia = _loaded.map { ($0.termMediaPath, $0.definitionMediaPath) }
+                self.cards = _orderedCards.map { ($0.term, $0.definition) }
+                self.cardMedia = _orderedCards.map { ($0.termMediaPath, $0.definitionMediaPath) }
                 
                 self.selections = Array(repeating: nil, count: _loaded.count)
                 self.sessionCommitted = false

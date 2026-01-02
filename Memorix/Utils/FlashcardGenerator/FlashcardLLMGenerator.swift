@@ -10,7 +10,7 @@ class FlashcardLLMGenerator
 {
     private let _modelConfiguration = LLMRegistry.qwen2_5_7b
     private let _generateParameters = GenerateParameters(
-        maxTokens: 800,
+        maxTokens: 4000,
         temperature: 0.4
     )
     
@@ -21,6 +21,7 @@ class FlashcardLLMGenerator
     }
     
     private var _loadState = LoadState.idle
+    private var _isUnloading = false
     public var downloadProgress: Double = 0.0
     public var isDownloading: Bool = false
     public static let shared = FlashcardLLMGenerator()
@@ -97,17 +98,21 @@ class FlashcardLLMGenerator
         """
         
         let _chat: [Chat.Message] =
-            [
-                .system(_systemPrompt),
-                .user(_userPrompt)
-            ]
+        [
+            .system(_systemPrompt),
+            .user(_userPrompt)
+        ]
         
         let _userInput = UserInput(chat: _chat)
         
         let _response = try await _modelContainer.perform
         {
             (_context: ModelContext) -> String in
+            try Task.checkCancellation()
+            
             let _lmInput = try await _context.processor.prepare(input: _userInput)
+            
+            try Task.checkCancellation()
             
             let _stream = try MLXLMCommon.generate(
                 input: _lmInput,
@@ -118,19 +123,18 @@ class FlashcardLLMGenerator
             var _fullResponse = ""
             for await _generation in _stream
             {
+                try Task.checkCancellation()
+                
                 if case .chunk(let _chunk) = _generation
                 {
                     _fullResponse += _chunk
+                    try Task.checkCancellation()
                 }
             }
-            
-            print("🔵 [FlashcardLLMGenerator] Raw LLM response length: \(_fullResponse.count)")
-            print("🔵 [FlashcardLLMGenerator] Raw LLM response (first 500 chars): \(String(_fullResponse.prefix(500)))")
             
             return _fullResponse
         }
         
-        print("🔵 [FlashcardLLMGenerator] Starting JSON parsing...")
         return try parseFlashcardJSON(_response)
     }
     
@@ -150,7 +154,7 @@ class FlashcardLLMGenerator
     
     private func loadModel() async throws -> ModelContainer
     {
-        MLX.GPU.set(cacheLimit: 100 * 1024 * 1024)  // 100MB for 7B model
+        MLX.GPU.set(cacheLimit: 100 * 1024 * 1024)
         
         await MainActor.run
         {
@@ -180,36 +184,46 @@ class FlashcardLLMGenerator
         return _container
     }
     
-    // simple method to release the model and free memory
     func unloadModel()
     {
-        _loadState = .idle
+        // prevents multiple simultaneous unload calls
+        guard !_isUnloading else { return }
+        
+        _isUnloading = true
+        defer { _isUnloading = false }
+        
+        switch _loadState
+        {
+        case .idle:
+            // already unloaded, nothing to do
+            return
+            
+        case .loaded:
+            _loadState = .idle
+            
+            autoreleasepool
+            {
+                // helps force memory cleanup
+            }
+        }
     }
     
     private func parseFlashcardJSON(_ response: String) throws -> [(String, String)]
     {
-        print("🟡 [parseFlashcardJSON] Input length: \(response.count)")
-        
         var _cleaned = response.trimmingCharacters(in: .whitespacesAndNewlines)
-        print("🟡 [parseFlashcardJSON] After trim length: \(_cleaned.count)")
         
-        // try to extract json from markdown code blocks if present
         if _cleaned.contains("```")
         {
-            print("🟡 [parseFlashcardJSON] Found markdown code blocks")
             if let _codeStart = _cleaned.range(of: "```json")
             {
                 let _afterStart = String(_cleaned[_codeStart.upperBound...])
                 if let _codeEnd = _afterStart.range(of: "```")
                 {
                     _cleaned = String(_afterStart[..<_codeEnd.lowerBound]).trimmingCharacters(in: .whitespacesAndNewlines)
-                    print("🟡 [parseFlashcardJSON] Extracted from ```json block, length: \(_cleaned.count)")
                 }
                 else
                 {
-                    // no closing ```, just take everything after ```json
                     _cleaned = _afterStart.trimmingCharacters(in: .whitespacesAndNewlines)
-                    print("🟡 [parseFlashcardJSON] No closing ``` found, using rest of content, length: \(_cleaned.count)")
                 }
             }
             else if let _codeStart = _cleaned.range(of: "```")
@@ -218,29 +232,21 @@ class FlashcardLLMGenerator
                 if let _codeEnd = _afterStart.range(of: "```")
                 {
                     _cleaned = String(_afterStart[..<_codeEnd.lowerBound]).trimmingCharacters(in: .whitespacesAndNewlines)
-                    print("🟡 [parseFlashcardJSON] Extracted from ``` block, length: \(_cleaned.count)")
                 }
                 else
                 {
-                    // no closing ```, just take everything after ```
                     _cleaned = _afterStart.trimmingCharacters(in: .whitespacesAndNewlines)
-                    print("🟡 [parseFlashcardJSON] No closing ``` found, using rest of content, length: \(_cleaned.count)")
                 }
             }
         }
         
-        // try to find json array boundaries
         guard let _jsonStart = _cleaned.range(of: "[") else
         {
-            print("🔴 [parseFlashcardJSON] ERROR: No '[' found in response")
-            print("🔴 [parseFlashcardJSON] First 200 chars: \(String(_cleaned.prefix(200)))")
             throw FlashcardGenerationError.invalidJSON
         }
         
         _cleaned = String(_cleaned[_jsonStart.lowerBound...])
-        print("🟡 [parseFlashcardJSON] Found '[' at start, length: \(_cleaned.count)")
         
-        // find the matching closing bracket by counting brackets and braces
         var _bracketCount = 0
         var _braceCount = 0
         var _endIndex: String.Index? = nil
@@ -300,33 +306,103 @@ class FlashcardLLMGenerator
         if let _end = _endIndex
         {
             _cleaned = String(_cleaned[..<_end])
-            print("🟡 [parseFlashcardJSON] Found matching ']' by bracket counting, length: \(_cleaned.count)")
         }
         else if let _jsonEnd = _cleaned.range(of: "]", options: .backwards)
         {
             _cleaned = String(_cleaned[..<_jsonEnd.upperBound])
-            print("🟡 [parseFlashcardJSON] Found ']' at end (fallback), length: \(_cleaned.count)")
         }
         else
         {
-            print("🔴 [parseFlashcardJSON] ERROR: No matching ']' found in response")
-            print("🔴 [parseFlashcardJSON] Bracket count: \(_bracketCount), Brace count: \(_braceCount)")
-            print("🔴 [parseFlashcardJSON] Last 500 chars: \(String(_cleaned.suffix(500)))")
-            throw FlashcardGenerationError.invalidJSON
+            // response may be truncated, try to extract complete objects
+            var _extractedObjects: [String] = []
+            var _currentObject = ""
+            var _objectBraceCount = 0
+            var _inString = false
+            var _escapeNext = false
+            
+            for _char in _cleaned
+            {
+                if _escapeNext
+                {
+                    _currentObject.append(_char)
+                    _escapeNext = false
+                    continue
+                }
+                
+                if _char == "\\"
+                {
+                    _currentObject.append(_char)
+                    _escapeNext = true
+                    continue
+                }
+                
+                if _char == "\"" && !_escapeNext
+                {
+                    _inString.toggle()
+                    _currentObject.append(_char)
+                    continue
+                }
+                
+                if _inString
+                {
+                    _currentObject.append(_char)
+                    continue
+                }
+                
+                if _char == "{"
+                {
+                    if _objectBraceCount == 0
+                    {
+                        _currentObject = "{"
+                    }
+                    else
+                    {
+                        _currentObject.append(_char)
+                    }
+                    _objectBraceCount += 1
+                }
+                else if _char == "}"
+                {
+                    _currentObject.append(_char)
+                    _objectBraceCount -= 1
+                    
+                    if _objectBraceCount == 0
+                    {
+                        if _currentObject.contains("\"term\"") && _currentObject.contains("\"definition\"")
+                        {
+                            _extractedObjects.append(_currentObject)
+                        }
+                        _currentObject = ""
+                    }
+                }
+                else if _objectBraceCount > 0
+                {
+                    _currentObject.append(_char)
+                }
+            }
+            
+            if _extractedObjects.count > 0
+            {
+                let _reconstructedJSON = "[" + _extractedObjects.joined(separator: ", ") + "]"
+                _cleaned = _reconstructedJSON
+            }
+            else
+            {
+                throw FlashcardGenerationError.invalidJSON
+            }
         }
         
-        print("🟡 [parseFlashcardJSON] Final cleaned string (first 300 chars): \(String(_cleaned.prefix(300)))")
-        
-        // fix malformed json where arrays are used instead of objects
-        // convert ["term", "definition"] to {"term": "term", "definition": "definition"}
+        // converts array format ["term", "definition"] to object format
         let _arrayPattern = #"\["([^"]+)",\s*"([^"]+)"\]"#
-        var _regex: NSRegularExpression? = nil
+        var _regex: NSRegularExpression?
+        
         do
         {
             _regex = try NSRegularExpression(pattern: _arrayPattern, options: [])
         }
         catch
         {
+            // pattern is hardcoded so shouldn't fail, but handle it anyway
         }
         
         if let _regex = _regex
@@ -339,7 +415,6 @@ class FlashcardLLMGenerator
             {
                 var _fixedJson = _cleaned
                 
-                // replace from end to start to preserve indices
                 for _match in _matches.reversed()
                 {
                     if _match.numberOfRanges == 3
@@ -351,20 +426,16 @@ class FlashcardLLMGenerator
                     }
                 }
                 
-                print("🟡 [parseFlashcardJSON] Fixed \(_matches.count) array items to objects")
                 _cleaned = _fixedJson
             }
         }
         
         guard let _data = _cleaned.data(using: .utf8) else
         {
-            print("🔴 [parseFlashcardJSON] ERROR: Failed to convert to UTF-8 data")
             throw FlashcardGenerationError.invalidJSON
         }
         
-        // try parsing json
-        var _jsonArray: [Any]? = nil
-        var _parseError: String? = nil
+        var _jsonArray: [Any]?
         
         do
         {
@@ -373,102 +444,64 @@ class FlashcardLLMGenerator
             if let _dictArray = _parsed as? [[String: Any]]
             {
                 _jsonArray = _dictArray
-                print("🟢 [parseFlashcardJSON] Successfully parsed JSON as array of dictionaries, found \(_dictArray.count) items")
             }
             else if let _array = _parsed as? [Any]
             {
                 _jsonArray = _array
-                print("🟡 [parseFlashcardJSON] JSON parsed as array but items may be mixed format, found \(_array.count) items")
-            }
-            else
-            {
-                print("🟡 [parseFlashcardJSON] JSON parsed but not an array")
             }
         }
-        catch let _error as NSError
+        catch
         {
-            _parseError = _error.localizedDescription
-            print("🟡 [parseFlashcardJSON] Initial parse failed: \(_error.localizedDescription)")
+            // parse error occurred, will be handled by nil check below
         }
         
         if _jsonArray == nil
         {
-            // try to fix common json issues
-            print("🟡 [parseFlashcardJSON] Attempting to fix JSON...")
             var _fixed = _cleaned
             
-            // remove trailing commas before closing brackets
+            // removes trailing commas before brackets/braces
             _fixed = _fixed.replacingOccurrences(
                 of: ",\\s*\\]",
                 with: "]",
                 options: .regularExpression
             )
-            
-            // remove trailing commas before closing braces
             _fixed = _fixed.replacingOccurrences(
                 of: ",\\s*\\}",
                 with: "}",
                 options: .regularExpression
             )
             
-            // fix missing closing quotes - most common case: "definition": "text} -> "definition": "text"}
-            // this handles the case where the closing quote is missing before the closing brace
+            // fixes missing closing quotes - LLM sometimes forgets them
             _fixed = _fixed.replacingOccurrences(
                 of: "\"definition\":\\s*\"([^\"]+?)\\}\\s*\\]",
                 with: "\"definition\": \"$1\"}\\s*]",
                 options: .regularExpression
             )
-            
-            // fix missing closing quote before closing brace in any string value
-            // pattern: "key": "value} -> "key": "value"}
             _fixed = _fixed.replacingOccurrences(
                 of: "\"([^\"]+)\":\\s*\"([^\"]+?)\\}\\s*\"",
                 with: "\"$1\": \"$2\"}\\s*\"",
                 options: .regularExpression
             )
-            
-            // fix missing closing quote at the very end before closing bracket
-            // pattern: text}] -> text"}]
             _fixed = _fixed.replacingOccurrences(
                 of: "([^\"\\]\\}\"])\\}\\s*\\]\\s*$",
                 with: "$1\"}\\s*]",
                 options: .regularExpression
             )
-            
-            // fix missing closing quote before closing brace when followed by bracket
-            // pattern: "text}] -> "text"}]
             _fixed = _fixed.replacingOccurrences(
                 of: "\"([^\"]+?)\\}\\s*\\]",
                 with: "\"$1\"}\\s*]",
                 options: .regularExpression
             )
-            
-            // fix missing closing quote in definition value at end of array
-            // pattern: "definition": "text}] -> "definition": "text"}]
-            // this is the specific case from the error - missing quote before }]
             _fixed = _fixed.replacingOccurrences(
                 of: "\"definition\":\\s*\"([^\"]+?)\\}\\s*\\]\\s*$",
                 with: "\"definition\": \"$1\"}\\s*]",
                 options: .regularExpression
             )
-            
-            // fix missing closing quote before closing brace (more general)
-            // pattern: "key": "value} -> "key": "value"}
-            _fixed = _fixed.replacingOccurrences(
-                of: "\"([^\"]+)\":\\s*\"([^\"]+?)\\}\\s*\"",
-                with: "\"$1\": \"$2\"}\\s*\"",
-                options: .regularExpression
-            )
-            
-            // fix missing closing quote before closing bracket at end
-            // pattern: "text}] -> "text"}]
             _fixed = _fixed.replacingOccurrences(
                 of: "\"([^\"]+?)\\}\\s*\\]\\s*$",
                 with: "\"$1\"}\\s*]",
                 options: .regularExpression
             )
-            
-            print("🟡 [parseFlashcardJSON] Fixed string (first 300 chars): \(String(_fixed.prefix(300)))")
             
             if let _fixedData = _fixed.data(using: .utf8)
             {
@@ -479,116 +512,64 @@ class FlashcardLLMGenerator
                     if let _dictArray = _parsed as? [[String: Any]]
                     {
                         _jsonArray = _dictArray
-                        print("🟢 [parseFlashcardJSON] Successfully parsed fixed JSON as array of dictionaries, found \(_dictArray.count) items")
                     }
                     else if let _array = _parsed as? [Any]
                     {
                         _jsonArray = _array
-                        print("🟡 [parseFlashcardJSON] Fixed JSON parsed as array but items may be mixed format, found \(_array.count) items")
                     }
                 }
-                catch let _error as NSError
+                catch
                 {
-                    print("🔴 [parseFlashcardJSON] Fixed parse also failed: \(_error.localizedDescription)")
-                    _parseError = _error.localizedDescription
+                    // parse error occurred, will be handled by nil check below
                 }
             }
         }
         
         guard let _jsonArray = _jsonArray else
         {
-            print("🔴 [parseFlashcardJSON] ERROR: All parsing attempts failed")
-            if let _error = _parseError
-            {
-                print("🔴 [parseFlashcardJSON] Last error: \(_error)")
-            }
-            print("🔴 [parseFlashcardJSON] Full cleaned response: \(_cleaned)")
             throw FlashcardGenerationError.invalidJSON
         }
         
         var _flashcards: [(String, String)] = []
         
-        print("🟡 [parseFlashcardJSON] Processing \(_jsonArray.count) JSON items")
-        
-        for (_index, _item) in _jsonArray.enumerated()
+        for (_, _item) in _jsonArray.enumerated()
         {
             var _term: String? = nil
             var _definition: String? = nil
             
-            // try to get term and definition from object
-            if let _dict = _item as? [String: Any],
-               let _termStr = _dict["term"] as? String,
-               let _defStr = _dict["definition"] as? String
+            // tries object format first
+            if let _dict = _item as? [String: Any]
             {
-                _term = _termStr
-                _definition = _defStr
+                _term = _dict["term"] as? String
+                _definition = _dict["definition"] as? String
             }
-            // handle case where item is actually an array [term, definition]
-            else if let _array = _item as? [Any],
-                    _array.count >= 2
+            // falls back to array format if needed
+            else if let _array = _item as? [Any], _array.count >= 2
             {
-                if let _termStr = _array[0] as? String,
-                   let _defStr = _array[1] as? String
-                {
-                    print("🟡 [parseFlashcardJSON] Item \(_index) is array format, converting to object")
-                    _term = _termStr
-                    _definition = _defStr
-                }
-            }
-            else
-            {
-                print("🟡 [parseFlashcardJSON] Item \(_index) missing term or definition, skipping. Item type: \(type(of: _item))")
-                continue
+                _term = _array[0] as? String
+                _definition = _array[1] as? String
             }
             
-            guard let _finalTerm = _term,
-                  let _finalDef = _definition else
+            guard let _finalTerm = _term, let _finalDef = _definition else
             {
                 continue
             }
             
-            let _trimmedTerm = _finalTerm.trimmingCharacters(in: CharacterSet.whitespacesAndNewlines)
-            let _trimmedDef = _finalDef.trimmingCharacters(in: CharacterSet.whitespacesAndNewlines)
+            let _trimmedTerm = _finalTerm.trimmingCharacters(in: .whitespacesAndNewlines)
+            let _trimmedDef = _finalDef.trimmingCharacters(in: .whitespacesAndNewlines)
             
             if !_trimmedTerm.isEmpty && !_trimmedDef.isEmpty
             {
                 _flashcards.append((_trimmedTerm, _trimmedDef))
-                print("🟢 [parseFlashcardJSON] Added flashcard \(_flashcards.count): '\(_trimmedTerm.prefix(30))...'")
-            }
-            else
-            {
-                print("🟡 [parseFlashcardJSON] Item \(_index) has empty term or definition after trimming")
             }
         }
         
         if _flashcards.isEmpty
         {
-            print("🔴 [parseFlashcardJSON] ERROR: No valid flashcards extracted from JSON array")
             throw FlashcardGenerationError.noFlashcardsFound
         }
         
-        print("🟢 [parseFlashcardJSON] Successfully extracted \(_flashcards.count) flashcards")
         return _flashcards
-    }
-}
-
-enum FlashcardGenerationError: Error
-{
-    case emptyInput
-    case invalidJSON
-    case noFlashcardsFound
-    
-    var localizedDescription: String
-    {
-        switch self
-        {
-        case .emptyInput:
-            return "Input notes are empty."
-        case .invalidJSON:
-            return "Failed to parse flashcard data. Please try again - the model response format may vary."
-        case .noFlashcardsFound:
-            return "No flashcards could be extracted from the notes."
-        }
     }
 }
 

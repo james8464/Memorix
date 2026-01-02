@@ -36,67 +36,70 @@ struct StreakDetailView: View
             AppColors.background
                 .ignoresSafeArea()
             
-            RoundedRectangle(cornerRadius: 24, style: .continuous)
+            ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)
                 .fill(.ultraThinMaterial)
                 .overlay(
-                    RoundedRectangle(cornerRadius: 24, style: .continuous)
+                    ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)
                         .stroke(AppColors.borderColor, lineWidth: 1)
                 )
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             
-            VStack(alignment: .leading, spacing: 20)
+            ScrollView(showsIndicators: false)
             {
-                // stats section - clean, minimal design like Duolingo (no card backgrounds)
-                HStack(spacing: 40)
+                VStack(alignment: .leading, spacing: 32)
                 {
-                    // streak stat - clean text display
-                    VStack(alignment: .leading, spacing: 4)
+                    // header stats section with improved typography hierarchy
+                    HStack(spacing: 48)
                     {
-                        Text("\(streak)")
-                            .font(.system(size: 56, weight: .bold))
-                            .foregroundStyle(streak > 0 ? .red : AppColors.textOpacity60)
+                        // streak stat
+                        VStack(alignment: .leading, spacing: 8)
+                        {
+                            Text("\(streak)")
+                                .font(.system(size: 64, weight: .bold, design: .rounded))
+                                .foregroundStyle(streak > 0 ? .red : AppColors.textOpacity60)
+                            
+                            Text(streak == 1 ? "Day Streak" : "Days Streak")
+                                .font(.title3)
+                                .fontWeight(.medium)
+                                .foregroundStyle(AppColors.textOpacity70)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
                         
-                        Text(streak == 1 ? "Day Streak" : "Days Streak")
-                            .font(.system(size: 15, weight: .medium))
-                            .foregroundStyle(AppColors.textOpacity70)
+                        // active days stat
+                        VStack(alignment: .trailing, spacing: 8)
+                        {
+                            Text("\(activeDays.count)")
+                                .font(.system(size: 64, weight: .bold, design: .rounded))
+                                .foregroundStyle(AppColors.accentColor)
+                            
+                            Text("Total Active Days")
+                                .font(.title3)
+                                .fontWeight(.medium)
+                                .foregroundStyle(AppColors.textOpacity70)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .trailing)
                     }
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 32)
+                    .padding(.top, 32)
+                    .padding(.trailing, 60) // extra trailing padding to avoid close button overlap
                     
-                    // active days stat - clean text display
-                    VStack(alignment: .trailing, spacing: 4)
+                    // calendar view section with improved spacing
+                    VStack(alignment: .leading, spacing: 16)
                     {
-                        Text("\(activeDays.count)")
-                            .font(.system(size: 56, weight: .bold))
-                            .foregroundStyle(AppColors.accentColor)
+                        Text("Activity Calendar")
+                            .font(.title2)
+                            .fontWeight(.semibold)
+                            .foregroundStyle(AppColors.primaryText)
                         
-                        Text("Total Active Days")
-                            .font(.system(size: 15, weight: .medium))
-                            .foregroundStyle(AppColors.textOpacity70)
+                        CalendarView(activeDays: activeDays)
                     }
-                    .frame(maxWidth: .infinity, alignment: .trailing)
+                    .padding(.horizontal, 32)
+                    .padding(.bottom, 32)
                 }
-                .padding(.leading, 24)
-                .padding(.trailing, 60) // extra trailing padding to avoid close button overlap
-                .padding(.top, 24)
-                
-                // calendar view section
-                VStack(alignment: .leading, spacing: 12)
-                {
-                    Text("Activity Calendar")
-                        .font(.system(size: 20, weight: .semibold))
-                        .foregroundStyle(AppColors.primaryText)
-                    
-                    CalendarView(activeDays: activeDays)
-                }
-                .padding(.horizontal, 24)
-                .padding(.bottom, 24)
             }
             
-            // close button in top trailing corner - positioned clearly outside stat cards
-            Button(action:
-            {
-                dismiss()
-            })
+            // Close button in top trailing corner
+            Button(action: { dismiss() })
             {
                 Image(systemName: "xmark")
                     .foregroundStyle(AppColors.textOpacity85)
@@ -116,9 +119,8 @@ struct StreakDetailView: View
             .padding(.top, 24)
             .padding(.trailing, 24)
         }
-        .frame(width: 700, height: 600)
+        .frame(width: 720, height: 640)
     }
-    
 }
 
 // MARK: - Calendar View
@@ -183,12 +185,10 @@ private struct CalendarView: View
                 }
             .padding(18)
         .background(
-                RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .fill(Color.clear)
+                ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                .fill(Color.clear)
                     .glassEffect(.regular, in: .rect(cornerRadius: 14))
                 .overlay(
-                        RoundedRectangle(cornerRadius: 14, style: .continuous)
-                        .stroke(AppColors.borderColor, lineWidth: 1)
+                        ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                        .stroke(AppColors.borderColor, lineWidth: 1)
                 )
         )
         }
@@ -335,52 +335,57 @@ struct QuestionsDetailView: View
             AppColors.background
                 .ignoresSafeArea()
             
-            RoundedRectangle(cornerRadius: 24, style: .continuous)
+            ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)
                 .fill(.ultraThinMaterial)
                 .overlay(
-                    RoundedRectangle(cornerRadius: 24, style: .continuous)
+                    ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)
                         .stroke(AppColors.borderColor, lineWidth: 1)
                 )
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             
             ScrollView(showsIndicators: false)
             {
-                VStack(alignment: .leading, spacing: 24)
+                VStack(alignment: .leading, spacing: 32)
                 {
-                    // header stats
-                    HStack(spacing: 32)
+                    // header stats with improved typography
+                    HStack(spacing: 48)
                     {
-                        VStack(alignment: .leading, spacing: 4)
+                        VStack(alignment: .leading, spacing: 8)
                         {
                             Text(formatNumber(totalQuestions))
-                                .font(.system(size: 48, weight: .bold))
+                                .font(.system(size: 64, weight: .bold, design: .rounded))
                                 .foregroundStyle(AppColors.primaryText)
                             
                             Text("Total Questions")
-                                .font(.headline)
+                                .font(.title3)
+                                .fontWeight(.medium)
                                 .foregroundStyle(AppColors.textOpacity70)
                         }
+                        .frame(maxWidth: .infinity, alignment: .leading)
                         
                         Spacer()
                         
-                        VStack(alignment: .trailing, spacing: 4)
+                        VStack(alignment: .trailing, spacing: 8)
                         {
                             Text(formatTime(totalMinutes))
-                                .font(.system(size: 48, weight: .bold))
+                                .font(.system(size: 64, weight: .bold, design: .rounded))
                                 .foregroundStyle(AppColors.accentColor)
                             
                             Text("Time Played")
-                                .font(.headline)
+                                .font(.title3)
+                                .fontWeight(.medium)
                                 .foregroundStyle(AppColors.textOpacity70)
                         }
+                        .frame(maxWidth: .infinity, alignment: .trailing)
                     }
-                    .padding(.horizontal, 24)
-                    .padding(.top, 24)
+                    .padding(.horizontal, 32)
+                    .padding(.top, 32)
+                    .padding(.trailing, 60) // extra trailing padding to avoid close button overlap
                     
                     // breakdown by game mode
                     if let _breakdown = breakdown
                     {
-                        VStack(alignment: .leading, spacing: 16)
+                        VStack(alignment: .leading, spacing: 20)
                         {
                             Text("Breakdown by Mode")
                                 .font(.title2)
@@ -409,19 +414,32 @@ struct QuestionsDetailView: View
                                     icon: "square.grid.3x3",
                                     color: .purple
                                 )
+                                
+                                breakdownRow(
+                                    title: "Memory Ladder",
+                                    count: _breakdown.memoryLadder,
+                                    icon: "brain.head.profile",
+                                    color: .orange
+                                )
+                                
+                                breakdownRow(
+                                    title: "Tic Tac Toe",
+                                    count: _breakdown.ticTacToe,
+                                    icon: "gamecontroller",
+                                    color: .pink
+                                )
                             }
                         }
-                        .padding(.horizontal, 24)
-                        .padding(.bottom, 24)
+                        .padding(.horizontal, 32)
+                        .padding(.bottom, 32)
                     }
                     else
                     {
                         ProgressView()
                             .frame(maxWidth: .infinity)
-                            .padding()
+                            .padding(.vertical, 40)
                     }
                 }
-                .padding(.vertical, 20)
             }
             
             // Close button in top trailing corner
@@ -442,13 +460,14 @@ struct QuestionsDetailView: View
                     )
             }
             .buttonStyle(.plain)
-            .padding([.top, .trailing], 16)
+            .padding(.top, 24)
+            .padding(.trailing, 24)
         }
-        .frame(width: 700, height: 600)
-            .onAppear
-            {
-                loadBreakdown()
-            }
+        .frame(width: 720, height: 640)
+        .onAppear
+        {
+            loadBreakdown()
+        }
     }
     
     private func loadBreakdown()
@@ -484,6 +503,8 @@ struct QuestionsDetailView: View
                 var _fr = 0
                 var _quiz = 0
                 var _blocks = 0
+                var _memoryLadder = 0
+                var _ticTacToe = 0
                 
                 // flashcard review
                 let _frSql = "SELECT COALESCE(SUM(cards_reviewed), 0) FROM flashcard_review_sessions WHERE user_id=? AND ended_at IS NOT NULL;"
@@ -512,10 +533,41 @@ struct QuestionsDetailView: View
                     sqlite3_finalize(_stmt)
                 }
                 
+                // memory ladder - count from ladder_round_items
+                let _mlSql = """
+                    SELECT COALESCE(COUNT(*), 0) 
+                    FROM ladder_round_items lri
+                    INNER JOIN ladder_rounds lr ON lri.round_id = lr.id
+                    INNER JOIN ladder_sessions ls ON lr.session_id = ls.id
+                    WHERE ls.user_id = ? AND ls.ended_at IS NOT NULL;
+                """
+                if sqlite3_prepare_v2(_db, _mlSql, -1, &_stmt, nil) == SQLITE_OK
+                {
+                    sqlite3_bind_int64(_stmt, 1, _userId)
+                    if sqlite3_step(_stmt) == SQLITE_ROW { _memoryLadder = Int(sqlite3_column_int64(_stmt, 0)) }
+                    sqlite3_finalize(_stmt)
+                }
+                
+                // tic tac toe - count remediation_count (questions asked during games)
+                let _tttSql = """
+                    SELECT COALESCE(SUM(remediation_count), 0) 
+                    FROM ttt_games tg
+                    INNER JOIN ttt_sessions ts ON tg.session_id = ts.id
+                    WHERE ts.user_id = ? AND ts.ended_at IS NOT NULL;
+                """
+                if sqlite3_prepare_v2(_db, _tttSql, -1, &_stmt, nil) == SQLITE_OK
+                {
+                    sqlite3_bind_int64(_stmt, 1, _userId)
+                    if sqlite3_step(_stmt) == SQLITE_ROW { _ticTacToe = Int(sqlite3_column_int64(_stmt, 0)) }
+                    sqlite3_finalize(_stmt)
+                }
+                
                 let _breakdown = QuestionBreakdown(
                     flashcardReview: _fr,
                     quiz: _quiz,
-                    blocks: _blocks
+                    blocks: _blocks,
+                    memoryLadder: _memoryLadder,
+                    ticTacToe: _ticTacToe
                 )
                 
                 DispatchQueue.main.async
@@ -534,12 +586,18 @@ struct QuestionsDetailView: View
     {
         HStack(spacing: 16)
         {
-            Image(systemName: icon)
-                .font(.system(size: 24, weight: .semibold))
-                .foregroundStyle(color)
-                .frame(width: 40)
+            ZStack
+            {
+                Circle()
+                    .fill(color.opacity(0.15))
+                    .frame(width: 44, height: 44)
+                
+                Image(systemName: icon)
+                    .font(.system(size: 20, weight: .semibold))
+                    .foregroundStyle(color)
+            }
             
-            VStack(alignment: .leading, spacing: 2)
+            VStack(alignment: .leading, spacing: 4)
             {
                 Text(title)
                     .font(.headline)
@@ -557,12 +615,12 @@ struct QuestionsDetailView: View
                 .fontWeight(.bold)
                 .foregroundStyle(color)
         }
-        .padding(16)
+        .padding(20)
         .background(
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
+            ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)
                 .fill(.ultraThinMaterial)
                 .overlay(
-                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)
                         .stroke(AppColors.borderColor, lineWidth: 1)
                 )
         )
@@ -611,6 +669,8 @@ private struct QuestionBreakdown
     let flashcardReview: Int
     let quiz: Int
     let blocks: Int
+    let memoryLadder: Int
+    let ticTacToe: Int
 }
 
 // MARK: - Achievement Detail View
@@ -623,31 +683,57 @@ struct AchievementDetailView: View
     
     var body: some View
     {
-        NavigationStack
+        ZStack(alignment: .topTrailing)
         {
-            VStack(spacing: 24)
+            AppColors.background
+                .ignoresSafeArea()
+            
+            ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)
+                .fill(.ultraThinMaterial)
+                .overlay(
+                    ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)
+                        .stroke(AppColors.borderColor, lineWidth: 1)
+                )
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            
+            VStack(spacing: 0)
             {
                 Spacer()
                 
-                // achievement card (full size)
-                VStack(spacing: 16)
+                // achievement card with improved design
+                VStack(spacing: 24)
                 {
                     ZStack
                     {
                         Circle()
-                            .fill(.ultraThinMaterial)
-                            .overlay(Circle().stroke(AppColors.borderColor, lineWidth: 1))
-                            .frame(width: 140, height: 140)
+                            .fill(
+                                LinearGradient(
+                                    colors: [
+                                        AppColors.accentColor.opacity(0.2),
+                                        AppColors.accentColor.opacity(0.1)
+                                    ],
+                                    startPoint: .topLeading,
+                                    endPoint: .bottomTrailing
+                                )
+                            )
+                            .overlay(
+                                Circle()
+                                    .stroke(
+                                        AppColors.accentColor.opacity(0.3),
+                                        lineWidth: 2
+                                    )
+                            )
+                            .frame(width: 160, height: 160)
                         
                         Image(systemName: achievement.icon)
-                            .font(.system(size: 52, weight: .semibold))
+                            .font(.system(size: 64, weight: .semibold))
                             .foregroundStyle(AppColors.accentColor)
                     }
                     
-                    VStack(alignment: .center, spacing: 8)
+                    VStack(alignment: .center, spacing: 12)
                     {
                         Text(achievement.title)
-                            .font(.system(size: 28, weight: .bold))
+                            .font(.system(size: 32, weight: .bold))
                             .foregroundStyle(AppColors.primaryText)
                             .multilineTextAlignment(.center)
                         
@@ -655,54 +741,75 @@ struct AchievementDetailView: View
                             .font(.title3)
                             .foregroundStyle(AppColors.textOpacity70)
                             .multilineTextAlignment(.center)
-                            .padding(.horizontal)
+                            .padding(.horizontal, 32)
                     }
                     
                     if achievement.points > 0
                     {
-                        Text("\(achievement.points) pts")
-                            .font(.headline)
-                            .padding(.horizontal, 20)
-                            .padding(.vertical, 10)
-                            .background(Capsule().fill(AppColors.accentColor.opacity(0.12)))
-                            .overlay(Capsule().stroke(AppColors.borderColor, lineWidth: 1))
+                        HStack(spacing: 8)
+                        {
+                            Image(systemName: "star.fill")
+                                .font(.system(size: 16, weight: .semibold))
+                                .foregroundStyle(.yellow)
+                            
+                            Text("\(achievement.points) points")
+                                .font(.headline)
+                                .fontWeight(.semibold)
+                        }
+                        .padding(.horizontal, 24)
+                        .padding(.vertical, 12)
+                        .background(
+                            Capsule()
+                                .fill(AppColors.accentColor.opacity(0.15))
+                                .overlay(
+                                    Capsule()
+                                        .stroke(AppColors.accentColor.opacity(0.3), lineWidth: 1)
+                                )
+                        )
                     }
                 }
-                .padding(32)
-                .frame(maxWidth: 400)
+                .padding(40)
+                .frame(maxWidth: 480)
                 .background(
-                    RoundedRectangle(cornerRadius: 24, style: .continuous)
-                        .fill(Color.clear)
-                        .glassEffect(.regular, in: .rect(cornerRadius: 24))
+                    ConcentricRectangle(corners: .concentric(minimum: 28), isUniform: true)
+                        .fill(.ultraThinMaterial)
                         .overlay(
-                            RoundedRectangle(cornerRadius: 24, style: .continuous)
+                            ConcentricRectangle(corners: .concentric(minimum: 28), isUniform: true)
                                 .stroke(AppColors.borderColor, lineWidth: 1)
                         )
                         .shadow(
                             color: AppColors.textShadowColor,
-                            radius: 24,
+                            radius: 32,
                             x: 0,
-                            y: 16
+                            y: 20
                         )
                 )
                 
                 Spacer()
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(AppColors.background)
-            .navigationTitle("Achievement")
-            .toolbar
+            
+            // Close button in top trailing corner
+            Button(action: { dismiss() })
             {
-                ToolbarItem(placement: .cancellationAction)
-                {
-                    Button("Done")
-                    {
-                        dismiss()
-                    }
-                }
+                Image(systemName: "xmark")
+                    .foregroundStyle(AppColors.textOpacity85)
+                    .font(.system(size: 16, weight: .semibold))
+                    .frame(width: 28, height: 28)
+                    .background(
+                        Circle()
+                            .fill(AppColors.cardBackgroundLight)
+                            .glassEffect(.regular, in: .circle)
+                    )
+                    .overlay(
+                        Circle()
+                            .stroke(AppColors.borderColor, lineWidth: 1)
+                    )
             }
+            .buttonStyle(.plain)
+            .padding(.top, 24)
+            .padding(.trailing, 24)
         }
-        .frame(width: 600, height: 600)
+        .frame(width: 640, height: 640)
     }
 }
 
@@ -722,10 +829,10 @@ struct DueCardsDetailView: View
             AppColors.background
                 .ignoresSafeArea()
             
-            RoundedRectangle(cornerRadius: 24, style: .continuous)
+            ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)
                 .fill(.ultraThinMaterial)
                 .overlay(
-                    RoundedRectangle(cornerRadius: 24, style: .continuous)
+                    ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)
                         .stroke(AppColors.borderColor, lineWidth: 1)
                 )
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -734,53 +841,57 @@ struct DueCardsDetailView: View
             {
                 VStack(alignment: .leading, spacing: 24)
                 {
-                    // Header
+                    // Header with improved typography
                     VStack(alignment: .leading, spacing: 8)
                     {
                         Text("Cards Due Today")
-                            .font(.title)
+                            .font(.largeTitle)
                             .fontWeight(.bold)
                             .foregroundStyle(AppColors.primaryText)
                         
                         Text("\(sets.map { $0.dueCount }.reduce(0, +)) cards across \(sets.count) set\(sets.count == 1 ? "" : "s")")
-                            .font(.body)
+                            .font(.title3)
                             .foregroundStyle(AppColors.textOpacity70)
                     }
-                    .padding(.horizontal, 24)
-                    .padding(.top, 24)
+                    .padding(.horizontal, 32)
+                    .padding(.top, 32)
+                    .padding(.trailing, 60) // extra trailing padding to avoid close button overlap
                     
                     // Sets list
                     if sets.isEmpty
                     {
-                        VStack(spacing: 16)
+                        VStack(spacing: 20)
                         {
-                            Image(systemName: "checkmark.circle")
-                                .font(.system(size: 48, weight: .light))
-                                .foregroundStyle(AppColors.textOpacity60)
+                            Image(systemName: "checkmark.circle.fill")
+                                .font(.system(size: 64, weight: .light))
+                                .foregroundStyle(AppColors.accentColor.opacity(0.6))
                             
-                            Text("All caught up!")
-                                .font(.title3)
-                                .fontWeight(.semibold)
-                                .foregroundStyle(AppColors.primaryText)
-                            
-                            Text("No cards due today")
-                                .font(.body)
-                                .foregroundStyle(AppColors.textOpacity70)
+                            VStack(spacing: 8)
+                            {
+                                Text("All caught up!")
+                                    .font(.title2)
+                                    .fontWeight(.semibold)
+                                    .foregroundStyle(AppColors.primaryText)
+                                
+                                Text("No cards due today")
+                                    .font(.body)
+                                    .foregroundStyle(AppColors.textOpacity70)
+                            }
                         }
                         .frame(maxWidth: .infinity)
-                        .padding(.vertical, 48)
+                        .padding(.vertical, 64)
                     }
                     else
                     {
-                        VStack(alignment: .leading, spacing: 12)
+                        VStack(alignment: .leading, spacing: 16)
                         {
                             Text("Sets with Due Cards")
                                 .font(.title2)
                                 .fontWeight(.semibold)
                                 .foregroundStyle(AppColors.primaryText)
-                                .padding(.horizontal, 24)
+                                .padding(.horizontal, 32)
                             
-                            VStack(spacing: 8)
+                            VStack(spacing: 10)
                             {
                                 ForEach(sets) { setInfo in
                                     Button(action: {
@@ -792,47 +903,45 @@ struct DueCardsDetailView: View
                                             VStack(alignment: .leading, spacing: 4)
                                             {
                                                 Text(setInfo.name)
-                                                    .font(.body)
+                                                    .font(.headline)
                                                     .fontWeight(.semibold)
                                                     .foregroundStyle(AppColors.primaryText)
                                                 
                                                 Text("\(setInfo.dueCount) card\(setInfo.dueCount == 1 ? "" : "s") due")
-                                                    .font(.caption)
+                                                    .font(.subheadline)
                                                     .foregroundStyle(AppColors.textOpacity70)
                                             }
                                             
                                             Spacer()
                                             
                                             Image(systemName: "chevron.right")
-                                                .font(.system(size: 12, weight: .semibold))
+                                                .font(.system(size: 13, weight: .semibold))
                                                 .foregroundStyle(AppColors.textOpacity60)
                                         }
-                                        .padding(16)
+                                        .padding(20)
                                         .frame(maxWidth: .infinity, alignment: .leading)
                                         .background(
-                                            RoundedRectangle(cornerRadius: 16, style: .continuous)
-                                                .fill(Color.clear)
-                                                .glassEffect(.regular, in: .rect(cornerRadius: 16))
-                                        )
-                                        .overlay(
-                                            RoundedRectangle(cornerRadius: 16, style: .continuous)
-                                                .stroke(AppColors.borderColor, lineWidth: 1)
+                                            ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)
+                                                .fill(.ultraThinMaterial)
+                                                .overlay(
+                                                    ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)
+                                                        .stroke(AppColors.borderColor, lineWidth: 1)
+                                                )
                                         )
                                         .contentShape(Rectangle())
                                     }
                                     .buttonStyle(.plain)
-                                    .contentShape(Rectangle())
-                                    .padding(.horizontal, 24)
+                                    .padding(.horizontal, 32)
                                 }
                             }
                         }
                         .padding(.vertical, 8)
+                        .padding(.bottom, 32)
                     }
                 }
-                .padding(.bottom, 24)
             }
             
-            // Close button
+            // Close button in top trailing corner
             Button(action: { dismiss() })
             {
                 Image(systemName: "xmark")
@@ -850,9 +959,10 @@ struct DueCardsDetailView: View
                     )
             }
             .buttonStyle(.plain)
-            .padding([.top, .trailing], 16)
+            .padding(.top, 24)
+            .padding(.trailing, 24)
         }
-        .frame(width: 600, height: 600)
+        .frame(width: 640, height: 640)
     }
 }
 

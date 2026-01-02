@@ -111,12 +111,10 @@ struct Search: View
                 .padding(.vertical, 12)
                 .padding(.horizontal, 16)
                 .background(
-                    RoundedRectangle(cornerRadius: 12, style: .continuous)
-                        .fill(.ultraThinMaterial)
+                    ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)                        .fill(.ultraThinMaterial)
                 )
                 .overlay(
-                    RoundedRectangle(cornerRadius: 12, style: .continuous)
-                        .stroke(AppColors.borderColor, lineWidth: 1)
+                    ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)                        .stroke(AppColors.borderColor, lineWidth: 1)
                 )
             }
             .padding(.horizontal, 24)
@@ -337,8 +335,7 @@ struct Search: View
                 // Icon
                 ZStack
                 {
-                    RoundedRectangle(cornerRadius: 12, style: .continuous)
-                        .fill(AppColors.accentColor.opacity(0.15))
+                    ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true)                        .fill(AppColors.accentColor.opacity(0.15))
                         .frame(width: 48, height: 48)
                     
                     Image(systemName: iconForType(hit.type))
@@ -380,12 +377,10 @@ struct Search: View
             }
             .padding(16)
             .background(
-                RoundedRectangle(cornerRadius: 16, style: .continuous)
-                    .fill(.ultraThinMaterial)
+                ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)                    .fill(.ultraThinMaterial)
             )
             .overlay(
-                RoundedRectangle(cornerRadius: 16, style: .continuous)
-                    .stroke(AppColors.borderColor, lineWidth: 1)
+                ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)                    .stroke(AppColors.borderColor, lineWidth: 1)
             )
         }
         .buttonStyle(.plain)

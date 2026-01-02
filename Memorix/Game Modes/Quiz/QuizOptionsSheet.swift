@@ -193,8 +193,7 @@ struct QuizOptionsSheet: View
                     .padding(.vertical, 10)
                     .padding(.horizontal, 14)
                     .background(
-                        RoundedRectangle(cornerRadius: 14, style: .continuous)
-                            .fill(Color.blue)
+                        ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                            .fill(Color.blue)
                     )
                 }
                 .buttonStyle(.plain)
@@ -205,12 +204,10 @@ struct QuizOptionsSheet: View
         .padding(20)
         .frame(maxWidth: 400)
         .background(
-            RoundedRectangle(cornerRadius: 20, style: .continuous)
-                .fill(.ultraThinMaterial)
+            ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)                .fill(.ultraThinMaterial)
         )
         .overlay(
-            RoundedRectangle(cornerRadius: 20, style: .continuous)
-                .stroke(AppColors.strongBorderColor, lineWidth: 1)
+            ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)                .stroke(AppColors.strongBorderColor, lineWidth: 1)
         )
         .alert("Validation Error", isPresented: $showValidationAlert)
         {

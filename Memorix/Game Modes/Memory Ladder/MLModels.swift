@@ -353,12 +353,12 @@ struct AnyCodable: Codable
                     {
                         value = _bool
                     }
+                    else
+                    {
+                        throw DecodingError.typeMismatch(AnyCodable.self, DecodingError.Context(codingPath: decoder.codingPath, debugDescription: "Unsupported type"))
+                    }
                 }
             }
-        }
-        else
-        {
-            throw DecodingError.typeMismatch(AnyCodable.self, DecodingError.Context(codingPath: decoder.codingPath, debugDescription: "Unsupported type"))
         }
     }
     

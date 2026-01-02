@@ -102,13 +102,11 @@ struct FlashcardReviewStatsView: View
                                         }
                                         .padding()
                                         .background(
-                                            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                                                .fill(Color.clear)
+                                            ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                                                .fill(Color.clear)
                                                 .glassEffect(.regular, in: .rect(cornerRadius: 12))
                                         )
                                         .overlay(
-                                            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                                                .stroke(AppColors.borderColor, lineWidth: 1)
+                                            ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                                                .stroke(AppColors.borderColor, lineWidth: 1)
                                         )
                                     }
                                     .buttonStyle(SessionRowButtonStyle())
@@ -383,12 +381,10 @@ struct FRSessionDetailView: View
                 }
                 .padding()
                 .background(
-                    RoundedRectangle(cornerRadius: 24, style: .continuous)
-                        .fill(.ultraThinMaterial)
+                    ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)                        .fill(.ultraThinMaterial)
                 )
                 .overlay(
-                    RoundedRectangle(cornerRadius: 24, style: .continuous)
-                        .stroke(AppColors.borderColor, lineWidth: 1)
+                    ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)                        .stroke(AppColors.borderColor, lineWidth: 1)
                 )
                 .padding(.horizontal)
             }

@@ -322,18 +322,6 @@ struct CreateAccountView: View
 
                 VStack(spacing: 14)
                 {
-                    HStack(spacing: 4)
-                    {
-                        Text("Username")
-                            .font(.caption)
-                            .foregroundStyle(AppColors.textOpacity70)
-                        Text("*")
-                            .font(.caption)
-                            .foregroundStyle(AppColors.statusYellow)
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, 4)
-                    
                     TextField(
                         "Username",
                         text: $viewModel.username
@@ -344,20 +332,14 @@ struct CreateAccountView: View
                     .padding(.horizontal, 16)
                     .padding(.vertical, 16)
                     .background(
-                        RoundedRectangle(
-                            cornerRadius: 14,
-                            style: .continuous
-                        )
+                        ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true)
                         .fill(AppColors.cardBackground)
                         .background(
                             .ultraThinMaterial.opacity(0.12)
                         )
                     )
                     .overlay(
-                        RoundedRectangle(
-                            cornerRadius: 14,
-                            style: .continuous
-                        )
+                        ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true)
                         .stroke(
                             focusedField == .username
                                 ? AppColors.accentColorSemi
@@ -410,11 +392,11 @@ struct CreateAccountView: View
                             GeometryReader { _geometry in
                                 ZStack(alignment: .leading)
                                 {
-                                    RoundedRectangle(cornerRadius: 4)
+                                    ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true)
                                         .fill(AppColors.borderColor)
                                         .frame(height: 6)
                                     
-                                    RoundedRectangle(cornerRadius: 4)
+                                    ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true)
                                         .fill(usernameBorderColor)
                                         .frame(
                                             width: _geometry.size.width * (_result.isValid ? 1.0 : 0.0),
@@ -477,20 +459,14 @@ struct CreateAccountView: View
                     .padding(.horizontal, 16)
                     .padding(.vertical, 16)
                     .background(
-                        RoundedRectangle(
-                            cornerRadius: 14,
-                            style: .continuous
-                        )
+                        ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true)
                         .fill(AppColors.cardBackground)
                         .background(
                             .ultraThinMaterial.opacity(0.12)
                         )
                     )
                     .overlay(
-                        RoundedRectangle(
-                            cornerRadius: 14,
-                            style: .continuous
-                        )
+                        ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true)
                         .stroke(
                             passwordBorderColor,
                             lineWidth: focusedField == .password ? 2 : 1
@@ -537,11 +513,11 @@ struct CreateAccountView: View
                             { _geometry in
                                 ZStack(alignment: .leading)
                                 {
-                                    RoundedRectangle(cornerRadius: 4)
+                                    ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true)
                                         .fill(AppColors.borderColor)
                                         .frame(height: 6)
                                     
-                                    RoundedRectangle(cornerRadius: 4)
+                                    ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true)
                                         .fill(passwordBorderColor)
                                         .frame(
                                             width: _geometry.size.width * (Double(_result.score) / Double(_result.maxScore)),
@@ -584,18 +560,6 @@ struct CreateAccountView: View
                         .animation(.easeInOut(duration: 0.4), value: passwordIssuesCount)
                     }
 
-                    HStack(spacing: 4)
-                    {
-                        Text("Confirm Password")
-                            .font(.caption)
-                            .foregroundStyle(AppColors.textOpacity70)
-                        Text("*")
-                            .font(.caption)
-                            .foregroundStyle(AppColors.statusYellow)
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, 4)
-                    
                     SecureField(
                         "Confirm Password",
                         text: $viewModel.confirmPassword
@@ -606,20 +570,14 @@ struct CreateAccountView: View
                     .padding(.horizontal, 16)
                     .padding(.vertical, 16)
                     .background(
-                        RoundedRectangle(
-                            cornerRadius: 14,
-                            style: .continuous
-                        )
+                        ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true)
                         .fill(AppColors.cardBackground)
                         .background(
                             .ultraThinMaterial.opacity(0.12)
                         )
                     )
                     .overlay(
-                        RoundedRectangle(
-                            cornerRadius: 14,
-                            style: .continuous
-                        )
+                        ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true)
                         .stroke(
                             confirmBorderColor,
                             lineWidth: focusedField == .confirm ? 2 : 1
@@ -705,17 +663,11 @@ struct CreateAccountView: View
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 12)
                         .background(
-                            RoundedRectangle(
-                                cornerRadius: 14,
-                                style: .continuous
-                            )
+                            ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)
                             .fill(AppColors.cardBackgroundLight)
                         )
                         .overlay(
-                            RoundedRectangle(
-                                cornerRadius: 14,
-                                style: .continuous
-                            )
+                            ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)
                             .stroke(
                                 AppColors.cardBackgroundStrong,
                                 lineWidth: 1
@@ -728,10 +680,7 @@ struct CreateAccountView: View
             .padding(28)
             .frame(maxWidth: 480)
             .background(
-                RoundedRectangle(
-                    cornerRadius: 24,
-                    style: .continuous
-                )
+                ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)
                 .fill(.ultraThinMaterial)
                 .shadow(
                     color: AppColors.textShadowColor,

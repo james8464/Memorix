@@ -206,13 +206,11 @@ struct SettingsView: View
         .padding(.vertical, 16)
         .frame(maxWidth: .infinity)
         .background(
-            RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .fill(.ultraThinMaterial)
+            ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)                .fill(.ultraThinMaterial)
                 .shadow(color: AppColors.textShadowColor, radius: 12, x: 0, y: 6)
         )
         .overlay(
-            RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .stroke(AppColors.borderColor, lineWidth: 1)
+            ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)                .stroke(AppColors.borderColor, lineWidth: 1)
         )
     }
     
@@ -269,13 +267,11 @@ struct SettingsView: View
         }
         .padding(16)
         .background(
-            RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .fill(.ultraThinMaterial)
+            ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)                .fill(.ultraThinMaterial)
                 .shadow(color: AppColors.textShadowColor, radius: 12, x: 0, y: 6)
         )
         .overlay(
-            RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .stroke(AppColors.borderColor, lineWidth: 1)
+            ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)                .stroke(AppColors.borderColor, lineWidth: 1)
         )
     }
     
@@ -412,13 +408,11 @@ struct SettingsView: View
         }
         .padding(16)
         .background(
-            RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .fill(.ultraThinMaterial)
+            ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)                .fill(.ultraThinMaterial)
                 .shadow(color: AppColors.textShadowColor, radius: 12, x: 0, y: 6)
         )
         .overlay(
-            RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .stroke(AppColors.borderColor, lineWidth: 1)
+            ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)                .stroke(AppColors.borderColor, lineWidth: 1)
         )
         .animation(.easeInOut(duration: 0.3), value: settingsManager.settings.notificationsEnabled)
     }
@@ -484,13 +478,11 @@ struct SettingsView: View
         }
         .padding(16)
         .background(
-            RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .fill(.ultraThinMaterial)
+            ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)                .fill(.ultraThinMaterial)
                 .shadow(color: AppColors.textShadowColor, radius: 12, x: 0, y: 6)
         )
         .overlay(
-            RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .stroke(AppColors.borderColor, lineWidth: 1)
+            ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)                .stroke(AppColors.borderColor, lineWidth: 1)
         )
         .animation(.easeInOut(duration: 0.3), value: settingsManager.settings.soundEffectsEnabled)
     }
@@ -572,13 +564,11 @@ struct SettingsView: View
         }
         .padding(16)
         .background(
-            RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .fill(.ultraThinMaterial)
+            ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)                .fill(.ultraThinMaterial)
                 .shadow(color: AppColors.textShadowColor, radius: 12, x: 0, y: 6)
         )
         .overlay(
-            RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .stroke(AppColors.borderColor, lineWidth: 1)
+            ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)                .stroke(AppColors.borderColor, lineWidth: 1)
         )
     }
     
@@ -936,11 +926,9 @@ struct PasswordChangeSheet: View
                                 .padding(.horizontal, 16)
                                 .padding(.vertical, 14)
                                 .background(
-                                    RoundedRectangle(cornerRadius: 14, style: .continuous)
-                                        .fill(AppColors.inputBackground)
+                                    ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true)                                        .fill(AppColors.inputBackground)
                                         .overlay(
-                                            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                                                .stroke(currentPasswordBorderColor, lineWidth: 1.5)
+                                            ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true)                                                .stroke(currentPasswordBorderColor, lineWidth: 1.5)
                                                 .animation(.easeInOut(duration: 0.25), value: currentPasswordBorderColor)
                                         )
                                 )
@@ -960,11 +948,9 @@ struct PasswordChangeSheet: View
                                 .padding(.horizontal, 16)
                                 .padding(.vertical, 14)
                                 .background(
-                                    RoundedRectangle(cornerRadius: 14, style: .continuous)
-                                        .fill(AppColors.inputBackground)
+                                    ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true)                                        .fill(AppColors.inputBackground)
                                         .overlay(
-                                            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                                                .stroke(newPasswordBorderColor, lineWidth: 1.5)
+                                            ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true)                                                .stroke(newPasswordBorderColor, lineWidth: 1.5)
                                                 .animation(.easeInOut(duration: 0.25), value: newPasswordBorderColor)
                                         )
                                 )
@@ -998,11 +984,11 @@ struct PasswordChangeSheet: View
                                     GeometryReader { _geometry in
                                         ZStack(alignment: .leading)
                                         {
-                                            RoundedRectangle(cornerRadius: 4)
+                                            ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true)
                                                 .fill(AppColors.borderColor)
                                                 .frame(height: 6)
                                             
-                                            RoundedRectangle(cornerRadius: 4)
+                                            ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true)
                                                 .fill(newPasswordBorderColor)
                                                 .frame(
                                                     width: _geometry.size.width * (Double(_result.score) / Double(_result.maxScore)),
@@ -1056,11 +1042,9 @@ struct PasswordChangeSheet: View
                                 .padding(.horizontal, 16)
                                 .padding(.vertical, 14)
                                 .background(
-                                    RoundedRectangle(cornerRadius: 14, style: .continuous)
-                                        .fill(AppColors.inputBackground)
+                                    ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true)                                        .fill(AppColors.inputBackground)
                                         .overlay(
-                                            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                                                .stroke(confirmPasswordBorderColor, lineWidth: 1.5)
+                                            ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true)                                                .stroke(confirmPasswordBorderColor, lineWidth: 1.5)
                                                 .animation(.easeInOut(duration: 0.25), value: confirmPasswordBorderColor)
                                         )
                                 )
@@ -1100,11 +1084,9 @@ struct PasswordChangeSheet: View
                                 .padding(.horizontal, 20)
                                 .padding(.vertical, 12)
                                 .background(
-                                    RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                        .fill(AppColors.cardBackgroundLight)
+                                    ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                                        .fill(AppColors.cardBackgroundLight)
                                         .overlay(
-                                            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                                .stroke(AppColors.borderColor, lineWidth: 1)
+                                            ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                                                .stroke(AppColors.borderColor, lineWidth: 1)
                                         )
                                 )
                         }
@@ -1125,8 +1107,7 @@ struct PasswordChangeSheet: View
                                 .padding(.horizontal, 20)
                                 .padding(.vertical, 12)
                                 .background(
-                                    RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                        .fill(
+                                    ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true)                                        .fill(
                                             (!_canChangePassword || isChanging) ?
                                             AppColors.accentColor.opacity(0.5) :
                                             AppColors.accentColor
@@ -1143,12 +1124,10 @@ struct PasswordChangeSheet: View
                 .padding(.bottom, 24)
             }
             .background(
-                RoundedRectangle(cornerRadius: 24, style: .continuous)
-                    .fill(.ultraThinMaterial)
+                ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true)                    .fill(.ultraThinMaterial)
             )
             .overlay(
-                RoundedRectangle(cornerRadius: 24, style: .continuous)
-                    .stroke(AppColors.strongBorderColor, lineWidth: 1)
+                ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true)                    .stroke(AppColors.strongBorderColor, lineWidth: 1)
             )
             .frame(maxWidth: 420)
             .shadow(color: AppColors.shadowColor, radius: 20, x: 0, y: 10)
@@ -1476,11 +1455,9 @@ struct UsernameChangeSheet: View
                             .padding(.horizontal, 16)
                             .padding(.vertical, 14)
                             .background(
-                                RoundedRectangle(cornerRadius: 14, style: .continuous)
-                                    .fill(AppColors.inputBackground)
+                                ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true)                                    .fill(AppColors.inputBackground)
                                     .overlay(
-                                        RoundedRectangle(cornerRadius: 14, style: .continuous)
-                                            .stroke(usernameBorderColor, lineWidth: 1.5)
+                                        ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true)                                            .stroke(usernameBorderColor, lineWidth: 1.5)
                                             .animation(.easeInOut(duration: 0.25), value: usernameBorderColor)
                                     )
                             )
@@ -1519,11 +1496,11 @@ struct UsernameChangeSheet: View
                                 GeometryReader { _geometry in
                                     ZStack(alignment: .leading)
                                     {
-                                        RoundedRectangle(cornerRadius: 4)
+                                        ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true)
                                             .fill(AppColors.borderColor)
                                             .frame(height: 6)
                                         
-                                        RoundedRectangle(cornerRadius: 4)
+                                        ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true)
                                             .fill(usernameBorderColor)
                                             .frame(
                                                 width: _geometry.size.width * (_result.isValid ? 1.0 : 0.0),
@@ -1607,11 +1584,9 @@ struct UsernameChangeSheet: View
                                 .frame(maxWidth: .infinity)
                                 .padding(.vertical, 12)
                                 .background(
-                                    RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                        .fill(AppColors.cardBackgroundLight)
+                                    ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                                        .fill(AppColors.cardBackgroundLight)
                                         .overlay(
-                                            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                                .stroke(AppColors.borderColor, lineWidth: 1)
+                                            ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                                                .stroke(AppColors.borderColor, lineWidth: 1)
                                         )
                                 )
                         }
@@ -1632,8 +1607,7 @@ struct UsernameChangeSheet: View
                                 .frame(maxWidth: .infinity)
                                 .padding(.vertical, 12)
                                 .background(
-                                    RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                        .fill(
+                                    ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true)                                        .fill(
                                             (!_canChangeUsername || isChanging) ?
                                             AppColors.accentColor.opacity(0.5) :
                                             AppColors.accentColor
@@ -1649,12 +1623,10 @@ struct UsernameChangeSheet: View
                 .padding(.bottom, 24)
             }
             .background(
-                RoundedRectangle(cornerRadius: 24, style: .continuous)
-                    .fill(.ultraThinMaterial)
+                ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true)                    .fill(.ultraThinMaterial)
             )
             .overlay(
-                RoundedRectangle(cornerRadius: 24, style: .continuous)
-                    .stroke(AppColors.strongBorderColor, lineWidth: 1)
+                ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true)                    .stroke(AppColors.strongBorderColor, lineWidth: 1)
             )
             .frame(maxWidth: 420)
             .shadow(color: AppColors.shadowColor, radius: 20, x: 0, y: 10)

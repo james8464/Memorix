@@ -127,15 +127,13 @@ private struct LiquidGlassPillModifier: ViewModifier
         {
             content
                 .background(
-                    RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                        .fill(fallbackMaterial)
+                    ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                        .fill(fallbackMaterial)
                         .overlay(
                             Group
                             {
                                 if let tint
                                 {
-                                    RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                                        .fill(tint.opacity(0.18))
+                                    ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                                        .fill(tint.opacity(0.18))
                                 }
                             }
                         )

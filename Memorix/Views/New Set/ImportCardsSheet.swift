@@ -48,70 +48,75 @@ struct ImportCardsSheet: View
                         .frame(minHeight: 200)
                         .padding(12)
                         .background(
-                            RoundedRectangle(cornerRadius: 12)
+                            ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)
                                 .fill(AppColors.cardBackground)
                                 .overlay(
-                                    RoundedRectangle(cornerRadius: 12)
+                                    ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)
                                         .stroke(AppColors.borderColor, lineWidth: 1)
                                 )
                         )
                 }
                 .padding(.horizontal, 32)
                 
-                VStack(alignment: .leading, spacing: 20)
+                VStack(alignment: .leading, spacing: 12)
                 {
                     Text("Separators")
                         .font(.headline)
                         .foregroundStyle(AppColors.primaryText)
                     
-                    VStack(alignment: .leading, spacing: 8)
+                    HStack(spacing: 16)
                     {
-                        Text("Between term and definition")
-                            .font(.subheadline)
-                            .foregroundStyle(AppColors.textOpacity80)
+                        VStack(alignment: .leading, spacing: 8)
+                        {
+                            Text("Between term and definition")
+                                .font(.subheadline)
+                                .foregroundStyle(AppColors.textOpacity80)
+                            
+                            TextField("e.g., - or : or ->", text: $termDefinitionSeparator)
+                                .textFieldStyle(.plain)
+                                .font(.system(size: 16, weight: .medium))
+                                .foregroundStyle(AppColors.primaryText)
+                                .padding(12)
+                                .background(
+                                    ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true)
+                                        .fill(AppColors.cardBackground)
+                                        .overlay(
+                                            ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true)
+                                                .stroke(AppColors.borderColor, lineWidth: 1)
+                                        )
+                                )
+                            
+                            Text("Enter the separator that appears between terms and definitions")
+                                .font(.caption)
+                                .foregroundStyle(AppColors.textOpacity60)
+                        }
+                        .frame(maxWidth: .infinity)
                         
-                        TextField("e.g., - or : or ->", text: $termDefinitionSeparator)
-                            .textFieldStyle(.plain)
-                            .font(.system(size: 16, weight: .medium))
-                            .foregroundStyle(AppColors.primaryText)
-                            .padding(12)
-                            .background(
-                                RoundedRectangle(cornerRadius: 8)
-                                    .fill(AppColors.cardBackground)
-                                    .overlay(
-                                        RoundedRectangle(cornerRadius: 8)
-                                            .stroke(AppColors.borderColor, lineWidth: 1)
-                                    )
-                            )
-                        
-                        Text("Enter the separator that appears between terms and definitions")
-                            .font(.caption)
-                            .foregroundStyle(AppColors.textOpacity60)
-                    }
-                    
-                    VStack(alignment: .leading, spacing: 8)
-                    {
-                        Text("Between each card")
-                            .font(.subheadline)
-                            .foregroundStyle(AppColors.textOpacity80)
-                        
-                        TextField("e.g., \\n for newline or |", text: $cardSeparator)
-                            .textFieldStyle(.plain)
-                            .font(.system(size: 16, weight: .medium))
-                            .foregroundStyle(AppColors.primaryText)
-                            .padding(12)
-                            .background(
-                                RoundedRectangle(cornerRadius: 8)
-                                    .fill(AppColors.cardBackground)
-                                    .overlay(
-                                        RoundedRectangle(cornerRadius: 8)
-                                            .stroke(AppColors.borderColor, lineWidth: 1)
-                                    )
-                            )
-                        
-                        Text("Enter separator between cards. Use \\n for newline, or any character like |")
-                            .font(.caption)
-                            .foregroundStyle(AppColors.textOpacity60)
+                        VStack(alignment: .leading, spacing: 8)
+                        {
+                            Text("Between each card")
+                                .font(.subheadline)
+                                .foregroundStyle(AppColors.textOpacity80)
+                            
+                            TextField("e.g., \\n for newline or |", text: $cardSeparator)
+                                .textFieldStyle(.plain)
+                                .font(.system(size: 16, weight: .medium))
+                                .foregroundStyle(AppColors.primaryText)
+                                .padding(12)
+                                .background(
+                                    ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true)
+                                        .fill(AppColors.cardBackground)
+                                        .overlay(
+                                            ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true)
+                                                .stroke(AppColors.borderColor, lineWidth: 1)
+                                        )
+                                )
+                            
+                            Text("Enter separator between cards. Use \\n for newline, or any character like |")
+                                .font(.caption)
+                                .foregroundStyle(AppColors.textOpacity60)
+                        }
+                        .frame(maxWidth: .infinity)
                     }
                 }
                 .padding(.horizontal, 32)
@@ -154,12 +159,10 @@ struct ImportCardsSheet: View
             }
             .frame(width: 600, height: 650)
             .background(
-                RoundedRectangle(cornerRadius: 20, style: .continuous)
-                    .fill(.ultraThinMaterial)
+                ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)                    .fill(.ultraThinMaterial)
             )
             .overlay(
-                RoundedRectangle(cornerRadius: 20, style: .continuous)
-                    .stroke(AppColors.borderColor, lineWidth: 1)
+                ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)                    .stroke(AppColors.borderColor, lineWidth: 1)
             )
             .shadow(color: AppColors.textShadowColor, radius: 20, x: 0, y: 10)
         }

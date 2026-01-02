@@ -133,7 +133,7 @@ struct BoardView: View
             ZStack 
             {
                 // Board background
-                RoundedRectangle(cornerRadius: boardCornerRadius, style: .continuous)
+                ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)
                     .fill(boardColor)
 
                 // Grid content
@@ -148,21 +148,21 @@ struct BoardView: View
                                 let isClearing = clearingCells.contains(GridPosition(row, col))
                                 let isHint = isHintCell(row: row, col: col)
                                 
-                                RoundedRectangle(cornerRadius: cellCornerRadius, style: .continuous)
+                                ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true)
                                     .fill(isFilled ? (cellColor ?? cellFilledColor) : cellEmptyColor)
                                     .frame(width: cellSize, height: cellSize)
                                     .overlay(
-                                        RoundedRectangle(cornerRadius: cellCornerRadius, style: .continuous)
+                                        ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true)
                                             .stroke(AppColors.inputBorder, lineWidth: 1)
                                     )
                                     .overlay(
                                         // Hint highlighting overlay
                                         Group {
                                             if isHint {
-                                                RoundedRectangle(cornerRadius: cellCornerRadius, style: .continuous)
+                                                ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true)
                                                     .fill(getHintColor().opacity(0.3))
                                                     .overlay(
-                                                        RoundedRectangle(cornerRadius: cellCornerRadius, style: .continuous)
+                                                        ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true)
                                                             .stroke(getHintColor(), lineWidth: 2)
                                                     )
                                                     .scaleEffect(1.05)
@@ -302,11 +302,11 @@ struct DragPreviewShape: View {
                 let relativeRow = cell.row - minRow
                 let relativeCol = cell.col - minCol
                 
-                RoundedRectangle(cornerRadius: cellCornerRadius, style: .continuous)
+                ConcentricRectangle(corners: .concentric(minimum: 8), isUniform: true)
                     .fill(block.color)
                     .frame(width: cellSize, height: cellSize)
                     .overlay(
-                        RoundedRectangle(cornerRadius: cellCornerRadius, style: .continuous)
+                        ConcentricRectangle(corners: .concentric(minimum: 8), isUniform: true)
                             .stroke(Color.primary.opacity(0.1), lineWidth: 1)
                     )
                     .position(
@@ -345,21 +345,21 @@ struct BlockShapeView: View {
                     let relativeRow = cell.row - minRow
                     let relativeCol = cell.col - minCol
                     
-                    RoundedRectangle(cornerRadius: cellCornerRadius, style: .continuous)
+                    ConcentricRectangle(corners: .concentric(minimum: 8), isUniform: true)
                         .fill(block.color)
                         .frame(width: cellSize, height: cellSize)
                         .overlay(
-                            RoundedRectangle(cornerRadius: cellCornerRadius, style: .continuous)
+                            ConcentricRectangle(corners: .concentric(minimum: 8), isUniform: true)
                                 .stroke(Color.primary.opacity(0.1), lineWidth: 1)
                         )
                         .overlay(
                             // Hint highlighting for suggested block
                             Group {
                                 if isHintBlock {
-                                    RoundedRectangle(cornerRadius: cellCornerRadius, style: .continuous)
+                                    ConcentricRectangle(corners: .concentric(minimum: 8), isUniform: true)
                                         .fill(block.color.opacity(0.2))
                                         .overlay(
-                                            RoundedRectangle(cornerRadius: cellCornerRadius, style: .continuous)
+                                            ConcentricRectangle(corners: .concentric(minimum: 8), isUniform: true)
                                                 .stroke(block.color, lineWidth: 2)
                                         )
                                         .scaleEffect(1.1)

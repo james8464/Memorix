@@ -445,8 +445,7 @@ struct SessionRowButtonStyle: ButtonStyle
     {
         configuration.label
             .background(
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .fill(AppColors.selectionBackground)
+                ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                    .fill(AppColors.selectionBackground)
                     .opacity(configuration.isPressed ? 0.08 : 0.0)
             )
     }
@@ -490,8 +489,7 @@ struct StatCard: View
             
             // Custom progress bar to avoid ProgressView constraint issues
             GeometryReader { geometry in
-                RoundedRectangle(cornerRadius: 2, style: .continuous)
-                    .fill(color.opacity(0.75 * 0.35))
+                ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)                    .fill(color.opacity(0.75 * 0.35))
                     .frame(width: geometry.size.width, height: 4)
             }
             .frame(height: 4)
@@ -594,8 +592,7 @@ struct HeatMapView: View
                             ? Double(_value) / Double(maxValue)
                             : 0.0
                         
-                        RoundedRectangle(cornerRadius: 5, style: .continuous)
-                            .fill(heatMapColor(intensity: _intensity))
+                        ConcentricRectangle(corners: .concentric(minimum: 8), isUniform: true)                            .fill(heatMapColor(intensity: _intensity))
                             .frame(width: cellSize, height: cellSize)
                             .overlay(
                                 Group
@@ -614,12 +611,10 @@ struct HeatMapView: View
         }
         .padding(20)
         .background(
-            RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .fill(.ultraThinMaterial)
+            ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)                .fill(.ultraThinMaterial)
         )
         .overlay(
-            RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .stroke(AppColors.borderColor.opacity(0.5), lineWidth: 0.5)
+            ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)                .stroke(AppColors.borderColor.opacity(0.5), lineWidth: 0.5)
         )
     }
     
@@ -722,8 +717,7 @@ struct HeatMapLegendView: View
             
             GeometryReader
             { geometry in
-                RoundedRectangle(cornerRadius: 6, style: .continuous)
-                    .fill(
+                ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true)                    .fill(
                         LinearGradient(
                             colors: HeatMapView.legendColors(for: colorScheme),
                             startPoint: .leading,
@@ -840,13 +834,11 @@ struct ScoreProgressionChart: View
         }
         .padding(16)
         .background(
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .fill(AppColors.cardBackground.opacity(0.12))
+            ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                .fill(AppColors.cardBackground.opacity(0.12))
                 .glassEffect(.regular, in: .rect(cornerRadius: 14))
         )
         .overlay(
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .stroke(AppColors.borderColor, lineWidth: 1)
+            ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                .stroke(AppColors.borderColor, lineWidth: 1)
         )
     }
 }
@@ -920,12 +912,10 @@ struct SessionRowView: View
         }
         .padding()
         .background(
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .fill(.ultraThinMaterial)
+            ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)                .fill(.ultraThinMaterial)
         )
         .overlay(
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .stroke(AppColors.borderColor, lineWidth: 1)
+            ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)                .stroke(AppColors.borderColor, lineWidth: 1)
         )
     }
 }
@@ -1042,12 +1032,10 @@ struct BlocksSessionDetailView: View
                 }
                 .padding()
                 .background(
-                    RoundedRectangle(cornerRadius: 16, style: .continuous)
-                        .fill(.ultraThinMaterial)
+                    ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)                        .fill(.ultraThinMaterial)
                 )
                 .overlay(
-                    RoundedRectangle(cornerRadius: 16, style: .continuous)
-                        .stroke(AppColors.borderColor, lineWidth: 1)
+                    ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)                        .stroke(AppColors.borderColor, lineWidth: 1)
                 )
                 .padding(.horizontal)
             }
@@ -1105,13 +1093,11 @@ struct BlocksSessionDetailView: View
                         }
                         .padding(.vertical, 8)
                         .background(
-                            RoundedRectangle(cornerRadius: 16, style: .continuous)
-                                .fill(Color.clear)
+                            ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                                .fill(Color.clear)
                                 .glassEffect(.regular, in: .rect(cornerRadius: 16))
                         )
                         .overlay(
-                            RoundedRectangle(cornerRadius: 16, style: .continuous)
-                                .stroke(AppColors.borderColor, lineWidth: 1)
+                            ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                                .stroke(AppColors.borderColor, lineWidth: 1)
                         )
                         .padding(.horizontal)
                     }

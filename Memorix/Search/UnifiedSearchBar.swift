@@ -142,7 +142,7 @@ private extension UnifiedSearchBar
         .padding(.vertical, 10)
         .padding(.horizontal, 14)
         .background(
-            RoundedRectangle(cornerRadius: 18)
+            ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)
                 .fill(Color.clear)
                 .glassEffect(
                     .regular.interactive(),
@@ -150,7 +150,7 @@ private extension UnifiedSearchBar
                 )
         )
         .overlay(
-            RoundedRectangle(cornerRadius: 18)
+            ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)
                 .stroke(Color.white.opacity(0.10), lineWidth: 1)
         )
         .background(
@@ -262,7 +262,7 @@ private extension UnifiedSearchBar
                 }
             }
             .background(
-                RoundedRectangle(cornerRadius: 16)
+                ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)
                     .fill(Color.clear)
                     .glassEffect(
                         .regular.interactive(),
@@ -270,7 +270,7 @@ private extension UnifiedSearchBar
                     )
             )
             .overlay(
-                RoundedRectangle(cornerRadius: 16)
+                ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true)
                     .stroke(Color.white.opacity(0.10), lineWidth: 1)
             )
             .frame(width: max(fieldWidth, 240), alignment: .leading)
@@ -413,7 +413,7 @@ private struct UnifiedSearchRow: View
         {
             ZStack
             {
-                RoundedRectangle(cornerRadius: 8)
+                ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true)
                     .fill(Color.white.opacity(0.10))
                     .frame(width: 28, height: 28)
                     .glassEffect(
@@ -443,7 +443,7 @@ private struct UnifiedSearchRow: View
                         .padding(.vertical, 2)
                         .padding(.horizontal, 6)
                         .background(
-                            RoundedRectangle(cornerRadius: 5)
+                            ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)
                                 .fill(Color.white.opacity(0.10))
                         )
                     #if DEBUG
@@ -465,11 +465,11 @@ private struct UnifiedSearchRow: View
         .padding(.horizontal, 12)
         .padding(.vertical, 8)
         .background(
-            RoundedRectangle(cornerRadius: 12)
+            ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)
                 .fill(Color.white.opacity(isHovered ? 0.10 : 0.0))
         )
         .overlay(
-            RoundedRectangle(cornerRadius: 12)
+            ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)
                 .stroke(
                     Color.white.opacity(isHovered ? 0.18 : 0.0),
                     lineWidth: 1

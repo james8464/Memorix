@@ -153,4 +153,3 @@ struct NoteCleaner
         return _cleaned
     }
 }
-
