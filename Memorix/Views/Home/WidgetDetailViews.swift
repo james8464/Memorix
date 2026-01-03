@@ -251,11 +251,14 @@ private struct CalendarView: View
     private func formatMonthHeader(_ monthKey: String) -> String
     {
         let _components = monthKey.split(separator: "-")
-        guard _components.count == 2,
-              let _year = Int(_components[0]),
-              let _month = Int(_components[1]) else { return monthKey }
+        guard _components.count == 2 else { return monthKey }
         
-        let _date = Calendar.current.date(from: DateComponents(year: _year, month: _month, day: 1)) ?? Date()
+        guard let _year = Int(_components[0]) else { return monthKey }
+        guard let _month = Int(_components[1]) else { return monthKey }
+        
+        let _dateComponents = DateComponents(year: _year, month: _month, day: 1)
+        let _date = Calendar.current.date(from: _dateComponents) ?? Date()
+        
         let _formatter = DateFormatter()
         _formatter.dateFormat = "MMMM yyyy"
         return _formatter.string(from: _date)
@@ -286,9 +289,9 @@ private struct CalendarDayView: View
                     .overlay(
                         Circle()
                             .stroke(
-                                isToday 
-                                    ? AppColors.accentColor 
-                                    : (isActive ? AppColors.accentColor.opacity(0.5) : Color.clear),
+                                isToday
+                                ? AppColors.accentColor
+                                : (isActive ? AppColors.accentColor.opacity(0.5) : Color.clear),
                                 lineWidth: isToday ? 2.5 : 1.5
                             )
                     )
@@ -298,14 +301,14 @@ private struct CalendarDayView: View
                 Text("\(day)")
                     .font(.system(size: 14, weight: isToday ? .semibold : (isActive ? .medium : .regular)))
                     .foregroundStyle(
-                        isToday 
-                            ? AppColors.accentColor
-                            : (isActive ? AppColors.primaryText : AppColors.textOpacity80)
+                        isToday
+                        ? AppColors.accentColor
+                        : (isActive ? AppColors.primaryText : AppColors.textOpacity80)
                     )
             }
             .frame(width: 38, height: 38)
             .scaleEffect(isHovered ? 1.08 : 1.0)
-            .animation(.spring(response: 0.25, dampingFraction: 0.7), value: isHovered)
+            .animation(.easeInOut(duration: 0.15), value: isHovered)
             .onHover { hovering in
                 isHovered = hovering
             }
@@ -511,7 +514,10 @@ struct QuestionsDetailView: View
                 if sqlite3_prepare_v2(_db, _frSql, -1, &_stmt, nil) == SQLITE_OK
                 {
                     sqlite3_bind_int64(_stmt, 1, _userId)
-                    if sqlite3_step(_stmt) == SQLITE_ROW { _fr = Int(sqlite3_column_int64(_stmt, 0)) }
+                    if sqlite3_step(_stmt) == SQLITE_ROW
+                    {
+                        _fr = Int(sqlite3_column_int64(_stmt, 0))
+                    }
                     sqlite3_finalize(_stmt)
                 }
                 
@@ -520,7 +526,10 @@ struct QuestionsDetailView: View
                 if sqlite3_prepare_v2(_db, _quizSql, -1, &_stmt, nil) == SQLITE_OK
                 {
                     sqlite3_bind_int64(_stmt, 1, _userId)
-                    if sqlite3_step(_stmt) == SQLITE_ROW { _quiz = Int(sqlite3_column_int64(_stmt, 0)) }
+                    if sqlite3_step(_stmt) == SQLITE_ROW
+                    {
+                        _quiz = Int(sqlite3_column_int64(_stmt, 0))
+                    }
                     sqlite3_finalize(_stmt)
                 }
                 
@@ -529,7 +538,10 @@ struct QuestionsDetailView: View
                 if sqlite3_prepare_v2(_db, _blocksSql, -1, &_stmt, nil) == SQLITE_OK
                 {
                     sqlite3_bind_int64(_stmt, 1, _userId)
-                    if sqlite3_step(_stmt) == SQLITE_ROW { _blocks = Int(sqlite3_column_int64(_stmt, 0)) }
+                    if sqlite3_step(_stmt) == SQLITE_ROW
+                    {
+                        _blocks = Int(sqlite3_column_int64(_stmt, 0))
+                    }
                     sqlite3_finalize(_stmt)
                 }
                 
@@ -544,7 +556,10 @@ struct QuestionsDetailView: View
                 if sqlite3_prepare_v2(_db, _mlSql, -1, &_stmt, nil) == SQLITE_OK
                 {
                     sqlite3_bind_int64(_stmt, 1, _userId)
-                    if sqlite3_step(_stmt) == SQLITE_ROW { _memoryLadder = Int(sqlite3_column_int64(_stmt, 0)) }
+                    if sqlite3_step(_stmt) == SQLITE_ROW
+                    {
+                        _memoryLadder = Int(sqlite3_column_int64(_stmt, 0))
+                    }
                     sqlite3_finalize(_stmt)
                 }
                 
@@ -558,7 +573,10 @@ struct QuestionsDetailView: View
                 if sqlite3_prepare_v2(_db, _tttSql, -1, &_stmt, nil) == SQLITE_OK
                 {
                     sqlite3_bind_int64(_stmt, 1, _userId)
-                    if sqlite3_step(_stmt) == SQLITE_ROW { _ticTacToe = Int(sqlite3_column_int64(_stmt, 0)) }
+                    if sqlite3_step(_stmt) == SQLITE_ROW
+                    {
+                        _ticTacToe = Int(sqlite3_column_int64(_stmt, 0))
+                    }
                     sqlite3_finalize(_stmt)
                 }
                 

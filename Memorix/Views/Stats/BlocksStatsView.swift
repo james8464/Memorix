@@ -3,6 +3,7 @@
 import SwiftUI
 import Foundation
 import SQLite3
+import Charts
 
 fileprivate let SQLITE_TRANSIENT = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
 
@@ -736,112 +737,7 @@ struct HeatMapLegendView: View
     }
 }
 
-// draws a simple line chart for score progression over time
-struct ScoreProgressionChart: View
-{
-    let scores: [Int]
-
-    private var maxScore: Int
-    {
-        scores.max() ?? 1
-    }
-
-    private var minScore: Int
-    {
-        scores.min() ?? 0
-    }
-
-    var body: some View
-    {
-        VStack(alignment: .leading, spacing: 12)
-        {
-            HStack
-            {
-                Text("Last \(scores.count) sessions")
-                    .font(.caption)
-                    .foregroundColor(AppColors.textOpacity70)
-                
-                Spacer()
-                
-                Text("Range: \(minScore) - \(maxScore)")
-                    .font(.caption)
-                    .foregroundColor(AppColors.textOpacity70)
-            }
-            
-            GeometryReader
-            { _geo in
-                ZStack
-                {
-                    // subtle grid lines
-                    Path
-                    { _path in
-                        let _height = _geo.size.height
-                        for _i in 0...4
-                        {
-                            let _y = _height * CGFloat(_i) / 4.0
-                            _path.move(to: CGPoint(x: 0, y: _y))
-                            _path.addLine(to: CGPoint(x: _geo.size.width, y: _y))
-                        }
-                    }
-                    .stroke(AppColors.borderColor.opacity(0.2), lineWidth: 0.5)
-                    
-                    // main line
-                Path
-                { _path in
-                    guard scores.count > 1 else
-                    {
-                        return
-                    }
-
-                    let _width = _geo.size.width
-                    let _height = _geo.size.height
-                    let _stepX = _width / CGFloat(scores.count - 1)
-
-                    let _points = scores.enumerated().map
-                    { _idx, _score in
-                        let _x = CGFloat(_idx) * _stepX
-                        let _y = _height - (CGFloat(_score - minScore) / CGFloat(maxScore - minScore)) * _height
-                        return CGPoint(x: _x, y: _y)
-                    }
-
-                    _path.move(to: _points[0])
-                    for _pt in _points.dropFirst()
-                    {
-                        _path.addLine(to: _pt)
-                    }
-                }
-                    .stroke(AppColors.accentColor, lineWidth: 2.5)
-
-                    // data points
-                ForEach(scores.indices, id: \.self)
-                { _i in
-                    let _s = scores[_i]
-                    let _x = CGFloat(_i) / CGFloat(scores.count - 1) * _geo.size.width
-                    let _y = _geo.size.height - (CGFloat(_s - minScore) / CGFloat(maxScore - minScore)) * _geo.size.height
-
-                    Circle()
-                            .fill(AppColors.accentColor)
-                            .frame(width: 7, height: 7)
-                            .overlay(
-                                Circle()
-                                    .stroke(AppColors.borderColor, lineWidth: 1.5)
-                            )
-                        .position(x: _x, y: _y)
-                }
-            }
-            }
-            .frame(height: 140)
-        }
-        .padding(16)
-        .background(
-            ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                .fill(AppColors.cardBackground.opacity(0.12))
-                .glassEffect(.regular, in: .rect(cornerRadius: 14))
-        )
-        .overlay(
-            ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                .stroke(AppColors.borderColor, lineWidth: 1)
-        )
-    }
-}
+// ScoreProgressionChart is now defined in StatsCharts.swift using SwiftUI Charts
 
 // shows a compact summary row for a blocks session
 struct SessionRowView: View
@@ -1136,7 +1032,4 @@ extension BlocksSessionDetail: Identifiable {
     var id: Int64 { sessionId }
 }
 
-#Preview {
-    BlocksStatsView()
-}
 

@@ -222,10 +222,10 @@ struct AllSetsView: View
         guard !preservedPath.isEmpty, !roots.isEmpty else
         {
             // if no preserved path or no roots, set to root
-            if let _root = roots.first
-            {
-                selectionPath = [_root]
-            }
+        if let _root = roots.first
+        {
+            selectionPath = [_root]
+        }
             return
         }
         
@@ -490,15 +490,15 @@ fileprivate struct ColumnBrowser: View
                         // only show column if this node is a folder (has children to display)
                         if _node.isFolder
                         {
-                            let _children = _node.children
-                            ColumnWithResizer(
-                                title: _node.name,
-                                nodes: _children,
-                                selection: bindingForIndex(_index + 1),
-                                columnWidth: $columnWidth,
-                                selectionPath: selectionPath
-                            )
-                                .id("col-\(_index + 1)")
+                        let _children = _node.children
+                        ColumnWithResizer(
+                            title: _node.name,
+                            nodes: _children,
+                            selection: bindingForIndex(_index + 1),
+                            columnWidth: $columnWidth,
+                            selectionPath: selectionPath
+                        )
+                            .id("col-\(_index + 1)")
                         }
                     }
                 }
@@ -549,8 +549,8 @@ fileprivate struct ColumnBrowser: View
                 // use a small delay to ensure the column is rendered before scrolling
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.05)
                 {
-                    withAnimation(.easeOut(duration: 0.2))
-                    {
+                withAnimation(.easeOut(duration: 0.2))
+                {
                         _proxy.scrollTo("col-\(_targetColumn)", anchor: .trailing)
                     }
                 }
@@ -562,9 +562,9 @@ fileprivate struct ColumnBrowser: View
                 let _targetColumn = _lastFolderIndex >= 0 ? _lastFolderIndex + 1 : 0
                 // use a small delay to ensure the column is rendered before scrolling
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.05)
+            {
+                withAnimation(.easeOut(duration: 0.2))
                 {
-                    withAnimation(.easeOut(duration: 0.2))
-                    {
                         _proxy.scrollTo("col-\(_targetColumn)", anchor: .trailing)
                     }
                 }
@@ -613,15 +613,15 @@ fileprivate struct ColumnBrowser: View
                     if _newValue.isFolder
                     {
                         // for folders: append if at the end, or replace and truncate if in the middle
-                        if selectionPath.count == index
-                        {
+                    if selectionPath.count == index
+                    {
                             // at the end, append to create new column
-                            selectionPath.append(_newValue)
-                        }
-                        else if index >= 0 && index < selectionPath.count
-                        {
+                        selectionPath.append(_newValue)
+                    }
+                    else if index >= 0 && index < selectionPath.count
+                    {
                             // in the middle, replace and truncate deeper selections
-                            selectionPath[index] = _newValue
+                        selectionPath[index] = _newValue
                             if selectionPath.count > index + 1
                             {
                                 selectionPath = Array(selectionPath.prefix(index + 1))

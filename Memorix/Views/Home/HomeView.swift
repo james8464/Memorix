@@ -47,11 +47,32 @@ struct HomeView: View
     @State private var isFirstAppearance: Bool = true
     @Environment(\.colorScheme) private var colorScheme
     
+    // animated binding wrapper to ensure sidebar navigation has smooth transitions
+    private var animatedSelectedSection: Binding<HomeSection>
+    {
+        Binding(
+            get: { selectedSection },
+            set: { _newValue in
+                if !isFirstAppearance
+                {
+                    withAnimation(.easeInOut(duration: 0.2))
+                    {
+                        selectedSection = _newValue
+                    }
+                }
+                else
+                {
+                    selectedSection = _newValue
+                }
+            }
+        )
+    }
+    
     var body: some View
     {
         NavigationSplitView
         {
-            AppSidebar(selectedSection: $selectedSection)
+            AppSidebar(selectedSection: animatedSelectedSection)
         } detail: {
         ZStack
         {
@@ -525,7 +546,7 @@ struct HomeView: View
             NewSetView(
                 editingSet: editingSetForNewSet,
                 onBack: {
-                    withAnimation(.easeInOut(duration: 0.18))
+                    withAnimation(.easeInOut(duration: 0.2))
                     {
                         selectedSection = .allSets
                         editingSetForNewSet = nil
