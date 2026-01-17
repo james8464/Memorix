@@ -31,9 +31,9 @@ public final class StreakTracker
     
     private func openDB() -> Connection?
     {
-        try? DatabaseManager.ensureDatabaseExists()
+        _ = try? DatabaseManager.ensureDatabaseExists()
         let db = try? Connection(DatabaseManager.databaseURL.path)
-        try? db?.run("PRAGMA foreign_keys = ON;")
+        _ = try? db?.run("PRAGMA foreign_keys = ON;")
         return db
     }
     

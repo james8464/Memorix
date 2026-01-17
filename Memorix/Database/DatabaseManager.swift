@@ -530,7 +530,6 @@ public class DatabaseOperations
         }
         
         // simple upsert for set_progress - check if exists first
-        var _setProgressExists = false
         let _checkExistsSQL = """
             SELECT id
             FROM set_progress
@@ -538,10 +537,7 @@ public class DatabaseOperations
             LIMIT 1
             """
         let _existsStmt = try? _db.prepare(_checkExistsSQL, userId, _setId)
-        if let _row = _existsStmt?.makeIterator().next()
-        {
-            _setProgressExists = true
-        }
+        let _setProgressExists = (_existsStmt?.makeIterator().next() != nil)
         
         if _setProgressExists
         {
@@ -552,7 +548,7 @@ public class DatabaseOperations
                 WHERE user_id=? AND set_id=?
                 """
             // SQLite.swift: Use db.run() with parameter binding (replaces sqlite3_prepare_v2/sqlite3_bind_*/sqlite3_step)
-            try? _db.run(_updateSQL, isoNow(), _setTotalAttempts, _setCorrectAttempts, _setAvgDifficulty, _dueToday, userId, _setId)
+            _ = try? _db.run(_updateSQL, isoNow(), _setTotalAttempts, _setCorrectAttempts, _setAvgDifficulty, _dueToday, userId, _setId)
         }
         else
         {

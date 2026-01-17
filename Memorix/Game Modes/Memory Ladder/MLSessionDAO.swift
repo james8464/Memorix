@@ -576,16 +576,8 @@ final class LadderSessionDao
         }
         else
         {
-            // Check for error
-            if let _error = try? _db.prepare(_sqlSelect, userId, setId)
-            {
-                // No error, just no row found
-            }
-            else
-            {
-                let _msg = "failed to query session"
-                return rollback(_msg: _msg)
-            }
+            let _msg = "failed to query session"
+            return rollback(_msg: _msg)
         }
         
         if _sessionId == 0
@@ -857,7 +849,7 @@ final class LadderSessionDao
         var _setProgressExists = false
         let _checkExistsSQL = "SELECT id FROM set_progress WHERE user_id=? AND set_id=? LIMIT 1;"
         let _checkStmt = try? _db.prepare(_checkExistsSQL, userId, setId)
-        if let _row = _checkStmt?.makeIterator().next()
+        if _checkStmt?.makeIterator().next() != nil
         {
             _setProgressExists = true
         }

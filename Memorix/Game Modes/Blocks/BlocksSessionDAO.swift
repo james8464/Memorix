@@ -87,9 +87,6 @@ final class BlocksSessionDAO
         
         if _existingId != 0
         {
-            #if DEBUG
-            print("[Blocks][DAO] Found existing open session: \(_existingId)")
-            #endif
             return _existingId
         }
         
@@ -105,9 +102,6 @@ final class BlocksSessionDAO
         {
             let _now = ISO8601DateFormatter().string(from: Date())
             try _db.run(_insertSQL, _nextId, userId, setId, _now)
-            #if DEBUG
-            print("[Blocks][DAO] Created new session: \(_nextId)")
-            #endif
             return _nextId
         }
         catch
@@ -164,9 +158,6 @@ final class BlocksSessionDAO
             guard _sessionId != 0
             else
             {
-                #if DEBUG
-                print("[Blocks][DAO] No open session to end")
-                #endif
                 return
             }
             
@@ -178,10 +169,7 @@ final class BlocksSessionDAO
                 WHERE id=?
                 """
             let _now = ISO8601DateFormatter().string(from: Date())
-            try? _db.run(_updateSQL, _now, _sessionId)
-            #if DEBUG
-            print("[Blocks][DAO] Ended session: \(_sessionId)")
-            #endif
+            _ = try? _db.run(_updateSQL, _now, _sessionId)
         }
     }
     
@@ -234,9 +222,6 @@ final class BlocksSessionDAO
             guard _sessionId != 0
             else
             {
-                #if DEBUG
-                print("[Blocks][DAO] No open session to update")
-                #endif
                 return
             }
             
@@ -248,9 +233,6 @@ final class BlocksSessionDAO
                 WHERE id=?
                 """
             _ = try? _db.run(_updateSQL, score, blocksPlaced, linesCleared, _sessionId)
-            #if DEBUG
-            print("[Blocks][DAO] Updated session stats: score=\(score), blocks=\(blocksPlaced), lines=\(linesCleared)")
-            #endif
         }
     }
     
@@ -501,9 +483,7 @@ final class BlocksSessionDAO
                 }
             }
 
-            #if DEBUG
-            print("[Blocks][COMMIT OK] session=\(_sessionId) score=\(finalScore) blocks=\(blocksPlaced) lines=\(linesCleared)")
-            #endif
+            
 
             return .success(_sessionId)
         }

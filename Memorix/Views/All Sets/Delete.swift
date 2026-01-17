@@ -793,22 +793,22 @@ extension AllSetsActions
         // delete per-set aggregates
         for _setId in _setIds
         {
-            try? _db.run("DELETE FROM set_progress WHERE set_id=?;", _setId)
+            _ = try? _db.run("DELETE FROM set_progress WHERE set_id=?;", _setId)
         }
 
         // delete flashcards
         for _flashcardId in _flashcardIds
         {
-            try? _db.run("DELETE FROM flashcards WHERE id=?;", _flashcardId)
+            _ = try? _db.run("DELETE FROM flashcards WHERE id=?;", _flashcardId)
         }
 
         // finally delete the sets themselves
         for _setId in _setIds
         {
-            try? _db.run("DELETE FROM flashcard_sets WHERE id=?;", _setId)
+            _ = try? _db.run("DELETE FROM flashcard_sets WHERE id=?;", _setId)
         }
 
-        try? _db.run("COMMIT;")
+        _ = try? _db.run("COMMIT;")
     }
 }
 
@@ -1025,7 +1025,7 @@ extension AllSetsActions
     static func si_deleteNodeById(_ nodeId: Int64, db: Connection?)
     {
         guard let _db = db else { return }
-        try? _db.run("DELETE FROM search_nodes WHERE id=?;", nodeId)
+        _ = try? _db.run("DELETE FROM search_nodes WHERE id=?;", nodeId)
     }
 
     // delete search nodes

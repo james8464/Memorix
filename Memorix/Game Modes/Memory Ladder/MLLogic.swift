@@ -630,7 +630,7 @@ extension MemoryLadder
         }
 
         // SQLite.swift: Execute PRAGMA using db.run() (replaces sqlite3_exec)
-        try? _db.run("PRAGMA foreign_keys = ON;")
+        _ = try? _db.run("PRAGMA foreign_keys = ON;")
 
         // SQLite.swift: Use db.prepare() to execute SELECT and iterate rows (replaces sqlite3_prepare_v2/sqlite3_step)
         // get all flashcard IDs for this set
@@ -874,7 +874,7 @@ extension MemoryLadder
             return
         }
         // SQLite.swift: Execute PRAGMA using db.run() (replaces sqlite3_exec)
-        try? _db.run("PRAGMA foreign_keys = ON;")
+        _ = try? _db.run("PRAGMA foreign_keys = ON;")
         
         // only record session if at least one round was completed
         if roundsCompleted == 0
@@ -970,7 +970,7 @@ extension MemoryLadder
         }
 
         // SQLite.swift: Execute PRAGMA using db.run() (replaces sqlite3_exec)
-        try? _db.run("PRAGMA foreign_keys = ON;")
+        _ = try? _db.run("PRAGMA foreign_keys = ON;")
 
         // SQLite.swift: Use db.prepare() to execute SELECT and get first row (replaces sqlite3_prepare_v2/sqlite3_step)
         let _findSql = "SELECT id FROM flashcards WHERE set_id=? AND term=? AND definition=? LIMIT 1;"

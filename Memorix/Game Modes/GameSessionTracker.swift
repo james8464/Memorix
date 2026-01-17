@@ -190,7 +190,7 @@ public final class GameSessionTracker
             {
                 let _newAvg = ((_oldAvg * Double(_count)) + duration) / Double(_count + 1)
                 let _updateSql = "UPDATE set_progress SET \(_avgColumn)=?, last_reviewed_at=? WHERE id=?;"
-                try? db.run(_updateSql, _newAvg, isoNow(), _rowId)
+                _ = try? db.run(_updateSql, _newAvg, isoNow(), _rowId)
             }
             else
             {

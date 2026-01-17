@@ -162,8 +162,8 @@ public enum UsernameChangeManager {
     
     /// Updates the search index to reflect the new username
     private static func updateSearchIndex(db: Connection, from oldUsername: String, to newUsername: String) throws {
-        // Get user ID for the new username
-        guard let row = (try? db.prepare("SELECT id FROM users WHERE username = ?", [newUsername]))?.makeIterator().next() else {
+        let userExists = ((try? db.prepare("SELECT id FROM users WHERE username = ?", [newUsername]))?.makeIterator().next()) != nil
+        guard userExists else {
             throw NSError(domain: "UsernameChangeManager", code: 13, userInfo: [
                 NSLocalizedDescriptionKey: "User not found after username change"
             ])
@@ -214,3 +214,4 @@ extension UsernameChangeManager {
         )
     }
 }
+

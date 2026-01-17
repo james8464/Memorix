@@ -123,10 +123,10 @@ struct AchievementsView: SwiftUI.View
     private func load()
     {
         guard let username = UserSession.currentUsername else { return }
-        try? DatabaseManager.ensureDatabaseExists()
+        _ = try? DatabaseManager.ensureDatabaseExists()
 
         guard let db = try? Connection(DatabaseManager.databaseURL.path) else { return }
-        try? db.run("PRAGMA foreign_keys = ON;")
+        _ = try? db.run("PRAGMA foreign_keys = ON;")
 
         // user id
         let userIdSQL = "SELECT id FROM users WHERE username=? LIMIT 1;"

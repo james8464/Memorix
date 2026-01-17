@@ -24,7 +24,7 @@ public final class SearchIndex
             )
         }
         self.db = db
-        try? self.db?.run("PRAGMA foreign_keys = ON;")
+        _ = try? self.db?.run("PRAGMA foreign_keys = ON;")
     }
 
     deinit
@@ -128,7 +128,6 @@ public final class SearchIndex
         {
             if let v = row[idx] as? Int64 { return v }
             if let v = row[idx] as? Int { return Int64(v) }
-            if let v = row[idx] as? Int32 { return Int64(v) }
             return 0
         }
         func stringAt(_ row: DBRow, _ idx: Int) -> String
@@ -248,7 +247,6 @@ public final class SearchIndex
         {
             if let v = row[idx] as? Int64 { return v }
             if let v = row[idx] as? Int { return Int64(v) }
-            if let v = row[idx] as? Int32 { return Int64(v) }
             return 0
         }
         while let _nid = _current
@@ -735,16 +733,12 @@ public final class SearchIndex
         }
         if let _row = _stmt.makeIterator().next()
         {
-            // SQLite.swift: Read column value using row index (replaces sqlite3_column_int)
-            if let _id = _row[0] as? Int32
+            // SQLite.swift stores integer columns as Int64 (or Int). Convert to Int32.
+            if let _id64 = _row[0] as? Int64
             {
-                return _id
+                return Int32(_id64)
             }
-            else if let _id = _row[0] as? Int
-            {
-                return Int32(_id)
-            }
-            else if let _id = _row[0] as? Int64
+            if let _id = _row[0] as? Int
             {
                 return Int32(_id)
             }

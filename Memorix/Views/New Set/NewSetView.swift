@@ -2128,22 +2128,27 @@ private struct DashedAttachmentBox: SwiftUI.View
         }
     }
     
-    private func loadVideoThumbnailIfNeeded() {
+    private func loadVideoThumbnailIfNeeded()
+    {
         guard videoThumbnail == nil, !isLoadingVideo, let path = imagePath else { return }
-        DispatchQueue.global(qos: .userInitiated).async {
-            DispatchQueue.main.async { isLoadingVideo = true }
-            let asset = AVAsset(url: URL(fileURLWithPath: path))
-            let imgGen = AVAssetImageGenerator(asset: asset)
-            imgGen.appliesPreferredTrackTransform = true
-            let time = CMTime(seconds: 0.5, preferredTimescale: 600)
-            var image: NSImage? = nil
-            if let cgImage = try? imgGen.copyCGImage(at: time, actualTime: nil) {
-                image = NSImage(cgImage: cgImage, size: .zero)
+
+        DispatchQueue.main.async { isLoadingVideo = true }
+
+        let asset = AVURLAsset(url: URL(fileURLWithPath: path))
+        let generator = AVAssetImageGenerator(asset: asset)
+        generator.appliesPreferredTrackTransform = true
+
+        let time = CMTime(seconds: 0.5, preferredTimescale: 600)
+        generator.generateCGImagesAsynchronously(forTimes: [NSValue(time: time)])
+        { _, cgImage, _, _, _ in
+            DispatchQueue.main.async
+            {
+                if let cgImage
+                {
+                    videoThumbnail = NSImage(cgImage: cgImage, size: .zero)
+                }
+                isLoadingVideo = false
             }
-            if let image = image {
-                DispatchQueue.main.async { videoThumbnail = image }
-            }
-            DispatchQueue.main.async { isLoadingVideo = false }
         }
     }
 }

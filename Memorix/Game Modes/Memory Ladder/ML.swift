@@ -626,13 +626,9 @@ struct MemoryLadder: SwiftUI.View
         
         // SQLite.swift: Use db.prepare() to execute SELECT and get first row (replaces sqlite3_prepare_v2/sqlite3_step)
         // simple upsert for set_progress - check if exists first
-        var _setProgressExists = false
         let _checkExistsSQL = "SELECT id FROM set_progress WHERE user_id=? AND set_id=? LIMIT 1;"
         let _checkStmt = try? _db.prepare(_checkExistsSQL, userId, setId)
-        if let _row = _checkStmt?.makeIterator().next()
-        {
-            _setProgressExists = true
-        }
+        let _setProgressExists = (_checkStmt?.makeIterator().next() != nil)
         
         // SQLite.swift: Use db.run() with parameter binding (replaces sqlite3_prepare_v2/sqlite3_bind_*/sqlite3_step)
         if _setProgressExists

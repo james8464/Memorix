@@ -24,7 +24,6 @@ public final class SM2Scheduler
     {
         if let v = v as? Int64 { return v }
         if let v = v as? Int { return Int64(v) }
-        if let v = v as? Int32 { return Int64(v) }
         return 0
     }
     
@@ -32,7 +31,6 @@ public final class SM2Scheduler
     {
         if let v = v as? Int { return v }
         if let v = v as? Int64 { return Int(v) }
-        if let v = v as? Int32 { return Int(v) }
         return 0
     }
     

@@ -23,6 +23,35 @@ final class TTTSessionDAO
     
     private init() {}
 
+    private let isoFormatter = ISO8601DateFormatter()
+
+    private func nowISO() -> String
+    {
+        isoFormatter.string(from: Date())
+    }
+
+    private func int64Value(_ v: Binding?) -> Int64
+    {
+        if let v = v as? Int64 { return v }
+        if let v = v as? Int { return Int64(v) }
+        return 0
+    }
+
+    private func intValue(_ v: Binding?) -> Int
+    {
+        if let v = v as? Int { return v }
+        if let v = v as? Int64 { return Int(v) }
+        return 0
+    }
+
+    private func doubleValue(_ v: Binding?) -> Double
+    {
+        if let v = v as? Double { return v }
+        if let v = v as? Int64 { return Double(v) }
+        if let v = v as? Int { return Double(v) }
+        return 0
+    }
+
     // Helper to open the database, enable foreign keys, and ensure schema exists
     private func openDB() -> Connection? {
         // Ensure the database + schema exist
@@ -44,22 +73,16 @@ final class TTTSessionDAO
         let selectSQL = "SELECT id FROM ttt_sessions WHERE user_id=? AND set_id=? AND ended_at IS NULL LIMIT 1;"
         var existingId: Int64? = nil
         let stmt = try? db.prepare(selectSQL, userId, setId)
-        if let row = stmt?.makeIterator().next() {
-            if let id = row[0] as? Int64 {
-                existingId = id
-            } else if let id = row[0] as? Int {
-                existingId = Int64(id)
-            }
+        if let row = stmt?.makeIterator().next()
+        {
+            existingId = int64Value(row[0])
         }
         if let existingId { return existingId }
         let nextId = DatabaseManager.nextAvailableId(db: db, table: "ttt_sessions") ?? 1
         let insertSQL = "INSERT INTO ttt_sessions (id, user_id, set_id, started_at, total_games) VALUES (?, ?, ?, ?, 0);"
-        let now = ISO8601DateFormatter().string(from: Date())
+        let now = nowISO()
         do {
             try db.run(insertSQL, nextId, userId, setId, now)
-            #if DEBUG_TTT
-            print("[TTT][DAO] Created new session: \(nextId)")
-            #endif
             return nextId
         } catch {
             print("[TTT][DAO ERROR] Failed to create session: \(error.localizedDescription)")
@@ -75,45 +98,18 @@ final class TTTSessionDAO
         }
     }
     
-    // SQLite.swift: Converted to use Connection? and db.prepare()/db.run()
-    // checks if session exists and has no games, then deletes it if so
-    // returns true if session was deleted, false if session doesn't exist or has games
     func deleteEmptySessionWithConnection(db: Connection?, userId: Int, setId: Int) -> Bool
     {
         guard let _db = db else { return false }
-        // SQLite.swift: Execute PRAGMA using db.run() (replaces sqlite3_exec)
-        _ = try? _db.run("PRAGMA foreign_keys = ON;")
-        
-        // SQLite.swift: Use db.prepare() to execute SELECT and get first row (replaces sqlite3_prepare_v2/sqlite3_step)
         let _sqlSelect = "SELECT id, total_games FROM ttt_sessions WHERE user_id=? AND set_id=? AND ended_at IS NULL LIMIT 1;"
         var _sessionId: Int64 = 0
         var _totalGames: Int64 = 0
-        
         let _stmt = try? _db.prepare(_sqlSelect, userId, setId)
         if let _row = _stmt?.makeIterator().next()
         {
-            // SQLite.swift: Read column values using row index (replaces sqlite3_column_int64)
-            if let _id = _row[0] as? Int64
-            {
-                _sessionId = _id
-            }
-            else if let _id = _row[0] as? Int
-            {
-                _sessionId = Int64(_id)
-            }
-            
-            if let _games = _row[1] as? Int64
-            {
-                _totalGames = _games
-            }
-            else if let _games = _row[1] as? Int
-            {
-                _totalGames = Int64(_games)
-            }
+            _sessionId = int64Value(_row[0])
+            _totalGames = int64Value(_row[1])
         }
-        
-        // SQLite.swift: Use db.run() with parameter binding (replaces sqlite3_prepare_v2/sqlite3_bind_*/sqlite3_step)
-        // only delete if session exists and has no games
         if _sessionId != 0 && _totalGames == 0
         {
             let _sqlDelete = "DELETE FROM ttt_sessions WHERE id=?;"
@@ -127,57 +123,36 @@ final class TTTSessionDAO
                 return false
             }
         }
-        
         return false
     }
     
-    // SQLite.swift: Converted to use Connection? and db.prepare()
-    // checks if session exists and has games finished
     func hasSessionWithGames(db: Connection?, userId: Int, setId: Int) -> Bool
     {
         guard let _db = db else { return false }
-        // SQLite.swift: Execute PRAGMA using db.run() (replaces sqlite3_exec)
-        _ = try? _db.run("PRAGMA foreign_keys = ON;")
-        
-        // SQLite.swift: Use db.prepare() to execute SELECT and get first row (replaces sqlite3_prepare_v2/sqlite3_step)
         let _sqlSelect = "SELECT total_games FROM ttt_sessions WHERE user_id=? AND set_id=? AND ended_at IS NULL LIMIT 1;"
         var _totalGames: Int64 = 0
-        
         let _stmt = try? _db.prepare(_sqlSelect, userId, setId)
         if let _row = _stmt?.makeIterator().next()
         {
-            // SQLite.swift: Read column value using row index (replaces sqlite3_column_int64)
-            if let _games = _row[0] as? Int64
-            {
-                _totalGames = _games
-            }
-            else if let _games = _row[0] as? Int
-            {
-                _totalGames = Int64(_games)
-            }
+            _totalGames = int64Value(_row[0])
         }
-        
         return _totalGames > 0
     }
     
     func endActiveSessionWithConnection(db: Connection?, userId: Int, setId: Int) -> Int64?
     {
         guard let _db = db else { return nil }
-        _ = try? _db.run("PRAGMA foreign_keys = ON;")
         let _sqlSelect = "SELECT id FROM ttt_sessions WHERE user_id=? AND set_id=? AND ended_at IS NULL LIMIT 1;"
         var _rowId: Int64 = 0
-        if let _row = (try? _db.prepare(_sqlSelect, userId, setId))?.makeIterator().next() {
-            if let _id = _row[0] as? Int64 {
-                _rowId = _id
-            } else if let _id = _row[0] as? Int {
-                _rowId = Int64(_id)
-            }
+        if let _row = (try? _db.prepare(_sqlSelect, userId, setId))?.makeIterator().next()
+        {
+            _rowId = int64Value(_row[0])
         }
         if _rowId == 0 {
             return nil
         }
         let _sqlUpdate = "UPDATE ttt_sessions SET ended_at=? WHERE id=?;"
-        let _now = ISO8601DateFormatter().string(from: Date())
+        let _now = nowISO()
         do {
             try _db.run(_sqlUpdate, _now, _rowId)
             return _rowId
@@ -204,7 +179,7 @@ final class TTTSessionDAO
         guard let _db = openDB() else {
             return .failure(.databaseError("Failed to open database"))
         }
-        let nowISO = ISO8601DateFormatter().string(from: Date())
+        let nowISO = nowISO()
         var _sessionId: Int64 = 0
         var _gameId: Int64 = 0
         do {
@@ -212,16 +187,9 @@ final class TTTSessionDAO
                 // 1. get or create session
                 let _selectSessionSQL = "SELECT id FROM ttt_sessions WHERE user_id=? AND set_id=? AND ended_at IS NULL LIMIT 1;"
                 let _selectStmt = try? _db.prepare(_selectSessionSQL, userId, setId)
-                if let _row = _selectStmt?.makeIterator().next() {
-                    if let _id = _row[0] as? Int64 {
-                        _sessionId = _id
-                    } else if let _id = _row[0] as? Int {
-                        _sessionId = Int64(_id)
-                    }
-                } else {
-                    if _selectStmt == nil {
-                        throw TTTPersistenceError.databaseError("Failed to query session")
-                    }
+                if let _row = _selectStmt?.makeIterator().next()
+                {
+                    _sessionId = int64Value(_row[0])
                 }
                 if _sessionId == 0 {
                     let _nextId = DatabaseManager.nextAvailableId(db: _db, table: "ttt_sessions") ?? 1
@@ -273,11 +241,7 @@ final class TTTSessionDAO
                 let _getFlashcardIdsSQL = "SELECT id FROM flashcards WHERE set_id=?;"
                 if let _stmt = try? _db.prepare(_getFlashcardIdsSQL, setId) {
                     for _row in _stmt {
-                        if let _id = _row[0] as? Int64 {
-                            _flashcardIds.append(_id)
-                        } else if let _id = _row[0] as? Int {
-                            _flashcardIds.append(Int64(_id))
-                        }
+                        _flashcardIds.append(int64Value(_row[0]))
                     }
                 } else {
                     throw TTTPersistenceError.databaseError("Failed to get flashcard IDs")
@@ -290,26 +254,9 @@ final class TTTSessionDAO
                     let _getProgressSQL = "SELECT total_attempts, correct_attempts, avg_difficulty FROM flashcard_progress WHERE user_id=? AND flashcard_id=? LIMIT 1;"
                     let _progressStmt = try? _db.prepare(_getProgressSQL, userId, _flashcardId)
                     if let _row = _progressStmt?.makeIterator().next() {
-                        var _attempts: Int64 = 0
-                        if let _a = _row[0] as? Int64 {
-                            _attempts = _a
-                        } else if let _a = _row[0] as? Int {
-                            _attempts = Int64(_a)
-                        }
-                        var _correct: Int64 = 0
-                        if let _c = _row[1] as? Int64 {
-                            _correct = _c
-                        } else if let _c = _row[1] as? Int {
-                            _correct = Int64(_c)
-                        }
-                        var _difficulty: Double = 0.0
-                        if let _d = _row[2] as? Double {
-                            _difficulty = _d
-                        } else if let _d = _row[2] as? Int64 {
-                            _difficulty = Double(_d)
-                        } else if let _d = _row[2] as? Int {
-                            _difficulty = Double(_d)
-                        }
+                        let _attempts = int64Value(_row[0])
+                        let _correct = int64Value(_row[1])
+                        let _difficulty = doubleValue(_row[2])
                         _totalSum += _attempts
                         _correctSum += _correct
                         if _difficulty > 0.0 {
@@ -338,12 +285,9 @@ final class TTTSessionDAO
                         _dueToday += 1
                     }
                 }
-                var _setProgressExists = false
                 let _checkExistsSQL = "SELECT id FROM set_progress WHERE user_id=? AND set_id=? LIMIT 1;"
                 let _checkStmt = try? _db.prepare(_checkExistsSQL, userId, setId)
-                if let _row = _checkStmt?.makeIterator().next() {
-                    _setProgressExists = true
-                }
+                let _setProgressExists = (_checkStmt?.makeIterator().next() != nil)
                 if _setProgressExists {
                     let _updateSQL = "UPDATE set_progress SET last_reviewed_at=?, total_attempts=?, correct_attempts=?, avg_difficulty=?, cards_due_today=? WHERE user_id=? AND set_id=?;"
                     try _db.run(_updateSQL, nowISO, _totalSum, _correctSum, _setAvgDifficulty, _dueToday, userId, setId)
@@ -356,9 +300,6 @@ final class TTTSessionDAO
                     let _ = updateUserThetaFromGame(db: _db, userId: userId, setId: setId, moves: moves)
                 }
             }
-            #if DEBUG_TTT
-            print("[TTT][COMMIT OK] session=\(_sessionId) game=\(_gameId) result=\(result) acc=\(String(format: "%.2f", gameStats.humanAccuracy)) avgT=\(String(format: "%.2f", gameStats.avgQuestionTime)) moves=\(gameStats.totalMoves)")
-            #endif
             return .success((sessionId: _sessionId, gameId: _gameId))
         } catch let error as TTTPersistenceError {
             return .failure(error)
@@ -369,95 +310,43 @@ final class TTTSessionDAO
     
     // MARK: - User Theta Calibration
     
-    // SQLite.swift: Converted to use Connection and db.prepare()/db.run()
-    // update user theta based on game performance using Rasch model errors
-    // similar to Memory Ladder's approach: exponential moving average on signed errors
     private func updateUserThetaFromGame(db: Connection, userId: Int, setId: Int, moves: [TTTMove]) -> Bool
     {
-        // SQLite.swift: Use db.prepare() to execute SELECT and get first row (replaces sqlite3_prepare_v2/sqlite3_step)
-        // get current theta
         var _currentTheta: Double = 0.0
         let _selectSQL = "SELECT user_theta FROM set_progress WHERE user_id=? AND set_id=? LIMIT 1;"
-        
         let _stmt = try? db.prepare(_selectSQL, userId, setId)
         if let _row = _stmt?.makeIterator().next()
         {
-            // SQLite.swift: Read column value using row index (replaces sqlite3_column_double)
-            if let _theta = _row[0] as? Double
-            {
-                _currentTheta = _theta
-            }
-            else if let _theta = _row[0] as? Int64
-            {
-                _currentTheta = Double(_theta)
-            }
-            else if let _theta = _row[0] as? Int
-            {
-                _currentTheta = Double(_theta)
-            }
+            _currentTheta = doubleValue(_row[0])
         }
-        
-        // calculate signed errors for each move
         var _signedErrors: [Double] = []
-        
         for _move in moves
         {
-            // SQLite.swift: Use db.prepare() to execute SELECT and get first row (replaces sqlite3_prepare_v2/sqlite3_step)
-            // get flashcard difficulty
             var _difficulty: Double = 2.5 // default for new cards
             let _diffSQL = "SELECT avg_difficulty FROM flashcard_progress WHERE flashcard_id=? LIMIT 1;"
-            
             let _diffStmt = try? db.prepare(_diffSQL, _move.flashcardId ?? 0)
             if let _row = _diffStmt?.makeIterator().next()
             {
-                // SQLite.swift: Read column value using row index (replaces sqlite3_column_double)
-                if let _diff = _row[0] as? Double
-                {
-                    _difficulty = _diff
-                }
-                else if let _diff = _row[0] as? Int64
-                {
-                    _difficulty = Double(_diff)
-                }
-                else if let _diff = _row[0] as? Int
-                {
-                    _difficulty = Double(_diff)
-                }
+                _difficulty = doubleValue(_row[0])
             }
-            
-            // calculate predicted probability using Rasch model
             let _predictedP = 1.0 / (1.0 + exp(-(_currentTheta - _difficulty)))
-            
-            // calculate signed error: actual - predicted
             let _actual = (_move.isCorrect ?? false) ? 1.0 : 0.0
             let _signedError = _actual - _predictedP
             _signedErrors.append(_signedError)
         }
-        
         guard !_signedErrors.isEmpty
         else
         {
             return true
         }
-        
-        // calculate mean signed error
         let _meanError = _signedErrors.reduce(0, +) / Double(_signedErrors.count)
-        
-        // update theta using exponential moving average (λ=0.5)
         let _lambda = 0.5
         var _newTheta = _currentTheta * (1 - _lambda) + _meanError * _lambda
         _newTheta = max(-3.0, min(3.0, _newTheta)) // clamp to reasonable range
-        
-        // SQLite.swift: Use db.run() with parameter binding (replaces sqlite3_prepare_v2/sqlite3_bind_*/sqlite3_step)
-        // update in database
         let _updateSQL = "UPDATE set_progress SET user_theta=? WHERE user_id=? AND set_id=?;"
-        
         do
         {
             try db.run(_updateSQL, _newTheta, userId, setId)
-            #if DEBUG_TTT
-            print("[TTT][THETA] Updated user_theta: \(String(format: "%.3f", _currentTheta)) → \(String(format: "%.3f", _newTheta)) (Δ=\(String(format: "%.3f", _newTheta - _currentTheta)))")
-            #endif
             return true
         }
         catch

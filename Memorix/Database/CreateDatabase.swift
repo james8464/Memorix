@@ -1,6 +1,6 @@
 /*
  * Converted to SQLite.swift
- * 
+ *
  * Main changes:
  * - Replaced `import SQLite3` with `import SQLite`
  * - Removed `SQLITE_TRANSIENT` constant (not needed with SQLite.swift)
@@ -24,7 +24,7 @@ public enum DatabaseManager
     // serial queue prevents database locking
     public static let databaseQueue = DispatchQueue(label: "com.memorix.database", qos: .userInitiated)
     
-    private static let requiredDirectoryPath = 
+    private static let requiredDirectoryPath =
     FileManager.default
         .urls(
             for: .applicationSupportDirectory,
@@ -34,7 +34,7 @@ public enum DatabaseManager
             "Memorix"
         ).path
 
-    private static let databaseFileName = 
+    private static let databaseFileName =
     "memorix.sqlite"
 
     public static var databaseURL: URL
@@ -169,7 +169,7 @@ public enum DatabaseManager
                 domain: "DatabaseManager",
                 code: 1,
                 userInfo: [
-                    NSLocalizedDescriptionKey: 
+                    NSLocalizedDescriptionKey:
                     "A file exists where the database directory should be: \(url.path)"
                 ]
             )
@@ -182,9 +182,8 @@ public enum DatabaseManager
     {
         do
         {
-            // SQLite.swift: Create connection to initialize database file
-            let _db = try Connection(url.path)
-            // Connection automatically closes when it goes out of scope
+            // Create the database file by opening a connection.
+            _ = try Connection(url.path)
         }
         catch
         {
@@ -192,7 +191,7 @@ public enum DatabaseManager
                 domain: "DatabaseManager",
                 code: 1,
                 userInfo: [
-                    NSLocalizedDescriptionKey: 
+                    NSLocalizedDescriptionKey:
                     "Failed to create/open database: \(error.localizedDescription)"
                 ]
             )
@@ -209,7 +208,7 @@ public enum DatabaseManager
         // SQLite.swift: Execute PRAGMA using db.run() (replaces sqlite3_exec)
         try exec(db: _db, sql: "PRAGMA foreign_keys = ON;")
 
-        let _createUsersSQL = 
+        let _createUsersSQL =
         """
         CREATE TABLE IF NOT EXISTS users (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -221,7 +220,7 @@ public enum DatabaseManager
         """
         try exec(db: _db, sql: _createUsersSQL)
 
-        let _createFoldersSQL = 
+        let _createFoldersSQL =
         """
         CREATE TABLE IF NOT EXISTS folders (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -235,7 +234,7 @@ public enum DatabaseManager
         """
         try exec(db: _db, sql: _createFoldersSQL)
 
-        let _createFlashcardSetsSQL = 
+        let _createFlashcardSetsSQL =
         """
         CREATE TABLE IF NOT EXISTS flashcard_sets (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -258,7 +257,7 @@ public enum DatabaseManager
             sql: "CREATE INDEX IF NOT EXISTS idx_sets_user_folder ON flashcard_sets(user_id, folder_id);"
         )
 
-        let _createSearchNodesSQL = 
+        let _createSearchNodesSQL =
         """
         CREATE TABLE IF NOT EXISTS search_nodes (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -272,7 +271,7 @@ public enum DatabaseManager
         """
         try exec(db: _db, sql: _createSearchNodesSQL)
 
-        let _createSearchEdgesSQL = 
+        let _createSearchEdgesSQL =
         """
         CREATE TABLE IF NOT EXISTS search_edges (
             parent_id INTEGER NOT NULL REFERENCES search_nodes(id) ON DELETE CASCADE,
@@ -282,7 +281,7 @@ public enum DatabaseManager
         """
         try exec(db: _db, sql: _createSearchEdgesSQL)
 
-        let _createFlashcardsSQL = 
+        let _createFlashcardsSQL =
         """
         CREATE TABLE IF NOT EXISTS flashcards (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -295,7 +294,7 @@ public enum DatabaseManager
         """
         try exec(db: _db, sql: _createFlashcardsSQL)
 
-        let _createUserFlashcardProgressSQL = 
+        let _createUserFlashcardProgressSQL =
         """
         CREATE TABLE IF NOT EXISTS flashcard_progress (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -313,7 +312,7 @@ public enum DatabaseManager
         """
         try exec(db: _db, sql: _createUserFlashcardProgressSQL)
 
-        let _createUserSetProgressSQL = 
+        let _createUserSetProgressSQL =
         """
         CREATE TABLE IF NOT EXISTS set_progress (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -366,7 +365,7 @@ public enum DatabaseManager
             sql: "CREATE INDEX IF NOT EXISTS idx_progress_user_flashcard ON flashcard_progress(user_id, flashcard_id);"
         )
 
-        let _createLadderSessionsSQL = 
+        let _createLadderSessionsSQL =
         """
         CREATE TABLE IF NOT EXISTS ladder_sessions (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -381,7 +380,7 @@ public enum DatabaseManager
         """
         try exec(db: _db, sql: _createLadderSessionsSQL)
 
-        let _createLadderRoundsSQL = 
+        let _createLadderRoundsSQL =
         """
         CREATE TABLE IF NOT EXISTS ladder_rounds (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -444,7 +443,7 @@ public enum DatabaseManager
             }
         }
 
-        let _createLadderRoundItemsSQL = 
+        let _createLadderRoundItemsSQL =
         """
         CREATE TABLE IF NOT EXISTS ladder_round_items (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -480,7 +479,7 @@ public enum DatabaseManager
             sql: "CREATE INDEX IF NOT EXISTS idx_ladder_round_items_flashcard ON ladder_round_items(flashcard_id);"
         )
 
-        let _createTTTSessionsSQL = 
+        let _createTTTSessionsSQL =
         """
         CREATE TABLE IF NOT EXISTS ttt_sessions (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -495,7 +494,7 @@ public enum DatabaseManager
         """
         try exec(db: _db, sql: _createTTTSessionsSQL)
 
-        let _createTTTGamesSQL = 
+        let _createTTTGamesSQL =
         """
         CREATE TABLE IF NOT EXISTS ttt_games (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -526,7 +525,7 @@ public enum DatabaseManager
             sql: "CREATE INDEX IF NOT EXISTS idx_ttt_games_session ON ttt_games(session_id);"
         )
 
-        let _createBlocksSessionsSQL = 
+        let _createBlocksSessionsSQL =
         """
         CREATE TABLE IF NOT EXISTS blocks_sessions (
             id INTEGER PRIMARY KEY AUTOINCREMENT,

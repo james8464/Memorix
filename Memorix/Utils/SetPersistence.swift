@@ -464,7 +464,7 @@ struct SetPersistence
         }
 
         // start database transaction
-        try? _db.run("BEGIN IMMEDIATE;")
+        _ = try? _db.run("BEGIN IMMEDIATE;")
         var _inserted = 0
         var _kept = 0
         var _deleted = 0
@@ -590,7 +590,7 @@ struct SetPersistence
         }
 
         // start transaction for progress migration
-        try? _db.run("BEGIN IMMEDIATE;")
+        _ = try? _db.run("BEGIN IMMEDIATE;")
 
         // process each source set
         for _sourceUrl in sourceURLs
@@ -755,9 +755,9 @@ struct SetPersistence
                         let _insertSql = "INSERT INTO flashcard_progress (id, user_id, flashcard_id, total_attempts, correct_attempts, streak, last_reviewed_at, next_due_at) VALUES (?,?,?,?,?,?,?,?);"
                         let _nextId = DatabaseManager.nextAvailableId(db: _db, table: "flashcard_progress") ?? 1
                         
-                        try? _db.run(_insertSql, _nextId, _userId, _targetFlashId, _sourceData.total, _sourceData.correct, _sourceData.streak, _sourceData.last, _sourceData.next)
+                        _ = try? _db.run(_insertSql, _nextId, _userId, _targetFlashId, _sourceData.total, _sourceData.correct, _sourceData.streak, _sourceData.last, _sourceData.next)
                         
-                        try? _db.run("DELETE FROM flashcard_progress WHERE id=?;", _sourceData.id)
+                        _ = try? _db.run("DELETE FROM flashcard_progress WHERE id=?;", _sourceData.id)
                     }
                 }
             }
@@ -837,7 +837,7 @@ struct SetPersistence
         if _existingId != 0
         {
             let _updateSql = "UPDATE set_progress SET total_attempts=?, correct_attempts=?, avg_difficulty=?, updated_at=(strftime('%Y-%m-%dT%H:%M:%fZ','now')) WHERE id=?;"
-            try? _db.run(_updateSql, _totalAttempts, _correctAttempts, _avgDifficulty, _existingId)
+            _ = try? _db.run(_updateSql, _totalAttempts, _correctAttempts, _avgDifficulty, _existingId)
         }
         else
         {
