@@ -162,7 +162,7 @@ public final class GameSessionTracker
                 INSERT INTO set_progress (id, user_id, set_id, last_reviewed_at, avg_time_taken_flashcardReview, sessions_count_flashcardReview, avg_time_taken_quiz, sessions_count_quiz, avg_time_taken_blocks, sessions_count_blocks, avg_time_taken_ML, sessions_count_ML, avg_time_taken_TicTacToe, sessions_count_TicTacToe)
                 VALUES (?,?,?,strftime('%Y-%m-%dT%H:%M:%fZ','now'),0.0,0,0.0,0,0.0,0,0.0,0,0.0,0);
                 """
-                try? db.run(_insertSql, _nextId, userId, setId)
+                _ = try? db.run(_insertSql, _nextId, userId, setId)
 
                 // re-fetch after insert
                 let _refetchStmt = try db.prepare(_selectSql, userId, setId)
@@ -199,7 +199,7 @@ public final class GameSessionTracker
                 let _newAvg = ((_oldAvg * Double(_count)) + duration) / Double(_newCount)
 
                 let _updateSql = "UPDATE set_progress SET \(_avgColumn)=?, \(_countColumn)=?, last_reviewed_at=? WHERE id=?;"
-                try? db.run(_updateSql, _newAvg, _newCount, isoNow(), _rowId)
+                _ = try? db.run(_updateSql, _newAvg, _newCount, isoNow(), _rowId)
             }
 
             // check achievements after session tracking is persisted
@@ -303,7 +303,7 @@ public final class GameSessionTracker
         // SQLite.swift: Use db.run() with parameter binding (replaces sqlite3_prepare_v2/sqlite3_bind_*/sqlite3_step)
         // update existing record
         let _updateSql = "UPDATE set_progress SET \(_avgColumn)=?, \(_countColumn)=?, last_reviewed_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE user_id=? AND set_id=?;"
-        try? _db.run(_updateSql, _newAvg, _newCount, userId, setId)
+        _ = try? _db.run(_updateSql, _newAvg, _newCount, userId, setId)
 
         // check achievements after session tracking is persisted
         AchievementsService.shared.checkAndUnlock(

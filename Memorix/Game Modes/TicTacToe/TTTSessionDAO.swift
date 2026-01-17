@@ -35,7 +35,7 @@ final class TTTSessionDAO
             return nil
         }
         // Enable foreign keys for this connection
-        try? db.run("PRAGMA foreign_keys = ON;")
+        _ = try? db.run("PRAGMA foreign_keys = ON;")
         return db
     }
 
@@ -82,7 +82,7 @@ final class TTTSessionDAO
     {
         guard let _db = db else { return false }
         // SQLite.swift: Execute PRAGMA using db.run() (replaces sqlite3_exec)
-        try? _db.run("PRAGMA foreign_keys = ON;")
+        _ = try? _db.run("PRAGMA foreign_keys = ON;")
         
         // SQLite.swift: Use db.prepare() to execute SELECT and get first row (replaces sqlite3_prepare_v2/sqlite3_step)
         let _sqlSelect = "SELECT id, total_games FROM ttt_sessions WHERE user_id=? AND set_id=? AND ended_at IS NULL LIMIT 1;"
@@ -137,7 +137,7 @@ final class TTTSessionDAO
     {
         guard let _db = db else { return false }
         // SQLite.swift: Execute PRAGMA using db.run() (replaces sqlite3_exec)
-        try? _db.run("PRAGMA foreign_keys = ON;")
+        _ = try? _db.run("PRAGMA foreign_keys = ON;")
         
         // SQLite.swift: Use db.prepare() to execute SELECT and get first row (replaces sqlite3_prepare_v2/sqlite3_step)
         let _sqlSelect = "SELECT total_games FROM ttt_sessions WHERE user_id=? AND set_id=? AND ended_at IS NULL LIMIT 1;"
@@ -163,7 +163,7 @@ final class TTTSessionDAO
     func endActiveSessionWithConnection(db: Connection?, userId: Int, setId: Int) -> Int64?
     {
         guard let _db = db else { return nil }
-        try? _db.run("PRAGMA foreign_keys = ON;")
+        _ = try? _db.run("PRAGMA foreign_keys = ON;")
         let _sqlSelect = "SELECT id FROM ttt_sessions WHERE user_id=? AND set_id=? AND ended_at IS NULL LIMIT 1;"
         var _rowId: Int64 = 0
         if let _row = (try? _db.prepare(_sqlSelect, userId, setId))?.makeIterator().next() {

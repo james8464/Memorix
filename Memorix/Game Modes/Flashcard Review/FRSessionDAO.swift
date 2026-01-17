@@ -70,7 +70,7 @@ final class FRSessionDAO {
             return false
         }
         // SQLite.swift: Execute PRAGMA using db.run() (replaces sqlite3_exec)
-        try? _db.run("PRAGMA foreign_keys = ON;")
+        _ = try? _db.run("PRAGMA foreign_keys = ON;")
 
         // SQLite.swift: Use db.run() with parameter binding (replaces sqlite3_prepare_v2/sqlite3_bind_*/sqlite3_step)
         // SQLite.swift handles optional values (nil) automatically as NULL
@@ -119,7 +119,7 @@ final class FRSessionDAO {
                 return
             }
             // SQLite.swift: Execute PRAGMA using db.run() (replaces sqlite3_exec)
-            try? _db.run("PRAGMA foreign_keys = ON;")
+            _ = try? _db.run("PRAGMA foreign_keys = ON;")
 
             _ = self.insertSessionWithConnection(
                 db: _db,

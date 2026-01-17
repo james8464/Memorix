@@ -2,13 +2,7 @@
 
 import SwiftUI
 import Foundation
-import SQLite3
 import AppKit
-
-fileprivate let SQLITE_TRANSIENT = unsafeBitCast(
-    -1,
-    to: sqlite3_destructor_type.self
-)
 
 extension AllSetsActions
 {

@@ -1,9 +1,8 @@
-// humanised
 
 import SwiftUI
 import Foundation
 
-struct Search: View
+struct Search: SwiftUI.View
 {
     let username: String?
     let onSelect: (SearchHit) -> Void
@@ -46,11 +45,10 @@ struct Search: View
         !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
     
-    var body: some View
+    var body: some SwiftUI.View
     {
         VStack(spacing: 0)
         {
-            // header with search bar
             VStack(alignment: .leading, spacing: 16)
             {
                 VStack(alignment: .leading, spacing: 8)
@@ -122,7 +120,6 @@ struct Search: View
             .padding(.bottom, 20)
             .background(AppColors.background)
             
-            // Results area - uses full remaining screen space
             if isSearching
             {
                 loadingView
@@ -149,7 +146,7 @@ struct Search: View
         .ignoresSafeArea(.container, edges: .top)
     }
     
-    // Loading state
+    // Loading
     private var loadingView: some View
     {
         VStack(spacing: 16)
@@ -165,7 +162,7 @@ struct Search: View
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
     
-    // Error state
+    // Error
     private func errorView(message: String) -> some View
     {
         VStack(spacing: 16)
@@ -188,7 +185,7 @@ struct Search: View
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
     
-    // Empty results state
+    // No results
     private var emptyResultsView: some View
     {
         VStack(spacing: 16)
@@ -209,7 +206,7 @@ struct Search: View
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
     
-    // Initial empty state
+    // Empty state
     private var emptyStateView: some View
     {
         VStack(spacing: 16)
@@ -233,7 +230,7 @@ struct Search: View
         .offset(y: -40)
     }
     
-    // Results view - full screen scrollable layout
+    // Results
     private var resultsView: some View
     {
         ScrollView
@@ -386,7 +383,7 @@ struct Search: View
         .buttonStyle(.plain)
     }
     
-    // Clear search
+    // Clear
     private func clear()
     {
         query = ""
@@ -396,13 +393,10 @@ struct Search: View
         fieldFocused = false // Dismiss keyboard on macOS (HIG requirement)
     }
     
-    // Debounce search input
+    // Debounce
     private func debounceSearch(with raw: String)
     {
-        if let timer = debounceTimer
-        {
-            timer.invalidate()
-        }
+        debounceTimer?.invalidate()
         let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         if trimmed.isEmpty
         {
@@ -422,8 +416,8 @@ struct Search: View
             self.performSearch(for: raw)
         }
     }
-    
-    // Perform search
+
+    // Search
     private func performSearch(for raw: String)
     {
         let q = raw.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -460,14 +454,9 @@ struct Search: View
                 }
                 let rawHits = try index.search(query: q)
                 var hits: [SearchHit] = []
-                for tuple in rawHits
+                for (id, type, name, score) in rawHits
                 {
-                    let hit = SearchHit(
-                        id: tuple.0,
-                        type: tuple.1,
-                        name: tuple.2,
-                        score: tuple.3
-                    )
+                    let hit = SearchHit(id: id, type: type, name: name, score: score)
                     hits.append(hit)
                 }
                 DispatchQueue.main.async
@@ -487,8 +476,8 @@ struct Search: View
             }
         }
     }
-    
-    // Get icon for search hit type
+
+    // Icons
     private func iconForType(_ type: String) -> String
     {
         switch type
@@ -503,8 +492,8 @@ struct Search: View
             return "doc.fill"
         }
     }
-    
-    // Handle selection
+
+    // Select
     private func select(_ hit: SearchHit)
     {
         SearchNavigationCoordinator.shared.handleSelected(hit)
@@ -519,4 +508,3 @@ struct Search: View
         fieldFocused = false
     }
 }
-

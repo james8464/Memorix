@@ -1,5 +1,3 @@
-// humanised
-
 import SwiftUI
 import AppKit
 import ObjectiveC
@@ -9,7 +7,7 @@ struct SidebarWidthConstraint: ViewModifier
     let minWidth: CGFloat
     let maxWidth: CGFloat
     
-    func body(content: Content) -> some View
+    func body(content: Content) -> some SwiftUI.View
     {
         content
             .background(SidebarWidthConstraintView(minWidth: minWidth, maxWidth: maxWidth))
@@ -112,19 +110,19 @@ private struct SidebarWidthConstraintView: NSViewRepresentable
     }
 }
 
-extension View
+extension SwiftUI.View
 {
-    func constrainSidebarWidth(minWidth: CGFloat, maxWidth: CGFloat) -> some View
+    func constrainSidebarWidth(minWidth: CGFloat, maxWidth: CGFloat) -> some SwiftUI.View
     {
         self.modifier(SidebarWidthConstraint(minWidth: minWidth, maxWidth: maxWidth))
     }
 }
 
-struct AppSidebar: View
+struct AppSidebar: SwiftUI.View
 {
     @Binding var selectedSection: HomeSection
     
-    var body: some View
+    var body: some SwiftUI.View
     {
         List(selection: $selectedSection)
         {

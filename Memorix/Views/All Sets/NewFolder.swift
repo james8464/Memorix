@@ -2,10 +2,9 @@
 
 import SwiftUI
 import Foundation
-import SQLite3
+import SQLite
 import AppKit
 
-fileprivate let SQLITE_TRANSIENT = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
 
 extension AllSetsActions
 {
@@ -223,17 +222,9 @@ extension AllSetsActions
         {
             return
         }
-        var _db: OpaquePointer?
-        if sqlite3_open(DatabaseManager.databaseURL.path, &_db) != SQLITE_OK
+        guard let _db = try? Connection(DatabaseManager.databaseURL.path) else
         {
             return
-        }
-        defer
-        {
-            if let _db = _db
-            {
-                sqlite3_close(_db)
-            }
         }
         guard let _userId = nf_dbUserId(for: username, db: _db) else
         {
@@ -262,92 +253,83 @@ extension AllSetsActions
     }
 
     // gets the user id from the database
-    private static func nf_dbUserId(for username: String, db: OpaquePointer?) -> Int?
+    private static func nf_dbUserId(for username: String, db: Connection?) -> Int?
     {
+        guard let _db = db else { return nil }
         let _sql = "SELECT id FROM users WHERE username=? LIMIT 1;"
-        var _stmt: OpaquePointer?
-        guard sqlite3_prepare_v2(db, _sql, -1, &_stmt, nil) == SQLITE_OK else
+        if let _row = (try? _db.prepare(_sql, username))?.makeIterator().next()
         {
-            return nil
-        }
-        defer
-        {
-            sqlite3_finalize(_stmt)
-        }
-        sqlite3_bind_text(_stmt, 1, (username as NSString).utf8String, -1, SQLITE_TRANSIENT)
-        if sqlite3_step(_stmt) == SQLITE_ROW
-        {
-            return Int(sqlite3_column_int64(_stmt, 0))
+            if let _id = _row[0] as? Int64
+            {
+                return Int(_id)
+            }
+            else if let _id = _row[0] as? Int
+            {
+                return _id
+            }
         }
         return nil
     }
 
     // finds or creates a folder row in the database
-    private static func nf_dbFindOrCreateFolder(userId: Int, parentId: Int?, name: String, db: OpaquePointer?) -> Int?
+    private static func nf_dbFindOrCreateFolder(userId: Int, parentId: Int?, name: String, db: Connection?) -> Int?
     {
-        let _selectSQL: String
+        guard let _db = db else { return nil }
+        let _selectSQL = parentId == nil
+            ? "SELECT id FROM folders WHERE user_id=? AND parent_id IS NULL AND name=? LIMIT 1;"
+            : "SELECT id FROM folders WHERE user_id=? AND parent_id=? AND name=? LIMIT 1;"
+        
+        var _foundId: Int? = nil
         if parentId == nil
         {
-            _selectSQL = "SELECT id FROM folders WHERE user_id=? AND parent_id IS NULL AND name=? LIMIT 1;"
+            if let _row = (try? _db.prepare(_selectSQL, userId, name))?.makeIterator().next()
+            {
+                if let _id = _row[0] as? Int64
+                {
+                    _foundId = Int(_id)
+                }
+                else if let _id = _row[0] as? Int
+                {
+                    _foundId = _id
+                }
+            }
         }
         else
         {
-            _selectSQL = "SELECT id FROM folders WHERE user_id=? AND parent_id=? AND name=? LIMIT 1;"
+            if let _row = (try? _db.prepare(_selectSQL, userId, parentId!, name))?.makeIterator().next()
+            {
+                if let _id = _row[0] as? Int64
+                {
+                    _foundId = Int(_id)
+                }
+                else if let _id = _row[0] as? Int
+                {
+                    _foundId = _id
+                }
+            }
         }
-        var _stmt: OpaquePointer?
-        guard sqlite3_prepare_v2(db, _selectSQL, -1, &_stmt, nil) == SQLITE_OK else
-        {
-            return nil
-        }
-        sqlite3_bind_int64(_stmt, 1, sqlite3_int64(userId))
-        if let _pid = parentId
-        {
-            sqlite3_bind_int64(_stmt, 2, sqlite3_int64(_pid))
-            sqlite3_bind_text(_stmt, 3, (name as NSString).utf8String, -1, SQLITE_TRANSIENT)
-        }
-        else
-        {
-            sqlite3_bind_text(_stmt, 2, (name as NSString).utf8String, -1, SQLITE_TRANSIENT)
-        }
-        var _foundId: Int? = nil
-        if sqlite3_step(_stmt) == SQLITE_ROW
-        {
-            _foundId = Int(sqlite3_column_int64(_stmt, 0))
-        }
-        sqlite3_finalize(_stmt)
+        
         if let _id = _foundId
         {
             return _id
         }
 
-        let _nextFolderId = DatabaseManager.nextAvailableId(db: db, table: "folders") ?? 1
+        let _nextFolderId: Int64 = DatabaseManager.nextAvailableId(db: _db, table: "folders") ?? 1
 
-        let _insertSQL: String
+        let _insertSQL = parentId == nil
+            ? "INSERT INTO folders (id, user_id, name, parent_id) VALUES (?,?,?,NULL);"
+            : "INSERT INTO folders (id, user_id, name, parent_id) VALUES (?,?,?,?);"
+        
         if parentId == nil
         {
-            _insertSQL = "INSERT INTO folders (id, user_id, name, parent_id) VALUES (?,?,?,NULL);"
+            _ = try? _db.run(_insertSQL, _nextFolderId, Int64(userId), name)
         }
         else
         {
-            _insertSQL = "INSERT INTO folders (id, user_id, name, parent_id) VALUES (?,?,?,?);"
+            _ = try? _db.run(_insertSQL, _nextFolderId, Int64(userId), name, Int64(parentId!))
         }
-        guard sqlite3_prepare_v2(db, _insertSQL, -1, &_stmt, nil) == SQLITE_OK else
-        {
-            return nil
-        }
-        sqlite3_bind_int64(_stmt, 1, sqlite3_int64(_nextFolderId))
-        sqlite3_bind_int64(_stmt, 2, sqlite3_int64(userId))
-        sqlite3_bind_text(_stmt, 3, (name as NSString).utf8String, -1, SQLITE_TRANSIENT)
-        if let _pid = parentId
-        {
-            sqlite3_bind_int64(_stmt, 4, sqlite3_int64(_pid))
-        }
-        if sqlite3_step(_stmt) != SQLITE_DONE
-        {
-            sqlite3_finalize(_stmt)
-            return nil
-        }
-        sqlite3_finalize(_stmt)
+        
         return Int(_nextFolderId)
     }
 }
+

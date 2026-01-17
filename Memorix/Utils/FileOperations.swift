@@ -2,7 +2,7 @@
 
 import Foundation
 
-public class FileOperations
+public enum FileOperations
 {
     public static func copyItem(from source: URL, to destination: URL) throws
     {
@@ -16,12 +16,12 @@ public class FileOperations
 
     public static func fileExists(atPath path: String) -> Bool
     {
-        return FileManager.default.fileExists(atPath: path)
+        FileManager.default.fileExists(atPath: path)
     }
 
     public static func fileExists(at url: URL) -> Bool
     {
-        return FileManager.default.fileExists(atPath: url.path)
+        FileManager.default.fileExists(atPath: url.path)
     }
 
     public static func createDirectoryIfNeeded(at url: URL) throws
@@ -47,7 +47,7 @@ public class FileOperations
         options mask: FileManager.DirectoryEnumerationOptions
     ) throws -> [URL]
     {
-        return try FileManager.default.contentsOfDirectory(
+        try FileManager.default.contentsOfDirectory(
             at: url,
             includingPropertiesForKeys: keys,
             options: mask
@@ -62,7 +62,6 @@ public class FileOperations
         ).first
         else
         {
-            // fallback - shouldn't happen but just in case
             return FileManager.default.temporaryDirectory
         }
         return _url
@@ -77,7 +76,6 @@ public class FileOperations
         ).first
         else
         {
-            // fallback to documents if this somehow fails
             return documentsDirectory()
         }
         return _url
@@ -85,6 +83,6 @@ public class FileOperations
 
     public static func attributesOfItem(atPath path: String) throws -> [FileAttributeKey: Any]
     {
-        return try FileManager.default.attributesOfItem(atPath: path)
+        try FileManager.default.attributesOfItem(atPath: path)
     }
 }

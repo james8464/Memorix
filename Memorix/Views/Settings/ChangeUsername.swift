@@ -1,10 +1,8 @@
 // humanised
 
 import Foundation
-import SQLite3
+import SQLite
 import SwiftUI
-
-private let SQLITE_TRANSIENT = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
 
 public enum UsernameChangeManager {
     public static func changeUsername(
@@ -61,40 +59,25 @@ public enum UsernameChangeManager {
     private static func performUsernameChange(from oldUsername: String, to newUsername: String) throws {
         _ = try DatabaseManager.ensureDatabaseExists()
         
-        var db: OpaquePointer?
-        guard sqlite3_open(DatabaseManager.databaseURL.path, &db) == SQLITE_OK else {
-            let errorMsg = String(cString: sqlite3_errmsg(db))
+        guard let db = try? Connection(DatabaseManager.databaseURL.path) else {
             throw NSError(domain: "UsernameChangeManager", code: 3, userInfo: [
-                NSLocalizedDescriptionKey: "Failed to open database: \(errorMsg)"
+                NSLocalizedDescriptionKey: "Failed to open database"
             ])
         }
-        defer { sqlite3_close(db) }
         
         // Enable foreign keys
-        _ = sqlite3_exec(db, "PRAGMA foreign_keys = ON;", nil, nil, nil)
-        
-        // Start transaction
-        guard sqlite3_exec(db, "BEGIN IMMEDIATE;", nil, nil, nil) == SQLITE_OK else {
-            throw NSError(domain: "UsernameChangeManager", code: 4, userInfo: [
-                NSLocalizedDescriptionKey: "Failed to start transaction"
-            ])
-        }
+        _ = try? db.run("PRAGMA foreign_keys = ON;")
         
         do {
-            // 1. Update username in users table
-            try updateUsernameInDatabase(db: db, from: oldUsername, to: newUsername)
-            
-            // 2. Update file paths in flashcard_sets table
-            try updateFilePathsInDatabase(db: db, from: oldUsername, to: newUsername)
-            
-            // 3. Rename user folder in file system
-            try renameUserFolder(from: oldUsername, to: newUsername)
-            
-            // Commit transaction first
-            guard sqlite3_exec(db, "COMMIT;", nil, nil, nil) == SQLITE_OK else {
-                throw NSError(domain: "UsernameChangeManager", code: 5, userInfo: [
-                    NSLocalizedDescriptionKey: "Failed to commit transaction"
-                ])
+            try db.transaction {
+                // 1. Update username in users table
+                try updateUsernameInDatabase(db: db, from: oldUsername, to: newUsername)
+                
+                // 2. Update file paths in flashcard_sets table
+                try updateFilePathsInDatabase(db: db, from: oldUsername, to: newUsername)
+                
+                // 3. Rename user folder in file system
+                try renameUserFolder(from: oldUsername, to: newUsername)
             }
             
             // 4. Update search index (outside of transaction)
@@ -103,68 +86,41 @@ public enum UsernameChangeManager {
             try updateSearchIndex(db: db, from: oldUsername, to: newUsername)
             
         } catch {
-            // Rollback on error
-            _ = sqlite3_exec(db, "ROLLBACK;", nil, nil, nil)
             throw error
         }
     }
     
     /// Updates the username in the users table
-    private static func updateUsernameInDatabase(db: OpaquePointer?, from oldUsername: String, to newUsername: String) throws {
-        var stmt: OpaquePointer?
+    private static func updateUsernameInDatabase(db: Connection, from oldUsername: String, to newUsername: String) throws {
         let sql = "UPDATE users SET username = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE username = ?"
         
-        guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else {
-            let errorMsg = String(cString: sqlite3_errmsg(db))
+        do {
+            try db.run(sql, [newUsername, oldUsername])
+            if db.changes == 0 {
+                throw NSError(domain: "UsernameChangeManager", code: 7, userInfo: [
+                    NSLocalizedDescriptionKey: "Username '\(oldUsername)' not found in database"
+                ])
+            }
+        } catch {
             throw NSError(domain: "UsernameChangeManager", code: 6, userInfo: [
-                NSLocalizedDescriptionKey: "Failed to prepare username update query: \(errorMsg)"
-            ])
-        }
-        defer { sqlite3_finalize(stmt) }
-        
-        sqlite3_bind_text(stmt, 1, (newUsername as NSString).utf8String, -1, SQLITE_TRANSIENT)
-        sqlite3_bind_text(stmt, 2, (oldUsername as NSString).utf8String, -1, SQLITE_TRANSIENT)
-        
-        let result = sqlite3_step(stmt)
-        let changes = sqlite3_changes(db)
-        
-        if result != SQLITE_DONE {
-            let errorMsg = String(cString: sqlite3_errmsg(db))
-            throw NSError(domain: "UsernameChangeManager", code: 7, userInfo: [
-                NSLocalizedDescriptionKey: "Failed to update username in database: \(errorMsg)"
-            ])
-        }
-        
-        if changes == 0 {
-            throw NSError(domain: "UsernameChangeManager", code: 7, userInfo: [
-                NSLocalizedDescriptionKey: "Username '\(oldUsername)' not found in database"
+                NSLocalizedDescriptionKey: "Failed to update username in database: \(error.localizedDescription)"
             ])
         }
     }
     
     /// Updates file paths in flashcard_sets table to reflect new username
-    private static func updateFilePathsInDatabase(db: OpaquePointer?, from oldUsername: String, to newUsername: String) throws {
-        var stmt: OpaquePointer?
+    private static func updateFilePathsInDatabase(db: Connection, from oldUsername: String, to newUsername: String) throws {
         let sql = "UPDATE flashcard_sets SET file_path = REPLACE(file_path, ?, ?), updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE file_path LIKE ?"
-        
-        guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else {
-            throw NSError(domain: "UsernameChangeManager", code: 8, userInfo: [
-                NSLocalizedDescriptionKey: "Failed to prepare file path update query"
-            ])
-        }
-        defer { sqlite3_finalize(stmt) }
         
         let oldPath = "/appData/\(oldUsername)/"
         let newPath = "/appData/\(newUsername)/"
         let likePattern = "%/appData/\(oldUsername)/%"
         
-        sqlite3_bind_text(stmt, 1, (oldPath as NSString).utf8String, -1, SQLITE_TRANSIENT)
-        sqlite3_bind_text(stmt, 2, (newPath as NSString).utf8String, -1, SQLITE_TRANSIENT)
-        sqlite3_bind_text(stmt, 3, (likePattern as NSString).utf8String, -1, SQLITE_TRANSIENT)
-        
-        if sqlite3_step(stmt) != SQLITE_DONE {
+        do {
+            try db.run(sql, [oldPath, newPath, likePattern])
+        } catch {
             throw NSError(domain: "UsernameChangeManager", code: 9, userInfo: [
-                NSLocalizedDescriptionKey: "Failed to update file paths in database"
+                NSLocalizedDescriptionKey: "Failed to update file paths in database: \(error.localizedDescription)"
             ])
         }
     }
@@ -205,28 +161,13 @@ public enum UsernameChangeManager {
     }
     
     /// Updates the search index to reflect the new username
-    private static func updateSearchIndex(db: OpaquePointer?, from oldUsername: String, to newUsername: String) throws {
+    private static func updateSearchIndex(db: Connection, from oldUsername: String, to newUsername: String) throws {
         // Get user ID for the new username
-        var stmt: OpaquePointer?
-        let sql = "SELECT id FROM users WHERE username = ?"
-        
-        guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else {
-            let errorMsg = String(cString: sqlite3_errmsg(db))
-            throw NSError(domain: "UsernameChangeManager", code: 12, userInfo: [
-                NSLocalizedDescriptionKey: "Failed to prepare user ID query: \(errorMsg)"
-            ])
-        }
-        defer { sqlite3_finalize(stmt) }
-        
-        sqlite3_bind_text(stmt, 1, (newUsername as NSString).utf8String, -1, SQLITE_TRANSIENT)
-        
-        guard sqlite3_step(stmt) == SQLITE_ROW else {
+        guard let row = (try? db.prepare("SELECT id FROM users WHERE username = ?", [newUsername]))?.makeIterator().next() else {
             throw NSError(domain: "UsernameChangeManager", code: 13, userInfo: [
                 NSLocalizedDescriptionKey: "User not found after username change"
             ])
         }
-        
-        _ = sqlite3_column_int64(stmt, 0)
         
         // Rebuild search index for the user
         do {
@@ -253,7 +194,7 @@ extension UsernameChangeManager {
     public static func changeUsernameAndLogout(
         from oldUsername: String,
         to newUsername: String,
-        currentScreen: Binding<AppScreen>,
+        currentScreen: SwiftUI.Binding<AppScreen>,
         onError: @escaping (String) -> Void
     ) {
         changeUsername(
@@ -266,7 +207,7 @@ extension UsernameChangeManager {
                 UserSession.setCurrentUsername(nil)
                 LoginPersistenceManager.shared.clearLoginState()
                 withAnimation(.easeInOut(duration: 0.3)) {
-                    currentScreen.wrappedValue = .welcome
+                    currentScreen.wrappedValue = AppScreen.welcome
                 }
             },
             onError: onError

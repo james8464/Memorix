@@ -652,7 +652,7 @@ public final class SearchIndex
             // SQLite.swift: Use db.run() with parameter binding (replaces sqlite3_prepare_v2/sqlite3_bind_*/sqlite3_step)
             let _insertEdge =
             "INSERT OR IGNORE INTO search_edges (parent_id, child_id) VALUES (?,?);"
-            try? _db.run(_insertEdge, _parentId, _nodeId)
+            _ = try? _db.run(_insertEdge, _parentId, _nodeId)
         }
         return _nodeId
     }
@@ -689,7 +689,7 @@ public final class SearchIndex
         // SQLite.swift: Use db.run() with parameter binding (replaces sqlite3_prepare_v2/sqlite3_bind_*/sqlite3_step)
         let _update =
         "UPDATE search_nodes SET keywords=?, updated_at=(strftime('%Y-%m-%dT%H:%M:%fZ','now')) WHERE id=?;"
-        try? _db.run(_update, keywords, nodeId)
+        _ = try? _db.run(_update, keywords, nodeId)
     }
 
     // SQLite.swift: Removed exec() helper - use db.run() directly instead

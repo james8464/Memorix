@@ -480,7 +480,7 @@ struct MemoryLadder: SwiftUI.View
             return 
         }
         // SQLite.swift: Execute PRAGMA using db.run() (replaces sqlite3_exec)
-        try? _db.run("PRAGMA foreign_keys = ON;")
+        _ = try? _db.run("PRAGMA foreign_keys = ON;")
         
         // update set progress with aggregated data
         updateSetProgressStats(userId: _userId, setId: _setId, db: _db)
@@ -639,13 +639,13 @@ struct MemoryLadder: SwiftUI.View
         {
             // update existing record
             let _updateSQL = "UPDATE set_progress SET last_reviewed_at=?, total_attempts=?, correct_attempts=?, avg_difficulty=?, cards_due_today=? WHERE user_id=? AND set_id=?;"
-            try? _db.run(_updateSQL, _now, _setTotalAttempts, _setCorrectAttempts, _setAvgDifficulty, _dueToday, userId, setId)
+            _ = try? _db.run(_updateSQL, _now, _setTotalAttempts, _setCorrectAttempts, _setAvgDifficulty, _dueToday, userId, setId)
         }
         else
         {
             // insert new record
             let _insertSQL = "INSERT INTO set_progress (user_id, set_id, last_reviewed_at, total_attempts, correct_attempts, avg_difficulty, cards_due_today) VALUES (?,?,?,?,?,?,?);"
-            try? _db.run(_insertSQL, userId, setId, _now, _setTotalAttempts, _setCorrectAttempts, _setAvgDifficulty, _dueToday)
+            _ = try? _db.run(_insertSQL, userId, setId, _now, _setTotalAttempts, _setCorrectAttempts, _setAvgDifficulty, _dueToday)
         }
     }
     
@@ -721,13 +721,13 @@ struct MemoryLadder: SwiftUI.View
         {
             // update existing record
             let _updateSQL = "UPDATE set_progress SET avg_time_taken_ML=?, sessions_count_ML=?, last_reviewed_at=? WHERE user_id=? AND set_id=?;"
-            try? _db.run(_updateSQL, _newAvgTimeTaken, _actualSessionsCount, _now, userId, setId)
+            _ = try? _db.run(_updateSQL, _newAvgTimeTaken, _actualSessionsCount, _now, userId, setId)
         }
         else
         {
             // insert new record
             let _insertSQL = "INSERT INTO set_progress (user_id, set_id, avg_time_taken_ML, sessions_count_ML, last_reviewed_at) VALUES (?, ?, ?, ?, ?);"
-            try? _db.run(_insertSQL, userId, setId, _newAvgTimeTaken, _actualSessionsCount, _now)
+            _ = try? _db.run(_insertSQL, userId, setId, _newAvgTimeTaken, _actualSessionsCount, _now)
         }
     }
     

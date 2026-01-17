@@ -1,9 +1,7 @@
-// humanised
-
 import SwiftUI
 import Foundation
 
-struct FlashcardReviewStatsView: View
+struct FlashcardReviewStatsView: SwiftUI.View
 {
     let selectedSetId: Int?
 
@@ -16,7 +14,7 @@ struct FlashcardReviewStatsView: View
 
     private let frDao = FRSessionDAO.shared
 
-    var body: some View
+    var body: some SwiftUI.View
     {
         ScrollView
         {
@@ -134,7 +132,6 @@ struct FlashcardReviewStatsView: View
         .scrollIndicators(.never)
         .task
         {
-            // Retry mechanism to handle initialization timing
             isPrimingSession = true
             await retryLoadAnalytics()
             isPrimingSession = false
@@ -145,7 +142,6 @@ struct FlashcardReviewStatsView: View
         }
         .onChange(of: loginPersistence.rememberedUsername)
         {
-            // Retry loading when user session becomes available
             Task
             {
                 isPrimingSession = true
@@ -163,7 +159,6 @@ struct FlashcardReviewStatsView: View
         }
     }
     
-    // ensures user session is set if there's a remembered login
     private func ensureUserSession()
     {
         if UserSession.currentUsername == nil,
@@ -174,7 +169,6 @@ struct FlashcardReviewStatsView: View
         }
     }
     
-    // retries loading analytics with exponential backoff until user session is available
     private func retryLoadAnalytics() async
     {
         var attempt = 0
@@ -183,13 +177,10 @@ struct FlashcardReviewStatsView: View
         
         while attempt < maxAttempts
         {
-            // Ensure user session is set
             ensureUserSession()
             
-            // Check if user session is now available
             if UserSession.currentUsername != nil
             {
-                // User session is available, load analytics
                 await MainActor.run
                 {
                     loadAnalyticsData()
@@ -197,7 +188,6 @@ struct FlashcardReviewStatsView: View
                 return
             }
             
-            // Wait before retrying with exponential backoff
             attempt += 1
             let delay = baseDelay * pow(2.0, Double(attempt - 1))
             do
@@ -206,11 +196,9 @@ struct FlashcardReviewStatsView: View
             }
             catch
             {
-                // if sleep fails, just continue
             }
         }
         
-        // After max attempts, try one more time
         await MainActor.run
         {
             ensureUserSession()
@@ -218,12 +206,10 @@ struct FlashcardReviewStatsView: View
         }
     }
 
-    // loads flashcard review analytics and the recent sessions grid
     private func loadAnalyticsData()
     {
         errorMessage = nil
         
-        // Ensure user session is set before checking
         ensureUserSession()
 
         guard let _ids = getUserIdAndSetId() else
@@ -260,7 +246,6 @@ struct FlashcardReviewStatsView: View
         }
     }
 
-    // fetches a review session and opens its detail sheet
     private func presentSessionDetail(sessionId: Int64)
     {
         selectedSessionDetail = frDao.getSessionDetail(sessionId: sessionId)
@@ -268,7 +253,6 @@ struct FlashcardReviewStatsView: View
 }
 private extension FlashcardReviewStatsView
 {
-    // returns a binding that toggles the detail sheet presentation
     var isDetailPresented: Binding<Bool>
     {
         Binding(
@@ -296,12 +280,12 @@ extension FRSessionDetail: Identifiable
 }
 
 
-struct FRSessionDetailView: View
+struct FRSessionDetailView: SwiftUI.View
 {
     let session: FRSessionDetail
     @Binding var isPresented: Bool
 
-    var body: some View
+    var body: some SwiftUI.View
     {
         SessionDetailContainer(
             title: "Review Session Details",
@@ -363,7 +347,13 @@ struct FRSessionDetailView: View
 
                     InfoRow(
                         label: "Ended",
-                        value: session.endedAt.map(DateFormatter.shortDateTime.string) ?? "In Progress"
+                        value: {
+                            if let endedAt = session.endedAt {
+                                return DateFormatter.shortDateTime.string(from: endedAt)
+                            } else {
+                                return "In Progress"
+                            }
+                        }()
                     )
 
                     if let _duration = session.duration
@@ -391,12 +381,12 @@ struct FRSessionDetailView: View
         }
     }
 
-    private struct InfoRow: View
+    private struct InfoRow: SwiftUI.View
     {
         let label: String
         let value: String
 
-        var body: some View
+        var body: some SwiftUI.View
         {
             HStack
             {

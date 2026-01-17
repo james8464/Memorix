@@ -2,12 +2,8 @@
 
 import SwiftUI
 import Foundation
-import SQLite3
+import SQLite
 
-fileprivate let SQLITE_TRANSIENT = unsafeBitCast(
-    -1,
-    to: sqlite3_destructor_type.self
-)
 
 extension AllSetsActions
 {
@@ -325,17 +321,9 @@ fileprivate extension AllSetsActions
         {
             return
         }
-        var _db: OpaquePointer?
-        guard sqlite3_open(DatabaseManager.databaseURL.path, &_db) == SQLITE_OK else
+        guard let _db = try? Connection(DatabaseManager.databaseURL.path) else
         {
             return
-        }
-        defer
-        {
-            if let _db
-            {
-                sqlite3_close(_db)
-            }
         }
 
         guard let _userId = SetPersistence.dbUserId(for: username, db: _db) else

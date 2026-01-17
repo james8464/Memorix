@@ -2,7 +2,7 @@
 
 import SwiftUI
 
-struct DeleteAccountSheet: View
+struct DeleteAccountSheet: SwiftUI.View
 {
     @Binding var isPresented: Bool
     @Binding var currentScreen: AppScreen

@@ -1,10 +1,6 @@
-// humanised
-
 import SwiftUI
 import AppKit
-import SQLite3
-
-fileprivate let SQLITE_TRANSIENT = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
+import SQLite
 
 struct UsernameValidationResult: Equatable
 {
@@ -41,9 +37,9 @@ struct UsernameValidationResult: Equatable
     }
 }
 
-struct SettingsView: View
+struct SettingsView: SwiftUI.View
 {
-    @Binding var currentScreen: AppScreen
+    @SwiftUI.Binding var currentScreen: AppScreen
     @StateObject private var settingsManager = UserSettingsManager.shared
     @State private var username: String = UserSession.currentUsername ?? ""
     @State private var currentPassword: String = ""
@@ -59,7 +55,9 @@ struct SettingsView: View
     
     @Environment(\.colorScheme) private var colorScheme
     
-    var body: some View
+    var body: some SwiftUI.View { settingsRoot }
+    
+    private var settingsRoot: some SwiftUI.View
     {
         ScrollView(showsIndicators: false)
         {
@@ -149,7 +147,7 @@ struct SettingsView: View
     
     // MARK: - Profile Header
     
-    private var profileHeader: some View
+    private var profileHeader: some SwiftUI.View
     {
         VStack(spacing: 16)
         {
@@ -216,7 +214,7 @@ struct SettingsView: View
     
     // MARK: - Account Information Section
     
-    private var accountInformationSection: some View
+    private var accountInformationSection: some SwiftUI.View
     {
         VStack(alignment: .leading, spacing: 16)
         {
@@ -277,7 +275,7 @@ struct SettingsView: View
     
     // MARK: - Notifications Section
     
-    private var notificationsSection: some View
+    private var notificationsSection: some SwiftUI.View
     {
         VStack(alignment: .leading, spacing: 16)
         {
@@ -288,7 +286,7 @@ struct SettingsView: View
                 notificationToggleRow(
                     title: "Enable Notifications",
                     subtitle: "Receive notifications about your study progress",
-                    isOn: Binding(
+                    isOn: SwiftUI.Binding(
                         get: { settingsManager.settings.notificationsEnabled },
                         set: { settingsManager.settings.notificationsEnabled = $0; _ = settingsManager.saveSettings() }
                     ),
@@ -307,7 +305,7 @@ struct SettingsView: View
                     notificationToggleRow(
                         title: "Streak Reminders",
                         subtitle: "Get reminded to maintain your study streak",
-                        isOn: Binding(
+                        isOn: SwiftUI.Binding(
                             get: { settingsManager.settings.streakReminders },
                             set: { settingsManager.settings.streakReminders = $0; _ = settingsManager.saveSettings() }
                         ),
@@ -328,7 +326,7 @@ struct SettingsView: View
                     notificationToggleRow(
                         title: "Daily Study Reminders",
                         subtitle: "Reminders to study at your preferred time",
-                        isOn: Binding(
+                        isOn: SwiftUI.Binding(
                             get: { settingsManager.settings.dailyStudyReminders },
                             set: { settingsManager.settings.dailyStudyReminders = $0; _ = settingsManager.saveSettings() }
                         ),
@@ -367,7 +365,7 @@ struct SettingsView: View
                             
                             Spacer()
                             
-                            DatePicker("", selection: Binding(
+                            DatePicker("", selection: SwiftUI.Binding(
                                 get: { settingsManager.settings.reminderTime },
                                 set: { settingsManager.settings.reminderTime = $0; _ = settingsManager.saveSettings() }
                             ), displayedComponents: .hourAndMinute)
@@ -392,7 +390,7 @@ struct SettingsView: View
                     notificationToggleRow(
                         title: "Weekend Reminders",
                         subtitle: "Include weekends in study reminders",
-                        isOn: Binding(
+                        isOn: SwiftUI.Binding(
                             get: { settingsManager.settings.weekendReminders },
                             set: { settingsManager.settings.weekendReminders = $0; _ = settingsManager.saveSettings() }
                         ),
@@ -419,7 +417,7 @@ struct SettingsView: View
     
     // MARK: - Sound Effects Section
     
-    private var soundEffectsSection: some View
+    private var soundEffectsSection: some SwiftUI.View
     {
         VStack(alignment: .leading, spacing: 16)
         {
@@ -430,7 +428,7 @@ struct SettingsView: View
                 notificationToggleRow(
                     title: "Enable Sound Effects",
                     subtitle: "Play sounds for app interactions and game events",
-                    isOn: Binding(
+                    isOn: SwiftUI.Binding(
                         get: { settingsManager.settings.soundEffectsEnabled },
                         set: { settingsManager.settings.soundEffectsEnabled = $0; _ = settingsManager.saveSettings() }
                     ),
@@ -442,7 +440,7 @@ struct SettingsView: View
                     notificationToggleRow(
                         title: "System Sounds",
                         subtitle: "Play sounds for moving items, copying, pasting, etc.",
-                        isOn: Binding(
+                        isOn: SwiftUI.Binding(
                             get: { settingsManager.settings.systemSoundsEnabled },
                             set: { settingsManager.settings.systemSoundsEnabled = $0; _ = settingsManager.saveSettings() }
                         ),
@@ -489,7 +487,7 @@ struct SettingsView: View
     
     // MARK: - Account Actions Section
     
-    private var accountActionsSection: some View
+    private var accountActionsSection: some SwiftUI.View
     {
         VStack(alignment: .leading, spacing: 16)
         {
@@ -574,7 +572,7 @@ struct SettingsView: View
     
     // MARK: - Helper Views
     
-    private func sectionHeader(title: String, icon: String) -> some View
+    private func sectionHeader(title: String, icon: String) -> some SwiftUI.View
     {
         HStack(spacing: 8)
         {
@@ -588,7 +586,7 @@ struct SettingsView: View
         }
     }
     
-    private func accountInfoRow(title: String, value: String, icon: String, action: @escaping () -> Void) -> some View
+    private func accountInfoRow(title: String, value: String, icon: String, action: @escaping () -> Void) -> some SwiftUI.View
     {
         Button(action: action)
         {
@@ -621,7 +619,7 @@ struct SettingsView: View
         .buttonStyle(.plain)
     }
     
-    private func notificationToggleRow(title: String, subtitle: String, isOn: Binding<Bool>, icon: String) -> some View
+    private func notificationToggleRow(title: String, subtitle: String, isOn: SwiftUI.Binding<Bool>, icon: String) -> some SwiftUI.View
     {
         HStack(spacing: 12)
         {
@@ -650,7 +648,7 @@ struct SettingsView: View
         .padding(.vertical, 8)
     }
     
-    private func gameModeSoundToggleRow(gameMode: SoundGameMode) -> some View
+    private func gameModeSoundToggleRow(gameMode: SoundGameMode) -> some SwiftUI.View
     {
         HStack(spacing: 12)
         {
@@ -671,30 +669,30 @@ struct SettingsView: View
         .padding(.vertical, 4)
     }
     
-    private func bindingForGameMode(_ gameMode: SoundGameMode) -> Binding<Bool> {
+    private func bindingForGameMode(_ gameMode: SoundGameMode) -> SwiftUI.Binding<Bool> {
         switch gameMode {
         case .quiz:
-            return Binding(
+            return SwiftUI.Binding(
                 get: { settingsManager.settings.quizSoundsEnabled },
                 set: { settingsManager.settings.quizSoundsEnabled = $0; _ = settingsManager.saveSettings() }
             )
         case .blocks:
-            return Binding(
+            return SwiftUI.Binding(
                 get: { settingsManager.settings.blocksSoundsEnabled },
                 set: { settingsManager.settings.blocksSoundsEnabled = $0; _ = settingsManager.saveSettings() }
             )
         case .ticTacToe:
-            return Binding(
+            return SwiftUI.Binding(
                 get: { settingsManager.settings.ticTacToeSoundsEnabled },
                 set: { settingsManager.settings.ticTacToeSoundsEnabled = $0; _ = settingsManager.saveSettings() }
             )
         case .memoryLadder:
-            return Binding(
+            return SwiftUI.Binding(
                 get: { settingsManager.settings.memoryLadderSoundsEnabled },
                 set: { settingsManager.settings.memoryLadderSoundsEnabled = $0; _ = settingsManager.saveSettings() }
             )
         case .flashcardReview:
-            return Binding(
+            return SwiftUI.Binding(
                 get: { settingsManager.settings.flashcardReviewSoundsEnabled },
                 set: { settingsManager.settings.flashcardReviewSoundsEnabled = $0; _ = settingsManager.saveSettings() }
             )
@@ -726,23 +724,20 @@ struct SettingsView: View
             return nil
         }
         
-        var db: OpaquePointer?
-        guard sqlite3_open(DatabaseManager.databaseURL.path, &db) == SQLITE_OK else { return nil }
-        defer { sqlite3_close(db) }
-        _ = sqlite3_exec(db, "PRAGMA foreign_keys = ON;", nil, nil, nil)
-        
-        var stmt: OpaquePointer?
-        let sql = "SELECT id FROM users WHERE username=? LIMIT 1;"
+        guard let db = try? Connection(DatabaseManager.databaseURL.path) else { return nil }
+        _ = try? db.run("PRAGMA foreign_keys = ON;")
         
         var userId: Int?
-        if sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK
+        if let row = (try? db.prepare("SELECT id FROM users WHERE username=? LIMIT 1;", [username]))?.makeIterator().next()
         {
-            sqlite3_bind_text(stmt, 1, (username as NSString).utf8String, -1, SQLITE_TRANSIENT)
-            if sqlite3_step(stmt) == SQLITE_ROW
+            if let id = row[0] as? Int64
             {
-                userId = Int(sqlite3_column_int64(stmt, 0))
+                userId = Int(id)
             }
-            sqlite3_finalize(stmt)
+            else if let id = row[0] as? Int
+            {
+                userId = id
+            }
         }
         
         return userId
@@ -778,11 +773,11 @@ struct SettingsView: View
 
 // binding extension
 
-extension Binding
+extension SwiftUI.Binding
 {
-    func onChange(_ handler: @escaping (Value, Value) -> Void) -> Binding<Value>
+    func onChange(_ handler: @escaping (Value, Value) -> Void) -> SwiftUI.Binding<Value>
     {
-        Binding(
+        SwiftUI.Binding(
             get: { self.wrappedValue },
             set:
             { _newValue in
@@ -796,14 +791,14 @@ extension Binding
 
 // supporting views
 
-struct ImagePickerView: View
+struct ImagePickerView: SwiftUI.View
 {
-    @Binding var selectedImage: NSImage?
+    @SwiftUI.Binding var selectedImage: NSImage?
     @Environment(\.dismiss) private var dismiss
     @Environment(\.colorScheme) private var colorScheme
     @StateObject private var settingsManager = UserSettingsManager.shared
     
-    var body: some View
+    var body: some SwiftUI.View
     {
         VStack(spacing: 20)
         {
@@ -863,12 +858,12 @@ struct ImagePickerView: View
     }
 }
 
-struct PasswordChangeSheet: View
+struct PasswordChangeSheet: SwiftUI.View
 {
-    @Binding var currentPassword: String
-    @Binding var newPassword: String
-    @Binding var confirmPassword: String
-    @Binding var currentScreen: AppScreen
+    @SwiftUI.Binding var currentPassword: String
+    @SwiftUI.Binding var newPassword: String
+    @SwiftUI.Binding var confirmPassword: String
+    @SwiftUI.Binding var currentScreen: AppScreen
     @Environment(\.dismiss) private var dismiss
     @Environment(\.colorScheme) private var colorScheme
     @State private var showingError: Bool = false
@@ -880,7 +875,7 @@ struct PasswordChangeSheet: View
     @State private var showingLogoutWarning: Bool = false
     private let passwordValidator = PasswordValidator()
     
-    var body: some View
+    var body: some SwiftUI.View
     {
         ZStack
         {
@@ -1399,10 +1394,10 @@ struct PasswordChangeSheet: View
     }
 }
 
-struct UsernameChangeSheet: View
+struct UsernameChangeSheet: SwiftUI.View
 {
-    @Binding var username: String
-    @Binding var currentScreen: AppScreen
+    @SwiftUI.Binding var username: String
+    @SwiftUI.Binding var currentScreen: AppScreen
     @Environment(\.dismiss) private var dismiss
     @Environment(\.colorScheme) private var colorScheme
     @State private var newUsername: String = ""
@@ -1412,7 +1407,7 @@ struct UsernameChangeSheet: View
     @State private var showingLogoutWarning: Bool = false
     @State private var usernameValidation: UsernameValidationResult? = nil
     
-    var body: some View
+    var body: some SwiftUI.View
     {
         ZStack
         {

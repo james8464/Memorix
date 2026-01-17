@@ -150,7 +150,7 @@ class QuizViewModel: ObservableObject
                 self.database = _database
             }
             // SQLite.swift: Execute PRAGMA using db.run() (replaces sqlite3_exec)
-            try? _database.run("PRAGMA foreign_keys = ON;")
+            _ = try? _database.run("PRAGMA foreign_keys = ON;")
             
             // SQLite.swift: Use db.prepare() to execute SELECT and get first row (replaces sqlite3_prepare_v2/sqlite3_step)
             // find the set ID in the database
@@ -778,7 +778,7 @@ class QuizViewModel: ObservableObject
                 }
                 // SQLite.swift: Connection automatically closes when it goes out of scope (no need for sqlite3_close)
                 // SQLite.swift: Execute PRAGMA using db.run() (replaces sqlite3_exec)
-                try? _db.run("PRAGMA foreign_keys = ON;")
+                _ = try? _db.run("PRAGMA foreign_keys = ON;")
                 
                 // SQLite.swift: Use db.prepare() to execute SELECT and get first row (replaces sqlite3_prepare_v2/sqlite3_step)
                 let _userStmt = try? _db.prepare("SELECT id FROM users WHERE username=? LIMIT 1;", _username)
@@ -844,7 +844,7 @@ class QuizViewModel: ObservableObject
         }
         // SQLite.swift: Connection automatically closes when it goes out of scope (no need for sqlite3_close)
         // SQLite.swift: Execute PRAGMA using db.run() (replaces sqlite3_exec)
-        try? _db.run("PRAGMA foreign_keys = ON;")
+        _ = try? _db.run("PRAGMA foreign_keys = ON;")
         
         
         for (_questionIndex, _question) in self.questionOrder.enumerated()
@@ -995,7 +995,7 @@ class QuizViewModel: ObservableObject
         }
         // SQLite.swift: Connection automatically closes when it goes out of scope (no need for sqlite3_close)
         // SQLite.swift: Execute PRAGMA using db.run() (replaces sqlite3_exec)
-        try? _database.run("PRAGMA foreign_keys = ON;")
+        _ = try? _database.run("PRAGMA foreign_keys = ON;")
 
         var _totalAttempts: Int = 0
         var _correctAttempts: Int = 0

@@ -1,69 +1,60 @@
-// humanised
-
 import Foundation
 
 enum UserSession
 {
     private static let usernameKey = "UserSession.currentUsername"
 
-    static var currentUsername: String?
-    {
-        get
-        {
-            UserDefaults.standard.string(forKey: usernameKey)
-        }
+    static var currentUsername: String? {
+        UserDefaults.standard.string(forKey: usernameKey)
     }
 
-    static func setCurrentUsername(_ _username: String?)
+    static func setCurrentUsername(_ username: String?)
     {
-        let _defaults = UserDefaults.standard
-        
-        if let _username, !_username.isEmpty
+        let defaults = UserDefaults.standard
+        if let username, !username.isEmpty
         {
-            _defaults.set(_username, forKey: usernameKey)
+            defaults.set(username, forKey: usernameKey)
         }
         else
         {
-            _defaults.removeObject(forKey: usernameKey)
+            defaults.removeObject(forKey: usernameKey)
         }
     }
     
     static func getCurrentUserRoot() -> URL?
     {
-        guard let _username = currentUsername else
+        guard let username = currentUsername else
         {
             return nil
         }
-        return DatabaseManager.userFolderURL(username: _username)
+        return DatabaseManager.userFolderURL(username: username)
     }
     
     static func getSetURL(for setName: String) -> URL?
     {
-        guard let _root = getCurrentUserRoot() else
+        guard let root = getCurrentUserRoot() else
         {
             return nil
         }
-        
-        return AllSetsActions.findSetFileURL(named: setName, under: _root)
+        return AllSetsActions.findSetFileURL(named: setName, under: root)
     }
     
     static func getFolderURL(for folderName: String) -> URL?
     {
-        guard let _root = getCurrentUserRoot() else
+        guard let root = getCurrentUserRoot() else
         {
             return nil
         }
-        return AllSetsActions.findFolderURL(named: folderName, under: _root)
+        return AllSetsActions.findFolderURL(named: folderName, under: root)
     }
     
     static func getUserSettingsURL() -> URL?
     {
-        guard let _username = currentUsername else
+        guard let username = currentUsername else
         {
             return nil
         }
-        
-        let _userRoot = DatabaseManager.userFolderURL(username: _username)
-        return _userRoot.appendingPathComponent("userSettings.json")
+        let userRoot = DatabaseManager.userFolderURL(username: username)
+        return userRoot.appendingPathComponent("userSettings.json")
     }
 }

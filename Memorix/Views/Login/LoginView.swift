@@ -1,7 +1,4 @@
-// humanised
-
 import SwiftUI
-import SQLite3
 import Foundation
 
 class LoginScreenViewModel: ObservableObject
@@ -88,7 +85,7 @@ class LoginScreenViewModel: ObservableObject
 }
 
 // main login screen view
-struct LoginView: View
+struct LoginView: SwiftUI.View
 {
     @Binding var currentScreen: AppScreen
     @StateObject private var viewModel = LoginScreenViewModel()
@@ -104,7 +101,7 @@ struct LoginView: View
     }
 
     // renders the login screen view
-    var body: some View
+    var body: some SwiftUI.View
     {
         VStack(spacing: 0)
         {
@@ -405,13 +402,13 @@ struct LoginView: View
 }
 
 // view modifier for press events
-fileprivate struct PressEvents: ViewModifier
+fileprivate struct PressEvents: SwiftUI.ViewModifier
 {
     let onPress: () -> Void
     let onRelease: () -> Void
 
     // adds press events that fire on press and release gestures
-    func body(content: Content) -> some View
+    func body(content: Content) -> some SwiftUI.View
     {
         content
             .simultaneousGesture(
@@ -423,13 +420,13 @@ fileprivate struct PressEvents: ViewModifier
 }
 
 // extension for adding press events to views
-fileprivate extension View
+fileprivate extension SwiftUI.View
 {
     // attaches press event handlers to any view
     func pressEvents(
         onPress: @escaping () -> Void,
         onRelease: @escaping () -> Void
-    ) -> some View
+    ) -> some SwiftUI.View
     {
         self.modifier(
             PressEvents(
@@ -437,13 +434,5 @@ fileprivate extension View
                 onRelease: onRelease
             )
         )
-    }
-}
-
-#Preview
-{
-    StatefulPreviewWrapper(AppScreen.login)
-    { binding in
-        LoginView(currentScreen: binding)
     }
 }

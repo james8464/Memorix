@@ -134,32 +134,3 @@ struct WelcomeView: View
         ]
 }
 
-#Preview
-{
-    StatefulPreviewWrapper(AppScreen.welcome)
-    { _binding in
-        WelcomeView(currentScreen: _binding)
-    }
-}
-
-// helper for previewing views with bindings
-struct StatefulPreviewWrapper<Value, Content: View>: View
-{
-    @State private var value: Value
-    private let content: (Binding<Value>) -> Content
-
-    init(
-        _ initialValue: Value,
-        @ViewBuilder content: @escaping (Binding<Value>) -> Content
-    )
-    {
-        _value = State(initialValue: initialValue)
-        self.content = content
-    }
-
-    // renders the content closure with a binding to the state value
-    var body: some View
-    {
-        content($value)
-    }
-}

@@ -1,15 +1,11 @@
-// humanised
-
 import SwiftUI
 import UniformTypeIdentifiers
 import AppKit
 import Foundation
-import SQLite3
+import SQLite
 import AVFoundation
 
-fileprivate let SQLITE_TRANSIENT = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
-
-struct NewSetView: View
+struct NewSetView: SwiftUI.View
 {
     var onBack: (() -> Void)? = nil
     let editingSet: FlashcardSet?
@@ -72,8 +68,7 @@ struct NewSetView: View
 
     private var cardCount: Int { validCards.count }
 
-    // I split the main layout to make the compiler happier
-    private var contentColumns: some View {
+    private var contentColumns: some SwiftUI.View {
         HStack(alignment: .top, spacing: 20) {
             FormattingToolbar(
                 boldActionTick: $boldActionTick,
@@ -101,7 +96,7 @@ struct NewSetView: View
     }
 
 
-    private var draftsSection: some View {
+    private var draftsSection: some SwiftUI.View {
         ScrollView(.vertical) {
             VStack(spacing: 16) {
                 ForEach(drafts.indices, id: \.self) { index in
@@ -125,10 +120,10 @@ struct NewSetView: View
                         textColor: selectedTextColor,
                         subscriptActionTrigger: subscriptActionTick,
                         superscriptActionTrigger: superscriptActionTick,
-                        onChanged: { 
-                            isSaved = false 
+                        onChanged: {
+                            isSaved = false
                         },
-                        onAutoAdd: index == drafts.count - 1 ? { 
+                        onAutoAdd: index == drafts.count - 1 ? {
                             if shouldAutoAddCard() {
                                 lastAutoAddTime = Date()
                                 addDraft()
@@ -159,7 +154,7 @@ struct NewSetView: View
 
     @Environment(\.colorScheme) private var colorScheme
     
-    var body: some View
+    var body: some SwiftUI.View
     {
         ZStack(alignment: .topLeading)
         {
@@ -169,8 +164,8 @@ struct NewSetView: View
             {
                 // Main content area
                 contentColumns
-                    .padding(.horizontal, 24)
-                    .padding(.top, 8)
+                    .padding(SwiftUI.Edge.Set.horizontal, 24)
+                    .padding(SwiftUI.Edge.Set.top, 8)
             }
             .padding(.top, 80)
             
@@ -323,7 +318,7 @@ struct NewSetView: View
     }
 
     // top bar with back button and new set button
-    private var topBar: some View
+    private var topBar: some SwiftUI.View
     {
         HStack(spacing: 12)
         {
@@ -363,7 +358,7 @@ struct NewSetView: View
     }
 
     // header row with set info and actions
-    private var headerRow: some View
+    private var headerRow: some SwiftUI.View
     {
         GeometryReader { geometry in
             HStack(alignment: .top, spacing: 24)
@@ -530,7 +525,7 @@ struct NewSetView: View
     }
 
     // info row for set details
-    private func infoRow(label: String, value: String) -> some View
+    private func infoRow(label: String, value: String) -> some SwiftUI.View
     {
         HStack(alignment: .firstTextBaseline, spacing: 8)
         {
@@ -545,7 +540,7 @@ struct NewSetView: View
     }
     
     // game mode stat view for play counts
-    private func gameModeStatView(mode: String, count: Int, icon: String) -> some View
+    private func gameModeStatView(mode: String, count: Int, icon: String) -> some SwiftUI.View
     {
         VStack(spacing: 4)
         {
@@ -580,30 +575,36 @@ struct NewSetView: View
         
         DispatchQueue.global(qos: .userInitiated).async {
             do { _ = try DatabaseManager.ensureDatabaseExists() } catch { return }
-            var db: OpaquePointer?
-            if sqlite3_open(DatabaseManager.databaseURL.path, &db) != SQLITE_OK { return }
-            defer { if let db { sqlite3_close(db) } }
-            _ = sqlite3_exec(db, "PRAGMA foreign_keys = ON;", nil, nil, nil)
+            guard let db = try? Connection(DatabaseManager.databaseURL.path) else { return }
+            _ = try? db.run("PRAGMA foreign_keys = ON;")
             
             // Resolve user id
             var uid: Int64 = 0
-            var stmt: OpaquePointer?
-            let userSQL = "SELECT id FROM users WHERE username=? LIMIT 1;"
-            if sqlite3_prepare_v2(db, userSQL, -1, &stmt, nil) == SQLITE_OK {
-                sqlite3_bind_text(stmt, 1, (username as NSString).utf8String, -1, SQLITE_TRANSIENT)
-                if sqlite3_step(stmt) == SQLITE_ROW { uid = sqlite3_column_int64(stmt, 0) }
-                sqlite3_finalize(stmt)
+            if let row = (try? db.prepare("SELECT id FROM users WHERE username=? LIMIT 1;", [username]))?.makeIterator().next()
+            {
+                if let id = row[0] as? Int64
+                {
+                    uid = id
+                }
+                else if let id = row[0] as? Int
+                {
+                    uid = Int64(id)
+                }
             }
             guard uid != 0 else { return }
             
             // Resolve set id by file path
             var setId: Int64 = 0
-            let setSQL = "SELECT id FROM flashcard_sets WHERE user_id=? AND file_path=? LIMIT 1;"
-            if sqlite3_prepare_v2(db, setSQL, -1, &stmt, nil) == SQLITE_OK {
-                sqlite3_bind_int64(stmt, 1, uid)
-                sqlite3_bind_text(stmt, 2, (setURL.path as NSString).utf8String, -1, SQLITE_TRANSIENT)
-                if sqlite3_step(stmt) == SQLITE_ROW { setId = sqlite3_column_int64(stmt, 0) }
-                sqlite3_finalize(stmt)
+            if let row = (try? db.prepare("SELECT id FROM flashcard_sets WHERE user_id=? AND file_path=? LIMIT 1;", [uid, setURL.path]))?.makeIterator().next()
+            {
+                if let id = row[0] as? Int64
+                {
+                    setId = id
+                }
+                else if let id = row[0] as? Int
+                {
+                    setId = Int64(id)
+                }
             }
             guard setId != 0 else { return }
             
@@ -620,16 +621,20 @@ struct NewSetView: View
             
             for (modeName, tableName) in modes {
                 let countSQL = "SELECT COUNT(*) FROM \(tableName) WHERE user_id=? AND set_id=? AND ended_at IS NOT NULL;"
-                if sqlite3_prepare_v2(db, countSQL, -1, &stmt, nil) == SQLITE_OK {
-                    sqlite3_bind_int64(stmt, 1, uid)
-                    sqlite3_bind_int64(stmt, 2, setId)
-                    if sqlite3_step(stmt) == SQLITE_ROW {
-                        let count = Int(sqlite3_column_int64(stmt, 0))
+                if let row = (try? db.prepare(countSQL, [uid, setId]))?.makeIterator().next()
+                {
+                    if let count = row[0] as? Int64
+                    {
+                        if count > 0 {
+                            counts[modeName] = Int(count)
+                        }
+                    }
+                    else if let count = row[0] as? Int
+                    {
                         if count > 0 {
                             counts[modeName] = count
                         }
                     }
-                    sqlite3_finalize(stmt)
                 }
             }
             
@@ -671,17 +676,26 @@ struct NewSetView: View
             initializeDraftIfNeeded()
             guard let draftURL = draftFileURL else { throw NSError(domain: "NewSetView", code: 1) }
             let desiredName = sanitizedSetName(setTitle)
+            
+            var cardsArray: [[String: Any]] = []
+            cardsArray.reserveCapacity(cardsToPersist.count)
+
+            for draft in cardsToPersist
+            {
+                var d: [String: Any] = [
+                    "term": attributedStringToMarkdown(draft.term),
+                    "definition": attributedStringToMarkdown(draft.definition)
+                ]
+
+                if let p = draft.termMediaPath { d["termMediaPath"] = p }
+                if let p2 = draft.definitionMediaPath { d["definitionMediaPath"] = p2 }
+
+                cardsArray.append(d)
+            }
+
             let payload: [String: Any] = [
                 "name": desiredName,
-                "cards": cardsToPersist.map { draft in
-                    var d: [String: Any] = [
-                        "term": attributedStringToMarkdown(draft.term),
-                        "definition": attributedStringToMarkdown(draft.definition)
-                    ]
-                    if let p = draft.termMediaPath { d["termMediaPath"] = p }
-                    if let p2 = draft.definitionMediaPath { d["definitionMediaPath"] = p2 }
-                    return d
-                }
+                "cards": cardsArray
             ]
             let draftData = try JSONSerialization.data(withJSONObject: payload, options: [.prettyPrinted])
             try draftData.write(to: draftURL)
@@ -698,8 +712,7 @@ struct NewSetView: View
             isSaved = true
             chosenSaveFolder = nil
             
-            // clean up draft file after successful save
-            // (a new draft will be created on next save if needed)
+            // Clean up the draft file after a successful save.
             if let _draftURL = draftFileURL
             {
                 do
@@ -737,27 +750,27 @@ struct NewSetView: View
                 return false
             }
             let _desiredName = sanitizedSetName(setTitle)
-            let _payload: [String: Any] =
-                [
-                    "name": _desiredName,
-                    "cards": cardsToPersist.map
-                    { _draft in
-                        var _d: [String: Any] =
-                            [
-                                "term": attributedStringToMarkdown(_draft.term),
-                                "definition": attributedStringToMarkdown(_draft.definition)
-                            ]
-                        if let _p = _draft.termMediaPath
-                        {
-                            _d["termMediaPath"] = _p
-                        }
-                        if let _p2 = _draft.definitionMediaPath
-                        {
-                            _d["definitionMediaPath"] = _p2
-                        }
-                        return _d
-                    }
+            
+            var cardsArray: [[String: Any]] = []
+            cardsArray.reserveCapacity(cardsToPersist.count)
+
+            for draft in cardsToPersist
+            {
+                var d: [String: Any] = [
+                    "term": attributedStringToMarkdown(draft.term),
+                    "definition": attributedStringToMarkdown(draft.definition)
                 ]
+
+                if let p = draft.termMediaPath { d["termMediaPath"] = p }
+                if let p2 = draft.definitionMediaPath { d["definitionMediaPath"] = p2 }
+
+                cardsArray.append(d)
+            }
+
+            let _payload: [String: Any] = [
+                "name": _desiredName,
+                "cards": cardsArray
+            ]
             let _draftData = try JSONSerialization.data(withJSONObject: _payload, options: [.prettyPrinted])
             try _draftData.write(to: _draftURL)
             _ = try NewSetActions.saveSet(
@@ -771,8 +784,7 @@ struct NewSetView: View
             isSaved = true
             chosenSaveFolder = nil
             
-            // clean up draft file after successful save
-            // (a new draft will be created on next save if needed)
+            // Clean up the draft file after a successful save.
             if let _draftURL = draftFileURL
             {
                 do
@@ -957,27 +969,27 @@ struct NewSetView: View
                 return
             }
             
-            var db: OpaquePointer?
-            guard sqlite3_open(DatabaseManager.databaseURL.path, &db) == SQLITE_OK else {
+            guard let db = try? Connection(DatabaseManager.databaseURL.path) else {
                 DispatchQueue.main.async {
                     clearDataMessage = "Failed to open database."
                     showClearDataResult = true
                 }
                 return
             }
-            defer { sqlite3_close(db) }
-            _ = sqlite3_exec(db, "PRAGMA foreign_keys = ON;", nil, nil, nil)
+            _ = try? db.run("PRAGMA foreign_keys = ON;")
             
             // Get user_id
-            var stmt: OpaquePointer?
-            let userSQL = "SELECT id FROM users WHERE username = ? LIMIT 1;"
             var userId: Int64 = 0
-            if sqlite3_prepare_v2(db, userSQL, -1, &stmt, nil) == SQLITE_OK {
-                sqlite3_bind_text(stmt, 1, (username as NSString).utf8String, -1, SQLITE_TRANSIENT)
-                if sqlite3_step(stmt) == SQLITE_ROW {
-                    userId = sqlite3_column_int64(stmt, 0)
+            if let row = (try? db.prepare("SELECT id FROM users WHERE username = ? LIMIT 1;", [username]))?.makeIterator().next()
+            {
+                if let id = row[0] as? Int64
+                {
+                    userId = id
                 }
-                sqlite3_finalize(stmt)
+                else if let id = row[0] as? Int
+                {
+                    userId = Int64(id)
+                }
             }
             
             guard userId != 0 else {
@@ -989,15 +1001,17 @@ struct NewSetView: View
             }
             
             // Get set_id
-            let setSQL = "SELECT id FROM flashcard_sets WHERE user_id = ? AND file_path = ? LIMIT 1;"
             var setId: Int64 = 0
-            if sqlite3_prepare_v2(db, setSQL, -1, &stmt, nil) == SQLITE_OK {
-                sqlite3_bind_int64(stmt, 1, userId)
-                sqlite3_bind_text(stmt, 2, (fileURL.path as NSString).utf8String, -1, SQLITE_TRANSIENT)
-                if sqlite3_step(stmt) == SQLITE_ROW {
-                    setId = sqlite3_column_int64(stmt, 0)
+            if let row = (try? db.prepare("SELECT id FROM flashcard_sets WHERE user_id = ? AND file_path = ? LIMIT 1;", [userId, fileURL.path]))?.makeIterator().next()
+            {
+                if let id = row[0] as? Int64
+                {
+                    setId = id
                 }
-                sqlite3_finalize(stmt)
+                else if let id = row[0] as? Int
+                {
+                    setId = Int64(id)
+                }
             }
             
             guard setId != 0 else {
@@ -1018,94 +1032,51 @@ struct NewSetView: View
                     SELECT id FROM flashcards WHERE set_id = ?
                 );
             """
-            if sqlite3_prepare_v2(db, deleteFlashcardProgressSQL, -1, &stmt, nil) == SQLITE_OK {
-                sqlite3_bind_int64(stmt, 1, userId)
-                sqlite3_bind_int64(stmt, 2, setId)
-                if sqlite3_step(stmt) == SQLITE_DONE {
-                    deletedItems += Int(sqlite3_changes(db))
-                }
-                sqlite3_finalize(stmt)
+            if let _ = try? db.run(deleteFlashcardProgressSQL, [userId, setId])
+            {
+                deletedItems += db.changes
             }
             
             // 2. Delete set progress
-            let deleteSetProgressSQL = "DELETE FROM set_progress WHERE user_id = ? AND set_id = ?;"
-            if sqlite3_prepare_v2(db, deleteSetProgressSQL, -1, &stmt, nil) == SQLITE_OK {
-                sqlite3_bind_int64(stmt, 1, userId)
-                sqlite3_bind_int64(stmt, 2, setId)
-                if sqlite3_step(stmt) == SQLITE_DONE {
-                    deletedItems += Int(sqlite3_changes(db))
-                }
-                sqlite3_finalize(stmt)
+            if let _ = try? db.run("DELETE FROM set_progress WHERE user_id = ? AND set_id = ?;", [userId, setId])
+            {
+                deletedItems += db.changes
             }
             
             // 3. Delete Memory Ladder sessions (cascade will handle rounds and round_items)
-            let deleteLadderSessionsSQL = "DELETE FROM ladder_sessions WHERE user_id = ? AND set_id = ?;"
-            if sqlite3_prepare_v2(db, deleteLadderSessionsSQL, -1, &stmt, nil) == SQLITE_OK {
-                sqlite3_bind_int64(stmt, 1, userId)
-                sqlite3_bind_int64(stmt, 2, setId)
-                if sqlite3_step(stmt) == SQLITE_DONE {
-                    deletedItems += Int(sqlite3_changes(db))
-                }
-                sqlite3_finalize(stmt)
+            if let _ = try? db.run("DELETE FROM ladder_sessions WHERE user_id = ? AND set_id = ?;", [userId, setId])
+            {
+                deletedItems += db.changes
             }
             
             // 4. Delete game sessions
-            let deleteGameSessionsSQL = "DELETE FROM game_sessions WHERE user_id = ? AND set_id = ?;"
-            if sqlite3_prepare_v2(db, deleteGameSessionsSQL, -1, &stmt, nil) == SQLITE_OK {
-                sqlite3_bind_int64(stmt, 1, userId)
-                sqlite3_bind_int64(stmt, 2, setId)
-                if sqlite3_step(stmt) == SQLITE_DONE {
-                    deletedItems += Int(sqlite3_changes(db))
-                }
-                sqlite3_finalize(stmt)
+            if let _ = try? db.run("DELETE FROM game_sessions WHERE user_id = ? AND set_id = ?;", [userId, setId])
+            {
+                deletedItems += db.changes
             }
             
             // 4b. Delete Quiz sessions
-            let deleteQuizSessionsSQL = "DELETE FROM quiz_sessions WHERE user_id = ? AND set_id = ?;"
-            if sqlite3_prepare_v2(db, deleteQuizSessionsSQL, -1, &stmt, nil) == SQLITE_OK {
-                sqlite3_bind_int64(stmt, 1, userId)
-                sqlite3_bind_int64(stmt, 2, setId)
-                if sqlite3_step(stmt) == SQLITE_DONE {
-                    let quizDeleted = Int(sqlite3_changes(db))
-                    deletedItems += quizDeleted
-                }
-                sqlite3_finalize(stmt)
+            if let _ = try? db.run("DELETE FROM quiz_sessions WHERE user_id = ? AND set_id = ?;", [userId, setId])
+            {
+                deletedItems += db.changes
             }
 
             // 4c. Delete Flashcard Review sessions
-            let deleteFRSessionsSQL = "DELETE FROM flashcard_review_sessions WHERE user_id = ? AND set_id = ?;"
-            if sqlite3_prepare_v2(db, deleteFRSessionsSQL, -1, &stmt, nil) == SQLITE_OK {
-                sqlite3_bind_int64(stmt, 1, userId)
-                sqlite3_bind_int64(stmt, 2, setId)
-                if sqlite3_step(stmt) == SQLITE_DONE {
-                    let frDeleted = Int(sqlite3_changes(db))
-                    deletedItems += frDeleted
-                }
-                sqlite3_finalize(stmt)
+            if let _ = try? db.run("DELETE FROM flashcard_review_sessions WHERE user_id = ? AND set_id = ?;", [userId, setId])
+            {
+                deletedItems += db.changes
             }
 
             // 5. Delete TicTacToe sessions (cascade will handle ttt_games)
-            let deleteTTTSessionsSQL = "DELETE FROM ttt_sessions WHERE user_id = ? AND set_id = ?;"
-            if sqlite3_prepare_v2(db, deleteTTTSessionsSQL, -1, &stmt, nil) == SQLITE_OK {
-                sqlite3_bind_int64(stmt, 1, userId)
-                sqlite3_bind_int64(stmt, 2, setId)
-                if sqlite3_step(stmt) == SQLITE_DONE {
-                    let tttDeleted = Int(sqlite3_changes(db))
-                    deletedItems += tttDeleted
-                }
-                sqlite3_finalize(stmt)
+            if let _ = try? db.run("DELETE FROM ttt_sessions WHERE user_id = ? AND set_id = ?;", [userId, setId])
+            {
+                deletedItems += db.changes
             }
             
             // 6. Delete Blocks sessions
-            let deleteBlocksSessionsSQL = "DELETE FROM blocks_sessions WHERE user_id = ? AND set_id = ?;"
-            if sqlite3_prepare_v2(db, deleteBlocksSessionsSQL, -1, &stmt, nil) == SQLITE_OK {
-                sqlite3_bind_int64(stmt, 1, userId)
-                sqlite3_bind_int64(stmt, 2, setId)
-                if sqlite3_step(stmt) == SQLITE_DONE {
-                    let blocksDeleted = Int(sqlite3_changes(db))
-                    deletedItems += blocksDeleted
-                }
-                sqlite3_finalize(stmt)
+            if let _ = try? db.run("DELETE FROM blocks_sessions WHERE user_id = ? AND set_id = ?;", [userId, setId])
+            {
+                deletedItems += db.changes
             }
             
             DispatchQueue.main.async {
@@ -1161,7 +1132,7 @@ struct NewSetView: View
                 setTitle = (name?.isEmpty == false) ? name! : set.name
                 
                 let loaded = MarkupParser.loadCardDraftsFromJSON(fileURL: setURL)
-                let finalLoaded = loaded.count < 3 ? 
+                let finalLoaded = loaded.count < 3 ?
                     loaded + Array(repeating: CardDraft(term: AttributedString(""), definition: AttributedString("")), count: 3 - loaded.count) :
                     loaded
                 
@@ -1344,9 +1315,12 @@ struct NewSetView: View
     // apply defaults to all drafts
     private func applyDefaultsToAllDrafts()
     {
-        drafts = drafts.map
-        { draft in
-            CardDraft(
+        var newDrafts: [CardDraft] = []
+        newDrafts.reserveCapacity(drafts.count)
+
+        for draft in drafts
+        {
+            let updated = CardDraft(
                 term: applyEditorDefaults(draft.term),
                 definition: applyEditorDefaults(draft.definition),
                 termMediaPath: draft.termMediaPath,
@@ -1354,7 +1328,10 @@ struct NewSetView: View
                 stagedTermSourceURL: draft.stagedTermSourceURL,
                 stagedDefSourceURL: draft.stagedDefSourceURL
             )
+            newDrafts.append(updated)
         }
+
+        drafts = newDrafts
     }
 
     // handle drag and drop reordering
@@ -1580,13 +1557,16 @@ struct NewSetView: View
     // convert color to css name
     private func cssColorName(for color: Color) -> String?
     {
-        if color == .yellow { return "yellow" }
-        if color == .green { return "green" }
-        if color == .pink { return "pink" }
-        if color == .blue { return "blue" }
-        if color == .red { return "red" }
-        if color == .orange { return "orange" }
-        return nil
+        switch color
+        {
+        case .yellow: return "yellow"
+        case .green: return "green"
+        case .pink: return "pink"
+        case .blue: return "blue"
+        case .red: return "red"
+        case .orange: return "orange"
+        default: return nil
+        }
     }
 
     // add a new draft row
@@ -1681,43 +1661,51 @@ struct NewSetView: View
 
         DispatchQueue.global(qos: .userInitiated).async {
             do { _ = try DatabaseManager.ensureDatabaseExists() } catch { return }
-            var db: OpaquePointer?
-            if sqlite3_open(DatabaseManager.databaseURL.path, &db) != SQLITE_OK { return }
-            defer { if let db { sqlite3_close(db) } }
-            _ = sqlite3_exec(db, "PRAGMA foreign_keys = ON;", nil, nil, nil)
+            guard let db = try? Connection(DatabaseManager.databaseURL.path) else { return }
+            _ = try? db.run("PRAGMA foreign_keys = ON;")
 
             // Resolve user id
             var uid: Int64 = 0
-            var stmt: OpaquePointer?
-            let userSQL = "SELECT id FROM users WHERE username=? LIMIT 1;"
-            if sqlite3_prepare_v2(db, userSQL, -1, &stmt, nil) == SQLITE_OK {
-                sqlite3_bind_text(stmt, 1, (username as NSString).utf8String, -1, SQLITE_TRANSIENT)
-                if sqlite3_step(stmt) == SQLITE_ROW { uid = sqlite3_column_int64(stmt, 0) }
-                sqlite3_finalize(stmt)
+            if let row = (try? db.prepare("SELECT id FROM users WHERE username=? LIMIT 1;", [username]))?.makeIterator().next()
+            {
+                if let id = row[0] as? Int64
+                {
+                    uid = id
+                }
+                else if let id = row[0] as? Int
+                {
+                    uid = Int64(id)
+                }
             }
             guard uid != 0 else { return }
 
             // Resolve set id by file path
             var setId: Int64 = 0
-            let setSQL = "SELECT id FROM flashcard_sets WHERE user_id=? AND file_path=? LIMIT 1;"
-            if sqlite3_prepare_v2(db, setSQL, -1, &stmt, nil) == SQLITE_OK {
-                sqlite3_bind_int64(stmt, 1, uid)
-                sqlite3_bind_text(stmt, 2, (setURL.path as NSString).utf8String, -1, SQLITE_TRANSIENT)
-                if sqlite3_step(stmt) == SQLITE_ROW { setId = sqlite3_column_int64(stmt, 0) }
-                sqlite3_finalize(stmt)
+            if let row = (try? db.prepare("SELECT id FROM flashcard_sets WHERE user_id=? AND file_path=? LIMIT 1;", [uid, setURL.path]))?.makeIterator().next()
+            {
+                if let id = row[0] as? Int64
+                {
+                    setId = id
+                }
+                else if let id = row[0] as? Int
+                {
+                    setId = Int64(id)
+                }
             }
             guard setId != 0 else { return }
 
             // Query avg_difficulty from set_progress
             var avg: Double = 0.0
-            let avgSQL = "SELECT avg_difficulty FROM set_progress WHERE user_id=? AND set_id=? LIMIT 1;"
-            if sqlite3_prepare_v2(db, avgSQL, -1, &stmt, nil) == SQLITE_OK {
-                sqlite3_bind_int64(stmt, 1, uid)
-                sqlite3_bind_int64(stmt, 2, setId)
-                if sqlite3_step(stmt) == SQLITE_ROW {
-                    avg = sqlite3_column_double(stmt, 0)
+            if let row = (try? db.prepare("SELECT avg_difficulty FROM set_progress WHERE user_id=? AND set_id=? LIMIT 1;", [uid, setId]))?.makeIterator().next()
+            {
+                if let avgValue = row[0] as? Double
+                {
+                    avg = avgValue
                 }
-                sqlite3_finalize(stmt)
+                else if let avgValue = row[0] as? Int64
+                {
+                    avg = Double(avgValue)
+                }
             }
             DispatchQueue.main.async {
                 if avg > 0 {
@@ -1745,15 +1733,15 @@ public struct CardDraft: Identifiable, Hashable
 }
 
 // row for editing a card draft
-private struct CardDraftRow: View
+private struct CardDraftRow: SwiftUI.View
 {
-    @Binding var term: AttributedString
-    @Binding var definition: AttributedString
+    @SwiftUI.Binding var term: AttributedString
+    @SwiftUI.Binding var definition: AttributedString
     // where I keep the file paths for images etc
-    @Binding var termMediaPath: String?
-    @Binding var defMediaPath: String?
-    @Binding var termStagedURL: URL?
-    @Binding var defStagedURL: URL?
+    @SwiftUI.Binding var termMediaPath: String?
+    @SwiftUI.Binding var defMediaPath: String?
+    @SwiftUI.Binding var termStagedURL: URL?
+    @SwiftUI.Binding var defStagedURL: URL?
     let onDelete: () -> Void
     let canDelete: Bool
     let dragID: UUID
@@ -1776,7 +1764,7 @@ private struct CardDraftRow: View
     @State private var termSelection = AttributedTextSelection()
     @State private var defSelection = AttributedTextSelection()
 
-    var body: some View
+    var body: some SwiftUI.View
     {
         let termPreviewPath: String? = termStagedURL?.path ?? termMediaPath
         let defPreviewPath: String? = defStagedURL?.path ?? defMediaPath
@@ -1793,7 +1781,7 @@ private struct CardDraftRow: View
                     .font(.system(size: 18))
                     .foregroundStyle(AppColors.primaryText)
                     .focused($focused, equals: .term)
-                    .onChange(of: term) { _, newValue in 
+                    .onChange(of: term) { _, newValue in
                         onChanged?()
                         if isLastCard && !isBlank(newValue) {
                             onAutoAdd?()
@@ -1820,7 +1808,7 @@ private struct CardDraftRow: View
                     .font(.system(size: 18))
                     .foregroundStyle(AppColors.primaryText)
                     .focused($focused, equals: .def)
-                    .onChange(of: definition) { _, newValue in 
+                    .onChange(of: definition) { _, newValue in
                         onChanged?()
                         if isLastCard && !isBlank(newValue) {
                             onAutoAdd?()
@@ -2049,7 +2037,7 @@ private struct CardDraftRow: View
 }
 
 // dashed box for attachments
-private struct DashedAttachmentBox: View
+private struct DashedAttachmentBox: SwiftUI.View
 {
     var onTap: (() -> Void)? = nil
     var imagePath: String? = nil
@@ -2082,127 +2070,81 @@ private struct DashedAttachmentBox: View
         let videoExtensions = ["mp4", "mov", "m4v"]
         return videoExtensions.contains(fileExtension)
     }
-
-    var body: some View
+    
+    @ViewBuilder
+    var body: some SwiftUI.View
     {
-        Group
+        if isLoadingVideo
         {
-            if isLoadingVideo
+            ProgressView()
+                .progressViewStyle(.circular)
+                .tint(AppColors.textOpacity60)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+        else if let img = loadedImage ?? videoThumbnail
+        {
+            ZStack
             {
-                ProgressView()
-                    .progressViewStyle(.circular)
-                    .tint(AppColors.textOpacity60)
+                Image(nsImage: img)
+                    .resizable()
+                    .scaledToFit()
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .clipShape(ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true))
             }
-            else if let img = loadedImage ?? videoThumbnail
+        }
+        else if isVideoFile
+        {
+            // Show a thumbnail or placeholder for video files
+            ZStack
+            {
+                Rectangle()
+                    .fill(AppColors.cardBackgroundLight)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .clipShape(ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true))
+                Image(systemName: "play.rectangle")
+                    .font(.system(size: 32, weight: .semibold))
+                    .foregroundStyle(AppColors.textOpacity60)
+            }
+            .onAppear {
+                loadVideoThumbnailIfNeeded()
+            }
+        }
+        else
+        {
+            Button(action: { onTap?() })
             {
                 ZStack
                 {
-                    Image(nsImage: img)
-                .resizable()
-                        .scaledToFit()
+                    Rectangle()
+                        .fill(AppColors.cardBackgroundLight)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .clipShape(ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true))
-                        .background(
-                            ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)
-                                .fill(AppColors.cardBackground)
-                        )
-                    
-                    // Show play icon overlay for videos
-                    if isVideoFile
-                    {
-                        Image(systemName: "play.circle.fill")
-                            .font(.system(size: 24))
-                            .foregroundStyle(.white.opacity(0.9))
-                            .shadow(color: .black.opacity(0.3), radius: 4, x: 0, y: 2)
-                    }
+                        .clipShape(ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true))
+                    Image(systemName: "plus")
+                        .font(.system(size: 24, weight: .semibold))
+                        .foregroundStyle(AppColors.textOpacity60)
                 }
-                .contentShape(Rectangle())
-                .onTapGesture
-                {
-                    onTap?()
-                }
-                .accessibilityLabel(isVideoFile ? "Video attachment" : "Image attachment")
             }
-            else
-            {
-            // base look of the dashed box
-            let base = ZStack
-            {
-                ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)
-                    .stroke(style: StrokeStyle(lineWidth: 2, dash: [6, 6]))
-                    .foregroundStyle(AppColors.textOpacity60)
-                Image(systemName: "paperclip")
-                    .foregroundStyle(AppColors.textOpacity60)
-            }
-            .background(
-                ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)
-                    .fill(AppColors.cardBackground)
-            )
-
-            if let onTap
-            {
-                Button(action: onTap)
-                {
-                    base
-                }
-                .buttonStyle(.plain)
-                .help("Click to add media")
-                .accessibilityLabel("Add attachment")
-            }
-            else
-            {
-                base
-            }
-        }
-        }
-        .onAppear
-        {
-            loadVideoThumbnailIfNeeded()
-        }
-        .onChange(of: imagePath)
-        { _, _ in
-            videoThumbnail = nil
-            isLoadingVideo = false
-            loadVideoThumbnailIfNeeded()
+            .buttonStyle(.plain)
         }
     }
     
-    private func loadVideoThumbnailIfNeeded()
-    {
-        guard isVideoFile, let path = imagePath, !path.isEmpty else { return }
-        
-        let fileURL = URL(fileURLWithPath: path)
-        isLoadingVideo = true
-        generateVideoThumbnail(from: fileURL)
-    }
-    
-    private func generateVideoThumbnail(from url: URL)
-    {
-        let asset = AVURLAsset(url: url)
-        let imageGenerator = AVAssetImageGenerator(asset: asset)
-        imageGenerator.appliesPreferredTrackTransform = true
-        imageGenerator.maximumSize = CGSize(width: 200, height: 200)
-        
-        let time = CMTime(seconds: 0.0, preferredTimescale: 600)
-        
-            imageGenerator.generateCGImagesAsynchronously(forTimes: [NSValue(time: time)])
-            { requestedTime, cgImage, actualTime, result, error in
-                DispatchQueue.main.async
-                {
-                    if let cgImage = cgImage, error == nil, result == .succeeded
-                    {
-                        let nsImage = NSImage(cgImage: cgImage, size: NSSize(width: cgImage.width, height: cgImage.height))
-                        self.videoThumbnail = nsImage
-                        self.isLoadingVideo = false
-                    }
-                    else
-                    {
-                        self.videoThumbnail = nil
-                        self.isLoadingVideo = false
-                    }
-                }
+    private func loadVideoThumbnailIfNeeded() {
+        guard videoThumbnail == nil, !isLoadingVideo, let path = imagePath else { return }
+        DispatchQueue.global(qos: .userInitiated).async {
+            DispatchQueue.main.async { isLoadingVideo = true }
+            let asset = AVAsset(url: URL(fileURLWithPath: path))
+            let imgGen = AVAssetImageGenerator(asset: asset)
+            imgGen.appliesPreferredTrackTransform = true
+            let time = CMTime(seconds: 0.5, preferredTimescale: 600)
+            var image: NSImage? = nil
+            if let cgImage = try? imgGen.copyCGImage(at: time, actualTime: nil) {
+                image = NSImage(cgImage: cgImage, size: .zero)
             }
+            if let image = image {
+                DispatchQueue.main.async { videoThumbnail = image }
+            }
+            DispatchQueue.main.async { isLoadingVideo = false }
+        }
     }
 }
 
@@ -2210,7 +2152,7 @@ private struct DashedAttachmentBox: View
 private struct PillButtonStyle: ButtonStyle {
     @State private var isHovered = false
     
-    func makeBody(configuration: Configuration) -> some View {
+    func makeBody(configuration: Configuration) -> some SwiftUI.View {
         configuration.label
             .scaleEffect(configuration.isPressed ? 0.96 : (isHovered ? 1.02 : 1.0))
             .brightness(isHovered ? 0.05 : 0.0)
@@ -2223,13 +2165,13 @@ private struct PillButtonStyle: ButtonStyle {
 }
 
 // pill button with glass effect
-private struct GlassPillButton: View
+private struct GlassPillButton: SwiftUI.View
 {
     var title: String
     var systemImage: String
     var action: () -> Void
     
-    var body: some View
+    var body: some SwiftUI.View
     {
         Button(action: action)
         {
@@ -2258,25 +2200,25 @@ private struct GlassPillButton: View
 private struct GlowingPillButtonStyle: ButtonStyle {
     @State private var isHovered = false
     
-    func makeBody(configuration: Configuration) -> some View {
+    func makeBody(configuration: Configuration) -> some SwiftUI.View {
         configuration.label
             .scaleEffect(configuration.isPressed ? 0.96 : (isHovered ? 1.02 : 1.0))
             .brightness(isHovered ? 0.05 : 0.0)
             .animation(.easeInOut(duration: 0.1), value: configuration.isPressed)
             .animation(.spring(response: 0.2, dampingFraction: 0.7), value: isHovered)
         .onHover { hovering in
-                isHovered = hovering
+            isHovered = hovering
         }
     }
 }
 
-private struct GlowingPillButton: View {
+private struct GlowingPillButton: SwiftUI.View {
     var title: String
     var systemImage: String = "sparkles"
     var action: () -> Void = {}
     @State private var phase: Double = 0
 
-    var body: some View {
+    var body: some SwiftUI.View {
         Button(action: action) {
             HStack(spacing: 8) {
                 Image(systemName: systemImage)
@@ -2339,7 +2281,7 @@ private struct GlowingPillButton: View {
 }
 
 // horizontal stack that wraps items
-private struct WrapHStack<Content: View>: View
+private struct WrapHStack<Content: SwiftUI.View>: SwiftUI.View
 {
     let spacing: CGFloat
     let lineSpacing: CGFloat
@@ -2350,7 +2292,7 @@ private struct WrapHStack<Content: View>: View
         self.lineSpacing = lineSpacing
         self.content = content()
     }
-    var body: some View
+    var body: some SwiftUI.View
     {
         FlowLayout(spacing: spacing, lineSpacing: lineSpacing)
         {
@@ -2411,4 +2353,3 @@ private struct FlowLayout: Layout
         }
     }
 }
-

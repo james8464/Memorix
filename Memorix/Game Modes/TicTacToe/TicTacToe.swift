@@ -1276,7 +1276,7 @@ struct TicTacToeView: SwiftUI.View
             }
             // SQLite.swift: Connection automatically closes when it goes out of scope (no need for sqlite3_close)
             // SQLite.swift: Execute PRAGMA using db.run() (replaces sqlite3_exec)
-            try? _db.run("PRAGMA foreign_keys = ON;")
+            _ = try? _db.run("PRAGMA foreign_keys = ON;")
             
             // End the session in the database first (sets ended_at)
             // Only proceed if session was actually ended

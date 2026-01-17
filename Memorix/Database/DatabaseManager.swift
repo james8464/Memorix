@@ -324,7 +324,7 @@ public class DatabaseOperations
         }
         
         // SQLite.swift: Execute PRAGMA using db.run() (replaces sqlite3_exec)
-        try? _db.run("PRAGMA foreign_keys = ON;")
+        _ = try? _db.run("PRAGMA foreign_keys = ON;")
         
         // SQLite.swift: Use db.prepare() to execute SELECT and get first row (replaces sqlite3_prepare_v2/sqlite3_step)
         var _progressId: Int64 = 0
@@ -363,7 +363,7 @@ public class DatabaseOperations
                 VALUES (?,?,?,?,?,?, strftime('%Y-%m-%dT%H:%M:%fZ','now'))
                 """
             // SQLite.swift: Use db.run() with parameter binding (replaces sqlite3_prepare_v2/sqlite3_bind_*/sqlite3_step)
-            try? _db.run(_insertProgressSQL, _nextProgressId, userId, flashcardId, 0, 0, 0)
+            _ = try? _db.run(_insertProgressSQL, _nextProgressId, userId, flashcardId, 0, 0, 0)
             
             // re-fetch the progress record
             let _refetchStmt = try? _db.prepare(_findProgressSQL, userId, flashcardId)
@@ -398,7 +398,7 @@ public class DatabaseOperations
             WHERE id=?
             """
         // SQLite.swift: Use db.run() with parameter binding (replaces sqlite3_prepare_v2/sqlite3_bind_*/sqlite3_step)
-        try? _db.run(_updateProgressSQL, _newTotal, _newCorrect, _newStreak, _progressId)
+        _ = try? _db.run(_updateProgressSQL, _newTotal, _newCorrect, _newStreak, _progressId)
         
         // update set progress - get set_id for this flashcard
         var _setId: Int64 = 0
@@ -562,7 +562,7 @@ public class DatabaseOperations
                 VALUES (?,?,?,?,?,?,?)
                 """
             // SQLite.swift: Use db.run() with parameter binding (replaces sqlite3_prepare_v2/sqlite3_bind_*/sqlite3_step)
-            try? _db.run(_insertSQL, userId, _setId, isoNow(), _setTotalAttempts, _setCorrectAttempts, _setAvgDifficulty, _dueToday)
+            _ = try? _db.run(_insertSQL, userId, _setId, isoNow(), _setTotalAttempts, _setCorrectAttempts, _setAvgDifficulty, _dueToday)
         }
     }
     

@@ -1,20 +1,3 @@
-/*
- * Converted to SQLite.swift
- *
- * Main changes:
- * - Replaced `import SQLite3` with `import SQLite`
- * - Removed `SQLITE_TRANSIENT` constant (not needed with SQLite.swift)
- * - Replaced `OpaquePointer?` database handles with `Connection?` from SQLite.swift
- * - Replaced `sqlite3_open`/`sqlite3_close` with `Connection(path)` initialization
- * - Replaced `sqlite3_exec` with `db.run(sql)` for executing SQL statements
- * - Replaced `sqlite3_prepare_v2`/`sqlite3_step`/`sqlite3_finalize` with `db.prepare()` and row iteration
- * - Replaced `sqlite3_column_*` with row index access
- * - Replaced `sqlite3_bind_*` with parameter binding in `db.prepare()` and `db.run()`
- * - All SQL execution now uses raw SQL strings via `db.run()` or `db.prepare()` to keep code readable and "A-Level friendly"
- */
-
-// humanised
-
 import Foundation
 import SQLite
 
@@ -71,7 +54,7 @@ final class QuizSessionDAO {
             return false
         }
         // SQLite.swift: Execute PRAGMA using db.run() (replaces sqlite3_exec)
-        try? _db.run("PRAGMA foreign_keys = ON;")
+        _ = try? _db.run("PRAGMA foreign_keys = ON;")
 
         #if DEBUG
         print("[QuizDAO][INSERT][WITH-DB] user=\(userId) set=\(setId) total=\(questionsTotal) correct=\(questionsCorrect) mode=\(mode) typed=\(typedAnswers)")
@@ -128,7 +111,7 @@ final class QuizSessionDAO {
             }
             // SQLite.swift: Connection automatically closes when it goes out of scope (no need for sqlite3_close)
             // SQLite.swift: Execute PRAGMA using db.run() (replaces sqlite3_exec)
-            try? _db.run("PRAGMA foreign_keys = ON;")
+            _ = try? _db.run("PRAGMA foreign_keys = ON;")
 
             #if DEBUG
             print("[QuizDAO][INSERT][ASYNC] user=\(userId) set=\(setId) total=\(questionsTotal) correct=\(questionsCorrect) mode=\(mode) typed=\(typedAnswers)")

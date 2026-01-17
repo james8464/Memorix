@@ -4,7 +4,7 @@ import Foundation
 
 public enum SoundSettings 
 {
-    // master toggle for all sound effects
+    // main toggle for all sound effects
     public static var soundEffectsEnabled: Bool 
     {
         get 

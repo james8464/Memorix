@@ -87,7 +87,7 @@ extension MemoryLadder
             }
 
             // SQLite.swift: Execute PRAGMA using db.run() (replaces sqlite3_exec)
-            try? _db.run("PRAGMA foreign_keys = ON;")
+            _ = try? _db.run("PRAGMA foreign_keys = ON;")
 
             if let _userId = SetPersistence.dbUserId(
                 for: _username,

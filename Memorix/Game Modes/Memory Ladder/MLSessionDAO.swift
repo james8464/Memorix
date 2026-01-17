@@ -97,7 +97,7 @@ final class LadderSessionDao
                 return
             }
             // SQLite.swift: Execute PRAGMA using db.run() (replaces sqlite3_exec)
-            try? _db.run("PRAGMA foreign_keys = ON;")
+            _ = try? _db.run("PRAGMA foreign_keys = ON;")
             
             // SQLite.swift: Use db.prepare() to execute SELECT (replaces sqlite3_prepare_v2/sqlite3_step)
             let _sqlCheck = "SELECT name FROM sqlite_master WHERE type='table' AND name='ladder_sessions';"
@@ -128,7 +128,7 @@ final class LadderSessionDao
             let _nextId = DatabaseManager.nextAvailableId(db: _db, table: "ladder_sessions") ?? 1
             let _sqlInsert = "INSERT INTO ladder_sessions (id, user_id, set_id, started_at, total_rounds, highest_level_reached, total_score) VALUES (?, ?, ?, ?, 0, 1, 0.0);"
             let _now = ISO8601DateFormatter().string(from: Date())
-            try? _db.run(_sqlInsert, _nextId, userId, setId, _now)
+            _ = try? _db.run(_sqlInsert, _nextId, userId, setId, _now)
         }
     }
 
@@ -151,7 +151,7 @@ final class LadderSessionDao
                 return
             }
             // SQLite.swift: Execute PRAGMA using db.run() (replaces sqlite3_exec)
-            try? _db.run("PRAGMA foreign_keys = ON;")
+            _ = try? _db.run("PRAGMA foreign_keys = ON;")
             
             // SQLite.swift: Use db.prepare() to execute SELECT and get first row (replaces sqlite3_prepare_v2/sqlite3_step)
             let _sqlSelect = "SELECT id, total_rounds, highest_level_reached, total_score FROM ladder_sessions WHERE user_id=? AND set_id=? AND ended_at IS NULL LIMIT 1;"
@@ -213,7 +213,7 @@ final class LadderSessionDao
             
             // SQLite.swift: Use db.run() with parameter binding (replaces sqlite3_prepare_v2/sqlite3_bind_*/sqlite3_step)
             let _sqlUpdate = "UPDATE ladder_sessions SET total_rounds=?, highest_level_reached=?, total_score=? WHERE id=?;"
-            try? _db.run(_sqlUpdate, _newRounds, _newHighest, _newScore, _rowId)
+            _ = try? _db.run(_sqlUpdate, _newRounds, _newHighest, _newScore, _rowId)
         }
     }
 
@@ -246,7 +246,7 @@ final class LadderSessionDao
                 return
             }
             // SQLite.swift: Execute PRAGMA using db.run() (replaces sqlite3_exec)
-            try? _db.run("PRAGMA foreign_keys = ON;")
+            _ = try? _db.run("PRAGMA foreign_keys = ON;")
             
             // SQLite.swift: Use db.prepare() to execute SELECT and get first row (replaces sqlite3_prepare_v2/sqlite3_step)
             let _sqlSelect = "SELECT id FROM ladder_sessions WHERE user_id=? AND set_id=? AND ended_at IS NULL LIMIT 1;"
@@ -299,7 +299,7 @@ final class LadderSessionDao
             return nil
         }
         // SQLite.swift: Execute PRAGMA using db.run() (replaces sqlite3_exec)
-        try? _db.run("PRAGMA foreign_keys = ON;")
+        _ = try? _db.run("PRAGMA foreign_keys = ON;")
         
         // SQLite.swift: Use db.prepare() to execute SELECT and get first row (replaces sqlite3_prepare_v2/sqlite3_step)
         let _sqlSelect = "SELECT id FROM ladder_sessions WHERE user_id=? AND set_id=? AND ended_at IS NULL LIMIT 1;"
@@ -349,7 +349,7 @@ final class LadderSessionDao
             return false
         }
         // SQLite.swift: Execute PRAGMA using db.run() (replaces sqlite3_exec)
-        try? _db.run("PRAGMA foreign_keys = ON;")
+        _ = try? _db.run("PRAGMA foreign_keys = ON;")
         
         // SQLite.swift: Use db.prepare() to execute SELECT and get first row (replaces sqlite3_prepare_v2/sqlite3_step)
         // find active session with total_rounds = 0
@@ -416,7 +416,7 @@ final class LadderSessionDao
             return nil
         }
         // SQLite.swift: Execute PRAGMA using db.run() (replaces sqlite3_exec)
-        try? _db.run("PRAGMA foreign_keys = ON;")
+        _ = try? _db.run("PRAGMA foreign_keys = ON;")
         
         // SQLite.swift: Use db.prepare() to execute SELECT and get first row (replaces sqlite3_prepare_v2/sqlite3_step)
         let _sqlSelect = "SELECT id FROM ladder_sessions WHERE user_id=? AND set_id=? AND ended_at IS NULL LIMIT 1;"
@@ -476,7 +476,7 @@ final class LadderSessionDao
                 return
             }
             // SQLite.swift: Execute PRAGMA using db.run() (replaces sqlite3_exec)
-            try? _db.run("PRAGMA foreign_keys = ON;")
+            _ = try? _db.run("PRAGMA foreign_keys = ON;")
             
             // SQLite.swift: Use db.prepare() to execute SELECT and get first row (replaces sqlite3_prepare_v2/sqlite3_step)
             let _sqlSelect = "SELECT id FROM ladder_sessions WHERE user_id=? AND set_id=? AND ended_at IS NULL LIMIT 1;"
@@ -539,7 +539,7 @@ final class LadderSessionDao
             return .failure(.databaseError(_msg))
         }
         // SQLite.swift: Execute PRAGMA using db.run() (replaces sqlite3_exec)
-        try? _db.run("PRAGMA foreign_keys = ON;")
+        _ = try? _db.run("PRAGMA foreign_keys = ON;")
         
         // SQLite.swift: Use db.run() for transactions (replaces sqlite3_exec)
         do
@@ -554,7 +554,7 @@ final class LadderSessionDao
         
         func rollback(_msg: String) -> Swift.Result<(Int64, Int64), LadderPersistenceError>
         {
-            try? _db.run("ROLLBACK;")
+            _ = try? _db.run("ROLLBACK;")
             return .failure(.databaseError(_msg))
         }
         
@@ -1046,7 +1046,7 @@ final class LadderSessionDao
             return .failure(.databaseError(_msg))
         }
         // SQLite.swift: Execute PRAGMA using db.run() (replaces sqlite3_exec)
-        try? _db.run("PRAGMA foreign_keys = ON;")
+        _ = try? _db.run("PRAGMA foreign_keys = ON;")
         
         // SQLite.swift: Use db.run() for transactions (replaces sqlite3_exec)
         do
@@ -1061,7 +1061,7 @@ final class LadderSessionDao
         
         func rollback(_msg: String) -> Swift.Result<Int64, LadderPersistenceError>
         {
-            try? _db.run("ROLLBACK;")
+            _ = try? _db.run("ROLLBACK;")
             return .failure(.databaseError(_msg))
         }
         
@@ -1230,7 +1230,7 @@ final class LadderSessionDao
         // SQLite.swift: Use db.run() with parameter binding (replaces sqlite3_prepare_v2/sqlite3_bind_*/sqlite3_step)
         // update the avg_difficulty field only (don't touch other fields)
         let _updateSQL = "UPDATE flashcard_progress SET avg_difficulty=? WHERE user_id=? AND flashcard_id=?;"
-        try? _db.run(_updateSQL, _newDifficulty, userId, flashcardId)
+        _ = try? _db.run(_updateSQL, _newDifficulty, userId, flashcardId)
     }
     
     // MARK: - Analytics Queries
@@ -1256,7 +1256,7 @@ final class LadderSessionDao
         }
         
         // SQLite.swift: Execute PRAGMA using db.run() (replaces sqlite3_exec)
-        try? _db.run("PRAGMA foreign_keys = ON;")
+        _ = try? _db.run("PRAGMA foreign_keys = ON;")
         
         // SQLite.swift: Use db.prepare() to execute SELECT and get first row (replaces sqlite3_prepare_v2/sqlite3_step)
         // get aggregated stats (setId == 0 means "All Sets")
@@ -1683,7 +1683,7 @@ final class LadderSessionDao
         }
         
         // SQLite.swift: Execute PRAGMA using db.run() (replaces sqlite3_exec)
-        try? _db.run("PRAGMA foreign_keys = ON;")
+        _ = try? _db.run("PRAGMA foreign_keys = ON;")
         
         // SQLite.swift: Use db.prepare() to execute SELECT and iterate rows (replaces sqlite3_prepare_v2/sqlite3_step)
         var _sessions: [MLSessionSummary] = []
@@ -1907,7 +1907,7 @@ final class LadderSessionDao
         }
         
         // SQLite.swift: Execute PRAGMA using db.run() (replaces sqlite3_exec)
-        try? _db.run("PRAGMA foreign_keys = ON;")
+        _ = try? _db.run("PRAGMA foreign_keys = ON;")
         
         // SQLite.swift: Use db.prepare() to execute SELECT and get first row (replaces sqlite3_prepare_v2/sqlite3_step)
         // get session info

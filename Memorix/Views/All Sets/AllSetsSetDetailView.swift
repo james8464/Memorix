@@ -2,10 +2,10 @@
 
 import SwiftUI
 import Foundation
-import SQLite3
+import SQLite
 import Combine
 
-struct SetDetailView: View
+struct SetDetailView: SwiftUI.View
 {
     let set: FlashcardSet
     let selectionPath: [Node]
@@ -41,7 +41,7 @@ struct SetDetailView: View
         return Color(NSColor.secondaryLabelColor)
     }
 
-    var body: some View
+    var body: some SwiftUI.View
     {
         VStack(alignment: .leading, spacing: 18)
         {
@@ -306,7 +306,7 @@ struct SetDetailView: View
 
     // displays a metadata row for the set
     @ViewBuilder
-    private func metaRow(label: String, value: String) -> some View
+    private func metaRow(label: String, value: String) -> some SwiftUI.View
     {
         HStack
         {
@@ -422,17 +422,9 @@ final class SetDetailModel: ObservableObject
         {
             return
         }
-        var _db: OpaquePointer?
-        guard sqlite3_open(DatabaseManager.databaseURL.path, &_db) == SQLITE_OK else
+        guard let _db = try? Connection(DatabaseManager.databaseURL.path) else
         {
             return
-        }
-        defer
-        {
-            if let _db
-            {
-                sqlite3_close(_db)
-            }
         }
         guard let _username = UserSession.currentUsername,
               let _userId = dbUserId(for: _username, db: _db) else
@@ -440,65 +432,59 @@ final class SetDetailModel: ObservableObject
             return
         }
         let _selectSetSQL = "SELECT id, folder_id, created_at, updated_at FROM flashcard_sets WHERE user_id=? AND file_path=? LIMIT 1;"
-        var _stmt: OpaquePointer?
-        if sqlite3_prepare_v2(_db, _selectSetSQL, -1, &_stmt, nil) == SQLITE_OK
+        if let _row = (try? _db.prepare(_selectSetSQL, _userId, _setURL.path))?.makeIterator().next()
         {
-            sqlite3_bind_int64(_stmt, 1, sqlite3_int64(_userId))
-            sqlite3_bind_text(_stmt, 2, (_setURL.path as NSString).utf8String, -1, nil)
-            if sqlite3_step(_stmt) == SQLITE_ROW
+            let _folderIdValue: Int? = {
+                if let _id = _row[1] as? Int64
+                {
+                    return Int(_id)
+                }
+                else if let _id = _row[1] as? Int
+                {
+                    return _id
+                }
+                return nil
+            }()
+            
+            if let _cStr = _row[2] as? String
             {
-                let _folderIdValue = sqlite3_column_type(_stmt, 1) == SQLITE_NULL ? nil : Int(sqlite3_column_int64(_stmt, 1))
-                if let _cStr = sqlite3_column_text(_stmt, 2)
+                createdAt = parseISO8601(_cStr)
+            }
+            if let _uStr = _row[3] as? String
+            {
+                updatedAt = parseISO8601(_uStr)
+            }
+            
+            if let _folderId = _folderIdValue
+            {
+                if let _folderRow = (try? _db.prepare("SELECT name FROM folders WHERE id=? LIMIT 1;", _folderId))?.makeIterator().next(),
+                   let _name = _folderRow[0] as? String
                 {
-                    createdAt = parseISO8601(String(cString: _cStr))
-                }
-                if let _uStr = sqlite3_column_text(_stmt, 3)
-                {
-                    updatedAt = parseISO8601(String(cString: _uStr))
-                }
-                if let _folderId = _folderIdValue
-                {
-                    let _selectFolderSQL = "SELECT name FROM folders WHERE id=? LIMIT 1;"
-                    var _stmt2: OpaquePointer?
-                    if sqlite3_prepare_v2(_db, _selectFolderSQL, -1, &_stmt2, nil) == SQLITE_OK
-                    {
-                        sqlite3_bind_int64(_stmt2, 1, sqlite3_int64(_folderId))
-                        if sqlite3_step(_stmt2) == SQLITE_ROW
-                        {
-                            if let _nameC = sqlite3_column_text(_stmt2, 0)
-                            {
-                                folderName = String(cString: _nameC)
-                            }
-                        }
-                        sqlite3_finalize(_stmt2)
-                    }
-                }
-                else
-                {
-                    folderName = "(None)"
+                    folderName = _name
                 }
             }
-            sqlite3_finalize(_stmt)
+            else
+            {
+                folderName = "(None)"
+            }
         }
     }
 
     // gets the user id from the database
-    private func dbUserId(for username: String, db: OpaquePointer?) -> Int?
+    private func dbUserId(for username: String, db: Connection?) -> Int?
     {
+        guard let _db = db else { return nil }
         let _sql = "SELECT id FROM users WHERE username=? LIMIT 1;"
-        var _stmt: OpaquePointer?
-        guard sqlite3_prepare_v2(db, _sql, -1, &_stmt, nil) == SQLITE_OK else
+        if let _row = (try? _db.prepare(_sql, username))?.makeIterator().next()
         {
-            return nil
-        }
-        defer
-        {
-            sqlite3_finalize(_stmt)
-        }
-        sqlite3_bind_text(_stmt, 1, (username as NSString).utf8String, -1, nil)
-        if sqlite3_step(_stmt) == SQLITE_ROW
-        {
-            return Int(sqlite3_column_int64(_stmt, 0))
+            if let _id = _row[0] as? Int64
+            {
+                return Int(_id)
+            }
+            else if let _id = _row[0] as? Int
+            {
+                return _id
+            }
         }
         return nil
     }

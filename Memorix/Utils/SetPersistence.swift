@@ -1,22 +1,4 @@
-/*
- * Converted to SQLite.swift
- *
- * Main changes:
- * - Replaced `import SQLite3` with `import SQLite`
- * - Removed `SQLITE_TRANSIENT` constant (not needed with SQLite.swift)
- * - Replaced `OpaquePointer?` database handles with `Connection?` from SQLite.swift
- * - Replaced `sqlite3_open`/`sqlite3_close` with `Connection(path)` initialization
- * - Replaced `sqlite3_exec` with `db.run(sql)` for executing SQL statements
- * - Replaced `sqlite3_prepare_v2`/`sqlite3_step`/`sqlite3_finalize` with `db.prepare()` and row iteration
- * - Replaced `sqlite3_column_*` with row index access
- * - Replaced `sqlite3_bind_*` with parameter binding in `db.prepare()` and `db.run()`
- * - Replaced `sqlite3_bind_null` with `nil` in parameter binding
- * - Replaced `sqlite3_changes` with `db.changes` property
- * - Replaced transactions with `db.run("BEGIN IMMEDIATE;")` and `db.run("COMMIT;")`
- * - All SQL execution now uses raw SQL strings via `db.run()` or `db.prepare()` to keep code readable and "A-Level friendly"
- */
-
-// humanised
+// SetPersistence using SQLite.swift (raw SQL)
 
 import Foundation
 import SQLite
@@ -93,24 +75,20 @@ struct SetPersistence
             return
         }
         
-        // SQLite.swift: Create connection (replaces sqlite3_open)
         guard let _db = try? Connection(DatabaseManager.databaseURL.path) else
         {
             return
         }
 
-        // get user ID from username
         guard let _userId = dbUserId(for: username, db: _db) else
         {
             return
         }
 
-        // figure out the folder structure
         let _parentFolderUrl = fileURL.deletingLastPathComponent()
         let _userRoot = DatabaseManager.userFolderURL(username: username)
         let _pathComponents = relativeComponents(of: _parentFolderUrl, under: _userRoot)
         
-        // create folder hierarchy if needed
         var _parentId: Int? = nil
         for _folderName in _pathComponents where !_folderName.isEmpty
         {
@@ -122,32 +100,22 @@ struct SetPersistence
             )
         }
 
-        // get next available set ID
         let _nextSetId = DatabaseManager.nextAvailableId(db: _db, table: "flashcard_sets") ?? 1
 
-        // SQLite.swift: Use db.run() with parameter binding (replaces sqlite3_prepare_v2/sqlite3_bind_*/sqlite3_step)
-        // prepare the insert statement
         let _insertSql = "INSERT OR IGNORE INTO flashcard_sets (id, user_id, folder_id, name, file_path) VALUES (?,?,?,?,?);"
         
-        // SQLite.swift: Use nil for NULL values in parameter binding (replaces sqlite3_bind_null)
         do
         {
-            // SQLite.swift handles optional values automatically - pass nil directly for NULL
             try _db.run(_insertSql, _nextSetId, _userId, _parentId, setName, fileURL.path)
             
-            // SQLite.swift: Use db.changes property (replaces sqlite3_changes)
-            // check for first set created achievement if insert was successful
             if _db.changes > 0
             {
-                // SQLite.swift: Use db.prepare() to execute SELECT and get first row (replaces sqlite3_prepare_v2/sqlite3_step)
-                // check if this is the first set using the same database connection
                 let _checkSql = "SELECT COUNT(1) FROM flashcard_sets WHERE user_id = ?;"
                 var _isFirstSet = false
                 
                 let _checkStmt = try? _db.prepare(_checkSql, _userId)
                 if let _row = _checkStmt?.makeIterator().next()
                 {
-                    // SQLite.swift: Read column value using row index (replaces sqlite3_column_int64)
                     if let _count = _row[0] as? Int64
                     {
                         _isFirstSet = (_count == 1)
@@ -170,13 +138,10 @@ struct SetPersistence
         }
         catch
         {
-            // Insert failed, continue to update
         }
 
-        // SQLite.swift: Use db.run() with parameter binding (replaces sqlite3_prepare_v2/sqlite3_bind_*/sqlite3_step)
-        // also update the set name and timestamp if it already exists
         let _updateSql = "UPDATE flashcard_sets SET name=?, updated_at=(strftime('%Y-%m-%dT%H:%M:%fZ','now')) WHERE file_path=?;"
-        try? _db.run(_updateSql, setName, fileURL.path)
+        _ = try? _db.run(_updateSql, setName, fileURL.path)
     }
 
     // update a set record's file path and name
@@ -192,19 +157,15 @@ struct SetPersistence
             return
         }
         
-        // SQLite.swift: Create connection (replaces sqlite3_open)
         guard let _db = try? Connection(DatabaseManager.databaseURL.path) else
         {
             return
         }
         
-        // SQLite.swift: Use db.run() with parameter binding (replaces sqlite3_prepare_v2/sqlite3_bind_*/sqlite3_step)
-        // prepare the update statement
         let _sql = "UPDATE flashcard_sets SET name=?, file_path=?, updated_at=(strftime('%Y-%m-%dT%H:%M:%fZ','now')) WHERE file_path=?;"
-        try? _db.run(_sql, newName, newPath, oldPath)
+        _ = try? _db.run(_sql, newName, newPath, oldPath)
     }
 
-    // SQLite.swift: Converted to use db.prepare() and row iteration (replaces sqlite3_prepare_v2/sqlite3_step/sqlite3_column_int64)
     // get the user id for a username
     static func dbUserId(for username: String, db: Connection?) -> Int?
     {
@@ -212,11 +173,9 @@ struct SetPersistence
         
         let _sql = "SELECT id FROM users WHERE username=? LIMIT 1;"
         
-        // SQLite.swift: Use db.prepare() to execute SELECT and get first row (replaces sqlite3_prepare_v2/sqlite3_step)
         let _stmt = try? _db.prepare(_sql, username)
         if let _row = _stmt?.makeIterator().next()
         {
-            // SQLite.swift: Read column value using row index (replaces sqlite3_column_int64)
             if let _id = _row[0] as? Int64
             {
                 return Int(_id)
@@ -230,14 +189,11 @@ struct SetPersistence
         return nil
     }
 
-    // SQLite.swift: Converted to use db.prepare() and db.run() with parameter binding
     // find an existing folder id or create one and return its id
     static func dbFindOrCreateFolder(userId: Int, parentId: Int?, name: String, db: Connection?) -> Int?
     {
         guard let _db = db else { return nil }
         
-        // SQLite.swift: Use db.prepare() to execute SELECT and get first row (replaces sqlite3_prepare_v2/sqlite3_step)
-        // first try to find existing folder
         var _selectSql = ""
         if parentId == nil
         {
@@ -248,7 +204,6 @@ struct SetPersistence
             _selectSql = "SELECT id FROM folders WHERE user_id=? AND parent_id=? AND name=? LIMIT 1;"
         }
         
-        // SQLite.swift: Use parameter binding with optional values (replaces sqlite3_bind_null)
         var _foundId: Int? = nil
         if parentId == nil
         {
@@ -281,14 +236,11 @@ struct SetPersistence
             }
         }
         
-        // return existing folder ID if found
         if _foundId != nil
         {
             return _foundId
         }
 
-        // SQLite.swift: Use db.run() with parameter binding (replaces sqlite3_prepare_v2/sqlite3_bind_*/sqlite3_step)
-        // create new folder if not found
         let _nextFolderId = DatabaseManager.nextAvailableId(db: _db, table: "folders") ?? 1
 
         var _insertSql = ""
@@ -399,8 +351,7 @@ struct SetPersistence
             return
         }
         
-        // SQLite.swift: Execute PRAGMA using db.run() (replaces sqlite3_exec)
-        try? _db.run("PRAGMA foreign_keys = ON;")
+        _ = try? _db.run("PRAGMA foreign_keys = ON;")
 
         // get the set ID from the file path
         var _setId: Int64 = 0
@@ -480,18 +431,14 @@ struct SetPersistence
             }
         }
 
-        // SQLite.swift: Use db.prepare() to execute SELECT and iterate rows (replaces sqlite3_prepare_v2/sqlite3_step)
-        // build a map of existing flashcards in the database
         var _existingMap: [String: [Int64]] = [:]
         
         let _sql = "SELECT id, term, definition FROM flashcards WHERE set_id=?;"
         
         if let _stmt = try? _db.prepare(_sql, _setId)
         {
-            // collect all existing flashcards
             for _row in _stmt
             {
-                // SQLite.swift: Read column values using row index (replaces sqlite3_column_int64/sqlite3_column_text)
                 var _flashcardId: Int64 = 0
                 if let _id = _row[0] as? Int64
                 {
@@ -502,16 +449,12 @@ struct SetPersistence
                     _flashcardId = Int64(_id)
                 }
                 
-                // get term from database
                 let _term = _row[1] as? String ?? ""
                 
-                // get definition from database
                 let _definition = _row[2] as? String ?? ""
                 
-                // create unique key for term+definition pair
                 let _key = _term + "\u{1F}" + _definition
                 
-                // add to existing map
                 if _existingMap[_key] == nil
                 {
                     _existingMap[_key] = []
@@ -520,15 +463,12 @@ struct SetPersistence
             }
         }
 
-        // SQLite.swift: Use db.run() for transactions (replaces sqlite3_exec)
         // start database transaction
         try? _db.run("BEGIN IMMEDIATE;")
         var _inserted = 0
         var _kept = 0
         var _deleted = 0
 
-        // SQLite.swift: Use db.run() with parameter binding (replaces sqlite3_prepare_v2/sqlite3_bind_*/sqlite3_step)
-        // prepare insert statement for new flashcards
         let _insertSql = "INSERT INTO flashcards (id, set_id, term, definition) VALUES (?,?,?,?);"
         
         // process each new flashcard pair
@@ -564,8 +504,6 @@ struct SetPersistence
             }
         }
 
-        // SQLite.swift: Use db.run() with parameter binding (replaces sqlite3_prepare_v2/sqlite3_bind_*/sqlite3_step)
-        // delete flashcards that are no longer in the JSON file
         let _deleteSql = "DELETE FROM flashcards WHERE id=?;"
         
         // delete any remaining flashcards that weren't matched
@@ -574,14 +512,13 @@ struct SetPersistence
             let _remainingIds = _mapEntry.value
             for _flashcardId in _remainingIds
             {
-                try? _db.run(_deleteSql, _flashcardId)
+                _ = try? _db.run(_deleteSql, _flashcardId)
                 _deleted += 1
             }
         }
 
-        // SQLite.swift: Use db.run() for transactions (replaces sqlite3_exec)
         // commit the transaction
-        try? _db.run("COMMIT;")
+        _ = try? _db.run("COMMIT;")
     }
 
     // migrate user progress from source sets into a target set and clean up
@@ -603,8 +540,7 @@ struct SetPersistence
             return
         }
         
-        // SQLite.swift: Execute PRAGMA using db.run() (replaces sqlite3_exec)
-        try? _db.run("PRAGMA foreign_keys = ON;")
+        _ = try? _db.run("PRAGMA foreign_keys = ON;")
 
         // get user ID
         guard let _userId = dbUserId(for: username, db: _db) else
@@ -627,8 +563,6 @@ struct SetPersistence
             return
         }
 
-        // SQLite.swift: Use db.prepare() to execute SELECT and iterate rows (replaces sqlite3_prepare_v2/sqlite3_step)
-        // build map of target flashcards (term+definition -> flashcard ID)
         var _targetMap: [String: Int64] = [:]
         
         let _sql = "SELECT id, term, definition FROM flashcards WHERE set_id=?;"
@@ -637,7 +571,6 @@ struct SetPersistence
         {
             for _row in _stmt
             {
-                // SQLite.swift: Read column values using row index (replaces sqlite3_column_int64/sqlite3_column_text)
                 var _flashcardId: Int64 = 0
                 if let _id = _row[0] as? Int64
                 {
@@ -651,13 +584,11 @@ struct SetPersistence
                 let _term = _row[1] as? String ?? ""
                 let _definition = _row[2] as? String ?? ""
                 
-                // create unique key for this flashcard
                 let _key = _term + "\u{1F}" + _definition
                 _targetMap[_key] = _flashcardId
             }
         }
 
-        // SQLite.swift: Use db.run() for transactions (replaces sqlite3_exec)
         // start transaction for progress migration
         try? _db.run("BEGIN IMMEDIATE;")
 
@@ -678,14 +609,11 @@ struct SetPersistence
                 continue
             }
 
-            // SQLite.swift: Use db.prepare() to execute SELECT and iterate rows (replaces sqlite3_prepare_v2/sqlite3_step)
-            // get flashcards from source set
             let _fcSql = "SELECT id, term, definition FROM flashcards WHERE set_id=?;"
             if let _fcStmt = try? _db.prepare(_fcSql, _sourceSetId)
             {
                 for _row in _fcStmt
                 {
-                    // SQLite.swift: Read column values using row index (replaces sqlite3_column_int64/sqlite3_column_text)
                     var _sourceFlashId: Int64 = 0
                     if let _id = _row[0] as? Int64
                     {
@@ -704,18 +632,14 @@ struct SetPersistence
                         continue
                     }
 
-                    // SQLite.swift: Use db.prepare() to execute SELECT and get first row (replaces sqlite3_prepare_v2/sqlite3_step)
-                    // track progress for both source and target flashcards
                     var _sourceProgress: (id: Int64, total: Int64, correct: Int64, streak: Int64, last: String?, next: String?)? = nil
                     var _targetProgress: (id: Int64, total: Int64, correct: Int64, streak: Int64, last: String?, next: String?)? = nil
 
                     let _selectProgressSql = "SELECT id, total_attempts, correct_attempts, streak, last_reviewed_at, next_due_at FROM flashcard_progress WHERE user_id=? AND flashcard_id=? LIMIT 1;"
                     
-                    // get source progress
                     let _sourceProgressStmt = try? _db.prepare(_selectProgressSql, _userId, _sourceFlashId)
                     if let _row = _sourceProgressStmt?.makeIterator().next()
                     {
-                        // SQLite.swift: Read column values using row index (replaces sqlite3_column_int64/sqlite3_column_text)
                         var _progressId: Int64 = 0
                         if let _id = _row[0] as? Int64
                         {
@@ -761,11 +685,9 @@ struct SetPersistence
                         _sourceProgress = (_progressId, _totalAttempts, _correctAttempts, _streak, _lastReviewed, _nextDue)
                     }
                     
-                    // get target progress
                     let _targetProgressStmt = try? _db.prepare(_selectProgressSql, _userId, _targetFlashId)
                     if let _row = _targetProgressStmt?.makeIterator().next()
                     {
-                        // SQLite.swift: Read column values using row index (replaces sqlite3_column_int64/sqlite3_column_text)
                         var _progressId: Int64 = 0
                         if let _id = _row[0] as? Int64
                         {
@@ -811,59 +733,42 @@ struct SetPersistence
                         _targetProgress = (_progressId, _totalAttempts, _correctAttempts, _streak, _lastReviewed, _nextDue)
                     }
 
-                    // merge progress from source to target
                     guard let _sourceData = _sourceProgress else
                     {
                         continue
                     }
                     if let _targetData = _targetProgress
                     {
-                        // merge the progress data
                         let _newTotal = _targetData.total + _sourceData.total
                         let _newCorrect = _targetData.correct + _sourceData.correct
                         let _newStreak = max(_targetData.streak, _sourceData.streak)
                         let _newLastReviewed: String? = maxISO8601(_targetData.last, _sourceData.last)
                         let _newNextDue: String? = minISO8601(_targetData.next, _sourceData.next)
                         
-                        // SQLite.swift: Use db.run() with parameter binding, using nil for NULL values (replaces sqlite3_bind_null)
-                        // update target progress
                         let _updateSql = "UPDATE flashcard_progress SET total_attempts=?, correct_attempts=?, streak=?, last_reviewed_at=?, next_due_at=? WHERE id=?;"
-                        // SQLite.swift handles optional values automatically - pass nil directly for NULL
-                        try? _db.run(_updateSql, _newTotal, _newCorrect, _newStreak, _newLastReviewed, _newNextDue, _targetData.id)
+                        _ = try? _db.run(_updateSql, _newTotal, _newCorrect, _newStreak, _newLastReviewed, _newNextDue, _targetData.id)
                         
-                        // SQLite.swift: Use db.run() with parameter binding (replaces sqlite3_prepare_v2/sqlite3_bind_*/sqlite3_step)
-                        // delete source progress record
-                        try? _db.run("DELETE FROM flashcard_progress WHERE id=?;", _sourceData.id)
+                        _ = try? _db.run("DELETE FROM flashcard_progress WHERE id=?;", _sourceData.id)
                     }
                     else
                     {
-                        // SQLite.swift: Use db.run() with parameter binding, using nil for NULL values (replaces sqlite3_bind_null)
-                        // create new progress record for target
                         let _insertSql = "INSERT INTO flashcard_progress (id, user_id, flashcard_id, total_attempts, correct_attempts, streak, last_reviewed_at, next_due_at) VALUES (?,?,?,?,?,?,?,?);"
                         let _nextId = DatabaseManager.nextAvailableId(db: _db, table: "flashcard_progress") ?? 1
                         
-                        // SQLite.swift handles optional values automatically - pass nil directly for NULL
                         try? _db.run(_insertSql, _nextId, _userId, _targetFlashId, _sourceData.total, _sourceData.correct, _sourceData.streak, _sourceData.last, _sourceData.next)
                         
-                        // SQLite.swift: Use db.run() with parameter binding (replaces sqlite3_prepare_v2/sqlite3_bind_*/sqlite3_step)
-                        // delete source progress record
                         try? _db.run("DELETE FROM flashcard_progress WHERE id=?;", _sourceData.id)
                     }
                 }
             }
 
-            // SQLite.swift: Use db.run() with parameter binding (replaces sqlite3_prepare_v2/sqlite3_bind_*/sqlite3_step)
-            // clean up source set data
-            try? _db.run("DELETE FROM set_progress WHERE set_id=?;", _sourceSetId)
-            try? _db.run("DELETE FROM flashcards WHERE set_id=?;", _sourceSetId)
+            _ = try? _db.run("DELETE FROM set_progress WHERE set_id=?;", _sourceSetId)
+            _ = try? _db.run("DELETE FROM flashcards WHERE set_id=?;", _sourceSetId)
         }
 
-        // SQLite.swift: Use db.run() for transactions (replaces sqlite3_exec)
         // commit the transaction
-        try? _db.run("COMMIT;")
+        _ = try? _db.run("COMMIT;")
 
-        // SQLite.swift: Use db.prepare() to execute SELECT and iterate rows (replaces sqlite3_prepare_v2/sqlite3_step)
-        // calculate aggregated progress for target set
         var _totalAttempts: Int64 = 0
         var _correctAttempts: Int64 = 0
         
@@ -885,14 +790,12 @@ struct SetPersistence
             }
         }
         
-        // sum attempts for each flashcard
         for _flashcardId in _flashcardIds
         {
             let _getProgressSQL = "SELECT total_attempts, correct_attempts FROM flashcard_progress WHERE user_id=? AND flashcard_id=? LIMIT 1;"
             let _progressStmt = try? _db.prepare(_getProgressSQL, _userId, _flashcardId)
             if let _row = _progressStmt?.makeIterator().next()
             {
-                // SQLite.swift: Read column values using row index (replaces sqlite3_column_int64)
                 if let _total = _row[0] as? Int64
                 {
                     _totalAttempts += _total
@@ -916,8 +819,6 @@ struct SetPersistence
             ? (Double(_correctAttempts) / Double(_totalAttempts))
             : 0.0
 
-        // SQLite.swift: Use db.prepare() to execute SELECT and get first row (replaces sqlite3_prepare_v2/sqlite3_step)
-        // check if set progress already exists
         var _existingId: Int64 = 0
         let _checkSql = "SELECT id FROM set_progress WHERE user_id=? AND set_id=? LIMIT 1;"
         let _checkStmt = try? _db.prepare(_checkSql, _userId, _targetSetId)
@@ -935,16 +836,14 @@ struct SetPersistence
         
         if _existingId != 0
         {
-            // SQLite.swift: Use db.run() with parameter binding (replaces sqlite3_prepare_v2/sqlite3_bind_*/sqlite3_step)
             let _updateSql = "UPDATE set_progress SET total_attempts=?, correct_attempts=?, avg_difficulty=?, updated_at=(strftime('%Y-%m-%dT%H:%M:%fZ','now')) WHERE id=?;"
             try? _db.run(_updateSql, _totalAttempts, _correctAttempts, _avgDifficulty, _existingId)
         }
         else
         {
-            // SQLite.swift: Use db.run() with parameter binding (replaces sqlite3_prepare_v2/sqlite3_bind_*/sqlite3_step)
             let _nextId = DatabaseManager.nextAvailableId(db: _db, table: "set_progress") ?? 1
             let _insertSql = "INSERT INTO set_progress (id, user_id, set_id, total_attempts, correct_attempts, avg_difficulty, updated_at) VALUES (?,?,?,?,?,?, strftime('%Y-%m-%dT%H:%M:%fZ','now'));"
-            try? _db.run(_insertSql, _nextId, _userId, _targetSetId, _totalAttempts, _correctAttempts, _avgDifficulty)
+            _ = try? _db.run(_insertSql, _nextId, _userId, _targetSetId, _totalAttempts, _correctAttempts, _avgDifficulty)
         }
     }
 
@@ -1022,8 +921,7 @@ struct SetPersistence
         return nil
     }
 
-    // SQLite.swift: Converted to use db.prepare() and row iteration (replaces sqlite3_prepare_v2/sqlite3_step/sqlite3_column_int64)
-    // helper to fetch set id by file path
+    // fetch set id by file path
     private static func fetchSetId(forFilePath path: String, db: Connection?) throws -> Int64?
     {
         guard let _db = db else
@@ -1037,13 +935,11 @@ struct SetPersistence
         
         let _sql = "SELECT id FROM flashcard_sets WHERE file_path=? LIMIT 1;"
         
-        // SQLite.swift: Use db.prepare() to execute SELECT and get first row (replaces sqlite3_prepare_v2/sqlite3_step)
         do
         {
             let _stmt = try _db.prepare(_sql, path)
             if let _row = _stmt.makeIterator().next()
             {
-                // SQLite.swift: Read column value using row index (replaces sqlite3_column_int64)
                 if let _id = _row[0] as? Int64
                 {
                     return _id

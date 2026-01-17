@@ -836,7 +836,7 @@ struct BlocksView : SwiftUI.View
                 return
             }
             // SQLite.swift: Execute PRAGMA using db.run() (replaces sqlite3_exec)
-            try? _db.run("PRAGMA foreign_keys = ON;")
+            _ = try? _db.run("PRAGMA foreign_keys = ON;")
             
             // Complete the Blocks session with final stats using the same DB connection
             let finalScore = gameState.getScore()
@@ -915,7 +915,7 @@ struct BlocksView : SwiftUI.View
             return
         }
         // SQLite.swift: Execute PRAGMA using db.run() (replaces sqlite3_exec)
-        try? db.run("PRAGMA foreign_keys = ON;")
+        _ = try? db.run("PRAGMA foreign_keys = ON;")
         
         // SQLite.swift: Use db.prepare() to execute SELECT and get first row (replaces sqlite3_prepare_v2/sqlite3_step)
         var sessionsCountBlocks : Int = 0

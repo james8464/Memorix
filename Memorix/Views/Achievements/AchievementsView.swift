@@ -1,13 +1,9 @@
-// humanised
-
 import Foundation
 import SwiftUI
 import AppKit
-import SQLite3
+import SQLite
 
-fileprivate let SQLITE_TRANSIENT = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
-
-struct AchievementsView: View
+struct AchievementsView: SwiftUI.View
 {
     @State private var earned: [AchievementRow] = []
     @State private var locked: [AchievementRow] = []
@@ -22,7 +18,7 @@ struct AchievementsView: View
         return Double(earned.count) / Double(totalAchievements) * 100
     }
     
-    var body: some View
+    var body: some SwiftUI.View
     {
         VStack(alignment: .leading, spacing: 16)
         {
@@ -83,7 +79,7 @@ struct AchievementsView: View
         .onAppear { load() }
     }
     
-    private var summarySection: some View
+    private var summarySection: some SwiftUI.View
     {
         HStack(spacing: 16)
         {
@@ -92,7 +88,7 @@ struct AchievementsView: View
         }
     }
     
-    private func summaryCard(title: String, value: String, subtitle: String) -> some View
+    private func summaryCard(title: String, value: String, subtitle: String) -> some SwiftUI.View
     {
         VStack(alignment: .leading, spacing: 8)
         {
@@ -127,69 +123,38 @@ struct AchievementsView: View
     private func load()
     {
         guard let username = UserSession.currentUsername else { return }
-        do { _ = try DatabaseManager.ensureDatabaseExists() } catch { return }
-        var db: OpaquePointer?
-        guard sqlite3_open(DatabaseManager.databaseURL.path, &db) == SQLITE_OK else { return }
-        defer { if let d = db { sqlite3_close(d) } }
-        _ = sqlite3_exec(db, "PRAGMA foreign_keys = ON;", nil, nil, nil)
-        
-        // get user id
-        var uid: Int64 = 0
-        var stmt: OpaquePointer?
-        if sqlite3_prepare_v2(db, "SELECT id FROM users WHERE username=? LIMIT 1;", -1, &stmt, nil) == SQLITE_OK
-        {
-            sqlite3_bind_text(stmt, 1, (username as NSString).utf8String, -1, SQLITE_TRANSIENT)
-            if sqlite3_step(stmt) == SQLITE_ROW { uid = sqlite3_column_int64(stmt, 0) }
-            sqlite3_finalize(stmt)
-        }
+        try? DatabaseManager.ensureDatabaseExists()
+
+        guard let db = try? Connection(DatabaseManager.databaseURL.path) else { return }
+        try? db.run("PRAGMA foreign_keys = ON;")
+
+        // user id
+        let userIdSQL = "SELECT id FROM users WHERE username=? LIMIT 1;"
+        let userStmt = try? db.prepare(userIdSQL, username)
+        let userRow = userStmt?.makeIterator().next()
+        let uid = int64(userRow?[0] ?? nil)
         guard uid != 0 else { return }
-        
-        // earned
-        // get user achievement IDs first
-        var _userAchievementData: [(achievementId: Int64, unlockedAt: String)] = []
-        let _getUserAchievementsSQL = "SELECT achievement_id, unlocked_at FROM user_achievements WHERE user_id=?;"
-        if sqlite3_prepare_v2(db, _getUserAchievementsSQL, -1, &stmt, nil) == SQLITE_OK
+
+        // earned (join avoids per-row queries)
+        var earnedWithDates: [(row: AchievementRow, unlockedAt: String)] = []
+        let earnedSQL = """
+            SELECT a.key, a.title, a.description, a.icon, a.points, a.category, ua.unlocked_at
+            FROM user_achievements ua
+            JOIN achievements a ON a.id = ua.achievement_id
+            WHERE ua.user_id=?
+            ORDER BY ua.unlocked_at DESC, a.points DESC;
+        """
+        if let stmt = try? db.prepare(earnedSQL, uid)
         {
-            sqlite3_bind_int64(stmt, 1, uid)
-            while sqlite3_step(stmt) == SQLITE_ROW
+            for row in stmt
             {
-                let _achievementId = sqlite3_column_int64(stmt, 0)
-                let _unlockedAt = String(cString: sqlite3_column_text(stmt, 1))
-                _userAchievementData.append((achievementId: _achievementId, unlockedAt: _unlockedAt))
-            }
-            sqlite3_finalize(stmt)
-        }
-        
-        // get achievement details for each
-        var _earnedWithData: [(row: AchievementRow, unlockedAt: String)] = []
-        for _userAchievement in _userAchievementData
-        {
-            let _getAchievementSQL = "SELECT key, title, description, icon, points, category FROM achievements WHERE id=? LIMIT 1;"
-            if sqlite3_prepare_v2(db, _getAchievementSQL, -1, &stmt, nil) == SQLITE_OK
-            {
-                sqlite3_bind_int64(stmt, 1, _userAchievement.achievementId)
-                if sqlite3_step(stmt) == SQLITE_ROW
-                {
-                    let _row = AchievementRow.from(stmt)
-                    _earnedWithData.append((row: _row, unlockedAt: _userAchievement.unlockedAt))
-                }
-                sqlite3_finalize(stmt)
+                let r = AchievementRow.from(row)
+                let unlockedAt = (row.count > 6 ? (row[6] as? String ?? "") : "")
+                earnedWithDates.append((row: r, unlockedAt: unlockedAt))
             }
         }
-        
-        // sort by unlocked_at DESC, then points DESC
-        _earnedWithData.sort
-        {
-            if $0.unlockedAt != $1.unlockedAt
-            {
-                return $0.unlockedAt > $1.unlockedAt
-            }
-            return $0.row.points > $1.row.points
-        }
-        
-        let earnedRows = _earnedWithData.map { $0.row }
-        
-        // locked (remaining)
+
+        // locked
         var lockedRows: [AchievementRow] = []
         let lockedSQL = """
             SELECT a.key, a.title, a.description, a.icon, a.points, a.category
@@ -199,18 +164,41 @@ struct AchievementsView: View
             ) AND a.is_hidden=0
             ORDER BY a.points DESC, a.title ASC;
         """
-        if sqlite3_prepare_v2(db, lockedSQL, -1, &stmt, nil) == SQLITE_OK
+        if let stmt = try? db.prepare(lockedSQL, uid)
         {
-            sqlite3_bind_int64(stmt, 1, uid)
-            while sqlite3_step(stmt) == SQLITE_ROW
+            for row in stmt
             {
-                lockedRows.append(AchievementRow.from(stmt))
+                lockedRows.append(AchievementRow.from(row))
             }
-            sqlite3_finalize(stmt)
         }
-        
-        self.earned = earnedRows
+
+        self.earned = earnedWithDates.map { $0.row }
         self.locked = lockedRows
+    }
+}
+
+private func int64(_ v: SQLite.Binding?) -> Int64
+{
+    if let x = v as? Int64 { return x }
+    if let x = v as? Int { return Int64(x) }
+    if let x = v as? Double { return Int64(x) }
+    if let x = v as? String { return Int64(x) ?? 0 }
+    return 0
+}
+
+private func string(_ row: [SQLite.Binding?], _ idx: Int) -> String
+{
+    guard idx >= 0, idx < row.count else { return "" }
+    if let s = row[idx] as? String { return s }
+    if let x = row[idx] { return String(describing: x) }
+    return ""
+}
+
+private extension Array
+{
+    subscript(safe index: Int) -> Element?
+    {
+        (index >= 0 && index < count) ? self[index] : nil
     }
 }
 
@@ -223,15 +211,16 @@ private struct AchievementRow
     let points: Int
     let category: String
 
-    static func from(_ stmt: OpaquePointer?) -> AchievementRow
+    // SQLite.swift statement rows are `[Binding?]`
+    static func from(_ row: [SQLite.Binding?]) -> AchievementRow
     {
-        let key = String(cString: sqlite3_column_text(stmt, 0))
-        let title = String(cString: sqlite3_column_text(stmt, 1))
-        let rawDesc = String(cString: sqlite3_column_text(stmt, 2))
+        let key = string(row, 0)
+        let title = string(row, 1)
+        let rawDesc = string(row, 2)
         let desc = capitaliseFirst(rawDesc)
-        let icon = String(cString: sqlite3_column_text(stmt, 3))
-        let pts = Int(sqlite3_column_int64(stmt, 4))
-        let cat = String(cString: sqlite3_column_text(stmt, 5))
+        let icon = string(row, 3)
+        let pts = Int(int64(row[safe: 4] ?? nil))
+        let cat = string(row, 5)
         return AchievementRow(key: key, title: title, description: desc, icon: icon, points: pts, category: cat)
     }
 }
@@ -243,14 +232,14 @@ private func capitaliseFirst(_ s: String) -> String
     return String(first).uppercased() + s.dropFirst()
 }
 
-private struct AchievementCard: View
+private struct AchievementCard: SwiftUI.View
 {
     let row: AchievementRow
     let isLocked: Bool
     
     @State private var hoveringCard: Bool = false
 
-    var body: some View
+    var body: some SwiftUI.View
     {
         VStack(spacing: 12)
         {
@@ -314,6 +303,3 @@ private struct AchievementCard: View
         }
     }
 }
-
-// MARK: - Preview
-

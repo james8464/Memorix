@@ -1,73 +1,43 @@
-// humanised
-
 import SwiftUI
 import Foundation
-import SQLite3
+import SQLite
 import Charts
-
-fileprivate let SQLITE_TRANSIENT = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
 
 func getUserIdAndSetId() -> (userId: Int64, setId: Int64)?
 {
-    guard let _username = UserSession.currentUsername else
+    guard let username = UserSession.currentUsername else
     {
         return nil
     }
 
-    do
-    {
-        _ = try DatabaseManager.ensureDatabaseExists()
-
-        var _db: OpaquePointer?
-        if sqlite3_open(DatabaseManager.databaseURL.path, &_db) != SQLITE_OK
-        {
-            return nil
-        }
-        defer
-        {
-            sqlite3_close(_db)
-        }
-
-        var _userId: Int64 = 0
-        var _stmt: OpaquePointer?
-
-        let _userSql = "SELECT id FROM users WHERE username = ? LIMIT 1;"
-        if sqlite3_prepare_v2(_db, _userSql, -1, &_stmt, nil) == SQLITE_OK
-        {
-            sqlite3_bind_text(_stmt, 1, (_username as NSString).utf8String, -1, SQLITE_TRANSIENT)
-            if sqlite3_step(_stmt) == SQLITE_ROW
-            {
-                _userId = sqlite3_column_int64(_stmt, 0)
-            }
-            sqlite3_finalize(_stmt)
-        }
-
-        if _userId == 0
-        {
-            return nil
-        }
-
-        var _setId: Int64 = 0
-        let _setSql = "SELECT id FROM flashcard_sets WHERE user_id = ? ORDER BY id DESC LIMIT 1;"
-        if sqlite3_prepare_v2(_db, _setSql, -1, &_stmt, nil) == SQLITE_OK
-        {
-            sqlite3_bind_int64(_stmt, 1, _userId)
-            if sqlite3_step(_stmt) == SQLITE_ROW
-            {
-                _setId = sqlite3_column_int64(_stmt, 0)
-            }
-            sqlite3_finalize(_stmt)
-        }
-
-        return (_userId, _setId)
-    }
-    catch
+    _ = try? DatabaseManager.ensureDatabaseExists()
+    guard let db = try? Connection(DatabaseManager.databaseURL.path) else
     {
         return nil
     }
+
+    // Look up user id
+    let userSql = "SELECT id FROM users WHERE username = ? LIMIT 1;"
+    let userStmt = try? db.prepare(userSql, [username])
+    let userRow = userStmt?.makeIterator().next()
+
+    guard let first = userRow?.first as? Int64 else
+    {
+        return nil
+    }
+
+    let userId = first
+
+    // Pick the most recent set for that user (same behavior as before)
+    let setSql = "SELECT id FROM flashcard_sets WHERE user_id = ? ORDER BY id DESC LIMIT 1;"
+    let setStmt = try? db.prepare(setSql, [userId])
+    let setRow = setStmt?.makeIterator().next()
+    let setId = (setRow?.first as? Int64) ?? 0
+
+    return (userId, setId)
 }
 
-struct BlocksStatsView: View
+struct BlocksStatsView: SwiftUI.View
 {
     let selectedSetId: Int?
 
@@ -85,7 +55,7 @@ struct BlocksStatsView: View
         self.selectedSetId = selectedSetId
     }
     
-    var body: some View
+    var body: some SwiftUI.View
     {
         Group
         {
@@ -441,9 +411,9 @@ struct BlocksStatsView: View
 // MARK: - Supporting Views
 
 // simple press feedback for list rows
-struct SessionRowButtonStyle: ButtonStyle
+struct SessionRowButtonStyle: SwiftUI.ButtonStyle
 {
-    func makeBody(configuration: Configuration) -> some View {
+    func makeBody(configuration: Configuration) -> some SwiftUI.View {
         configuration.label
             .background(
                 ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)
@@ -454,14 +424,14 @@ struct SessionRowButtonStyle: ButtonStyle
 }
 
 // small stat card used across the blocks dashboard
-struct StatCard: View
+struct StatCard: SwiftUI.View
 {
     let title: String
     let value: String
     let icon: String
     let color: Color
 
-    var body: some View
+    var body: some SwiftUI.View
     {
         VStack(alignment: .leading, spacing: 10)
         {
@@ -502,7 +472,7 @@ struct StatCard: View
 }
 
 // renders a simple 10x10 heat map for placement density
-struct HeatMapView: View
+struct HeatMapView: SwiftUI.View
 {
     let heatMapData: [[Int]]
 
@@ -530,7 +500,7 @@ struct HeatMapView: View
         let isLight = colorScheme == .light
         return [
             // Blue (low)
-            isLight 
+            isLight
                 ? Color(red: 0.0, green: 0.48, blue: 1.0).opacity(0.15)
                 : Color(red: 0.0, green: 0.48, blue: 1.0).opacity(0.25),
             // Cyan-blue
@@ -556,7 +526,7 @@ struct HeatMapView: View
         ]
     }
 
-    var body: some View
+    var body: some SwiftUI.View
     {
         VStack(spacing: spacing)
         {
@@ -635,7 +605,7 @@ struct HeatMapView: View
         if intensity < 0.15
         {
             // Very low: subtle blue
-            return isLight 
+            return isLight
                 ? Color(red: 0.0, green: 0.48, blue: 1.0).opacity(0.15)
                 : Color(red: 0.0, green: 0.48, blue: 1.0).opacity(0.25)
         }
@@ -705,11 +675,11 @@ struct HeatMapView: View
 }
 
 // Apple-style legend for heat map
-struct HeatMapLegendView: View
+struct HeatMapLegendView: SwiftUI.View
 {
     @Environment(\.colorScheme) private var colorScheme
     
-    var body: some View
+    var body: some SwiftUI.View
     {
         HStack(spacing: 12)
         {
@@ -741,7 +711,7 @@ struct HeatMapLegendView: View
 // ScoreProgressionChart is now defined in StatsCharts.swift using SwiftUI Charts
 
 // shows a compact summary row for a blocks session
-struct SessionRowView: View
+struct SessionRowView: SwiftUI.View
 {
     let session: BlocksSessionSummary
 
@@ -761,7 +731,7 @@ struct SessionRowView: View
         return _f
     }
 
-    var body: some View
+    var body: some SwiftUI.View
     {
         HStack
         {
@@ -820,10 +790,10 @@ struct SessionRowView: View
 // MARK: - Session Detail Views
 
 // shows a fuller breakdown of a blocks session with contextual metrics
-struct BlocksSessionDetailView: View
+struct BlocksSessionDetailView: SwiftUI.View
 {
     let sessionDetail: BlocksSessionDetail
-    @Binding var isPresented: Bool
+    @SwiftUI.Binding var isPresented: Bool
 
     private var dateFormatter: DateFormatter
     {
@@ -841,7 +811,7 @@ struct BlocksSessionDetailView: View
         return _f
     }
 
-    var body: some View
+    var body: some SwiftUI.View
     {
         SessionDetailContainer(title: "Blocks Session Details", isPresented: $isPresented)
         {
@@ -1005,12 +975,12 @@ struct BlocksSessionDetailView: View
         .background(AppColors.background)
     }
     
-    private struct InfoRowView: View
+    private struct InfoRowView: SwiftUI.View
     {
         let label: String
         let value: String
         
-        var body: some View
+        var body: some SwiftUI.View
         {
             HStack
             {

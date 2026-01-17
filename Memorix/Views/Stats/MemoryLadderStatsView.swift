@@ -1,12 +1,8 @@
-// humanised
-
 import SwiftUI
 import Foundation
-import SQLite3
+import SQLite
 
-fileprivate let SQLITE_TRANSIENT = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
-
-struct MemoryLadderStatsView: View
+struct MemoryLadderStatsView: SwiftUI.View
 {
     let selectedSetId: Int?
 
@@ -21,7 +17,7 @@ struct MemoryLadderStatsView: View
 
     private let mlDao = LadderSessionDao.shared
 
-    var body: some View
+    var body: some SwiftUI.View
     {
         ScrollView
         {
@@ -168,7 +164,6 @@ struct MemoryLadderStatsView: View
         .scrollIndicators(.hidden)
         .task
         {
-            // Retry mechanism to handle initialization timing
             isPrimingSession = true
             await retryLoadAnalytics()
             isPrimingSession = false
@@ -179,7 +174,6 @@ struct MemoryLadderStatsView: View
         }
         .onChange(of: loginPersistence.rememberedUsername)
         {
-            // Retry loading when user session becomes available
             Task
             {
                 isPrimingSession = true
@@ -315,34 +309,30 @@ struct MemoryLadderStatsView: View
     // resolves current user id and a set id to scope ladder analytics
     private func getUserIdAndSetId() -> (userId: Int64, setId: Int64)?
     {
-        guard let _username = UserSession.currentUsername else { return nil }
-        
-        do
-        {
-            _ = try DatabaseManager.ensureDatabaseExists()
+        guard let username = UserSession.currentUsername else { return nil }
 
-            var _db: OpaquePointer?
-            guard sqlite3_open(DatabaseManager.databaseURL.path, &_db) == SQLITE_OK else { return nil }
-            defer { sqlite3_close(_db) }
-            
-            var _userId: Int64 = 0
-            var _stmt: OpaquePointer?
+        // Ensure DB exists
+        _ = try? DatabaseManager.ensureDatabaseExists()
 
-            let _userSql = "SELECT id FROM users WHERE username = ? LIMIT 1;"
-            if sqlite3_prepare_v2(_db, _userSql, -1, &_stmt, nil) == SQLITE_OK
-            {
-                sqlite3_bind_text(_stmt, 1, _username, -1, SQLITE_TRANSIENT)
-                if sqlite3_step(_stmt) == SQLITE_ROW { _userId = sqlite3_column_int64(_stmt, 0) }
-                sqlite3_finalize(_stmt)
-            }
-            
-            guard _userId != 0 else { return nil }
-            
-            // return even if there is no set yet – caller treats 0 as 'All Sets'
-            let _setId = selectedSetId ?? 0
-            return (userId: _userId, setId: Int64(_setId))
-        }
-        catch { return nil }
+        // Open SQLite.swift connection
+        guard let db = try? Connection(DatabaseManager.databaseURL.path) else { return nil }
+        _ = try? db.run("PRAGMA foreign_keys = ON;")
+
+        // Query user id
+        let sql = "SELECT id FROM users WHERE username = ? LIMIT 1;"
+        let stmt = try? db.prepare(sql, [username])
+        let row = stmt?.makeIterator().next()
+
+        guard let first = row, first.count > 0 else { return nil }
+
+        let userId: Int64
+        if let v = first[0] as? Int64 { userId = v }
+        else if let v = first[0] as? Int { userId = Int64(v) }
+        else { return nil }
+
+        // 0 means 'All Sets'
+        let setScope = selectedSetId ?? 0
+        return (userId: userId, setId: Int64(setScope))
     }
     
     // fetches a ladder session and opens the detail sheet
@@ -361,7 +351,7 @@ struct MemoryLadderStatsView: View
     }
 }
 
-struct MLSessionRowView: View
+struct MLSessionRowView: SwiftUI.View
 {
     let session: MLSessionSummary
     
@@ -381,7 +371,7 @@ struct MLSessionRowView: View
         return _formatter
     }
     
-    var body: some View
+    var body: some SwiftUI.View
     {
         HStack
         {
@@ -431,12 +421,12 @@ struct MLSessionRowView: View
 }
 
 // MARK: - Session Detail View
-struct MLSessionDetailView: View
+struct MLSessionDetailView: SwiftUI.View
 {
     let session: MLSessionDetail
-    @Binding var isPresented: Bool
+    @SwiftUI.Binding var isPresented: Bool
     
-    var body: some View
+    var body: some SwiftUI.View
     {
         SessionDetailContainer(title: "Memory Ladder Session Details", isPresented: $isPresented)
         {
@@ -534,13 +524,13 @@ struct MLSessionDetailView: View
 }
 
 // MARK: - Supporting Views
-fileprivate struct MetricCard: View
+fileprivate struct MetricCard: SwiftUI.View
 {
     let title: String
     let value: String
     let color: Color
     
-    var body: some View
+    var body: some SwiftUI.View
     {
         VStack(alignment: .leading, spacing: 4)
         {
@@ -564,12 +554,12 @@ fileprivate struct MetricCard: View
     }
 }
 
-fileprivate struct InfoRow: View
+fileprivate struct InfoRow: SwiftUI.View
 {
     let label: String
     let value: String
     
-    var body: some View
+    var body: some SwiftUI.View
     {
         HStack
         {
@@ -586,11 +576,11 @@ fileprivate struct InfoRow: View
     }
 }
 
-fileprivate struct RoundRowView: View
+fileprivate struct RoundRowView: SwiftUI.View
 {
     let round: MLRoundSummary
     
-    var body: some View
+    var body: some SwiftUI.View
     {
         HStack
         {

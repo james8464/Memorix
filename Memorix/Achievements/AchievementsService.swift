@@ -41,7 +41,7 @@ final class AchievementsService
             return
         }
         // SQLite.swift: Execute PRAGMA using db.run() (replaces sqlite3_exec)
-        try? _db.run("PRAGMA foreign_keys = ON;")
+        _ = try? _db.run("PRAGMA foreign_keys = ON;")
         
         if let _key = checkFirstLoginDirect(db: _db, userId: userId)
         {
@@ -66,7 +66,7 @@ final class AchievementsService
             return
         }
         // SQLite.swift: Execute PRAGMA using db.run() (replaces sqlite3_exec)
-        try? _db.run("PRAGMA foreign_keys = ON;")
+        _ = try? _db.run("PRAGMA foreign_keys = ON;")
         
         if let _key = checkFirstSetCreatedDirect(db: _db, userId: userId)
         {

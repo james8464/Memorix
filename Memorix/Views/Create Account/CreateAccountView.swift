@@ -1,7 +1,6 @@
 // humanised
 
 import SwiftUI
-import SQLite3
 import Foundation
 
 class CreateAccountVM: ObservableObject
@@ -758,10 +757,3 @@ struct CreateAccountView: View
     }
 }
 
-#Preview
-{
-    StatefulPreviewWrapper(AppScreen.createAccount)
-    { _binding in
-        CreateAccountView(currentScreen: _binding)
-    }
-}

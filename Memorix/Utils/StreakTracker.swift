@@ -1,7 +1,5 @@
-// humanised
-
 import Foundation
-import SQLite3
+import SQLite
 
 // tracks consecutive days with completed sessions across all game modes
 public final class StreakTracker
@@ -12,73 +10,38 @@ public final class StreakTracker
     
     public func getStreak(userId: Int) -> Int
     {
-        guard let _db = openDatabase() else
+        guard let db = openDB() else
         {
             return 0
         }
-        defer 
-        {
-            sqlite3_close(_db)
-        }
-        
-        let _activeDays = getActiveDays(userId: userId, db: _db)
-        let _streak = calculateConsecutiveDays(from: _activeDays)
-        return _streak
+
+        let activeDays = getActiveDays(userId: userId, db: db)
+        return calculateConsecutiveDays(from: activeDays)
     }
     
     public func getActiveDays(userId: Int) -> Set<String>
     {
-        guard let _db = openDatabase() else
+        guard let db = openDB() else
         {
             return []
         }
-        defer 
-        {
-            sqlite3_close(_db)
-        }
-        
-        let _days = getActiveDays(userId: userId, db: _db)
-        return _days
+
+        return getActiveDays(userId: userId, db: db)
     }
     
-    private func openDatabase() -> OpaquePointer?
+    private func openDB() -> Connection?
     {
-        do
-        {
-            _ = try DatabaseManager.ensureDatabaseExists()
-        }
-        catch
-        {
-            return nil
-        }
-        
-        var _db: OpaquePointer?
-        let _dbPath = DatabaseManager.databaseURL.path
-        let _result = sqlite3_open(_dbPath, &_db)
-        
-        if _result != SQLITE_OK
-        {
-            return nil
-        }
-        
-        sqlite3_exec(_db, "PRAGMA foreign_keys = ON;", nil, nil, nil)
-        return _db
+        try? DatabaseManager.ensureDatabaseExists()
+        let db = try? Connection(DatabaseManager.databaseURL.path)
+        try? db?.run("PRAGMA foreign_keys = ON;")
+        return db
     }
     
-    private func getActiveDays(userId: Int, db: OpaquePointer?) -> Set<String>
+    private func getActiveDays(userId: Int, db: Connection) -> Set<String>
     {
-        guard let _db = db else
-        {
-            return []
-        }
-        
-        var _activeDays = Set<String>()
-        
-        let _formatter = DateFormatter()
-        _formatter.timeZone = TimeZone(secondsFromGMT: 0)
-        _formatter.dateFormat = "yyyy-MM-dd"
-        
-        let _sql = """
+        var activeDays = Set<String>()
+
+        let sql = """
             SELECT DISTINCT date(ended_at) as session_date
             FROM (
                 SELECT ended_at FROM quiz_sessions WHERE user_id=? AND ended_at IS NOT NULL
@@ -89,38 +52,23 @@ public final class StreakTracker
             )
             ORDER BY session_date DESC;
         """
-        
-        var _stmt: OpaquePointer?
-        let _prepareResult = sqlite3_prepare_v2(_db, _sql, -1, &_stmt, nil)
-        
-        if _prepareResult != SQLITE_OK
+
+        // Same userId bound 5 times (simple + readable)
+        let stmt = try? db.prepare(sql, userId, userId, userId, userId, userId)
+        guard let stmt else
         {
             return []
         }
-        
-        let _userIdInt64 = sqlite3_int64(userId)
-        sqlite3_bind_int64(_stmt, 1, _userIdInt64)
-        sqlite3_bind_int64(_stmt, 2, _userIdInt64)
-        sqlite3_bind_int64(_stmt, 3, _userIdInt64)
-        sqlite3_bind_int64(_stmt, 4, _userIdInt64)
-        sqlite3_bind_int64(_stmt, 5, _userIdInt64)
-        
-        defer 
+
+        for row in stmt
         {
-            sqlite3_finalize(_stmt)
-        }
-        
-        while sqlite3_step(_stmt) == SQLITE_ROW
-        {
-            let _text = sqlite3_column_text(_stmt, 0)
-            if _text != nil
+            if let day = row[0] as? String
             {
-                let _dayStr = String(cString: _text!)
-                _activeDays.insert(_dayStr)
+                activeDays.insert(day)
             }
         }
-        
-        return _activeDays
+
+        return activeDays
     }
     
     private func calculateConsecutiveDays(from activeDays: Set<String>) -> Int
@@ -181,4 +129,3 @@ public final class StreakTracker
         return _consecutiveDays
     }
 }
-

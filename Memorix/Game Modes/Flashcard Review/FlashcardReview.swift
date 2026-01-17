@@ -723,7 +723,7 @@ struct FlashcardReview: SwiftUI.View
                 return
             }
             // SQLite.swift: Execute PRAGMA using db.run() (replaces sqlite3_exec)
-            try? _db.run("PRAGMA foreign_keys = ON;")
+            _ = try? _db.run("PRAGMA foreign_keys = ON;")
 
             // resolve user id
             guard let _username = UserSession.currentUsername,
@@ -857,7 +857,7 @@ struct FlashcardReview: SwiftUI.View
                 return
             }
             // SQLite.swift: Execute PRAGMA using db.run() (replaces sqlite3_exec)
-            try? _db.run("PRAGMA foreign_keys = ON;")
+            _ = try? _db.run("PRAGMA foreign_keys = ON;")
 
             func _dbUserId(for _username: String, db: Connection?) -> Int?
             {
@@ -1140,7 +1140,7 @@ struct FlashcardReview: SwiftUI.View
             return
         }
         // SQLite.swift: Execute PRAGMA using db.run() (replaces sqlite3_exec)
-        try? _db.run("PRAGMA foreign_keys = ON;")
+        _ = try? _db.run("PRAGMA foreign_keys = ON;")
 
         // SQLite.swift: Use db.prepare() to execute SELECT and get first row (replaces sqlite3_prepare_v2/sqlite3_step)
         let _aggSQL = "SELECT total_attempts, correct_attempts, avg_difficulty FROM set_progress WHERE user_id=? AND set_id=? LIMIT 1;"
@@ -1278,7 +1278,7 @@ struct FlashcardReview: SwiftUI.View
             if let _db = try? Connection(DatabaseManager.databaseURL.path)
             {
                 // SQLite.swift: Execute PRAGMA using db.run() (replaces sqlite3_exec)
-                try? _db.run("PRAGMA foreign_keys = ON;")
+                _ = try? _db.run("PRAGMA foreign_keys = ON;")
                 guard let _username = UserSession.currentUsername else { return }
                 if let _uid = SetPersistence.dbUserId(for: _username, db: _db)
                 {

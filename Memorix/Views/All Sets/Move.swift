@@ -3,13 +3,8 @@
 import SwiftUI
 import Foundation
 import AppKit
-import SQLite3
+import SQLite
 import UniformTypeIdentifiers
-
-fileprivate let SQLITE_TRANSIENT = unsafeBitCast(
-    -1,
-    to: sqlite3_destructor_type.self
-)
 
 enum DragDropSupport
 {
@@ -214,26 +209,13 @@ extension AllSetsActions
                 notifyDataChanged()
                 return
             }
-            var _db: OpaquePointer?
-            if sqlite3_open(DatabaseManager.databaseURL.path, &_db) != SQLITE_OK
+            guard let _db = try? Connection(DatabaseManager.databaseURL.path) else
             {
                 notifyDataChanged()
                 return
             }
-            defer
-            {
-                if let _db
-                {
-                    sqlite3_close(_db)
-                }
-            }
-            _ = sqlite3_exec(
-                _db,
-                "PRAGMA foreign_keys = ON;",
-                nil,
-                nil,
-                nil
-            )
+            _ = try? _db.run("PRAGMA foreign_keys = ON;")
+            
             guard let _userId = md_dbUserId(for: _username, db: _db) else
             {
                 notifyDataChanged()
@@ -267,22 +249,16 @@ extension AllSetsActions
                     break
                 }
             }
-            let _updateSql = "UPDATE folders SET parent_id=?, updated_at=(strftime('%Y-%m-%dT%H:%M:%fZ','now')) WHERE id=?;"
-            var _stmt: OpaquePointer?
-            if sqlite3_prepare_v2(_db, _updateSql, -1, &_stmt, nil) == SQLITE_OK
+            
+            if let _pid = _parentId
             {
-                if let _pid = _parentId
-                {
-                    sqlite3_bind_int64(_stmt, 1, sqlite3_int64(_pid))
-                }
-                else
-                {
-                    sqlite3_bind_null(_stmt, 1)
-                }
-                sqlite3_bind_int64(_stmt, 2, sqlite3_int64(_movedFolderId))
-                _ = sqlite3_step(_stmt)
-                sqlite3_finalize(_stmt)
+                _ = try? _db.run("UPDATE folders SET parent_id=?, updated_at=(strftime('%Y-%m-%dT%H:%M:%fZ','now')) WHERE id=?;", _pid, _movedFolderId)
             }
+            else
+            {
+                _ = try? _db.run("UPDATE folders SET parent_id=NULL, updated_at=(strftime('%Y-%m-%dT%H:%M:%fZ','now')) WHERE id=?;", _movedFolderId)
+            }
+            
             md_dbUpdateSetPaths(
                 oldPrefix: _srcUrl.path,
                 newPrefix: _finalUrl.path,
@@ -333,19 +309,12 @@ extension AllSetsActions
                 notifyDataChanged()
                 return
             }
-            var _db: OpaquePointer?
-            if sqlite3_open(DatabaseManager.databaseURL.path, &_db) != SQLITE_OK
+            guard let _db = try? Connection(DatabaseManager.databaseURL.path) else
             {
                 notifyDataChanged()
                 return
             }
-            defer
-            {
-                if let _db
-                {
-                    sqlite3_close(_db)
-                }
-            }
+            
             guard let _userId = md_dbUserId(for: _username, db: _db) else
             {
                 notifyDataChanged()
@@ -369,44 +338,17 @@ extension AllSetsActions
                     break
                 }
             }
-            let _updateSql = "UPDATE flashcard_sets SET folder_id=?, file_path=?, updated_at=(strftime('%Y-%m-%dT%H:%M:%fZ','now')) WHERE file_path=?;"
-            var _stmt: OpaquePointer?
-            if sqlite3_prepare_v2(_db, _updateSql, -1, &_stmt, nil) == SQLITE_OK
+            
+            if let _pid = _parentId
             {
-                if let _pid = _parentId
-                {
-                    sqlite3_bind_int64(_stmt, 1, sqlite3_int64(_pid))
-                }
-                else
-                {
-                    sqlite3_bind_null(_stmt, 1)
-                }
-                sqlite3_bind_text(
-                    _stmt,
-                    2,
-                    (_finalUrl.path as NSString).utf8String,
-                    -1,
-                    SQLITE_TRANSIENT
-                )
-                sqlite3_bind_text(
-                    _stmt,
-                    3,
-                    (_srcUrl.path as NSString).utf8String,
-                    -1,
-                    SQLITE_TRANSIENT
-                )
-                _ = sqlite3_step(_stmt)
-                sqlite3_finalize(_stmt)
+                _ = try? _db.run("UPDATE flashcard_sets SET folder_id=?, file_path=?, updated_at=(strftime('%Y-%m-%dT%H:%M:%fZ','now')) WHERE file_path=?;", _pid, _finalUrl.path, _srcUrl.path)
+            }
+            else
+            {
+                _ = try? _db.run("UPDATE flashcard_sets SET folder_id=NULL, file_path=?, updated_at=(strftime('%Y-%m-%dT%H:%M:%fZ','now')) WHERE file_path=?;", _finalUrl.path, _srcUrl.path)
             }
             
             // update search_nodes parent relationship
-            guard let _username = UserSession.currentUsername,
-                  let _userId = md_dbUserId(for: _username, db: _db) else
-            {
-                Sound.move()
-                notifyDataChanged()
-                return
-            }
             let _setName = _srcUrl.deletingPathExtension().lastPathComponent
             let _newParentId: Int64? = _parentId != nil ? Int64(_parentId!) : nil
             si_updateSetNodeParent(userId: _userId, setName: _setName, newParentId: _newParentId, db: _db)
@@ -422,28 +364,21 @@ extension AllSetsActions
 // gets the user id from the database
 fileprivate extension AllSetsActions
 {
-    static func md_dbUserId(for username: String, db: OpaquePointer?) -> Int?
+    typealias DBRow = [SQLite.Binding?]
+    static func md_dbUserId(for username: String, db: Connection?) -> Int?
     {
+        guard let _db = db else { return nil }
         let _sql = "SELECT id FROM users WHERE username=? LIMIT 1;"
-        var _stmt: OpaquePointer?
-        guard sqlite3_prepare_v2(db, _sql, -1, &_stmt, nil) == SQLITE_OK else
+        if let _row = (try? _db.prepare(_sql, username))?.makeIterator().next()
         {
-            return nil
-        }
-        defer
-        {
-            sqlite3_finalize(_stmt)
-        }
-        sqlite3_bind_text(
-            _stmt,
-            1,
-            (username as NSString).utf8String,
-            -1,
-            SQLITE_TRANSIENT
-        )
-        if sqlite3_step(_stmt) == SQLITE_ROW
-        {
-            return Int(sqlite3_column_int64(_stmt, 0))
+            if let _id = _row[0] as? Int64
+            {
+                return Int(_id)
+            }
+            else if let _id = _row[0] as? Int
+            {
+                return _id
+            }
         }
         return nil
     }
@@ -465,54 +400,48 @@ fileprivate extension AllSetsActions
     static func md_dbFindFolderId(
         userId: Int,
         components: [String],
-        db: OpaquePointer?
+        db: Connection?
     ) -> Int?
     {
-        var _parent: Int32? = nil
+        guard let _db = db else { return nil }
+        var _parent: Int? = nil
         for _name in components where !_name.isEmpty
         {
-            let _sql = _parent == nil ?
-            "SELECT id FROM folders WHERE user_id=? AND parent_id IS NULL AND name=? LIMIT 1;" :
-            "SELECT id FROM folders WHERE user_id=? AND parent_id=? AND name=? LIMIT 1;"
-            var _stmt: OpaquePointer?
-            guard sqlite3_prepare_v2(db, _sql, -1, &_stmt, nil) == SQLITE_OK else
+            let _sql = _parent == nil
+                ? "SELECT id FROM folders WHERE user_id=? AND parent_id IS NULL AND name=? LIMIT 1;"
+                : "SELECT id FROM folders WHERE user_id=? AND parent_id=? AND name=? LIMIT 1;"
+
+            var _row: DBRow? = nil
+            if _parent == nil
             {
-                return nil
-            }
-            sqlite3_bind_int64(_stmt, 1, sqlite3_int64(userId))
-            if let _p = _parent
-            {
-                sqlite3_bind_int64(_stmt, 2, sqlite3_int64(_p))
-                sqlite3_bind_text(
-                    _stmt,
-                    3,
-                    (_name as NSString).utf8String,
-                    -1,
-                    SQLITE_TRANSIENT
-                )
+                _row = (try? _db.prepare(_sql, [Int64(userId), _name]))?.makeIterator().next()
             }
             else
             {
-                sqlite3_bind_text(
-                    _stmt,
-                    2,
-                    (_name as NSString).utf8String,
-                    -1,
-                    SQLITE_TRANSIENT
-                )
+                _row = (try? _db.prepare(_sql, [Int64(userId), Int64(_parent!), _name]))?.makeIterator().next()
             }
-            if sqlite3_step(_stmt) == SQLITE_ROW
+
+            if let _row = _row
             {
-                _parent = sqlite3_column_int(_stmt, 0)
+                if let _id = _row[0] as? Int64
+                {
+                    _parent = Int(_id)
+                }
+                else if let _id = _row[0] as? Int
+                {
+                    _parent = _id
+                }
+                else
+                {
+                    return nil
+                }
             }
             else
             {
-                sqlite3_finalize(_stmt)
                 return nil
             }
-            sqlite3_finalize(_stmt)
         }
-        return _parent == nil ? nil : Int(_parent!)
+        return _parent
     }
 
     // finds or creates a folder row in the database
@@ -520,79 +449,63 @@ fileprivate extension AllSetsActions
         userId: Int,
         parentId: Int?,
         name: String,
-        db: OpaquePointer?
+        db: Connection?
     ) -> Int?
     {
-        let _nextFolderId = DatabaseManager.nextAvailableId(
-            db: db,
-            table: "folders"
-        ) ?? 1
-        let _selectSql = parentId == nil ?
-        "SELECT id FROM folders WHERE user_id=? AND parent_id IS NULL AND name=? LIMIT 1;" :
-        "SELECT id FROM folders WHERE user_id=? AND parent_id=? AND name=? LIMIT 1;"
-        var _stmt: OpaquePointer?
-        guard sqlite3_prepare_v2(db, _selectSql, -1, &_stmt, nil) == SQLITE_OK else
+        guard let _db = db else { return nil }
+        let _nextFolderId: Int64 = DatabaseManager.nextAvailableId(db: _db, table: "folders") ?? 1
+        let _selectSql = parentId == nil
+            ? "SELECT id FROM folders WHERE user_id=? AND parent_id IS NULL AND name=? LIMIT 1;"
+            : "SELECT id FROM folders WHERE user_id=? AND parent_id=? AND name=? LIMIT 1;"
+
+        var _foundId: Int? = nil
+        if parentId == nil
         {
-            return nil
-        }
-        sqlite3_bind_int64(_stmt, 1, sqlite3_int64(userId))
-        if let _pid = parentId
-        {
-            sqlite3_bind_int64(_stmt, 2, sqlite3_int64(_pid))
-            sqlite3_bind_text(
-                _stmt,
-                3,
-                (name as NSString).utf8String,
-                -1,
-                SQLITE_TRANSIENT
-            )
+            if let _row = (try? _db.prepare(_selectSql, [Int64(userId), name]))?.makeIterator().next()
+            {
+                if let _id = _row[0] as? Int64
+                {
+                    _foundId = Int(_id)
+                }
+                else if let _id = _row[0] as? Int
+                {
+                    _foundId = _id
+                }
+            }
         }
         else
         {
-            sqlite3_bind_text(
-                _stmt,
-                2,
-                (name as NSString).utf8String,
-                -1,
-                SQLITE_TRANSIENT
-            )
+            if let _row = (try? _db.prepare(_selectSql, [Int64(userId), Int64(parentId!), name]))?.makeIterator().next()
+            {
+                if let _id = _row[0] as? Int64
+                {
+                    _foundId = Int(_id)
+                }
+                else if let _id = _row[0] as? Int
+                {
+                    _foundId = _id
+                }
+            }
         }
-        var _foundId: Int? = nil
-        if sqlite3_step(_stmt) == SQLITE_ROW
-        {
-            _foundId = Int(sqlite3_column_int64(_stmt, 0))
-        }
-        sqlite3_finalize(_stmt)
+
         if let _id = _foundId
         {
             return _id
         }
-        let _insertSql = parentId == nil ?
-        "INSERT INTO folders (id, user_id, name, parent_id) VALUES (?,?,?,NULL);" :
-        "INSERT INTO folders (id, user_id, name, parent_id) VALUES (?,?,?,?);"
-        guard sqlite3_prepare_v2(db, _insertSql, -1, &_stmt, nil) == SQLITE_OK else
+
+        let _insertSql = parentId == nil
+            ? "INSERT INTO folders (id, user_id, name, parent_id) VALUES (?,?,?,NULL);"
+            : "INSERT INTO folders (id, user_id, name, parent_id) VALUES (?,?,?,?);"
+
+        if parentId == nil
         {
-            return nil
+            _ = try? _db.run(_insertSql, _nextFolderId, Int64(userId), name)
         }
-        sqlite3_bind_int64(_stmt, 1, sqlite3_int64(_nextFolderId))
-        sqlite3_bind_int64(_stmt, 2, sqlite3_int64(userId))
-        sqlite3_bind_text(
-            _stmt,
-            3,
-            (name as NSString).utf8String,
-            -1,
-            SQLITE_TRANSIENT
-        )
-        if let _pid = parentId
+        else
         {
-            sqlite3_bind_int64(_stmt, 4, sqlite3_int64(_pid))
+            _ = try? _db.run(_insertSql, _nextFolderId, Int64(userId), name, Int64(parentId!))
         }
-        guard sqlite3_step(_stmt) == SQLITE_DONE else
-        {
-            sqlite3_finalize(_stmt)
-            return nil
-        }
-        sqlite3_finalize(_stmt)
+
         return Int(_nextFolderId)
     }
 
@@ -600,42 +513,12 @@ fileprivate extension AllSetsActions
     static func md_dbUpdateSetPaths(
         oldPrefix: String,
         newPrefix: String,
-        db: OpaquePointer?
+        db: Connection?
     )
     {
+        guard let _db = db else { return }
         let _likePrefix = oldPrefix.hasSuffix("/") ? oldPrefix + "%" : oldPrefix + "/%"
-        let _sql = "UPDATE flashcard_sets SET file_path = REPLACE(file_path, ?, ?), updated_at=(strftime('%Y-%m-%dT%H:%M:%fZ','now')) WHERE file_path LIKE ?;"
-        var _stmt: OpaquePointer?
-        guard sqlite3_prepare_v2(db, _sql, -1, &_stmt, nil) == SQLITE_OK else
-        {
-            return
-        }
-        defer
-        {
-            sqlite3_finalize(_stmt)
-        }
-        sqlite3_bind_text(
-            _stmt,
-            1,
-            (oldPrefix as NSString).utf8String,
-            -1,
-            SQLITE_TRANSIENT
-        )
-        sqlite3_bind_text(
-            _stmt,
-            2,
-            (newPrefix as NSString).utf8String,
-            -1,
-            SQLITE_TRANSIENT
-        )
-        sqlite3_bind_text(
-            _stmt,
-            3,
-            (_likePrefix as NSString).utf8String,
-            -1,
-            SQLITE_TRANSIENT
-        )
-        _ = sqlite3_step(_stmt)
+        _ = try? _db.run("UPDATE flashcard_sets SET file_path = REPLACE(file_path, ?, ?), updated_at=(strftime('%Y-%m-%dT%H:%M:%fZ','now')) WHERE file_path LIKE ?;", oldPrefix, newPrefix, _likePrefix)
     }
 }
 

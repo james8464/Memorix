@@ -2,9 +2,7 @@
 
 import SwiftUI
 import Foundation
-import SQLite3
-
-fileprivate let SQLITE_TRANSIENT = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
+import SQLite
 
 private struct CalendarDayInfo: Hashable
 {
@@ -22,14 +20,14 @@ struct AchievementInfo
     let points: Int
 }
 
-struct StreakDetailView: View
+struct StreakDetailView: SwiftUI.View
 {
     let activeDays: Set<String>
     let streak: Int
     
     @Environment(\.dismiss) private var dismiss
     
-    var body: some View
+    var body: some SwiftUI.View
     {
         ZStack(alignment: .topTrailing)
         {
@@ -125,7 +123,7 @@ struct StreakDetailView: View
 
 // MARK: - Calendar View
 
-private struct CalendarView: View
+private struct CalendarView: SwiftUI.View
 {
     let activeDays: Set<String>
     
@@ -136,7 +134,7 @@ private struct CalendarView: View
         return _f
     }
     
-    var body: some View
+    var body: some SwiftUI.View
     {
         let _months = getMonthsToShow()
         if let _monthKey = _months.first
@@ -265,7 +263,7 @@ private struct CalendarView: View
     }
 }
 
-private struct CalendarDayView: View
+private struct CalendarDayView: SwiftUI.View
 {
     let day: Int
     let isActive: Bool
@@ -273,7 +271,7 @@ private struct CalendarDayView: View
     
     @State private var isHovered = false
     
-    var body: some View
+    var body: some SwiftUI.View
     {
         if day > 0
         {
@@ -323,7 +321,7 @@ private struct CalendarDayView: View
 
 // MARK: - Questions Detail View
 
-struct QuestionsDetailView: View
+struct QuestionsDetailView: SwiftUI.View
 {
     let totalQuestions: Int
     let totalMinutes: Int
@@ -331,7 +329,7 @@ struct QuestionsDetailView: View
     @State private var breakdown: QuestionBreakdown?
     @Environment(\.dismiss) private var dismiss
     
-    var body: some View
+    var body: some SwiftUI.View
     {
         ZStack(alignment: .topTrailing)
         {
@@ -401,7 +399,7 @@ struct QuestionsDetailView: View
                                     title: "Flashcard Review",
                                     count: _breakdown.flashcardReview,
                                     icon: "square.on.square",
-                                    color: .blue
+                                    color: SwiftUI.Color.blue
                                 )
                                 
                                 breakdownRow(
@@ -483,26 +481,21 @@ struct QuestionsDetailView: View
             {
                 _ = try DatabaseManager.ensureDatabaseExists()
                 
-                var _db: OpaquePointer?
-                guard sqlite3_open(DatabaseManager.databaseURL.path, &_db) == SQLITE_OK else { return }
-                defer { sqlite3_close(_db) }
-                _ = sqlite3_exec(_db, "PRAGMA foreign_keys = ON;", nil, nil, nil)
-                
-                var _userId: Int64 = 0
-                var _stmt: OpaquePointer?
+                guard let _db = try? Connection(DatabaseManager.databaseURL.path) else { return }
+                _ = try? _db.run("PRAGMA foreign_keys = ON;")
                 
                 // get user id
-                let _userSql = """
-                    SELECT id
-                    FROM users
-                    WHERE username = ?
-                    LIMIT 1
-                    """
-                if sqlite3_prepare_v2(_db, _userSql, -1, &_stmt, nil) == SQLITE_OK
+                var _userId: Int64 = 0
+                if let _row = (try? _db.prepare("SELECT id FROM users WHERE username = ? LIMIT 1;", [_username]))?.makeIterator().next()
                 {
-                    sqlite3_bind_text(_stmt, 1, (_username as NSString).utf8String, -1, SQLITE_TRANSIENT)
-                    if sqlite3_step(_stmt) == SQLITE_ROW { _userId = sqlite3_column_int64(_stmt, 0) }
-                    sqlite3_finalize(_stmt)
+                    if let _id = _row[0] as? Int64
+                    {
+                        _userId = _id
+                    }
+                    else if let _id = _row[0] as? Int
+                    {
+                        _userId = Int64(_id)
+                    }
                 }
                 
                 guard _userId != 0 else { return }
@@ -515,146 +508,122 @@ struct QuestionsDetailView: View
                 var _ticTacToe = 0
                 
                 // flashcard review
-                let _frSql = """
-                    SELECT SUM(cards_reviewed)
-                    FROM flashcard_review_sessions
-                    WHERE user_id=? AND ended_at IS NOT NULL
-                    """
-                if sqlite3_prepare_v2(_db, _frSql, -1, &_stmt, nil) == SQLITE_OK
+                if let _row = (try? _db.prepare("SELECT SUM(cards_reviewed) FROM flashcard_review_sessions WHERE user_id=? AND ended_at IS NOT NULL;", [_userId]))?.makeIterator().next(),
+                   let _sum = _row[0] as? Int64
                 {
-                    sqlite3_bind_int64(_stmt, 1, _userId)
-                    if sqlite3_step(_stmt) == SQLITE_ROW
-                    {
-                        let _sumValue = sqlite3_column_int64(_stmt, 0)
-                        _fr = Int(_sumValue)
-                    }
-                    sqlite3_finalize(_stmt)
+                    _fr = Int(_sum)
+                }
+                else if let _row = (try? _db.prepare("SELECT SUM(cards_reviewed) FROM flashcard_review_sessions WHERE user_id=? AND ended_at IS NOT NULL;", [_userId]))?.makeIterator().next(),
+                        let _sum = _row[0] as? Int
+                {
+                    _fr = _sum
                 }
                 
                 // quiz
-                let _quizSql = """
-                    SELECT SUM(questions_total)
-                    FROM quiz_sessions
-                    WHERE user_id=? AND ended_at IS NOT NULL
-                    """
-                if sqlite3_prepare_v2(_db, _quizSql, -1, &_stmt, nil) == SQLITE_OK
+                if let _row = (try? _db.prepare("SELECT SUM(questions_total) FROM quiz_sessions WHERE user_id=? AND ended_at IS NOT NULL;", [_userId]))?.makeIterator().next(),
+                   let _sum = _row[0] as? Int64
                 {
-                    sqlite3_bind_int64(_stmt, 1, _userId)
-                    if sqlite3_step(_stmt) == SQLITE_ROW
-                    {
-                        let _sumValue = sqlite3_column_int64(_stmt, 0)
-                        _quiz = Int(_sumValue)
-                    }
-                    sqlite3_finalize(_stmt)
+                    _quiz = Int(_sum)
+                }
+                else if let _row = (try? _db.prepare("SELECT SUM(questions_total) FROM quiz_sessions WHERE user_id=? AND ended_at IS NOT NULL;", [_userId]))?.makeIterator().next(),
+                        let _sum = _row[0] as? Int
+                {
+                    _quiz = _sum
                 }
                 
                 // blocks
-                let _blocksSql = """
-                    SELECT SUM(questions_total)
-                    FROM blocks_sessions
-                    WHERE user_id=? AND ended_at IS NOT NULL
-                    """
-                if sqlite3_prepare_v2(_db, _blocksSql, -1, &_stmt, nil) == SQLITE_OK
+                if let _row = (try? _db.prepare("SELECT SUM(questions_total) FROM blocks_sessions WHERE user_id=? AND ended_at IS NOT NULL;", [_userId]))?.makeIterator().next(),
+                   let _sum = _row[0] as? Int64
                 {
-                    sqlite3_bind_int64(_stmt, 1, _userId)
-                    if sqlite3_step(_stmt) == SQLITE_ROW
-                    {
-                        let _sumValue = sqlite3_column_int64(_stmt, 0)
-                        _blocks = Int(_sumValue)
-                    }
-                    sqlite3_finalize(_stmt)
+                    _blocks = Int(_sum)
+                }
+                else if let _row = (try? _db.prepare("SELECT SUM(questions_total) FROM blocks_sessions WHERE user_id=? AND ended_at IS NOT NULL;", [_userId]))?.makeIterator().next(),
+                        let _sum = _row[0] as? Int
+                {
+                    _blocks = _sum
                 }
                 
                 // memory ladder - get session IDs first, then count items
                 var _mlSessionIds: [Int64] = []
-                let _getMLSessionsSQL = """
-                    SELECT id
-                    FROM ladder_sessions
-                    WHERE user_id=? AND ended_at IS NOT NULL
-                    """
-                if sqlite3_prepare_v2(_db, _getMLSessionsSQL, -1, &_stmt, nil) == SQLITE_OK
+                if let _stmt = try? _db.prepare("SELECT id FROM ladder_sessions WHERE user_id=? AND ended_at IS NOT NULL;", [_userId])
                 {
-                    sqlite3_bind_int64(_stmt, 1, _userId)
-                    while sqlite3_step(_stmt) == SQLITE_ROW
+                    for _row in _stmt
                     {
-                        _mlSessionIds.append(sqlite3_column_int64(_stmt, 0))
+                        if let _id = _row[0] as? Int64
+                        {
+                            _mlSessionIds.append(_id)
+                        }
+                        else if let _id = _row[0] as? Int
+                        {
+                            _mlSessionIds.append(Int64(_id))
+                        }
                     }
-                    sqlite3_finalize(_stmt)
                 }
                 
                 // get round IDs for these sessions
                 var _mlRoundIds: [Int64] = []
                 for _sessionId in _mlSessionIds
                 {
-                    let _getRoundsSQL = """
-                        SELECT id
-                        FROM ladder_rounds
-                        WHERE session_id=?
-                        """
-                    if sqlite3_prepare_v2(_db, _getRoundsSQL, -1, &_stmt, nil) == SQLITE_OK
+                    if let _stmt = try? _db.prepare("SELECT id FROM ladder_rounds WHERE session_id=?;", [_sessionId])
                     {
-                        sqlite3_bind_int64(_stmt, 1, _sessionId)
-                        while sqlite3_step(_stmt) == SQLITE_ROW
+                        for _row in _stmt
                         {
-                            _mlRoundIds.append(sqlite3_column_int64(_stmt, 0))
+                            if let _id = _row[0] as? Int64
+                            {
+                                _mlRoundIds.append(_id)
+                            }
+                            else if let _id = _row[0] as? Int
+                            {
+                                _mlRoundIds.append(Int64(_id))
+                            }
                         }
-                        sqlite3_finalize(_stmt)
                     }
                 }
                 
                 // count items in these rounds
                 for _roundId in _mlRoundIds
                 {
-                    let _countItemsSQL = """
-                        SELECT COUNT(*)
-                        FROM ladder_round_items
-                        WHERE round_id=?
-                        """
-                    if sqlite3_prepare_v2(_db, _countItemsSQL, -1, &_stmt, nil) == SQLITE_OK
+                    if let _row = (try? _db.prepare("SELECT COUNT(*) FROM ladder_round_items WHERE round_id=?;", [_roundId]))?.makeIterator().next(),
+                       let _count = _row[0] as? Int64
                     {
-                        sqlite3_bind_int64(_stmt, 1, _roundId)
-                        if sqlite3_step(_stmt) == SQLITE_ROW
-                        {
-                            _memoryLadder += Int(sqlite3_column_int64(_stmt, 0))
-                        }
-                        sqlite3_finalize(_stmt)
+                        _memoryLadder += Int(_count)
+                    }
+                    else if let _row = (try? _db.prepare("SELECT COUNT(*) FROM ladder_round_items WHERE round_id=?;", [_roundId]))?.makeIterator().next(),
+                            let _count = _row[0] as? Int
+                    {
+                        _memoryLadder += _count
                     }
                 }
                 
                 // tic tac toe - get session IDs first, then sum remediation_count
                 var _tttSessionIds: [Int64] = []
-                let _getTTTSessionsSQL = """
-                    SELECT id
-                    FROM ttt_sessions
-                    WHERE user_id=? AND ended_at IS NOT NULL
-                    """
-                if sqlite3_prepare_v2(_db, _getTTTSessionsSQL, -1, &_stmt, nil) == SQLITE_OK
+                if let _stmt = try? _db.prepare("SELECT id FROM ttt_sessions WHERE user_id=? AND ended_at IS NOT NULL;", [_userId])
                 {
-                    sqlite3_bind_int64(_stmt, 1, _userId)
-                    while sqlite3_step(_stmt) == SQLITE_ROW
+                    for _row in _stmt
                     {
-                        _tttSessionIds.append(sqlite3_column_int64(_stmt, 0))
+                        if let _id = _row[0] as? Int64
+                        {
+                            _tttSessionIds.append(_id)
+                        }
+                        else if let _id = _row[0] as? Int
+                        {
+                            _tttSessionIds.append(Int64(_id))
+                        }
                     }
-                    sqlite3_finalize(_stmt)
                 }
                 
                 // sum remediation_count for games in these sessions
                 for _sessionId in _tttSessionIds
                 {
-                    let _getGamesSQL = """
-                        SELECT SUM(remediation_count)
-                        FROM ttt_games
-                        WHERE session_id=?
-                        """
-                    if sqlite3_prepare_v2(_db, _getGamesSQL, -1, &_stmt, nil) == SQLITE_OK
+                    if let _row = (try? _db.prepare("SELECT SUM(remediation_count) FROM ttt_games WHERE session_id=?;", [_sessionId]))?.makeIterator().next(),
+                       let _sum = _row[0] as? Int64
                     {
-                        sqlite3_bind_int64(_stmt, 1, _sessionId)
-                        if sqlite3_step(_stmt) == SQLITE_ROW
-                        {
-                            let _sumValue = sqlite3_column_int64(_stmt, 0)
-                            _ticTacToe += Int(_sumValue)
-                        }
-                        sqlite3_finalize(_stmt)
+                        _ticTacToe += Int(_sum)
+                    }
+                    else if let _row = (try? _db.prepare("SELECT SUM(remediation_count) FROM ttt_games WHERE session_id=?;", [_sessionId]))?.makeIterator().next(),
+                            let _sum = _row[0] as? Int
+                    {
+                        _ticTacToe += _sum
                     }
                 }
                 
@@ -678,7 +647,7 @@ struct QuestionsDetailView: View
         }
     }
     
-    private func breakdownRow(title: String, count: Int, icon: String, color: Color) -> some View
+    private func breakdownRow(title: String, count: Int, icon: String, color: Color) -> some SwiftUI.View
     {
         HStack(spacing: 16)
         {
@@ -771,13 +740,13 @@ private struct QuestionBreakdown
 
 // MARK: - Achievement Detail View
 
-struct AchievementDetailView: View
+struct AchievementDetailView: SwiftUI.View
 {
     let achievement: AchievementInfo
     
     @Environment(\.dismiss) private var dismiss
     
-    var body: some View
+    var body: some SwiftUI.View
     {
         ZStack(alignment: .topTrailing)
         {
@@ -911,14 +880,14 @@ struct AchievementDetailView: View
 
 // MARK: - Due Cards Detail View
 
-struct DueCardsDetailView: View
+struct DueCardsDetailView: SwiftUI.View
 {
     let sets: [DueCardSetInfo]
     let onSelectSet: (String) -> Void
     
     @Environment(\.dismiss) private var dismiss
     
-    var body: some View
+    var body: some SwiftUI.View
     {
         ZStack(alignment: .topTrailing)
         {

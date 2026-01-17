@@ -2,11 +2,9 @@
 
 import SwiftUI
 import Foundation
-import SQLite3
+import SQLite
 
-fileprivate let SQLITE_TRANSIENT = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
-
-struct TicTacToeStatsView: View
+struct TicTacToeStatsView: SwiftUI.View
 {
     let selectedSetId: Int?
     @State private var analyticsData: TTTAnalyticsData?
@@ -23,7 +21,7 @@ struct TicTacToeStatsView: View
         self.selectedSetId = selectedSetId
     }
     
-    var body: some View
+    var body: some SwiftUI.View
     {
         ScrollView
         {
@@ -189,19 +187,15 @@ struct TicTacToeStatsView: View
         }
         .sheet(item: $selectedSessionDetail)
         { _detail in
-            TTTSessionDetailView(session: _detail, isPresented: Binding(
-                get:
-                {
-                    selectedSessionDetail != nil
-                },
-                set:
-                { _new in
-                    if !_new
-                    {
-                        selectedSessionDetail = nil
+            TTTSessionDetailView(
+                session: _detail,
+                isPresented: SwiftUI.Binding(
+                    get: { selectedSessionDetail != nil },
+                    set: { newValue in
+                        if !newValue { selectedSessionDetail = nil }
                     }
-                }
-            ))
+                )
+            )
             .frame(width: 800, height: 600)
         }
     }
@@ -321,27 +315,22 @@ struct TicTacToeStatsView: View
         do
         {
             _ = try DatabaseManager.ensureDatabaseExists()
-            var _db: OpaquePointer?
-            guard sqlite3_open(DatabaseManager.databaseURL.path, &_db) == SQLITE_OK else
+            guard let _db = try? Connection(DatabaseManager.databaseURL.path) else
             {
                 return nil
             }
-            defer
-            {
-                sqlite3_close(_db)
-            }
             
             var _userId: Int64 = 0
-            var _stmt: OpaquePointer?
-            let _userSQL = "SELECT id FROM users WHERE username = ? LIMIT 1;"
-            if sqlite3_prepare_v2(_db, _userSQL, -1, &_stmt, nil) == SQLITE_OK
+            if let row = (try? _db.prepare("SELECT id FROM users WHERE username = ? LIMIT 1;", [_username]))?.makeIterator().next()
             {
-                sqlite3_bind_text(_stmt, 1, _username, -1, SQLITE_TRANSIENT)
-                if sqlite3_step(_stmt) == SQLITE_ROW
+                if let id = row[0] as? Int64
                 {
-                    _userId = sqlite3_column_int64(_stmt, 0)
+                    _userId = id
                 }
-                sqlite3_finalize(_stmt)
+                else if let id = row[0] as? Int
+                {
+                    _userId = Int64(id)
+                }
             }
             
             let _setId = selectedSetId ?? 1
@@ -354,7 +343,7 @@ struct TicTacToeStatsView: View
     }
 }
 
-struct TTTSessionRowView: View
+struct TTTSessionRowView: SwiftUI.View
 {
     let session: TTTSessionSummary
     
@@ -374,7 +363,7 @@ struct TTTSessionRowView: View
         return _formatter
     }
     
-    var body: some View
+    var body: some SwiftUI.View
     {
         HStack
         {
@@ -419,14 +408,14 @@ struct TTTSessionRowView: View
     }
 }
 
-fileprivate struct TTTStatCard: View
+fileprivate struct TTTStatCard: SwiftUI.View
 {
     let title: String
     let value: String
     let icon: String
     let color: Color
     
-    var body: some View
+    var body: some SwiftUI.View
     {
         VStack(alignment: .leading, spacing: 10)
         {
@@ -465,12 +454,12 @@ fileprivate struct TTTStatCard: View
 }
 
 // MARK: - Session Detail View
-struct TTTSessionDetailView: View
+struct TTTSessionDetailView: SwiftUI.View
 {
     let session: TTTSessionDetail
-    @Binding var isPresented: Bool
+    @SwiftUI.Binding var isPresented: Bool
     
-    var body: some View
+    var body: some SwiftUI.View
     {
         SessionDetailContainer(title: "TicTacToe Session Details", isPresented: $isPresented)
         {
@@ -574,12 +563,12 @@ struct TTTSessionDetailView: View
         return _f
     }
     
-    fileprivate struct InfoRowView: View
+    fileprivate struct InfoRowView: SwiftUI.View
     {
         let label: String
         let value: String
         
-        var body: some View
+        var body: some SwiftUI.View
         {
             HStack
             {
@@ -596,7 +585,7 @@ struct TTTSessionDetailView: View
         }
     }
     
-    fileprivate struct GameRow: View
+    fileprivate struct GameRow: SwiftUI.View
     {
         let game: TTTGameSummary
         
@@ -608,7 +597,7 @@ struct TTTSessionDetailView: View
             return _f
         }
         
-        var body: some View
+        var body: some SwiftUI.View
         {
             HStack(spacing: 16)
             {

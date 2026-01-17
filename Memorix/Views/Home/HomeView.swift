@@ -2,31 +2,29 @@
 
 import Foundation
 import SwiftUI
-import SQLite3
+import SQLite
 
-fileprivate let SQLITE_TRANSIENT = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
-
-struct HomeView: View
+struct HomeView: SwiftUI.View
 {
-    @Binding var currentScreen: AppScreen
-    @Binding var selectedSection: HomeSection
-    @Binding var editingSetForNewSet: FlashcardSet?
-    @Binding var reviewingSet: FlashcardSet?
-    @Binding var quizSession: QuizSession?
-    @Binding var blocksSet: FlashcardSet?
-    @Binding var ticTacToeSet: FlashcardSet?
-    @Binding var memoryLadderSet: FlashcardSet?
-    @Binding var showQuizOptions: Bool
-    @Binding var pendingQuizSet: FlashcardSet?
-    @Binding var quizShuffle: Bool
-    @Binding var quizIncludeTermToDef: Bool
-    @Binding var quizIncludeDefToTerm: Bool
-    @Binding var quizAllowTypedAnswers: Bool
-    @Binding var quizAllowMultipleChoice: Bool
-    @Binding var quizQuestionCountText: String
-    @Binding var showTicTacToeOptions: Bool
-    @Binding var pendingTicTacToeSet: FlashcardSet?
-    @Binding var ticTacToeGameMode: TicTacToeGameMode
+    @SwiftUI.Binding var currentScreen: AppScreen
+    @SwiftUI.Binding var selectedSection: HomeSection
+    @SwiftUI.Binding var editingSetForNewSet: FlashcardSet?
+    @SwiftUI.Binding var reviewingSet: FlashcardSet?
+    @SwiftUI.Binding var quizSession: QuizSession?
+    @SwiftUI.Binding var blocksSet: FlashcardSet?
+    @SwiftUI.Binding var ticTacToeSet: FlashcardSet?
+    @SwiftUI.Binding var memoryLadderSet: FlashcardSet?
+    @SwiftUI.Binding var showQuizOptions: Bool
+    @SwiftUI.Binding var pendingQuizSet: FlashcardSet?
+    @SwiftUI.Binding var quizShuffle: Bool
+    @SwiftUI.Binding var quizIncludeTermToDef: Bool
+    @SwiftUI.Binding var quizIncludeDefToTerm: Bool
+    @SwiftUI.Binding var quizAllowTypedAnswers: Bool
+    @SwiftUI.Binding var quizAllowMultipleChoice: Bool
+    @SwiftUI.Binding var quizQuestionCountText: String
+    @SwiftUI.Binding var showTicTacToeOptions: Bool
+    @SwiftUI.Binding var pendingTicTacToeSet: FlashcardSet?
+    @SwiftUI.Binding var ticTacToeGameMode: TicTacToeGameMode
     
     @State private var dashboardStats: DashboardStats?
     @State private var recentSets: [SetCardInfo] = []
@@ -48,7 +46,7 @@ struct HomeView: View
     @Environment(\.colorScheme) private var colorScheme
     
     // animated binding wrapper to ensure sidebar navigation has smooth transitions
-    private var animatedSelectedSection: Binding<HomeSection>
+    private var animatedSelectedSection: SwiftUI.Binding<HomeSection>
     {
         Binding(
             get: { selectedSection },
@@ -68,7 +66,7 @@ struct HomeView: View
         )
     }
     
-    var body: some View
+    var body: some SwiftUI.View
     {
         NavigationSplitView
         {
@@ -168,99 +166,101 @@ struct HomeView: View
         {
             _ = try DatabaseManager.ensureDatabaseExists()
             
-            var _db: OpaquePointer?
-            guard sqlite3_open(DatabaseManager.databaseURL.path, &_db) == SQLITE_OK else { return nil }
-            defer { sqlite3_close(_db) }
-            _ = sqlite3_exec(_db, "PRAGMA foreign_keys = ON;", nil, nil, nil)
-            
-            var _userId: Int64 = 0
-            var _stmt: OpaquePointer?
+            guard let _db = try? Connection(DatabaseManager.databaseURL.path) else { return nil }
+            _ = try? _db.run("PRAGMA foreign_keys = ON;")
             
             // get user id
-            let _userSql = """
-                SELECT id
-                FROM users
-                WHERE username = ?
-                LIMIT 1
-                """
-            if sqlite3_prepare_v2(_db, _userSql, -1, &_stmt, nil) == SQLITE_OK
+            var _userId: Int64 = 0
+            if let _row = (try? _db.prepare("SELECT id FROM users WHERE username = ? LIMIT 1;", [_username]))?.makeIterator().next()
             {
-                sqlite3_bind_text(_stmt, 1, (_username as NSString).utf8String, -1, SQLITE_TRANSIENT)
-                if sqlite3_step(_stmt) == SQLITE_ROW { _userId = sqlite3_column_int64(_stmt, 0) }
-                sqlite3_finalize(_stmt)
+                if let _id = _row[0] as? Int64
+                {
+                    _userId = _id
+                }
+                else if let _id = _row[0] as? Int
+                {
+                    _userId = Int64(_id)
+                }
             }
             
             guard _userId != 0 else { return nil }
             
             // calculate due cards today (across all sets)
-            var _dueToday: Int64 = 0
-            // get all progress records for this user
-            let _getProgressSQL = """
-                SELECT flashcard_id, next_due_at
-                FROM flashcard_progress
-                WHERE user_id=?
-                """
             var _dueFlashcardIds: Set<Int64> = []
-            if sqlite3_prepare_v2(_db, _getProgressSQL, -1, &_stmt, nil) == SQLITE_OK
+            let _now = ISO8601DateFormatter().string(from: Date())
+            if let _stmt = try? _db.prepare("SELECT flashcard_id, next_due_at FROM flashcard_progress WHERE user_id=?;", [_userId])
             {
-                sqlite3_bind_int64(_stmt, 1, _userId)
-                let _now = ISO8601DateFormatter().string(from: Date())
-                while sqlite3_step(_stmt) == SQLITE_ROW
+                for _row in _stmt
                 {
-                    let _flashcardId = sqlite3_column_int64(_stmt, 0)
-                    let _dueAtText = sqlite3_column_text(_stmt, 1)
-                    if _dueAtText == nil
+                    if let _flashcardId = _row[0] as? Int64
                     {
-                        _dueFlashcardIds.insert(_flashcardId)
-                    }
-                    else
-                    {
-                        let _dueAt = String(cString: _dueAtText!)
-                        if _dueAt <= _now
+                        if let _dueAt = _row[1] as? String
+                        {
+                            if _dueAt <= _now
+                            {
+                                _dueFlashcardIds.insert(_flashcardId)
+                            }
+                        }
+                        else
                         {
                             _dueFlashcardIds.insert(_flashcardId)
                         }
                     }
+                    else if let _flashcardId = _row[0] as? Int
+                    {
+                        let _id = Int64(_flashcardId)
+                        if let _dueAt = _row[1] as? String
+                        {
+                            if _dueAt <= _now
+                            {
+                                _dueFlashcardIds.insert(_id)
+                            }
+                        }
+                        else
+                        {
+                            _dueFlashcardIds.insert(_id)
+                        }
+                    }
                 }
-                sqlite3_finalize(_stmt)
             }
-            _dueToday = Int64(_dueFlashcardIds.count)
+            let _dueToday = Int64(_dueFlashcardIds.count)
             
             // calculate new cards (never reviewed)
             var _newCards: Int64 = 0
-            // get all flashcard IDs for this user's sets
             var _allFlashcardIds: Set<Int64> = []
-            let _getSetIdsSQL = """
-                SELECT id
-                FROM flashcard_sets
-                WHERE user_id=?
-                """
-            if sqlite3_prepare_v2(_db, _getSetIdsSQL, -1, &_stmt, nil) == SQLITE_OK
+            
+            // get all set IDs
+            var _setIds: [Int64] = []
+            if let _stmt = try? _db.prepare("SELECT id FROM flashcard_sets WHERE user_id=?;", [_userId])
             {
-                sqlite3_bind_int64(_stmt, 1, _userId)
-                var _setIds: [Int64] = []
-                while sqlite3_step(_stmt) == SQLITE_ROW
+                for _row in _stmt
                 {
-                    _setIds.append(sqlite3_column_int64(_stmt, 0))
-                }
-                sqlite3_finalize(_stmt)
-                
-                // get flashcard IDs for each set
-                for _setId in _setIds
-                {
-                    let _getFlashcardIdsSQL = """
-                        SELECT id
-                        FROM flashcards
-                        WHERE set_id=?
-                        """
-                    if sqlite3_prepare_v2(_db, _getFlashcardIdsSQL, -1, &_stmt, nil) == SQLITE_OK
+                    if let _id = _row[0] as? Int64
                     {
-                        sqlite3_bind_int64(_stmt, 1, _setId)
-                        while sqlite3_step(_stmt) == SQLITE_ROW
+                        _setIds.append(_id)
+                    }
+                    else if let _id = _row[0] as? Int
+                    {
+                        _setIds.append(Int64(_id))
+                    }
+                }
+            }
+            
+            // get flashcard IDs for each set
+            for _setId in _setIds
+            {
+                if let _stmt = try? _db.prepare("SELECT id FROM flashcards WHERE set_id=?;", [_setId])
+                {
+                    for _row in _stmt
+                    {
+                        if let _id = _row[0] as? Int64
                         {
-                            _allFlashcardIds.insert(sqlite3_column_int64(_stmt, 0))
+                            _allFlashcardIds.insert(_id)
                         }
-                        sqlite3_finalize(_stmt)
+                        else if let _id = _row[0] as? Int
+                        {
+                            _allFlashcardIds.insert(Int64(_id))
+                        }
                     }
                 }
             }
@@ -268,89 +268,77 @@ struct HomeView: View
             // count cards with no progress
             for _flashcardId in _allFlashcardIds
             {
-                let _checkProgressSQL = "SELECT id FROM flashcard_progress WHERE user_id=? AND flashcard_id=? LIMIT 1;"
-                if sqlite3_prepare_v2(_db, _checkProgressSQL, -1, &_stmt, nil) == SQLITE_OK
+                if (try? _db.prepare("SELECT id FROM flashcard_progress WHERE user_id=? AND flashcard_id=? LIMIT 1;", [_userId, _flashcardId]))?.makeIterator().next() == nil
                 {
-                    sqlite3_bind_int64(_stmt, 1, _userId)
-                    sqlite3_bind_int64(_stmt, 2, _flashcardId)
-                    if sqlite3_step(_stmt) != SQLITE_ROW
-                    {
-                        _newCards += 1
-                    }
-                    sqlite3_finalize(_stmt)
+                    _newCards += 1
                 }
             }
             
-            // calculate streak (consecutive days with sessions)
+            // calculate streak
             let _streak = StreakTracker.shared.getStreak(userId: Int(_userId))
             
-            // calculate total questions answered (across all game modes)
+            // calculate total questions answered
             var _quizTotal: Int64 = 0
-            let _getQuizTotalSQL = """
-                SELECT SUM(questions_total)
-                FROM quiz_sessions
-                WHERE user_id=? AND ended_at IS NOT NULL
-                """
-            if sqlite3_prepare_v2(_db, _getQuizTotalSQL, -1, &_stmt, nil) == SQLITE_OK
+            if let _row = (try? _db.prepare("SELECT SUM(questions_total) FROM quiz_sessions WHERE user_id=? AND ended_at IS NOT NULL;", [_userId]))?.makeIterator().next(),
+               let _total = _row[0] as? Int64
             {
-                sqlite3_bind_int64(_stmt, 1, _userId)
-                if sqlite3_step(_stmt) == SQLITE_ROW { _quizTotal = sqlite3_column_int64(_stmt, 0) }
-                sqlite3_finalize(_stmt)
+                _quizTotal = _total
+            }
+            else if let _row = (try? _db.prepare("SELECT SUM(questions_total) FROM quiz_sessions WHERE user_id=? AND ended_at IS NOT NULL;", [_userId]))?.makeIterator().next(),
+                    let _total = _row[0] as? Int
+            {
+                _quizTotal = Int64(_total)
             }
             
             var _frTotal: Int64 = 0
-            let _getFRTotalSQL = """
-                SELECT SUM(cards_reviewed)
-                FROM flashcard_review_sessions
-                WHERE user_id=? AND ended_at IS NOT NULL
-                """
-            if sqlite3_prepare_v2(_db, _getFRTotalSQL, -1, &_stmt, nil) == SQLITE_OK
+            if let _row = (try? _db.prepare("SELECT SUM(cards_reviewed) FROM flashcard_review_sessions WHERE user_id=? AND ended_at IS NOT NULL;", [_userId]))?.makeIterator().next(),
+               let _total = _row[0] as? Int64
             {
-                sqlite3_bind_int64(_stmt, 1, _userId)
-                if sqlite3_step(_stmt) == SQLITE_ROW { _frTotal = sqlite3_column_int64(_stmt, 0) }
-                sqlite3_finalize(_stmt)
+                _frTotal = _total
+            }
+            else if let _row = (try? _db.prepare("SELECT SUM(cards_reviewed) FROM flashcard_review_sessions WHERE user_id=? AND ended_at IS NOT NULL;", [_userId]))?.makeIterator().next(),
+                    let _total = _row[0] as? Int
+            {
+                _frTotal = Int64(_total)
             }
             
             var _blocksTotal: Int64 = 0
-            let _getBlocksTotalSQL = """
-                SELECT SUM(questions_total)
-                FROM blocks_sessions
-                WHERE user_id=? AND ended_at IS NOT NULL
-                """
-            if sqlite3_prepare_v2(_db, _getBlocksTotalSQL, -1, &_stmt, nil) == SQLITE_OK
+            if let _row = (try? _db.prepare("SELECT SUM(questions_total) FROM blocks_sessions WHERE user_id=? AND ended_at IS NOT NULL;", [_userId]))?.makeIterator().next(),
+               let _total = _row[0] as? Int64
             {
-                sqlite3_bind_int64(_stmt, 1, _userId)
-                if sqlite3_step(_stmt) == SQLITE_ROW { _blocksTotal = sqlite3_column_int64(_stmt, 0) }
-                sqlite3_finalize(_stmt)
+                _blocksTotal = _total
+            }
+            else if let _row = (try? _db.prepare("SELECT SUM(questions_total) FROM blocks_sessions WHERE user_id=? AND ended_at IS NOT NULL;", [_userId]))?.makeIterator().next(),
+                    let _total = _row[0] as? Int
+            {
+                _blocksTotal = Int64(_total)
             }
             
             let _totalQuestions = _quizTotal + _frTotal + _blocksTotal
             
             // calculate total minutes played
             var _quizDuration: Double = 0.0
-            let _getQuizDurationSQL = """
-                SELECT SUM(duration_sec)
-                FROM quiz_sessions
-                WHERE user_id=? AND ended_at IS NOT NULL
-                """
-            if sqlite3_prepare_v2(_db, _getQuizDurationSQL, -1, &_stmt, nil) == SQLITE_OK
+            if let _row = (try? _db.prepare("SELECT SUM(duration_sec) FROM quiz_sessions WHERE user_id=? AND ended_at IS NOT NULL;", [_userId]))?.makeIterator().next(),
+               let _dur = _row[0] as? Double
             {
-                sqlite3_bind_int64(_stmt, 1, _userId)
-                if sqlite3_step(_stmt) == SQLITE_ROW { _quizDuration = sqlite3_column_double(_stmt, 0) }
-                sqlite3_finalize(_stmt)
+                _quizDuration = _dur
+            }
+            else if let _row = (try? _db.prepare("SELECT SUM(duration_sec) FROM quiz_sessions WHERE user_id=? AND ended_at IS NOT NULL;", [_userId]))?.makeIterator().next(),
+                    let _dur = _row[0] as? Int64
+            {
+                _quizDuration = Double(_dur)
             }
             
             var _frDuration: Double = 0.0
-            let _getFRDurationSQL = """
-                SELECT SUM(duration_sec)
-                FROM flashcard_review_sessions
-                WHERE user_id=? AND ended_at IS NOT NULL
-                """
-            if sqlite3_prepare_v2(_db, _getFRDurationSQL, -1, &_stmt, nil) == SQLITE_OK
+            if let _row = (try? _db.prepare("SELECT SUM(duration_sec) FROM flashcard_review_sessions WHERE user_id=? AND ended_at IS NOT NULL;", [_userId]))?.makeIterator().next(),
+               let _dur = _row[0] as? Double
             {
-                sqlite3_bind_int64(_stmt, 1, _userId)
-                if sqlite3_step(_stmt) == SQLITE_ROW { _frDuration = sqlite3_column_double(_stmt, 0) }
-                sqlite3_finalize(_stmt)
+                _frDuration = _dur
+            }
+            else if let _row = (try? _db.prepare("SELECT SUM(duration_sec) FROM flashcard_review_sessions WHERE user_id=? AND ended_at IS NOT NULL;", [_userId]))?.makeIterator().next(),
+                    let _dur = _row[0] as? Int64
+            {
+                _frDuration = Double(_dur)
             }
             
             let _totalSeconds = _quizDuration + _frDuration
@@ -378,28 +366,22 @@ struct HomeView: View
         {
             _ = try DatabaseManager.ensureDatabaseExists()
             
-            var db: OpaquePointer?
-            guard sqlite3_open(DatabaseManager.databaseURL.path, &db) == SQLITE_OK else { return nil }
-            defer { sqlite3_close(db) }
-            _ = sqlite3_exec(db, "PRAGMA foreign_keys = ON;", nil, nil, nil)
+            guard let db = try? Connection(DatabaseManager.databaseURL.path) else { return nil }
+            _ = try? db.run("PRAGMA foreign_keys = ON;")
             
-            var userId: Int64 = 0
-            var stmt: OpaquePointer?
-            
-            let userSql = """
-                SELECT id
-                FROM users
-                WHERE username = ?
-                LIMIT 1
-                """
-            if sqlite3_prepare_v2(db, userSql, -1, &stmt, nil) == SQLITE_OK
+            if let _row = (try? db.prepare("SELECT id FROM users WHERE username = ? LIMIT 1;", [username]))?.makeIterator().next()
             {
-                sqlite3_bind_text(stmt, 1, (username as NSString).utf8String, -1, SQLITE_TRANSIENT)
-                if sqlite3_step(stmt) == SQLITE_ROW { userId = sqlite3_column_int64(stmt, 0) }
-                sqlite3_finalize(stmt)
+                if let _id = _row[0] as? Int64
+                {
+                    return Int(_id)
+                }
+                else if let _id = _row[0] as? Int
+                {
+                    return _id
+                }
             }
             
-            return userId != 0 ? Int(userId) : nil
+            return nil
         }
         catch
         {
@@ -416,48 +398,44 @@ struct HomeView: View
         {
             _ = try DatabaseManager.ensureDatabaseExists()
             
-            var _db: OpaquePointer?
-            guard sqlite3_open(DatabaseManager.databaseURL.path, &_db) == SQLITE_OK else { return [] }
-            defer { sqlite3_close(_db) }
-            _ = sqlite3_exec(_db, "PRAGMA foreign_keys = ON;", nil, nil, nil)
-            
-            var _userId: Int64 = 0
-            var _stmt: OpaquePointer?
+            guard let _db = try? Connection(DatabaseManager.databaseURL.path) else { return [] }
+            _ = try? _db.run("PRAGMA foreign_keys = ON;")
             
             // get user id
-            let _userSql = """
-                SELECT id
-                FROM users
-                WHERE username = ?
-                LIMIT 1
-                """
-            if sqlite3_prepare_v2(_db, _userSql, -1, &_stmt, nil) == SQLITE_OK
+            var _userId: Int64 = 0
+            if let _row = (try? _db.prepare("SELECT id FROM users WHERE username = ? LIMIT 1;", [_username]))?.makeIterator().next()
             {
-                sqlite3_bind_text(_stmt, 1, (_username as NSString).utf8String, -1, SQLITE_TRANSIENT)
-                if sqlite3_step(_stmt) == SQLITE_ROW { _userId = sqlite3_column_int64(_stmt, 0) }
-                sqlite3_finalize(_stmt)
+                if let _id = _row[0] as? Int64
+                {
+                    _userId = _id
+                }
+                else if let _id = _row[0] as? Int
+                {
+                    _userId = Int64(_id)
+                }
             }
             
             guard _userId != 0 else { return [] }
             
             // get all flashcard sets for this user
             var _allSets: [(id: Int64, name: String, updatedAt: String)] = []
-            let _getSetsSQL = """
-                SELECT id, name, updated_at
-                FROM flashcard_sets
-                WHERE user_id=?
-                """
-            if sqlite3_prepare_v2(_db, _getSetsSQL, -1, &_stmt, nil) == SQLITE_OK
+            if let _stmt = try? _db.prepare("SELECT id, name, updated_at FROM flashcard_sets WHERE user_id=?;", [_userId])
             {
-                sqlite3_bind_int64(_stmt, 1, _userId)
-                while sqlite3_step(_stmt) == SQLITE_ROW
+                for _row in _stmt
                 {
-                    let _setId = sqlite3_column_int64(_stmt, 0)
-                    let _name = String(cString: sqlite3_column_text(_stmt, 1))
-                    let _updatedAt = String(cString: sqlite3_column_text(_stmt, 2))
-                    _allSets.append((id: _setId, name: _name, updatedAt: _updatedAt))
+                    if let _setId = _row[0] as? Int64,
+                       let _name = _row[1] as? String,
+                       let _updatedAt = _row[2] as? String
+                    {
+                        _allSets.append((id: _setId, name: _name, updatedAt: _updatedAt))
+                    }
+                    else if let _setId = _row[0] as? Int,
+                            let _name = _row[1] as? String,
+                            let _updatedAt = _row[2] as? String
+                    {
+                        _allSets.append((id: Int64(_setId), name: _name, updatedAt: _updatedAt))
+                    }
                 }
-                sqlite3_finalize(_stmt)
             }
             
             // for each set, get additional stats
@@ -467,76 +445,56 @@ struct HomeView: View
             {
                 // get card count
                 var _cardCount: Int64 = 0
-                let _getCardCountSQL = """
-                    SELECT COUNT(*)
-                    FROM flashcards
-                    WHERE set_id=?
-                    """
-                if sqlite3_prepare_v2(_db, _getCardCountSQL, -1, &_stmt, nil) == SQLITE_OK
+                if let _row = (try? _db.prepare("SELECT COUNT(*) FROM flashcards WHERE set_id=?;", [_set.id]))?.makeIterator().next()
                 {
-                    sqlite3_bind_int64(_stmt, 1, _set.id)
-                    if sqlite3_step(_stmt) == SQLITE_ROW
+                    if let _count = _row[0] as? Int64
                     {
-                        _cardCount = sqlite3_column_int64(_stmt, 0)
+                        _cardCount = _count
                     }
-                    sqlite3_finalize(_stmt)
+                    else if let _count = _row[0] as? Int
+                    {
+                        _cardCount = Int64(_count)
+                    }
                 }
                 
                 // get progress data
                 var _dueToday: Int64 = 0
-                let _getProgressSQL = """
-                    SELECT cards_due_today
-                    FROM set_progress
-                    WHERE user_id=? AND set_id=?
-                    LIMIT 1
-                    """
-                if sqlite3_prepare_v2(_db, _getProgressSQL, -1, &_stmt, nil) == SQLITE_OK
+                if let _row = (try? _db.prepare("SELECT cards_due_today FROM set_progress WHERE user_id=? AND set_id=? LIMIT 1;", [_userId, _set.id]))?.makeIterator().next()
                 {
-                    sqlite3_bind_int64(_stmt, 1, _userId)
-                    sqlite3_bind_int64(_stmt, 2, _set.id)
-                    if sqlite3_step(_stmt) == SQLITE_ROW
+                    if let _due = _row[0] as? Int64
                     {
-                        _dueToday = sqlite3_column_int64(_stmt, 0)
+                        _dueToday = _due
                     }
-                    sqlite3_finalize(_stmt)
+                    else if let _due = _row[0] as? Int
+                    {
+                        _dueToday = Int64(_due)
+                    }
                 }
                 
                 // get reviewed count - get all flashcard IDs first
                 var _flashcardIds: [Int64] = []
-                let _getFlashcardIdsSQL = """
-                    SELECT id
-                    FROM flashcards
-                    WHERE set_id=?
-                    """
-                if sqlite3_prepare_v2(_db, _getFlashcardIdsSQL, -1, &_stmt, nil) == SQLITE_OK
+                if let _stmt = try? _db.prepare("SELECT id FROM flashcards WHERE set_id=?;", [_set.id])
                 {
-                    sqlite3_bind_int64(_stmt, 1, _set.id)
-                    while sqlite3_step(_stmt) == SQLITE_ROW
+                    for _row in _stmt
                     {
-                        _flashcardIds.append(sqlite3_column_int64(_stmt, 0))
+                        if let _id = _row[0] as? Int64
+                        {
+                            _flashcardIds.append(_id)
+                        }
+                        else if let _id = _row[0] as? Int
+                        {
+                            _flashcardIds.append(Int64(_id))
+                        }
                     }
-                    sqlite3_finalize(_stmt)
                 }
                 
                 // count how many have progress records
                 var _reviewedCount: Int64 = 0
                 for _flashcardId in _flashcardIds
                 {
-                    let _checkProgressSQL = """
-                        SELECT id
-                        FROM flashcard_progress
-                        WHERE user_id=? AND flashcard_id=?
-                        LIMIT 1
-                        """
-                    if sqlite3_prepare_v2(_db, _checkProgressSQL, -1, &_stmt, nil) == SQLITE_OK
+                    if (try? _db.prepare("SELECT id FROM flashcard_progress WHERE user_id=? AND flashcard_id=? LIMIT 1;", [_userId, _flashcardId]))?.makeIterator().next() != nil
                     {
-                        sqlite3_bind_int64(_stmt, 1, _userId)
-                        sqlite3_bind_int64(_stmt, 2, _flashcardId)
-                        if sqlite3_step(_stmt) == SQLITE_ROW
-                        {
-                            _reviewedCount += 1
-                        }
-                        sqlite3_finalize(_stmt)
+                        _reviewedCount += 1
                     }
                 }
                 
@@ -600,73 +558,59 @@ struct HomeView: View
         {
             _ = try DatabaseManager.ensureDatabaseExists()
             
-            var _db: OpaquePointer?
-            guard sqlite3_open(DatabaseManager.databaseURL.path, &_db) == SQLITE_OK else { return nil }
-            defer { sqlite3_close(_db) }
-            _ = sqlite3_exec(_db, "PRAGMA foreign_keys = ON;", nil, nil, nil)
-            
-            var _userId: Int64 = 0
-            var _stmt: OpaquePointer?
+            guard let _db = try? Connection(DatabaseManager.databaseURL.path) else { return nil }
+            _ = try? _db.run("PRAGMA foreign_keys = ON;")
             
             // get user id
-            let _userSql = """
-                SELECT id
-                FROM users
-                WHERE username = ?
-                LIMIT 1
-                """
-            if sqlite3_prepare_v2(_db, _userSql, -1, &_stmt, nil) == SQLITE_OK
+            var _userId: Int64 = 0
+            if let _row = (try? _db.prepare("SELECT id FROM users WHERE username = ? LIMIT 1;", [_username]))?.makeIterator().next()
             {
-                sqlite3_bind_text(_stmt, 1, (_username as NSString).utf8String, -1, SQLITE_TRANSIENT)
-                if sqlite3_step(_stmt) == SQLITE_ROW { _userId = sqlite3_column_int64(_stmt, 0) }
-                sqlite3_finalize(_stmt)
+                if let _id = _row[0] as? Int64
+                {
+                    _userId = _id
+                }
+                else if let _id = _row[0] as? Int
+                {
+                    _userId = Int64(_id)
+                }
             }
             
             guard _userId != 0 else { return nil }
             
-            // get most recent achievement - first get user_achievements
+            // get most recent achievement
             var _achievementId: Int64 = 0
-            var _unlockedAt: String = ""
-            let _getUserAchievementSQL = """
-                SELECT achievement_id, unlocked_at
-                FROM user_achievements
-                WHERE user_id=?
-                ORDER BY unlocked_at DESC
-                LIMIT 1
-                """
-            if sqlite3_prepare_v2(_db, _getUserAchievementSQL, -1, &_stmt, nil) == SQLITE_OK
+            if let _row = (try? _db.prepare("SELECT achievement_id, unlocked_at FROM user_achievements WHERE user_id=? ORDER BY unlocked_at DESC LIMIT 1;", [_userId]))?.makeIterator().next()
             {
-                sqlite3_bind_int64(_stmt, 1, _userId)
-                if sqlite3_step(_stmt) == SQLITE_ROW
+                if let _id = _row[0] as? Int64
                 {
-                    _achievementId = sqlite3_column_int64(_stmt, 0)
-                    _unlockedAt = String(cString: sqlite3_column_text(_stmt, 1))
+                    _achievementId = _id
                 }
-                sqlite3_finalize(_stmt)
+                else if let _id = _row[0] as? Int
+                {
+                    _achievementId = Int64(_id)
+                }
             }
             
             if _achievementId != 0
             {
                 // get achievement details
-                let _getAchievementSQL = """
-                    SELECT key, title, description, icon, points
-                    FROM achievements
-                    WHERE id=?
-                    LIMIT 1
-                    """
-                if sqlite3_prepare_v2(_db, _getAchievementSQL, -1, &_stmt, nil) == SQLITE_OK
+                if let _row = (try? _db.prepare("SELECT key, title, description, icon, points FROM achievements WHERE id=? LIMIT 1;", [_achievementId]))?.makeIterator().next()
                 {
-                    sqlite3_bind_int64(_stmt, 1, _achievementId)
-                    if sqlite3_step(_stmt) == SQLITE_ROW
+                    if let _key = _row[0] as? String,
+                       let _title = _row[1] as? String,
+                       let _rawDesc = _row[2] as? String,
+                       let _icon = _row[3] as? String
                     {
-                        let _key = String(cString: sqlite3_column_text(_stmt, 0))
-                        let _title = String(cString: sqlite3_column_text(_stmt, 1))
-                        let _rawDesc = String(cString: sqlite3_column_text(_stmt, 2))
                         let _description = capitaliseFirst(_rawDesc)
-                        let _icon = String(cString: sqlite3_column_text(_stmt, 3))
-                        let _points = Int(sqlite3_column_int64(_stmt, 4))
-                        
-                        sqlite3_finalize(_stmt)
+                        var _points = 0
+                        if let _p = _row[4] as? Int64
+                        {
+                            _points = Int(_p)
+                        }
+                        else if let _p = _row[4] as? Int
+                        {
+                            _points = _p
+                        }
                         
                         return AchievementInfo(
                             key: _key,
@@ -676,7 +620,6 @@ struct HomeView: View
                             points: _points
                         )
                     }
-                    sqlite3_finalize(_stmt)
                 }
             }
             
@@ -697,7 +640,7 @@ struct HomeView: View
 
     // renders the main content area for the selected section
     @ViewBuilder
-    private func mainContent() -> some View
+    private func mainContent() -> some SwiftUI.View
     {
         switch selectedSection
         {
@@ -820,7 +763,7 @@ struct HomeView: View
     }
     
     // search content view - enhanced full-screen search experience
-    private var searchContent: some View
+    private var searchContent: some SwiftUI.View
     {
         Search(
             username: UserSession.currentUsername,
@@ -850,7 +793,7 @@ struct HomeView: View
     }
     
     // overview dashboard content
-    private var overviewContent: some View
+    private var overviewContent: some SwiftUI.View
     {
         ZStack(alignment: .topLeading)
     {
@@ -937,7 +880,7 @@ struct HomeView: View
     }
     
     // Greeting card with quick stats (compact, thin version)
-    private func greetingCard(stats: DashboardStats) -> some View
+    private func greetingCard(stats: DashboardStats) -> some SwiftUI.View
     {
         HStack(alignment: .center, spacing: 24)
         {
@@ -1051,7 +994,7 @@ struct HomeView: View
         value: String,
         icon: String,
         color: Color
-    ) -> some View
+    ) -> some SwiftUI.View
     {
         VStack(spacing: 6)
         {
@@ -1081,7 +1024,7 @@ struct HomeView: View
     }
     
     // widgets section (streak, questions, recent achievement)
-    private func widgetsSection(stats: DashboardStats) -> some View
+    private func widgetsSection(stats: DashboardStats) -> some SwiftUI.View
     {
         VStack(alignment: .leading, spacing: 16)
         {
@@ -1157,7 +1100,7 @@ struct HomeView: View
     
     
     // prominent streak widget - standardized per HIG
-    private func streakWidget(days: Int) -> some View
+    private func streakWidget(days: Int) -> some SwiftUI.View
     {
         VStack(spacing: 20)
         {
@@ -1207,7 +1150,7 @@ struct HomeView: View
     }
     
     // recent achievement widget - standardized per HIG
-    private func achievementWidget(achievement: AchievementInfo) -> some View
+    private func achievementWidget(achievement: AchievementInfo) -> some SwiftUI.View
     {
         VStack(spacing: 20)
         {
@@ -1276,7 +1219,7 @@ struct HomeView: View
     }
     
     // stats widget (shows questions or time) - standardized per HIG
-    private func statsWidget(questions: Int, minutes: Int) -> some View
+    private func statsWidget(questions: Int, minutes: Int) -> some SwiftUI.View
     {
         VStack(spacing: 20)
         {
@@ -1370,7 +1313,7 @@ struct HomeView: View
 
     
     // quick actions section - improved spacing per HIG
-    private var quickActionsSection: some View
+    private var quickActionsSection: some SwiftUI.View
     {
         VStack(alignment: .leading, spacing: 16)
         {
@@ -1437,7 +1380,7 @@ struct HomeView: View
 
     // Button style with press state for quick action buttons
     private struct QuickActionButtonStyle: ButtonStyle {
-        func makeBody(configuration: Configuration) -> some View {
+        func makeBody(configuration: Configuration) -> some SwiftUI.View {
             configuration.label
                 .scaleEffect(configuration.isPressed ? 0.96 : 1.0)
                 .animation(.easeInOut(duration: 0.1), value: configuration.isPressed)
@@ -1451,7 +1394,7 @@ struct HomeView: View
         systemImage: String,
         tint: Color,
         action: @escaping () -> Void
-    ) -> some View
+    ) -> some SwiftUI.View
     {
         Button(action: action)
         {
@@ -1478,7 +1421,7 @@ struct HomeView: View
     }
     
     // recent sets section - improved spacing per HIG
-    private var recentSetsSection: some View
+    private var recentSetsSection: some SwiftUI.View
     {
         VStack(alignment: .leading, spacing: 16)
         {
@@ -1574,7 +1517,7 @@ struct HomeView: View
     }
     
     // compact layout for fewer sets (fills available space better)
-    private var recentSetsCompactLayout: some View
+    private var recentSetsCompactLayout: some SwiftUI.View
     {
         VStack(alignment: .leading, spacing: 16)
         {
@@ -1665,7 +1608,7 @@ struct HomeView: View
     }
     
     // card suggesting to create a new set
-    private var createSetCard: some View
+    private var createSetCard: some SwiftUI.View
     {
         Button
         {
@@ -1705,7 +1648,7 @@ struct HomeView: View
     
     
     // empty state when no sets exist - improved per HIG
-    private var emptySetsState: some View
+    private var emptySetsState: some SwiftUI.View
     {
         VStack(alignment: .leading, spacing: 16)
         {
@@ -1744,20 +1687,20 @@ struct HomeView: View
     
     // renders a set card in the recent grid - improved per HIG
     @ViewBuilder
-    private func setCard(setInfo: SetCardInfo) -> some View
+    private func setCard(setInfo: SetCardInfo) -> some SwiftUI.View
     {
         SetCardView(setInfo: setInfo, onTap: { navigateToSet(setName: setInfo.name) })
         }
     
     // Set card view with hover state
-    private struct SetCardView: View
+    private struct SetCardView: SwiftUI.View
     {
         let setInfo: SetCardInfo
         let onTap: () -> Void
         @State private var isHovered = false
         @Environment(\.colorScheme) private var colorScheme
         
-        var body: some View
+        var body: some SwiftUI.View
         {
             Button(action: onTap)
         {
@@ -1858,102 +1801,89 @@ struct HomeView: View
             {
                 _ = try DatabaseManager.ensureDatabaseExists()
                 
-                var _db: OpaquePointer?
-                guard sqlite3_open(DatabaseManager.databaseURL.path, &_db) == SQLITE_OK else { return }
-                defer { sqlite3_close(_db) }
-                _ = sqlite3_exec(_db, "PRAGMA foreign_keys = ON;", nil, nil, nil)
-                
-                var _userId: Int64 = 0
-                var _stmt: OpaquePointer?
+                guard let _db = try? Connection(DatabaseManager.databaseURL.path) else { return }
+                _ = try? _db.run("PRAGMA foreign_keys = ON;")
                 
                 // get user id
-                let _userSql = "SELECT id FROM users WHERE username = ? LIMIT 1;"
-                if sqlite3_prepare_v2(_db, _userSql, -1, &_stmt, nil) == SQLITE_OK
+                var _userId: Int64 = 0
+                if let _row = (try? _db.prepare("SELECT id FROM users WHERE username = ? LIMIT 1;", [_username]))?.makeIterator().next()
                 {
-                    sqlite3_bind_text(_stmt, 1, (_username as NSString).utf8String, -1, SQLITE_TRANSIENT)
-                    if sqlite3_step(_stmt) == SQLITE_ROW { _userId = sqlite3_column_int64(_stmt, 0) }
-                    sqlite3_finalize(_stmt)
+                    if let _id = _row[0] as? Int64
+                    {
+                        _userId = _id
+                    }
+                    else if let _id = _row[0] as? Int
+                    {
+                        _userId = Int64(_id)
+                    }
                 }
                 
                 guard _userId != 0 else { return }
                 
-                // get sets with due cards and count per set
-                var _sets: [DueCardSetInfo] = []
-                
                 // get all sets for this user
                 var _allSets: [(id: Int64, name: String)] = []
-                let _getSetsSQL = """
-                    SELECT id, name
-                    FROM flashcard_sets
-                    WHERE user_id=?
-                    """
-                if sqlite3_prepare_v2(_db, _getSetsSQL, -1, &_stmt, nil) == SQLITE_OK
+                if let _stmt = try? _db.prepare("SELECT id, name FROM flashcard_sets WHERE user_id=?;", [_userId])
                 {
-                    sqlite3_bind_int64(_stmt, 1, _userId)
-                    while sqlite3_step(_stmt) == SQLITE_ROW
+                    for _row in _stmt
                     {
-                        _allSets.append((id: sqlite3_column_int64(_stmt, 0), name: String(cString: sqlite3_column_text(_stmt, 1))))
+                        if let _id = _row[0] as? Int64,
+                           let _name = _row[1] as? String
+                        {
+                            _allSets.append((id: _id, name: _name))
+                        }
+                        else if let _id = _row[0] as? Int,
+                                let _name = _row[1] as? String
+                        {
+                            _allSets.append((id: Int64(_id), name: _name))
+                        }
                     }
-                    sqlite3_finalize(_stmt)
                 }
                 
                 // for each set, count due cards
                 let _now = ISO8601DateFormatter().string(from: Date())
+                var _sets: [DueCardSetInfo] = []
                 for _set in _allSets
                 {
                     // get flashcard IDs for this set
                     var _flashcardIds: [Int64] = []
-                    let _getFlashcardIdsSQL = """
-                        SELECT id
-                        FROM flashcards
-                        WHERE set_id=?
-                        """
-                    if sqlite3_prepare_v2(_db, _getFlashcardIdsSQL, -1, &_stmt, nil) == SQLITE_OK
+                    if let _stmt = try? _db.prepare("SELECT id FROM flashcards WHERE set_id=?;", [_set.id])
                     {
-                        sqlite3_bind_int64(_stmt, 1, _set.id)
-                        while sqlite3_step(_stmt) == SQLITE_ROW
+                        for _row in _stmt
                         {
-                            _flashcardIds.append(sqlite3_column_int64(_stmt, 0))
+                            if let _id = _row[0] as? Int64
+                            {
+                                _flashcardIds.append(_id)
+                            }
+                            else if let _id = _row[0] as? Int
+                            {
+                                _flashcardIds.append(Int64(_id))
+                            }
                         }
-                        sqlite3_finalize(_stmt)
                     }
                     
                     // count due cards
                     var _dueCount: Int64 = 0
                     for _flashcardId in _flashcardIds
                     {
-                        let _getDueSQL = """
-                            SELECT next_due_at
-                            FROM flashcard_progress
-                            WHERE user_id=? AND flashcard_id=?
-                            LIMIT 1
-                            """
-                        if sqlite3_prepare_v2(_db, _getDueSQL, -1, &_stmt, nil) == SQLITE_OK
+                        if let _row = (try? _db.prepare("SELECT next_due_at FROM flashcard_progress WHERE user_id=? AND flashcard_id=? LIMIT 1;", [_userId, _flashcardId]))?.makeIterator().next()
                         {
-                            sqlite3_bind_int64(_stmt, 1, _userId)
-                            sqlite3_bind_int64(_stmt, 2, _flashcardId)
-                            if sqlite3_step(_stmt) == SQLITE_ROW
+                            if let _dueAt = _row[0] as? String
                             {
-                                let _dueAtText = sqlite3_column_text(_stmt, 0)
-                                if _dueAtText == nil
+                                if _dueAt <= _now
                                 {
                                     _dueCount += 1
-                                }
-                                else
-                                {
-                                    let _dueAt = String(cString: _dueAtText!)
-                                    if _dueAt <= _now
-                                    {
-                                        _dueCount += 1
-                                    }
                                 }
                             }
                             else
                             {
-                                // no progress record means card is due
+                                // NULL means card is due
                                 _dueCount += 1
                             }
-                            sqlite3_finalize(_stmt)
+                        }
+                        else
+                        {
+                            // no progress record means card is due
+                            _dueCount += 1
                         }
                     }
                     
@@ -2066,7 +1996,7 @@ struct HomeView: View
     }
     
     // empty state view helper
-    private func emptyStateView(message: String) -> some View
+    private func emptyStateView(message: String) -> some SwiftUI.View
     {
         VStack(spacing: 16)
         {
@@ -2083,14 +2013,14 @@ struct HomeView: View
     }
 
     // shows a compact profile pill in the top bar
-    private struct ProfilePill: View
+    private struct ProfilePill: SwiftUI.View
     {
         let username: String
         @Environment(\.colorScheme) private var colorScheme
         @StateObject private var settingsManager = UserSettingsManager.shared
         @State private var profileImage: NSImage? = nil
 
-        var body: some View
+        var body: some SwiftUI.View
         {
             HStack(spacing: 10)
             {

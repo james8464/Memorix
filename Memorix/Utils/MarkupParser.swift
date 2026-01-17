@@ -1,4 +1,3 @@
-// humanised
 
 import SwiftUI
 import Foundation
@@ -236,38 +235,22 @@ class MarkupParser
     // remove all markup and return plain text
     static func stripMarkup(_ inputString: String) -> String
     {
-        var _result = inputString
-        
-        // decode HTML entities first
-        _result = _result.replacingOccurrences(of: "&lt;", with: "<")
-        _result = _result.replacingOccurrences(of: "&gt;", with: ">")
-        
-        // strip markdown
-        _result = _result.replacingOccurrences(of: "**", with: "")
-        _result = _result.replacingOccurrences(of: "*", with: "")
-        _result = _result.replacingOccurrences(of: "~~", with: "")
-        
-        // remove closing tags
-        let _simpleTags =
-            [
-                "<u>",
-                "</u>",
-                "</mark>",
-                "</sub>",
-                "</sup>",
-                "</span>"
-            ]
-        
-        for _tag in _simpleTags
-        {
-            _result = _result.replacingOccurrences(of: _tag, with: "")
+        var s = inputString
+        // decode HTML entities
+        s = s.replacingOccurrences(of: "&lt;", with: "<")
+        s = s.replacingOccurrences(of: "&gt;", with: ">")
+        // remove markdown markers
+        for marker in ["**", "*", "~~"] {
+            s = s.replacingOccurrences(of: marker, with: "")
         }
-        
-        // opening tags with attributes need special handling
-        _result = removeOpeningTag(from: _result, tagName: "mark")
-        _result = removeOpeningTag(from: _result, tagName: "span")
-        
-        return _result
+        // remove simple tags
+        for tag in ["<u>", "</u>", "</mark>", "</sub>", "</sup>", "</span>"] {
+            s = s.replacingOccurrences(of: tag, with: "")
+        }
+        // remove opening tags with attributes
+        s = removeOpeningTag(from: s, tagName: "mark")
+        s = removeOpeningTag(from: s, tagName: "span")
+        return s
     }
 }
 
@@ -275,7 +258,7 @@ class MarkupParser
 
 private func getColorFromName(_ colorName: String) -> Color?
 {
-    return AppColors.colorFromName(colorName)
+    AppColors.colorFromName(colorName)
 }
 
 // apply all the formatting attributes to a chunk of text
@@ -457,80 +440,38 @@ private func applyDefaults(
 
 extension MarkupParser
 {
+    private static func loadJSONDict(from fileURL: URL) -> [String: Any]?
+    {
+        guard let data = try? Data(contentsOf: fileURL) else { return nil }
+        return (try? JSONSerialization.jsonObject(with: data, options: [])) as? [String: Any]
+    }
+
+    private static func loadCardsArray(from json: [String: Any]) -> [[String: Any]]
+    {
+        (json["cards"] as? [[String: Any]]) ?? []
+    }
     // load simple Flashcard objects - support multiple key names for flexibility
     static func loadFlashcardsFromJSON(
         fileURL: URL,
         parseMarkup: Bool = false
     ) -> [Flashcard]
     {
-        var _data: Data? = nil
-        do
-        {
-            _data = try Data(contentsOf: fileURL)
-        }
-        catch
-        {
-        }
-        guard let _data = _data
-        else
-        {
-            return []
-        }
-        
-        var _json: [String: Any]? = nil
-        do
-        {
-            _json = try JSONSerialization.jsonObject(with: _data, options: []) as? [String: Any]
-        }
-        catch
-        {
-        }
-        guard let _json = _json
-        else
-        {
-            return []
-        }
-        
-        guard let _cardsAny = _json["cards"] as? [Any]
-        else
-        {
-            return []
-        }
-        
-        var _cards: [Flashcard] = []
-        
-        for _item in _cardsAny
-        {
-            if let _dict = _item as? [String: Any]
-            {
-                // try different key names that various formats might use
-                let _termKeys =
-                    [
-                        "term",
-                        "front",
-                        "question",
-                        "prompt"
-                    ]
-                
-                let _defKeys =
-                    [
-                        "definition",
-                        "back",
-                        "answer",
-                        "response"
-                    ]
-                
-                if let _term = _termKeys.compactMap({ _dict[$0] as? String }).first,
-                   let _def = _defKeys.compactMap({ _dict[$0] as? String }).first
-                {
-                    let _termMedia = _dict["termMediaPath"] as? String
-                    let _defMedia = _dict["definitionMediaPath"] as? String
-                    _cards.append(Flashcard(term: _term, definition: _def, termMediaPath: _termMedia, definitionMediaPath: _defMedia))
+        guard let json = loadJSONDict(from: fileURL) else { return [] }
+        let cardsAny = (json["cards"] as? [Any]) ?? []
+        let termKeys = ["term", "front", "question", "prompt"]
+        let defKeys = ["definition", "back", "answer", "response"]
+        var cards: [Flashcard] = []
+        for item in cardsAny {
+            if let dict = item as? [String: Any] {
+                if let term = termKeys.compactMap({ dict[$0] as? String }).first,
+                   let def = defKeys.compactMap({ dict[$0] as? String }).first {
+                    let termMedia = dict["termMediaPath"] as? String
+                    let defMedia = dict["definitionMediaPath"] as? String
+                    cards.append(Flashcard(term: term, definition: def, termMediaPath: termMedia, definitionMediaPath: defMedia))
                 }
             }
         }
-        
-        return _cards
+        return cards
     }
     
     // load with markup already parsed into AttributedStrings
@@ -538,60 +479,21 @@ extension MarkupParser
         fileURL: URL
     ) -> [(AttributedString, AttributedString)]
     {
-        var _data: Data? = nil
-        do
-        {
-            _data = try Data(contentsOf: fileURL)
-        }
-        catch
-        {
-        }
-        guard let _data = _data
-        else
-        {
-            return []
-        }
-        
-        var _json: [String: Any]? = nil
-        do
-        {
-            _json = try JSONSerialization.jsonObject(with: _data, options: []) as? [String: Any]
-        }
-        catch
-        {
-        }
-        guard let _json = _json
-        else
-        {
-            return []
-        }
-        
-        guard let _cardsAny = _json["cards"] as? [[String: Any]]
-        else
-        {
-            return []
-        }
-        
-        var _loaded: [(AttributedString, AttributedString)] = []
-        
-        for _card in _cardsAny
-        {
-            let _rawTerm = (_card["term"] as? String) ?? ""
-            let _rawDef = (_card["definition"] as? String) ?? ""
-            let _termAttr = parseSavedMarkup(_rawTerm)
-            let _defAttr = parseSavedMarkup(_rawDef)
-            
-            // skip empty cards
-            let _termPlain = String(_termAttr.characters).trimmingCharacters(in: .whitespacesAndNewlines)
-            let _defPlain = String(_defAttr.characters).trimmingCharacters(in: .whitespacesAndNewlines)
-            
-            if !_termPlain.isEmpty, !_defPlain.isEmpty
-            {
-                _loaded.append((_termAttr, _defAttr))
+        guard let json = loadJSONDict(from: fileURL) else { return [] }
+        let cards = loadCardsArray(from: json)
+        var loaded: [(AttributedString, AttributedString)] = []
+        for card in cards {
+            let rawTerm = (card["term"] as? String) ?? ""
+            let rawDef = (card["definition"] as? String) ?? ""
+            let termAttr = parseSavedMarkup(rawTerm)
+            let defAttr = parseSavedMarkup(rawDef)
+            let termPlain = String(termAttr.characters).trimmingCharacters(in: .whitespacesAndNewlines)
+            let defPlain = String(defAttr.characters).trimmingCharacters(in: .whitespacesAndNewlines)
+            if !termPlain.isEmpty, !defPlain.isEmpty {
+                loaded.append((termAttr, defAttr))
             }
         }
-        
-        return _loaded
+        return loaded
     }
     
     // load with markup and media paths
@@ -599,62 +501,23 @@ extension MarkupParser
         fileURL: URL
     ) -> [(term: AttributedString, definition: AttributedString, termMediaPath: String?, definitionMediaPath: String?)]
     {
-        var _data: Data? = nil
-        do
-        {
-            _data = try Data(contentsOf: fileURL)
-        }
-        catch
-        {
-        }
-        guard let _data = _data
-        else
-        {
-            return []
-        }
-        
-        var _json: [String: Any]? = nil
-        do
-        {
-            _json = try JSONSerialization.jsonObject(with: _data, options: []) as? [String: Any]
-        }
-        catch
-        {
-        }
-        guard let _json = _json
-        else
-        {
-            return []
-        }
-        
-        guard let _cardsAny = _json["cards"] as? [[String: Any]]
-        else
-        {
-            return []
-        }
-        
-        var _loaded: [(term: AttributedString, definition: AttributedString, termMediaPath: String?, definitionMediaPath: String?)] = []
-        
-        for _card in _cardsAny
-        {
-            let _rawTerm = (_card["term"] as? String) ?? ""
-            let _rawDef = (_card["definition"] as? String) ?? ""
-            let _termAttr = parseSavedMarkup(_rawTerm)
-            let _defAttr = parseSavedMarkup(_rawDef)
-            let _termMedia = _card["termMediaPath"] as? String
-            let _defMedia = _card["definitionMediaPath"] as? String
-            
-            // skip empty cards
-            let _termPlain = String(_termAttr.characters).trimmingCharacters(in: .whitespacesAndNewlines)
-            let _defPlain = String(_defAttr.characters).trimmingCharacters(in: .whitespacesAndNewlines)
-            
-            if !_termPlain.isEmpty, !_defPlain.isEmpty
-            {
-                _loaded.append((_termAttr, _defAttr, _termMedia, _defMedia))
+        guard let json = loadJSONDict(from: fileURL) else { return [] }
+        let cards = loadCardsArray(from: json)
+        var loaded: [(term: AttributedString, definition: AttributedString, termMediaPath: String?, definitionMediaPath: String?)] = []
+        for card in cards {
+            let rawTerm = (card["term"] as? String) ?? ""
+            let rawDef = (card["definition"] as? String) ?? ""
+            let termAttr = parseSavedMarkup(rawTerm)
+            let defAttr = parseSavedMarkup(rawDef)
+            let termMedia = card["termMediaPath"] as? String
+            let defMedia = card["definitionMediaPath"] as? String
+            let termPlain = String(termAttr.characters).trimmingCharacters(in: .whitespacesAndNewlines)
+            let defPlain = String(defAttr.characters).trimmingCharacters(in: .whitespacesAndNewlines)
+            if !termPlain.isEmpty, !defPlain.isEmpty {
+                loaded.append((termAttr, defAttr, termMedia, defMedia))
             }
         }
-        
-        return _loaded
+        return loaded
     }
     
     // load CardDrafts with media paths for the editor
@@ -662,101 +525,32 @@ extension MarkupParser
         fileURL: URL
     ) -> [CardDraft]
     {
-        var _data: Data? = nil
-        do
-        {
-            _data = try Data(contentsOf: fileURL)
-        }
-        catch
-        {
-        }
-        guard let _data = _data
-        else
-        {
-            return []
-        }
-        
-        var _json: [String: Any]? = nil
-        do
-        {
-            _json = try JSONSerialization.jsonObject(with: _data) as? [String: Any]
-        }
-        catch
-        {
-        }
-        guard let _json = _json
-        else
-        {
-            return []
-        }
-        
-        guard let _cards = _json["cards"] as? [[String: Any]]
-        else
-        {
-            return []
-        }
-        
-        var _loaded: [CardDraft] = []
-        
-        for _card in _cards
-        {
-            let _termStr = (_card["term"] as? String) ?? ""
-            let _termAttr = parseSavedMarkup(_termStr)
-            let _defStr = (_card["definition"] as? String) ?? ""
-            let _defAttr = parseSavedMarkup(_defStr)
-            let _termMedia = _card["termMediaPath"] as? String
-            let _defMedia = _card["definitionMediaPath"] as? String
-            
-            _loaded.append(
+        guard let json = loadJSONDict(from: fileURL) else { return [] }
+        let cards = loadCardsArray(from: json)
+        var loaded: [CardDraft] = []
+        for card in cards {
+            let termStr = (card["term"] as? String) ?? ""
+            let termAttr = parseSavedMarkup(termStr)
+            let defStr = (card["definition"] as? String) ?? ""
+            let defAttr = parseSavedMarkup(defStr)
+            let termMedia = card["termMediaPath"] as? String
+            let defMedia = card["definitionMediaPath"] as? String
+            loaded.append(
                 CardDraft(
-                    term: _termAttr,
-                    definition: _defAttr,
-                    termMediaPath: _termMedia,
-                    definitionMediaPath: _defMedia
+                    term: termAttr,
+                    definition: defAttr,
+                    termMediaPath: termMedia,
+                    definitionMediaPath: defMedia
                 )
             )
         }
-        
-        return _loaded
+        return loaded
     }
     
     // quick count without loading all the data
     static func getCardCount(from fileURL: URL) -> Int
     {
-        var _data: Data? = nil
-        do
-        {
-            _data = try Data(contentsOf: fileURL)
-        }
-        catch
-        {
-        }
-        guard let _data = _data
-        else
-        {
-            return 0
-        }
-        
-        var _json: [String: Any]? = nil
-        do
-        {
-            _json = try JSONSerialization.jsonObject(with: _data, options: []) as? [String: Any]
-        }
-        catch
-        {
-        }
-        guard let _json = _json
-        else
-        {
-            return 0
-        }
-        
-        guard let _cards = _json["cards"] as? [Any]
-        else
-        {
-            return 0
-        }
-        
-        return _cards.count
+        guard let json = loadJSONDict(from: fileURL) else { return 0 }
+        return ((json["cards"] as? [Any]) ?? []).count
     }
 }
