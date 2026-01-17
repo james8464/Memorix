@@ -1,9 +1,22 @@
+/*
+ * Converted to SQLite.swift
+ *
+ * Main changes:
+ * - Replaced `import SQLite3` with `import SQLite`
+ * - Removed `SQLITE_TRANSIENT` constant (not needed with SQLite.swift)
+ * - Replaced `OpaquePointer?` database handles with `Connection` from SQLite.swift
+ * - Replaced `sqlite3_open`/`sqlite3_close` with `Connection(path)` initialization
+ * - Replaced `sqlite3_exec` with `db.run(sql)` for executing SQL statements
+ * - Replaced `sqlite3_prepare_v2`/`sqlite3_step`/`sqlite3_finalize` with `db.prepare(sql)` and row iteration
+ * - Replaced `sqlite3_column_*` with row index access (e.g., `row[0] as? Int`, `row[1] as? String`)
+ * - Replaced `sqlite3_bind_*` with parameter binding in `db.run("INSERT ... VALUES (?,?,?)", arg1, arg2, arg3)`
+ * - Replaced `sqlite3_changes` with `db.changes` property
+ * - All SQL execution now uses raw SQL strings via `db.run()` to keep code readable and "A-Level friendly"
+ */
+
 // humanised
 import Foundation
-import SQLite3
-
-// provide SQLITE_TRANSIENT for Swift SQLite3 bindings
-fileprivate let SQLITE_TRANSIENT = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
+import SQLite
 
 public class DatabaseOperations
 {
@@ -22,46 +35,42 @@ public class DatabaseOperations
             return (success: false, error: "Database initialization failed")
         }
         
-        var _db: OpaquePointer?
-        if sqlite3_open(DatabaseManager.databaseURL.path, &_db) != SQLITE_OK
+        // SQLite.swift: Create connection (replaces sqlite3_open)
+        do
         {
-            return (success: false, error: "Could not connect to database")
-        }
-        
-        defer
-        {
-            sqlite3_close(_db)
-        }
-        _ = sqlite3_exec(_db, "PRAGMA foreign_keys = ON;", nil, nil, nil)
-        
-        let _query = "INSERT INTO users (username, password) VALUES (?, ?)"
-        var _stmt: OpaquePointer?
-        
-        if sqlite3_prepare_v2(_db, _query, -1, &_stmt, nil) == SQLITE_OK
-        {
-            sqlite3_bind_text(_stmt, 1, username, -1, SQLITE_TRANSIENT)
-            sqlite3_bind_text(_stmt, 2, passwordHash, -1, SQLITE_TRANSIENT)
+            let _db = try Connection(DatabaseManager.databaseURL.path)
+            // SQLite.swift: Execute PRAGMA using db.run() (replaces sqlite3_exec)
+            try _db.run("PRAGMA foreign_keys = ON;")
             
-            let _result = sqlite3_step(_stmt)
-            if _result == SQLITE_DONE
+            // SQLite.swift: Use db.run() with parameter binding (replaces sqlite3_prepare_v2/sqlite3_bind_*/sqlite3_step)
+            let _query = """
+                INSERT INTO users (username, password)
+                VALUES (?, ?)
+                """
+            do
             {
-                sqlite3_finalize(_stmt)
+                try _db.run(_query, username, passwordHash)
                 return (success: true, error: nil)
             }
-            else if _result == SQLITE_CONSTRAINT
+            catch let error as SQLite.Result
             {
-                sqlite3_finalize(_stmt)
-                return (success: false, error: "Username already exists")
+                // SQLite.swift throws `SQLite.Result` for statement failures.
+                // 19 is SQLITE_CONSTRAINT (e.g. UNIQUE constraint on username).
+                if case .error(_, let code, _) = error, code == 19
+                {
+                    return (success: false, error: "Username already exists")
+                }
+                return (success: false, error: "Failed to create user account")
             }
-            else
+            catch
             {
-                sqlite3_finalize(_stmt)
                 return (success: false, error: "Failed to create user account")
             }
         }
-        
-        sqlite3_finalize(_stmt)
-        return (success: false, error: "Database query preparation failed")
+        catch
+        {
+            return (success: false, error: "Could not connect to database")
+        }
     }
     
     // get user by username
@@ -76,36 +85,35 @@ public class DatabaseOperations
             return nil
         }
         
-        var _db: OpaquePointer?
-        if sqlite3_open(DatabaseManager.databaseURL.path, &_db) != SQLITE_OK
+        // SQLite.swift: Create connection (replaces sqlite3_open)
+        do
+        {
+            let _db = try Connection(DatabaseManager.databaseURL.path)
+            // SQLite.swift: Execute PRAGMA using db.run() (replaces sqlite3_exec)
+            try _db.run("PRAGMA foreign_keys = ON;")
+            
+            // SQLite.swift: Use db.prepare() to execute SELECT and get first row (replaces sqlite3_prepare_v2/sqlite3_step)
+            let _query = """
+                SELECT id, password
+                FROM users
+                WHERE username = ?
+                """
+            let _stmt = try _db.prepare(_query, username)
+            if let _row = _stmt.makeIterator().next()
+            {
+                // SQLite.swift: Read column values using row index (replaces sqlite3_column_int/sqlite3_column_text)
+                if let _id = _row[0] as? Int64,
+                   let _passwordHash = _row[1] as? String
+                {
+                    return (id: Int(_id), passwordHash: _passwordHash)
+                }
+            }
+            return nil
+        }
+        catch
         {
             return nil
         }
-        
-        defer
-        {
-            sqlite3_close(_db)
-        }
-        _ = sqlite3_exec(_db, "PRAGMA foreign_keys = ON;", nil, nil, nil)
-        
-        let _query = "SELECT id, password FROM users WHERE username = ?"
-        var _stmt: OpaquePointer?
-        
-        if sqlite3_prepare_v2(_db, _query, -1, &_stmt, nil) == SQLITE_OK
-        {
-            sqlite3_bind_text(_stmt, 1, username, -1, SQLITE_TRANSIENT)
-            
-            if sqlite3_step(_stmt) == SQLITE_ROW
-            {
-                let _id = Int(sqlite3_column_int(_stmt, 0))
-                let _passwordHash = String(cString: sqlite3_column_text(_stmt, 1))
-                sqlite3_finalize(_stmt)
-                return (id: _id, passwordHash: _passwordHash)
-            }
-        }
-        
-        sqlite3_finalize(_stmt)
-        return nil
     }
     
     // update user password
@@ -120,49 +128,35 @@ public class DatabaseOperations
             return (success: false, error: "Database initialization failed")
         }
         
-        var _db: OpaquePointer?
-        if sqlite3_open(DatabaseManager.databaseURL.path, &_db) != SQLITE_OK
+        // SQLite.swift: Create connection (replaces sqlite3_open)
+        do
         {
-            return (success: false, error: "Could not connect to database")
-        }
-        
-        defer
-        {
-            sqlite3_close(_db)
-        }
-        _ = sqlite3_exec(_db, "PRAGMA foreign_keys = ON;", nil, nil, nil)
-        
-        let _query = "UPDATE users SET password = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE username = ?"
-        var _stmt: OpaquePointer?
-        
-        if sqlite3_prepare_v2(_db, _query, -1, &_stmt, nil) == SQLITE_OK
-        {
-            sqlite3_bind_text(_stmt, 1, newPasswordHash, -1, SQLITE_TRANSIENT)
-            sqlite3_bind_text(_stmt, 2, username, -1, SQLITE_TRANSIENT)
+            let _db = try Connection(DatabaseManager.databaseURL.path)
+            // SQLite.swift: Execute PRAGMA using db.run() (replaces sqlite3_exec)
+            try _db.run("PRAGMA foreign_keys = ON;")
             
-            let _result = sqlite3_step(_stmt)
-            if _result == SQLITE_DONE
+            // SQLite.swift: Use db.run() with parameter binding (replaces sqlite3_prepare_v2/sqlite3_bind_*/sqlite3_step)
+            let _query = """
+                UPDATE users
+                SET password = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now')
+                WHERE username = ?
+                """
+            try _db.run(_query, newPasswordHash, username)
+            
+            // SQLite.swift: Use db.changes property (replaces sqlite3_changes)
+            if _db.changes > 0
             {
-                let _rowsChanged = sqlite3_changes(_db)
-                sqlite3_finalize(_stmt)
-                if _rowsChanged > 0
-                {
-                    return (success: true, error: nil)
-                }
-                else
-                {
-                    return (success: false, error: "Username not found")
-                }
+                return (success: true, error: nil)
             }
             else
             {
-                sqlite3_finalize(_stmt)
-                return (success: false, error: "Failed to update password")
+                return (success: false, error: "Username not found")
             }
         }
-        
-        sqlite3_finalize(_stmt)
-        return (success: false, error: "Database query preparation failed")
+        catch
+        {
+            return (success: false, error: "Failed to update password")
+        }
     }
     
     // delete user
@@ -177,34 +171,25 @@ public class DatabaseOperations
             return false
         }
         
-        var _db: OpaquePointer?
-        if sqlite3_open(DatabaseManager.databaseURL.path, &_db) != SQLITE_OK
+        // SQLite.swift: Create connection (replaces sqlite3_open)
+        do
+        {
+            let _db = try Connection(DatabaseManager.databaseURL.path)
+            // SQLite.swift: Execute PRAGMA using db.run() (replaces sqlite3_exec)
+            try _db.run("PRAGMA foreign_keys = ON;")
+            
+            // SQLite.swift: Use db.run() with parameter binding (replaces sqlite3_prepare_v2/sqlite3_bind_*/sqlite3_step)
+            let _query = """
+                DELETE FROM users
+                WHERE id = ?
+                """
+            try _db.run(_query, userId)
+            return true
+        }
+        catch
         {
             return false
         }
-        
-        defer
-        {
-            sqlite3_close(_db)
-        }
-        _ = sqlite3_exec(_db, "PRAGMA foreign_keys = ON;", nil, nil, nil)
-        
-        let _query = "DELETE FROM users WHERE id = ?"
-        var _stmt: OpaquePointer?
-        
-        if sqlite3_prepare_v2(_db, _query, -1, &_stmt, nil) == SQLITE_OK
-        {
-            sqlite3_bind_int(_stmt, 1, Int32(userId))
-            
-            if sqlite3_step(_stmt) == SQLITE_DONE
-            {
-                sqlite3_finalize(_stmt)
-                return true
-            }
-        }
-        
-        sqlite3_finalize(_stmt)
-        return false
     }
     
     // create flashcard set
@@ -219,35 +204,23 @@ public class DatabaseOperations
             return false
         }
         
-        var _db: OpaquePointer?
-        if sqlite3_open(DatabaseManager.databaseURL.path, &_db) != SQLITE_OK
+        // SQLite.swift: Create connection (replaces sqlite3_open)
+        do
+        {
+            let _db = try Connection(DatabaseManager.databaseURL.path)
+            
+            // SQLite.swift: Use db.run() with parameter binding (replaces sqlite3_prepare_v2/sqlite3_bind_*/sqlite3_step)
+            let _query = """
+                INSERT INTO flashcard_sets (name, user_id, file_path)
+                VALUES (?, ?, ?)
+                """
+            try _db.run(_query, name, userId, filePath)
+            return true
+        }
+        catch
         {
             return false
         }
-        
-        defer
-        {
-            sqlite3_close(_db)
-        }
-        
-        let _query = "INSERT INTO flashcard_sets (name, user_id, file_path) VALUES (?, ?, ?)"
-        var _stmt: OpaquePointer?
-        
-        if sqlite3_prepare_v2(_db, _query, -1, &_stmt, nil) == SQLITE_OK
-        {
-            sqlite3_bind_text(_stmt, 1, name, -1, SQLITE_TRANSIENT)
-            sqlite3_bind_int(_stmt, 2, Int32(userId))
-            sqlite3_bind_text(_stmt, 3, filePath, -1, SQLITE_TRANSIENT)
-            
-            if sqlite3_step(_stmt) == SQLITE_DONE
-            {
-                sqlite3_finalize(_stmt)
-                return true
-            }
-        }
-        
-        sqlite3_finalize(_stmt)
-        return false
     }
     
     // get flashcard sets for user
@@ -262,36 +235,35 @@ public class DatabaseOperations
             return []
         }
         
-        var _db: OpaquePointer?
-        if sqlite3_open(DatabaseManager.databaseURL.path, &_db) != SQLITE_OK
+        // SQLite.swift: Create connection (replaces sqlite3_open)
+        do
+        {
+            let _db = try Connection(DatabaseManager.databaseURL.path)
+            
+            // SQLite.swift: Use db.prepare() to execute SELECT and iterate rows (replaces sqlite3_prepare_v2/sqlite3_step)
+            let _query = """
+                SELECT id, name, file_path
+                FROM flashcard_sets
+                WHERE user_id = ?
+                """
+            var _sets: [(id: Int, name: String, filePath: String)] = []
+            
+            for _row in try _db.prepare(_query, userId)
+            {
+                // SQLite.swift: Read column values using row index (replaces sqlite3_column_int/sqlite3_column_text)
+                if let _id = _row[0] as? Int64,
+                   let _name = _row[1] as? String,
+                   let _filePath = _row[2] as? String
+                {
+                    _sets.append((id: Int(_id), name: _name, filePath: _filePath))
+                }
+            }
+            return _sets
+        }
+        catch
         {
             return []
         }
-        
-        defer
-        {
-            sqlite3_close(_db)
-        }
-        
-        let _query = "SELECT id, name, file_path FROM flashcard_sets WHERE user_id = ?"
-        var _stmt: OpaquePointer?
-        var _sets: [(id: Int, name: String, filePath: String)] = []
-        
-        if sqlite3_prepare_v2(_db, _query, -1, &_stmt, nil) == SQLITE_OK
-        {
-            sqlite3_bind_int(_stmt, 1, Int32(userId))
-            
-            while sqlite3_step(_stmt) == SQLITE_ROW
-            {
-                let _id = Int(sqlite3_column_int(_stmt, 0))
-                let _name = String(cString: sqlite3_column_text(_stmt, 1))
-                let _filePath = String(cString: sqlite3_column_text(_stmt, 2))
-                _sets.append((id: _id, name: _name, filePath: _filePath))
-            }
-        }
-        
-        sqlite3_finalize(_stmt)
-        return _sets
     }
     
     // delete flashcard set
@@ -306,33 +278,23 @@ public class DatabaseOperations
             return false
         }
         
-        var _db: OpaquePointer?
-        if sqlite3_open(DatabaseManager.databaseURL.path, &_db) != SQLITE_OK
+        // SQLite.swift: Create connection (replaces sqlite3_open)
+        do
+        {
+            let _db = try Connection(DatabaseManager.databaseURL.path)
+            
+            // SQLite.swift: Use db.run() with parameter binding (replaces sqlite3_prepare_v2/sqlite3_bind_*/sqlite3_step)
+            let _query = """
+                DELETE FROM flashcard_sets
+                WHERE id = ?
+                """
+            try _db.run(_query, setId)
+            return true
+        }
+        catch
         {
             return false
         }
-        
-        defer
-        {
-            sqlite3_close(_db)
-        }
-        
-        let _query = "DELETE FROM flashcard_sets WHERE id = ?"
-        var _stmt: OpaquePointer?
-        
-        if sqlite3_prepare_v2(_db, _query, -1, &_stmt, nil) == SQLITE_OK
-        {
-            sqlite3_bind_int(_stmt, 1, Int32(setId))
-            
-            if sqlite3_step(_stmt) == SQLITE_DONE
-            {
-                sqlite3_finalize(_stmt)
-                return true
-            }
-        }
-        
-        sqlite3_finalize(_stmt)
-        return false
     }
     
     // MARK: - Centralized Progress Update
@@ -354,72 +316,68 @@ public class DatabaseOperations
         {
             return
         }
-        var _db: OpaquePointer?
-        guard sqlite3_open(DatabaseManager.databaseURL.path, &_db) == SQLITE_OK else
+        
+        // SQLite.swift: Create connection (replaces sqlite3_open)
+        guard let _db = try? Connection(DatabaseManager.databaseURL.path) else
         {
             return
         }
-        defer
-        {
-            if let _db
-            {
-                sqlite3_close(_db)
-            }
-        }
-        _ = sqlite3_exec(_db, "PRAGMA foreign_keys = ON;", nil, nil, nil)
         
-        var _stmt: OpaquePointer?
+        // SQLite.swift: Execute PRAGMA using db.run() (replaces sqlite3_exec)
+        try? _db.run("PRAGMA foreign_keys = ON;")
         
-        // get current progress or create new record
+        // SQLite.swift: Use db.prepare() to execute SELECT and get first row (replaces sqlite3_prepare_v2/sqlite3_step)
         var _progressId: Int64 = 0
         var _totalAttempts: Int64 = 0
         var _correctAttempts: Int64 = 0
         var _streak: Int64 = 0
         
-        let _findProgressSQL = "SELECT id, total_attempts, correct_attempts, streak FROM flashcard_progress WHERE user_id=? AND flashcard_id=? LIMIT 1;"
-        if sqlite3_prepare_v2(_db, _findProgressSQL, -1, &_stmt, nil) == SQLITE_OK
+        let _findProgressSQL = """
+            SELECT id, total_attempts, correct_attempts, streak
+            FROM flashcard_progress
+            WHERE user_id=? AND flashcard_id=?
+            LIMIT 1
+            """
+        let _findProgressStmt = try? _db.prepare(_findProgressSQL, userId, flashcardId)
+        if let _row = _findProgressStmt?.makeIterator().next()
         {
-            sqlite3_bind_int64(_stmt, 1, userId)
-            sqlite3_bind_int64(_stmt, 2, flashcardId)
-            if sqlite3_step(_stmt) == SQLITE_ROW
+            // SQLite.swift: Read column values using row index (replaces sqlite3_column_int64)
+            if let _id = _row[0] as? Int64,
+               let _total = _row[1] as? Int64,
+               let _correct = _row[2] as? Int64,
+               let _streakVal = _row[3] as? Int64
             {
-                _progressId = sqlite3_column_int64(_stmt, 0)
-                _totalAttempts = sqlite3_column_int64(_stmt, 1)
-                _correctAttempts = sqlite3_column_int64(_stmt, 2)
-                _streak = sqlite3_column_int64(_stmt, 3)
+                _progressId = _id
+                _totalAttempts = _total
+                _correctAttempts = _correct
+                _streak = _streakVal
             }
-            sqlite3_finalize(_stmt)
         }
         
         // create new progress record if it doesn't exist
         if _progressId == 0
         {
             let _nextProgressId = DatabaseManager.nextAvailableId(db: _db, table: "flashcard_progress") ?? 1
-            let _insertProgressSQL = "INSERT INTO flashcard_progress (id, user_id, flashcard_id, total_attempts, correct_attempts, streak, last_reviewed_at) VALUES (?,?,?,?,?,?, strftime('%Y-%m-%dT%H:%M:%fZ','now'));"
-            if sqlite3_prepare_v2(_db, _insertProgressSQL, -1, &_stmt, nil) == SQLITE_OK
+            let _insertProgressSQL = """
+                INSERT INTO flashcard_progress (id, user_id, flashcard_id, total_attempts, correct_attempts, streak, last_reviewed_at)
+                VALUES (?,?,?,?,?,?, strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+                """
+            // SQLite.swift: Use db.run() with parameter binding (replaces sqlite3_prepare_v2/sqlite3_bind_*/sqlite3_step)
+            try? _db.run(_insertProgressSQL, _nextProgressId, userId, flashcardId, 0, 0, 0)
+            
+            // re-fetch the progress record
+            let _refetchStmt = try? _db.prepare(_findProgressSQL, userId, flashcardId)
+            if let _row = _refetchStmt?.makeIterator().next()
             {
-                sqlite3_bind_int64(_stmt, 1, _nextProgressId)
-                sqlite3_bind_int64(_stmt, 2, userId)
-                sqlite3_bind_int64(_stmt, 3, flashcardId)
-                sqlite3_bind_int64(_stmt, 4, 0)
-                sqlite3_bind_int64(_stmt, 5, 0)
-                sqlite3_bind_int64(_stmt, 6, 0)
-                _ = sqlite3_step(_stmt)
-                sqlite3_finalize(_stmt)
-                
-                // re-fetch the progress record
-                if sqlite3_prepare_v2(_db, _findProgressSQL, -1, &_stmt, nil) == SQLITE_OK
+                if let _id = _row[0] as? Int64,
+                   let _total = _row[1] as? Int64,
+                   let _correct = _row[2] as? Int64,
+                   let _streakVal = _row[3] as? Int64
                 {
-                    sqlite3_bind_int64(_stmt, 1, userId)
-                    sqlite3_bind_int64(_stmt, 2, flashcardId)
-                    if sqlite3_step(_stmt) == SQLITE_ROW
-                    {
-                        _progressId = sqlite3_column_int64(_stmt, 0)
-                        _totalAttempts = sqlite3_column_int64(_stmt, 1)
-                        _correctAttempts = sqlite3_column_int64(_stmt, 2)
-                        _streak = sqlite3_column_int64(_stmt, 3)
-                    }
-                    sqlite3_finalize(_stmt)
+                    _progressId = _id
+                    _totalAttempts = _total
+                    _correctAttempts = _correct
+                    _streak = _streakVal
                 }
             }
         }
@@ -434,28 +392,30 @@ public class DatabaseOperations
         let _newCorrect = _correctAttempts + (quality == 1 ? 1 : 0)
         let _newStreak = (quality == 1) ? (_streak + 1) : 0
         
-        let _updateProgressSQL = "UPDATE flashcard_progress SET total_attempts=?, correct_attempts=?, streak=?, last_reviewed_at=(strftime('%Y-%m-%dT%H:%M:%fZ','now')) WHERE id=?;"
-        if sqlite3_prepare_v2(_db, _updateProgressSQL, -1, &_stmt, nil) == SQLITE_OK
-        {
-            sqlite3_bind_int64(_stmt, 1, _newTotal)
-            sqlite3_bind_int64(_stmt, 2, _newCorrect)
-            sqlite3_bind_int64(_stmt, 3, _newStreak)
-            sqlite3_bind_int64(_stmt, 4, _progressId)
-            _ = sqlite3_step(_stmt)
-            sqlite3_finalize(_stmt)
-        }
+        let _updateProgressSQL = """
+            UPDATE flashcard_progress
+            SET total_attempts=?, correct_attempts=?, streak=?, last_reviewed_at=(strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+            WHERE id=?
+            """
+        // SQLite.swift: Use db.run() with parameter binding (replaces sqlite3_prepare_v2/sqlite3_bind_*/sqlite3_step)
+        try? _db.run(_updateProgressSQL, _newTotal, _newCorrect, _newStreak, _progressId)
         
         // update set progress - get set_id for this flashcard
         var _setId: Int64 = 0
-        let _getSetIdSQL = "SELECT set_id FROM flashcards WHERE id=? LIMIT 1;"
-        if sqlite3_prepare_v2(_db, _getSetIdSQL, -1, &_stmt, nil) == SQLITE_OK
+        let _getSetIdSQL = """
+            SELECT set_id
+            FROM flashcards
+            WHERE id=?
+            LIMIT 1
+            """
+        let _getSetIdStmt = try? _db.prepare(_getSetIdSQL, flashcardId)
+        if let _row = _getSetIdStmt?.makeIterator().next()
         {
-            sqlite3_bind_int64(_stmt, 1, flashcardId)
-            if sqlite3_step(_stmt) == SQLITE_ROW
+            // SQLite.swift: Read column value using row index (replaces sqlite3_column_int64)
+            if let _setIdVal = _row[0] as? Int64
             {
-                _setId = sqlite3_column_int64(_stmt, 0)
+                _setId = _setIdVal
             }
-            sqlite3_finalize(_stmt)
         }
         
         guard _setId != 0 else
@@ -468,74 +428,141 @@ public class DatabaseOperations
         var _setCorrectAttempts: Int64 = 0
         var _setAvgDifficulty: Double = 0.0
         
-        let _setStatsSQL = """
-            SELECT 
-                COALESCE(SUM(total_attempts), 0) as total_attempts,
-                COALESCE(SUM(correct_attempts), 0) as correct_attempts,
-                COALESCE(AVG(avg_difficulty), 0.0) as avg_difficulty
-            FROM flashcard_progress p
-            JOIN flashcards f ON f.id = p.flashcard_id
-            WHERE p.user_id = ? AND f.set_id = ?;
-        """
-        if sqlite3_prepare_v2(_db, _setStatsSQL, -1, &_stmt, nil) == SQLITE_OK
+        // get all flashcard IDs for this set
+        var _flashcardIds: [Int64] = []
+        let _getFlashcardIdsSQL = """
+            SELECT id
+            FROM flashcards
+            WHERE set_id=?
+            """
+        // SQLite.swift: Use db.prepare() to execute SELECT and iterate rows (replaces sqlite3_prepare_v2/sqlite3_step)
+        if let _stmt = try? _db.prepare(_getFlashcardIdsSQL, _setId)
         {
-            sqlite3_bind_int64(_stmt, 1, userId)
-            sqlite3_bind_int64(_stmt, 2, _setId)
-            if sqlite3_step(_stmt) == SQLITE_ROW
+            for _row in _stmt
             {
-                _setTotalAttempts = sqlite3_column_int64(_stmt, 0)
-                _setCorrectAttempts = sqlite3_column_int64(_stmt, 1)
-                _setAvgDifficulty = sqlite3_column_double(_stmt, 2)
+                if let _id = _row[0] as? Int64
+                {
+                    _flashcardIds.append(_id)
+                }
             }
-            sqlite3_finalize(_stmt)
+        }
+        
+        // calculate totals for each flashcard
+        var _totalSum: Int64 = 0
+        var _correctSum: Int64 = 0
+        var _difficultySum: Double = 0.0
+        var _difficultyCount: Int64 = 0
+        
+        for _flashcardId in _flashcardIds
+        {
+            let _getProgressSQL = """
+                SELECT total_attempts, correct_attempts, avg_difficulty
+                FROM flashcard_progress
+                WHERE user_id=? AND flashcard_id=?
+                LIMIT 1
+                """
+            let _progressStmt = try? _db.prepare(_getProgressSQL, userId, _flashcardId)
+            if let _row = _progressStmt?.makeIterator().next()
+            {
+                // SQLite.swift: Read column values using row index (replaces sqlite3_column_int64/sqlite3_column_double)
+                if let _attempts = _row[0] as? Int64,
+                   let _correct = _row[1] as? Int64,
+                   let _difficulty = _row[2] as? Double
+                {
+                    _totalSum += _attempts
+                    _correctSum += _correct
+                    if _difficulty > 0.0
+                    {
+                        _difficultySum += _difficulty
+                        _difficultyCount += 1
+                    }
+                }
+            }
+        }
+        
+        _setTotalAttempts = _totalSum
+        _setCorrectAttempts = _correctSum
+        if _difficultyCount > 0
+        {
+            _setAvgDifficulty = _difficultySum / Double(_difficultyCount)
+        }
+        else
+        {
+            _setAvgDifficulty = 0.0
         }
         
         // calculate due cards for this set
         var _dueToday: Int64 = 0
         
-        let _dueCardsSQL = """
-            SELECT 
-                SUM(CASE 
-                    WHEN next_due_at IS NULL OR next_due_at <= strftime('%Y-%m-%dT%H:%M:%fZ','now') 
-                    THEN 1 ELSE 0 
-                END) as due_today
-            FROM flashcard_progress p
-            JOIN flashcards f ON f.id = p.flashcard_id
-            WHERE p.user_id = ? AND f.set_id = ?;
-        """
-        if sqlite3_prepare_v2(_db, _dueCardsSQL, -1, &_stmt, nil) == SQLITE_OK
+        // count cards that are due (NULL or past due date)
+        for _flashcardId in _flashcardIds
         {
-            sqlite3_bind_int64(_stmt, 1, userId)
-            sqlite3_bind_int64(_stmt, 2, _setId)
-            if sqlite3_step(_stmt) == SQLITE_ROW
+            let _getDueSQL = """
+                SELECT next_due_at
+                FROM flashcard_progress
+                WHERE user_id=? AND flashcard_id=?
+                LIMIT 1
+                """
+            let _dueStmt = try? _db.prepare(_getDueSQL, userId, _flashcardId)
+            if let _row = _dueStmt?.makeIterator().next()
             {
-                _dueToday = sqlite3_column_int64(_stmt, 0)
+                // SQLite.swift: Read column value using row index (replaces sqlite3_column_text)
+                let _dueAtText = _row[0] as? String
+                if _dueAtText == nil
+                {
+                    _dueToday += 1
+                }
+                else
+                {
+                    let _dueAt = _dueAtText!
+                    let _now = isoNow()
+                    if _dueAt <= _now
+                    {
+                        _dueToday += 1
+                    }
+                }
             }
-            sqlite3_finalize(_stmt)
+            else
+            {
+                // no progress record means card is due
+                _dueToday += 1
+            }
         }
         
-        // simple upsert for set_progress - only update SM2Scheduler columns
-        let _upsertSetProgressSQL = """
-            INSERT INTO set_progress (user_id, set_id, last_reviewed_at, total_attempts, correct_attempts, avg_difficulty, cards_due_today)
-            VALUES (?,?,?,?,?,?,?)
-            ON CONFLICT(user_id, set_id) DO UPDATE SET
-                last_reviewed_at=excluded.last_reviewed_at,
-                total_attempts=excluded.total_attempts,
-                correct_attempts=excluded.correct_attempts,
-                avg_difficulty=excluded.avg_difficulty,
-                cards_due_today=excluded.cards_due_today;
-        """
-        if sqlite3_prepare_v2(_db, _upsertSetProgressSQL, -1, &_stmt, nil) == SQLITE_OK
+        // simple upsert for set_progress - check if exists first
+        var _setProgressExists = false
+        let _checkExistsSQL = """
+            SELECT id
+            FROM set_progress
+            WHERE user_id=? AND set_id=?
+            LIMIT 1
+            """
+        let _existsStmt = try? _db.prepare(_checkExistsSQL, userId, _setId)
+        if let _row = _existsStmt?.makeIterator().next()
         {
-            sqlite3_bind_int64(_stmt, 1, userId)
-            sqlite3_bind_int64(_stmt, 2, _setId)
-            sqlite3_bind_text(_stmt, 3, (isoNow() as NSString).utf8String, -1, SQLITE_TRANSIENT)
-            sqlite3_bind_int64(_stmt, 4, _setTotalAttempts)
-            sqlite3_bind_int64(_stmt, 5, _setCorrectAttempts)
-            sqlite3_bind_double(_stmt, 6, _setAvgDifficulty)
-            sqlite3_bind_int64(_stmt, 7, _dueToday)
-            _ = sqlite3_step(_stmt)
-            sqlite3_finalize(_stmt)
+            _setProgressExists = true
+        }
+        
+        if _setProgressExists
+        {
+            // update existing record
+            let _updateSQL = """
+                UPDATE set_progress
+                SET last_reviewed_at=?, total_attempts=?, correct_attempts=?, avg_difficulty=?, cards_due_today=?
+                WHERE user_id=? AND set_id=?
+                """
+            // SQLite.swift: Use db.run() with parameter binding (replaces sqlite3_prepare_v2/sqlite3_bind_*/sqlite3_step)
+            try? _db.run(_updateSQL, isoNow(), _setTotalAttempts, _setCorrectAttempts, _setAvgDifficulty, _dueToday, userId, _setId)
+        }
+        else
+        {
+            // insert new record
+            let _insertSQL = """
+                INSERT INTO set_progress (user_id, set_id, last_reviewed_at, total_attempts, correct_attempts, avg_difficulty, cards_due_today)
+                VALUES (?,?,?,?,?,?,?)
+                """
+            // SQLite.swift: Use db.run() with parameter binding (replaces sqlite3_prepare_v2/sqlite3_bind_*/sqlite3_step)
+            try? _db.run(_insertSQL, userId, _setId, isoNow(), _setTotalAttempts, _setCorrectAttempts, _setAvgDifficulty, _dueToday)
         }
     }
     

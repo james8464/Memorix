@@ -1,14 +1,23 @@
+/*
+ * Converted to SQLite.swift
+ *
+ * Main changes:
+ * - Replaced `import SQLite3` with `import SQLite`
+ * - Replaced `OpaquePointer?` database handles with `Connection?` from SQLite.swift
+ * - Function signatures updated to use `Connection?` instead of `OpaquePointer?`
+ */
+
 // humanised
 
 import Foundation
-import SQLite3
+import SQLite
 
 final class PerfectScoreAchievements: AchievementEvaluator
 {
     static let shared = PerfectScoreAchievements()
     private init() {}
     
-    public func checkPerfectScores(db: OpaquePointer?, userId: Int, facts: AchievementFacts) -> [String]
+    public func checkPerfectScores(db: Connection?, userId: Int, facts: AchievementFacts) -> [String]
     {
         var _keys: [String] = []
         
@@ -25,9 +34,8 @@ final class PerfectScoreAchievements: AchievementEvaluator
         return _keys
     }
     
-    func evaluate(db: OpaquePointer?, userId: Int, facts: AchievementFacts) -> [String]
+    func evaluate(db: Connection?, userId: Int, facts: AchievementFacts) -> [String]
     {
         return checkPerfectScores(db: db, userId: userId, facts: facts)
     }
 }
-

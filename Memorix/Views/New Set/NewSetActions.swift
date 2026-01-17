@@ -112,27 +112,4 @@ struct NewSetActions
         }
     }
 
-    // shares the current set
-    static func shareSet()
-    {
-        // TODO: Implement share functionality
-    }
-
-    // prints the current set
-    static func printSet()
-    {
-        // TODO: Implement print functionality
-    }
-
-    // exports the current set
-    static func exportSet()
-    {
-        // TODO: Implement export functionality
-    }
-
-    // combines multiple sets
-    static func combineSets()
-    {
-        // TODO: Implement combine functionality
-    }
 }

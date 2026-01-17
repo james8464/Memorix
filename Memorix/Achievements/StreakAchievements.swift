@@ -1,14 +1,23 @@
+/*
+ * Converted to SQLite.swift
+ *
+ * Main changes:
+ * - Replaced `import SQLite3` with `import SQLite`
+ * - Replaced `OpaquePointer?` database handles with `Connection?` from SQLite.swift
+ * - Function signatures updated to use `Connection?` instead of `OpaquePointer?`
+ */
+
 // humanised
 
 import Foundation
-import SQLite3
+import SQLite
 
 final class StreakAchievements: AchievementEvaluator
 {
     static let shared = StreakAchievements()
     private init() {}
     
-    public func checkStreak(db: OpaquePointer?, userId: Int, facts: AchievementFacts) -> [String]
+    public func checkStreak(db: Connection?, userId: Int, facts: AchievementFacts) -> [String]
     {
         var _keys: [String] = []
         
@@ -32,9 +41,8 @@ final class StreakAchievements: AchievementEvaluator
         return _keys
     }
     
-    func evaluate(db: OpaquePointer?, userId: Int, facts: AchievementFacts) -> [String]
+    func evaluate(db: Connection?, userId: Int, facts: AchievementFacts) -> [String]
     {
         return checkStreak(db: db, userId: userId, facts: facts)
     }
 }
-

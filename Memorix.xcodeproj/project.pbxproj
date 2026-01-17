@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		1A0882BD2F1BAEC600F5571F /* SQLite in Frameworks */ = {isa = PBXBuildFile; productRef = 1A0882BC2F1BAEC600F5571F /* SQLite */; };
 		1AB654752ED649190020AE71 /* MLX in Frameworks */ = {isa = PBXBuildFile; productRef = 1AB654742ED649190020AE71 /* MLX */; };
 		1AB654772ED649190020AE71 /* MLXNN in Frameworks */ = {isa = PBXBuildFile; productRef = 1AB654762ED649190020AE71 /* MLXNN */; };
 		1AB6547A2ED649460020AE71 /* MLXLLM in Frameworks */ = {isa = PBXBuildFile; productRef = 1AB654792ED649460020AE71 /* MLXLLM */; };
@@ -60,6 +61,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				1A0882BD2F1BAEC600F5571F /* SQLite in Frameworks */,
 				1AB6547A2ED649460020AE71 /* MLXLLM in Frameworks */,
 				1AB654772ED649190020AE71 /* MLXNN in Frameworks */,
 				1AB6547C2ED649460020AE71 /* MLXLMCommon in Frameworks */,
@@ -135,6 +137,7 @@
 				1AB654762ED649190020AE71 /* MLXNN */,
 				1AB654792ED649460020AE71 /* MLXLLM */,
 				1AB6547B2ED649460020AE71 /* MLXLMCommon */,
+				1A0882BC2F1BAEC600F5571F /* SQLite */,
 			);
 			productName = Memorix;
 			productReference = 1A3B427A2E780850006CCF32 /* Memorix.app */;
@@ -221,6 +224,7 @@
 			packageReferences = (
 				1AB654732ED649190020AE71 /* XCRemoteSwiftPackageReference "mlx-swift" */,
 				1AB654782ED649460020AE71 /* XCRemoteSwiftPackageReference "mlx-swift-lm" */,
+				1A0882BB2F1BAEC600F5571F /* XCRemoteSwiftPackageReference "SQLite.swift" */,
 			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = 1A3B427B2E780850006CCF32 /* Products */;
@@ -606,6 +610,14 @@
 /* End XCConfigurationList section */
 
 /* Begin XCRemoteSwiftPackageReference section */
+		1A0882BB2F1BAEC600F5571F /* XCRemoteSwiftPackageReference "SQLite.swift" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/stephencelis/SQLite.swift.git";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 0.15.4;
+			};
+		};
 		1AB654732ED649190020AE71 /* XCRemoteSwiftPackageReference "mlx-swift" */ = {
 			isa = XCRemoteSwiftPackageReference;
 			repositoryURL = "https://github.com/ml-explore/mlx-swift";
@@ -625,6 +637,11 @@
 /* End XCRemoteSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
+		1A0882BC2F1BAEC600F5571F /* SQLite */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 1A0882BB2F1BAEC600F5571F /* XCRemoteSwiftPackageReference "SQLite.swift" */;
+			productName = SQLite;
+		};
 		1AB654742ED649190020AE71 /* MLX */ = {
 			isa = XCSwiftPackageProductDependency;
 			package = 1AB654732ED649190020AE71 /* XCRemoteSwiftPackageReference "mlx-swift" */;

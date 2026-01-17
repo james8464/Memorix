@@ -1,12 +1,25 @@
+/*
+ * Converted to SQLite.swift
+ *
+ * Main changes:
+ * - Replaced `import SQLite3` with `import SQLite`
+ * - Removed `SQLITE_TRANSIENT` constant (not needed with SQLite.swift)
+ * - Replaced `OpaquePointer?` database handles with `Connection?` from SQLite.swift
+ * - Replaced `sqlite3_open`/`sqlite3_close` with `Connection(path)` initialization
+ * - Replaced `sqlite3_exec` with `db.run(sql)` for executing SQL statements
+ * - Replaced `sqlite3_prepare_v2`/`sqlite3_step`/`sqlite3_finalize` with `db.prepare()` and row iteration
+ * - Replaced `sqlite3_column_*` with row index access
+ * - Replaced `sqlite3_bind_*` with parameter binding in `db.prepare()` and `db.run()`
+ * - All SQL execution now uses raw SQL strings via `db.run()` or `db.prepare()` to keep code readable and "A-Level friendly"
+ */
+
 // humanised
 
 import SwiftUI
 import Foundation
-import SQLite3
+import SQLite
 
-fileprivate let SQLITE_TRANSIENT = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
-
-struct MemoryLadder: View 
+struct MemoryLadder: SwiftUI.View 
 {
     let set: FlashcardSet
     var onBack: (() -> Void)? = nil
@@ -31,6 +44,7 @@ struct MemoryLadder: View
     @State var roundResult: RoundResult? = nil
     @State var roundSummary: RoundSummary? = nil
     @State var hasPersistedThisRound: Bool = false
+    @State var roundsCompleted: Int = 0
     
     @State var timer: Timer? = nil
     @State var timeRemaining: TimeInterval = 0
@@ -141,7 +155,7 @@ struct MemoryLadder: View
     
     // MARK: - Main Body
     
-    var body: some View 
+    var body: some SwiftUI.View 
     {
         ZStack 
         {
@@ -244,7 +258,7 @@ struct MemoryLadder: View
     
     // MARK: - Game End View
     
-    private var gameEndView: some View 
+    private var gameEndView: some SwiftUI.View 
     {
         VStack(spacing: 30) 
         {
@@ -286,7 +300,7 @@ struct MemoryLadder: View
     
     // MARK: - Results Sheet View
     
-    private var resultsSheetView: some View 
+    private var resultsSheetView: some SwiftUI.View 
     {
         VStack(spacing: 20) 
         {
@@ -460,19 +474,13 @@ struct MemoryLadder: View
             return 
         }
         
-        var _db: OpaquePointer?
-        guard sqlite3_open(DatabaseManager.databaseURL.path, &_db) == SQLITE_OK else
+        // SQLite.swift: Create connection (replaces sqlite3_open)
+        guard let _db = try? Connection(DatabaseManager.databaseURL.path) else
         { 
             return 
         }
-        defer 
-        { 
-            if let _db
-            { 
-                sqlite3_close(_db)
-            } 
-        }
-        _ = sqlite3_exec(_db, "PRAGMA foreign_keys = ON;", nil, nil, nil)
+        // SQLite.swift: Execute PRAGMA using db.run() (replaces sqlite3_exec)
+        try? _db.run("PRAGMA foreign_keys = ON;")
         
         // update set progress with aggregated data
         updateSetProgressStats(userId: _userId, setId: _setId, db: _db)
@@ -482,131 +490,217 @@ struct MemoryLadder: View
         updateUserSetProgress(userId: _userId, setId: _setId, avgTimeTaken: _avgTimeTaken, db: _db)
     }
     
+    // SQLite.swift: Converted to use Connection? and db.prepare()/db.run()
     // update set progress statistics from flashcard_progress data
-    private func updateSetProgressStats(userId: Int, setId: Int, db: OpaquePointer?)
+    private func updateSetProgressStats(userId: Int, setId: Int, db: Connection?)
     {
         guard let _db = db else
         {
             return
         }
         
-        var _stmt: OpaquePointer?
-        
+        // SQLite.swift: Use db.prepare() to execute SELECT and iterate rows (replaces sqlite3_prepare_v2/sqlite3_step)
         var _setTotalAttempts: Int64 = 0
         var _setCorrectAttempts: Int64 = 0
         var _setAvgDifficulty: Double = 0.0
         
-        let _aggSQL = """
-            SELECT 
-                IFNULL(SUM(total_attempts),0),
-                IFNULL(SUM(correct_attempts),0),
-                IFNULL(AVG(NULLIF(avg_difficulty,0.0)),0.0)
-            FROM flashcard_progress p
-            JOIN flashcards f ON f.id = p.flashcard_id
-            WHERE p.user_id=? AND f.set_id=?;
-        """
-        
-        if sqlite3_prepare_v2(_db, _aggSQL, -1, &_stmt, nil) == SQLITE_OK
+        // get all flashcard IDs for this set
+        var _flashcardIds: [Int64] = []
+        let _getFlashcardIdsSQL = "SELECT id FROM flashcards WHERE set_id=?;"
+        if let _stmt = try? _db.prepare(_getFlashcardIdsSQL, setId)
         {
-            sqlite3_bind_int64(_stmt, 1, sqlite3_int64(userId))
-            sqlite3_bind_int64(_stmt, 2, sqlite3_int64(setId))
-            if sqlite3_step(_stmt) == SQLITE_ROW
+            for _row in _stmt
             {
-                _setTotalAttempts = sqlite3_column_int64(_stmt, 0)
-                _setCorrectAttempts = sqlite3_column_int64(_stmt, 1)
-                _setAvgDifficulty = sqlite3_column_double(_stmt, 2)
+                // SQLite.swift: Read column value using row index (replaces sqlite3_column_int64)
+                if let _id = _row[0] as? Int64
+                {
+                    _flashcardIds.append(_id)
+                }
+                else if let _id = _row[0] as? Int
+                {
+                    _flashcardIds.append(Int64(_id))
+                }
             }
-            sqlite3_finalize(_stmt)
         }
         
+        // SQLite.swift: Use db.prepare() to execute SELECT and get first row (replaces sqlite3_prepare_v2/sqlite3_step)
+        // calculate totals for each flashcard
+        var _totalSum: Int64 = 0
+        var _correctSum: Int64 = 0
+        var _difficultySum: Double = 0.0
+        var _difficultyCount: Int64 = 0
+        
+        for _flashcardId in _flashcardIds
+        {
+            let _getProgressSQL = "SELECT total_attempts, correct_attempts, avg_difficulty FROM flashcard_progress WHERE user_id=? AND flashcard_id=? LIMIT 1;"
+            let _progressStmt = try? _db.prepare(_getProgressSQL, userId, _flashcardId)
+            if let _row = _progressStmt?.makeIterator().next()
+            {
+                // SQLite.swift: Read column values using row index (replaces sqlite3_column_int64/sqlite3_column_double)
+                var _attempts: Int64 = 0
+                if let _a = _row[0] as? Int64
+                {
+                    _attempts = _a
+                }
+                else if let _a = _row[0] as? Int
+                {
+                    _attempts = Int64(_a)
+                }
+                
+                var _correct: Int64 = 0
+                if let _c = _row[1] as? Int64
+                {
+                    _correct = _c
+                }
+                else if let _c = _row[1] as? Int
+                {
+                    _correct = Int64(_c)
+                }
+                
+                var _difficulty: Double = 0.0
+                if let _d = _row[2] as? Double
+                {
+                    _difficulty = _d
+                }
+                else if let _d = _row[2] as? Int64
+                {
+                    _difficulty = Double(_d)
+                }
+                else if let _d = _row[2] as? Int
+                {
+                    _difficulty = Double(_d)
+                }
+                
+                _totalSum += _attempts
+                _correctSum += _correct
+                if _difficulty > 0.0
+                {
+                    _difficultySum += _difficulty
+                    _difficultyCount += 1
+                }
+            }
+        }
+        
+        _setTotalAttempts = _totalSum
+        _setCorrectAttempts = _correctSum
+        if _difficultyCount > 0
+        {
+            _setAvgDifficulty = _difficultySum / Double(_difficultyCount)
+        }
+        else
+        {
+            _setAvgDifficulty = 0.0
+        }
+        
+        // SQLite.swift: Use db.prepare() to execute SELECT and get first row (replaces sqlite3_prepare_v2/sqlite3_step)
+        // calculate due cards for this set
         var _dueToday: Int64 = 0
-        let _dueSQL = """
-            SELECT 
-                SUM(CASE WHEN p.next_due_at IS NULL OR date(p.next_due_at) = date('now') THEN 1 ELSE 0 END) AS due_today
-            FROM flashcard_progress p
-            JOIN flashcards f ON f.id = p.flashcard_id
-            WHERE p.user_id=? AND f.set_id=?;
-        """
+        let _now = ISO8601DateFormatter().string(from: Date())
         
-        if sqlite3_prepare_v2(_db, _dueSQL, -1, &_stmt, nil) == SQLITE_OK
+        for _flashcardId in _flashcardIds
         {
-            sqlite3_bind_int64(_stmt, 1, sqlite3_int64(userId))
-            sqlite3_bind_int64(_stmt, 2, sqlite3_int64(setId))
-            if sqlite3_step(_stmt) == SQLITE_ROW
+            let _getDueSQL = "SELECT next_due_at FROM flashcard_progress WHERE user_id=? AND flashcard_id=? LIMIT 1;"
+            let _dueStmt = try? _db.prepare(_getDueSQL, userId, _flashcardId)
+            if let _row = _dueStmt?.makeIterator().next()
             {
-                _dueToday = sqlite3_column_int64(_stmt, 0)
+                // SQLite.swift: Read column value using row index (replaces sqlite3_column_text)
+                if let _dueAt = _row[0] as? String
+                {
+                    if _dueAt <= _now
+                    {
+                        _dueToday += 1
+                    }
+                }
+                else
+                {
+                    // NULL means card is due
+                    _dueToday += 1
+                }
             }
-            sqlite3_finalize(_stmt)
+            else
+            {
+                // no progress record means card is due
+                _dueToday += 1
+            }
         }
         
-        let _upsertSQL = """
-            INSERT INTO set_progress (user_id, set_id, last_reviewed_at, total_attempts, correct_attempts, avg_difficulty, cards_due_today)
-            VALUES (?,?,?,?,?,?,?)
-            ON CONFLICT(user_id, set_id) DO UPDATE SET
-                last_reviewed_at=excluded.last_reviewed_at,
-                total_attempts=excluded.total_attempts,
-                correct_attempts=excluded.correct_attempts,
-                avg_difficulty=excluded.avg_difficulty,
-                cards_due_today=excluded.cards_due_today;
-        """
-        
-        if sqlite3_prepare_v2(_db, _upsertSQL, -1, &_stmt, nil) == SQLITE_OK
+        // SQLite.swift: Use db.prepare() to execute SELECT and get first row (replaces sqlite3_prepare_v2/sqlite3_step)
+        // simple upsert for set_progress - check if exists first
+        var _setProgressExists = false
+        let _checkExistsSQL = "SELECT id FROM set_progress WHERE user_id=? AND set_id=? LIMIT 1;"
+        let _checkStmt = try? _db.prepare(_checkExistsSQL, userId, setId)
+        if let _row = _checkStmt?.makeIterator().next()
         {
-            let _now = ISO8601DateFormatter().string(from: Date())
-            sqlite3_bind_int64(_stmt, 1, sqlite3_int64(userId))
-            sqlite3_bind_int64(_stmt, 2, sqlite3_int64(setId))
-            sqlite3_bind_text(_stmt, 3, (_now as NSString).utf8String, -1, SQLITE_TRANSIENT)
-            sqlite3_bind_int64(_stmt, 4, _setTotalAttempts)
-            sqlite3_bind_int64(_stmt, 5, _setCorrectAttempts)
-            sqlite3_bind_double(_stmt, 6, _setAvgDifficulty)
-            sqlite3_bind_int64(_stmt, 7, _dueToday)
-            _ = sqlite3_step(_stmt)
-            sqlite3_finalize(_stmt)
+            _setProgressExists = true
+        }
+        
+        // SQLite.swift: Use db.run() with parameter binding (replaces sqlite3_prepare_v2/sqlite3_bind_*/sqlite3_step)
+        if _setProgressExists
+        {
+            // update existing record
+            let _updateSQL = "UPDATE set_progress SET last_reviewed_at=?, total_attempts=?, correct_attempts=?, avg_difficulty=?, cards_due_today=? WHERE user_id=? AND set_id=?;"
+            try? _db.run(_updateSQL, _now, _setTotalAttempts, _setCorrectAttempts, _setAvgDifficulty, _dueToday, userId, setId)
+        }
+        else
+        {
+            // insert new record
+            let _insertSQL = "INSERT INTO set_progress (user_id, set_id, last_reviewed_at, total_attempts, correct_attempts, avg_difficulty, cards_due_today) VALUES (?,?,?,?,?,?,?);"
+            try? _db.run(_insertSQL, userId, setId, _now, _setTotalAttempts, _setCorrectAttempts, _setAvgDifficulty, _dueToday)
         }
     }
     
+    // SQLite.swift: Converted to use Connection? and db.prepare()/db.run()
     // update user set progress with average time taken
-    private func updateUserSetProgress(userId: Int, setId: Int, avgTimeTaken: Double, db: OpaquePointer?)
+    private func updateUserSetProgress(userId: Int, setId: Int, avgTimeTaken: Double, db: Connection?)
     {
         guard let _db = db else
         {
             return
         }
         
-        var _stmt: OpaquePointer?
-        
+        // SQLite.swift: Use db.prepare() to execute SELECT and get first row (replaces sqlite3_prepare_v2/sqlite3_step)
         // count actual sessions from ladder_sessions table
         let _countSQL = "SELECT COUNT(*) FROM ladder_sessions WHERE user_id=? AND set_id=?;"
         var _actualSessionsCount = 0
         
-        if sqlite3_prepare_v2(_db, _countSQL, -1, &_stmt, nil) == SQLITE_OK
+        let _countStmt = try? _db.prepare(_countSQL, userId, setId)
+        if let _row = _countStmt?.makeIterator().next()
         {
-            sqlite3_bind_int64(_stmt, 1, sqlite3_int64(userId))
-            sqlite3_bind_int64(_stmt, 2, sqlite3_int64(setId))
-            
-            if sqlite3_step(_stmt) == SQLITE_ROW
+            // SQLite.swift: Read column value using row index (replaces sqlite3_column_int64)
+            if let _count = _row[0] as? Int64
             {
-                _actualSessionsCount = Int(sqlite3_column_int64(_stmt, 0))
+                _actualSessionsCount = Int(_count)
             }
-            sqlite3_finalize(_stmt)
+            else if let _count = _row[0] as? Int
+            {
+                _actualSessionsCount = _count
+            }
         }
         
+        // SQLite.swift: Use db.prepare() to execute SELECT and get first row (replaces sqlite3_prepare_v2/sqlite3_step)
         let _selectSQL = "SELECT avg_time_taken_ML FROM set_progress WHERE user_id=? AND set_id=? LIMIT 1;"
-        
         var _existingAvgTimeTaken = 0.0
         var _existingRecordFound = false
         
-        if sqlite3_prepare_v2(_db, _selectSQL, -1, &_stmt, nil) == SQLITE_OK
+        let _selectStmt = try? _db.prepare(_selectSQL, userId, setId)
+        if let _row = _selectStmt?.makeIterator().next()
         {
-            sqlite3_bind_int64(_stmt, 1, sqlite3_int64(userId))
-            sqlite3_bind_int64(_stmt, 2, sqlite3_int64(setId))
-            
-            if sqlite3_step(_stmt) == SQLITE_ROW
+            // SQLite.swift: Read column value using row index (replaces sqlite3_column_double)
+            if let _avg = _row[0] as? Double
             {
-                _existingAvgTimeTaken = sqlite3_column_double(_stmt, 0)
+                _existingAvgTimeTaken = _avg
                 _existingRecordFound = true
             }
-            sqlite3_finalize(_stmt)
+            else if let _avg = _row[0] as? Int64
+            {
+                _existingAvgTimeTaken = Double(_avg)
+                _existingRecordFound = true
+            }
+            else if let _avg = _row[0] as? Int
+            {
+                _existingAvgTimeTaken = Double(_avg)
+                _existingRecordFound = true
+            }
         }
         
         let _newAvgTimeTaken: Double
@@ -620,28 +714,20 @@ struct MemoryLadder: View
             _newAvgTimeTaken = avgTimeTaken
         }
         
-        let _upsertSQL = """
-            INSERT INTO set_progress (
-                user_id, set_id, avg_time_taken_ML, sessions_count_ML, last_reviewed_at
-            ) VALUES (?, ?, ?, ?, ?)
-            ON CONFLICT(user_id, set_id) DO UPDATE SET
-                avg_time_taken_ML = excluded.avg_time_taken_ML,
-                sessions_count_ML = excluded.sessions_count_ML,
-                last_reviewed_at = excluded.last_reviewed_at
-        """
+        // SQLite.swift: Use db.run() with parameter binding (replaces sqlite3_prepare_v2/sqlite3_bind_*/sqlite3_step)
+        let _now = ISO8601DateFormatter().string(from: Date())
         
-        if sqlite3_prepare_v2(_db, _upsertSQL, -1, &_stmt, nil) == SQLITE_OK
+        if _existingRecordFound
         {
-            let _now = ISO8601DateFormatter().string(from: Date())
-            
-            sqlite3_bind_int64(_stmt, 1, sqlite3_int64(userId))
-            sqlite3_bind_int64(_stmt, 2, sqlite3_int64(setId))
-            sqlite3_bind_double(_stmt, 3, _newAvgTimeTaken)
-            sqlite3_bind_int64(_stmt, 4, sqlite3_int64(_actualSessionsCount))
-            sqlite3_bind_text(_stmt, 5, (_now as NSString).utf8String, -1, SQLITE_TRANSIENT)
-            
-            _ = sqlite3_step(_stmt)
-            sqlite3_finalize(_stmt)
+            // update existing record
+            let _updateSQL = "UPDATE set_progress SET avg_time_taken_ML=?, sessions_count_ML=?, last_reviewed_at=? WHERE user_id=? AND set_id=?;"
+            try? _db.run(_updateSQL, _newAvgTimeTaken, _actualSessionsCount, _now, userId, setId)
+        }
+        else
+        {
+            // insert new record
+            let _insertSQL = "INSERT INTO set_progress (user_id, set_id, avg_time_taken_ML, sessions_count_ML, last_reviewed_at) VALUES (?, ?, ?, ?, ?);"
+            try? _db.run(_insertSQL, userId, setId, _newAvgTimeTaken, _actualSessionsCount, _now)
         }
     }
     

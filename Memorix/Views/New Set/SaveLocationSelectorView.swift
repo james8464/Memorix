@@ -84,7 +84,8 @@ public struct SaveLocationSelectorView: View
         }
         .frame(minWidth: 600, minHeight: 500, idealHeight: 560)
         .background(
-            ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)                .fill(.ultraThinMaterial)
+            ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)
+                .fill(AppColors.popupBackground)
                 .shadow(
                     color: AppColors.textShadowColor,
                     radius: 20,

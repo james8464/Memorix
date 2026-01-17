@@ -3,7 +3,7 @@
 import SwiftUI
 import Foundation
 
-struct TicTacToeOptionsSheet: View
+struct TicTacToeOptionsSheet: SwiftUI.View
 {
     let deckName: String
     @Binding var gameMode: TicTacToeGameMode
@@ -11,7 +11,7 @@ struct TicTacToeOptionsSheet: View
     var onCancel: () -> Void
     var onStart: () -> Void
 
-    var body: some View
+    var body: some SwiftUI.View
     {
         VStack(spacing: 16)
         {
@@ -172,7 +172,8 @@ struct TicTacToeOptionsSheet: View
         .padding(20)
         .frame(maxWidth: 400)
         .background(
-            ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)                .fill(.ultraThinMaterial)
+            ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)
+                .fill(AppColors.popupBackground)
         )
         .overlay(
             ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)                .stroke(AppColors.strongBorderColor, lineWidth: 1)
@@ -197,13 +198,4 @@ enum TicTacToeGameMode: String, CaseIterable
             return "Player vs Computer"
         }
     }
-}
-
-#Preview {
-    TicTacToeOptionsSheet(
-        deckName: "Sample Deck",
-        gameMode: .constant(.playerVsPlayer),
-        onCancel: {},
-        onStart: {}
-    )
 }

@@ -1,9 +1,7 @@
 // humanised
 
 import Foundation
-import SQLite3
-
-fileprivate let SQLITE_TRANSIENT = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
+import SQLite
 
 // uses Rasch model for adaptive question selection
 class TTTQuestionSelector
@@ -11,57 +9,35 @@ class TTTQuestionSelector
     func createFlashcardIdMapping(userId: Int, setId: Int, flashcards: [Flashcard]) -> [String: Int]
     {
         var _mapping: [String: Int] = [:]
-        
         do
         {
             _ = try DatabaseManager.ensureDatabaseExists()
+            let db = try Connection(DatabaseManager.databaseURL.path)
+            try db.run("PRAGMA foreign_keys = ON;")
+            let sql = "SELECT id FROM flashcards WHERE set_id=? AND term=? AND definition=? LIMIT 1;"
+            for _flashcard in flashcards
+            {
+                let _term = _flashcard.plainTerm
+                let _definition = _flashcard.plainDefinition
+                let _key = "\(_term)|\(_definition)"
+                do {
+                    let stmt = try db.prepare(sql, setId, _term, _definition)
+                    if let row = stmt.makeIterator().next(), let id64 = row[0] as? Int64 {
+                        _mapping[_key] = Int(id64)
+                    }
+                } catch {
+                    print("[TTT][QuestionSelector] Error fetching flashcard id: \(error)")
+                    // Return what we have so far
+                    return _mapping
+                }
+            }
         }
         catch
         {
             print("[TTT][QuestionSelector] Database initialization failed: \(error)")
             return [:]
         }
-        
-        var _db: OpaquePointer?
-        guard sqlite3_open(DatabaseManager.databaseURL.path, &_db) == SQLITE_OK
-        else
-        {
-            print("[TTT][QuestionSelector] Failed to open database")
-            return [:]
-        }
-        defer { if let _db { sqlite3_close(_db) } }
-        
-        _ = sqlite3_exec(_db, "PRAGMA foreign_keys = ON;", nil, nil, nil)
-        
-        for _flashcard in flashcards
-        {
-            let _term = _flashcard.plainTerm
-            let _definition = _flashcard.plainDefinition
-            let _key = "\(_term)|\(_definition)"
-            
-            // find flashcard ID in database
-            let _sql = "SELECT id FROM flashcards WHERE set_id=? AND term=? AND definition=? LIMIT 1;"
-            var _stmt: OpaquePointer?
-            
-            if sqlite3_prepare_v2(_db, _sql, -1, &_stmt, nil) == SQLITE_OK
-            {
-                sqlite3_bind_int64(_stmt, 1, sqlite3_int64(setId))
-                sqlite3_bind_text(_stmt, 2, (_term as NSString).utf8String, -1, SQLITE_TRANSIENT)
-                sqlite3_bind_text(_stmt, 3, (_definition as NSString).utf8String, -1, SQLITE_TRANSIENT)
-                
-                if sqlite3_step(_stmt) == SQLITE_ROW
-                {
-                    let _flashcardId = Int(sqlite3_column_int64(_stmt, 0))
-                    _mapping[_key] = _flashcardId
-                }
-                sqlite3_finalize(_stmt)
-            }
-        }
-        
-        #if DEBUG_TTT
-        print("[TTT][QuestionSelector] Created flashcard ID mapping: \(_mapping.count) cards")
-        #endif
-        
+
         return _mapping
     }
     
@@ -78,107 +54,106 @@ class TTTQuestionSelector
     func prefetchFlashcardData(userId: Int, setId: Int) -> [Int: SM2Snapshot]
     {
         var _snapshots: [Int: SM2Snapshot] = [:]
-        
         do
         {
             _ = try DatabaseManager.ensureDatabaseExists()
+            let db = try Connection(DatabaseManager.databaseURL.path)
+            try db.run("PRAGMA foreign_keys = ON;")
+
+            // get all flashcard IDs for this set
+            var _flashcardIds: [Int64] = []
+            let _getFlashcardIdsSQL = "SELECT id FROM flashcards WHERE set_id=?;"
+            do {
+                for row in try db.prepare(_getFlashcardIdsSQL, setId) {
+                    if let id64 = row[0] as? Int64 {
+                        _flashcardIds.append(id64)
+                    }
+                }
+            } catch {
+                print("[TTT][QuestionSelector] Error fetching flashcard ids: \(error)")
+                return _snapshots
+            }
+
+            // get progress for each flashcard
+            let _getProgressSQL = "SELECT next_due_at, interval_days, ease_factor, avg_difficulty, last_reviewed_at, total_attempts, correct_attempts FROM flashcard_progress WHERE flashcard_id=? AND user_id=? LIMIT 1;"
+            for _flashcardId in _flashcardIds
+            {
+                do {
+                    let stmt = try db.prepare(_getProgressSQL, _flashcardId, Int64(userId))
+                    if let row = stmt.makeIterator().next() {
+                        let _flashcardIdInt = Int(_flashcardId)
+                        // next_due_at
+                        var _nextDueAt: Date? = nil
+                        if let val = row[0] as? String {
+                            _nextDueAt = parseISO8601(val)
+                        }
+                        // interval_days
+                        var _intervalDays = 0
+                        if let v = row[1] as? Int64 {
+                            _intervalDays = Int(v)
+                        } else if let v = row[1] as? Int {
+                            _intervalDays = v
+                        }
+                        // ease_factor
+                        var _easeFactor = 2.5
+                        if let v = row[2] as? Double {
+                            _easeFactor = v
+                        } else if let v = row[2] as? Int64 {
+                            _easeFactor = Double(v)
+                        }
+                        // avg_difficulty
+                        var _avgDifficulty = 2.5
+                        if let v = row[3] as? Double {
+                            _avgDifficulty = v
+                        } else if let v = row[3] as? Int64 {
+                            _avgDifficulty = Double(v)
+                        }
+                        // last_reviewed_at
+                        var _lastReviewedAt: Date? = nil
+                        if let val = row[4] as? String {
+                            _lastReviewedAt = parseISO8601(val)
+                        }
+                        // total_attempts
+                        var _totalAttempts = 0
+                        if let v = row[5] as? Int64 {
+                            _totalAttempts = Int(v)
+                        } else if let v = row[5] as? Int {
+                            _totalAttempts = v
+                        }
+                        // correct_attempts
+                        var _correctAttempts = 0
+                        if let v = row[6] as? Int64 {
+                            _correctAttempts = Int(v)
+                        } else if let v = row[6] as? Int {
+                            _correctAttempts = v
+                        }
+                        let _snapshot = SM2Snapshot(
+                            flashcardId: _flashcardIdInt,
+                            nextDueAt: _nextDueAt,
+                            intervalDays: _intervalDays,
+                            easeFactor: _easeFactor,
+                            avgDifficulty: _avgDifficulty,
+                            lastReviewedAt: _lastReviewedAt,
+                            totalAttempts: _totalAttempts,
+                            correctAttempts: _correctAttempts
+                        )
+                        _snapshots[_flashcardIdInt] = _snapshot
+                    }
+                } catch {
+                    print("[TTT][QuestionSelector] Error fetching flashcard progress: \(error)")
+                    // Return what we have so far
+                    return _snapshots
+                }
+            }
         }
         catch
         {
             print("[TTT][QuestionSelector] Database initialization failed: \(error)")
             return [:]
         }
-        
-        var _db: OpaquePointer?
-        guard sqlite3_open(DatabaseManager.databaseURL.path, &_db) == SQLITE_OK
-        else
-        {
-            print("[TTT][QuestionSelector] Failed to open database")
-            return [:]
-        }
-        defer { if let _db { sqlite3_close(_db) } }
-        
-        _ = sqlite3_exec(_db, "PRAGMA foreign_keys = ON;", nil, nil, nil)
-        
-        let _sql = """
-            SELECT 
-                f.id, 
-                p.next_due_at, 
-                p.interval_days, 
-                p.ease_factor, 
-                p.avg_difficulty, 
-                p.last_reviewed_at,
-                p.total_attempts,
-                p.correct_attempts
-            FROM flashcards f
-            LEFT JOIN flashcard_progress p ON f.id = p.flashcard_id AND p.user_id = ?
-            WHERE f.set_id = ?;
-        """
-        
-        var _stmt: OpaquePointer?
-        if sqlite3_prepare_v2(_db, _sql, -1, &_stmt, nil) == SQLITE_OK
-        {
-            sqlite3_bind_int64(_stmt, 1, sqlite3_int64(userId))
-            sqlite3_bind_int64(_stmt, 2, sqlite3_int64(setId))
-            
-            while sqlite3_step(_stmt) == SQLITE_ROW
-            {
-                let _flashcardId = Int(sqlite3_column_int64(_stmt, 0))
-                
-                let _nextDueAt: Date?
-                if let _dueDateText = sqlite3_column_text(_stmt, 1)
-                {
-                    let _dueDateString = String(cString: _dueDateText)
-                    _nextDueAt = parseISO8601(_dueDateString)
-                }
-                else
-                {
-                    _nextDueAt = nil
-                }
-                
-                let _intervalDays = Int(sqlite3_column_int64(_stmt, 2))
-                let _easeFactor = sqlite3_column_double(_stmt, 3)
-                let _avgDifficulty = sqlite3_column_double(_stmt, 4)
-                
-                let _lastReviewedAt: Date?
-                if let _reviewedText = sqlite3_column_text(_stmt, 5)
-                {
-                    let _reviewedString = String(cString: _reviewedText)
-                    _lastReviewedAt = parseISO8601(_reviewedString)
-                }
-                else
-                {
-                    _lastReviewedAt = nil
-                }
-                
-                let _totalAttempts = Int(sqlite3_column_int64(_stmt, 6))
-                let _correctAttempts = Int(sqlite3_column_int64(_stmt, 7))
-                
-                let _snapshot = SM2Snapshot(
-                    flashcardId: _flashcardId,
-                    nextDueAt: _nextDueAt,
-                    intervalDays: _intervalDays,
-                    easeFactor: _easeFactor,
-                    avgDifficulty: _avgDifficulty,
-                    lastReviewedAt: _lastReviewedAt,
-                    totalAttempts: _totalAttempts,
-                    correctAttempts: _correctAttempts
-                )
-                
-                _snapshots[_flashcardId] = _snapshot
-            }
-            sqlite3_finalize(_stmt)
-        }
-        else
-        {
-            let _errMsg = String(cString: sqlite3_errmsg(_db))
-            print("[TTT][QuestionSelector] Failed to prepare prefetch query: \(_errMsg)")
-        }
-        
         #if DEBUG_TTT
         print("[TTT][QuestionSelector] Prefetched \(_snapshots.count) flashcard snapshots for set \(setId)")
         #endif
-        
         return _snapshots
     }
     

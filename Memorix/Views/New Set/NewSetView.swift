@@ -465,10 +465,6 @@ struct NewSetView: View
                         Spacer()
                         Menu
                         {
-                            Button("Share", systemImage: "square.and.arrow.up")
-                            {
-                                NewSetActions.shareSet()
-                            }
                             Button("Export", systemImage: "arrow.up.doc")
                             {
                                 exportCurrentSet()
@@ -1795,6 +1791,7 @@ private struct CardDraftRow: View
                 TextEditor(text: $term, selection: $termSelection)
                     .frame(minHeight: 28)
                     .font(.system(size: 18))
+                    .foregroundStyle(AppColors.primaryText)
                     .focused($focused, equals: .term)
                     .onChange(of: term) { _, newValue in 
                         onChanged?()
@@ -1821,6 +1818,7 @@ private struct CardDraftRow: View
                 TextEditor(text: $definition, selection: $defSelection)
                     .frame(minHeight: 28)
                     .font(.system(size: 18))
+                    .foregroundStyle(AppColors.primaryText)
                     .focused($focused, equals: .def)
                     .onChange(of: definition) { _, newValue in 
                         onChanged?()

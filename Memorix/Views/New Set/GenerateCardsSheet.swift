@@ -66,6 +66,7 @@ struct GenerateCardsSheet: View
                                 ProgressView(value: modelDownloadProgress)
                                     .progressViewStyle(.linear)
                                     .tint(AppColors.accentColor)
+                                    .frame(width: 400)
                                 
                                 HStack
                                 {
@@ -77,6 +78,7 @@ struct GenerateCardsSheet: View
                                         .font(.subheadline.monospacedDigit())
                                         .foregroundStyle(AppColors.textOpacity80)
                                 }
+                                .frame(width: 400)
                             }
                             .padding(.horizontal, 4)
                         }
@@ -168,7 +170,8 @@ struct GenerateCardsSheet: View
             }
             .frame(width: 600, height: 600)
             .background(
-                ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)                    .fill(.ultraThinMaterial)
+                ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)
+                    .fill(AppColors.popupBackground)
             )
             .overlay(
                 Group

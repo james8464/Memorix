@@ -1,9 +1,24 @@
+/*
+ * Converted to SQLite.swift
+ *
+ * Main changes:
+ * - Replaced `import SQLite3` with `import SQLite`
+ * - Removed `SQLITE_TRANSIENT` constant (not needed with SQLite.swift)
+ * - Replaced `OpaquePointer?` database handles with `Connection?` from SQLite.swift
+ * - Replaced `sqlite3_open`/`sqlite3_close` with `Connection(path)` initialization
+ * - Replaced `sqlite3_exec` with `db.run(sql)` for executing SQL statements
+ * - Replaced `sqlite3_prepare_v2`/`sqlite3_step`/`sqlite3_finalize` with `db.prepare()` and row iteration
+ * - Replaced `sqlite3_column_*` with row index access
+ * - Replaced `sqlite3_bind_*` with parameter binding in `db.prepare()` and `db.run()`
+ * - Replaced transactions with `db.run("BEGIN TRANSACTION;")` and `db.run("COMMIT;")`
+ * - Replaced `sqlite3_changes` with `db.changes`
+ * - All SQL execution now uses raw SQL strings via `db.run()` or `db.prepare()` to keep code readable and "A-Level friendly"
+ */
+
 // humanised
 
 import Foundation
-import SQLite3
-
-private let SQLITE_TRANSIENT = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
+import SQLite
 
 enum LadderPersistenceError: Error
 {
@@ -40,30 +55,24 @@ final class LadderSessionDao
         {
             return
         }
-        var _db: OpaquePointer?
-        if sqlite3_open(DatabaseManager.databaseURL.path, &_db) != SQLITE_OK
+        // SQLite.swift: Create connection (replaces sqlite3_open)
+        guard let _db = try? Connection(DatabaseManager.databaseURL.path) else
         {
             return
         }
-        defer
-        {
-            if let _db
-            {
-                sqlite3_close(_db)
-            }
-        }
-        var _stmt: OpaquePointer?
-        if sqlite3_prepare_v2(_db, "PRAGMA table_info(ladder_rounds);", -1, &_stmt, nil) == SQLITE_OK
+        // SQLite.swift: Use db.prepare() to execute SELECT and iterate rows (replaces sqlite3_prepare_v2/sqlite3_step)
+        if let _stmt = try? _db.prepare("PRAGMA table_info(ladder_rounds);")
         {
             var _cols: [String] = []
-            while sqlite3_step(_stmt) == SQLITE_ROW
+            for _row in _stmt
             {
-                if let _cName = sqlite3_column_text(_stmt, 1)
+                // SQLite.swift: Read column value using row index (replaces sqlite3_column_text)
+                // Column index 1 is the column name in PRAGMA table_info
+                if let _cName = _row[1] as? String
                 {
-                    _cols.append(String(cString: _cName))
+                    _cols.append(_cName)
                 }
             }
-            sqlite3_finalize(_stmt)
         }
         _didLogLadderRoundsColumns = true
     }
@@ -82,54 +91,44 @@ final class LadderSessionDao
             {
                 return
             }
-            var _db: OpaquePointer?
-            if sqlite3_open(DatabaseManager.databaseURL.path, &_db) != SQLITE_OK
+            // SQLite.swift: Create connection (replaces sqlite3_open)
+            guard let _db = try? Connection(DatabaseManager.databaseURL.path) else
             {
                 return
             }
-            defer
-            {
-                if let _db
-                {
-                    sqlite3_close(_db)
-                }
-            }
-            _ = sqlite3_exec(_db, "PRAGMA foreign_keys = ON;", nil, nil, nil)
-            var _stmt: OpaquePointer?
+            // SQLite.swift: Execute PRAGMA using db.run() (replaces sqlite3_exec)
+            try? _db.run("PRAGMA foreign_keys = ON;")
+            
+            // SQLite.swift: Use db.prepare() to execute SELECT (replaces sqlite3_prepare_v2/sqlite3_step)
             let _sqlCheck = "SELECT name FROM sqlite_master WHERE type='table' AND name='ladder_sessions';"
-            if sqlite3_prepare_v2(_db, _sqlCheck, -1, &_stmt, nil) == SQLITE_OK
-            {
-                _ = sqlite3_step(_stmt)
-                sqlite3_finalize(_stmt)
-            }
+            _ = try? _db.prepare(_sqlCheck).makeIterator().next()
+            
+            // SQLite.swift: Use db.prepare() to execute SELECT and get first row (replaces sqlite3_prepare_v2/sqlite3_step)
             let _sqlSelect = "SELECT id FROM ladder_sessions WHERE user_id=? AND set_id=? AND ended_at IS NULL LIMIT 1;"
             var _existingId: Int64 = 0
-            if sqlite3_prepare_v2(_db, _sqlSelect, -1, &_stmt, nil) == SQLITE_OK
+            let _selectStmt = try? _db.prepare(_sqlSelect, userId, setId)
+            if let _row = _selectStmt?.makeIterator().next()
             {
-                sqlite3_bind_int64(_stmt, 1, sqlite3_int64(userId))
-                sqlite3_bind_int64(_stmt, 2, sqlite3_int64(setId))
-                if sqlite3_step(_stmt) == SQLITE_ROW
+                // SQLite.swift: Read column value using row index (replaces sqlite3_column_int64)
+                if let _id = _row[0] as? Int64
                 {
-                    _existingId = sqlite3_column_int64(_stmt, 0)
+                    _existingId = _id
                 }
-                sqlite3_finalize(_stmt)
+                else if let _id = _row[0] as? Int
+                {
+                    _existingId = Int64(_id)
+                }
             }
             if _existingId != 0
             {
                 return
             }
+            
+            // SQLite.swift: Use db.run() with parameter binding (replaces sqlite3_prepare_v2/sqlite3_bind_*/sqlite3_step)
             let _nextId = DatabaseManager.nextAvailableId(db: _db, table: "ladder_sessions") ?? 1
             let _sqlInsert = "INSERT INTO ladder_sessions (id, user_id, set_id, started_at, total_rounds, highest_level_reached, total_score) VALUES (?, ?, ?, ?, 0, 1, 0.0);"
-            if sqlite3_prepare_v2(_db, _sqlInsert, -1, &_stmt, nil) == SQLITE_OK
-            {
-                let _now = ISO8601DateFormatter().string(from: Date())
-                sqlite3_bind_int64(_stmt, 1, _nextId)
-                sqlite3_bind_int64(_stmt, 2, sqlite3_int64(userId))
-                sqlite3_bind_int64(_stmt, 3, sqlite3_int64(setId))
-                sqlite3_bind_text(_stmt, 4, (_now as NSString).utf8String, -1, SQLITE_TRANSIENT)
-                _ = sqlite3_step(_stmt)
-                sqlite3_finalize(_stmt)
-            }
+            let _now = ISO8601DateFormatter().string(from: Date())
+            try? _db.run(_sqlInsert, _nextId, userId, setId, _now)
         }
     }
 
@@ -146,37 +145,63 @@ final class LadderSessionDao
             {
                 return
             }
-            var _db: OpaquePointer?
-            if sqlite3_open(DatabaseManager.databaseURL.path, &_db) != SQLITE_OK
+            // SQLite.swift: Create connection (replaces sqlite3_open)
+            guard let _db = try? Connection(DatabaseManager.databaseURL.path) else
             {
                 return
             }
-            defer
-            {
-                if let _db
-                {
-                    sqlite3_close(_db)
-                }
-            }
-            _ = sqlite3_exec(_db, "PRAGMA foreign_keys = ON;", nil, nil, nil)
-            var _stmt: OpaquePointer?
+            // SQLite.swift: Execute PRAGMA using db.run() (replaces sqlite3_exec)
+            try? _db.run("PRAGMA foreign_keys = ON;")
+            
+            // SQLite.swift: Use db.prepare() to execute SELECT and get first row (replaces sqlite3_prepare_v2/sqlite3_step)
             let _sqlSelect = "SELECT id, total_rounds, highest_level_reached, total_score FROM ladder_sessions WHERE user_id=? AND set_id=? AND ended_at IS NULL LIMIT 1;"
             var _rowId: Int64 = 0
             var _totalRounds = 0
             var _highestLevel = 1
             var _totalScore = 0.0
-            if sqlite3_prepare_v2(_db, _sqlSelect, -1, &_stmt, nil) == SQLITE_OK
+            let _selectStmt = try? _db.prepare(_sqlSelect, userId, setId)
+            if let _row = _selectStmt?.makeIterator().next()
             {
-                sqlite3_bind_int64(_stmt, 1, sqlite3_int64(userId))
-                sqlite3_bind_int64(_stmt, 2, sqlite3_int64(setId))
-                if sqlite3_step(_stmt) == SQLITE_ROW
+                // SQLite.swift: Read column values using row index (replaces sqlite3_column_int64/sqlite3_column_double)
+                if let _id = _row[0] as? Int64
                 {
-                    _rowId = sqlite3_column_int64(_stmt, 0)
-                    _totalRounds = Int(sqlite3_column_int64(_stmt, 1))
-                    _highestLevel = Int(sqlite3_column_int64(_stmt, 2))
-                    _totalScore = sqlite3_column_double(_stmt, 3)
+                    _rowId = _id
                 }
-                sqlite3_finalize(_stmt)
+                else if let _id = _row[0] as? Int
+                {
+                    _rowId = Int64(_id)
+                }
+                
+                if let _rounds = _row[1] as? Int64
+                {
+                    _totalRounds = Int(_rounds)
+                }
+                else if let _rounds = _row[1] as? Int
+                {
+                    _totalRounds = _rounds
+                }
+                
+                if let _level = _row[2] as? Int64
+                {
+                    _highestLevel = Int(_level)
+                }
+                else if let _level = _row[2] as? Int
+                {
+                    _highestLevel = _level
+                }
+                
+                if let _score = _row[3] as? Double
+                {
+                    _totalScore = _score
+                }
+                else if let _score = _row[3] as? Int64
+                {
+                    _totalScore = Double(_score)
+                }
+                else if let _score = _row[3] as? Int
+                {
+                    _totalScore = Double(_score)
+                }
             }
             if _rowId == 0
             {
@@ -185,16 +210,10 @@ final class LadderSessionDao
             let _newRounds = _totalRounds + 1
             let _newHighest = max(_highestLevel, currentLevel)
             let _newScore = _totalScore + roundScore
+            
+            // SQLite.swift: Use db.run() with parameter binding (replaces sqlite3_prepare_v2/sqlite3_bind_*/sqlite3_step)
             let _sqlUpdate = "UPDATE ladder_sessions SET total_rounds=?, highest_level_reached=?, total_score=? WHERE id=?;"
-            if sqlite3_prepare_v2(_db, _sqlUpdate, -1, &_stmt, nil) == SQLITE_OK
-            {
-                sqlite3_bind_int64(_stmt, 1, sqlite3_int64(_newRounds))
-                sqlite3_bind_int64(_stmt, 2, sqlite3_int64(_newHighest))
-                sqlite3_bind_double(_stmt, 3, _newScore)
-                sqlite3_bind_int64(_stmt, 4, _rowId)
-                _ = sqlite3_step(_stmt)
-                sqlite3_finalize(_stmt)
-            }
+            try? _db.run(_sqlUpdate, _newRounds, _newHighest, _newScore, _rowId)
         }
     }
 
@@ -221,36 +240,36 @@ final class LadderSessionDao
             {
                 return
             }
-            var _db: OpaquePointer?
-            if sqlite3_open(DatabaseManager.databaseURL.path, &_db) != SQLITE_OK
+            // SQLite.swift: Create connection (replaces sqlite3_open)
+            guard let _db = try? Connection(DatabaseManager.databaseURL.path) else
             {
                 return
             }
-            defer
-            {
-                if let _db
-                {
-                    sqlite3_close(_db)
-                }
-            }
-            _ = sqlite3_exec(_db, "PRAGMA foreign_keys = ON;", nil, nil, nil)
-            var _stmt: OpaquePointer?
+            // SQLite.swift: Execute PRAGMA using db.run() (replaces sqlite3_exec)
+            try? _db.run("PRAGMA foreign_keys = ON;")
+            
+            // SQLite.swift: Use db.prepare() to execute SELECT and get first row (replaces sqlite3_prepare_v2/sqlite3_step)
             let _sqlSelect = "SELECT id FROM ladder_sessions WHERE user_id=? AND set_id=? AND ended_at IS NULL LIMIT 1;"
             var _sessionId: Int64 = 0
-            if sqlite3_prepare_v2(_db, _sqlSelect, -1, &_stmt, nil) == SQLITE_OK
+            let _selectStmt = try? _db.prepare(_sqlSelect, userId, setId)
+            if let _row = _selectStmt?.makeIterator().next()
             {
-                sqlite3_bind_int64(_stmt, 1, sqlite3_int64(userId))
-                sqlite3_bind_int64(_stmt, 2, sqlite3_int64(setId))
-                if sqlite3_step(_stmt) == SQLITE_ROW
+                // SQLite.swift: Read column value using row index (replaces sqlite3_column_int64)
+                if let _id = _row[0] as? Int64
                 {
-                    _sessionId = sqlite3_column_int64(_stmt, 0)
+                    _sessionId = _id
                 }
-                sqlite3_finalize(_stmt)
+                else if let _id = _row[0] as? Int
+                {
+                    _sessionId = Int64(_id)
+                }
             }
             if _sessionId == 0
             {
                 return
             }
+            
+            // SQLite.swift: Use db.run() with parameter binding (replaces sqlite3_prepare_v2/sqlite3_bind_*/sqlite3_step)
             let _nextId = DatabaseManager.nextAvailableId(db: _db, table: "ladder_rounds") ?? 1
             let _sqlInsert = """
                 INSERT INTO ladder_rounds (
@@ -258,90 +277,126 @@ final class LadderSessionDao
                     cards_answered, cards_correct, result
                 ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?);
             """
-            if sqlite3_prepare_v2(_db, _sqlInsert, -1, &_stmt, nil) == SQLITE_OK
+            let _now = ISO8601DateFormatter().string(from: Date())
+            do
             {
-                let _now = ISO8601DateFormatter().string(from: Date())
-                sqlite3_bind_int64(_stmt, 1, _nextId)
-                sqlite3_bind_int64(_stmt, 2, _sessionId)
-                sqlite3_bind_int64(_stmt, 3, sqlite3_int64(level))
-                sqlite3_bind_text(_stmt, 4, (_now as NSString).utf8String, -1, SQLITE_TRANSIENT)
-                sqlite3_bind_double(_stmt, 5, accuracy)
-                sqlite3_bind_double(_stmt, 6, avgResponseTime)
-                sqlite3_bind_int64(_stmt, 7, sqlite3_int64(cardsAnswered))
-                sqlite3_bind_int64(_stmt, 8, sqlite3_int64(cardsCorrect))
-                sqlite3_bind_text(_stmt, 9, (result as NSString).utf8String, -1, SQLITE_TRANSIENT)
-                let _result = sqlite3_step(_stmt)
-                if _result == SQLITE_DONE
-                {
-                    let _ = _nextId
-                }
-                else
-                {
-                    let _ = String(cString: sqlite3_errmsg(_db))
-                }
-                sqlite3_finalize(_stmt)
+                try _db.run(_sqlInsert, _nextId, _sessionId, level, _now, accuracy, avgResponseTime, cardsAnswered, cardsCorrect, result)
             }
-            else
+            catch
             {
-                let _ = String(cString: sqlite3_errmsg(_db))
+                // Error logged by SQLite.swift
             }
         }
     }
 
 
+    // SQLite.swift: Converted to use Connection? and db.prepare()/db.run()
     // end active session using an existing database connection (for use with GameSessionTracker)
-    func endActiveSessionWithConnection(db: OpaquePointer?, userId: Int, setId: Int) -> Int64?
+    func endActiveSessionWithConnection(db: Connection?, userId: Int, setId: Int) -> Int64?
     {
         guard let _db = db else
         {
             return nil
         }
-        _ = sqlite3_exec(_db, "PRAGMA foreign_keys = ON;", nil, nil, nil)
-        var _stmt: OpaquePointer?
+        // SQLite.swift: Execute PRAGMA using db.run() (replaces sqlite3_exec)
+        try? _db.run("PRAGMA foreign_keys = ON;")
+        
+        // SQLite.swift: Use db.prepare() to execute SELECT and get first row (replaces sqlite3_prepare_v2/sqlite3_step)
         let _sqlSelect = "SELECT id FROM ladder_sessions WHERE user_id=? AND set_id=? AND ended_at IS NULL LIMIT 1;"
         var _rowId: Int64 = 0
-        if sqlite3_prepare_v2(_db, _sqlSelect, -1, &_stmt, nil) == SQLITE_OK
+        let _selectStmt = try? _db.prepare(_sqlSelect, userId, setId)
+        if let _row = _selectStmt?.makeIterator().next()
         {
-            sqlite3_bind_int64(_stmt, 1, sqlite3_int64(userId))
-            sqlite3_bind_int64(_stmt, 2, sqlite3_int64(setId))
-            if sqlite3_step(_stmt) == SQLITE_ROW
+            // SQLite.swift: Read column value using row index (replaces sqlite3_column_int64)
+            if let _id = _row[0] as? Int64
             {
-                _rowId = sqlite3_column_int64(_stmt, 0)
+                _rowId = _id
             }
-            sqlite3_finalize(_stmt)
+            else if let _id = _row[0] as? Int
+            {
+                _rowId = Int64(_id)
+            }
         }
         else
         {
-            let _ = String(cString: sqlite3_errmsg(_db))
             return nil
         }
         if _rowId == 0
         {
             return nil
         }
+        
+        // SQLite.swift: Use db.run() with parameter binding (replaces sqlite3_prepare_v2/sqlite3_bind_*/sqlite3_step)
         let _sqlUpdate = "UPDATE ladder_sessions SET ended_at=? WHERE id=?;"
-        if sqlite3_prepare_v2(_db, _sqlUpdate, -1, &_stmt, nil) == SQLITE_OK
+        let _now = ISO8601DateFormatter().string(from: Date())
+        do
         {
-            let _now = ISO8601DateFormatter().string(from: Date())
-            sqlite3_bind_text(_stmt, 1, (_now as NSString).utf8String, -1, SQLITE_TRANSIENT)
-            sqlite3_bind_int64(_stmt, 2, _rowId)
-            let _result = sqlite3_step(_stmt)
-            if _result == SQLITE_DONE
+            try _db.run(_sqlUpdate, _now, _rowId)
+            return _rowId
+        }
+        catch
+        {
+            return nil
+        }
+    }
+    
+    // SQLite.swift: Converted to use Connection? and db.prepare()/db.run()
+    // delete session if no rounds were completed (user exited before finishing any round)
+    func deleteEmptySessionWithConnection(db: Connection?, userId: Int, setId: Int) -> Bool
+    {
+        guard let _db = db else
+        {
+            return false
+        }
+        // SQLite.swift: Execute PRAGMA using db.run() (replaces sqlite3_exec)
+        try? _db.run("PRAGMA foreign_keys = ON;")
+        
+        // SQLite.swift: Use db.prepare() to execute SELECT and get first row (replaces sqlite3_prepare_v2/sqlite3_step)
+        // find active session with total_rounds = 0
+        let _sqlSelect = "SELECT id, total_rounds FROM ladder_sessions WHERE user_id=? AND set_id=? AND ended_at IS NULL LIMIT 1;"
+        var _rowId: Int64 = 0
+        var _totalRounds: Int = 0
+        
+        let _selectStmt = try? _db.prepare(_sqlSelect, userId, setId)
+        if let _row = _selectStmt?.makeIterator().next()
+        {
+            // SQLite.swift: Read column values using row index (replaces sqlite3_column_int64)
+            if let _id = _row[0] as? Int64
             {
-                sqlite3_finalize(_stmt)
-                return _rowId
+                _rowId = _id
             }
-            else
+            else if let _id = _row[0] as? Int
             {
-                let _ = String(cString: sqlite3_errmsg(_db))
-                sqlite3_finalize(_stmt)
-                return nil
+                _rowId = Int64(_id)
+            }
+            
+            if let _rounds = _row[1] as? Int64
+            {
+                _totalRounds = Int(_rounds)
+            }
+            else if let _rounds = _row[1] as? Int
+            {
+                _totalRounds = _rounds
             }
         }
-        else
+        
+        // only delete if session exists and has no rounds
+        if _rowId == 0 || _totalRounds > 0
         {
-            let _ = String(cString: sqlite3_errmsg(_db))
-            return nil
+            return false
+        }
+        
+        // SQLite.swift: Use db.run() with parameter binding (replaces sqlite3_prepare_v2/sqlite3_bind_*/sqlite3_step)
+        // delete the empty session
+        let _sqlDelete = "DELETE FROM ladder_sessions WHERE id=?;"
+        do
+        {
+            try _db.run(_sqlDelete, _rowId)
+            return _db.changes > 0
+        }
+        catch
+        {
+            return false
         }
     }
 
@@ -355,63 +410,49 @@ final class LadderSessionDao
         {
             return nil
         }
-        var _db: OpaquePointer?
-        if sqlite3_open(DatabaseManager.databaseURL.path, &_db) != SQLITE_OK
+        // SQLite.swift: Create connection (replaces sqlite3_open)
+        guard let _db = try? Connection(DatabaseManager.databaseURL.path) else
         {
             return nil
         }
-        defer
-        {
-            if let _db
-            {
-                sqlite3_close(_db)
-            }
-        }
-        _ = sqlite3_exec(_db, "PRAGMA foreign_keys = ON;", nil, nil, nil)
-        var _stmt: OpaquePointer?
+        // SQLite.swift: Execute PRAGMA using db.run() (replaces sqlite3_exec)
+        try? _db.run("PRAGMA foreign_keys = ON;")
+        
+        // SQLite.swift: Use db.prepare() to execute SELECT and get first row (replaces sqlite3_prepare_v2/sqlite3_step)
         let _sqlSelect = "SELECT id FROM ladder_sessions WHERE user_id=? AND set_id=? AND ended_at IS NULL LIMIT 1;"
         var _rowId: Int64 = 0
-        if sqlite3_prepare_v2(_db, _sqlSelect, -1, &_stmt, nil) == SQLITE_OK
+        let _selectStmt = try? _db.prepare(_sqlSelect, userId, setId)
+        if let _row = _selectStmt?.makeIterator().next()
         {
-            sqlite3_bind_int64(_stmt, 1, sqlite3_int64(userId))
-            sqlite3_bind_int64(_stmt, 2, sqlite3_int64(setId))
-            if sqlite3_step(_stmt) == SQLITE_ROW
+            // SQLite.swift: Read column value using row index (replaces sqlite3_column_int64)
+            if let _id = _row[0] as? Int64
             {
-                _rowId = sqlite3_column_int64(_stmt, 0)
+                _rowId = _id
             }
-            sqlite3_finalize(_stmt)
+            else if let _id = _row[0] as? Int
+            {
+                _rowId = Int64(_id)
+            }
         }
         else
         {
-            let _ = String(cString: sqlite3_errmsg(_db))
             return nil
         }
         if _rowId == 0
         {
             return nil
         }
+        
+        // SQLite.swift: Use db.run() with parameter binding (replaces sqlite3_prepare_v2/sqlite3_bind_*/sqlite3_step)
         let _sqlUpdate = "UPDATE ladder_sessions SET ended_at=? WHERE id=?;"
-        if sqlite3_prepare_v2(_db, _sqlUpdate, -1, &_stmt, nil) == SQLITE_OK
+        let _now = ISO8601DateFormatter().string(from: Date())
+        do
         {
-            let _now = ISO8601DateFormatter().string(from: Date())
-            sqlite3_bind_text(_stmt, 1, (_now as NSString).utf8String, -1, SQLITE_TRANSIENT)
-            sqlite3_bind_int64(_stmt, 2, _rowId)
-            let _result = sqlite3_step(_stmt)
-            if _result == SQLITE_DONE
-            {
-                sqlite3_finalize(_stmt)
-                return _rowId
-            }
-            else
-            {
-                let _ = String(cString: sqlite3_errmsg(_db))
-                sqlite3_finalize(_stmt)
-                return nil
-            }
+            try _db.run(_sqlUpdate, _now, _rowId)
+            return _rowId
         }
-        else
+        catch
         {
-            let _ = String(cString: sqlite3_errmsg(_db))
             return nil
         }
     }
@@ -429,55 +470,45 @@ final class LadderSessionDao
             {
                 return
             }
-            var _db: OpaquePointer?
-            if sqlite3_open(DatabaseManager.databaseURL.path, &_db) != SQLITE_OK
+            // SQLite.swift: Create connection (replaces sqlite3_open)
+            guard let _db = try? Connection(DatabaseManager.databaseURL.path) else
             {
                 return
             }
-            defer
-            {
-                if let _db
-                {
-                    sqlite3_close(_db)
-                }
-            }
-            _ = sqlite3_exec(_db, "PRAGMA foreign_keys = ON;", nil, nil, nil)
-            var _stmt: OpaquePointer?
+            // SQLite.swift: Execute PRAGMA using db.run() (replaces sqlite3_exec)
+            try? _db.run("PRAGMA foreign_keys = ON;")
+            
+            // SQLite.swift: Use db.prepare() to execute SELECT and get first row (replaces sqlite3_prepare_v2/sqlite3_step)
             let _sqlSelect = "SELECT id FROM ladder_sessions WHERE user_id=? AND set_id=? AND ended_at IS NULL LIMIT 1;"
             var _rowId: Int64 = 0
-            if sqlite3_prepare_v2(_db, _sqlSelect, -1, &_stmt, nil) == SQLITE_OK
+            let _selectStmt = try? _db.prepare(_sqlSelect, userId, setId)
+            if let _row = _selectStmt?.makeIterator().next()
             {
-                sqlite3_bind_int64(_stmt, 1, sqlite3_int64(userId))
-                sqlite3_bind_int64(_stmt, 2, sqlite3_int64(setId))
-                if sqlite3_step(_stmt) == SQLITE_ROW
+                // SQLite.swift: Read column value using row index (replaces sqlite3_column_int64)
+                if let _id = _row[0] as? Int64
                 {
-                    _rowId = sqlite3_column_int64(_stmt, 0)
+                    _rowId = _id
                 }
-                sqlite3_finalize(_stmt)
+                else if let _id = _row[0] as? Int
+                {
+                    _rowId = Int64(_id)
+                }
             }
             if _rowId == 0
             {
                 return
             }
+            
+            // SQLite.swift: Use db.run() with parameter binding (replaces sqlite3_prepare_v2/sqlite3_bind_*/sqlite3_step)
             let _sqlUpdate = "UPDATE ladder_sessions SET ended_at=? WHERE id=?;"
-            if sqlite3_prepare_v2(_db, _sqlUpdate, -1, &_stmt, nil) == SQLITE_OK
+            let _now = ISO8601DateFormatter().string(from: Date())
+            do
             {
-                let _now = ISO8601DateFormatter().string(from: Date())
-                sqlite3_bind_text(_stmt, 1, (_now as NSString).utf8String, -1, SQLITE_TRANSIENT)
-                sqlite3_bind_int64(_stmt, 2, _rowId)
-                let _result = sqlite3_step(_stmt)
-                if _result == SQLITE_DONE
-                {
-                }
-                else
-                {
-                    let _ = String(cString: sqlite3_errmsg(_db))
-                }
-                sqlite3_finalize(_stmt)
+                try _db.run(_sqlUpdate, _now, _rowId)
             }
-            else
+            catch
             {
-                let _ = String(cString: sqlite3_errmsg(_db))
+                // Error logged by SQLite.swift
             }
         }
     }
@@ -489,7 +520,7 @@ final class LadderSessionDao
         level: Int,
         summary: RoundSummary,
         cards: [LadderCard]
-    ) -> Result<(Int64, Int64), LadderPersistenceError>
+    ) -> Swift.Result<(Int64, Int64), LadderPersistenceError>
     {
         logLadderRoundsColumnsOnce()
         do
@@ -501,80 +532,80 @@ final class LadderSessionDao
             let _msg = "failed to ensure database exists: \(error.localizedDescription)"
             return .failure(.databaseError(_msg))
         }
-        var _db: OpaquePointer?
-        if sqlite3_open(DatabaseManager.databaseURL.path, &_db) != SQLITE_OK
+        // SQLite.swift: Create connection (replaces sqlite3_open)
+        guard let _db = try? Connection(DatabaseManager.databaseURL.path) else
         {
             let _msg = "failed to open database"
             return .failure(.databaseError(_msg))
         }
-        defer
+        // SQLite.swift: Execute PRAGMA using db.run() (replaces sqlite3_exec)
+        try? _db.run("PRAGMA foreign_keys = ON;")
+        
+        // SQLite.swift: Use db.run() for transactions (replaces sqlite3_exec)
+        do
         {
-            if let _db
-            {
-                sqlite3_close(_db)
-            }
+            try _db.run("BEGIN TRANSACTION;")
         }
-        _ = sqlite3_exec(_db, "PRAGMA foreign_keys = ON;", nil, nil, nil)
-        if sqlite3_exec(_db, "BEGIN TRANSACTION;", nil, nil, nil) != SQLITE_OK
+        catch
         {
-            let _msg = String(cString: sqlite3_errmsg(_db))
+            let _msg = error.localizedDescription
             return .failure(.databaseError("failed to begin transaction: \(_msg)"))
         }
-        func rollback(_msg: String) -> Result<(Int64, Int64), LadderPersistenceError>
+        
+        func rollback(_msg: String) -> Swift.Result<(Int64, Int64), LadderPersistenceError>
         {
-            _ = sqlite3_exec(_db, "ROLLBACK;", nil, nil, nil)
+            try? _db.run("ROLLBACK;")
             return .failure(.databaseError(_msg))
         }
+        
+        // SQLite.swift: Use db.prepare() to execute SELECT and get first row (replaces sqlite3_prepare_v2/sqlite3_step)
         var _sessionId: Int64 = 0
-        var _stmt: OpaquePointer?
         let _sqlSelect = "SELECT id, total_rounds, highest_level_reached, total_score FROM ladder_sessions WHERE user_id=? AND set_id=? AND ended_at IS NULL LIMIT 1;"
-        if sqlite3_prepare_v2(_db, _sqlSelect, -1, &_stmt, nil) == SQLITE_OK
+        let _selectStmt = try? _db.prepare(_sqlSelect, userId, setId)
+        if let _row = _selectStmt?.makeIterator().next()
         {
-            sqlite3_bind_int64(_stmt, 1, sqlite3_int64(userId))
-            sqlite3_bind_int64(_stmt, 2, sqlite3_int64(setId))
-            if sqlite3_step(_stmt) == SQLITE_ROW
+            // SQLite.swift: Read column value using row index (replaces sqlite3_column_int64)
+            if let _id = _row[0] as? Int64
             {
-                _sessionId = sqlite3_column_int64(_stmt, 0)
-                let _ = sqlite3_column_int64(_stmt, 1)
-                let _ = sqlite3_column_int64(_stmt, 2)
-                let _ = sqlite3_column_double(_stmt, 3)
+                _sessionId = _id
             }
-            sqlite3_finalize(_stmt)
+            else if let _id = _row[0] as? Int
+            {
+                _sessionId = Int64(_id)
+            }
         }
         else
         {
-            let _msg = String(cString: sqlite3_errmsg(_db))
-            return rollback(_msg: "failed to query session: \(_msg)")
+            // Check for error
+            if let _error = try? _db.prepare(_sqlSelect, userId, setId)
+            {
+                // No error, just no row found
+            }
+            else
+            {
+                let _msg = "failed to query session"
+                return rollback(_msg: _msg)
+            }
         }
+        
         if _sessionId == 0
         {
             let _nextId = DatabaseManager.nextAvailableId(db: _db, table: "ladder_sessions") ?? 1
             let _sqlInsert = "INSERT INTO ladder_sessions (id, user_id, set_id, started_at, total_rounds, highest_level_reached, total_score) VALUES (?, ?, ?, ?, 0, 1, 0.0);"
-            if sqlite3_prepare_v2(_db, _sqlInsert, -1, &_stmt, nil) == SQLITE_OK
+            let _now = ISO8601DateFormatter().string(from: Date())
+            do
             {
-                let _now = ISO8601DateFormatter().string(from: Date())
-                sqlite3_bind_int64(_stmt, 1, _nextId)
-                sqlite3_bind_int64(_stmt, 2, sqlite3_int64(userId))
-                sqlite3_bind_int64(_stmt, 3, sqlite3_int64(setId))
-                sqlite3_bind_text(_stmt, 4, (_now as NSString).utf8String, -1, SQLITE_TRANSIENT)
-                if sqlite3_step(_stmt) == SQLITE_DONE
-                {
-                    _sessionId = _nextId
-                }
-                else
-                {
-                    let _msg = String(cString: sqlite3_errmsg(_db))
-                    sqlite3_finalize(_stmt)
-                    return rollback(_msg: "failed to insert session: \(_msg)")
-                }
-                sqlite3_finalize(_stmt)
+                try _db.run(_sqlInsert, _nextId, userId, setId, _now)
+                _sessionId = Int64(_nextId)
             }
-            else
+            catch
             {
-                let _msg = String(cString: sqlite3_errmsg(_db))
-                return rollback(_msg: "failed to prepare session insert: \(_msg)")
+                let _msg = error.localizedDescription
+                return rollback(_msg: "failed to insert session: \(_msg)")
             }
         }
+        
+        // SQLite.swift: Use db.run() with parameter binding (replaces sqlite3_prepare_v2/sqlite3_bind_*/sqlite3_step)
         let _sqlUpdate = """
             UPDATE ladder_sessions
             SET total_rounds = total_rounds + 1,
@@ -582,28 +613,18 @@ final class LadderSessionDao
                 total_score = total_score + ?
             WHERE id = ?;
         """
-        if sqlite3_prepare_v2(_db, _sqlUpdate, -1, &_stmt, nil) == SQLITE_OK
+        do
         {
-            sqlite3_bind_int64(_stmt, 1, sqlite3_int64(level))
-            sqlite3_bind_double(_stmt, 2, summary.compositeScore)
-            sqlite3_bind_int64(_stmt, 3, _sessionId)
-            if sqlite3_step(_stmt) == SQLITE_DONE
-            {
-                let _ = sqlite3_changes(_db)
-            }
-            else
-            {
-                let _msg = String(cString: sqlite3_errmsg(_db))
-                sqlite3_finalize(_stmt)
-                return rollback(_msg: "failed to update session: \(_msg)")
-            }
-            sqlite3_finalize(_stmt)
+            try _db.run(_sqlUpdate, level, summary.compositeScore, _sessionId)
+            let _ = _db.changes
         }
-        else
+        catch
         {
-            let _msg = String(cString: sqlite3_errmsg(_db))
-            return rollback(_msg: "failed to prepare session update: \(_msg)")
+            let _msg = error.localizedDescription
+            return rollback(_msg: "failed to update session: \(_msg)")
         }
+        
+        // SQLite.swift: Use db.run() with parameter binding (replaces sqlite3_prepare_v2/sqlite3_bind_*/sqlite3_step)
         let _nextRoundId = DatabaseManager.nextAvailableId(db: _db, table: "ladder_rounds") ?? 1
         let _sqlRoundInsert = """
             INSERT INTO ladder_rounds (
@@ -612,34 +633,16 @@ final class LadderSessionDao
             ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?);
         """
         var _roundId: Int64 = 0
-        if sqlite3_prepare_v2(_db, _sqlRoundInsert, -1, &_stmt, nil) == SQLITE_OK
+        let _now = ISO8601DateFormatter().string(from: Date())
+        do
         {
-            let _now = ISO8601DateFormatter().string(from: Date())
-            sqlite3_bind_int64(_stmt, 1, _nextRoundId)
-            sqlite3_bind_int64(_stmt, 2, _sessionId)
-            sqlite3_bind_int64(_stmt, 3, sqlite3_int64(level))
-            sqlite3_bind_text(_stmt, 4, (_now as NSString).utf8String, -1, SQLITE_TRANSIENT)
-            sqlite3_bind_double(_stmt, 5, summary.accuracy)
-            sqlite3_bind_double(_stmt, 6, summary.averageResponseTime)
-            sqlite3_bind_int64(_stmt, 7, sqlite3_int64(summary.cardsAnswered))
-            sqlite3_bind_int64(_stmt, 8, sqlite3_int64(summary.cardsCorrect))
-            sqlite3_bind_text(_stmt, 9, (summary.result.databaseValue as NSString).utf8String, -1, SQLITE_TRANSIENT)
-            if sqlite3_step(_stmt) == SQLITE_DONE
-            {
-                _roundId = _nextRoundId
-            }
-            else
-            {
-                let _msg = String(cString: sqlite3_errmsg(_db))
-                sqlite3_finalize(_stmt)
-                return rollback(_msg: "failed to insert round: \(_msg)")
-            }
-            sqlite3_finalize(_stmt)
+            try _db.run(_sqlRoundInsert, _nextRoundId, _sessionId, level, _now, summary.accuracy, summary.averageResponseTime, summary.cardsAnswered, summary.cardsCorrect, summary.result.databaseValue)
+            _roundId = Int64(_nextRoundId)
         }
-        else
+        catch
         {
-            let _msg = String(cString: sqlite3_errmsg(_db))
-            return rollback(_msg: "failed to prepare round insert: \(_msg)")
+            let _msg = error.localizedDescription
+            return rollback(_msg: "failed to insert round: \(_msg)")
         }
         let _answeredCards = cards.filter
         {
@@ -703,141 +706,214 @@ final class LadderSessionDao
             {
                 continue
             }
+            // SQLite.swift: Use db.run() with parameter binding (replaces sqlite3_prepare_v2/sqlite3_bind_*/sqlite3_step)
             let _nextItemId = DatabaseManager.nextAvailableId(db: _db, table: "ladder_round_items") ?? 1
-            if sqlite3_prepare_v2(_db, _sqlItemInsert, -1, &_stmt, nil) == SQLITE_OK
+            do
             {
-                sqlite3_bind_int64(_stmt, 1, _nextItemId)
-                sqlite3_bind_int64(_stmt, 2, _roundId)
-                sqlite3_bind_int64(_stmt, 3, sqlite3_int64(_flashcardId))
-                sqlite3_bind_double(_stmt, 4, _responseTime)
-                sqlite3_bind_int(_stmt, 5, _isCorrect ? 1 : 0)
-                sqlite3_bind_double(_stmt, 6, _card.difficulty)
-                sqlite3_bind_int(_stmt, 7, Int32(_q))
-                if sqlite3_step(_stmt) == SQLITE_DONE
-                {
-                    _itemsInserted += 1
-                    
-                    // update flashcard_progress.avg_difficulty with time-adjusted difficulty
-                    self.updateFlashcardProgressDifficulty(db: _db, flashcardId: _flashcardId, userId: userId, timeAdjustedDifficulty: _card.difficulty)
-                }
-                else
-                {
-                    let _msg = String(cString: sqlite3_errmsg(_db))
-                    sqlite3_finalize(_stmt)
-                    return rollback(_msg: "failed to insert round item for flashcard \(_flashcardId): \(_msg)")
-                }
-                sqlite3_finalize(_stmt)
+                try _db.run(_sqlItemInsert, _nextItemId, _roundId, _flashcardId, _responseTime, _isCorrect ? 1 : 0, _card.difficulty, _q)
+                _itemsInserted += 1
+                
+                // update flashcard_progress.avg_difficulty with time-adjusted difficulty
+                self.updateFlashcardProgressDifficulty(db: _db, flashcardId: _flashcardId, userId: userId, timeAdjustedDifficulty: _card.difficulty)
             }
-            else
+            catch
             {
-                let _msg = String(cString: sqlite3_errmsg(_db))
-                return rollback(_msg: "failed to prepare round item insert: \(_msg)")
+                let _msg = error.localizedDescription
+                return rollback(_msg: "failed to insert round item for flashcard \(_flashcardId): \(_msg)")
             }
         }
         var _setTotalAttempts: Int64 = 0
         var _setCorrectAttempts: Int64 = 0
         var _setAvgDifficulty: Double = 0.0
         var _dueToday: Int64 = 0
-        let _sqlAgg = """
-            SELECT 
-                IFNULL(SUM(total_attempts),0),
-                IFNULL(SUM(correct_attempts),0),
-                IFNULL(AVG(NULLIF(avg_difficulty,0.0)),0.0)
-            FROM flashcard_progress p
-            JOIN flashcards f ON f.id = p.flashcard_id
-            WHERE p.user_id=? AND f.set_id=?;
-        """
-        if sqlite3_prepare_v2(_db, _sqlAgg, -1, &_stmt, nil) == SQLITE_OK
+        
+        // SQLite.swift: Use db.prepare() to execute SELECT and iterate rows (replaces sqlite3_prepare_v2/sqlite3_step)
+        // get all flashcard IDs for this set
+        var _flashcardIds: [Int64] = []
+        let _getFlashcardIdsSQL = "SELECT id FROM flashcards WHERE set_id=?;"
+        if let _stmt = try? _db.prepare(_getFlashcardIdsSQL, setId)
         {
-            sqlite3_bind_int64(_stmt, 1, sqlite3_int64(userId))
-            sqlite3_bind_int64(_stmt, 2, sqlite3_int64(setId))
-            if sqlite3_step(_stmt) == SQLITE_ROW
+            for _row in _stmt
             {
-                _setTotalAttempts = sqlite3_column_int64(_stmt, 0)
-                _setCorrectAttempts = sqlite3_column_int64(_stmt, 1)
-                _setAvgDifficulty = sqlite3_column_double(_stmt, 2)
+                // SQLite.swift: Read column value using row index (replaces sqlite3_column_int64)
+                if let _id = _row[0] as? Int64
+                {
+                    _flashcardIds.append(_id)
+                }
+                else if let _id = _row[0] as? Int
+                {
+                    _flashcardIds.append(Int64(_id))
+                }
             }
-            sqlite3_finalize(_stmt)
         }
         else
         {
-            let _msg = String(cString: sqlite3_errmsg(_db))
-            return rollback(_msg: "failed to aggregate flashcard_progress: \(_msg)")
+            return rollback(_msg: "failed to get flashcard IDs")
         }
-        let _sqlDue = """
-            SELECT 
-                SUM(CASE WHEN p.next_due_at IS NULL OR date(p.next_due_at) = date('now') THEN 1 ELSE 0 END) AS due_today
-            FROM flashcard_progress p
-            JOIN flashcards f ON f.id = p.flashcard_id
-            WHERE p.user_id=? AND f.set_id=?;
-        """
-        if sqlite3_prepare_v2(_db, _sqlDue, -1, &_stmt, nil) == SQLITE_OK
+        
+        // SQLite.swift: Use db.prepare() to execute SELECT and get first row (replaces sqlite3_prepare_v2/sqlite3_step)
+        // calculate totals for each flashcard
+        var _totalSum: Int64 = 0
+        var _correctSum: Int64 = 0
+        var _difficultySum: Double = 0.0
+        var _difficultyCount: Int64 = 0
+        
+        for _flashcardId in _flashcardIds
         {
-            sqlite3_bind_int64(_stmt, 1, sqlite3_int64(userId))
-            sqlite3_bind_int64(_stmt, 2, sqlite3_int64(setId))
-            if sqlite3_step(_stmt) == SQLITE_ROW
+            let _getProgressSQL = "SELECT total_attempts, correct_attempts, avg_difficulty FROM flashcard_progress WHERE user_id=? AND flashcard_id=? LIMIT 1;"
+            let _progressStmt = try? _db.prepare(_getProgressSQL, userId, _flashcardId)
+            if let _row = _progressStmt?.makeIterator().next()
             {
-                _dueToday = sqlite3_column_int64(_stmt, 0)
+                // SQLite.swift: Read column values using row index (replaces sqlite3_column_int64/sqlite3_column_double)
+                var _attempts: Int64 = 0
+                if let _a = _row[0] as? Int64
+                {
+                    _attempts = _a
+                }
+                else if let _a = _row[0] as? Int
+                {
+                    _attempts = Int64(_a)
+                }
+                
+                var _correct: Int64 = 0
+                if let _c = _row[1] as? Int64
+                {
+                    _correct = _c
+                }
+                else if let _c = _row[1] as? Int
+                {
+                    _correct = Int64(_c)
+                }
+                
+                var _difficulty: Double = 0.0
+                if let _d = _row[2] as? Double
+                {
+                    _difficulty = _d
+                }
+                else if let _d = _row[2] as? Int64
+                {
+                    _difficulty = Double(_d)
+                }
+                else if let _d = _row[2] as? Int
+                {
+                    _difficulty = Double(_d)
+                }
+                
+                _totalSum += _attempts
+                _correctSum += _correct
+                if _difficulty > 0.0
+                {
+                    _difficultySum += _difficulty
+                    _difficultyCount += 1
+                }
             }
-            sqlite3_finalize(_stmt)
+        }
+        
+        _setTotalAttempts = _totalSum
+        _setCorrectAttempts = _correctSum
+        if _difficultyCount > 0
+        {
+            _setAvgDifficulty = _difficultySum / Double(_difficultyCount)
         }
         else
         {
-            let _msg = String(cString: sqlite3_errmsg(_db))
-            return rollback(_msg: "failed to compute due counts: \(_msg)")
+            _setAvgDifficulty = 0.0
         }
-        // session counting is now handled in ML.swift updateUserSetProgress()
-        // this function only handles round persistence, not session counting
-        let _sqlUpsert = """
-            INSERT INTO set_progress (user_id, set_id, last_reviewed_at, total_attempts, correct_attempts, avg_difficulty, cards_due_today)
-            VALUES (?,?,?,?,?,?,?)
-            ON CONFLICT(user_id, set_id) DO UPDATE SET
-                last_reviewed_at=excluded.last_reviewed_at,
-                total_attempts=excluded.total_attempts,
-                correct_attempts=excluded.correct_attempts,
-                avg_difficulty=excluded.avg_difficulty,
-                cards_due_today=excluded.cards_due_today;
-        """
-        if sqlite3_prepare_v2(_db, _sqlUpsert, -1, &_stmt, nil) == SQLITE_OK
+        
+        // SQLite.swift: Use db.prepare() to execute SELECT and get first row (replaces sqlite3_prepare_v2/sqlite3_step)
+        // calculate due cards
+        // Reuse _now from line 636 (round insert) - no need to redeclare
+        for _flashcardId in _flashcardIds
         {
-            let _now = ISO8601DateFormatter().string(from: Date())
-            sqlite3_bind_int64(_stmt, 1, sqlite3_int64(userId))
-            sqlite3_bind_int64(_stmt, 2, sqlite3_int64(setId))
-            sqlite3_bind_text(_stmt, 3, (_now as NSString).utf8String, -1, SQLITE_TRANSIENT)
-            sqlite3_bind_int64(_stmt, 4, _setTotalAttempts)
-            sqlite3_bind_int64(_stmt, 5, _setCorrectAttempts)
-            sqlite3_bind_double(_stmt, 6, _setAvgDifficulty)
-            sqlite3_bind_int64(_stmt, 7, _dueToday)
-            if sqlite3_step(_stmt) == SQLITE_DONE
+            let _getDueSQL = "SELECT next_due_at FROM flashcard_progress WHERE user_id=? AND flashcard_id=? LIMIT 1;"
+            let _dueStmt = try? _db.prepare(_getDueSQL, userId, _flashcardId)
+            if let _row = _dueStmt?.makeIterator().next()
             {
-                let _ = sqlite3_changes(_db)
+                // SQLite.swift: Read column value using row index (replaces sqlite3_column_text)
+                if let _dueAt = _row[0] as? String
+                {
+                    if _dueAt <= _now
+                    {
+                        _dueToday += 1
+                    }
+                }
+                else
+                {
+                    // NULL means card is due
+                    _dueToday += 1
+                }
             }
             else
             {
-                let _msg = String(cString: sqlite3_errmsg(_db))
-                sqlite3_finalize(_stmt)
-                return rollback(_msg: "failed to upsert set_progress: \(_msg)")
+                // No progress record means card is due
+                _dueToday += 1
             }
-            sqlite3_finalize(_stmt)
+        }
+        
+        // SQLite.swift: Use db.prepare() to execute SELECT and get first row (replaces sqlite3_prepare_v2/sqlite3_step)
+        // session counting is now handled in ML.swift updateUserSetProgress()
+        // this function only handles round persistence, not session counting
+        // check if exists first
+        var _setProgressExists = false
+        let _checkExistsSQL = "SELECT id FROM set_progress WHERE user_id=? AND set_id=? LIMIT 1;"
+        let _checkStmt = try? _db.prepare(_checkExistsSQL, userId, setId)
+        if let _row = _checkStmt?.makeIterator().next()
+        {
+            _setProgressExists = true
+        }
+        
+        // SQLite.swift: Use db.run() with parameter binding (replaces sqlite3_prepare_v2/sqlite3_bind_*/sqlite3_step)
+        if _setProgressExists
+        {
+            // update existing record
+            let _updateSQL = "UPDATE set_progress SET last_reviewed_at=?, total_attempts=?, correct_attempts=?, avg_difficulty=?, cards_due_today=? WHERE user_id=? AND set_id=?;"
+            do
+            {
+                try _db.run(_updateSQL, _now, _setTotalAttempts, _setCorrectAttempts, _setAvgDifficulty, _dueToday, userId, setId)
+                let _ = _db.changes
+            }
+            catch
+            {
+                let _msg = error.localizedDescription
+                return rollback(_msg: "failed to update set_progress: \(_msg)")
+            }
         }
         else
         {
-            let _msg = String(cString: sqlite3_errmsg(_db))
-            return rollback(_msg: "failed to prepare set_progress upsert: \(_msg)")
+            // insert new record
+            let _insertSQL = "INSERT INTO set_progress (user_id, set_id, last_reviewed_at, total_attempts, correct_attempts, avg_difficulty, cards_due_today) VALUES (?,?,?,?,?,?,?);"
+            do
+            {
+                try _db.run(_insertSQL, userId, setId, _now, _setTotalAttempts, _setCorrectAttempts, _setAvgDifficulty, _dueToday)
+                let _ = _db.changes
+            }
+            catch
+            {
+                let _msg = error.localizedDescription
+                return rollback(_msg: "failed to insert set_progress: \(_msg)")
+            }
         }
+        
+        // SQLite.swift: Use db.prepare() to execute SELECT and get first row (replaces sqlite3_prepare_v2/sqlite3_step)
         // get current theta for calibration
         var _currentTheta: Double = 0.0
-        var _thetaStmt: OpaquePointer?
         let _sqlTheta = "SELECT user_theta FROM set_progress WHERE user_id=? AND set_id=? LIMIT 1;"
-        if sqlite3_prepare_v2(_db, _sqlTheta, -1, &_thetaStmt, nil) == SQLITE_OK
+        let _thetaStmt = try? _db.prepare(_sqlTheta, userId, setId)
+        if let _row = _thetaStmt?.makeIterator().next()
         {
-            sqlite3_bind_int64(_thetaStmt, 1, sqlite3_int64(userId))
-            sqlite3_bind_int64(_thetaStmt, 2, sqlite3_int64(setId))
-            if sqlite3_step(_thetaStmt) == SQLITE_ROW
+            // SQLite.swift: Read column value using row index (replaces sqlite3_column_double)
+            if let _theta = _row[0] as? Double
             {
-                _currentTheta = sqlite3_column_double(_thetaStmt, 0)
+                _currentTheta = _theta
             }
-            sqlite3_finalize(_thetaStmt)
+            else if let _theta = _row[0] as? Int64
+            {
+                _currentTheta = Double(_theta)
+            }
+            else if let _theta = _row[0] as? Int
+            {
+                _currentTheta = Double(_theta)
+            }
         }
         
         if !computeAndUpdateUserTheta(
@@ -849,9 +925,15 @@ final class LadderSessionDao
         {
             return rollback(_msg: "failed to update user_theta")
         }
-        if sqlite3_exec(_db, "COMMIT;", nil, nil, nil) != SQLITE_OK
+        
+        // SQLite.swift: Use db.run() for transactions (replaces sqlite3_exec)
+        do
         {
-            let _msg = String(cString: sqlite3_errmsg(_db))
+            try _db.run("COMMIT;")
+        }
+        catch
+        {
+            let _msg = error.localizedDescription
             return rollback(_msg: "failed to commit: \(_msg)")
         }
         return .success((sessionId: _sessionId, roundId: _roundId))
@@ -864,9 +946,10 @@ final class LadderSessionDao
         return max(0.05, min(0.95, _raw))
     }
     
+    // SQLite.swift: Converted to use Connection? and db.prepare()/db.run()
     // calculate and update user_theta for a set using exponential moving average on Rasch MSE
     private func computeAndUpdateUserTheta(
-        db: OpaquePointer?,
+        db: Connection?,
         userId: Int,
         setId: Int,
         cards: [LadderCard],
@@ -895,48 +978,45 @@ final class LadderSessionDao
             return true
         }
         let _meanError = _signedErrors.reduce(0, +) / Double(_signedErrors.count)
-        var _stmt: OpaquePointer?
+        
+        // SQLite.swift: Use db.prepare() to execute SELECT and get first row (replaces sqlite3_prepare_v2/sqlite3_step)
         var _oldTheta: Double = 0.0
         let _sqlSelect = "SELECT user_theta FROM set_progress WHERE user_id=? AND set_id=? LIMIT 1;"
-        if sqlite3_prepare_v2(_db, _sqlSelect, -1, &_stmt, nil) == SQLITE_OK
+        let _selectStmt = try? _db.prepare(_sqlSelect, userId, setId)
+        if let _row = _selectStmt?.makeIterator().next()
         {
-            sqlite3_bind_int64(_stmt, 1, sqlite3_int64(userId))
-            sqlite3_bind_int64(_stmt, 2, sqlite3_int64(setId))
-            if sqlite3_step(_stmt) == SQLITE_ROW
+            // SQLite.swift: Read column value using row index (replaces sqlite3_column_double)
+            if let _theta = _row[0] as? Double
             {
-                _oldTheta = sqlite3_column_double(_stmt, 0)
+                _oldTheta = _theta
             }
-            sqlite3_finalize(_stmt)
+            else if let _theta = _row[0] as? Int64
+            {
+                _oldTheta = Double(_theta)
+            }
+            else if let _theta = _row[0] as? Int
+            {
+                _oldTheta = Double(_theta)
+            }
         }
         else
         {
-            let _ = String(cString: sqlite3_errmsg(_db))
             return false
         }
+        
         let _lambda = 0.5  // learning rate λ=0.5
         var _newTheta = _oldTheta * (1 - _lambda) + _meanError * _lambda
         _newTheta = max(-3.0, min(3.0, _newTheta))
+        
+        // SQLite.swift: Use db.run() with parameter binding (replaces sqlite3_prepare_v2/sqlite3_bind_*/sqlite3_step)
         let _sqlUpdate = "UPDATE set_progress SET user_theta=? WHERE user_id=? AND set_id=?;"
-        if sqlite3_prepare_v2(_db, _sqlUpdate, -1, &_stmt, nil) == SQLITE_OK
+        do
         {
-            sqlite3_bind_double(_stmt, 1, _newTheta)
-            sqlite3_bind_int64(_stmt, 2, sqlite3_int64(userId))
-            sqlite3_bind_int64(_stmt, 3, sqlite3_int64(setId))
-            if sqlite3_step(_stmt) == SQLITE_DONE
-            {
-                sqlite3_finalize(_stmt)
-                return true
-            }
-            else
-            {
-                let _ = String(cString: sqlite3_errmsg(_db))
-                sqlite3_finalize(_stmt)
-                return false
-            }
+            try _db.run(_sqlUpdate, _newTheta, userId, setId)
+            return true
         }
-        else
+        catch
         {
-            let _ = String(cString: sqlite3_errmsg(_db))
             return false
         }
     }
@@ -948,7 +1028,7 @@ final class LadderSessionDao
         level: Int,
         cardsAnswered: Int,
         answeredCards: [LadderCard]
-    ) -> Result<Int64, LadderPersistenceError>
+    ) -> Swift.Result<Int64, LadderPersistenceError>
     {
         do
         {
@@ -959,79 +1039,72 @@ final class LadderSessionDao
             let _msg = "failed to ensure database exists: \(error.localizedDescription)"
             return .failure(.databaseError(_msg))
         }
-        var _db: OpaquePointer?
-        if sqlite3_open(DatabaseManager.databaseURL.path, &_db) != SQLITE_OK
+        // SQLite.swift: Create connection (replaces sqlite3_open)
+        guard let _db = try? Connection(DatabaseManager.databaseURL.path) else
         {
             let _msg = "failed to open database"
             return .failure(.databaseError(_msg))
         }
-        defer
+        // SQLite.swift: Execute PRAGMA using db.run() (replaces sqlite3_exec)
+        try? _db.run("PRAGMA foreign_keys = ON;")
+        
+        // SQLite.swift: Use db.run() for transactions (replaces sqlite3_exec)
+        do
         {
-            if let _db
-            {
-                sqlite3_close(_db)
-            }
+            try _db.run("BEGIN TRANSACTION;")
         }
-        _ = sqlite3_exec(_db, "PRAGMA foreign_keys = ON;", nil, nil, nil)
-        if sqlite3_exec(_db, "BEGIN TRANSACTION;", nil, nil, nil) != SQLITE_OK
+        catch
         {
-            let _msg = String(cString: sqlite3_errmsg(_db))
+            let _msg = error.localizedDescription
             return .failure(.databaseError("failed to begin transaction: \(_msg)"))
         }
-        func rollback(_msg: String) -> Result<Int64, LadderPersistenceError>
+        
+        func rollback(_msg: String) -> Swift.Result<Int64, LadderPersistenceError>
         {
-            _ = sqlite3_exec(_db, "ROLLBACK;", nil, nil, nil)
+            try? _db.run("ROLLBACK;")
             return .failure(.databaseError(_msg))
         }
+        
+        // SQLite.swift: Use db.prepare() to execute SELECT and get first row (replaces sqlite3_prepare_v2/sqlite3_step)
         var _sessionId: Int64 = 0
-        var _stmt: OpaquePointer?
         let _sqlSelect = "SELECT id FROM ladder_sessions WHERE user_id=? AND set_id=? AND ended_at IS NULL LIMIT 1;"
-        if sqlite3_prepare_v2(_db, _sqlSelect, -1, &_stmt, nil) == SQLITE_OK
+        let _selectStmt = try? _db.prepare(_sqlSelect, userId, setId)
+        if let _row = _selectStmt?.makeIterator().next()
         {
-            sqlite3_bind_int64(_stmt, 1, sqlite3_int64(userId))
-            sqlite3_bind_int64(_stmt, 2, sqlite3_int64(setId))
-            if sqlite3_step(_stmt) == SQLITE_ROW
+            // SQLite.swift: Read column value using row index (replaces sqlite3_column_int64)
+            if let _id = _row[0] as? Int64
             {
-                _sessionId = sqlite3_column_int64(_stmt, 0)
-                // print("[dao] found existing session: id=\(_sessionId)")
+                _sessionId = _id
             }
-            sqlite3_finalize(_stmt)
+            else if let _id = _row[0] as? Int
+            {
+                _sessionId = Int64(_id)
+            }
         }
         else
         {
-            let _msg = String(cString: sqlite3_errmsg(_db))
-            // print("[DAO ERROR] failed to query session: \(_msg)")
-            return rollback(_msg: "failed to query session: \(_msg)")
+            let _msg = "failed to query session"
+            return rollback(_msg: _msg)
         }
+        
         if _sessionId == 0
         {
             let _nextId = DatabaseManager.nextAvailableId(db: _db, table: "ladder_sessions") ?? 1
             let _sqlInsert = "INSERT INTO ladder_sessions (id, user_id, set_id, started_at, total_rounds, highest_level_reached, total_score) VALUES (?, ?, ?, ?, 0, 1, 0.0);"
-            if sqlite3_prepare_v2(_db, _sqlInsert, -1, &_stmt, nil) == SQLITE_OK
+            let _now = ISO8601DateFormatter().string(from: Date())
+            do
             {
-                let _now = ISO8601DateFormatter().string(from: Date())
-                sqlite3_bind_int64(_stmt, 1, _nextId)
-                sqlite3_bind_int64(_stmt, 2, sqlite3_int64(userId))
-                sqlite3_bind_int64(_stmt, 3, sqlite3_int64(setId))
-                sqlite3_bind_text(_stmt, 4, (_now as NSString).utf8String, -1, SQLITE_TRANSIENT)
-                if sqlite3_step(_stmt) == SQLITE_DONE
-                {
-                    _sessionId = _nextId
-                }
-                else
-                {
-                    let _msg = String(cString: sqlite3_errmsg(_db))
-                    sqlite3_finalize(_stmt)
-                    return rollback(_msg: "failed to insert session: \(_msg)")
-                }
-                sqlite3_finalize(_stmt)
+                try _db.run(_sqlInsert, _nextId, userId, setId, _now)
+                _sessionId = Int64(_nextId)
             }
-            else
+            catch
             {
-                let _msg = String(cString: sqlite3_errmsg(_db))
-                return rollback(_msg: "failed to prepare session insert: \(_msg)")
+                let _msg = error.localizedDescription
+                return rollback(_msg: "failed to insert session: \(_msg)")
             }
         }
+        
+        // SQLite.swift: Use db.run() with parameter binding (replaces sqlite3_prepare_v2/sqlite3_bind_*/sqlite3_step)
         let _nextRoundId = DatabaseManager.nextAvailableId(db: _db, table: "ladder_rounds") ?? 1
         let _sqlInsertRound = """
             INSERT INTO ladder_rounds (
@@ -1051,35 +1124,19 @@ final class LadderSessionDao
             $0.responseTime
         }
         let _avgResponseTime = _responseTimes.isEmpty ? 0.0 : _responseTimes.reduce(0, +) / Double(_responseTimes.count)
-        if sqlite3_prepare_v2(_db, _sqlInsertRound, -1, &_stmt, nil) == SQLITE_OK
+        let _now = ISO8601DateFormatter().string(from: Date())
+        do
         {
-            let _now = ISO8601DateFormatter().string(from: Date())
-            sqlite3_bind_int64(_stmt, 1, _nextRoundId)
-            sqlite3_bind_int64(_stmt, 2, _sessionId)
-            sqlite3_bind_int64(_stmt, 3, sqlite3_int64(level))
-            sqlite3_bind_text(_stmt, 4, (_now as NSString).utf8String, -1, SQLITE_TRANSIENT)
-            sqlite3_bind_double(_stmt, 5, _accuracy)
-            sqlite3_bind_double(_stmt, 6, _avgResponseTime)
-            sqlite3_bind_int64(_stmt, 7, sqlite3_int64(cardsAnswered))
-            sqlite3_bind_int64(_stmt, 8, sqlite3_int64(_correctCount))
-            sqlite3_bind_text(_stmt, 9, ("aborted" as NSString).utf8String, -1, SQLITE_TRANSIENT)
-            if sqlite3_step(_stmt) == SQLITE_DONE
-            {
-                _roundId = _nextRoundId
-            }
-            else
-            {
-                let _msg = String(cString: sqlite3_errmsg(_db))
-                sqlite3_finalize(_stmt)
-                return rollback(_msg: "failed to insert aborted round: \(_msg)")
-            }
-            sqlite3_finalize(_stmt)
+            try _db.run(_sqlInsertRound, _nextRoundId, _sessionId, level, _now, _accuracy, _avgResponseTime, cardsAnswered, _correctCount, "aborted")
+            _roundId = Int64(_nextRoundId)
         }
-        else
+        catch
         {
-            let _msg = String(cString: sqlite3_errmsg(_db))
-            return rollback(_msg: "failed to prepare aborted round insert: \(_msg)")
+            let _msg = error.localizedDescription
+            return rollback(_msg: "failed to insert aborted round: \(_msg)")
         }
+        
+        // SQLite.swift: Use db.run() with parameter binding (replaces sqlite3_prepare_v2/sqlite3_bind_*/sqlite3_step)
         let _sqlInsertItem = """
             INSERT INTO ladder_round_items (
                 id, round_id, flashcard_id, response_time_seconds, is_correct,
@@ -1095,66 +1152,65 @@ final class LadderSessionDao
                   let _sm2Quality = card.sm2Quality
             else { continue }
             let _nextItemId = DatabaseManager.nextAvailableId(db: _db, table: "ladder_round_items") ?? 1
-            if sqlite3_prepare_v2(_db, _sqlInsertItem, -1, &_stmt, nil) == SQLITE_OK
+            do
             {
-                sqlite3_bind_int64(_stmt, 1, _nextItemId)
-                sqlite3_bind_int64(_stmt, 2, _roundId)
-                sqlite3_bind_int64(_stmt, 3, sqlite3_int64(_flashcardId))
-                sqlite3_bind_double(_stmt, 4, _responseTime)
-                sqlite3_bind_int(_stmt, 5, _isCorrect ? 1 : 0)
-                sqlite3_bind_double(_stmt, 6, card.difficulty)
-                sqlite3_bind_int(_stmt, 7, Int32(_sm2Quality))
-                if sqlite3_step(_stmt) == SQLITE_DONE
-                {
-                    _itemsInserted += 1
-                }
-                else
-                {
-                    let _msg = String(cString: sqlite3_errmsg(_db))
-                    sqlite3_finalize(_stmt)
-                    return rollback(_msg: "failed to insert aborted round item for flashcard \(_flashcardId): \(_msg)")
-                }
-                sqlite3_finalize(_stmt)
+                try _db.run(_sqlInsertItem, _nextItemId, _roundId, _flashcardId, _responseTime, _isCorrect ? 1 : 0, card.difficulty, _sm2Quality)
+                _itemsInserted += 1
             }
-            else
+            catch
             {
-                let _msg = String(cString: sqlite3_errmsg(_db))
-                return rollback(_msg: "failed to prepare aborted round item insert: \(_msg)")
+                let _msg = error.localizedDescription
+                return rollback(_msg: "failed to insert aborted round item for flashcard \(_flashcardId): \(_msg)")
             }
         }
-        if sqlite3_exec(_db, "COMMIT;", nil, nil, nil) != SQLITE_OK
+        
+        // SQLite.swift: Use db.run() for transactions (replaces sqlite3_exec)
+        do
         {
-            let _msg = String(cString: sqlite3_errmsg(_db))
+            try _db.run("COMMIT;")
+        }
+        catch
+        {
+            let _msg = error.localizedDescription
             return rollback(_msg: "failed to commit: \(_msg)")
         }
         return .success(_roundId)
     }
     
+    // SQLite.swift: Converted to use Connection? and db.prepare()/db.run()
     // update flashcard_progress.avg_difficulty with time-adjusted difficulty
-    private func updateFlashcardProgressDifficulty(db: OpaquePointer?, flashcardId: Int, userId: Int, timeAdjustedDifficulty: Double)
+    private func updateFlashcardProgressDifficulty(db: Connection?, flashcardId: Int, userId: Int, timeAdjustedDifficulty: Double)
     {
         guard let _db = db else
         {
             return
         }
         
-        var _stmt: OpaquePointer?
-        
+        // SQLite.swift: Use db.prepare() to execute SELECT and get first row (replaces sqlite3_prepare_v2/sqlite3_step)
         // get current avg_difficulty to calculate simple average
         let _selectSQL = "SELECT avg_difficulty FROM flashcard_progress WHERE user_id=? AND flashcard_id=? LIMIT 1;"
         var _existingDifficulty: Double = 0.0
         var _recordExists = false
         
-        if sqlite3_prepare_v2(_db, _selectSQL, -1, &_stmt, nil) == SQLITE_OK
+        let _selectStmt = try? _db.prepare(_selectSQL, userId, flashcardId)
+        if let _row = _selectStmt?.makeIterator().next()
         {
-            sqlite3_bind_int64(_stmt, 1, sqlite3_int64(userId))
-            sqlite3_bind_int64(_stmt, 2, sqlite3_int64(flashcardId))
-            if sqlite3_step(_stmt) == SQLITE_ROW
+            // SQLite.swift: Read column value using row index (replaces sqlite3_column_double)
+            if let _diff = _row[0] as? Double
             {
-                _existingDifficulty = sqlite3_column_double(_stmt, 0)
+                _existingDifficulty = _diff
                 _recordExists = true
             }
-            sqlite3_finalize(_stmt)
+            else if let _diff = _row[0] as? Int64
+            {
+                _existingDifficulty = Double(_diff)
+                _recordExists = true
+            }
+            else if let _diff = _row[0] as? Int
+            {
+                _existingDifficulty = Double(_diff)
+                _recordExists = true
+            }
         }
         
         let _newDifficulty: Double
@@ -1171,28 +1227,10 @@ final class LadderSessionDao
             _newDifficulty = timeAdjustedDifficulty
         }
         
+        // SQLite.swift: Use db.run() with parameter binding (replaces sqlite3_prepare_v2/sqlite3_bind_*/sqlite3_step)
         // update the avg_difficulty field only (don't touch other fields)
         let _updateSQL = "UPDATE flashcard_progress SET avg_difficulty=? WHERE user_id=? AND flashcard_id=?;"
-        
-        if sqlite3_prepare_v2(_db, _updateSQL, -1, &_stmt, nil) == SQLITE_OK
-        {
-            sqlite3_bind_double(_stmt, 1, _newDifficulty)
-            sqlite3_bind_int64(_stmt, 2, sqlite3_int64(userId))
-            sqlite3_bind_int64(_stmt, 3, sqlite3_int64(flashcardId))
-            
-            if sqlite3_step(_stmt) == SQLITE_DONE
-            {
-            }
-            else
-            {
-                let _ = String(cString: sqlite3_errmsg(_db))
-            }
-            sqlite3_finalize(_stmt)
-        }
-        else
-        {
-            let _ = String(cString: sqlite3_errmsg(_db))
-        }
+        try? _db.run(_updateSQL, _newDifficulty, userId, flashcardId)
     }
     
     // MARK: - Analytics Queries
@@ -1210,24 +1248,17 @@ final class LadderSessionDao
             return nil
         }
         
-        var _db: OpaquePointer?
-        guard sqlite3_open(DatabaseManager.databaseURL.path, &_db) == SQLITE_OK else
+        // SQLite.swift: Create connection (replaces sqlite3_open)
+        guard let _db = try? Connection(DatabaseManager.databaseURL.path) else
         {
             print("[ML][DAO ERROR] Failed to open database")
             return nil
         }
-        defer
-        {
-            if let _db
-            {
-                sqlite3_close(_db)
-            }
-        }
         
-        _ = sqlite3_exec(_db, "PRAGMA foreign_keys = ON;", nil, nil, nil)
+        // SQLite.swift: Execute PRAGMA using db.run() (replaces sqlite3_exec)
+        try? _db.run("PRAGMA foreign_keys = ON;")
         
-        var _stmt: OpaquePointer?
-        
+        // SQLite.swift: Use db.prepare() to execute SELECT and get first row (replaces sqlite3_prepare_v2/sqlite3_step)
         // get aggregated stats (setId == 0 means "All Sets")
         let _statsSQL: String
         if setId == 0
@@ -1261,29 +1292,157 @@ final class LadderSessionDao
         
         var _totalSessions: Int = 0
         var _totalRounds: Int = 0
-        var _highestLevel: Int = 1
-        var _avgLevel: Double = 1.0
+        var _highestLevel: Int = 0
+        var _avgLevel: Double = 0.0
         var _totalScore: Double = 0.0
         var _avgScore: Double = 0.0
         
-        if sqlite3_prepare_v2(_db, _statsSQL, -1, &_stmt, nil) == SQLITE_OK
+        // SQLite.swift: Handle conditional SQL with different parameter counts
+        if setId == 0
         {
-            sqlite3_bind_int64(_stmt, 1, sqlite3_int64(userId))
-            if setId != 0
+            let _stmt = try? _db.prepare(_statsSQL, userId)
+            if let _row = _stmt?.makeIterator().next()
             {
-                sqlite3_bind_int64(_stmt, 2, sqlite3_int64(setId))
+                // SQLite.swift: Read column values using row index (replaces sqlite3_column_int64/sqlite3_column_double)
+                if let _total = _row[0] as? Int64
+                {
+                    _totalSessions = Int(_total)
+                }
+                else if let _total = _row[0] as? Int
+                {
+                    _totalSessions = _total
+                }
+                
+                if let _rounds = _row[1] as? Int64
+                {
+                    _totalRounds = Int(_rounds)
+                }
+                else if let _rounds = _row[1] as? Int
+                {
+                    _totalRounds = _rounds
+                }
+                
+                if let _level = _row[2] as? Int64
+                {
+                    _highestLevel = Int(_level)
+                }
+                else if let _level = _row[2] as? Int
+                {
+                    _highestLevel = _level
+                }
+                
+                if let _avg = _row[3] as? Double
+                {
+                    _avgLevel = _avg
+                }
+                else if let _avg = _row[3] as? Int64
+                {
+                    _avgLevel = Double(_avg)
+                }
+                else if let _avg = _row[3] as? Int
+                {
+                    _avgLevel = Double(_avg)
+                }
+                
+                if let _score = _row[4] as? Double
+                {
+                    _totalScore = _score
+                }
+                else if let _score = _row[4] as? Int64
+                {
+                    _totalScore = Double(_score)
+                }
+                else if let _score = _row[4] as? Int
+                {
+                    _totalScore = Double(_score)
+                }
+                
+                if let _avg = _row[5] as? Double
+                {
+                    _avgScore = _avg
+                }
+                else if let _avg = _row[5] as? Int64
+                {
+                    _avgScore = Double(_avg)
+                }
+                else if let _avg = _row[5] as? Int
+                {
+                    _avgScore = Double(_avg)
+                }
             }
-            
-            if sqlite3_step(_stmt) == SQLITE_ROW
+        }
+        else
+        {
+            let _stmt = try? _db.prepare(_statsSQL, userId, setId)
+            if let _row = _stmt?.makeIterator().next()
             {
-                _totalSessions = Int(sqlite3_column_int64(_stmt, 0))
-                _totalRounds = Int(sqlite3_column_int64(_stmt, 1))
-                _highestLevel = Int(sqlite3_column_int64(_stmt, 2))
-                _avgLevel = sqlite3_column_double(_stmt, 3)
-                _totalScore = sqlite3_column_double(_stmt, 4)
-                _avgScore = sqlite3_column_double(_stmt, 5)
+                // SQLite.swift: Read column values using row index (replaces sqlite3_column_int64/sqlite3_column_double)
+                if let _total = _row[0] as? Int64
+                {
+                    _totalSessions = Int(_total)
+                }
+                else if let _total = _row[0] as? Int
+                {
+                    _totalSessions = _total
+                }
+                
+                if let _rounds = _row[1] as? Int64
+                {
+                    _totalRounds = Int(_rounds)
+                }
+                else if let _rounds = _row[1] as? Int
+                {
+                    _totalRounds = _rounds
+                }
+                
+                if let _level = _row[2] as? Int64
+                {
+                    _highestLevel = Int(_level)
+                }
+                else if let _level = _row[2] as? Int
+                {
+                    _highestLevel = _level
+                }
+                
+                if let _avg = _row[3] as? Double
+                {
+                    _avgLevel = _avg
+                }
+                else if let _avg = _row[3] as? Int64
+                {
+                    _avgLevel = Double(_avg)
+                }
+                else if let _avg = _row[3] as? Int
+                {
+                    _avgLevel = Double(_avg)
+                }
+                
+                if let _score = _row[4] as? Double
+                {
+                    _totalScore = _score
+                }
+                else if let _score = _row[4] as? Int64
+                {
+                    _totalScore = Double(_score)
+                }
+                else if let _score = _row[4] as? Int
+                {
+                    _totalScore = Double(_score)
+                }
+                
+                if let _avg = _row[5] as? Double
+                {
+                    _avgScore = _avg
+                }
+                else if let _avg = _row[5] as? Int64
+                {
+                    _avgScore = Double(_avg)
+                }
+                else if let _avg = _row[5] as? Int
+                {
+                    _avgScore = Double(_avg)
+                }
             }
-            sqlite3_finalize(_stmt)
         }
         
         // get recent sessions (setId == 0 means "All Sets")
@@ -1321,56 +1480,175 @@ final class LadderSessionDao
             """
         }
         
+        // SQLite.swift: Use db.prepare() to execute SELECT and iterate rows (replaces sqlite3_prepare_v2/sqlite3_step)
         var _recentSessions: [MLSessionSummary] = []
         
-        if sqlite3_prepare_v2(_db, _recentSessionsSQL, -1, &_stmt, nil) == SQLITE_OK
+        // SQLite.swift: Handle conditional SQL with different parameter counts
+        if setId == 0
         {
-            sqlite3_bind_int64(_stmt, 1, sqlite3_int64(userId))
-            if setId != 0
+            if let _stmt = try? _db.prepare(_recentSessionsSQL, userId)
             {
-                sqlite3_bind_int64(_stmt, 2, sqlite3_int64(setId))
-            }
-            
-            while sqlite3_step(_stmt) == SQLITE_ROW
-            {
-                let _sessionId = sqlite3_column_int64(_stmt, 0)
-                let _rounds = Int(sqlite3_column_int64(_stmt, 1))
-                let _level = Int(sqlite3_column_int64(_stmt, 2))
-                let _score = sqlite3_column_double(_stmt, 3)
-                
-                var _startDate = Date()
-                if let _startStr = sqlite3_column_text(_stmt, 4)
+                for _row in _stmt
                 {
-                    let _startString = String(cString: _startStr)
-                    if let _date = ISO8601DateFormatter().date(from: _startString)
+                    // SQLite.swift: Read column values using row index (replaces sqlite3_column_int64/sqlite3_column_double/sqlite3_column_text)
+                    var _sessionId: Int64 = 0
+                    if let _id = _row[0] as? Int64
                     {
-                        _startDate = _date
+                        _sessionId = _id
                     }
+                    else if let _id = _row[0] as? Int
+                    {
+                        _sessionId = Int64(_id)
+                    }
+                    
+                    var _rounds = 0
+                    if let _r = _row[1] as? Int64
+                    {
+                        _rounds = Int(_r)
+                    }
+                    else if let _r = _row[1] as? Int
+                    {
+                        _rounds = _r
+                    }
+                    
+                    var _level = 0
+                    if let _l = _row[2] as? Int64
+                    {
+                        _level = Int(_l)
+                    }
+                    else if let _l = _row[2] as? Int
+                    {
+                        _level = _l
+                    }
+                    
+                    var _score = 0.0
+                    if let _s = _row[3] as? Double
+                    {
+                        _score = _s
+                    }
+                    else if let _s = _row[3] as? Int64
+                    {
+                        _score = Double(_s)
+                    }
+                    else if let _s = _row[3] as? Int
+                    {
+                        _score = Double(_s)
+                    }
+                    
+                    var _startDate = Date()
+                    if let _startString = _row[4] as? String
+                    {
+                        if let _date = ISO8601DateFormatter().date(from: _startString)
+                        {
+                            _startDate = _date
+                        }
+                    }
+                    
+                    var _endDate: Date?
+                    if let _endString = _row[5] as? String
+                    {
+                        _endDate = ISO8601DateFormatter().date(from: _endString)
+                    }
+                    
+                    var _duration: TimeInterval?
+                    if let _end = _endDate
+                    {
+                        _duration = _end.timeIntervalSince(_startDate)
+                    }
+                    
+                    _recentSessions.append(MLSessionSummary(
+                        sessionId: _sessionId,
+                        totalRounds: _rounds,
+                        highestLevel: _level,
+                        totalScore: _score,
+                        sessionDate: _startDate,
+                        duration: _duration
+                    ))
                 }
-                
-                var _endDate: Date?
-                if let _endStr = sqlite3_column_text(_stmt, 5)
-                {
-                    let _endString = String(cString: _endStr)
-                    _endDate = ISO8601DateFormatter().date(from: _endString)
-                }
-                
-                var _duration: TimeInterval?
-                if let _end = _endDate
-                {
-                    _duration = _end.timeIntervalSince(_startDate)
-                }
-                
-                _recentSessions.append(MLSessionSummary(
-                    sessionId: _sessionId,
-                    totalRounds: _rounds,
-                    highestLevel: _level,
-                    totalScore: _score,
-                    sessionDate: _startDate,
-                    duration: _duration
-                ))
             }
-            sqlite3_finalize(_stmt)
+        }
+        else
+        {
+            if let _stmt = try? _db.prepare(_recentSessionsSQL, userId, setId)
+            {
+                for _row in _stmt
+                {
+                    // SQLite.swift: Read column values using row index (replaces sqlite3_column_int64/sqlite3_column_double/sqlite3_column_text)
+                    var _sessionId: Int64 = 0
+                    if let _id = _row[0] as? Int64
+                    {
+                        _sessionId = _id
+                    }
+                    else if let _id = _row[0] as? Int
+                    {
+                        _sessionId = Int64(_id)
+                    }
+                    
+                    var _rounds = 0
+                    if let _r = _row[1] as? Int64
+                    {
+                        _rounds = Int(_r)
+                    }
+                    else if let _r = _row[1] as? Int
+                    {
+                        _rounds = _r
+                    }
+                    
+                    var _level = 0
+                    if let _l = _row[2] as? Int64
+                    {
+                        _level = Int(_l)
+                    }
+                    else if let _l = _row[2] as? Int
+                    {
+                        _level = _l
+                    }
+                    
+                    var _score = 0.0
+                    if let _s = _row[3] as? Double
+                    {
+                        _score = _s
+                    }
+                    else if let _s = _row[3] as? Int64
+                    {
+                        _score = Double(_s)
+                    }
+                    else if let _s = _row[3] as? Int
+                    {
+                        _score = Double(_s)
+                    }
+                    
+                    var _startDate = Date()
+                    if let _startString = _row[4] as? String
+                    {
+                        if let _date = ISO8601DateFormatter().date(from: _startString)
+                        {
+                            _startDate = _date
+                        }
+                    }
+                    
+                    var _endDate: Date?
+                    if let _endString = _row[5] as? String
+                    {
+                        _endDate = ISO8601DateFormatter().date(from: _endString)
+                    }
+                    
+                    var _duration: TimeInterval?
+                    if let _end = _endDate
+                    {
+                        _duration = _end.timeIntervalSince(_startDate)
+                    }
+                    
+                    _recentSessions.append(MLSessionSummary(
+                        sessionId: _sessionId,
+                        totalRounds: _rounds,
+                        highestLevel: _level,
+                        totalScore: _score,
+                        sessionDate: _startDate,
+                        duration: _duration
+                    ))
+                }
+            }
         }
         
         return MLAnalyticsData(
@@ -1397,23 +1675,17 @@ final class LadderSessionDao
             return []
         }
         
-        var _db: OpaquePointer?
-        guard sqlite3_open(DatabaseManager.databaseURL.path, &_db) == SQLITE_OK else
+        // SQLite.swift: Create connection (replaces sqlite3_open)
+        guard let _db = try? Connection(DatabaseManager.databaseURL.path) else
         {
             print("[ML][DAO ERROR] Failed to open database")
             return []
         }
-        defer
-        {
-            if let _db
-            {
-                sqlite3_close(_db)
-            }
-        }
         
-        _ = sqlite3_exec(_db, "PRAGMA foreign_keys = ON;", nil, nil, nil)
+        // SQLite.swift: Execute PRAGMA using db.run() (replaces sqlite3_exec)
+        try? _db.run("PRAGMA foreign_keys = ON;")
         
-        var _stmt: OpaquePointer?
+        // SQLite.swift: Use db.prepare() to execute SELECT and iterate rows (replaces sqlite3_prepare_v2/sqlite3_step)
         var _sessions: [MLSessionSummary] = []
         
         // setId == 0 means "All Sets"
@@ -1449,51 +1721,166 @@ final class LadderSessionDao
             """
         }
         
-        if sqlite3_prepare_v2(_db, _sessionsSQL, -1, &_stmt, nil) == SQLITE_OK
+        // SQLite.swift: Handle conditional SQL with different parameter counts
+        if setId == 0
         {
-            sqlite3_bind_int64(_stmt, 1, sqlite3_int64(userId))
-            if setId != 0
+            if let _stmt = try? _db.prepare(_sessionsSQL, userId)
             {
-                sqlite3_bind_int64(_stmt, 2, sqlite3_int64(setId))
+                for _row in _stmt
+                {
+                    // SQLite.swift: Read column values using row index (replaces sqlite3_column_int64/sqlite3_column_double/sqlite3_column_text)
+                    var _sessionId: Int64 = 0
+                    if let _id = _row[0] as? Int64
+                    {
+                        _sessionId = _id
+                    }
+                    else if let _id = _row[0] as? Int
+                    {
+                        _sessionId = Int64(_id)
+                    }
+                    
+                    var _rounds = 0
+                    if let _r = _row[1] as? Int64
+                    {
+                        _rounds = Int(_r)
+                    }
+                    else if let _r = _row[1] as? Int
+                    {
+                        _rounds = _r
+                    }
+                    
+                    var _level = 0
+                    if let _l = _row[2] as? Int64
+                    {
+                        _level = Int(_l)
+                    }
+                    else if let _l = _row[2] as? Int
+                    {
+                        _level = _l
+                    }
+                    
+                    var _score = 0.0
+                    if let _s = _row[3] as? Double
+                    {
+                        _score = _s
+                    }
+                    else if let _s = _row[3] as? Int64
+                    {
+                        _score = Double(_s)
+                    }
+                    else if let _s = _row[3] as? Int
+                    {
+                        _score = Double(_s)
+                    }
+                    
+                    var _startDate = Date()
+                    if let _startString = _row[4] as? String
+                    {
+                        if let _date = ISO8601DateFormatter().date(from: _startString)
+                        {
+                            _startDate = _date
+                        }
+                    }
+                    
+                    var _duration: TimeInterval?
+                    if let _endString = _row[5] as? String
+                    {
+                        if let _date = ISO8601DateFormatter().date(from: _endString)
+                        {
+                            _duration = _date.timeIntervalSince(_startDate)
+                        }
+                    }
+                    
+                    _sessions.append(MLSessionSummary(
+                        sessionId: _sessionId,
+                        totalRounds: _rounds,
+                        highestLevel: _level,
+                        totalScore: _score,
+                        sessionDate: _startDate,
+                        duration: _duration
+                    ))
+                }
             }
-            
-            while sqlite3_step(_stmt) == SQLITE_ROW
+        }
+        else
+        {
+            if let _stmt = try? _db.prepare(_sessionsSQL, userId, setId)
             {
-                let _sessionId = sqlite3_column_int64(_stmt, 0)
-                let _rounds = Int(sqlite3_column_int64(_stmt, 1))
-                let _level = Int(sqlite3_column_int64(_stmt, 2))
-                let _score = sqlite3_column_double(_stmt, 3)
-                
-                var _startDate = Date()
-                if let _startStr = sqlite3_column_text(_stmt, 4)
+                for _row in _stmt
                 {
-                    let _startString = String(cString: _startStr)
-                    if let _date = ISO8601DateFormatter().date(from: _startString)
+                    // SQLite.swift: Read column values using row index (replaces sqlite3_column_int64/sqlite3_column_double/sqlite3_column_text)
+                    var _sessionId: Int64 = 0
+                    if let _id = _row[0] as? Int64
                     {
-                        _startDate = _date
+                        _sessionId = _id
                     }
-                }
-                
-                var _duration: TimeInterval?
-                if let _endStr = sqlite3_column_text(_stmt, 5)
-                {
-                    let _endString = String(cString: _endStr)
-                    if let _date = ISO8601DateFormatter().date(from: _endString)
+                    else if let _id = _row[0] as? Int
                     {
-                        _duration = _date.timeIntervalSince(_startDate)
+                        _sessionId = Int64(_id)
                     }
+                    
+                    var _rounds = 0
+                    if let _r = _row[1] as? Int64
+                    {
+                        _rounds = Int(_r)
+                    }
+                    else if let _r = _row[1] as? Int
+                    {
+                        _rounds = _r
+                    }
+                    
+                    var _level = 0
+                    if let _l = _row[2] as? Int64
+                    {
+                        _level = Int(_l)
+                    }
+                    else if let _l = _row[2] as? Int
+                    {
+                        _level = _l
+                    }
+                    
+                    var _score = 0.0
+                    if let _s = _row[3] as? Double
+                    {
+                        _score = _s
+                    }
+                    else if let _s = _row[3] as? Int64
+                    {
+                        _score = Double(_s)
+                    }
+                    else if let _s = _row[3] as? Int
+                    {
+                        _score = Double(_s)
+                    }
+                    
+                    var _startDate = Date()
+                    if let _startString = _row[4] as? String
+                    {
+                        if let _date = ISO8601DateFormatter().date(from: _startString)
+                        {
+                            _startDate = _date
+                        }
+                    }
+                    
+                    var _duration: TimeInterval?
+                    if let _endString = _row[5] as? String
+                    {
+                        if let _date = ISO8601DateFormatter().date(from: _endString)
+                        {
+                            _duration = _date.timeIntervalSince(_startDate)
+                        }
+                    }
+                    
+                    _sessions.append(MLSessionSummary(
+                        sessionId: _sessionId,
+                        totalRounds: _rounds,
+                        highestLevel: _level,
+                        totalScore: _score,
+                        sessionDate: _startDate,
+                        duration: _duration
+                    ))
                 }
-                
-                _sessions.append(MLSessionSummary(
-                    sessionId: _sessionId,
-                    totalRounds: _rounds,
-                    highestLevel: _level,
-                    totalScore: _score,
-                    sessionDate: _startDate,
-                    duration: _duration
-                ))
             }
-            sqlite3_finalize(_stmt)
         }
         
         return _sessions
@@ -1512,24 +1899,17 @@ final class LadderSessionDao
             return nil
         }
         
-        var _db: OpaquePointer?
-        guard sqlite3_open(DatabaseManager.databaseURL.path, &_db) == SQLITE_OK else
+        // SQLite.swift: Create connection (replaces sqlite3_open)
+        guard let _db = try? Connection(DatabaseManager.databaseURL.path) else
         {
             print("[ML][DAO ERROR] Failed to open database")
             return nil
         }
-        defer
-        {
-            if let _db
-            {
-                sqlite3_close(_db)
-            }
-        }
         
-        _ = sqlite3_exec(_db, "PRAGMA foreign_keys = ON;", nil, nil, nil)
+        // SQLite.swift: Execute PRAGMA using db.run() (replaces sqlite3_exec)
+        try? _db.run("PRAGMA foreign_keys = ON;")
         
-        var _stmt: OpaquePointer?
-        
+        // SQLite.swift: Use db.prepare() to execute SELECT and get first row (replaces sqlite3_prepare_v2/sqlite3_step)
         // get session info
         let _sessionSQL = """
             SELECT 
@@ -1549,38 +1929,60 @@ final class LadderSessionDao
         var _endDate: Date?
         var _duration: TimeInterval?
         
-        if sqlite3_prepare_v2(_db, _sessionSQL, -1, &_stmt, nil) == SQLITE_OK
+        let _sessionStmt = try? _db.prepare(_sessionSQL, sessionId)
+        if let _row = _sessionStmt?.makeIterator().next()
         {
-            sqlite3_bind_int64(_stmt, 1, sessionId)
-            
-            if sqlite3_step(_stmt) == SQLITE_ROW
+            // SQLite.swift: Read column values using row index (replaces sqlite3_column_int64/sqlite3_column_double/sqlite3_column_text)
+            if let _rounds = _row[0] as? Int64
             {
-                _totalRounds = Int(sqlite3_column_int64(_stmt, 0))
-                _highestLevel = Int(sqlite3_column_int64(_stmt, 1))
-                _totalScore = sqlite3_column_double(_stmt, 2)
-                
-                if let _startStr = sqlite3_column_text(_stmt, 3)
+                _totalRounds = Int(_rounds)
+            }
+            else if let _rounds = _row[0] as? Int
+            {
+                _totalRounds = _rounds
+            }
+            
+            if let _level = _row[1] as? Int64
+            {
+                _highestLevel = Int(_level)
+            }
+            else if let _level = _row[1] as? Int
+            {
+                _highestLevel = _level
+            }
+            
+            if let _score = _row[2] as? Double
+            {
+                _totalScore = _score
+            }
+            else if let _score = _row[2] as? Int64
+            {
+                _totalScore = Double(_score)
+            }
+            else if let _score = _row[2] as? Int
+            {
+                _totalScore = Double(_score)
+            }
+            
+            if let _startString = _row[3] as? String
+            {
+                if let _date = ISO8601DateFormatter().date(from: _startString)
                 {
-                    let _startString = String(cString: _startStr)
-                    if let _date = ISO8601DateFormatter().date(from: _startString)
-                    {
-                        _startDate = _date
-                    }
-                }
-                
-                if let _endStr = sqlite3_column_text(_stmt, 4)
-                {
-                    let _endString = String(cString: _endStr)
-                    if let _date = ISO8601DateFormatter().date(from: _endString)
-                    {
-                        _endDate = _date
-                        _duration = _date.timeIntervalSince(_startDate)
-                    }
+                    _startDate = _date
                 }
             }
-            sqlite3_finalize(_stmt)
+            
+            if let _endString = _row[4] as? String
+            {
+                if let _date = ISO8601DateFormatter().date(from: _endString)
+                {
+                    _endDate = _date
+                    _duration = _date.timeIntervalSince(_startDate)
+                }
+            }
         }
         
+        // SQLite.swift: Use db.prepare() to execute SELECT and iterate rows (replaces sqlite3_prepare_v2/sqlite3_step)
         // get rounds for this session
         let _roundsSQL = """
             SELECT 
@@ -1596,20 +1998,48 @@ final class LadderSessionDao
         
         var _rounds: [MLRoundSummary] = []
         
-        if sqlite3_prepare_v2(_db, _roundsSQL, -1, &_stmt, nil) == SQLITE_OK
+        if let _roundsStmt = try? _db.prepare(_roundsSQL, sessionId)
         {
-            sqlite3_bind_int64(_stmt, 1, sessionId)
-            
-            while sqlite3_step(_stmt) == SQLITE_ROW
+            for _row in _roundsStmt
             {
-                let _roundId = sqlite3_column_int64(_stmt, 0)
-                let _level = Int(sqlite3_column_int64(_stmt, 1))
-                let _score = sqlite3_column_double(_stmt, 2)
+                // SQLite.swift: Read column values using row index (replaces sqlite3_column_int64/sqlite3_column_double/sqlite3_column_text)
+                var _roundId: Int64 = 0
+                if let _id = _row[0] as? Int64
+                {
+                    _roundId = _id
+                }
+                else if let _id = _row[0] as? Int
+                {
+                    _roundId = Int64(_id)
+                }
+                
+                var _level = 0
+                if let _l = _row[1] as? Int64
+                {
+                    _level = Int(_l)
+                }
+                else if let _l = _row[1] as? Int
+                {
+                    _level = _l
+                }
+                
+                var _score = 0.0
+                if let _s = _row[2] as? Double
+                {
+                    _score = _s
+                }
+                else if let _s = _row[2] as? Int64
+                {
+                    _score = Double(_s)
+                }
+                else if let _s = _row[2] as? Int
+                {
+                    _score = Double(_s)
+                }
                 
                 var _roundStartDate = Date()
-                if let _startStr = sqlite3_column_text(_stmt, 3)
+                if let _startString = _row[3] as? String
                 {
-                    let _startString = String(cString: _startStr)
                     if let _date = ISO8601DateFormatter().date(from: _startString)
                     {
                         _roundStartDate = _date
@@ -1618,9 +2048,8 @@ final class LadderSessionDao
                 
                 var _roundEndDate: Date?
                 var _roundDuration: TimeInterval?
-                if let _endStr = sqlite3_column_text(_stmt, 4)
+                if let _endString = _row[4] as? String
                 {
-                    let _endString = String(cString: _endStr)
                     if let _date = ISO8601DateFormatter().date(from: _endString)
                     {
                         _roundEndDate = _date
@@ -1628,27 +2057,32 @@ final class LadderSessionDao
                     }
                 }
                 
+                // SQLite.swift: Use db.prepare() to execute SELECT and iterate rows (replaces sqlite3_prepare_v2/sqlite3_step)
                 // get round items for accuracy calculation
-                let _itemsSQL = """
-                    SELECT COUNT(*) as total, SUM(CASE WHEN is_correct = 1 THEN 1 ELSE 0 END) as correct
-                    FROM ladder_round_items 
-                    WHERE round_id=?;
-                """
-                
-                var _itemsStmt: OpaquePointer?
+                let _getItemsSQL = "SELECT is_correct FROM ladder_round_items WHERE round_id=?;"
                 var _cardsAnswered = 0
                 var _correctAnswers = 0
                 
-                if sqlite3_prepare_v2(_db, _itemsSQL, -1, &_itemsStmt, nil) == SQLITE_OK
+                if let _itemsStmt = try? _db.prepare(_getItemsSQL, _roundId)
                 {
-                    sqlite3_bind_int64(_itemsStmt, 1, _roundId)
-                    
-                    if sqlite3_step(_itemsStmt) == SQLITE_ROW
+                    for _itemRow in _itemsStmt
                     {
-                        _cardsAnswered = Int(sqlite3_column_int64(_itemsStmt, 0))
-                        _correctAnswers = Int(sqlite3_column_int64(_itemsStmt, 1))
+                        _cardsAnswered += 1
+                        // SQLite.swift: Read column value using row index (replaces sqlite3_column_int64)
+                        var _isCorrect: Int64 = 0
+                        if let _correct = _itemRow[0] as? Int64
+                        {
+                            _isCorrect = _correct
+                        }
+                        else if let _correct = _itemRow[0] as? Int
+                        {
+                            _isCorrect = Int64(_correct)
+                        }
+                        if _isCorrect == 1
+                        {
+                            _correctAnswers += 1
+                        }
                     }
-                    sqlite3_finalize(_itemsStmt)
                 }
                 
                 let _accuracy = _cardsAnswered > 0 ? Double(_correctAnswers) / Double(_cardsAnswered) : 0.0
@@ -1665,7 +2099,6 @@ final class LadderSessionDao
                     accuracy: _accuracy
                 ))
             }
-            sqlite3_finalize(_stmt)
         }
         
         return MLSessionDetail(

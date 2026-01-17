@@ -1,9 +1,7 @@
 // humanised
 
 import Foundation
-import SQLite3
-
-fileprivate let SQLITE_TRANSIENT = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
+import SQLite
 
 struct FlashcardSetInfo: Identifiable, Hashable
 {
@@ -38,78 +36,58 @@ class FlashcardSetManager
         do
         {
             _ = try DatabaseManager.ensureDatabaseExists()
-            var _database: OpaquePointer?
-            guard sqlite3_open(DatabaseManager.databaseURL.path, &_database) == SQLITE_OK else
-            {
-                return []
-            }
-            defer
-            {
-                sqlite3_close(_database)
-            }
 
-            var _userId: Int64 = 0
-            var _sqlStatement: OpaquePointer?
+            let db = try Connection(DatabaseManager.databaseURL.path)
+            try db.run("PRAGMA foreign_keys = ON;")
+
+            // 1) Find the current user's id
             let _findUserQuery = "SELECT id FROM users WHERE username = ? LIMIT 1;"
-
-            if sqlite3_prepare_v2(_database, _findUserQuery, -1, &_sqlStatement, nil) == SQLITE_OK
+            let _userStmt = try db.prepare(_findUserQuery, _currentUsername)
+            guard let _userRow = _userStmt.makeIterator().next() else
             {
-                sqlite3_bind_text(_sqlStatement, 1, (_currentUsername as NSString).utf8String, -1, SQLITE_TRANSIENT)
-                if sqlite3_step(_sqlStatement) == SQLITE_ROW
-                {
-                    _userId = sqlite3_column_int64(_sqlStatement, 0)
-                }
-                sqlite3_finalize(_sqlStatement)
+                return []
             }
-
-            guard _userId != 0 else
+            guard let _userId = _userRow[0] as? Int64, _userId != 0 else
             {
                 return []
             }
 
+            // 2) Fetch the user's sets
             var _flashcardSets: [FlashcardSetInfo] = []
             let _getSetsQuery = "SELECT id, name, file_path, created_at, updated_at FROM flashcard_sets WHERE user_id = ? ORDER BY created_at DESC;"
 
-            if sqlite3_prepare_v2(_database, _getSetsQuery, -1, &_sqlStatement, nil) == SQLITE_OK
+            let _formatter = ISO8601DateFormatter()
+
+            for _row in try db.prepare(_getSetsQuery, _userId)
             {
-                sqlite3_bind_int64(_sqlStatement, 1, _userId)
+                let _setId: Int
+                if let v = _row[0] as? Int64 { _setId = Int(v) }
+                else if let v = _row[0] as? Int { _setId = v }
+                else { continue }
 
-                while sqlite3_step(_sqlStatement) == SQLITE_ROW
+                guard let _setName = _row[1] as? String else { continue }
+                guard let _setFilePath = _row[2] as? String else { continue }
+
+                var _creationDate = Date()
+                if let _dateString = _row[3] as? String, let _parsed = _formatter.date(from: _dateString)
                 {
-                    let _setId = Int(sqlite3_column_int64(_sqlStatement, 0))
-                    let _setName = String(cString: sqlite3_column_text(_sqlStatement, 1))
-                    let _setFilePath = String(cString: sqlite3_column_text(_sqlStatement, 2))
-
-                    var _creationDate = Date()
-                    if let _dateText = sqlite3_column_text(_sqlStatement, 3)
-                    {
-                        let _dateString = String(cString: _dateText)
-                        if let _parsedDate = ISO8601DateFormatter().date(from: _dateString)
-                        {
-                            _creationDate = _parsedDate
-                        }
-                    }
-
-                    var _updateDate = Date()
-                    if let _dateText = sqlite3_column_text(_sqlStatement, 4)
-                    {
-                        let _dateString = String(cString: _dateText)
-                        if let _parsedDate = ISO8601DateFormatter().date(from: _dateString)
-                        {
-                            _updateDate = _parsedDate
-                        }
-                    }
-
-                    let _setInfo = FlashcardSetInfo(
-                        id: _setId,
-                        name: _setName,
-                        filePath: _setFilePath,
-                        createdAt: _creationDate,
-                        updatedAt: _updateDate
-                    )
-                    _flashcardSets.append(_setInfo)
+                    _creationDate = _parsed
                 }
-                sqlite3_finalize(_sqlStatement)
+
+                var _updateDate = Date()
+                if let _dateString = _row[4] as? String, let _parsed = _formatter.date(from: _dateString)
+                {
+                    _updateDate = _parsed
+                }
+
+                let _setInfo = FlashcardSetInfo(
+                    id: _setId,
+                    name: _setName,
+                    filePath: _setFilePath,
+                    createdAt: _creationDate,
+                    updatedAt: _updateDate
+                )
+                _flashcardSets.append(_setInfo)
             }
 
             return _flashcardSets

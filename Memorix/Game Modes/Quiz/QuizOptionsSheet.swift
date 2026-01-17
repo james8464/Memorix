@@ -3,7 +3,7 @@
 import SwiftUI
 import Foundation
 
-struct QuizOptionsSheet: View
+struct QuizOptionsSheet: SwiftUI.View
 {
     let deckName: String
     let flashcardSet: FlashcardSet?
@@ -19,7 +19,7 @@ struct QuizOptionsSheet: View
     var onCancel: () -> Void
     var onStart: (Int) -> Void
 
-    var body: some View
+    var body: some SwiftUI.View
     {
         VStack(spacing: 16)
         {
@@ -204,7 +204,8 @@ struct QuizOptionsSheet: View
         .padding(20)
         .frame(maxWidth: 400)
         .background(
-            ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)                .fill(.ultraThinMaterial)
+            ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)
+                .fill(AppColors.popupBackground)
         )
         .overlay(
             ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)                .stroke(AppColors.strongBorderColor, lineWidth: 1)
@@ -260,23 +261,4 @@ struct QuizOptionsSheet: View
         onStart(_requestedCount)
     }
     
-}
-
-#Preview
-{
-    QuizOptionsSheet(
-        deckName: "Sample Deck",
-        flashcardSet: FlashcardSet(name: "Sample Deck"),
-        shuffle: .constant(true),
-        includeTermToDef: .constant(true),
-        includeDefToTerm: .constant(true),
-        allowTypedAnswers: .constant(true),
-        allowMultipleChoice: .constant(false),
-        questionCountText: .constant("10"),
-        onCancel: {},
-        onStart:
-        {
-            _ in
-        }
-    )
 }

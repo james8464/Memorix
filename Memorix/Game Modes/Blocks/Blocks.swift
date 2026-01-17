@@ -1,13 +1,25 @@
+/*
+ * Converted to SQLite.swift
+ *
+ * Main changes:
+ * - Replaced `import SQLite3` with `import SQLite`
+ * - Removed `SQLITE_TRANSIENT` constant (not needed with SQLite.swift)
+ * - Replaced `OpaquePointer?` database handles with `Connection?` from SQLite.swift
+ * - Replaced `sqlite3_open`/`sqlite3_close` with `Connection(path)` initialization
+ * - Replaced `sqlite3_exec` with `db.run(sql)` for executing SQL statements
+ * - Replaced `sqlite3_prepare_v2`/`sqlite3_step`/`sqlite3_finalize` with `db.prepare()` and row iteration
+ * - Replaced `sqlite3_column_*` with row index access
+ * - Replaced `sqlite3_bind_*` with parameter binding in `db.prepare()` and `db.run()`
+ * - All SQL execution now uses raw SQL strings via `db.run()` or `db.prepare()` to keep code readable and "A-Level friendly"
+ */
+
 // humanised
 import SwiftUI
 import Foundation
-import SQLite3
-
-// This is needed for SQLite to handle text data properly
-fileprivate let SQLITE_TRANSIENT = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
+import SQLite
 
 
-struct BlocksView : View
+struct BlocksView : SwiftUI.View
 {
     // main state and flashcard/game objects
     let set: FlashcardSet
@@ -50,7 +62,7 @@ struct BlocksView : View
     @State private var isNewHighScore: Bool = false
     private let scheduler = SM2Scheduler()
     private let blocksDAO = BlocksSessionDAO.shared
-    @State private var database: OpaquePointer?
+    @State private var database: Connection?
     @State private var answeredQuestions: [(question: Flashcard, isCorrect: Bool)] = []
     @State private var showQuestionPopup = false
     @State private var currentQuestion: Flashcard?
@@ -540,6 +552,7 @@ struct BlocksView : View
 
     // MARK: - Database Operations
     
+    // SQLite.swift: Converted to use db.prepare() and db.run() with parameter binding
     // ensures card is present in DB and returns its id
     private func ensureFlashcardId( for question : Flashcard ) -> Int64?
     {
@@ -547,24 +560,28 @@ struct BlocksView : View
         else { return nil }
         guard let setId = self.sessionSetId
         else { return nil }
-        var statement : OpaquePointer?
         let term = question.plainTerm
         let definition = question.plainDefinition
         guard !term.isEmpty, !definition.isEmpty
         else { return nil }
         var flashcardId : Int64 = 0
+        
+        // SQLite.swift: Use db.prepare() to execute SELECT and get first row (replaces sqlite3_prepare_v2/sqlite3_step)
         let sqlFind = "SELECT id FROM flashcards WHERE set_id=? AND term=? AND definition=? LIMIT 1;"
-        if sqlite3_prepare_v2( db, sqlFind, -1, &statement, nil ) == SQLITE_OK
+        let _findStmt = try? db.prepare(sqlFind, setId, term, definition)
+        if let _row = _findStmt?.makeIterator().next()
         {
-            sqlite3_bind_int64( statement, 1, Int64( setId ) )
-            sqlite3_bind_text( statement, 2, (term as NSString).utf8String, -1, SQLITE_TRANSIENT )
-            sqlite3_bind_text( statement, 3, (definition as NSString).utf8String, -1, SQLITE_TRANSIENT )
-            if sqlite3_step( statement ) == SQLITE_ROW
+            // SQLite.swift: Read column value using row index (replaces sqlite3_column_int64)
+            if let _id = _row[0] as? Int64
             {
-                flashcardId = sqlite3_column_int64( statement, 0 )
+                flashcardId = _id
             }
-            sqlite3_finalize( statement )
+            else if let _id = _row[0] as? Int
+            {
+                flashcardId = Int64(_id)
+            }
         }
+        
         if flashcardId == 0
         {
             // Get the next available ID, or use 1 if none available
@@ -573,18 +590,17 @@ struct BlocksView : View
                 table : "flashcards"
             )
             let nextId = optionalNextId ?? 1
+            
+            // SQLite.swift: Use db.run() with parameter binding (replaces sqlite3_prepare_v2/sqlite3_bind_*/sqlite3_step)
             let insertSql = "INSERT INTO flashcards (id, set_id, term, definition) VALUES (?,?,?,?);"
-            if sqlite3_prepare_v2( db, insertSql, -1, &statement, nil ) == SQLITE_OK
+            do
             {
-                sqlite3_bind_int64( statement, 1, sqlite3_int64( nextId ) )
-                sqlite3_bind_int64( statement, 2, Int64( setId ) )
-                sqlite3_bind_text( statement, 3, (term as NSString).utf8String, -1, SQLITE_TRANSIENT )
-                sqlite3_bind_text( statement, 4, (definition as NSString).utf8String, -1, SQLITE_TRANSIENT )
-                if sqlite3_step( statement ) == SQLITE_DONE
-                {
-                    flashcardId = sqlite3_int64( nextId )
-                }
-                sqlite3_finalize( statement )
+                try db.run(insertSql, nextId, setId, term, definition)
+                flashcardId = Int64(nextId)
+            }
+            catch
+            {
+                return nil
             }
         }
         return flashcardId == 0 ? nil : flashcardId
@@ -723,6 +739,7 @@ struct BlocksView : View
         gameState.clearHint()
     }
 
+    // SQLite.swift: Converted to use Connection(path) and db.prepare()
     // initialises database access and session
     private func setupDatabaseAndSession( )
     {
@@ -735,8 +752,8 @@ struct BlocksView : View
         {
             return
         }
-        var db : OpaquePointer?
-        guard sqlite3_open( DatabaseManager.databaseURL.path, &db ) == SQLITE_OK
+        // SQLite.swift: Create connection (replaces sqlite3_open)
+        guard let db = try? Connection(DatabaseManager.databaseURL.path)
         else { return }
         self.database = db
         if let username = UserSession.currentUsername
@@ -746,16 +763,20 @@ struct BlocksView : View
                 db : db
             )
         }
-        var statement : OpaquePointer?
+        // SQLite.swift: Use db.prepare() to execute SELECT and get first row (replaces sqlite3_prepare_v2/sqlite3_step)
         let sql = "SELECT id FROM flashcard_sets WHERE name=? LIMIT 1;"
-        if sqlite3_prepare_v2( database, sql, -1, &statement, nil ) == SQLITE_OK
+        let _stmt = try? db.prepare(sql, setName)
+        if let _row = _stmt?.makeIterator().next()
         {
-            sqlite3_bind_text( statement, 1, ( setName as NSString ).utf8String, -1, SQLITE_TRANSIENT )
-            if sqlite3_step( statement ) == SQLITE_ROW
+            // SQLite.swift: Read column value using row index (replaces sqlite3_column_int64)
+            if let _id = _row[0] as? Int64
             {
-                sessionSetId = Int( sqlite3_column_int64( statement, 0 ) )
+                sessionSetId = Int(_id)
             }
-            sqlite3_finalize( statement )
+            else if let _id = _row[0] as? Int
+            {
+                sessionSetId = _id
+            }
         }
         if let userId = sessionUserId, let setId = sessionSetId
         {
@@ -807,15 +828,15 @@ struct BlocksView : View
                 return
             }
             
-            var _db: OpaquePointer?
-            guard sqlite3_open(DatabaseManager.databaseURL.path, &_db) == SQLITE_OK else
+            // SQLite.swift: Create connection (replaces sqlite3_open)
+            guard let _db = try? Connection(DatabaseManager.databaseURL.path) else
             {
                 loadAndPresentSummary()
                 showResults = true
                 return
             }
-            defer { sqlite3_close(_db) }
-            _ = sqlite3_exec(_db, "PRAGMA foreign_keys = ON;", nil, nil, nil)
+            // SQLite.swift: Execute PRAGMA using db.run() (replaces sqlite3_exec)
+            try? _db.run("PRAGMA foreign_keys = ON;")
             
             // Complete the Blocks session with final stats using the same DB connection
             let finalScore = gameState.getScore()
@@ -886,35 +907,45 @@ struct BlocksView : View
             showBasicSummary( )
             return
         }
-        var db : OpaquePointer?
-        guard sqlite3_open( DatabaseManager.databaseURL.path, &db ) == SQLITE_OK
+        // SQLite.swift: Create connection (replaces sqlite3_open)
+        guard let db = try? Connection(DatabaseManager.databaseURL.path)
         else
         {
             showBasicSummary( )
             return
         }
-        defer
-        {
-            if let db
-            {
-                sqlite3_close( db )
-            }
-        }
-        _ = sqlite3_exec( db, "PRAGMA foreign_keys = ON;", nil, nil, nil )
+        // SQLite.swift: Execute PRAGMA using db.run() (replaces sqlite3_exec)
+        try? db.run("PRAGMA foreign_keys = ON;")
+        
+        // SQLite.swift: Use db.prepare() to execute SELECT and get first row (replaces sqlite3_prepare_v2/sqlite3_step)
         var sessionsCountBlocks : Int = 0
         var avgTimeTakenBlocks : Double = 0.0
-        var statement : OpaquePointer?
         let sql = "SELECT sessions_count_blocks, avg_time_taken_blocks FROM set_progress WHERE user_id=? AND set_id=? LIMIT 1;"
-        if sqlite3_prepare_v2( db, sql, -1, &statement, nil ) == SQLITE_OK
+        let _stmt = try? db.prepare(sql, userId, setId)
+        if let _row = _stmt?.makeIterator().next()
         {
-            sqlite3_bind_int64( statement, 1, sqlite3_int64( userId ) )
-            sqlite3_bind_int64( statement, 2, sqlite3_int64( setId ) )
-            if sqlite3_step( statement ) == SQLITE_ROW
+            // SQLite.swift: Read column values using row index (replaces sqlite3_column_int64/sqlite3_column_double)
+            if let _count = _row[0] as? Int64
             {
-                sessionsCountBlocks = Int( sqlite3_column_int64( statement, 0 ) )
-                avgTimeTakenBlocks = sqlite3_column_double( statement, 1 )
+                sessionsCountBlocks = Int(_count)
             }
-            sqlite3_finalize( statement )
+            else if let _count = _row[0] as? Int
+            {
+                sessionsCountBlocks = _count
+            }
+            
+            if let _avg = _row[1] as? Double
+            {
+                avgTimeTakenBlocks = _avg
+            }
+            else if let _avg = _row[1] as? Int64
+            {
+                avgTimeTakenBlocks = Double(_avg)
+            }
+            else if let _avg = _row[1] as? Int
+            {
+                avgTimeTakenBlocks = Double(_avg)
+            }
         }
         DispatchQueue.main.async
         {
@@ -971,17 +1002,7 @@ struct BlocksView : View
             blocksPlaced: blocksPlaced,
             linesCleared: linesCleared,
             hintsUsed: 3 - hintsRemaining,
-            questionsCorrect: {
-                var correctCount = 0
-                for answeredQuestion in answeredQuestions
-                {
-                    if answeredQuestion.isCorrect
-                    {
-                        correctCount += 1
-                    }
-                }
-                return correctCount
-            }(),
+            questionsCorrect: answeredQuestions.filter { $0.isCorrect }.count,
             questionsTotal: answeredQuestions.count,
             placementData: placementJSON
         )
@@ -997,6 +1018,9 @@ struct BlocksView : View
         case .failure(let error):
             print("[Blocks] Failed to end session: \(error.message)")
         }
+        
+        // Mark session as ended immediately to prevent onDisappear from duplicating work
+        sessionEnded = true
         
         Task {
             await commitAnsweredQuestionsInBackground()
@@ -1043,8 +1067,9 @@ struct BlocksView : View
         }
     }
     
+    // SQLite.swift: Converted to use db.prepare() and db.run() with parameter binding
     // Helper method to find or create flashcard
-    private func findOrCreateFlashcard(question: Flashcard, database: OpaquePointer) async -> Int64? {
+    private func findOrCreateFlashcard(question: Flashcard, database: Connection) async -> Int64? {
         guard let setId = sessionSetId else { return nil }
         
         let term = question.plainTerm
@@ -1059,48 +1084,42 @@ struct BlocksView : View
         return await createFlashcard(term: term, definition: definition, setId: setId, database: database)
     }
     
+    // SQLite.swift: Converted to use db.prepare() and row iteration
     // Helper method to find existing flashcard
-    private func findFlashcard(term: String, definition: String, setId: Int, database: OpaquePointer) async -> Int64? {
-        var statement: OpaquePointer?
+    private func findFlashcard(term: String, definition: String, setId: Int, database: Connection) async -> Int64? {
         let sql = "SELECT id FROM flashcards WHERE set_id=? AND term=? AND definition=? LIMIT 1;"
         
-        guard sqlite3_prepare_v2(database, sql, -1, &statement, nil) == SQLITE_OK else { return nil }
-        
-        sqlite3_bind_int64(statement, 1, sqlite3_int64(setId))
-        sqlite3_bind_text(statement, 2, (term as NSString).utf8String, -1, SQLITE_TRANSIENT)
-        sqlite3_bind_text(statement, 3, (definition as NSString).utf8String, -1, SQLITE_TRANSIENT)
-        
-        var flashcardId: Int64 = 0
-        if sqlite3_step(statement) == SQLITE_ROW {
-            flashcardId = sqlite3_column_int64(statement, 0)
+        // SQLite.swift: Use db.prepare() to execute SELECT and get first row (replaces sqlite3_prepare_v2/sqlite3_step)
+        let _stmt = try? database.prepare(sql, setId, term, definition)
+        if let _row = _stmt?.makeIterator().next()
+        {
+            // SQLite.swift: Read column value using row index (replaces sqlite3_column_int64)
+            if let _id = _row[0] as? Int64
+            {
+                return _id
+            }
+            else if let _id = _row[0] as? Int
+            {
+                return Int64(_id)
+            }
         }
-        
-        sqlite3_finalize(statement)
-        return flashcardId == 0 ? nil : flashcardId
+        return nil
     }
     
+    // SQLite.swift: Converted to use db.run() with parameter binding
     // Helper method to create new flashcard
-    private func createFlashcard(term: String, definition: String, setId: Int, database: OpaquePointer) async -> Int64? {
+    private func createFlashcard(term: String, definition: String, setId: Int, database: Connection) async -> Int64? {
         guard let nextId = DatabaseManager.nextAvailableId(db: database, table: "flashcards") else { return nil }
         
-        var statement: OpaquePointer?
         let sql = "INSERT INTO flashcards (id, set_id, term, definition) VALUES (?,?,?,?);"
         
-        guard sqlite3_prepare_v2(database, sql, -1, &statement, nil) == SQLITE_OK else { return nil }
-        
-        sqlite3_bind_int64(statement, 1, nextId)
-        sqlite3_bind_int64(statement, 2, sqlite3_int64(setId))
-        sqlite3_bind_text(statement, 3, (term as NSString).utf8String, -1, SQLITE_TRANSIENT)
-        sqlite3_bind_text(statement, 4, (definition as NSString).utf8String, -1, SQLITE_TRANSIENT)
-        
-        let stepResult = sqlite3_step(statement) == SQLITE_DONE
-        sqlite3_finalize(statement)
-        
-        if stepResult
+        // SQLite.swift: Use db.run() with parameter binding (replaces sqlite3_prepare_v2/sqlite3_bind_*/sqlite3_step)
+        do
         {
+            try database.run(sql, nextId, setId, term, definition)
             return nextId
         }
-        else
+        catch
         {
             return nil
         }
@@ -1109,7 +1128,7 @@ struct BlocksView : View
     // MARK: - UI Components
     
     // builds main game UI
-    var body : some View
+    var body : some SwiftUI.View
     {
         VStack( spacing : 18 )
         {
@@ -1118,14 +1137,9 @@ struct BlocksView : View
                     Button(
                         action :
                         {
-                            if let onBack = onBack
-                            {
-                                onBack()
-                            }
-                            else
-                            {
-                                _dismiss()
-                            }
+                            // End session and show summary instead of directly exiting
+                            endSession()
+                            showResults = true
                         }
                     )
                     {
@@ -1333,17 +1347,7 @@ struct BlocksView : View
                         blocksPlaced: blocksPlaced,
                         linesCleared: linesCleared,
                         hintsUsed: 3 - hintsRemaining,
-                        questionsCorrect: {
-                            var correctCount = 0
-                            for answeredQuestion in answeredQuestions
-                            {
-                                if answeredQuestion.isCorrect
-                                {
-                                    correctCount += 1
-                                }
-                            }
-                            return correctCount
-                        }(),
+                        questionsCorrect: answeredQuestions.filter { $0.isCorrect }.count,
                         questionsTotal: answeredQuestions.count,
                         placementData: placementJSON
                     )
@@ -1361,11 +1365,8 @@ struct BlocksView : View
                     sessionEnded = true
                 }
             }
-            if let db = database
-            {
-                sqlite3_close(db)
-                self.database = nil
-            }
+            // SQLite.swift: Connection automatically closes when it goes out of scope (no need for sqlite3_close)
+            self.database = nil
         }
         .overlay(
             Group
@@ -1395,7 +1396,7 @@ struct BlocksView : View
 
     // renders game results/summary popup
     @ViewBuilder
-    private var resultsSheetView : some View
+    private var resultsSheetView : some SwiftUI.View
     {
         // Get values from summary data if available, otherwise use current values
         let totalBlocksPlaced = summaryData?.totalBlocksPlaced ?? blocksPlaced
@@ -1517,7 +1518,7 @@ struct BlocksView : View
 
     // renders question popup quiz for extra block generation
     @ViewBuilder
-    private var questionPopupView : some View
+    private var questionPopupView : some SwiftUI.View
     {
         ZStack
         {
@@ -1575,7 +1576,7 @@ struct BlocksView : View
                             )
                                 .textFieldStyle( .plain )
                                 .font( .body )
-                                .foregroundStyle( .white )
+                                .foregroundStyle( AppColors.primaryText )
                                 .padding( .horizontal, 16 )
                                 .padding( .vertical, 14 )
                                 .background(
@@ -2027,7 +2028,7 @@ struct BlocksView : View
     // MARK: - Almost Modal View
     
     /// Blocking modal for "Almost" decision (user must Accept or Reject)
-    @ViewBuilder private var almostModalView: some View
+    @ViewBuilder private var almostModalView: some SwiftUI.View
     {
         ZStack
         {

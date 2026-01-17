@@ -1,9 +1,23 @@
+/*
+ * Converted to SQLite.swift
+ * 
+ * Main changes:
+ * - Replaced `import SQLite3` with `import SQLite`
+ * - Removed `SQLITE_TRANSIENT` constant (not needed with SQLite.swift)
+ * - Replaced `OpaquePointer?` database handles with `Connection` from SQLite.swift
+ * - Replaced `sqlite3_open`/`sqlite3_close` with `Connection(path)` initialization
+ * - Replaced `sqlite3_exec` with `db.run(sql)` for executing SQL statements
+ * - Replaced `sqlite3_prepare_v2`/`sqlite3_step`/`sqlite3_finalize` with `db.prepare(sql)` and row iteration
+ * - Replaced `sqlite3_column_*` with row index access (e.g., `row[0] as? String`, `row[1] as? String`)
+ * - Replaced `sqlite3_bind_*` with parameter binding in `db.run("INSERT ... VALUES (?,?,?)", arg1, arg2, arg3)`
+ * - PRAGMA table_info checks now use `db.prepare("PRAGMA table_info(...)")` and read column names from row[1]
+ * - All SQL execution now uses raw SQL strings via `db.run()` to keep code readable and "A-Level friendly"
+ */
+
 // humanised
 
 import Foundation
-import SQLite3
-
-fileprivate let SQLITE_TRANSIENT = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
+import SQLite
 
 public enum DatabaseManager
 {
@@ -11,8 +25,14 @@ public enum DatabaseManager
     public static let databaseQueue = DispatchQueue(label: "com.memorix.database", qos: .userInitiated)
     
     private static let requiredDirectoryPath = 
-    FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!
-        .appendingPathComponent("Memorix").path
+    FileManager.default
+        .urls(
+            for: .applicationSupportDirectory,
+            in: .userDomainMask
+        ).first!
+        .appendingPathComponent(
+            "Memorix"
+        ).path
 
     private static let databaseFileName = 
     "memorix.sqlite"
@@ -157,51 +177,36 @@ public enum DatabaseManager
         try FileOperations.createDirectoryIfNeeded(at: url)
     }
 
+    // Converted: Replaced sqlite3_open/sqlite3_close with Connection initialization
     private static func createEmptySQLiteDatabase(at url: URL) throws
     {
-        var _db: OpaquePointer?
-        let _result = sqlite3_open(url.path, &_db)
-        if _result != SQLITE_OK
+        do
         {
-            let _message = String(cString: sqlite3_errstr(Int32(_result)))
+            // SQLite.swift: Create connection to initialize database file
+            let _db = try Connection(url.path)
+            // Connection automatically closes when it goes out of scope
+        }
+        catch
+        {
             throw NSError(
                 domain: "DatabaseManager",
-                code: Int(_result),
+                code: 1,
                 userInfo: [
                     NSLocalizedDescriptionKey: 
-                    "Failed to create/open database: \(_message)"
+                    "Failed to create/open database: \(error.localizedDescription)"
                 ]
             )
-        }
-        if let _db
-        {
-            sqlite3_close(_db)
         }
     }
 
+    // Converted: Replaced OpaquePointer? with Connection, sqlite3_open/close with Connection(path)
     private static func initializeSchema(at url: URL) throws
     {
-        var _db: OpaquePointer?
-        if sqlite3_open(url.path, &_db) != SQLITE_OK
-        {
-            let _message = String(cString: sqlite3_errmsg(_db))
-            throw NSError(
-                domain: "DatabaseManager",
-                code: 2,
-                userInfo: [
-                    NSLocalizedDescriptionKey: 
-                    "Failed to open database for schema initialisation: \(_message)"
-                ]
-            )
-        }
-        defer
-        {
-            if let _db
-            {
-                sqlite3_close(_db)
-            }
-        }
+        // SQLite.swift: Create connection (replaces sqlite3_open)
+        let _db = try Connection(url.path)
+        // Note: Connection automatically closes when it goes out of scope (replaces sqlite3_close)
 
+        // SQLite.swift: Execute PRAGMA using db.run() (replaces sqlite3_exec)
         try exec(db: _db, sql: "PRAGMA foreign_keys = ON;")
 
         let _createUsersSQL = 
@@ -393,27 +398,26 @@ public enum DatabaseManager
         """
         try exec(db: _db, sql: _createLadderRoundsSQL)
 
-        var _pragmaStmt: OpaquePointer?
+        // Converted: Replaced sqlite3_prepare_v2/sqlite3_step/sqlite3_column_text with db.prepare() and row iteration
+        // SQLite.swift: Use PRAGMA table_info to check if columns exist
         var _hasLevel = false
         var _hasRung = false
-        if sqlite3_prepare_v2(_db, "PRAGMA table_info(ladder_rounds);", -1, &_pragmaStmt, nil) == SQLITE_OK
+        let _pragmaSQL = "PRAGMA table_info(ladder_rounds);"
+        for _row in try _db.prepare(_pragmaSQL)
         {
-            while sqlite3_step(_pragmaStmt) == SQLITE_ROW
+            // PRAGMA table_info returns: cid, name, type, notnull, dflt_value, pk
+            // Column name is at index 1
+            if let _columnName = _row[1] as? String
             {
-                if let _cname = sqlite3_column_text(_pragmaStmt, 1)
+                if _columnName == "level"
                 {
-                    let _columnName = String(cString: _cname)
-                    if _columnName == "level"
-                    {
-                        _hasLevel = true
-                    }
-                    if _columnName == "rung"
-                    {
-                        _hasRung = true
-                    }
+                    _hasLevel = true
+                }
+                if _columnName == "rung"
+                {
+                    _hasRung = true
                 }
             }
-            sqlite3_finalize(_pragmaStmt)
         }
 
         if !_hasLevel
@@ -425,21 +429,19 @@ public enum DatabaseManager
             }
             else
             {
-                try exec(db: _db, sql: "UPDATE ladder_rounds SET level = COALESCE(level, 1);")
+                // update rows where level is NULL to 1
+                try exec(db: _db, sql: "UPDATE ladder_rounds SET level = 1 WHERE level IS NULL;")
             }
         }
 
-        if sqlite3_prepare_v2(_db, "PRAGMA table_info(ladder_rounds);", -1, &_pragmaStmt, nil) == SQLITE_OK
+        // Converted: Another PRAGMA table_info check using SQLite.swift
+        var _cols: [String] = []
+        for _row in try _db.prepare(_pragmaSQL)
         {
-            var _cols: [String] = []
-            while sqlite3_step(_pragmaStmt) == SQLITE_ROW
+            if let _cname = _row[1] as? String
             {
-                if let _cname = sqlite3_column_text(_pragmaStmt, 1)
-                {
-                    _cols.append(String(cString: _cname))
-                }
+                _cols.append(_cname)
             }
-            sqlite3_finalize(_pragmaStmt)
         }
 
         let _createLadderRoundItemsSQL = 
@@ -556,38 +558,34 @@ public enum DatabaseManager
             sql: "CREATE INDEX IF NOT EXISTS idx_blocks_sessions_score ON blocks_sessions(user_id, set_id, score);"
         )
 
-        var _blocksPragmaStmt: OpaquePointer?
+        // Converted: PRAGMA table_info check for blocks_sessions using SQLite.swift
         var _hasHintsUsed = false
         var _hasQuestionsCorrect = false
         var _hasQuestionsTotal = false
         var _hasPlacementData = false
         
-        if sqlite3_prepare_v2(_db, "PRAGMA table_info(blocks_sessions);", -1, &_blocksPragmaStmt, nil) == SQLITE_OK
+        let _blocksPragmaSQL = "PRAGMA table_info(blocks_sessions);"
+        for _row in try _db.prepare(_blocksPragmaSQL)
         {
-            while sqlite3_step(_blocksPragmaStmt) == SQLITE_ROW
+            if let _columnName = _row[1] as? String
             {
-                if let _cname = sqlite3_column_text(_blocksPragmaStmt, 1)
+                if _columnName == "hints_used"
                 {
-                    let _columnName = String(cString: _cname)
-                    if _columnName == "hints_used"
-                    {
-                        _hasHintsUsed = true
-                    }
-                    if _columnName == "questions_correct"
-                    {
-                        _hasQuestionsCorrect = true
-                    }
-                    if _columnName == "questions_total"
-                    {
-                        _hasQuestionsTotal = true
-                    }
-                    if _columnName == "placement_data"
-                    {
-                        _hasPlacementData = true
-                    }
+                    _hasHintsUsed = true
+                }
+                if _columnName == "questions_correct"
+                {
+                    _hasQuestionsCorrect = true
+                }
+                if _columnName == "questions_total"
+                {
+                    _hasQuestionsTotal = true
+                }
+                if _columnName == "placement_data"
+                {
+                    _hasPlacementData = true
                 }
             }
-            sqlite3_finalize(_blocksPragmaStmt)
         }
         
         if !_hasHintsUsed
@@ -721,47 +719,32 @@ public enum DatabaseManager
         try syncUserFoldersWithDatabase(db: _db)
     }
 
-    private static func exec(db: OpaquePointer?, sql: String) throws
+    // Converted: Replaced sqlite3_exec with db.run() and wrapped SQLite.swift errors
+    private static func exec(db: Connection, sql: String) throws
     {
-        var _errMsg: UnsafeMutablePointer<Int8>? = nil
-        let _rc = sqlite3_exec(db, sql, nil, nil, &_errMsg)
-        if _rc != SQLITE_OK
+        do
         {
-            let _message = _errMsg
-                .flatMap
-                {
-                    String(cString: $0)
-                }
-                ?? String(cString: sqlite3_errmsg(db))
-            sqlite3_free(_errMsg)
+            // SQLite.swift: Execute raw SQL using db.run() (replaces sqlite3_exec)
+            try db.run(sql)
+        }
+        catch
+        {
+            // Wrap SQLite.swift errors with helpful description including SQL string
             throw NSError(
                 domain: "DatabaseManager",
-                code: Int(_rc),
+                code: 1,
                 userInfo: [
                     NSLocalizedDescriptionKey:
-                    "SQL error: \(_message) | SQL: \(sql)"
+                    "SQL error: \(error.localizedDescription) | SQL: \(sql)"
                 ]
             )
         }
     }
 
-    private static func seedAchievements(db: OpaquePointer?) throws
+    // Converted: Replaced sqlite3_prepare_v2/sqlite3_bind_*/sqlite3_step with db.run() and parameter binding
+    private static func seedAchievements(db: Connection) throws
     {
-        guard let _db = db else
-        {
-            return
-        }
-
         let _insertSQL = "INSERT OR IGNORE INTO achievements (key, title, description, icon, points, category, is_hidden) VALUES (?,?,?,?,?,?,?);"
-        var _stmt: OpaquePointer?
-        if sqlite3_prepare_v2(_db, _insertSQL, -1, &_stmt, nil) != SQLITE_OK
-        {
-            return
-        }
-        defer
-        {
-            sqlite3_finalize(_stmt)
-        }
 
         var _achievements: [(String,String,String,String,Int,String,Int)] = [
             ("onboarding.first_login","First Steps","log in for the first time","person.crop.circle.badge.checkmark",5,"onboarding",0),
@@ -832,82 +815,60 @@ public enum DatabaseManager
             _achievements.append(("streak.\(_d)_days","Streak \(_d)","play \(_d) days in a row","flame",30,"streak",0))
         }
 
+        // SQLite.swift: Use db.run() with parameter binding (replaces sqlite3_bind_* and sqlite3_step)
         for (_k, _t, _d, _i, _p, _c, _h) in _achievements
         {
-            sqlite3_reset(_stmt)
-            sqlite3_clear_bindings(_stmt)
-            sqlite3_bind_text(_stmt, 1, (_k as NSString).utf8String, -1, SQLITE_TRANSIENT)
-            sqlite3_bind_text(_stmt, 2, (_t as NSString).utf8String, -1, SQLITE_TRANSIENT)
-            sqlite3_bind_text(_stmt, 3, (_d as NSString).utf8String, -1, SQLITE_TRANSIENT)
-            sqlite3_bind_text(_stmt, 4, (_i as NSString).utf8String, -1, SQLITE_TRANSIENT)
-            sqlite3_bind_int(_stmt, 5, Int32(_p))
-            sqlite3_bind_text(_stmt, 6, (_c as NSString).utf8String, -1, SQLITE_TRANSIENT)
-            sqlite3_bind_int(_stmt, 7, Int32(_h))
-            _ = sqlite3_step(_stmt)
+            try db.run(_insertSQL, _k, _t, _d, _i, _p, _c, _h)
         }
     }
 
-    public static func nextAvailableId(db: OpaquePointer?, table: String) -> Int64?
+    // Converted: Changed signature from OpaquePointer? to Connection?, replaced sqlite3_prepare_v2/sqlite3_step/sqlite3_column_int64 with db.prepare() and row iteration
+    public static func nextAvailableId(db: Connection?, table: String) -> Int64?
     {
         guard let _db = db else
         {
             return nil
         }
         let _sql = "SELECT id FROM \(table) ORDER BY id ASC;"
-        var _stmt: OpaquePointer?
-        if sqlite3_prepare_v2(_db, _sql, -1, &_stmt, nil) != SQLITE_OK
+        
+        // SQLite.swift: Use db.prepare() to execute SELECT and iterate rows (replaces sqlite3_prepare_v2/sqlite3_step)
+        do
+        {
+            var _expected: Int64 = 1
+            for _row in try _db.prepare(_sql)
+            {
+                // SQLite.swift: Read column value using row index (replaces sqlite3_column_int64)
+                if let _current = _row[0] as? Int64
+                {
+                    if _current > _expected
+                    {
+                        break
+                    }
+                    if _current == _expected
+                    {
+                        _expected += 1
+                    }
+                }
+            }
+            return _expected
+        }
+        catch
         {
             return nil
         }
-        defer
-        {
-            sqlite3_finalize(_stmt)
-        }
-        var _expected: Int64 = 1
-        while sqlite3_step(_stmt) == SQLITE_ROW
-        {
-            let _current = sqlite3_column_int64(_stmt, 0)
-            if _current > _expected
-            {
-                break
-            }
-            if _current == _expected
-            {
-                _expected += 1
-            }
-        }
-        return _expected
     }
 
-    private static func syncUserFoldersWithDatabase(db: OpaquePointer?) throws
+    // Converted: Changed signature from OpaquePointer? to Connection?, replaced sqlite3_prepare_v2/sqlite3_step/sqlite3_column_text with db.prepare() and row iteration
+    private static func syncUserFoldersWithDatabase(db: Connection) throws
     {
         let _query = "SELECT username FROM users;"
-        var _stmt: OpaquePointer?
-        if sqlite3_prepare_v2(db, _query, -1, &_stmt, nil) != SQLITE_OK
+        
+        // SQLite.swift: Use db.prepare() to execute SELECT and iterate rows (replaces sqlite3_prepare_v2/sqlite3_step)
+        for _row in try db.prepare(_query)
         {
-            let _message = String(cString: sqlite3_errmsg(db))
-            throw NSError(
-                domain: "DatabaseManager",
-                code: 3,
-                userInfo: [
-                    NSLocalizedDescriptionKey: 
-                    "Failed to prepare user query: \(_message)"
-                ]
-            )
-        }
-        defer
-        {
-            if let _stmt
+            // SQLite.swift: Read column value using row index (replaces sqlite3_column_text)
+            if let _username = _row[0] as? String
             {
-                sqlite3_finalize(_stmt)
-            }
-        }
-
-        while sqlite3_step(_stmt) == SQLITE_ROW
-        {
-            if let _cString = sqlite3_column_text(_stmt, 0)
-            {
-                let _username = String(cString: _cString)
                 try ensureUserFolderExists(username: _username)
             }
         }

@@ -1,9 +1,23 @@
+/*
+ * Converted to SQLite.swift
+ *
+ * Main changes:
+ * - Replaced `import SQLite3` with `import SQLite`
+ * - Removed `SQLITE_TRANSIENT` constant (not needed with SQLite.swift)
+ * - Replaced `OpaquePointer?` database handles with `Connection?` from SQLite.swift
+ * - Replaced `sqlite3_open`/`sqlite3_close` with `Connection(path)` initialization
+ * - Replaced `sqlite3_exec` with `db.run(sql)` for executing SQL statements
+ * - Replaced `sqlite3_prepare_v2`/`sqlite3_step`/`sqlite3_finalize` with `db.prepare()` and row iteration
+ * - Replaced `sqlite3_column_*` with row index access
+ * - Replaced `sqlite3_bind_*` with parameter binding in `db.prepare()` and `db.run()`
+ * - Replaced transactions with `db.run("BEGIN TRANSACTION;")` and `db.run("COMMIT;")`
+ * - All SQL execution now uses raw SQL strings via `db.run()` or `db.prepare()` to keep code readable and "A-Level friendly"
+ */
+
 // humanised
 
 import Foundation
-import SQLite3
-
-fileprivate let SQLITE_TRANSIENT = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
+import SQLite
 
 enum BlocksPersistenceError: Error
 {
@@ -37,38 +51,38 @@ final class BlocksSessionDAO
             return nil
         }
         
-        var _db: OpaquePointer?
-        guard sqlite3_open(DatabaseManager.databaseURL.path, &_db) == SQLITE_OK
-        else
+        // SQLite.swift: Create connection (replaces sqlite3_open)
+        guard let _db = try? Connection(DatabaseManager.databaseURL.path) else
         {
             print("[Blocks][DAO ERROR] Failed to open database")
             return nil
         }
-        defer
-        {
-            if let _db
-            {
-                sqlite3_close(_db)
-            }
-        }
         
-        _ = sqlite3_exec(_db, "PRAGMA foreign_keys = ON;", nil, nil, nil)
+        // SQLite.swift: Execute PRAGMA using db.run() (replaces sqlite3_exec)
+        try? _db.run("PRAGMA foreign_keys = ON;")
         
-        var _stmt: OpaquePointer?
-        
+        // SQLite.swift: Use db.prepare() to execute SELECT and get first row (replaces sqlite3_prepare_v2/sqlite3_step)
         // check for existing open session first
-        let _selectSQL = "SELECT id FROM blocks_sessions WHERE user_id=? AND set_id=? AND ended_at IS NULL LIMIT 1;"
+        let _selectSQL = """
+            SELECT id
+            FROM blocks_sessions
+            WHERE user_id=? AND set_id=? AND ended_at IS NULL
+            LIMIT 1
+            """
         var _existingId: Int64 = 0
         
-        if sqlite3_prepare_v2(_db, _selectSQL, -1, &_stmt, nil) == SQLITE_OK
+        let _selectStmt = try? _db.prepare(_selectSQL, userId, setId)
+        if let _row = _selectStmt?.makeIterator().next()
         {
-            sqlite3_bind_int64(_stmt, 1, sqlite3_int64(userId))
-            sqlite3_bind_int64(_stmt, 2, sqlite3_int64(setId))
-            if sqlite3_step(_stmt) == SQLITE_ROW
+            // SQLite.swift: Read column value using row index (replaces sqlite3_column_int64)
+            if let _id = _row[0] as? Int64
             {
-                _existingId = sqlite3_column_int64(_stmt, 0)
+                _existingId = _id
             }
-            sqlite3_finalize(_stmt)
+            else if let _id = _row[0] as? Int
+            {
+                _existingId = Int64(_id)
+            }
         }
         
         if _existingId != 0
@@ -79,31 +93,28 @@ final class BlocksSessionDAO
             return _existingId
         }
         
+        // SQLite.swift: Use db.run() with parameter binding (replaces sqlite3_prepare_v2/sqlite3_bind_*/sqlite3_step)
         // create new session if none exists
         let _nextId = DatabaseManager.nextAvailableId(db: _db, table: "blocks_sessions") ?? 1
-        let _insertSQL = "INSERT INTO blocks_sessions (id, user_id, set_id, started_at, score, blocks_placed, lines_cleared) VALUES (?, ?, ?, ?, 0, 0, 0);"
+        let _insertSQL = """
+            INSERT INTO blocks_sessions (id, user_id, set_id, started_at, score, blocks_placed, lines_cleared)
+            VALUES (?, ?, ?, ?, 0, 0, 0)
+            """
         
-        if sqlite3_prepare_v2(_db, _insertSQL, -1, &_stmt, nil) == SQLITE_OK
+        do
         {
             let _now = ISO8601DateFormatter().string(from: Date())
-            sqlite3_bind_int64(_stmt, 1, _nextId)
-            sqlite3_bind_int64(_stmt, 2, sqlite3_int64(userId))
-            sqlite3_bind_int64(_stmt, 3, sqlite3_int64(setId))
-            sqlite3_bind_text(_stmt, 4, (_now as NSString).utf8String, -1, SQLITE_TRANSIENT)
-            
-            if sqlite3_step(_stmt) == SQLITE_DONE
-            {
-                sqlite3_finalize(_stmt)
-                #if DEBUG
-                print("[Blocks][DAO] Created new session: \(_nextId)")
-                #endif
-                return _nextId
-            }
-            sqlite3_finalize(_stmt)
+            try _db.run(_insertSQL, _nextId, userId, setId, _now)
+            #if DEBUG
+            print("[Blocks][DAO] Created new session: \(_nextId)")
+            #endif
+            return _nextId
         }
-        
-        print("[Blocks][DAO ERROR] Failed to create session")
-        return nil
+        catch
+        {
+            print("[Blocks][DAO ERROR] Failed to create session")
+            return nil
+        }
     }
     
     // end the active session for user and set (async)
@@ -121,38 +132,33 @@ final class BlocksSessionDAO
                 return
             }
             
-            var _db: OpaquePointer?
-            guard sqlite3_open(DatabaseManager.databaseURL.path, &_db) == SQLITE_OK
-            else
+            // SQLite.swift: Create connection (replaces sqlite3_open)
+            guard let _db = try? Connection(DatabaseManager.databaseURL.path) else
             {
                 print("[Blocks][DAO ERROR] Failed to open database")
                 return
             }
-            defer
-            {
-                if let _db
-                {
-                    sqlite3_close(_db)
-                }
-            }
             
-            _ = sqlite3_exec(_db, "PRAGMA foreign_keys = ON;", nil, nil, nil)
+            // SQLite.swift: Execute PRAGMA using db.run() (replaces sqlite3_exec)
+            try? _db.run("PRAGMA foreign_keys = ON;")
             
-            var _stmt: OpaquePointer?
-            
+            // SQLite.swift: Use db.prepare() to execute SELECT and get first row (replaces sqlite3_prepare_v2/sqlite3_step)
             // find the open session
             let _selectSQL = "SELECT id FROM blocks_sessions WHERE user_id=? AND set_id=? AND ended_at IS NULL LIMIT 1;"
             var _sessionId: Int64 = 0
             
-            if sqlite3_prepare_v2(_db, _selectSQL, -1, &_stmt, nil) == SQLITE_OK
+            let _selectStmt = try? _db.prepare(_selectSQL, userId, setId)
+            if let _row = _selectStmt?.makeIterator().next()
             {
-                sqlite3_bind_int64(_stmt, 1, sqlite3_int64(userId))
-                sqlite3_bind_int64(_stmt, 2, sqlite3_int64(setId))
-                if sqlite3_step(_stmt) == SQLITE_ROW
+                // SQLite.swift: Read column value using row index (replaces sqlite3_column_int64)
+                if let _id = _row[0] as? Int64
                 {
-                    _sessionId = sqlite3_column_int64(_stmt, 0)
+                    _sessionId = _id
                 }
-                sqlite3_finalize(_stmt)
+                else if let _id = _row[0] as? Int
+                {
+                    _sessionId = Int64(_id)
+                }
             }
             
             guard _sessionId != 0
@@ -164,22 +170,18 @@ final class BlocksSessionDAO
                 return
             }
             
+            // SQLite.swift: Use db.run() with parameter binding (replaces sqlite3_prepare_v2/sqlite3_bind_*/sqlite3_step)
             // update session end time
-            let _updateSQL = "UPDATE blocks_sessions SET ended_at=? WHERE id=?;"
-            if sqlite3_prepare_v2(_db, _updateSQL, -1, &_stmt, nil) == SQLITE_OK
-            {
-                let _now = ISO8601DateFormatter().string(from: Date())
-                sqlite3_bind_text(_stmt, 1, (_now as NSString).utf8String, -1, SQLITE_TRANSIENT)
-                sqlite3_bind_int64(_stmt, 2, _sessionId)
-                
-                if sqlite3_step(_stmt) == SQLITE_DONE
-                {
-                    #if DEBUG
-                    print("[Blocks][DAO] Ended session: \(_sessionId)")
-                    #endif
-                }
-                sqlite3_finalize(_stmt)
-            }
+            let _updateSQL = """
+                UPDATE blocks_sessions
+                SET ended_at=?
+                WHERE id=?
+                """
+            let _now = ISO8601DateFormatter().string(from: Date())
+            try? _db.run(_updateSQL, _now, _sessionId)
+            #if DEBUG
+            print("[Blocks][DAO] Ended session: \(_sessionId)")
+            #endif
         }
     }
     
@@ -200,38 +202,33 @@ final class BlocksSessionDAO
                 return
             }
             
-            var _db: OpaquePointer?
-            guard sqlite3_open(DatabaseManager.databaseURL.path, &_db) == SQLITE_OK
-            else
+            // SQLite.swift: Create connection (replaces sqlite3_open)
+            guard let _db = try? Connection(DatabaseManager.databaseURL.path) else
             {
                 print("[Blocks][DAO ERROR] Failed to open database")
                 return
             }
-            defer
-            {
-                if let _db
-                {
-                    sqlite3_close(_db)
-                }
-            }
             
-            _ = sqlite3_exec(_db, "PRAGMA foreign_keys = ON;", nil, nil, nil)
+            // SQLite.swift: Execute PRAGMA using db.run() (replaces sqlite3_exec)
+            try? _db.run("PRAGMA foreign_keys = ON;")
             
-            var _stmt: OpaquePointer?
-            
+            // SQLite.swift: Use db.prepare() to execute SELECT and get first row (replaces sqlite3_prepare_v2/sqlite3_step)
             // find the open session
             let _selectSQL = "SELECT id FROM blocks_sessions WHERE user_id=? AND set_id=? AND ended_at IS NULL LIMIT 1;"
             var _sessionId: Int64 = 0
             
-            if sqlite3_prepare_v2(_db, _selectSQL, -1, &_stmt, nil) == SQLITE_OK
+            let _selectStmt = try? _db.prepare(_selectSQL, userId, setId)
+            if let _row = _selectStmt?.makeIterator().next()
             {
-                sqlite3_bind_int64(_stmt, 1, sqlite3_int64(userId))
-                sqlite3_bind_int64(_stmt, 2, sqlite3_int64(setId))
-                if sqlite3_step(_stmt) == SQLITE_ROW
+                // SQLite.swift: Read column value using row index (replaces sqlite3_column_int64)
+                if let _id = _row[0] as? Int64
                 {
-                    _sessionId = sqlite3_column_int64(_stmt, 0)
+                    _sessionId = _id
                 }
-                sqlite3_finalize(_stmt)
+                else if let _id = _row[0] as? Int
+                {
+                    _sessionId = Int64(_id)
+                }
             }
             
             guard _sessionId != 0
@@ -243,23 +240,17 @@ final class BlocksSessionDAO
                 return
             }
             
+            // SQLite.swift: Use db.run() with parameter binding (replaces sqlite3_prepare_v2/sqlite3_bind_*/sqlite3_step)
             // update the stats
-            let _updateSQL = "UPDATE blocks_sessions SET score=?, blocks_placed=?, lines_cleared=? WHERE id=?;"
-            if sqlite3_prepare_v2(_db, _updateSQL, -1, &_stmt, nil) == SQLITE_OK
-            {
-                sqlite3_bind_int64(_stmt, 1, sqlite3_int64(score))
-                sqlite3_bind_int64(_stmt, 2, sqlite3_int64(blocksPlaced))
-                sqlite3_bind_int64(_stmt, 3, sqlite3_int64(linesCleared))
-                sqlite3_bind_int64(_stmt, 4, _sessionId)
-                
-                if sqlite3_step(_stmt) == SQLITE_DONE
-                {
-                    #if DEBUG
-                    print("[Blocks][DAO] Updated session stats: score=\(score), blocks=\(blocksPlaced), lines=\(linesCleared)")
-                    #endif
-                }
-                sqlite3_finalize(_stmt)
-            }
+            let _updateSQL = """
+                UPDATE blocks_sessions
+                SET score=?, blocks_placed=?, lines_cleared=?
+                WHERE id=?
+                """
+            try? _db.run(_updateSQL, score, blocksPlaced, linesCleared, _sessionId)
+            #if DEBUG
+            print("[Blocks][DAO] Updated session stats: score=\(score), blocks=\(blocksPlaced), lines=\(linesCleared)")
+            #endif
         }
     }
     
@@ -278,38 +269,36 @@ final class BlocksSessionDAO
             return 0
         }
         
-        var _db: OpaquePointer?
-        guard sqlite3_open(DatabaseManager.databaseURL.path, &_db) == SQLITE_OK
-        else
+        // SQLite.swift: Create connection (replaces sqlite3_open)
+        guard let _db = try? Connection(DatabaseManager.databaseURL.path) else
         {
             print("[Blocks][DAO ERROR] Failed to open database")
             return 0
         }
-        defer
-        {
-            if let _db
-            {
-                sqlite3_close(_db)
-            }
-        }
         
-        _ = sqlite3_exec(_db, "PRAGMA foreign_keys = ON;", nil, nil, nil)
+        // SQLite.swift: Execute PRAGMA using db.run() (replaces sqlite3_exec)
+        try? _db.run("PRAGMA foreign_keys = ON;")
         
-        var _stmt: OpaquePointer?
+        // SQLite.swift: Use db.prepare() to execute SELECT and get first row (replaces sqlite3_prepare_v2/sqlite3_step)
+        let _selectSQL = """
+            SELECT MAX(score)
+            FROM blocks_sessions
+            WHERE user_id=? AND set_id=? AND ended_at IS NOT NULL
+            """
+        
         var _highScore: Int = 0
-        
-        let _selectSQL = "SELECT MAX(score) FROM blocks_sessions WHERE user_id=? AND set_id=? AND ended_at IS NOT NULL;"
-        
-        if sqlite3_prepare_v2(_db, _selectSQL, -1, &_stmt, nil) == SQLITE_OK
+        let _stmt = try? _db.prepare(_selectSQL, userId, setId)
+        if let _row = _stmt?.makeIterator().next()
         {
-            sqlite3_bind_int64(_stmt, 1, sqlite3_int64(userId))
-            sqlite3_bind_int64(_stmt, 2, sqlite3_int64(setId))
-            
-            if sqlite3_step(_stmt) == SQLITE_ROW
+            // SQLite.swift: Read column value using row index (replaces sqlite3_column_int64)
+            if let _score = _row[0] as? Int64
             {
-                _highScore = Int(sqlite3_column_int64(_stmt, 0))
+                _highScore = Int(_score)
             }
-            sqlite3_finalize(_stmt)
+            else if let _score = _row[0] as? Int
+            {
+                _highScore = _score
+            }
         }
         
         return _highScore
@@ -328,24 +317,17 @@ final class BlocksSessionDAO
             return (0, 0.0, 0)
         }
         
-        var _db: OpaquePointer?
-        guard sqlite3_open(DatabaseManager.databaseURL.path, &_db) == SQLITE_OK
-        else
+        // SQLite.swift: Create connection (replaces sqlite3_open)
+        guard let _db = try? Connection(DatabaseManager.databaseURL.path) else
         {
             print("[Blocks][DAO ERROR] Failed to open database")
             return (0, 0.0, 0)
         }
-        defer
-        {
-            if let _db
-            {
-                sqlite3_close(_db)
-            }
-        }
         
-        _ = sqlite3_exec(_db, "PRAGMA foreign_keys = ON;", nil, nil, nil)
+        // SQLite.swift: Execute PRAGMA using db.run() (replaces sqlite3_exec)
+        try? _db.run("PRAGMA foreign_keys = ON;")
         
-        var _stmt: OpaquePointer?
+        // SQLite.swift: Use db.prepare() to execute SELECT and get first row (replaces sqlite3_prepare_v2/sqlite3_step)
         var _totalSessions: Int = 0
         var _avgScore: Double = 0.0
         var _bestScore: Int = 0
@@ -359,18 +341,40 @@ final class BlocksSessionDAO
             WHERE user_id=? AND set_id=? AND ended_at IS NOT NULL;
         """
         
-        if sqlite3_prepare_v2(_db, _selectSQL, -1, &_stmt, nil) == SQLITE_OK
+        let _stmt = try? _db.prepare(_selectSQL, userId, setId)
+        if let _row = _stmt?.makeIterator().next()
         {
-            sqlite3_bind_int64(_stmt, 1, sqlite3_int64(userId))
-            sqlite3_bind_int64(_stmt, 2, sqlite3_int64(setId))
-            
-            if sqlite3_step(_stmt) == SQLITE_ROW
+            // SQLite.swift: Read column values using row index (replaces sqlite3_column_int64/sqlite3_column_double)
+            if let _total = _row[0] as? Int64
             {
-                _totalSessions = Int(sqlite3_column_int64(_stmt, 0))
-                _avgScore = sqlite3_column_double(_stmt, 1)
-                _bestScore = Int(sqlite3_column_int64(_stmt, 2))
+                _totalSessions = Int(_total)
             }
-            sqlite3_finalize(_stmt)
+            else if let _total = _row[0] as? Int
+            {
+                _totalSessions = _total
+            }
+            
+            if let _avg = _row[1] as? Double
+            {
+                _avgScore = _avg
+            }
+            else if let _avg = _row[1] as? Int64
+            {
+                _avgScore = Double(_avg)
+            }
+            else if let _avg = _row[1] as? Int
+            {
+                _avgScore = Double(_avg)
+            }
+            
+            if let _best = _row[2] as? Int64
+            {
+                _bestScore = Int(_best)
+            }
+            else if let _best = _row[2] as? Int
+            {
+                _bestScore = _best
+            }
         }
         
         return (_totalSessions, _avgScore, _bestScore)
@@ -380,7 +384,7 @@ final class BlocksSessionDAO
     
     // complete a session using an existing database connection (for use with GameSessionTracker)
     func completeSessionWithConnection(
-        db: OpaquePointer?,
+        db: Connection,
         userId: Int,
         setId: Int,
         finalScore: Int,
@@ -390,160 +394,123 @@ final class BlocksSessionDAO
         questionsCorrect: Int,
         questionsTotal: Int,
         placementData: String
-    ) -> Result<Int64, BlocksPersistenceError>
+    ) -> Swift.Result<Int64, BlocksPersistenceError>
     {
-        guard let _db = db
-        else
-        {
-            return .failure(.databaseError("Database connection is nil"))
-        }
-        _ = sqlite3_exec(_db, "PRAGMA foreign_keys = ON;", nil, nil, nil)
-        
-        // begin transaction
-        if sqlite3_exec(_db, "BEGIN TRANSACTION;", nil, nil, nil) != SQLITE_OK
-        {
-            let _msg = String(cString: sqlite3_errmsg(_db))
-            return .failure(.databaseError("Failed to begin transaction: \(_msg)"))
-        }
-        
-        func rollback(_ msg: String) -> Result<Int64, BlocksPersistenceError>
-        {
-            _ = sqlite3_exec(_db, "ROLLBACK;", nil, nil, nil)
-            print("[Blocks][DAO ERROR] \(msg)")
-            return .failure(.databaseError(msg))
-        }
-        
-        var _stmt: OpaquePointer?
-        
-        // find and update the session
+        let _db = db
         var _sessionId: Int64 = 0
-        let _selectSessionSQL = "SELECT id FROM blocks_sessions WHERE user_id=? AND set_id=? AND ended_at IS NULL LIMIT 1;"
-        
-        if sqlite3_prepare_v2(_db, _selectSessionSQL, -1, &_stmt, nil) == SQLITE_OK
+        let _now = ISO8601DateFormatter().string(from: Date())
+
+        do
         {
-            sqlite3_bind_int64(_stmt, 1, sqlite3_int64(userId))
-            sqlite3_bind_int64(_stmt, 2, sqlite3_int64(setId))
-            if sqlite3_step(_stmt) == SQLITE_ROW
+            // SQLite.swift has a built-in transaction helper that automatically commits/rolls back.
+            try _db.transaction
             {
-                _sessionId = sqlite3_column_int64(_stmt, 0)
-            }
-            sqlite3_finalize(_stmt)
-        }
-        else
-        {
-            return rollback("Failed to query session")
-        }
-        
-        // create session if not found (shouldn't happen in normal flow)
-        if _sessionId == 0
-        {
-            let _nextId = DatabaseManager.nextAvailableId(db: _db, table: "blocks_sessions") ?? 1
-            let _insertSessionSQL = "INSERT INTO blocks_sessions (id, user_id, set_id, started_at, score, blocks_placed, lines_cleared, hints_used, questions_correct, questions_total, placement_data) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);"
-            
-            if sqlite3_prepare_v2(_db, _insertSessionSQL, -1, &_stmt, nil) == SQLITE_OK
-            {
-                let _now = ISO8601DateFormatter().string(from: Date())
-                sqlite3_bind_int64(_stmt, 1, _nextId)
-                sqlite3_bind_int64(_stmt, 2, sqlite3_int64(userId))
-                sqlite3_bind_int64(_stmt, 3, sqlite3_int64(setId))
-                sqlite3_bind_text(_stmt, 4, (_now as NSString).utf8String, -1, SQLITE_TRANSIENT)
-                sqlite3_bind_int64(_stmt, 5, sqlite3_int64(finalScore))
-                sqlite3_bind_int64(_stmt, 6, sqlite3_int64(blocksPlaced))
-                sqlite3_bind_int64(_stmt, 7, sqlite3_int64(linesCleared))
-                sqlite3_bind_int64(_stmt, 8, sqlite3_int64(hintsUsed))
-                sqlite3_bind_int64(_stmt, 9, sqlite3_int64(questionsCorrect))
-                sqlite3_bind_int64(_stmt, 10, sqlite3_int64(questionsTotal))
-                sqlite3_bind_text(_stmt, 11, (placementData as NSString).utf8String, -1, SQLITE_TRANSIENT)
-                
-                if sqlite3_step(_stmt) == SQLITE_DONE
+                // 1) Find open session (if it exists)
+                let _selectSessionSQL = """
+                    SELECT id
+                    FROM blocks_sessions
+                    WHERE user_id=? AND set_id=? AND ended_at IS NULL
+                    LIMIT 1
+                    """
+
+                if let _row = try _db.prepare(_selectSessionSQL, userId, setId).makeIterator().next()
                 {
+                    if let _id = _row[0] as? Int64
+                    {
+                        _sessionId = _id
+                    }
+                    else if let _id = _row[0] as? Int
+                    {
+                        _sessionId = Int64(_id)
+                    }
+                }
+
+                // 2) If there was no open session, create one (rare, but keeps the old behaviour)
+                if _sessionId == 0
+                {
+                    let _nextId = DatabaseManager.nextAvailableId(db: _db, table: "blocks_sessions") ?? 1
+                    let _insertSessionSQL = """
+                        INSERT INTO blocks_sessions (id, user_id, set_id, started_at, score, blocks_placed, lines_cleared, hints_used, questions_correct, questions_total, placement_data)
+                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                        """
+                    try _db.run(
+                        _insertSessionSQL,
+                        _nextId,
+                        userId,
+                        setId,
+                        _now,
+                        finalScore,
+                        blocksPlaced,
+                        linesCleared,
+                        hintsUsed,
+                        questionsCorrect,
+                        questionsTotal,
+                        placementData
+                    )
                     _sessionId = _nextId
+                }
+
+                // 3) Update session with final stats + end time
+                let _updateSessionSQL = """
+                    UPDATE blocks_sessions
+                    SET score=?, blocks_placed=?, lines_cleared=?,
+                        hints_used=?, questions_correct=?, questions_total=?,
+                        placement_data=?, ended_at=?
+                    WHERE id=?;
+                    """
+
+                try _db.run(
+                    _updateSessionSQL,
+                    finalScore,
+                    blocksPlaced,
+                    linesCleared,
+                    hintsUsed,
+                    questionsCorrect,
+                    questionsTotal,
+                    placementData,
+                    _now,
+                    _sessionId
+                )
+
+                // 4) Update set_progress (sessions_count_blocks + 1)
+                let _checkExistsSQL = """
+                    SELECT id
+                    FROM set_progress
+                    WHERE user_id=? AND set_id=?
+                    LIMIT 1
+                    """
+
+                let _exists = (try _db.prepare(_checkExistsSQL, userId, setId).makeIterator().next() != nil)
+
+                if _exists
+                {
+                    let _updateSQL = """
+                        UPDATE set_progress
+                        SET sessions_count_blocks = sessions_count_blocks + 1, last_reviewed_at=?
+                        WHERE user_id=? AND set_id=?
+                        """
+                    try _db.run(_updateSQL, _now, userId, setId)
                 }
                 else
                 {
-                    sqlite3_finalize(_stmt)
-                    return rollback("Failed to create session")
+                    let _insertSQL = """
+                        INSERT INTO set_progress (user_id, set_id, last_reviewed_at, sessions_count_blocks)
+                        VALUES (?,?,?,1)
+                        """
+                    try _db.run(_insertSQL, userId, setId, _now)
                 }
-                sqlite3_finalize(_stmt)
             }
-            else
-            {
-                return rollback("Failed to prepare session insert")
-            }
+
+            #if DEBUG
+            print("[Blocks][COMMIT OK] session=\(_sessionId) score=\(finalScore) blocks=\(blocksPlaced) lines=\(linesCleared)")
+            #endif
+
+            return .success(_sessionId)
         }
-        
-        // update session with final stats and end time
-        let _updateSessionSQL = """
-            UPDATE blocks_sessions 
-            SET score=?, blocks_placed=?, lines_cleared=?, 
-                hints_used=?, questions_correct=?, questions_total=?,
-                placement_data=?, ended_at=? 
-            WHERE id=?;
-        """
-        
-        if sqlite3_prepare_v2(_db, _updateSessionSQL, -1, &_stmt, nil) == SQLITE_OK
+        catch
         {
-            let _now = ISO8601DateFormatter().string(from: Date())
-            sqlite3_bind_int64(_stmt, 1, sqlite3_int64(finalScore))
-            sqlite3_bind_int64(_stmt, 2, sqlite3_int64(blocksPlaced))
-            sqlite3_bind_int64(_stmt, 3, sqlite3_int64(linesCleared))
-            sqlite3_bind_int64(_stmt, 4, sqlite3_int64(hintsUsed))
-            sqlite3_bind_int64(_stmt, 5, sqlite3_int64(questionsCorrect))
-            sqlite3_bind_int64(_stmt, 6, sqlite3_int64(questionsTotal))
-            sqlite3_bind_text(_stmt, 7, (placementData as NSString).utf8String, -1, SQLITE_TRANSIENT)
-            sqlite3_bind_text(_stmt, 8, (_now as NSString).utf8String, -1, SQLITE_TRANSIENT)
-            sqlite3_bind_int64(_stmt, 9, _sessionId)
-            
-            if sqlite3_step(_stmt) != SQLITE_DONE
-            {
-                sqlite3_finalize(_stmt)
-                return rollback("Failed to update session")
-            }
-            sqlite3_finalize(_stmt)
+            return .failure(.databaseError("Failed to save Blocks session: \(error.localizedDescription)"))
         }
-        else
-        {
-            return rollback("Failed to prepare session update")
-        }
-        
-        // update set_progress session count
-        let _upsertSQL = """
-            INSERT INTO set_progress (user_id, set_id, last_reviewed_at, sessions_count_blocks)
-            VALUES (?,?,strftime('%Y-%m-%dT%H:%M:%fZ','now'),1)
-            ON CONFLICT(user_id, set_id) DO UPDATE SET
-                sessions_count_blocks = sessions_count_blocks + 1,
-                last_reviewed_at = excluded.last_reviewed_at;
-        """
-        
-        if sqlite3_prepare_v2(_db, _upsertSQL, -1, &_stmt, nil) == SQLITE_OK
-        {
-            sqlite3_bind_int64(_stmt, 1, sqlite3_int64(userId))
-            sqlite3_bind_int64(_stmt, 2, sqlite3_int64(setId))
-            
-            if sqlite3_step(_stmt) != SQLITE_DONE
-            {
-                sqlite3_finalize(_stmt)
-                return rollback("Failed to update set_progress")
-            }
-            sqlite3_finalize(_stmt)
-        }
-        else
-        {
-            return rollback("Failed to prepare set_progress upsert")
-        }
-        
-        // commit transaction
-        if sqlite3_exec(_db, "COMMIT;", nil, nil, nil) != SQLITE_OK
-        {
-            let _msg = String(cString: sqlite3_errmsg(_db))
-            return rollback("Failed to commit: \(_msg)")
-        }
-        
-        #if DEBUG
-        print("[Blocks][COMMIT OK] session=\(_sessionId) score=\(finalScore) blocks=\(blocksPlaced) lines=\(linesCleared)")
-        #endif
-        
-        return .success(_sessionId)
     }
     
     // complete a session with final stats in a single transaction (opens its own DB connection)
@@ -557,7 +524,7 @@ final class BlocksSessionDAO
         questionsCorrect: Int,
         questionsTotal: Int,
         placementData: String
-    ) -> Result<Int64, BlocksPersistenceError>
+    ) -> Swift.Result<Int64, BlocksPersistenceError>
     {
         do
         {
@@ -568,18 +535,10 @@ final class BlocksSessionDAO
             return .failure(.databaseError("Database initialization failed: \(error.localizedDescription)"))
         }
         
-        var _db: OpaquePointer?
-        guard sqlite3_open(DatabaseManager.databaseURL.path, &_db) == SQLITE_OK
-        else
+        // SQLite.swift: Create connection (replaces sqlite3_open)
+        guard let _db = try? Connection(DatabaseManager.databaseURL.path) else
         {
             return .failure(.databaseError("Failed to open database"))
-        }
-        defer
-        {
-            if let _db
-            {
-                sqlite3_close(_db)
-            }
         }
         
         return completeSessionWithConnection(
@@ -611,57 +570,79 @@ final class BlocksSessionDAO
             return Array(repeating: Array(repeating: 0, count: 10), count: 10)
         }
         
-        var _db: OpaquePointer?
-        guard sqlite3_open(DatabaseManager.databaseURL.path, &_db) == SQLITE_OK
-        else
+        // SQLite.swift: Create connection (replaces sqlite3_open)
+        guard let _db = try? Connection(DatabaseManager.databaseURL.path) else
         {
             print("[Blocks][DAO ERROR] Failed to open database")
             return Array(repeating: Array(repeating: 0, count: 10), count: 10)
         }
-        defer
-        {
-            if let _db
-            {
-                sqlite3_close(_db)
-            }
-        }
         
-        _ = sqlite3_exec(_db, "PRAGMA foreign_keys = ON;", nil, nil, nil)
+        // SQLite.swift: Execute PRAGMA using db.run() (replaces sqlite3_exec)
+        try? _db.run("PRAGMA foreign_keys = ON;")
         
-        var _stmt: OpaquePointer?
+        // SQLite.swift: Use db.prepare() to execute SELECT and iterate rows (replaces sqlite3_prepare_v2/sqlite3_step)
         var _heatMap = Array(repeating: Array(repeating: 0, count: 10), count: 10)
         
         let _selectSQL = setId == 0
-            ? "SELECT placement_data FROM blocks_sessions WHERE user_id=? AND ended_at IS NOT NULL AND placement_data IS NOT NULL;"
-            : "SELECT placement_data FROM blocks_sessions WHERE user_id=? AND set_id=? AND ended_at IS NOT NULL AND placement_data IS NOT NULL;"
+            ? """
+                SELECT placement_data
+                FROM blocks_sessions
+                WHERE user_id=? AND ended_at IS NOT NULL AND placement_data IS NOT NULL
+                """
+            : """
+                SELECT placement_data
+                FROM blocks_sessions
+                WHERE user_id=? AND set_id=? AND ended_at IS NOT NULL AND placement_data IS NOT NULL
+                """
         
-        if sqlite3_prepare_v2(_db, _selectSQL, -1, &_stmt, nil) == SQLITE_OK
+        // SQLite.swift: Handle conditional SQL with different parameter counts
+        if setId == 0
         {
-            sqlite3_bind_int64(_stmt, 1, sqlite3_int64(userId))
-            if setId != 0
+            if let _stmt = try? _db.prepare(_selectSQL, userId)
             {
-                sqlite3_bind_int64(_stmt, 2, sqlite3_int64(setId))
-            }
-            
-            while sqlite3_step(_stmt) == SQLITE_ROW
-            {
-                if let _jsonData = sqlite3_column_text(_stmt, 0)
+                for _row in _stmt
                 {
-                    let _jsonString = String(cString: _jsonData)
-                    if let _tracker = PlacementTracker.fromJSON(_jsonString)
+                    // SQLite.swift: Read column value using row index (replaces sqlite3_column_text)
+                    if let _jsonString = _row[0] as? String
                     {
-                        let _sessionHeatMap = _tracker.getHeatMapData()
-                        for _row in 0..<10
+                        if let _tracker = PlacementTracker.fromJSON(_jsonString)
                         {
-                            for _col in 0..<10
+                            let _sessionHeatMap = _tracker.getHeatMapData()
+                            for _row in 0..<10
                             {
-                                _heatMap[_row][_col] += _sessionHeatMap[_row][_col]
+                                for _col in 0..<10
+                                {
+                                    _heatMap[_row][_col] += _sessionHeatMap[_row][_col]
+                                }
                             }
                         }
                     }
                 }
             }
-            sqlite3_finalize(_stmt)
+        }
+        else
+        {
+            if let _stmt = try? _db.prepare(_selectSQL, userId, setId)
+            {
+                for _row in _stmt
+                {
+                    // SQLite.swift: Read column value using row index (replaces sqlite3_column_text)
+                    if let _jsonString = _row[0] as? String
+                    {
+                        if let _tracker = PlacementTracker.fromJSON(_jsonString)
+                        {
+                            let _sessionHeatMap = _tracker.getHeatMapData()
+                            for _row in 0..<10
+                            {
+                                for _col in 0..<10
+                                {
+                                    _heatMap[_row][_col] += _sessionHeatMap[_row][_col]
+                                }
+                            }
+                        }
+                    }
+                }
+            }
         }
         
         return _heatMap
@@ -680,25 +661,17 @@ final class BlocksSessionDAO
             return nil
         }
         
-        var _db: OpaquePointer?
-        guard sqlite3_open(DatabaseManager.databaseURL.path, &_db) == SQLITE_OK
-        else
+        // SQLite.swift: Create connection (replaces sqlite3_open)
+        guard let _db = try? Connection(DatabaseManager.databaseURL.path) else
         {
             print("[Blocks][DAO ERROR] Failed to open database")
             return nil
         }
-        defer
-        {
-            if let _db
-            {
-                sqlite3_close(_db)
-            }
-        }
         
-        _ = sqlite3_exec(_db, "PRAGMA foreign_keys = ON;", nil, nil, nil)
+        // SQLite.swift: Execute PRAGMA using db.run() (replaces sqlite3_exec)
+        try? _db.run("PRAGMA foreign_keys = ON;")
         
-        var _stmt: OpaquePointer?
-        
+        // SQLite.swift: Use db.prepare() to execute SELECT and get first row (replaces sqlite3_prepare_v2/sqlite3_step)
         // get aggregated stats
         let _statsSQL = setId == 0 ? """
             SELECT 
@@ -735,31 +708,177 @@ final class BlocksSessionDAO
         var _totalQuestionsCorrect = 0
         var _totalQuestionsAsked = 0
         
-        if sqlite3_prepare_v2(_db, _statsSQL, -1, &_stmt, nil) == SQLITE_OK
+        if setId == 0
         {
-            sqlite3_bind_int64(_stmt, 1, sqlite3_int64(userId))
-            if setId != 0
+            let _stmt = try? _db.prepare(_statsSQL, userId)
+            if let _row = _stmt?.makeIterator().next()
             {
-                sqlite3_bind_int64(_stmt, 2, sqlite3_int64(setId))
+                // SQLite.swift: Read column values using row index (replaces sqlite3_column_int64/sqlite3_column_double)
+                if let _total = _row[0] as? Int64
+                {
+                    _totalSessions = Int(_total)
+                }
+                else if let _total = _row[0] as? Int
+                {
+                    _totalSessions = _total
+                }
+                
+                if let _avg = _row[1] as? Double
+                {
+                    _averageScore = _avg
+                }
+                else if let _avg = _row[1] as? Int64
+                {
+                    _averageScore = Double(_avg)
+                }
+                else if let _avg = _row[1] as? Int
+                {
+                    _averageScore = Double(_avg)
+                }
+                
+                if let _best = _row[2] as? Int64
+                {
+                    _bestScore = Int(_best)
+                }
+                else if let _best = _row[2] as? Int
+                {
+                    _bestScore = _best
+                }
+                
+                if let _blocks = _row[3] as? Int64
+                {
+                    _totalBlocksPlaced = Int(_blocks)
+                }
+                else if let _blocks = _row[3] as? Int
+                {
+                    _totalBlocksPlaced = _blocks
+                }
+                
+                if let _lines = _row[4] as? Int64
+                {
+                    _totalLinesCleared = Int(_lines)
+                }
+                else if let _lines = _row[4] as? Int
+                {
+                    _totalLinesCleared = _lines
+                }
+                
+                if let _hints = _row[5] as? Int64
+                {
+                    _totalHintsUsed = Int(_hints)
+                }
+                else if let _hints = _row[5] as? Int
+                {
+                    _totalHintsUsed = _hints
+                }
+                
+                if let _correct = _row[6] as? Int64
+                {
+                    _totalQuestionsCorrect = Int(_correct)
+                }
+                else if let _correct = _row[6] as? Int
+                {
+                    _totalQuestionsCorrect = _correct
+                }
+                
+                if let _total = _row[7] as? Int64
+                {
+                    _totalQuestionsAsked = Int(_total)
+                }
+                else if let _total = _row[7] as? Int
+                {
+                    _totalQuestionsAsked = _total
+                }
             }
-            
-            if sqlite3_step(_stmt) == SQLITE_ROW
+        }
+        else
+        {
+            let _stmt = try? _db.prepare(_statsSQL, userId, setId)
+            if let _row = _stmt?.makeIterator().next()
             {
-                _totalSessions = Int(sqlite3_column_int64(_stmt, 0))
-                _averageScore = sqlite3_column_double(_stmt, 1)
-                _bestScore = Int(sqlite3_column_int64(_stmt, 2))
-                _totalBlocksPlaced = Int(sqlite3_column_int64(_stmt, 3))
-                _totalLinesCleared = Int(sqlite3_column_int64(_stmt, 4))
-                _totalHintsUsed = Int(sqlite3_column_int64(_stmt, 5))
-                _totalQuestionsCorrect = Int(sqlite3_column_int64(_stmt, 6))
-                _totalQuestionsAsked = Int(sqlite3_column_int64(_stmt, 7))
+                // SQLite.swift: Read column values using row index (replaces sqlite3_column_int64/sqlite3_column_double)
+                if let _total = _row[0] as? Int64
+                {
+                    _totalSessions = Int(_total)
+                }
+                else if let _total = _row[0] as? Int
+                {
+                    _totalSessions = _total
+                }
+                
+                if let _avg = _row[1] as? Double
+                {
+                    _averageScore = _avg
+                }
+                else if let _avg = _row[1] as? Int64
+                {
+                    _averageScore = Double(_avg)
+                }
+                else if let _avg = _row[1] as? Int
+                {
+                    _averageScore = Double(_avg)
+                }
+                
+                if let _best = _row[2] as? Int64
+                {
+                    _bestScore = Int(_best)
+                }
+                else if let _best = _row[2] as? Int
+                {
+                    _bestScore = _best
+                }
+                
+                if let _blocks = _row[3] as? Int64
+                {
+                    _totalBlocksPlaced = Int(_blocks)
+                }
+                else if let _blocks = _row[3] as? Int
+                {
+                    _totalBlocksPlaced = _blocks
+                }
+                
+                if let _lines = _row[4] as? Int64
+                {
+                    _totalLinesCleared = Int(_lines)
+                }
+                else if let _lines = _row[4] as? Int
+                {
+                    _totalLinesCleared = _lines
+                }
+                
+                if let _hints = _row[5] as? Int64
+                {
+                    _totalHintsUsed = Int(_hints)
+                }
+                else if let _hints = _row[5] as? Int
+                {
+                    _totalHintsUsed = _hints
+                }
+                
+                if let _correct = _row[6] as? Int64
+                {
+                    _totalQuestionsCorrect = Int(_correct)
+                }
+                else if let _correct = _row[6] as? Int
+                {
+                    _totalQuestionsCorrect = _correct
+                }
+                
+                if let _total = _row[7] as? Int64
+                {
+                    _totalQuestionsAsked = Int(_total)
+                }
+                else if let _total = _row[7] as? Int
+                {
+                    _totalQuestionsAsked = _total
+                }
             }
-            sqlite3_finalize(_stmt)
         }
         
         // get heat map data
         let _heatMapData = getPlacementHeatMapData(userId: userId, setId: setId)
         
+        // SQLite.swift: Use db.prepare() to execute SELECT and iterate rows (replaces sqlite3_prepare_v2/sqlite3_step)
         // get score progression (last 20 sessions)
         let _progressionSQL = setId == 0 ? """
             SELECT score FROM blocks_sessions 
@@ -774,21 +893,42 @@ final class BlocksSessionDAO
         """
         
         var _scoreProgression: [Int] = []
-        if sqlite3_prepare_v2(_db, _progressionSQL, -1, &_stmt, nil) == SQLITE_OK
+        if setId == 0
         {
-            sqlite3_bind_int64(_stmt, 1, sqlite3_int64(userId))
-            if setId != 0
+            if let _stmt = try? _db.prepare(_progressionSQL, userId)
             {
-                sqlite3_bind_int64(_stmt, 2, sqlite3_int64(setId))
+                for _row in _stmt
+                {
+                    if let _score = _row[0] as? Int64
+                    {
+                        _scoreProgression.append(Int(_score))
+                    }
+                    else if let _score = _row[0] as? Int
+                    {
+                        _scoreProgression.append(_score)
+                    }
+                }
             }
-            
-            while sqlite3_step(_stmt) == SQLITE_ROW
+        }
+        else
+        {
+            if let _stmt = try? _db.prepare(_progressionSQL, userId, setId)
             {
-                _scoreProgression.append(Int(sqlite3_column_int64(_stmt, 0)))
+                for _row in _stmt
+                {
+                    if let _score = _row[0] as? Int64
+                    {
+                        _scoreProgression.append(Int(_score))
+                    }
+                    else if let _score = _row[0] as? Int
+                    {
+                        _scoreProgression.append(_score)
+                    }
+                }
             }
-            sqlite3_finalize(_stmt)
         }
         
+        // SQLite.swift: Use db.prepare() to execute SELECT and iterate rows (replaces sqlite3_prepare_v2/sqlite3_step)
         // get recent sessions
         let _recentSQL = setId == 0 ? """
             SELECT id, score, blocks_placed, lines_cleared, hints_used, 
@@ -807,46 +947,205 @@ final class BlocksSessionDAO
         """
         
         var _recentSessions: [BlocksSessionSummary] = []
-        if sqlite3_prepare_v2(_db, _recentSQL, -1, &_stmt, nil) == SQLITE_OK
+        if setId == 0
         {
-            sqlite3_bind_int64(_stmt, 1, sqlite3_int64(userId))
-            if setId != 0
+            if let _stmt = try? _db.prepare(_recentSQL, userId)
             {
-                sqlite3_bind_int64(_stmt, 2, sqlite3_int64(setId))
+                for _row in _stmt
+                {
+                    // SQLite.swift: Read column values using row index (replaces sqlite3_column_int64/sqlite3_column_text)
+                    var _sessionId: Int64 = 0
+                    if let _id = _row[0] as? Int64
+                    {
+                        _sessionId = _id
+                    }
+                    else if let _id = _row[0] as? Int
+                    {
+                        _sessionId = Int64(_id)
+                    }
+                    
+                    var _score = 0
+                    if let _s = _row[1] as? Int64
+                    {
+                        _score = Int(_s)
+                    }
+                    else if let _s = _row[1] as? Int
+                    {
+                        _score = _s
+                    }
+                    
+                    var _blocksPlaced = 0
+                    if let _b = _row[2] as? Int64
+                    {
+                        _blocksPlaced = Int(_b)
+                    }
+                    else if let _b = _row[2] as? Int
+                    {
+                        _blocksPlaced = _b
+                    }
+                    
+                    var _linesCleared = 0
+                    if let _l = _row[3] as? Int64
+                    {
+                        _linesCleared = Int(_l)
+                    }
+                    else if let _l = _row[3] as? Int
+                    {
+                        _linesCleared = _l
+                    }
+                    
+                    var _hintsUsed = 0
+                    if let _h = _row[4] as? Int64
+                    {
+                        _hintsUsed = Int(_h)
+                    }
+                    else if let _h = _row[4] as? Int
+                    {
+                        _hintsUsed = _h
+                    }
+                    
+                    var _questionsCorrect = 0
+                    if let _q = _row[5] as? Int64
+                    {
+                        _questionsCorrect = Int(_q)
+                    }
+                    else if let _q = _row[5] as? Int
+                    {
+                        _questionsCorrect = _q
+                    }
+                    
+                    var _questionsTotal = 0
+                    if let _q = _row[6] as? Int64
+                    {
+                        _questionsTotal = Int(_q)
+                    }
+                    else if let _q = _row[6] as? Int
+                    {
+                        _questionsTotal = _q
+                    }
+                    
+                    let _startedAtString = _row[7] as? String ?? ""
+                    let _endedAtString = _row[8] as? String ?? ""
+                    
+                    let _formatter = ISO8601DateFormatter()
+                    let _startedAt = _formatter.date(from: _startedAtString) ?? Date()
+                    let _endedAt = _formatter.date(from: _endedAtString) ?? Date()
+                    let _duration = _endedAt.timeIntervalSince(_startedAt)
+                    
+                    let _session = BlocksSessionSummary(
+                        sessionId: _sessionId,
+                        score: _score,
+                        blocksPlaced: _blocksPlaced,
+                        linesCleared: _linesCleared,
+                        hintsUsed: _hintsUsed,
+                        questionsCorrect: _questionsCorrect,
+                        questionsTotal: _questionsTotal,
+                        sessionDate: _endedAt,
+                        duration: _duration
+                    )
+                    _recentSessions.append(_session)
+                }
             }
-            
-            while sqlite3_step(_stmt) == SQLITE_ROW
+        }
+        else
+        {
+            if let _stmt = try? _db.prepare(_recentSQL, userId, setId)
             {
-                let _sessionId = sqlite3_column_int64(_stmt, 0)
-                let _score = Int(sqlite3_column_int64(_stmt, 1))
-                let _blocksPlaced = Int(sqlite3_column_int64(_stmt, 2))
-                let _linesCleared = Int(sqlite3_column_int64(_stmt, 3))
-                let _hintsUsed = Int(sqlite3_column_int64(_stmt, 4))
-                let _questionsCorrect = Int(sqlite3_column_int64(_stmt, 5))
-                let _questionsTotal = Int(sqlite3_column_int64(_stmt, 6))
-                
-                let _startedAtString = String(cString: sqlite3_column_text(_stmt, 7))
-                let _endedAtString = String(cString: sqlite3_column_text(_stmt, 8))
-                
-                let _formatter = ISO8601DateFormatter()
-                let _startedAt = _formatter.date(from: _startedAtString) ?? Date()
-                let _endedAt = _formatter.date(from: _endedAtString) ?? Date()
-                let _duration = _endedAt.timeIntervalSince(_startedAt)
-                
-                let _session = BlocksSessionSummary(
-                    sessionId: _sessionId,
-                    score: _score,
-                    blocksPlaced: _blocksPlaced,
-                    linesCleared: _linesCleared,
-                    hintsUsed: _hintsUsed,
-                    questionsCorrect: _questionsCorrect,
-                    questionsTotal: _questionsTotal,
-                    sessionDate: _endedAt,
-                    duration: _duration
-                )
-                _recentSessions.append(_session)
+                for _row in _stmt
+                {
+                    // SQLite.swift: Read column values using row index (replaces sqlite3_column_int64/sqlite3_column_text)
+                    var _sessionId: Int64 = 0
+                    if let _id = _row[0] as? Int64
+                    {
+                        _sessionId = _id
+                    }
+                    else if let _id = _row[0] as? Int
+                    {
+                        _sessionId = Int64(_id)
+                    }
+                    
+                    var _score = 0
+                    if let _s = _row[1] as? Int64
+                    {
+                        _score = Int(_s)
+                    }
+                    else if let _s = _row[1] as? Int
+                    {
+                        _score = _s
+                    }
+                    
+                    var _blocksPlaced = 0
+                    if let _b = _row[2] as? Int64
+                    {
+                        _blocksPlaced = Int(_b)
+                    }
+                    else if let _b = _row[2] as? Int
+                    {
+                        _blocksPlaced = _b
+                    }
+                    
+                    var _linesCleared = 0
+                    if let _l = _row[3] as? Int64
+                    {
+                        _linesCleared = Int(_l)
+                    }
+                    else if let _l = _row[3] as? Int
+                    {
+                        _linesCleared = _l
+                    }
+                    
+                    var _hintsUsed = 0
+                    if let _h = _row[4] as? Int64
+                    {
+                        _hintsUsed = Int(_h)
+                    }
+                    else if let _h = _row[4] as? Int
+                    {
+                        _hintsUsed = _h
+                    }
+                    
+                    var _questionsCorrect = 0
+                    if let _q = _row[5] as? Int64
+                    {
+                        _questionsCorrect = Int(_q)
+                    }
+                    else if let _q = _row[5] as? Int
+                    {
+                        _questionsCorrect = _q
+                    }
+                    
+                    var _questionsTotal = 0
+                    if let _q = _row[6] as? Int64
+                    {
+                        _questionsTotal = Int(_q)
+                    }
+                    else if let _q = _row[6] as? Int
+                    {
+                        _questionsTotal = _q
+                    }
+                    
+                    let _startedAtString = _row[7] as? String ?? ""
+                    let _endedAtString = _row[8] as? String ?? ""
+                    
+                    let _formatter = ISO8601DateFormatter()
+                    let _startedAt = _formatter.date(from: _startedAtString) ?? Date()
+                    let _endedAt = _formatter.date(from: _endedAtString) ?? Date()
+                    let _duration = _endedAt.timeIntervalSince(_startedAt)
+                    
+                    let _session = BlocksSessionSummary(
+                        sessionId: _sessionId,
+                        score: _score,
+                        blocksPlaced: _blocksPlaced,
+                        linesCleared: _linesCleared,
+                        hintsUsed: _hintsUsed,
+                        questionsCorrect: _questionsCorrect,
+                        questionsTotal: _questionsTotal,
+                        sessionDate: _endedAt,
+                        duration: _duration
+                    )
+                    _recentSessions.append(_session)
+                }
             }
-            sqlite3_finalize(_stmt)
         }
         
         return BlocksAnalyticsData(
@@ -877,24 +1176,17 @@ final class BlocksSessionDAO
             return []
         }
         
-        var _db: OpaquePointer?
-        guard sqlite3_open(DatabaseManager.databaseURL.path, &_db) == SQLITE_OK
-        else
+        // SQLite.swift: Create connection (replaces sqlite3_open)
+        guard let _db = try? Connection(DatabaseManager.databaseURL.path) else
         {
             print("[Blocks][DAO ERROR] Failed to open database")
             return []
         }
-        defer
-        {
-            if let _db
-            {
-                sqlite3_close(_db)
-            }
-        }
         
-        _ = sqlite3_exec(_db, "PRAGMA foreign_keys = ON;", nil, nil, nil)
+        // SQLite.swift: Execute PRAGMA using db.run() (replaces sqlite3_exec)
+        try? _db.run("PRAGMA foreign_keys = ON;")
         
-        var _stmt: OpaquePointer?
+        // SQLite.swift: Use db.prepare() to execute SELECT and iterate rows (replaces sqlite3_prepare_v2/sqlite3_step)
         var _sessions: [BlocksSessionSummary] = []
         
         let _sessionsSQL = setId == 0 ? """
@@ -927,57 +1219,223 @@ final class BlocksSessionDAO
             ORDER BY started_at DESC;
         """
         
-        if sqlite3_prepare_v2(_db, _sessionsSQL, -1, &_stmt, nil) == SQLITE_OK
+        if setId == 0
         {
-            sqlite3_bind_int64(_stmt, 1, sqlite3_int64(userId))
-            if setId != 0
+            if let _stmt = try? _db.prepare(_sessionsSQL, userId)
             {
-                sqlite3_bind_int64(_stmt, 2, sqlite3_int64(setId))
+                for _row in _stmt
+                {
+                    // SQLite.swift: Read column values using row index (replaces sqlite3_column_int64/sqlite3_column_text)
+                    var _sessionId: Int64 = 0
+                    if let _id = _row[0] as? Int64
+                    {
+                        _sessionId = _id
+                    }
+                    else if let _id = _row[0] as? Int
+                    {
+                        _sessionId = Int64(_id)
+                    }
+                    
+                    var _score = 0
+                    if let _s = _row[1] as? Int64
+                    {
+                        _score = Int(_s)
+                    }
+                    else if let _s = _row[1] as? Int
+                    {
+                        _score = _s
+                    }
+                    
+                    var _blocksPlaced = 0
+                    if let _b = _row[2] as? Int64
+                    {
+                        _blocksPlaced = Int(_b)
+                    }
+                    else if let _b = _row[2] as? Int
+                    {
+                        _blocksPlaced = _b
+                    }
+                    
+                    var _linesCleared = 0
+                    if let _l = _row[3] as? Int64
+                    {
+                        _linesCleared = Int(_l)
+                    }
+                    else if let _l = _row[3] as? Int
+                    {
+                        _linesCleared = _l
+                    }
+                    
+                    var _hintsUsed = 0
+                    if let _h = _row[4] as? Int64
+                    {
+                        _hintsUsed = Int(_h)
+                    }
+                    else if let _h = _row[4] as? Int
+                    {
+                        _hintsUsed = _h
+                    }
+                    
+                    var _questionsCorrect = 0
+                    if let _q = _row[5] as? Int64
+                    {
+                        _questionsCorrect = Int(_q)
+                    }
+                    else if let _q = _row[5] as? Int
+                    {
+                        _questionsCorrect = _q
+                    }
+                    
+                    var _questionsTotal = 0
+                    if let _q = _row[6] as? Int64
+                    {
+                        _questionsTotal = Int(_q)
+                    }
+                    else if let _q = _row[6] as? Int
+                    {
+                        _questionsTotal = _q
+                    }
+                    
+                    var _startDate = Date()
+                    if let _startString = _row[7] as? String
+                    {
+                        if let _date = ISO8601DateFormatter().date(from: _startString)
+                        {
+                            _startDate = _date
+                        }
+                    }
+                    
+                    var _duration: TimeInterval?
+                    if let _endString = _row[8] as? String
+                    {
+                        if let _date = ISO8601DateFormatter().date(from: _endString)
+                        {
+                            _duration = _date.timeIntervalSince(_startDate)
+                        }
+                    }
+                    
+                    _sessions.append(BlocksSessionSummary(
+                        sessionId: _sessionId,
+                        score: _score,
+                        blocksPlaced: _blocksPlaced,
+                        linesCleared: _linesCleared,
+                        hintsUsed: _hintsUsed,
+                        questionsCorrect: _questionsCorrect,
+                        questionsTotal: _questionsTotal,
+                        sessionDate: _startDate,
+                        duration: _duration
+                    ))
+                }
             }
-            
-            while sqlite3_step(_stmt) == SQLITE_ROW
+        }
+        else
+        {
+            if let _stmt = try? _db.prepare(_sessionsSQL, userId, setId)
             {
-                let _sessionId = sqlite3_column_int64(_stmt, 0)
-                let _score = Int(sqlite3_column_int64(_stmt, 1))
-                let _blocksPlaced = Int(sqlite3_column_int64(_stmt, 2))
-                let _linesCleared = Int(sqlite3_column_int64(_stmt, 3))
-                let _hintsUsed = Int(sqlite3_column_int64(_stmt, 4))
-                let _questionsCorrect = Int(sqlite3_column_int64(_stmt, 5))
-                let _questionsTotal = Int(sqlite3_column_int64(_stmt, 6))
-                
-                var _startDate = Date()
-                if let _startStr = sqlite3_column_text(_stmt, 7)
+                for _row in _stmt
                 {
-                    let _startString = String(cString: _startStr)
-                    if let _date = ISO8601DateFormatter().date(from: _startString)
+                    // SQLite.swift: Read column values using row index (replaces sqlite3_column_int64/sqlite3_column_text)
+                    var _sessionId: Int64 = 0
+                    if let _id = _row[0] as? Int64
                     {
-                        _startDate = _date
+                        _sessionId = _id
                     }
-                }
-                
-                var _duration: TimeInterval?
-                if let _endStr = sqlite3_column_text(_stmt, 8)
-                {
-                    let _endString = String(cString: _endStr)
-                    if let _date = ISO8601DateFormatter().date(from: _endString)
+                    else if let _id = _row[0] as? Int
                     {
-                        _duration = _date.timeIntervalSince(_startDate)
+                        _sessionId = Int64(_id)
                     }
+                    
+                    var _score = 0
+                    if let _s = _row[1] as? Int64
+                    {
+                        _score = Int(_s)
+                    }
+                    else if let _s = _row[1] as? Int
+                    {
+                        _score = _s
+                    }
+                    
+                    var _blocksPlaced = 0
+                    if let _b = _row[2] as? Int64
+                    {
+                        _blocksPlaced = Int(_b)
+                    }
+                    else if let _b = _row[2] as? Int
+                    {
+                        _blocksPlaced = _b
+                    }
+                    
+                    var _linesCleared = 0
+                    if let _l = _row[3] as? Int64
+                    {
+                        _linesCleared = Int(_l)
+                    }
+                    else if let _l = _row[3] as? Int
+                    {
+                        _linesCleared = _l
+                    }
+                    
+                    var _hintsUsed = 0
+                    if let _h = _row[4] as? Int64
+                    {
+                        _hintsUsed = Int(_h)
+                    }
+                    else if let _h = _row[4] as? Int
+                    {
+                        _hintsUsed = _h
+                    }
+                    
+                    var _questionsCorrect = 0
+                    if let _q = _row[5] as? Int64
+                    {
+                        _questionsCorrect = Int(_q)
+                    }
+                    else if let _q = _row[5] as? Int
+                    {
+                        _questionsCorrect = _q
+                    }
+                    
+                    var _questionsTotal = 0
+                    if let _q = _row[6] as? Int64
+                    {
+                        _questionsTotal = Int(_q)
+                    }
+                    else if let _q = _row[6] as? Int
+                    {
+                        _questionsTotal = _q
+                    }
+                    
+                    var _startDate = Date()
+                    if let _startString = _row[7] as? String
+                    {
+                        if let _date = ISO8601DateFormatter().date(from: _startString)
+                        {
+                            _startDate = _date
+                        }
+                    }
+                    
+                    var _duration: TimeInterval?
+                    if let _endString = _row[8] as? String
+                    {
+                        if let _date = ISO8601DateFormatter().date(from: _endString)
+                        {
+                            _duration = _date.timeIntervalSince(_startDate)
+                        }
+                    }
+                    
+                    _sessions.append(BlocksSessionSummary(
+                        sessionId: _sessionId,
+                        score: _score,
+                        blocksPlaced: _blocksPlaced,
+                        linesCleared: _linesCleared,
+                        hintsUsed: _hintsUsed,
+                        questionsCorrect: _questionsCorrect,
+                        questionsTotal: _questionsTotal,
+                        sessionDate: _startDate,
+                        duration: _duration
+                    ))
                 }
-                
-                _sessions.append(BlocksSessionSummary(
-                    sessionId: _sessionId,
-                    score: _score,
-                    blocksPlaced: _blocksPlaced,
-                    linesCleared: _linesCleared,
-                    hintsUsed: _hintsUsed,
-                    questionsCorrect: _questionsCorrect,
-                    questionsTotal: _questionsTotal,
-                    sessionDate: _startDate,
-                    duration: _duration
-                ))
             }
-            sqlite3_finalize(_stmt)
         }
         
         return _sessions
@@ -996,25 +1454,17 @@ final class BlocksSessionDAO
             return nil
         }
         
-        var _db: OpaquePointer?
-        guard sqlite3_open(DatabaseManager.databaseURL.path, &_db) == SQLITE_OK
-        else
+        // SQLite.swift: Create connection (replaces sqlite3_open)
+        guard let _db = try? Connection(DatabaseManager.databaseURL.path) else
         {
             print("[Blocks][DAO ERROR] Failed to open database")
             return nil
         }
-        defer
-        {
-            if let _db
-            {
-                sqlite3_close(_db)
-            }
-        }
         
-        _ = sqlite3_exec(_db, "PRAGMA foreign_keys = ON;", nil, nil, nil)
+        // SQLite.swift: Execute PRAGMA using db.run() (replaces sqlite3_exec)
+        try? _db.run("PRAGMA foreign_keys = ON;")
         
-        var _stmt: OpaquePointer?
-        
+        // SQLite.swift: Use db.prepare() to execute SELECT and get first row (replaces sqlite3_prepare_v2/sqlite3_step)
         let _detailSQL = """
             SELECT 
                 score,
@@ -1027,72 +1477,115 @@ final class BlocksSessionDAO
                 ended_at,
                 placement_data
             FROM blocks_sessions 
-            WHERE id=?;
-        """
+            WHERE id=?
+            """
         
-        if sqlite3_prepare_v2(_db, _detailSQL, -1, &_stmt, nil) == SQLITE_OK
+        let _stmt = try? _db.prepare(_detailSQL, sessionId)
+        if let _row = _stmt?.makeIterator().next()
         {
-            sqlite3_bind_int64(_stmt, 1, sessionId)
-            
-            if sqlite3_step(_stmt) == SQLITE_ROW
+            // SQLite.swift: Read column values using row index (replaces sqlite3_column_int64/sqlite3_column_text)
+            var _score = 0
+            if let _s = _row[0] as? Int64
             {
-                let _score = Int(sqlite3_column_int64(_stmt, 0))
-                let _blocksPlaced = Int(sqlite3_column_int64(_stmt, 1))
-                let _linesCleared = Int(sqlite3_column_int64(_stmt, 2))
-                let _hintsUsed = Int(sqlite3_column_int64(_stmt, 3))
-                let _questionsCorrect = Int(sqlite3_column_int64(_stmt, 4))
-                let _questionsTotal = Int(sqlite3_column_int64(_stmt, 5))
-                
-                var _startDate = Date()
-                if let _startStr = sqlite3_column_text(_stmt, 6)
-                {
-                    let _startString = String(cString: _startStr)
-                    if let _date = ISO8601DateFormatter().date(from: _startString)
-                    {
-                        _startDate = _date
-                    }
-                }
-                
-                var _endDate: Date?
-                var _duration: TimeInterval?
-                if let _endStr = sqlite3_column_text(_stmt, 7)
-                {
-                    let _endString = String(cString: _endStr)
-                    if let _date = ISO8601DateFormatter().date(from: _endString)
-                    {
-                        _endDate = _date
-                        _duration = _date.timeIntervalSince(_startDate)
-                    }
-                }
-                
-                var _placementData: String?
-                if let _placementStr = sqlite3_column_text(_stmt, 8)
-                {
-                    _placementData = String(cString: _placementStr)
-                }
-                
-                let _accuracy = _questionsTotal > 0 ? Double(_questionsCorrect) / Double(_questionsTotal) : 0.0
-                let _hintsEfficiency = _blocksPlaced > 0 ? Double(_hintsUsed) / Double(_blocksPlaced) : 0.0
-                
-                sqlite3_finalize(_stmt)
-                
-                return BlocksSessionDetail(
-                    sessionId: sessionId,
-                    score: _score,
-                    blocksPlaced: _blocksPlaced,
-                    linesCleared: _linesCleared,
-                    hintsUsed: _hintsUsed,
-                    questionsCorrect: _questionsCorrect,
-                    questionsTotal: _questionsTotal,
-                    startDate: _startDate,
-                    endDate: _endDate,
-                    duration: _duration,
-                    placementData: _placementData,
-                    accuracy: _accuracy,
-                    hintsEfficiency: _hintsEfficiency
-                )
+                _score = Int(_s)
             }
-            sqlite3_finalize(_stmt)
+            else if let _s = _row[0] as? Int
+            {
+                _score = _s
+            }
+            
+            var _blocksPlaced = 0
+            if let _b = _row[1] as? Int64
+            {
+                _blocksPlaced = Int(_b)
+            }
+            else if let _b = _row[1] as? Int
+            {
+                _blocksPlaced = _b
+            }
+            
+            var _linesCleared = 0
+            if let _l = _row[2] as? Int64
+            {
+                _linesCleared = Int(_l)
+            }
+            else if let _l = _row[2] as? Int
+            {
+                _linesCleared = _l
+            }
+            
+            var _hintsUsed = 0
+            if let _h = _row[3] as? Int64
+            {
+                _hintsUsed = Int(_h)
+            }
+            else if let _h = _row[3] as? Int
+            {
+                _hintsUsed = _h
+            }
+            
+            var _questionsCorrect = 0
+            if let _q = _row[4] as? Int64
+            {
+                _questionsCorrect = Int(_q)
+            }
+            else if let _q = _row[4] as? Int
+            {
+                _questionsCorrect = _q
+            }
+            
+            var _questionsTotal = 0
+            if let _q = _row[5] as? Int64
+            {
+                _questionsTotal = Int(_q)
+            }
+            else if let _q = _row[5] as? Int
+            {
+                _questionsTotal = _q
+            }
+            
+            var _startDate = Date()
+            if let _startString = _row[6] as? String
+            {
+                if let _date = ISO8601DateFormatter().date(from: _startString)
+                {
+                    _startDate = _date
+                }
+            }
+            
+            var _endDate: Date?
+            var _duration: TimeInterval?
+            if let _endString = _row[7] as? String
+            {
+                if let _date = ISO8601DateFormatter().date(from: _endString)
+                {
+                    _endDate = _date
+                    _duration = _date.timeIntervalSince(_startDate)
+                }
+            }
+            
+            let _placementData = _row[8] as? String
+            
+            let _accuracy = _questionsTotal > 0 ? Double(_questionsCorrect) / Double(_questionsTotal) : 0.0
+            let _hintsEfficiency = _blocksPlaced > 0 ? Double(_hintsUsed) / Double(_blocksPlaced) : 0.0
+            
+            let _result = BlocksSessionDetail(
+                sessionId: sessionId,
+                score: _score,
+                blocksPlaced: _blocksPlaced,
+                linesCleared: _linesCleared,
+                hintsUsed: _hintsUsed,
+                questionsCorrect: _questionsCorrect,
+                questionsTotal: _questionsTotal,
+                startDate: _startDate,
+                endDate: _endDate,
+                duration: _duration,
+                placementData: _placementData,
+                accuracy: _accuracy,
+                hintsEfficiency: _hintsEfficiency
+            )
+            
+            return _result
         }
         
         return nil

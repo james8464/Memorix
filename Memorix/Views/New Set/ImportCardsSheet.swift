@@ -159,7 +159,8 @@ struct ImportCardsSheet: View
             }
             .frame(width: 600, height: 650)
             .background(
-                ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)                    .fill(.ultraThinMaterial)
+                ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)
+                    .fill(AppColors.popupBackground)
             )
             .overlay(
                 ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)                    .stroke(AppColors.borderColor, lineWidth: 1)

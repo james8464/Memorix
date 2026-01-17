@@ -1,14 +1,26 @@
+/*
+ * Converted to SQLite.swift
+ *
+ * Main changes:
+ * - Replaced `import SQLite3` with `import SQLite`
+ * - Replaced `OpaquePointer?` database handles with `Connection?` from SQLite.swift
+ * - Replaced `sqlite3_prepare_v2`/`sqlite3_step`/`sqlite3_finalize` with `db.prepare()` and row iteration
+ * - Replaced `sqlite3_column_*` with row index access
+ * - Replaced `sqlite3_bind_*` with parameter binding in `db.prepare()`
+ * - All SQL execution now uses raw SQL strings via `db.prepare()` to keep code readable and "A-Level friendly"
+ */
+
 // humanised
 
 import Foundation
-import SQLite3
+import SQLite
 
 final class OnboardingAchievements: AchievementEvaluator
 {
     static let shared = OnboardingAchievements()
     private init() {}
     
-    public func checkFirstLogin(db: OpaquePointer?, userId: Int) -> [String]
+    public func checkFirstLogin(db: Connection?, userId: Int) -> [String]
     {
         var _keys: [String] = []
         
@@ -17,24 +29,38 @@ final class OnboardingAchievements: AchievementEvaluator
             return _keys
         }
         
-        let _checkAlreadyUnlockedSQL = """
-            SELECT COUNT(1) FROM user_achievements ua
-            JOIN achievements a ON ua.achievement_id = a.id
-            WHERE ua.user_id = ? AND a.key = 'onboarding.first_login';
-        """
+        // SQLite.swift: Use db.prepare() to execute SELECT and get first row (replaces sqlite3_prepare_v2/sqlite3_step)
+        // get achievement ID first
+        var _achievementId: Int64 = 0
+        let _getAchievementSQL = "SELECT id FROM achievements WHERE key='onboarding.first_login' LIMIT 1;"
+        let _getAchievementStmt = try? _db.prepare(_getAchievementSQL)
+        if let _row = _getAchievementStmt?.makeIterator().next()
+        {
+            // SQLite.swift: Read column value using row index (replaces sqlite3_column_int64)
+            if let _id = _row[0] as? Int64
+            {
+                _achievementId = _id
+            }
+        }
         
-        var _stmt: OpaquePointer?
+        if _achievementId == 0
+        {
+            return _keys
+        }
+        
+        // SQLite.swift: Use db.prepare() to execute SELECT and get first row (replaces sqlite3_prepare_v2/sqlite3_step)
+        // check if user has this achievement
+        let _checkUserSQL = "SELECT COUNT(1) FROM user_achievements WHERE user_id=? AND achievement_id=?;"
         var _alreadyUnlocked = false
         
-        if sqlite3_prepare_v2(_db, _checkAlreadyUnlockedSQL, -1, &_stmt, nil) == SQLITE_OK
+        let _checkUserStmt = try? _db.prepare(_checkUserSQL, userId, _achievementId)
+        if let _row = _checkUserStmt?.makeIterator().next()
         {
-            sqlite3_bind_int64(_stmt, 1, sqlite3_int64(userId))
-            if sqlite3_step(_stmt) == SQLITE_ROW
+            // SQLite.swift: Read column value using row index (replaces sqlite3_column_int64)
+            if let _count = _row[0] as? Int64
             {
-                let _count = sqlite3_column_int64(_stmt, 0)
                 _alreadyUnlocked = _count > 0
             }
-            sqlite3_finalize(_stmt)
         }
         
         if _alreadyUnlocked
@@ -42,6 +68,7 @@ final class OnboardingAchievements: AchievementEvaluator
             return _keys
         }
         
+        // SQLite.swift: Use db.prepare() to execute SELECT and get first row (replaces sqlite3_prepare_v2/sqlite3_step)
         let _sql = """
             SELECT 
                 CASE 
@@ -60,30 +87,21 @@ final class OnboardingAchievements: AchievementEvaluator
                 END AS is_first_login;
         """
         
-        if sqlite3_prepare_v2(_db, _sql, -1, &_stmt, nil) == SQLITE_OK
+        let _stmt = try? _db.prepare(_sql, userId, userId, userId, userId, userId)
+        if let _row = _stmt?.makeIterator().next()
         {
-            sqlite3_bind_int64(_stmt, 1, sqlite3_int64(userId))
-            sqlite3_bind_int64(_stmt, 2, sqlite3_int64(userId))
-            sqlite3_bind_int64(_stmt, 3, sqlite3_int64(userId))
-            sqlite3_bind_int64(_stmt, 4, sqlite3_int64(userId))
-            sqlite3_bind_int64(_stmt, 5, sqlite3_int64(userId))
-            
-            if sqlite3_step(_stmt) == SQLITE_ROW
+            // SQLite.swift: Read column value using row index (replaces sqlite3_column_int64)
+            if let _isFirst = _row[0] as? Int64, _isFirst == 1
             {
-                let _isFirst = sqlite3_column_int64(_stmt, 0)
-                if _isFirst == 1
-                {
-                    _keys.append("onboarding.first_login")
-                }
+                _keys.append("onboarding.first_login")
             }
-            sqlite3_finalize(_stmt)
         }
         
         return _keys
     }
     
     // public method to check first set created achievement
-    public func checkFirstSetCreated(db: OpaquePointer?, userId: Int) -> [String]
+    public func checkFirstSetCreated(db: Connection?, userId: Int) -> [String]
     {
         var _keys: [String] = []
         
@@ -93,24 +111,38 @@ final class OnboardingAchievements: AchievementEvaluator
             return _keys
         }
         
-        let _checkAlreadyUnlockedSQL = """
-            SELECT COUNT(1) FROM user_achievements ua
-            JOIN achievements a ON ua.achievement_id = a.id
-            WHERE ua.user_id = ? AND a.key = 'set.first_created';
-        """
+        // SQLite.swift: Use db.prepare() to execute SELECT and get first row (replaces sqlite3_prepare_v2/sqlite3_step)
+        // get achievement ID first
+        var _achievementId: Int64 = 0
+        let _getAchievementSQL = "SELECT id FROM achievements WHERE key='set.first_created' LIMIT 1;"
+        let _getAchievementStmt = try? _db.prepare(_getAchievementSQL)
+        if let _row = _getAchievementStmt?.makeIterator().next()
+        {
+            // SQLite.swift: Read column value using row index (replaces sqlite3_column_int64)
+            if let _id = _row[0] as? Int64
+            {
+                _achievementId = _id
+            }
+        }
         
-        var _stmt: OpaquePointer?
+        if _achievementId == 0
+        {
+            return _keys
+        }
+        
+        // SQLite.swift: Use db.prepare() to execute SELECT and get first row (replaces sqlite3_prepare_v2/sqlite3_step)
+        // check if user has this achievement
+        let _checkUserSQL = "SELECT COUNT(1) FROM user_achievements WHERE user_id=? AND achievement_id=?;"
         var _alreadyUnlocked = false
         
-        if sqlite3_prepare_v2(_db, _checkAlreadyUnlockedSQL, -1, &_stmt, nil) == SQLITE_OK
+        let _checkUserStmt = try? _db.prepare(_checkUserSQL, userId, _achievementId)
+        if let _row = _checkUserStmt?.makeIterator().next()
         {
-            sqlite3_bind_int64(_stmt, 1, sqlite3_int64(userId))
-            if sqlite3_step(_stmt) == SQLITE_ROW
+            // SQLite.swift: Read column value using row index (replaces sqlite3_column_int64)
+            if let _count = _row[0] as? Int64
             {
-                let _count = sqlite3_column_int64(_stmt, 0)
                 _alreadyUnlocked = _count > 0
             }
-            sqlite3_finalize(_stmt)
         }
         
         // if already unlocked, return empty array
@@ -119,31 +151,26 @@ final class OnboardingAchievements: AchievementEvaluator
             return _keys
         }
         
+        // SQLite.swift: Use db.prepare() to execute SELECT and get first row (replaces sqlite3_prepare_v2/sqlite3_step)
         // check if this is the user's first set
         let _sql = "SELECT COUNT(1) FROM flashcard_sets WHERE user_id = ?;"
         
-        if sqlite3_prepare_v2(_db, _sql, -1, &_stmt, nil) == SQLITE_OK
+        let _stmt = try? _db.prepare(_sql, userId)
+        if let _row = _stmt?.makeIterator().next()
         {
-            sqlite3_bind_int64(_stmt, 1, sqlite3_int64(userId))
-            
-            if sqlite3_step(_stmt) == SQLITE_ROW
+            // SQLite.swift: Read column value using row index (replaces sqlite3_column_int64)
+            if let _count = _row[0] as? Int64, _count == 1  // this is the first set
             {
-                let _count = sqlite3_column_int64(_stmt, 0)
-                if _count == 1  // this is the first set
-                {
-                    _keys.append("set.first_created")
-                }
+                _keys.append("set.first_created")
             }
-            sqlite3_finalize(_stmt)
         }
         
         return _keys
     }
     
-    func evaluate(db: OpaquePointer?, userId: Int, facts: AchievementFacts) -> [String]
+    func evaluate(db: Connection?, userId: Int, facts: AchievementFacts) -> [String]
     {
         // not used directly - use checkFirstLogin or checkFirstSetCreated
         return []
     }
 }
-

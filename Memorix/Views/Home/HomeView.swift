@@ -177,7 +177,12 @@ struct HomeView: View
             var _stmt: OpaquePointer?
             
             // get user id
-            let _userSql = "SELECT id FROM users WHERE username = ? LIMIT 1;"
+            let _userSql = """
+                SELECT id
+                FROM users
+                WHERE username = ?
+                LIMIT 1
+                """
             if sqlite3_prepare_v2(_db, _userSql, -1, &_stmt, nil) == SQLITE_OK
             {
                 sqlite3_bind_text(_stmt, 1, (_username as NSString).utf8String, -1, SQLITE_TRANSIENT)
@@ -189,73 +194,167 @@ struct HomeView: View
             
             // calculate due cards today (across all sets)
             var _dueToday: Int64 = 0
-            let _dueSql = """
-                SELECT COUNT(DISTINCT p.flashcard_id)
-                FROM flashcard_progress p
-                JOIN flashcards f ON f.id = p.flashcard_id
-                WHERE p.user_id = ? 
-                AND (p.next_due_at IS NULL OR p.next_due_at <= strftime('%Y-%m-%dT%H:%M:%fZ','now'));
-            """
-            if sqlite3_prepare_v2(_db, _dueSql, -1, &_stmt, nil) == SQLITE_OK
+            // get all progress records for this user
+            let _getProgressSQL = """
+                SELECT flashcard_id, next_due_at
+                FROM flashcard_progress
+                WHERE user_id=?
+                """
+            var _dueFlashcardIds: Set<Int64> = []
+            if sqlite3_prepare_v2(_db, _getProgressSQL, -1, &_stmt, nil) == SQLITE_OK
             {
                 sqlite3_bind_int64(_stmt, 1, _userId)
-                if sqlite3_step(_stmt) == SQLITE_ROW { _dueToday = sqlite3_column_int64(_stmt, 0) }
+                let _now = ISO8601DateFormatter().string(from: Date())
+                while sqlite3_step(_stmt) == SQLITE_ROW
+                {
+                    let _flashcardId = sqlite3_column_int64(_stmt, 0)
+                    let _dueAtText = sqlite3_column_text(_stmt, 1)
+                    if _dueAtText == nil
+                    {
+                        _dueFlashcardIds.insert(_flashcardId)
+                    }
+                    else
+                    {
+                        let _dueAt = String(cString: _dueAtText!)
+                        if _dueAt <= _now
+                        {
+                            _dueFlashcardIds.insert(_flashcardId)
+                        }
+                    }
+                }
                 sqlite3_finalize(_stmt)
             }
+            _dueToday = Int64(_dueFlashcardIds.count)
             
             // calculate new cards (never reviewed)
             var _newCards: Int64 = 0
-            let _newSql = """
-                SELECT COUNT(DISTINCT f.id)
-                FROM flashcards f
-                LEFT JOIN flashcard_progress p ON p.flashcard_id = f.id AND p.user_id = ?
-                WHERE f.set_id IN (SELECT id FROM flashcard_sets WHERE user_id = ?)
-                AND p.flashcard_id IS NULL;
-            """
-            if sqlite3_prepare_v2(_db, _newSql, -1, &_stmt, nil) == SQLITE_OK
+            // get all flashcard IDs for this user's sets
+            var _allFlashcardIds: Set<Int64> = []
+            let _getSetIdsSQL = """
+                SELECT id
+                FROM flashcard_sets
+                WHERE user_id=?
+                """
+            if sqlite3_prepare_v2(_db, _getSetIdsSQL, -1, &_stmt, nil) == SQLITE_OK
             {
                 sqlite3_bind_int64(_stmt, 1, _userId)
-                sqlite3_bind_int64(_stmt, 2, _userId)
-                if sqlite3_step(_stmt) == SQLITE_ROW { _newCards = sqlite3_column_int64(_stmt, 0) }
+                var _setIds: [Int64] = []
+                while sqlite3_step(_stmt) == SQLITE_ROW
+                {
+                    _setIds.append(sqlite3_column_int64(_stmt, 0))
+                }
                 sqlite3_finalize(_stmt)
+                
+                // get flashcard IDs for each set
+                for _setId in _setIds
+                {
+                    let _getFlashcardIdsSQL = """
+                        SELECT id
+                        FROM flashcards
+                        WHERE set_id=?
+                        """
+                    if sqlite3_prepare_v2(_db, _getFlashcardIdsSQL, -1, &_stmt, nil) == SQLITE_OK
+                    {
+                        sqlite3_bind_int64(_stmt, 1, _setId)
+                        while sqlite3_step(_stmt) == SQLITE_ROW
+                        {
+                            _allFlashcardIds.insert(sqlite3_column_int64(_stmt, 0))
+                        }
+                        sqlite3_finalize(_stmt)
+                    }
+                }
+            }
+            
+            // count cards with no progress
+            for _flashcardId in _allFlashcardIds
+            {
+                let _checkProgressSQL = "SELECT id FROM flashcard_progress WHERE user_id=? AND flashcard_id=? LIMIT 1;"
+                if sqlite3_prepare_v2(_db, _checkProgressSQL, -1, &_stmt, nil) == SQLITE_OK
+                {
+                    sqlite3_bind_int64(_stmt, 1, _userId)
+                    sqlite3_bind_int64(_stmt, 2, _flashcardId)
+                    if sqlite3_step(_stmt) != SQLITE_ROW
+                    {
+                        _newCards += 1
+                    }
+                    sqlite3_finalize(_stmt)
+                }
             }
             
             // calculate streak (consecutive days with sessions)
             let _streak = StreakTracker.shared.getStreak(userId: Int(_userId))
             
             // calculate total questions answered (across all game modes)
-            var _totalQuestions: Int64 = 0
-            let _questionsSql = """
-                SELECT (
-                    IFNULL((SELECT SUM(questions_total) FROM quiz_sessions WHERE user_id=? AND ended_at IS NOT NULL), 0) +
-                    IFNULL((SELECT SUM(cards_reviewed) FROM flashcard_review_sessions WHERE user_id=? AND ended_at IS NOT NULL), 0) +
-                    IFNULL((SELECT SUM(questions_total) FROM blocks_sessions WHERE user_id=? AND ended_at IS NOT NULL), 0)
-                ) as total;
-            """
-            if sqlite3_prepare_v2(_db, _questionsSql, -1, &_stmt, nil) == SQLITE_OK
+            var _quizTotal: Int64 = 0
+            let _getQuizTotalSQL = """
+                SELECT SUM(questions_total)
+                FROM quiz_sessions
+                WHERE user_id=? AND ended_at IS NOT NULL
+                """
+            if sqlite3_prepare_v2(_db, _getQuizTotalSQL, -1, &_stmt, nil) == SQLITE_OK
             {
                 sqlite3_bind_int64(_stmt, 1, _userId)
-                sqlite3_bind_int64(_stmt, 2, _userId)
-                sqlite3_bind_int64(_stmt, 3, _userId)
-                if sqlite3_step(_stmt) == SQLITE_ROW { _totalQuestions = sqlite3_column_int64(_stmt, 0) }
+                if sqlite3_step(_stmt) == SQLITE_ROW { _quizTotal = sqlite3_column_int64(_stmt, 0) }
                 sqlite3_finalize(_stmt)
             }
             
-            // calculate total minutes played
-            var _totalMinutes: Double = 0.0
-            let _minutesSql = """
-                SELECT (
-                    IFNULL((SELECT SUM(duration_sec) FROM quiz_sessions WHERE user_id=? AND ended_at IS NOT NULL), 0) +
-                    IFNULL((SELECT SUM(duration_sec) FROM flashcard_review_sessions WHERE user_id=? AND ended_at IS NOT NULL), 0)
-                ) / 60.0 as minutes;
-            """
-            if sqlite3_prepare_v2(_db, _minutesSql, -1, &_stmt, nil) == SQLITE_OK
+            var _frTotal: Int64 = 0
+            let _getFRTotalSQL = """
+                SELECT SUM(cards_reviewed)
+                FROM flashcard_review_sessions
+                WHERE user_id=? AND ended_at IS NOT NULL
+                """
+            if sqlite3_prepare_v2(_db, _getFRTotalSQL, -1, &_stmt, nil) == SQLITE_OK
             {
                 sqlite3_bind_int64(_stmt, 1, _userId)
-                sqlite3_bind_int64(_stmt, 2, _userId)
-                if sqlite3_step(_stmt) == SQLITE_ROW { _totalMinutes = sqlite3_column_double(_stmt, 0) }
+                if sqlite3_step(_stmt) == SQLITE_ROW { _frTotal = sqlite3_column_int64(_stmt, 0) }
                 sqlite3_finalize(_stmt)
             }
+            
+            var _blocksTotal: Int64 = 0
+            let _getBlocksTotalSQL = """
+                SELECT SUM(questions_total)
+                FROM blocks_sessions
+                WHERE user_id=? AND ended_at IS NOT NULL
+                """
+            if sqlite3_prepare_v2(_db, _getBlocksTotalSQL, -1, &_stmt, nil) == SQLITE_OK
+            {
+                sqlite3_bind_int64(_stmt, 1, _userId)
+                if sqlite3_step(_stmt) == SQLITE_ROW { _blocksTotal = sqlite3_column_int64(_stmt, 0) }
+                sqlite3_finalize(_stmt)
+            }
+            
+            let _totalQuestions = _quizTotal + _frTotal + _blocksTotal
+            
+            // calculate total minutes played
+            var _quizDuration: Double = 0.0
+            let _getQuizDurationSQL = """
+                SELECT SUM(duration_sec)
+                FROM quiz_sessions
+                WHERE user_id=? AND ended_at IS NOT NULL
+                """
+            if sqlite3_prepare_v2(_db, _getQuizDurationSQL, -1, &_stmt, nil) == SQLITE_OK
+            {
+                sqlite3_bind_int64(_stmt, 1, _userId)
+                if sqlite3_step(_stmt) == SQLITE_ROW { _quizDuration = sqlite3_column_double(_stmt, 0) }
+                sqlite3_finalize(_stmt)
+            }
+            
+            var _frDuration: Double = 0.0
+            let _getFRDurationSQL = """
+                SELECT SUM(duration_sec)
+                FROM flashcard_review_sessions
+                WHERE user_id=? AND ended_at IS NOT NULL
+                """
+            if sqlite3_prepare_v2(_db, _getFRDurationSQL, -1, &_stmt, nil) == SQLITE_OK
+            {
+                sqlite3_bind_int64(_stmt, 1, _userId)
+                if sqlite3_step(_stmt) == SQLITE_ROW { _frDuration = sqlite3_column_double(_stmt, 0) }
+                sqlite3_finalize(_stmt)
+            }
+            
+            let _totalSeconds = _quizDuration + _frDuration
+            let _totalMinutes = _totalSeconds / 60.0
             
             return DashboardStats(
                 dueToday: Int(_dueToday),
@@ -287,7 +386,12 @@ struct HomeView: View
             var userId: Int64 = 0
             var stmt: OpaquePointer?
             
-            let userSql = "SELECT id FROM users WHERE username = ? LIMIT 1;"
+            let userSql = """
+                SELECT id
+                FROM users
+                WHERE username = ?
+                LIMIT 1
+                """
             if sqlite3_prepare_v2(db, userSql, -1, &stmt, nil) == SQLITE_OK
             {
                 sqlite3_bind_text(stmt, 1, (username as NSString).utf8String, -1, SQLITE_TRANSIENT)
@@ -321,7 +425,12 @@ struct HomeView: View
             var _stmt: OpaquePointer?
             
             // get user id
-            let _userSql = "SELECT id FROM users WHERE username = ? LIMIT 1;"
+            let _userSql = """
+                SELECT id
+                FROM users
+                WHERE username = ?
+                LIMIT 1
+                """
             if sqlite3_prepare_v2(_db, _userSql, -1, &_stmt, nil) == SQLITE_OK
             {
                 sqlite3_bind_text(_stmt, 1, (_username as NSString).utf8String, -1, SQLITE_TRANSIENT)
@@ -331,113 +440,147 @@ struct HomeView: View
             
             guard _userId != 0 else { return [] }
             
-            // determine ORDER BY clause and SQL query based on option
-            let _setsSql: String
-            switch option
-            {
-            case .recent:
-                _setsSql = """
-                SELECT 
-                    s.id,
-                    s.name,
-                    s.updated_at,
-                    COALESCE(sp.cards_due_today, 0) as due_today,
-                    COALESCE(sp.total_attempts, 0) as total_cards,
-                    (SELECT COUNT(*) FROM flashcards WHERE set_id = s.id) as card_count,
-                    (SELECT COUNT(*) FROM flashcard_progress p 
-                     JOIN flashcards f ON f.id = p.flashcard_id 
-                     WHERE f.set_id = s.id AND p.user_id = ? AND p.flashcard_id IS NOT NULL) as reviewed_count
-                FROM flashcard_sets s
-                LEFT JOIN set_progress sp ON sp.set_id = s.id AND sp.user_id = ?
-                WHERE s.user_id = ?
-                ORDER BY s.updated_at DESC
-                LIMIT 6;
-            """
-            case .oldest:
-                _setsSql = """
-                    SELECT 
-                        s.id,
-                        s.name,
-                        s.updated_at,
-                        COALESCE(sp.cards_due_today, 0) as due_today,
-                        COALESCE(sp.total_attempts, 0) as total_cards,
-                        (SELECT COUNT(*) FROM flashcards WHERE set_id = s.id) as card_count,
-                        (SELECT COUNT(*) FROM flashcard_progress p 
-                         JOIN flashcards f ON f.id = p.flashcard_id 
-                         WHERE f.set_id = s.id AND p.user_id = ? AND p.flashcard_id IS NOT NULL) as reviewed_count
-                    FROM flashcard_sets s
-                    LEFT JOIN set_progress sp ON sp.set_id = s.id AND sp.user_id = ?
-                    WHERE s.user_id = ?
-                    ORDER BY s.updated_at ASC
-                    LIMIT 6;
+            // get all flashcard sets for this user
+            var _allSets: [(id: Int64, name: String, updatedAt: String)] = []
+            let _getSetsSQL = """
+                SELECT id, name, updated_at
+                FROM flashcard_sets
+                WHERE user_id=?
                 """
-            case .recommended:
-                // Recommended: prioritize sets with due cards, then by progress (less progress = more recommended)
-                _setsSql = """
-                    SELECT 
-                        s.id,
-                        s.name,
-                        s.updated_at,
-                        COALESCE(sp.cards_due_today, 0) as due_today,
-                        COALESCE(sp.total_attempts, 0) as total_cards,
-                        (SELECT COUNT(*) FROM flashcards WHERE set_id = s.id) as card_count,
-                        (SELECT COUNT(*) FROM flashcard_progress p 
-                         JOIN flashcards f ON f.id = p.flashcard_id 
-                         WHERE f.set_id = s.id AND p.user_id = ? AND p.flashcard_id IS NOT NULL) as reviewed_count
-                    FROM flashcard_sets s
-                    LEFT JOIN set_progress sp ON sp.set_id = s.id AND sp.user_id = ?
-                    WHERE s.user_id = ?
-                    ORDER BY COALESCE(sp.cards_due_today, 0) DESC, 
-                             (CASE WHEN (SELECT COUNT(*) FROM flashcards WHERE set_id = s.id) > 0 
-                              THEN (SELECT COUNT(*) FROM flashcard_progress p 
-                                    JOIN flashcards f ON f.id = p.flashcard_id 
-                                    WHERE f.set_id = s.id AND p.user_id = ? AND p.flashcard_id IS NOT NULL) * 1.0 / 
-                                   (SELECT COUNT(*) FROM flashcards WHERE set_id = s.id) 
-                              ELSE 0 END) ASC
-                    LIMIT 6;
-                """
-            }
-            
-            // get sets with their stats
-            var _sets: [SetCardInfo] = []
-            
-            if sqlite3_prepare_v2(_db, _setsSql, -1, &_stmt, nil) == SQLITE_OK
-            {
-                if option == .recommended
+            if sqlite3_prepare_v2(_db, _getSetsSQL, -1, &_stmt, nil) == SQLITE_OK
             {
                 sqlite3_bind_int64(_stmt, 1, _userId)
-                sqlite3_bind_int64(_stmt, 2, _userId)
-                sqlite3_bind_int64(_stmt, 3, _userId)
-                    sqlite3_bind_int64(_stmt, 4, _userId)
-                }
-                else
-                {
-                    sqlite3_bind_int64(_stmt, 1, _userId)
-                    sqlite3_bind_int64(_stmt, 2, _userId)
-                    sqlite3_bind_int64(_stmt, 3, _userId)
-                }
-                
                 while sqlite3_step(_stmt) == SQLITE_ROW
                 {
                     let _setId = sqlite3_column_int64(_stmt, 0)
                     let _name = String(cString: sqlite3_column_text(_stmt, 1))
-                    let _due = sqlite3_column_int64(_stmt, 3)
-                    let _ = sqlite3_column_int64(_stmt, 4) // total_attempts - not used
-                    let _cardCount = sqlite3_column_int64(_stmt, 5)
-                    let _reviewed = sqlite3_column_int64(_stmt, 6)
-                    
-                    let _new = _cardCount > _reviewed ? _cardCount - _reviewed : 0
-                    let _progress = _cardCount > 0 ? Double(_reviewed) / Double(_cardCount) : 0.0
-                    
-                    _sets.append(SetCardInfo(
-                        id: Int(_setId),
-                        name: _name,
-                        due: Int(_due),
-                        new: Int(_new),
-                        progress: _progress
-                    ))
+                    let _updatedAt = String(cString: sqlite3_column_text(_stmt, 2))
+                    _allSets.append((id: _setId, name: _name, updatedAt: _updatedAt))
                 }
                 sqlite3_finalize(_stmt)
+            }
+            
+            // for each set, get additional stats
+            var _setsWithStats: [(set: (id: Int64, name: String, updatedAt: String), dueToday: Int64, cardCount: Int64, reviewedCount: Int64)] = []
+            
+            for _set in _allSets
+            {
+                // get card count
+                var _cardCount: Int64 = 0
+                let _getCardCountSQL = """
+                    SELECT COUNT(*)
+                    FROM flashcards
+                    WHERE set_id=?
+                    """
+                if sqlite3_prepare_v2(_db, _getCardCountSQL, -1, &_stmt, nil) == SQLITE_OK
+                {
+                    sqlite3_bind_int64(_stmt, 1, _set.id)
+                    if sqlite3_step(_stmt) == SQLITE_ROW
+                    {
+                        _cardCount = sqlite3_column_int64(_stmt, 0)
+                    }
+                    sqlite3_finalize(_stmt)
+                }
+                
+                // get progress data
+                var _dueToday: Int64 = 0
+                let _getProgressSQL = """
+                    SELECT cards_due_today
+                    FROM set_progress
+                    WHERE user_id=? AND set_id=?
+                    LIMIT 1
+                    """
+                if sqlite3_prepare_v2(_db, _getProgressSQL, -1, &_stmt, nil) == SQLITE_OK
+                {
+                    sqlite3_bind_int64(_stmt, 1, _userId)
+                    sqlite3_bind_int64(_stmt, 2, _set.id)
+                    if sqlite3_step(_stmt) == SQLITE_ROW
+                    {
+                        _dueToday = sqlite3_column_int64(_stmt, 0)
+                    }
+                    sqlite3_finalize(_stmt)
+                }
+                
+                // get reviewed count - get all flashcard IDs first
+                var _flashcardIds: [Int64] = []
+                let _getFlashcardIdsSQL = """
+                    SELECT id
+                    FROM flashcards
+                    WHERE set_id=?
+                    """
+                if sqlite3_prepare_v2(_db, _getFlashcardIdsSQL, -1, &_stmt, nil) == SQLITE_OK
+                {
+                    sqlite3_bind_int64(_stmt, 1, _set.id)
+                    while sqlite3_step(_stmt) == SQLITE_ROW
+                    {
+                        _flashcardIds.append(sqlite3_column_int64(_stmt, 0))
+                    }
+                    sqlite3_finalize(_stmt)
+                }
+                
+                // count how many have progress records
+                var _reviewedCount: Int64 = 0
+                for _flashcardId in _flashcardIds
+                {
+                    let _checkProgressSQL = """
+                        SELECT id
+                        FROM flashcard_progress
+                        WHERE user_id=? AND flashcard_id=?
+                        LIMIT 1
+                        """
+                    if sqlite3_prepare_v2(_db, _checkProgressSQL, -1, &_stmt, nil) == SQLITE_OK
+                    {
+                        sqlite3_bind_int64(_stmt, 1, _userId)
+                        sqlite3_bind_int64(_stmt, 2, _flashcardId)
+                        if sqlite3_step(_stmt) == SQLITE_ROW
+                        {
+                            _reviewedCount += 1
+                        }
+                        sqlite3_finalize(_stmt)
+                    }
+                }
+                
+                _setsWithStats.append((set: _set, dueToday: _dueToday, cardCount: _cardCount, reviewedCount: _reviewedCount))
+            }
+            
+            // sort based on option
+            switch option
+            {
+            case .recent:
+                _setsWithStats.sort { $0.set.updatedAt > $1.set.updatedAt }
+            case .oldest:
+                _setsWithStats.sort { $0.set.updatedAt < $1.set.updatedAt }
+            case .recommended:
+                _setsWithStats.sort
+                {
+                    let _due0 = $0.dueToday
+                    let _due1 = $1.dueToday
+                    if _due0 != _due1
+                    {
+                        return _due0 > _due1
+                    }
+                    let _progress0 = $0.cardCount > 0 ? Double($0.reviewedCount) / Double($0.cardCount) : 0.0
+                    let _progress1 = $1.cardCount > 0 ? Double($1.reviewedCount) / Double($1.cardCount) : 0.0
+                    return _progress0 < _progress1
+                }
+            }
+            
+            // take first 6 and convert to SetCardInfo
+            var _sets: [SetCardInfo] = []
+            let _limit = min(6, _setsWithStats.count)
+            for _i in 0..<_limit
+            {
+                let _item = _setsWithStats[_i]
+                let _new = _item.cardCount > _item.reviewedCount ? _item.cardCount - _item.reviewedCount : 0
+                let _progress = _item.cardCount > 0 ? Double(_item.reviewedCount) / Double(_item.cardCount) : 0.0
+                
+                _sets.append(SetCardInfo(
+                    id: Int(_item.set.id),
+                    name: _item.set.name,
+                    due: Int(_item.dueToday),
+                    new: Int(_new),
+                    progress: _progress
+                ))
             }
             
             return _sets
@@ -466,7 +609,12 @@ struct HomeView: View
             var _stmt: OpaquePointer?
             
             // get user id
-            let _userSql = "SELECT id FROM users WHERE username = ? LIMIT 1;"
+            let _userSql = """
+                SELECT id
+                FROM users
+                WHERE username = ?
+                LIMIT 1
+                """
             if sqlite3_prepare_v2(_db, _userSql, -1, &_stmt, nil) == SQLITE_OK
             {
                 sqlite3_bind_text(_stmt, 1, (_username as NSString).utf8String, -1, SQLITE_TRANSIENT)
@@ -476,40 +624,60 @@ struct HomeView: View
             
             guard _userId != 0 else { return nil }
             
-            // get most recent achievement
-            let _achievementSql = """
-                SELECT a.key, a.title, a.description, a.icon, a.points
-                FROM achievements a
-                JOIN user_achievements ua ON ua.achievement_id = a.id
-                WHERE ua.user_id = ?
-                ORDER BY ua.unlocked_at DESC
-                LIMIT 1;
-            """
-            
-            if sqlite3_prepare_v2(_db, _achievementSql, -1, &_stmt, nil) == SQLITE_OK
+            // get most recent achievement - first get user_achievements
+            var _achievementId: Int64 = 0
+            var _unlockedAt: String = ""
+            let _getUserAchievementSQL = """
+                SELECT achievement_id, unlocked_at
+                FROM user_achievements
+                WHERE user_id=?
+                ORDER BY unlocked_at DESC
+                LIMIT 1
+                """
+            if sqlite3_prepare_v2(_db, _getUserAchievementSQL, -1, &_stmt, nil) == SQLITE_OK
             {
                 sqlite3_bind_int64(_stmt, 1, _userId)
-                
                 if sqlite3_step(_stmt) == SQLITE_ROW
                 {
-                    let _key = String(cString: sqlite3_column_text(_stmt, 0))
-                    let _title = String(cString: sqlite3_column_text(_stmt, 1))
-                    let _rawDesc = String(cString: sqlite3_column_text(_stmt, 2))
-                    let _description = capitaliseFirst(_rawDesc)
-                    let _icon = String(cString: sqlite3_column_text(_stmt, 3))
-                    let _points = Int(sqlite3_column_int64(_stmt, 4))
-                    
-                    sqlite3_finalize(_stmt)
-                    
-                    return AchievementInfo(
-                        key: _key,
-                        title: _title,
-                        description: _description,
-                        icon: _icon,
-                        points: _points
-                    )
+                    _achievementId = sqlite3_column_int64(_stmt, 0)
+                    _unlockedAt = String(cString: sqlite3_column_text(_stmt, 1))
                 }
                 sqlite3_finalize(_stmt)
+            }
+            
+            if _achievementId != 0
+            {
+                // get achievement details
+                let _getAchievementSQL = """
+                    SELECT key, title, description, icon, points
+                    FROM achievements
+                    WHERE id=?
+                    LIMIT 1
+                    """
+                if sqlite3_prepare_v2(_db, _getAchievementSQL, -1, &_stmt, nil) == SQLITE_OK
+                {
+                    sqlite3_bind_int64(_stmt, 1, _achievementId)
+                    if sqlite3_step(_stmt) == SQLITE_ROW
+                    {
+                        let _key = String(cString: sqlite3_column_text(_stmt, 0))
+                        let _title = String(cString: sqlite3_column_text(_stmt, 1))
+                        let _rawDesc = String(cString: sqlite3_column_text(_stmt, 2))
+                        let _description = capitaliseFirst(_rawDesc)
+                        let _icon = String(cString: sqlite3_column_text(_stmt, 3))
+                        let _points = Int(sqlite3_column_int64(_stmt, 4))
+                        
+                        sqlite3_finalize(_stmt)
+                        
+                        return AchievementInfo(
+                            key: _key,
+                            title: _title,
+                            description: _description,
+                            icon: _icon,
+                            points: _points
+                        )
+                    }
+                    sqlite3_finalize(_stmt)
+                }
             }
             
             return nil
@@ -1546,53 +1714,25 @@ struct HomeView: View
                 .fontWeight(.semibold)
                 .foregroundStyle(AppColors.primaryText)
             
-            VStack(spacing: 24)
+            VStack(spacing: 16)
             {
                 Image(systemName: "tray")
-                    .font(.system(size: 56, weight: .light))
+                    .font(.system(size: 40, weight: .light))
                     .foregroundStyle(AppColors.textOpacity60)
                 
-                VStack(spacing: 8)
-                {
                 Text("No sets yet")
-                        .font(.title3)
-                        .fontWeight(.semibold)
-                        .foregroundStyle(AppColors.primaryText)
+                    .font(.title2)
+                    .fontWeight(.semibold)
+                    .foregroundStyle(AppColors.primaryText)
                 
                 Text("Create your first deck to get started")
-                        .font(.body)
-                        .foregroundStyle(AppColors.textOpacity70)
-                }
-                
-                Button
-                {
-                    withAnimation(.easeInOut(duration: 0.2))
-                    {
-                        selectedSection = .newSet
-                        editingSetForNewSet = nil
-                    }
-                }
-                label:
-                {
-                    Text("Create Deck")
-                        .font(.body)
-                        .fontWeight(.semibold)
-                        .foregroundStyle(AppColors.primaryText)
-                        .padding(.vertical, 14)
-                        .padding(.horizontal, 24)
-                        .background(
-                            ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                                .fill(AppColors.accentColor.opacity(0.2))
-                                .glassEffect(.regular, in: .rect(cornerRadius: 16))
-                        )
-                        .overlay(
-                            ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)                                .stroke(AppColors.accentColor.opacity(0.5), lineWidth: 1.5)
-                        )
-                }
-                .buttonStyle(.plain)
+                    .font(.body)
+                    .foregroundStyle(AppColors.textOpacity70)
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, 32)
             }
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 48)
-            .padding(.horizontal, 32)
+            .frame(maxWidth: .infinity, minHeight: 160)
+            .padding(.vertical, 20)
             .background(
                 ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)                    .fill(.ultraThinMaterial)
                     .overlay(
@@ -1739,40 +1879,98 @@ struct HomeView: View
                 
                 // get sets with due cards and count per set
                 var _sets: [DueCardSetInfo] = []
-                let _sql = """
-                    SELECT 
-                        s.id,
-                        s.name,
-                        COUNT(DISTINCT p.flashcard_id) as due_count
-                    FROM flashcard_sets s
-                    JOIN flashcards f ON f.set_id = s.id
-                    JOIN flashcard_progress p ON p.flashcard_id = f.id
-                    WHERE s.user_id = ? 
-                    AND p.user_id = ?
-                    AND (p.next_due_at IS NULL OR p.next_due_at <= strftime('%Y-%m-%dT%H:%M:%fZ','now'))
-                    GROUP BY s.id, s.name
-                    HAVING due_count > 0
-                    ORDER BY due_count DESC, s.name COLLATE NOCASE;
-                """
                 
-                if sqlite3_prepare_v2(_db, _sql, -1, &_stmt, nil) == SQLITE_OK
+                // get all sets for this user
+                var _allSets: [(id: Int64, name: String)] = []
+                let _getSetsSQL = """
+                    SELECT id, name
+                    FROM flashcard_sets
+                    WHERE user_id=?
+                    """
+                if sqlite3_prepare_v2(_db, _getSetsSQL, -1, &_stmt, nil) == SQLITE_OK
                 {
                     sqlite3_bind_int64(_stmt, 1, _userId)
-                    sqlite3_bind_int64(_stmt, 2, _userId)
-                    
                     while sqlite3_step(_stmt) == SQLITE_ROW
                     {
-                        let _setId = sqlite3_column_int64(_stmt, 0)
-                        let _name = String(cString: sqlite3_column_text(_stmt, 1))
-                        let _dueCount = sqlite3_column_int64(_stmt, 2)
-                        
-                        _sets.append(DueCardSetInfo(
-                            id: Int(_setId),
-                            name: _name,
-                            dueCount: Int(_dueCount)
-                        ))
+                        _allSets.append((id: sqlite3_column_int64(_stmt, 0), name: String(cString: sqlite3_column_text(_stmt, 1))))
                     }
                     sqlite3_finalize(_stmt)
+                }
+                
+                // for each set, count due cards
+                let _now = ISO8601DateFormatter().string(from: Date())
+                for _set in _allSets
+                {
+                    // get flashcard IDs for this set
+                    var _flashcardIds: [Int64] = []
+                    let _getFlashcardIdsSQL = """
+                        SELECT id
+                        FROM flashcards
+                        WHERE set_id=?
+                        """
+                    if sqlite3_prepare_v2(_db, _getFlashcardIdsSQL, -1, &_stmt, nil) == SQLITE_OK
+                    {
+                        sqlite3_bind_int64(_stmt, 1, _set.id)
+                        while sqlite3_step(_stmt) == SQLITE_ROW
+                        {
+                            _flashcardIds.append(sqlite3_column_int64(_stmt, 0))
+                        }
+                        sqlite3_finalize(_stmt)
+                    }
+                    
+                    // count due cards
+                    var _dueCount: Int64 = 0
+                    for _flashcardId in _flashcardIds
+                    {
+                        let _getDueSQL = """
+                            SELECT next_due_at
+                            FROM flashcard_progress
+                            WHERE user_id=? AND flashcard_id=?
+                            LIMIT 1
+                            """
+                        if sqlite3_prepare_v2(_db, _getDueSQL, -1, &_stmt, nil) == SQLITE_OK
+                        {
+                            sqlite3_bind_int64(_stmt, 1, _userId)
+                            sqlite3_bind_int64(_stmt, 2, _flashcardId)
+                            if sqlite3_step(_stmt) == SQLITE_ROW
+                            {
+                                let _dueAtText = sqlite3_column_text(_stmt, 0)
+                                if _dueAtText == nil
+                                {
+                                    _dueCount += 1
+                                }
+                                else
+                                {
+                                    let _dueAt = String(cString: _dueAtText!)
+                                    if _dueAt <= _now
+                                    {
+                                        _dueCount += 1
+                                    }
+                                }
+                            }
+                            else
+                            {
+                                // no progress record means card is due
+                                _dueCount += 1
+                            }
+                            sqlite3_finalize(_stmt)
+                        }
+                    }
+                    
+                    if _dueCount > 0
+                    {
+                        _sets.append(DueCardSetInfo(id: Int(_set.id), name: _set.name, dueCount: Int(_dueCount)))
+                    }
+                }
+                
+                // sort by due_count DESC, then name
+                _sets.sort
+                {
+                    if $0.dueCount != $1.dueCount
+                    {
+                        return $0.dueCount > $1.dueCount
+                    }
+                    return $0.name.lowercased() < $1.name.lowercased()
                 }
                 
                 DispatchQueue.main.async

@@ -627,7 +627,10 @@ extension AllSetsActions
         }
         
         // delete all locked_items records for these items
-        let _deleteSQL = "DELETE FROM locked_items WHERE user_id=? AND item_type=? AND item_name=?;"
+        let _deleteSQL = """
+            DELETE FROM locked_items
+            WHERE user_id=? AND item_type=? AND item_name=?;
+            """
         for _item in _allItems
         {
             var _stmt: OpaquePointer?
@@ -645,7 +648,12 @@ extension AllSetsActions
     // get the user id for a username
     fileprivate static func dbUserId(for username: String, db: OpaquePointer?) -> Int?
     {
-        let _sql = "SELECT id FROM users WHERE username=? LIMIT 1;"
+        let _sql = """
+            SELECT id
+            FROM users
+            WHERE username=?
+            LIMIT 1;
+            """
         var _stmt: OpaquePointer? = nil
         if sqlite3_prepare_v2(db, _sql, -1, &_stmt, nil) != SQLITE_OK
         {
@@ -674,8 +682,18 @@ extension AllSetsActions
                 continue
             }
             let _sql = _parent == nil
-                ? "SELECT id FROM folders WHERE user_id=? AND parent_id IS NULL AND name=? LIMIT 1;"
-                : "SELECT id FROM folders WHERE user_id=? AND parent_id=? AND name=? LIMIT 1;"
+                ? """
+                    SELECT id
+                    FROM folders
+                    WHERE user_id=? AND parent_id IS NULL AND name=?
+                    LIMIT 1;
+                    """
+                : """
+                    SELECT id
+                    FROM folders
+                    WHERE user_id=? AND parent_id=? AND name=?
+                    LIMIT 1;
+                    """
             var _stmt: OpaquePointer? = nil
             if sqlite3_prepare_v2(db, _sql, -1, &_stmt, nil) != SQLITE_OK
             {
@@ -714,7 +732,10 @@ extension AllSetsActions
     // delete a folder by id
     fileprivate static func dbDeleteFolderById(_ folderId: Int, db: OpaquePointer?)
     {
-        let _sql = "DELETE FROM folders WHERE id=?;"
+        let _sql = """
+            DELETE FROM folders
+            WHERE id=?;
+            """
         var _stmt: OpaquePointer? = nil
         if sqlite3_prepare_v2(db, _sql, -1, &_stmt, nil) != SQLITE_OK
         {
@@ -737,60 +758,142 @@ extension AllSetsActions
         _ = sqlite3_exec(db, "BEGIN IMMEDIATE;", nil, nil, nil)
 
         // 1) delete per-flashcard progress for flashcards whose set's file_path matches the prefix
+        // get set IDs first
+        var _setIds: [Int64] = []
         var _stmt: OpaquePointer?
-        var _sql = "DELETE FROM flashcard_progress WHERE flashcard_id IN (SELECT f.id FROM flashcards f JOIN flashcard_sets s ON s.id = f.set_id WHERE s.file_path LIKE ?);"
-        if sqlite3_prepare_v2(db, _sql, -1, &_stmt, nil) == SQLITE_OK
+        let _getSetIdsSQL = """
+            SELECT id
+            FROM flashcard_sets
+            WHERE file_path LIKE ?;
+            """
+        if sqlite3_prepare_v2(db, _getSetIdsSQL, -1, &_stmt, nil) == SQLITE_OK
         {
             sqlite3_bind_text(_stmt, 1, (_likePrefix as NSString).utf8String, -1, SQLITE_TRANSIENT)
-            _ = sqlite3_step(_stmt)
+            while sqlite3_step(_stmt) == SQLITE_ROW
+            {
+                _setIds.append(sqlite3_column_int64(_stmt, 0))
+            }
             sqlite3_finalize(_stmt)
         }
+        
+        // get flashcard IDs for these sets
+        var _flashcardIds: [Int64] = []
+        for _setId in _setIds
+        {
+            let _getFlashcardIdsSQL = """
+                SELECT id
+                FROM flashcards
+                WHERE set_id=?;
+                """
+            if sqlite3_prepare_v2(db, _getFlashcardIdsSQL, -1, &_stmt, nil) == SQLITE_OK
+            {
+                sqlite3_bind_int64(_stmt, 1, _setId)
+                while sqlite3_step(_stmt) == SQLITE_ROW
+                {
+                    _flashcardIds.append(sqlite3_column_int64(_stmt, 0))
+                }
+                sqlite3_finalize(_stmt)
+            }
+        }
+        
+        // delete progress for these flashcards
+        for _flashcardId in _flashcardIds
+        {
+            let _deleteProgressSQL = """
+                DELETE FROM flashcard_progress
+                WHERE flashcard_id=?;
+                """
+            if sqlite3_prepare_v2(db, _deleteProgressSQL, -1, &_stmt, nil) == SQLITE_OK
+            {
+                sqlite3_bind_int64(_stmt, 1, _flashcardId)
+                _ = sqlite3_step(_stmt)
+                sqlite3_finalize(_stmt)
+            }
+        }
 
-        // 2) delete per-set aggregates
+        // delete per-set aggregates
         _stmt = nil
-        _sql = "DELETE FROM set_progress WHERE set_id IN (SELECT id FROM flashcard_sets WHERE file_path LIKE ?);"
-        if sqlite3_prepare_v2(db, _sql, -1, &_stmt, nil) == SQLITE_OK
+        let _setProgressSQL = """
+            DELETE FROM set_progress
+            WHERE set_id IN (
+                SELECT id
+                FROM flashcard_sets
+                WHERE file_path LIKE ?
+            );
+            """
+        if sqlite3_prepare_v2(db, _setProgressSQL, -1, &_stmt, nil) == SQLITE_OK
         {
             sqlite3_bind_text(_stmt, 1, (_likePrefix as NSString).utf8String, -1, SQLITE_TRANSIENT)
             _ = sqlite3_step(_stmt)
             sqlite3_finalize(_stmt)
         }
 
-        // 2.1) delete quiz sessions for matching sets
+        // delete quiz sessions for matching sets
         _stmt = nil
-        _sql = "DELETE FROM quiz_sessions WHERE set_id IN (SELECT id FROM flashcard_sets WHERE file_path LIKE ?);"
-        if sqlite3_prepare_v2(db, _sql, -1, &_stmt, nil) == SQLITE_OK
+        let _quizSessionsSQL = """
+            DELETE FROM quiz_sessions
+            WHERE set_id IN (
+                SELECT id
+                FROM flashcard_sets
+                WHERE file_path LIKE ?
+            );
+            """
+        if sqlite3_prepare_v2(db, _quizSessionsSQL, -1, &_stmt, nil) == SQLITE_OK
         {
             sqlite3_bind_text(_stmt, 1, (_likePrefix as NSString).utf8String, -1, SQLITE_TRANSIENT)
             _ = sqlite3_step(_stmt)
             sqlite3_finalize(_stmt)
         }
 
-        // 2.2) delete flashcard review sessions for matching sets
+        // delete flashcard review sessions for matching sets
         _stmt = nil
-        _sql = "DELETE FROM flashcard_review_sessions WHERE set_id IN (SELECT id FROM flashcard_sets WHERE file_path LIKE ?);"
-        if sqlite3_prepare_v2(db, _sql, -1, &_stmt, nil) == SQLITE_OK
+        let _reviewSessionsSQL = """
+            DELETE FROM flashcard_review_sessions
+            WHERE set_id IN (
+                SELECT id
+                FROM flashcard_sets
+                WHERE file_path LIKE ?
+            );
+            """
+        if sqlite3_prepare_v2(db, _reviewSessionsSQL, -1, &_stmt, nil) == SQLITE_OK
         {
             sqlite3_bind_text(_stmt, 1, (_likePrefix as NSString).utf8String, -1, SQLITE_TRANSIENT)
             _ = sqlite3_step(_stmt)
             sqlite3_finalize(_stmt)
         }
 
-        // 2.5) delete Memory Ladder data for matching sets
+        // delete Memory Ladder data for matching sets
         // delete ladder round items (references flashcards)
-        _stmt = nil
-        _sql = "DELETE FROM ladder_round_items WHERE flashcard_id IN (SELECT f.id FROM flashcards f JOIN flashcard_sets s ON s.id = f.set_id WHERE s.file_path LIKE ?);"
-        if sqlite3_prepare_v2(db, _sql, -1, &_stmt, nil) == SQLITE_OK
+        // use the flashcard IDs we already collected
+        for _flashcardId in _flashcardIds
         {
-            sqlite3_bind_text(_stmt, 1, (_likePrefix as NSString).utf8String, -1, SQLITE_TRANSIENT)
-            _ = sqlite3_step(_stmt)
-            sqlite3_finalize(_stmt)
+            let _deleteItemsSQL = """
+                DELETE FROM ladder_round_items
+                WHERE flashcard_id=?;
+                """
+            if sqlite3_prepare_v2(db, _deleteItemsSQL, -1, &_stmt, nil) == SQLITE_OK
+            {
+                sqlite3_bind_int64(_stmt, 1, _flashcardId)
+                _ = sqlite3_step(_stmt)
+                sqlite3_finalize(_stmt)
+            }
         }
         
         // delete ladder rounds (references sessions)
         _stmt = nil
-        _sql = "DELETE FROM ladder_rounds WHERE session_id IN (SELECT id FROM ladder_sessions WHERE set_id IN (SELECT id FROM flashcard_sets WHERE file_path LIKE ?));"
-        if sqlite3_prepare_v2(db, _sql, -1, &_stmt, nil) == SQLITE_OK
+        let _ladderRoundsSQL = """
+            DELETE FROM ladder_rounds
+            WHERE session_id IN (
+                SELECT id
+                FROM ladder_sessions
+                WHERE set_id IN (
+                    SELECT id
+                    FROM flashcard_sets
+                    WHERE file_path LIKE ?
+                )
+            );
+            """
+        if sqlite3_prepare_v2(db, _ladderRoundsSQL, -1, &_stmt, nil) == SQLITE_OK
         {
             sqlite3_bind_text(_stmt, 1, (_likePrefix as NSString).utf8String, -1, SQLITE_TRANSIENT)
             _ = sqlite3_step(_stmt)
@@ -799,8 +902,15 @@ extension AllSetsActions
         
         // delete ladder sessions for matching sets
         _stmt = nil
-        _sql = "DELETE FROM ladder_sessions WHERE set_id IN (SELECT id FROM flashcard_sets WHERE file_path LIKE ?);"
-        if sqlite3_prepare_v2(db, _sql, -1, &_stmt, nil) == SQLITE_OK
+        let _ladderSessionsSQL = """
+            DELETE FROM ladder_sessions
+            WHERE set_id IN (
+                SELECT id
+                FROM flashcard_sets
+                WHERE file_path LIKE ?
+            );
+            """
+        if sqlite3_prepare_v2(db, _ladderSessionsSQL, -1, &_stmt, nil) == SQLITE_OK
         {
             sqlite3_bind_text(_stmt, 1, (_likePrefix as NSString).utf8String, -1, SQLITE_TRANSIENT)
             _ = sqlite3_step(_stmt)
@@ -808,22 +918,32 @@ extension AllSetsActions
         }
         
 
-        // 3) delete TicTacToe and Blocks sessions are handled by CASCADE when sets are deleted
+        // delete TicTacToe and Blocks sessions are handled by CASCADE when sets are deleted
         //    (ttt_sessions.set_id → flashcard_sets.id ON DELETE CASCADE, blocks_sessions.set_id → flashcard_sets.id ON DELETE CASCADE)
-        // 3) delete flashcards for matching sets
+        // delete flashcards for matching sets
         _stmt = nil
-        _sql = "DELETE FROM flashcards WHERE set_id IN (SELECT id FROM flashcard_sets WHERE file_path LIKE ?);"
-        if sqlite3_prepare_v2(db, _sql, -1, &_stmt, nil) == SQLITE_OK
+        let _flashcardsSQL = """
+            DELETE FROM flashcards
+            WHERE set_id IN (
+                SELECT id
+                FROM flashcard_sets
+                WHERE file_path LIKE ?
+            );
+            """
+        if sqlite3_prepare_v2(db, _flashcardsSQL, -1, &_stmt, nil) == SQLITE_OK
         {
             sqlite3_bind_text(_stmt, 1, (_likePrefix as NSString).utf8String, -1, SQLITE_TRANSIENT)
             _ = sqlite3_step(_stmt)
             sqlite3_finalize(_stmt)
         }
 
-        // 4) finally delete the sets themselves
+        //  delete the sets themselves
         _stmt = nil
-        _sql = "DELETE FROM flashcard_sets WHERE file_path LIKE ?;"
-        if sqlite3_prepare_v2(db, _sql, -1, &_stmt, nil) == SQLITE_OK
+        let _setsSQL = """
+            DELETE FROM flashcard_sets
+            WHERE file_path LIKE ?;
+            """
+        if sqlite3_prepare_v2(db, _setsSQL, -1, &_stmt, nil) == SQLITE_OK
         {
             sqlite3_bind_text(_stmt, 1, (_likePrefix as NSString).utf8String, -1, SQLITE_TRANSIENT)
             _ = sqlite3_step(_stmt)
@@ -833,92 +953,144 @@ extension AllSetsActions
         _ = sqlite3_exec(db, "COMMIT;", nil, nil, nil)
     }
 
+    // helper function to collect all subfolder IDs recursively
+    fileprivate static func collectSubfolderIds(startingFrom folderId: Int, db: OpaquePointer?) -> [Int64]
+    {
+        var _allFolderIds: [Int64] = [Int64(folderId)]
+        var _toProcess: [Int64] = [Int64(folderId)]
+        
+        while !_toProcess.isEmpty
+        {
+            let _currentId = _toProcess.removeFirst()
+            let _getChildrenSQL = """
+                SELECT id
+                FROM folders
+                WHERE parent_id=?;
+                """
+            var _stmt: OpaquePointer?
+            if sqlite3_prepare_v2(db, _getChildrenSQL, -1, &_stmt, nil) == SQLITE_OK
+            {
+                sqlite3_bind_int64(_stmt, 1, _currentId)
+                while sqlite3_step(_stmt) == SQLITE_ROW
+                {
+                    let _childId = sqlite3_column_int64(_stmt, 0)
+                    _allFolderIds.append(_childId)
+                    _toProcess.append(_childId)
+                }
+                sqlite3_finalize(_stmt)
+            }
+        }
+        
+        return _allFolderIds
+    }
+    
     // delete set records that belong to a folder subtree by id
     fileprivate static func dbDeleteSetsUnderFolderId(_ folderId: Int, db: OpaquePointer?)
     {
         _ = sqlite3_exec(db, "BEGIN IMMEDIATE;", nil, nil, nil)
 
+        // collect all subfolder IDs recursively
+        let _allFolderIds = collectSubfolderIds(startingFrom: folderId, db: db)
+        
+        // get all set IDs in these folders
+        var _setIds: [Int64] = []
         var _stmt: OpaquePointer?
-
-        // 1) delete per-flashcard progress for flashcards in sets under the folder subtree
-        var _sql = """
-        WITH RECURSIVE subfolders(id) AS (
-          SELECT ?
-          UNION ALL
-          SELECT f.id FROM folders f JOIN subfolders s ON f.parent_id = s.id
-        )
-        DELETE FROM flashcard_progress
-        WHERE flashcard_id IN (
-          SELECT fc.id
-          FROM flashcards fc
-          WHERE fc.set_id IN (
-            SELECT s.id FROM flashcard_sets s WHERE s.folder_id IN (SELECT id FROM subfolders)
-          )
-        );
-        """
-        if sqlite3_prepare_v2(db, _sql, -1, &_stmt, nil) == SQLITE_OK
+        for _folderId in _allFolderIds
         {
-            sqlite3_bind_int64(_stmt, 1, sqlite3_int64(folderId))
-            _ = sqlite3_step(_stmt)
-            sqlite3_finalize(_stmt)
+            let _getSetIdsSQL = """
+                SELECT id
+                FROM flashcard_sets
+                WHERE folder_id=?;
+                """
+            if sqlite3_prepare_v2(db, _getSetIdsSQL, -1, &_stmt, nil) == SQLITE_OK
+            {
+                sqlite3_bind_int64(_stmt, 1, _folderId)
+                while sqlite3_step(_stmt) == SQLITE_ROW
+                {
+                    _setIds.append(sqlite3_column_int64(_stmt, 0))
+                }
+                sqlite3_finalize(_stmt)
+            }
+        }
+        
+        // get all flashcard IDs for these sets
+        var _flashcardIds: [Int64] = []
+        for _setId in _setIds
+        {
+            let _getFlashcardIdsSQL = """
+                SELECT id
+                FROM flashcards
+                WHERE set_id=?;
+                """
+            if sqlite3_prepare_v2(db, _getFlashcardIdsSQL, -1, &_stmt, nil) == SQLITE_OK
+            {
+                sqlite3_bind_int64(_stmt, 1, _setId)
+                while sqlite3_step(_stmt) == SQLITE_ROW
+                {
+                    _flashcardIds.append(sqlite3_column_int64(_stmt, 0))
+                }
+                sqlite3_finalize(_stmt)
+            }
+        }
+        
+        // 1) delete per-flashcard progress
+        for _flashcardId in _flashcardIds
+        {
+            let _deleteProgressSQL = """
+                DELETE FROM flashcard_progress
+                WHERE flashcard_id=?;
+                """
+            if sqlite3_prepare_v2(db, _deleteProgressSQL, -1, &_stmt, nil) == SQLITE_OK
+            {
+                sqlite3_bind_int64(_stmt, 1, _flashcardId)
+                _ = sqlite3_step(_stmt)
+                sqlite3_finalize(_stmt)
+            }
         }
 
-        // 2) delete per-set aggregates for matching sets
-        _stmt = nil
-        _sql = """
-        WITH RECURSIVE subfolders(id) AS (
-          SELECT ?
-          UNION ALL
-          SELECT f.id FROM folders f JOIN subfolders s ON f.parent_id = s.id
-        )
-        DELETE FROM set_progress
-        WHERE set_id IN (
-          SELECT s.id FROM flashcard_sets s WHERE s.folder_id IN (SELECT id FROM subfolders)
-        );
-        """
-        if sqlite3_prepare_v2(db, _sql, -1, &_stmt, nil) == SQLITE_OK
+        // 2) delete per-set aggregates
+        for _setId in _setIds
         {
-            sqlite3_bind_int64(_stmt, 1, sqlite3_int64(folderId))
-            _ = sqlite3_step(_stmt)
-            sqlite3_finalize(_stmt)
+            let _deleteSetProgressSQL = """
+                DELETE FROM set_progress
+                WHERE set_id=?;
+                """
+            if sqlite3_prepare_v2(db, _deleteSetProgressSQL, -1, &_stmt, nil) == SQLITE_OK
+            {
+                sqlite3_bind_int64(_stmt, 1, _setId)
+                _ = sqlite3_step(_stmt)
+                sqlite3_finalize(_stmt)
+            }
         }
 
-        // 3) delete flashcards for matching sets
-        _stmt = nil
-        _sql = """
-        WITH RECURSIVE subfolders(id) AS (
-          SELECT ?
-          UNION ALL
-          SELECT f.id FROM folders f JOIN subfolders s ON f.parent_id = s.id
-        )
-        DELETE FROM flashcards
-        WHERE set_id IN (
-          SELECT s.id FROM flashcard_sets s WHERE s.folder_id IN (SELECT id FROM subfolders)
-        );
-        """
-        if sqlite3_prepare_v2(db, _sql, -1, &_stmt, nil) == SQLITE_OK
+        // 3) delete flashcards
+        for _flashcardId in _flashcardIds
         {
-            sqlite3_bind_int64(_stmt, 1, sqlite3_int64(folderId))
-            _ = sqlite3_step(_stmt)
-            sqlite3_finalize(_stmt)
+            let _deleteFlashcardSQL = """
+                DELETE FROM flashcards
+                WHERE id=?;
+                """
+            if sqlite3_prepare_v2(db, _deleteFlashcardSQL, -1, &_stmt, nil) == SQLITE_OK
+            {
+                sqlite3_bind_int64(_stmt, 1, _flashcardId)
+                _ = sqlite3_step(_stmt)
+                sqlite3_finalize(_stmt)
+            }
         }
 
         // 4) finally delete the sets themselves
-        _stmt = nil
-        _sql = """
-        WITH RECURSIVE subfolders(id) AS (
-          SELECT ?
-          UNION ALL
-          SELECT f.id FROM folders f JOIN subfolders s ON f.parent_id = s.id
-        )
-        DELETE FROM flashcard_sets
-        WHERE folder_id IN (SELECT id FROM subfolders);
-        """
-        if sqlite3_prepare_v2(db, _sql, -1, &_stmt, nil) == SQLITE_OK
+        for _setId in _setIds
         {
-            sqlite3_bind_int64(_stmt, 1, sqlite3_int64(folderId))
-            _ = sqlite3_step(_stmt)
-            sqlite3_finalize(_stmt)
+            let _deleteSetSQL = """
+                DELETE FROM flashcard_sets
+                WHERE id=?;
+                """
+            if sqlite3_prepare_v2(db, _deleteSetSQL, -1, &_stmt, nil) == SQLITE_OK
+            {
+                sqlite3_bind_int64(_stmt, 1, _setId)
+                _ = sqlite3_step(_stmt)
+                sqlite3_finalize(_stmt)
+            }
         }
 
         _ = sqlite3_exec(db, "COMMIT;", nil, nil, nil)
@@ -1058,87 +1230,152 @@ extension AllSetsActions
                 return
             }
         }
-        let _cte = """
-        WITH RECURSIVE sub(nid) AS (
-          SELECT ?
-          UNION ALL
-          SELECT n.id FROM search_edges e
-          JOIN search_nodes n ON n.id = e.child_id
-          JOIN sub s ON e.parent_id = s.nid
-        )
-        DELETE FROM search_nodes WHERE id IN (SELECT nid FROM sub);
-        """
-        var _stmt: OpaquePointer?
-        if sqlite3_prepare_v2(_db, _cte, -1, &_stmt, nil) == SQLITE_OK
+        // collect all child node IDs recursively
+        var _allNodeIds: [Int64] = [_currentId]
+        var _toProcess: [Int64] = [_currentId]
+        
+        while !_toProcess.isEmpty
         {
-            sqlite3_bind_int64(_stmt, 1, _currentId)
-            _ = sqlite3_step(_stmt)
-            sqlite3_finalize(_stmt)
+            let _currentNodeId = _toProcess.removeFirst()
+            // get child node IDs from search_edges
+            let _getChildIdsSQL = """
+                SELECT child_id
+                FROM search_edges
+                WHERE parent_id=?;
+                """
+            var _stmt: OpaquePointer?
+            if sqlite3_prepare_v2(_db, _getChildIdsSQL, -1, &_stmt, nil) == SQLITE_OK
+            {
+                sqlite3_bind_int64(_stmt, 1, _currentNodeId)
+                while sqlite3_step(_stmt) == SQLITE_ROW
+                {
+                    let _childId = sqlite3_column_int64(_stmt, 0)
+                    _allNodeIds.append(_childId)
+                    _toProcess.append(_childId)
+                }
+                sqlite3_finalize(_stmt)
+            }
+        }
+        
+        // delete all nodes
+        for _nodeId in _allNodeIds
+        {
+            let _deleteNodeSQL = """
+                DELETE FROM search_nodes
+                WHERE id=?;
+                """
+            var _stmt: OpaquePointer?
+            if sqlite3_prepare_v2(_db, _deleteNodeSQL, -1, &_stmt, nil) == SQLITE_OK
+            {
+                sqlite3_bind_int64(_stmt, 1, _nodeId)
+                _ = sqlite3_step(_stmt)
+                sqlite3_finalize(_stmt)
+            }
         }
     }
 
     // find the root node id for a user by name
-    fileprivate static func si_findRootNodeId(userId: Int, rootName: String, db: OpaquePointer?) -> Int64?
+    static func si_findRootNodeId(userId: Int, rootName: String, db: OpaquePointer?) -> Int64?
     {
-        let _sql = """
-        SELECT n.id
-        FROM search_nodes n
-        LEFT JOIN search_edges e ON e.child_id = n.id
-        WHERE n.user_id=? AND n.type='folder' AND n.name=? AND e.child_id IS NULL
-        LIMIT 1;
-        """
+        // get all folder nodes with matching user_id, type, and name
+        let _getNodesSQL = """
+            SELECT id
+            FROM search_nodes
+            WHERE user_id=? AND type='folder' AND name=?;
+            """
         var _stmt: OpaquePointer?
-        if sqlite3_prepare_v2(db, _sql, -1, &_stmt, nil) != SQLITE_OK
+        var _nodeIds: [Int64] = []
+        if sqlite3_prepare_v2(db, _getNodesSQL, -1, &_stmt, nil) == SQLITE_OK
         {
-            return nil
-        }
-        defer
-        {
+            sqlite3_bind_int64(_stmt, 1, sqlite3_int64(userId))
+            sqlite3_bind_text(_stmt, 2, (rootName as NSString).utf8String, -1, SQLITE_TRANSIENT)
+            while sqlite3_step(_stmt) == SQLITE_ROW
+            {
+                _nodeIds.append(sqlite3_column_int64(_stmt, 0))
+            }
             sqlite3_finalize(_stmt)
         }
-        sqlite3_bind_int64(_stmt, 1, sqlite3_int64(userId))
-        sqlite3_bind_text(_stmt, 2, (rootName as NSString).utf8String, -1, SQLITE_TRANSIENT)
-        if sqlite3_step(_stmt) == SQLITE_ROW
+        
+        // find one that has no parent (not a child in search_edges)
+        for _nodeId in _nodeIds
         {
-            return sqlite3_column_int64(_stmt, 0)
+            let _checkChildSQL = """
+                SELECT child_id
+                FROM search_edges
+                WHERE child_id=?
+                LIMIT 1;
+                """
+            if sqlite3_prepare_v2(db, _checkChildSQL, -1, &_stmt, nil) == SQLITE_OK
+            {
+                sqlite3_bind_int64(_stmt, 1, _nodeId)
+                if sqlite3_step(_stmt) != SQLITE_ROW
+                {
+                    // not found as a child, so it's a root
+                    sqlite3_finalize(_stmt)
+                    return _nodeId
+                }
+                sqlite3_finalize(_stmt)
+            }
         }
+        
         return nil
     }
 
     // find a child node id by parent, type, and name
-    fileprivate static func si_findChildNodeId(parentId: Int64, userId: Int, type: String, name: String, db: OpaquePointer?) -> Int64?
+    static func si_findChildNodeId(parentId: Int64, userId: Int, type: String, name: String, db: OpaquePointer?) -> Int64?
     {
-        let _sql = """
-        SELECT n.id
-        FROM search_edges e
-        JOIN search_nodes n ON n.id = e.child_id
-        WHERE e.parent_id=? AND n.user_id=? AND n.type=? AND n.name=?
-        LIMIT 1;
-        """
+        // get all child IDs for this parent
+        var _childIds: [Int64] = []
+        let _getChildIdsSQL = """
+            SELECT child_id
+            FROM search_edges
+            WHERE parent_id=?;
+            """
         var _stmt: OpaquePointer?
-        if sqlite3_prepare_v2(db, _sql, -1, &_stmt, nil) != SQLITE_OK
+        if sqlite3_prepare_v2(db, _getChildIdsSQL, -1, &_stmt, nil) == SQLITE_OK
         {
-            return nil
-        }
-        defer
-        {
+            sqlite3_bind_int64(_stmt, 1, parentId)
+            while sqlite3_step(_stmt) == SQLITE_ROW
+            {
+                _childIds.append(sqlite3_column_int64(_stmt, 0))
+            }
             sqlite3_finalize(_stmt)
         }
-        sqlite3_bind_int64(_stmt, 1, parentId)
-        sqlite3_bind_int64(_stmt, 2, sqlite3_int64(userId))
-        sqlite3_bind_text(_stmt, 3, (type as NSString).utf8String, -1, SQLITE_TRANSIENT)
-        sqlite3_bind_text(_stmt, 4, (name as NSString).utf8String, -1, SQLITE_TRANSIENT)
-        if sqlite3_step(_stmt) == SQLITE_ROW
+        
+        // find the one matching user_id, type, and name
+        for _childId in _childIds
         {
-            return sqlite3_column_int64(_stmt, 0)
+            let _checkNodeSQL = """
+                SELECT id
+                FROM search_nodes
+                WHERE id=? AND user_id=? AND type=? AND name=?
+                LIMIT 1;
+                """
+            if sqlite3_prepare_v2(db, _checkNodeSQL, -1, &_stmt, nil) == SQLITE_OK
+            {
+                sqlite3_bind_int64(_stmt, 1, _childId)
+                sqlite3_bind_int64(_stmt, 2, sqlite3_int64(userId))
+                sqlite3_bind_text(_stmt, 3, (type as NSString).utf8String, -1, SQLITE_TRANSIENT)
+                sqlite3_bind_text(_stmt, 4, (name as NSString).utf8String, -1, SQLITE_TRANSIENT)
+                if sqlite3_step(_stmt) == SQLITE_ROW
+                {
+                    sqlite3_finalize(_stmt)
+                    return _childId
+                }
+                sqlite3_finalize(_stmt)
+            }
         }
+        
         return nil
     }
 
     // delete a search node by id
-    fileprivate static func si_deleteNodeById(_ nodeId: Int64, db: OpaquePointer?)
+    static func si_deleteNodeById(_ nodeId: Int64, db: OpaquePointer?)
     {
-        let _sql = "DELETE FROM search_nodes WHERE id=?;"
+        let _sql = """
+            DELETE FROM search_nodes
+            WHERE id=?;
+            """
         var _stmt: OpaquePointer?
         if sqlite3_prepare_v2(db, _sql, -1, &_stmt, nil) == SQLITE_OK
         {
@@ -1148,10 +1385,13 @@ extension AllSetsActions
         }
     }
 
-    // delete search nodes by user, type, and name
-    fileprivate static func si_deleteNodesBy(userId: Int, type: String, name: String, db: OpaquePointer?)
+    // delete search nodes 
+    static func si_deleteNodesBy(userId: Int, type: String, name: String, db: OpaquePointer?)
     {
-        let _sql = "DELETE FROM search_nodes WHERE user_id=? AND type=? AND name=?;"
+        let _sql = """
+            DELETE FROM search_nodes
+            WHERE user_id=? AND type=? AND name=?;
+            """
         var _stmt: OpaquePointer?
         if sqlite3_prepare_v2(db, _sql, -1, &_stmt, nil) == SQLITE_OK
         {
@@ -1160,6 +1400,79 @@ extension AllSetsActions
             sqlite3_bind_text(_stmt, 3, (name as NSString).utf8String, -1, SQLITE_TRANSIENT)
             _ = sqlite3_step(_stmt)
             sqlite3_finalize(_stmt)
+        }
+    }
+    
+    // update search node name when a set is renamed
+    static func si_updateSetNodeName(userId: Int, oldName: String, newName: String, db: OpaquePointer?)
+    {
+        let _sql = """
+            UPDATE search_nodes
+            SET name=?, updated_at=(strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+            WHERE user_id=? AND type='set' AND name=?;
+            """
+        var _stmt: OpaquePointer?
+        if sqlite3_prepare_v2(db, _sql, -1, &_stmt, nil) == SQLITE_OK
+        {
+            sqlite3_bind_text(_stmt, 1, (newName as NSString).utf8String, -1, SQLITE_TRANSIENT)
+            sqlite3_bind_int64(_stmt, 2, sqlite3_int64(userId))
+            sqlite3_bind_text(_stmt, 3, (oldName as NSString).utf8String, -1, SQLITE_TRANSIENT)
+            _ = sqlite3_step(_stmt)
+            sqlite3_finalize(_stmt)
+        }
+    }
+    
+    // update search node parent when a set is moved
+    static func si_updateSetNodeParent(userId: Int, setName: String, newParentId: Int64?, db: OpaquePointer?)
+    {
+        // find the set node by searching all nodes with matching name
+        let _findNodeSQL = """
+            SELECT id
+            FROM search_nodes
+            WHERE user_id=? AND type='set' AND name=?
+            LIMIT 1;
+            """
+        var _setNodeId: Int64? = nil
+        var _stmt: OpaquePointer?
+        if sqlite3_prepare_v2(db, _findNodeSQL, -1, &_stmt, nil) == SQLITE_OK
+        {
+            sqlite3_bind_int64(_stmt, 1, sqlite3_int64(userId))
+            sqlite3_bind_text(_stmt, 2, (setName as NSString).utf8String, -1, SQLITE_TRANSIENT)
+            if sqlite3_step(_stmt) == SQLITE_ROW
+            {
+                _setNodeId = sqlite3_column_int64(_stmt, 0)
+            }
+            sqlite3_finalize(_stmt)
+        }
+        
+        guard let _nodeId = _setNodeId else
+        {
+            return
+        }
+        
+        // delete all existing parent edges for this node
+        let _deleteEdgesSQL = """
+            DELETE FROM search_edges
+            WHERE child_id=?;
+            """
+        if sqlite3_prepare_v2(db, _deleteEdgesSQL, -1, &_stmt, nil) == SQLITE_OK
+        {
+            sqlite3_bind_int64(_stmt, 1, _nodeId)
+            _ = sqlite3_step(_stmt)
+            sqlite3_finalize(_stmt)
+        }
+        
+        // add new parent edge if new parent exists
+        if let _newParent = newParentId
+        {
+            let _insertEdgeSQL = "INSERT OR IGNORE INTO search_edges (parent_id, child_id) VALUES (?, ?);"
+            if sqlite3_prepare_v2(db, _insertEdgeSQL, -1, &_stmt, nil) == SQLITE_OK
+            {
+                sqlite3_bind_int64(_stmt, 1, _newParent)
+                sqlite3_bind_int64(_stmt, 2, _nodeId)
+                _ = sqlite3_step(_stmt)
+                sqlite3_finalize(_stmt)
+            }
         }
     }
 }

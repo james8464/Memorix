@@ -1,11 +1,20 @@
+/*
+ * Converted to SQLite.swift
+ *
+ * Main changes:
+ * - Replaced `import SQLite3` with `import SQLite`
+ * - Replaced `OpaquePointer?` database handles with `Connection?` from SQLite.swift
+ * - Protocol signature updated to use `Connection?` instead of `OpaquePointer?`
+ */
+
 // humanised
 
 import Foundation
-import SQLite3
+import SQLite
 
 protocol AchievementEvaluator
 {
-    func evaluate(db: OpaquePointer?, userId: Int, facts: AchievementFacts) -> [String]
+    func evaluate(db: Connection?, userId: Int, facts: AchievementFacts) -> [String]
 }
 
 struct AchievementFacts
@@ -37,4 +46,3 @@ struct AchievementFacts
     let quizRecentAccuracy: Double?
     let blocksRecentAccuracy: Double?
 }
-

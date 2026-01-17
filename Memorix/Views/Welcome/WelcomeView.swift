@@ -64,10 +64,10 @@ struct WelcomeView: View
                 {
                     Text("Sign in")
                         .fontWeight(.semibold)
-                        .foregroundStyle(AppColors.welcomeDarkText)
+                        .foregroundStyle(Color.white)
                         .padding(.horizontal, 40)
                         .padding(.vertical, 12)
-                        .background(AppColors.foreground)
+                        .background(AppColors.accentColor)
                         .cornerRadius(100)
                 }
                 .buttonStyle(.plain)

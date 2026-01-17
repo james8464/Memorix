@@ -3,7 +3,7 @@
 import SwiftUI
 import Foundation
 
-struct QuizView: View
+struct QuizView: SwiftUI.View
 {
     let session: QuizSession
     var onBack: (() -> Void)?
@@ -12,6 +12,7 @@ struct QuizView: View
     @StateObject private var viewModel: QuizViewModel
     @Environment(\.dismiss) private var dismiss
     @State private var hoveringCard: Bool = false
+    @State private var showQuitConfirmation: Bool = false
 
 
     init(
@@ -26,7 +27,7 @@ struct QuizView: View
         self._viewModel = StateObject(wrappedValue: QuizViewModel(session: session))
     }
 
-    var body: some View
+    var body: some SwiftUI.View
     {
         VStack(spacing: 0)
         {
@@ -65,11 +66,86 @@ struct QuizView: View
                 }
             }
         )
+        .overlay
+        {
+            if showQuitConfirmation
+            {
+                quitConfirmationPopup
+            }
+        }
+    }
+    
+    // MARK: - Quit Confirmation Popup
+    @ViewBuilder
+    private var quitConfirmationPopup: some SwiftUI.View
+    {
+        ZStack
+        {
+            Color.black.opacity(0.4)
+                .ignoresSafeArea()
+                .onTapGesture { showQuitConfirmation = false }
+            
+            VStack(spacing: 16)
+            {
+                Text("Leave Quiz?")
+                    .font(.title3.weight(.semibold))
+                    .foregroundStyle(AppColors.primaryText)
+                
+                Text("You'll lose all progress in this session.")
+                    .font(.body)
+                    .foregroundStyle(AppColors.secondaryText)
+                    .multilineTextAlignment(.center)
+                
+                HStack(spacing: 12)
+                {
+                    Button(action: { showQuitConfirmation = false })
+                    {
+                        Text("Cancel")
+                            .font(.body.weight(.medium))
+                            .foregroundStyle(AppColors.primaryText)
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 10)
+                    }
+                    .buttonStyle(.plain)
+                    .background(
+                        ConcentricRectangle(corners: .concentric(minimum: 10), isUniform: true)
+                            .fill(AppColors.buttonBackground)
+                    )
+                    
+                    Button(action: {
+                        showQuitConfirmation = false
+                        if let onBack { onBack() } else { dismiss() }
+                    })
+                    {
+                        Text("Leave")
+                            .font(.body.weight(.medium))
+                            .foregroundStyle(AppColors.primaryText)
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 10)
+                    }
+                    .buttonStyle(.plain)
+                    .background(
+                        ConcentricRectangle(corners: .concentric(minimum: 10), isUniform: true)
+                            .fill(AppColors.errorBackground)
+                    )
+                }
+            }
+            .padding(20)
+            .frame(width: 320)
+            .background(
+                ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)
+                    .fill(AppColors.popupBackground)
+            )
+            .overlay(
+                ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)
+                    .stroke(AppColors.borderColor, lineWidth: 1)
+            )
+        }
     }
 
     // MARK: - Summary Sheet
     
-    @ViewBuilder func summarySheetView() -> some View
+    @ViewBuilder func summarySheetView() -> some SwiftUI.View
     {
         let _total = viewModel.summaryData?.totalReviewed ?? 0
         let _percent = viewModel.summaryData?.percentCorrect ?? 0
@@ -123,7 +199,7 @@ struct QuizView: View
 
     // MARK: - Header View
     
-    @ViewBuilder func headerView() -> some View
+    @ViewBuilder func headerView() -> some SwiftUI.View
     {
         HStack(spacing: 12)
         {
@@ -154,7 +230,7 @@ struct QuizView: View
 
     // MARK: - Question Card
     
-    @ViewBuilder func questionCardView() -> some View
+    @ViewBuilder func questionCardView() -> some SwiftUI.View
     {
         if let question = viewModel.currentQuestion
         {
@@ -217,7 +293,7 @@ struct QuizView: View
 
     // MARK: - Answer Options
     
-    @ViewBuilder func answerOptionsView() -> some View
+    @ViewBuilder func answerOptionsView() -> some SwiftUI.View
     {
         if viewModel.isTypedAnswerMode {
             typedAnswerView()
@@ -226,7 +302,7 @@ struct QuizView: View
         }
     }
     
-    @ViewBuilder func typedAnswerView() -> some View
+    @ViewBuilder func typedAnswerView() -> some SwiftUI.View
     {
         VStack(spacing: 16)
         {
@@ -449,7 +525,7 @@ struct QuizView: View
 
     // MARK: - Navigation Controls
     
-    @ViewBuilder func navigationControlsView() -> some View
+    @ViewBuilder func navigationControlsView() -> some SwiftUI.View
     {
         HStack(spacing: 18)
         {
@@ -494,7 +570,7 @@ struct QuizView: View
     
     // MARK: - Helper Methods
     
-    private var progressBarView: some View
+    private var progressBarView: some SwiftUI.View
     {
         let _prog = totalQuestionsDisplay > 0 ? Double(viewModel.currentQuestionIndex) / Double(totalQuestionsDisplay) : 0.0
         
@@ -519,13 +595,22 @@ struct QuizView: View
     
     private func onBackAction()
     {
-        if let onBack
+        // check if user has made any progress (answered at least one question)
+        let _hasProgress = viewModel.hasAnyAnswers && !viewModel.isQuizFinished
+        if _hasProgress
         {
-            onBack()
+            showQuitConfirmation = true
         }
         else
         {
-            dismiss()
+            if let onBack
+            {
+                onBack()
+            }
+            else
+            {
+                dismiss()
+            }
         }
     }
     
@@ -615,7 +700,7 @@ struct QuizView: View
     
     // MARK: - Almost Correct Modal
     
-    @ViewBuilder var almostModalView: some View
+    @ViewBuilder var almostModalView: some SwiftUI.View
     {
         ZStack
         {

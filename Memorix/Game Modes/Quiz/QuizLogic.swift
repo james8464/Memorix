@@ -1,10 +1,23 @@
+/*
+ * Converted to SQLite.swift
+ *
+ * Main changes:
+ * - Replaced `import SQLite3` with `import SQLite`
+ * - Removed `SQLITE_TRANSIENT` constant (not needed with SQLite.swift)
+ * - Replaced `OpaquePointer?` database handles with `Connection?` from SQLite.swift
+ * - Replaced `sqlite3_open`/`sqlite3_close` with `Connection(path)` initialization
+ * - Replaced `sqlite3_exec` with `db.run(sql)` for executing SQL statements
+ * - Replaced `sqlite3_prepare_v2`/`sqlite3_step`/`sqlite3_finalize` with `db.prepare()` and row iteration
+ * - Replaced `sqlite3_column_*` with row index access
+ * - Replaced `sqlite3_bind_*` with parameter binding in `db.prepare()` and `db.run()`
+ * - All SQL execution now uses raw SQL strings via `db.run()` or `db.prepare()` to keep code readable and "A-Level friendly"
+ */
+
 // humanised
 
 import SwiftUI
 import Foundation
-import SQLite3
-
-fileprivate let SQLITE_TRANSIENT = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
+import SQLite
 
 @MainActor
 class QuizViewModel: ObservableObject
@@ -34,7 +47,8 @@ class QuizViewModel: ObservableObject
     let session: QuizSession
     
     private let scheduler = SM2Scheduler()
-    private var database: OpaquePointer?
+    // SQLite.swift: Changed from OpaquePointer? to Connection?
+    private var database: Connection?
     private var setId: Int64 = 0
     private var userId: Int?
     {
@@ -54,6 +68,12 @@ class QuizViewModel: ObservableObject
     // session tracking
     private var sessionStarted: Bool = false
     private var sessionEnded: Bool = false
+    
+    // check if user has answered at least one question
+    var hasAnyAnswers: Bool
+    {
+        return userSelections.contains { $0 != nil } || typedAnswers.contains { !$0.isEmpty }
+    }
 
     // MARK: - Initialization
     
@@ -103,6 +123,7 @@ class QuizViewModel: ObservableObject
         }
     }
 
+    // SQLite.swift: Converted to use Connection(path) and db.prepare()
     private func setupDatabaseAndSession()
     {
         let _setName = self.session.setName
@@ -119,73 +140,80 @@ class QuizViewModel: ObservableObject
                 return
             }
             
-            var _database: OpaquePointer?
-            if sqlite3_open(DatabaseManager.databaseURL.path, &_database) == SQLITE_OK
+            // SQLite.swift: Create connection (replaces sqlite3_open)
+            guard let _database = try? Connection(DatabaseManager.databaseURL.path) else
             {
-                DispatchQueue.main.async
+                return
+            }
+            DispatchQueue.main.async
+            {
+                self.database = _database
+            }
+            // SQLite.swift: Execute PRAGMA using db.run() (replaces sqlite3_exec)
+            try? _database.run("PRAGMA foreign_keys = ON;")
+            
+            // SQLite.swift: Use db.prepare() to execute SELECT and get first row (replaces sqlite3_prepare_v2/sqlite3_step)
+            // find the set ID in the database
+            if let _userId = _userId,
+               let _setURL = UserSession.getSetURL(for: _setName)
+            {
+                let _sql = "SELECT id FROM flashcard_sets WHERE user_id=? AND file_path=? LIMIT 1;"
+                let _stmt = try? _database.prepare(_sql, _userId, _setURL.path)
+                if let _row = _stmt?.makeIterator().next()
                 {
-                    self.database = _database
-                }
-                _ = sqlite3_exec(_database, "PRAGMA foreign_keys = ON;", nil, nil, nil)
-                
-                // find the set ID in the database
-                if let _userId = _userId,
-                   let _setURL = UserSession.getSetURL(for: _setName)
-                {
-                    var _statement: OpaquePointer?
-                    let _sql = "SELECT id FROM flashcard_sets WHERE user_id=? AND file_path=? LIMIT 1;"
-                    
-                    if sqlite3_prepare_v2(_database, _sql, -1, &_statement, nil) == SQLITE_OK
+                    // SQLite.swift: Read column value using row index (replaces sqlite3_column_int64)
+                    var _setId: Int64 = 0
+                    if let _id = _row[0] as? Int64
                     {
-                        sqlite3_bind_int64(_statement, 1, sqlite3_int64(_userId))
-                        sqlite3_bind_text(_statement, 2, (_setURL.path as NSString).utf8String, -1, SQLITE_TRANSIENT)
-                        
-                        if sqlite3_step(_statement) == SQLITE_ROW
+                        _setId = _id
+                    }
+                    else if let _id = _row[0] as? Int
+                    {
+                        _setId = Int64(_id)
+                    }
+                    DispatchQueue.main.async
+                    {
+                        self.setId = _setId
+                        if _setId != 0 && !self.sessionStarted
                         {
-                            let _setId = sqlite3_column_int64(_statement, 0)
-                            DispatchQueue.main.async
+                            GameSessionTracker.shared.startSession(userId: _userId, setId: Int(_setId), mode: GameMode.quiz)
+                            self.sessionStarted = true
+                        }
+                    }
+                }
+                else
+                {
+                    // SQLite.swift: Fallback: match by set name if file_path lookup fails
+                    let _byNameSQL = "SELECT id FROM flashcard_sets WHERE user_id=? AND name=? LIMIT 1;"
+                    let _byNameStmt = try? _database.prepare(_byNameSQL, _userId, _setName)
+                    if let _row = _byNameStmt?.makeIterator().next()
+                    {
+                        // SQLite.swift: Read column value using row index (replaces sqlite3_column_int64)
+                        var _setId: Int64 = 0
+                        if let _id = _row[0] as? Int64
+                        {
+                            _setId = _id
+                        }
+                        else if let _id = _row[0] as? Int
+                        {
+                            _setId = Int64(_id)
+                        }
+                        DispatchQueue.main.async
+                        {
+                            self.setId = _setId
+                            if _setId != 0 && !self.sessionStarted
                             {
-                                self.setId = _setId
-                                if _setId != 0 && !self.sessionStarted
-                                {
-                                    GameSessionTracker.shared.startSession(userId: _userId, setId: Int(_setId), mode: .quiz)
-                                    self.sessionStarted = true
-                                }
+                                GameSessionTracker.shared.startSession(userId: _userId, setId: Int(_setId), mode: GameMode.quiz)
+                                self.sessionStarted = true
                             }
                         }
-                        else
-                        {
-                            sqlite3_finalize(_statement)
-                            // fallback: match by set name if file_path lookup fails
-                            let _byNameSQL = "SELECT id FROM flashcard_sets WHERE user_id=? AND name=? LIMIT 1;"
-                            if sqlite3_prepare_v2(_database, _byNameSQL, -1, &_statement, nil) == SQLITE_OK
-                            {
-                                sqlite3_bind_int64(_statement, 1, sqlite3_int64(_userId))
-                                sqlite3_bind_text(_statement, 2, (_setName as NSString).utf8String, -1, SQLITE_TRANSIENT)
-                                if sqlite3_step(_statement) == SQLITE_ROW
-                                {
-                                    let _setId = sqlite3_column_int64(_statement, 0)
-                                    DispatchQueue.main.async
-                                    {
-                                        self.setId = _setId
-                                        if _setId != 0 && !self.sessionStarted
-                                        {
-                                            GameSessionTracker.shared.startSession(userId: _userId, setId: Int(_setId), mode: .quiz)
-                                            self.sessionStarted = true
-                                        }
-                                    }
-                                }
-                                sqlite3_finalize(_statement)
-                            }
-                            return
-                        }
-                        sqlite3_finalize(_statement)
                     }
                 }
             }
         }
     }
 
+    // SQLite.swift: Converted to use db.prepare() and row iteration
     private func ensureFlashcardId(for question: Flashcard) -> Int64?
     {
         guard let _database = self.database else
@@ -197,8 +225,6 @@ class QuizViewModel: ObservableObject
             return nil
         }
         
-        var _statement: OpaquePointer?
-        
         let _term = question.plainTerm
         let _definition = question.plainDefinition
         
@@ -207,8 +233,7 @@ class QuizViewModel: ObservableObject
             return nil
         }
         
-        var _flashcardId: Int64 = 0
-        
+        // SQLite.swift: Use db.prepare() to execute SELECT and get first row (replaces sqlite3_prepare_v2/sqlite3_step)
         // try both directions to find existing flashcard
         // this handles cases where quiz direction is flipped
         let _findSQL = """
@@ -220,31 +245,25 @@ class QuizViewModel: ObservableObject
             LIMIT 1;
         """
         
-        if sqlite3_prepare_v2(_database, _findSQL, -1, &_statement, nil) == SQLITE_OK
+        let _stmt = try? _database.prepare(_findSQL, setId, _term, _definition, _definition, _term)
+        if let _row = _stmt?.makeIterator().next()
         {
-            sqlite3_bind_int64(_statement, 1, setId)
-            // try original direction
-            sqlite3_bind_text(_statement, 2, (_term as NSString).utf8String, -1, SQLITE_TRANSIENT)
-            sqlite3_bind_text(_statement, 3, (_definition as NSString).utf8String, -1, SQLITE_TRANSIENT)
-            // try swapped direction
-            sqlite3_bind_text(_statement, 4, (_definition as NSString).utf8String, -1, SQLITE_TRANSIENT)
-            sqlite3_bind_text(_statement, 5, (_term as NSString).utf8String, -1, SQLITE_TRANSIENT)
-            
-            if sqlite3_step(_statement) == SQLITE_ROW
+            // SQLite.swift: Read column value using row index (replaces sqlite3_column_int64)
+            if let _id = _row[0] as? Int64
             {
-                _flashcardId = sqlite3_column_int64(_statement, 0)
+                return _id
             }
-            sqlite3_finalize(_statement)
+            else if let _id = _row[0] as? Int
+            {
+                return Int64(_id)
+            }
         }
         
         // do not create new flashcard if not found - this prevents duplicates
         // the flashcard should already exist in the database
-        if _flashcardId == 0
-        {
-            print("[Quiz] WARNING: Could not find flashcard for term='\(_term)' def='\(_definition)' in set_id=\(setId)")
-        }
+        print("[Quiz] WARNING: Could not find flashcard for term='\(_term)' def='\(_definition)' in set_id=\(setId)")
         
-        return _flashcardId != 0 ? _flashcardId : nil
+        return nil
     }
 
     // MARK: - Question Management
@@ -752,53 +771,60 @@ class QuizViewModel: ObservableObject
                 catch
                 {
                 }
-                var _db: OpaquePointer?
-                if sqlite3_open(DatabaseManager.databaseURL.path, &_db) == SQLITE_OK
+                // SQLite.swift: Create connection (replaces sqlite3_open)
+                guard let _db = try? Connection(DatabaseManager.databaseURL.path) else
                 {
-                    defer
+                    return
+                }
+                // SQLite.swift: Connection automatically closes when it goes out of scope (no need for sqlite3_close)
+                // SQLite.swift: Execute PRAGMA using db.run() (replaces sqlite3_exec)
+                try? _db.run("PRAGMA foreign_keys = ON;")
+                
+                // SQLite.swift: Use db.prepare() to execute SELECT and get first row (replaces sqlite3_prepare_v2/sqlite3_step)
+                let _userStmt = try? _db.prepare("SELECT id FROM users WHERE username=? LIMIT 1;", _username)
+                if let _row = _userStmt?.makeIterator().next()
+                {
+                    // SQLite.swift: Read column value using row index (replaces sqlite3_column_int64)
+                    if let _id = _row[0] as? Int64
                     {
-                        if let _db
-                        {
-                            sqlite3_close(_db)
-                        }
+                        _resolvedUserId = Int(_id)
                     }
-                    _ = sqlite3_exec(_db, "PRAGMA foreign_keys = ON;", nil, nil, nil)
-                    var _stmt: OpaquePointer?
-                    if sqlite3_prepare_v2(_db, "SELECT id FROM users WHERE username=? LIMIT 1;", -1, &_stmt, nil) == SQLITE_OK
+                    else if let _id = _row[0] as? Int
                     {
-                        sqlite3_bind_text(_stmt, 1, (_username as NSString).utf8String, -1, SQLITE_TRANSIENT)
-                        if sqlite3_step(_stmt) == SQLITE_ROW
-                        {
-                            _resolvedUserId = Int(sqlite3_column_int64(_stmt, 0))
-                        }
-                        sqlite3_finalize(_stmt)
+                        _resolvedUserId = _id
                     }
-                    if _resolvedUserId != 0 && _resolvedSetId == 0
+                }
+                if _resolvedUserId != 0 && _resolvedSetId == 0
+                {
+                    if let _setURL = UserSession.getSetURL(for: self.session.setName)
                     {
-                        if let _setURL = UserSession.getSetURL(for: self.session.setName)
+                        let _setStmt = try? _db.prepare("SELECT id FROM flashcard_sets WHERE user_id=? AND file_path=? LIMIT 1;", _resolvedUserId, _setURL.path)
+                        if let _row = _setStmt?.makeIterator().next()
                         {
-                            if sqlite3_prepare_v2(_db, "SELECT id FROM flashcard_sets WHERE user_id=? AND file_path=? LIMIT 1;", -1, &_stmt, nil) == SQLITE_OK
+                            // SQLite.swift: Read column value using row index (replaces sqlite3_column_int64)
+                            if let _id = _row[0] as? Int64
                             {
-                                sqlite3_bind_int64(_stmt, 1, sqlite3_int64(_resolvedUserId))
-                                sqlite3_bind_text(_stmt, 2, (_setURL.path as NSString).utf8String, -1, SQLITE_TRANSIENT)
-                                if sqlite3_step(_stmt) == SQLITE_ROW
-                                {
-                                    _resolvedSetId = sqlite3_column_int64(_stmt, 0)
-                                }
-                                sqlite3_finalize(_stmt)
+                                _resolvedSetId = _id
+                            }
+                            else if let _id = _row[0] as? Int
+                            {
+                                _resolvedSetId = Int64(_id)
                             }
                         }
-                        if _resolvedSetId == 0
+                    }
+                    if _resolvedSetId == 0
+                    {
+                        let _byNameStmt = try? _db.prepare("SELECT id FROM flashcard_sets WHERE user_id=? AND name=? LIMIT 1;", _resolvedUserId, self.session.setName)
+                        if let _row = _byNameStmt?.makeIterator().next()
                         {
-                            if sqlite3_prepare_v2(_db, "SELECT id FROM flashcard_sets WHERE user_id=? AND name=? LIMIT 1;", -1, &_stmt, nil) == SQLITE_OK
+                            // SQLite.swift: Read column value using row index (replaces sqlite3_column_int64)
+                            if let _id = _row[0] as? Int64
                             {
-                                sqlite3_bind_int64(_stmt, 1, sqlite3_int64(_resolvedUserId))
-                                sqlite3_bind_text(_stmt, 2, (self.session.setName as NSString).utf8String, -1, SQLITE_TRANSIENT)
-                                if sqlite3_step(_stmt) == SQLITE_ROW
-                                {
-                                    _resolvedSetId = sqlite3_column_int64(_stmt, 0)
-                                }
-                                sqlite3_finalize(_stmt)
+                                _resolvedSetId = _id
+                            }
+                            else if let _id = _row[0] as? Int
+                            {
+                                _resolvedSetId = Int64(_id)
                             }
                         }
                     }
@@ -810,17 +836,15 @@ class QuizViewModel: ObservableObject
             return
         }
 
+        // SQLite.swift: Create connection (replaces sqlite3_open)
         // get database connection for session tracking
-        var _db: OpaquePointer?
-        guard sqlite3_open(DatabaseManager.databaseURL.path, &_db) == SQLITE_OK else
+        guard let _db = try? Connection(DatabaseManager.databaseURL.path) else
         {
             return
         }
-        defer
-        {
-            sqlite3_close(_db)
-        }
-        _ = sqlite3_exec(_db, "PRAGMA foreign_keys = ON;", nil, nil, nil)
+        // SQLite.swift: Connection automatically closes when it goes out of scope (no need for sqlite3_close)
+        // SQLite.swift: Execute PRAGMA using db.run() (replaces sqlite3_exec)
+        try? _db.run("PRAGMA foreign_keys = ON;")
         
         
         for (_questionIndex, _question) in self.questionOrder.enumerated()
@@ -926,7 +950,7 @@ class QuizViewModel: ObservableObject
                 db: _db,
                 userId: _resolvedUserId,
                 setId: Int(_resolvedSetId),
-                mode: .quiz
+                mode: GameMode.quiz
             )
             self.sessionEnded = true
         }
@@ -963,22 +987,15 @@ class QuizViewModel: ObservableObject
             return
         }
         
-        var _database: OpaquePointer?
-        guard sqlite3_open(DatabaseManager.databaseURL.path, &_database) == SQLITE_OK else
+        // SQLite.swift: Create connection (replaces sqlite3_open)
+        guard let _database = try? Connection(DatabaseManager.databaseURL.path) else
         {
             self.showBasicSummary()
             return
         }
-        
-        defer
-        {
-            if let _database
-            {
-                sqlite3_close(_database)
-            }
-        }
-        
-        _ = sqlite3_exec(_database, "PRAGMA foreign_keys = ON;", nil, nil, nil)
+        // SQLite.swift: Connection automatically closes when it goes out of scope (no need for sqlite3_close)
+        // SQLite.swift: Execute PRAGMA using db.run() (replaces sqlite3_exec)
+        try? _database.run("PRAGMA foreign_keys = ON;")
 
         var _totalAttempts: Int = 0
         var _correctAttempts: Int = 0
@@ -986,23 +1003,64 @@ class QuizViewModel: ObservableObject
         var _sessionsCountQuiz: Int = 0
         var _avgTimeTakenQuiz: Double = 0.0
 
-        var _statement: OpaquePointer?
+        // SQLite.swift: Use db.prepare() to execute SELECT and get first row (replaces sqlite3_prepare_v2/sqlite3_step)
         let _sql = "SELECT total_attempts, correct_attempts, avg_difficulty, sessions_count_quiz, avg_time_taken_quiz FROM set_progress WHERE user_id=? AND set_id=? LIMIT 1;"
-        
-        if sqlite3_prepare_v2(_database, _sql, -1, &_statement, nil) == SQLITE_OK
+        let _stmt = try? _database.prepare(_sql, _userId, self.setId)
+        if let _row = _stmt?.makeIterator().next()
         {
-            sqlite3_bind_int64(_statement, 1, sqlite3_int64(_userId))
-            sqlite3_bind_int64(_statement, 2, sqlite3_int64(self.setId))
-            
-            if sqlite3_step(_statement) == SQLITE_ROW
+            // SQLite.swift: Read column values using row index (replaces sqlite3_column_int64/sqlite3_column_double)
+            if let _total = _row[0] as? Int64
             {
-                _totalAttempts = Int(sqlite3_column_int64(_statement, 0))
-                _correctAttempts = Int(sqlite3_column_int64(_statement, 1))
-                _avgDifficulty = sqlite3_column_double(_statement, 2)
-                _sessionsCountQuiz = Int(sqlite3_column_int64(_statement, 3))
-                _avgTimeTakenQuiz = sqlite3_column_double(_statement, 4)
+                _totalAttempts = Int(_total)
             }
-            sqlite3_finalize(_statement)
+            else if let _total = _row[0] as? Int
+            {
+                _totalAttempts = _total
+            }
+            
+            if let _correct = _row[1] as? Int64
+            {
+                _correctAttempts = Int(_correct)
+            }
+            else if let _correct = _row[1] as? Int
+            {
+                _correctAttempts = _correct
+            }
+            
+            if let _diff = _row[2] as? Double
+            {
+                _avgDifficulty = _diff
+            }
+            else if let _diff = _row[2] as? Int64
+            {
+                _avgDifficulty = Double(_diff)
+            }
+            else if let _diff = _row[2] as? Int
+            {
+                _avgDifficulty = Double(_diff)
+            }
+            
+            if let _sessions = _row[3] as? Int64
+            {
+                _sessionsCountQuiz = Int(_sessions)
+            }
+            else if let _sessions = _row[3] as? Int
+            {
+                _sessionsCountQuiz = _sessions
+            }
+            
+            if let _avg = _row[4] as? Double
+            {
+                _avgTimeTakenQuiz = _avg
+            }
+            else if let _avg = _row[4] as? Int64
+            {
+                _avgTimeTakenQuiz = Double(_avg)
+            }
+            else if let _avg = _row[4] as? Int
+            {
+                _avgTimeTakenQuiz = Double(_avg)
+            }
         }
 
         let _percentCorrect = _totalAttempts > 0 ? (Double(_correctAttempts) / Double(_totalAttempts)) : 0.0

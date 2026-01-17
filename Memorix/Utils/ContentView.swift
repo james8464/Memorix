@@ -2,9 +2,7 @@
 
 import SwiftUI
 import Foundation
-import SQLite3
-
-fileprivate let SQLITE_TRANSIENT = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
+import SQLite
 
 public enum AppScreen
 {
@@ -31,7 +29,7 @@ public enum HomeSection: Hashable
     case memoryLadder
 }
 
-struct ContentView: View
+struct ContentView: SwiftUI.View
 {
     @StateObject private var loginPersistence = LoginPersistenceManager.shared
     @State private var currentScreen: AppScreen
@@ -94,71 +92,60 @@ struct ContentView: View
             return 0
         }
 
-        var _database: OpaquePointer?
-        guard sqlite3_open(DatabaseManager.databaseURL.path, &_database) == SQLITE_OK else
+        do
+        {
+            let db = try Connection(DatabaseManager.databaseURL.path)
+            try db.run("PRAGMA foreign_keys = ON;")
+
+            // 1) Get user id
+            let userQuery = "SELECT id FROM users WHERE username=? LIMIT 1;"
+            let userStmt = try db.prepare(userQuery, _currentUsername)
+            guard let userRow = userStmt.makeIterator().next() else
+            {
+                return 0
+            }
+            guard let userId = userRow[0] as? Int64, userId != 0 else
+            {
+                return 0
+            }
+
+            // 2) Get set id for this user's file path
+            let setQuery = "SELECT id FROM flashcard_sets WHERE user_id=? AND file_path=? LIMIT 1;"
+            let setStmt = try db.prepare(setQuery, userId, _setFilePath.path)
+            guard let setRow = setStmt.makeIterator().next() else
+            {
+                return 0
+            }
+            guard let setId = setRow[0] as? Int64, setId != 0 else
+            {
+                return 0
+            }
+
+            // 3) Count flashcards
+            let countQuery = "SELECT COUNT(*) FROM flashcards WHERE set_id=?;"
+            let countStmt = try db.prepare(countQuery, setId)
+            guard let countRow = countStmt.makeIterator().next() else
+            {
+                return 0
+            }
+
+            if let count = countRow[0] as? Int64
+            {
+                return Int(count)
+            }
+            if let count = countRow[0] as? Int
+            {
+                return count
+            }
+            return 0
+        }
+        catch
         {
             return 0
         }
-        defer
-        {
-            sqlite3_close(_database)
-        }
-
-        var _userId: Int64 = 0
-        var _sqlStatement: OpaquePointer?
-        let _userQuery = "SELECT id FROM users WHERE username=? LIMIT 1;"
-
-        if sqlite3_prepare_v2(_database, _userQuery, -1, &_sqlStatement, nil) == SQLITE_OK
-        {
-            sqlite3_bind_text(_sqlStatement, 1, (_currentUsername as NSString).utf8String, -1, unsafeBitCast(-1, to: sqlite3_destructor_type.self))
-            if sqlite3_step(_sqlStatement) == SQLITE_ROW
-            {
-                _userId = sqlite3_column_int64(_sqlStatement, 0)
-            }
-            sqlite3_finalize(_sqlStatement)
-        }
-
-        guard _userId != 0 else
-        {
-            return 0
-        }
-
-        var _setId: Int64 = 0
-        let _setQuery = "SELECT id FROM flashcard_sets WHERE user_id=? AND file_path=? LIMIT 1;"
-
-        if sqlite3_prepare_v2(_database, _setQuery, -1, &_sqlStatement, nil) == SQLITE_OK
-        {
-            sqlite3_bind_int64(_sqlStatement, 1, _userId)
-            sqlite3_bind_text(_sqlStatement, 2, (_setFilePath.path as NSString).utf8String, -1, unsafeBitCast(-1, to: sqlite3_destructor_type.self))
-            if sqlite3_step(_sqlStatement) == SQLITE_ROW
-            {
-                _setId = sqlite3_column_int64(_sqlStatement, 0)
-            }
-            sqlite3_finalize(_sqlStatement)
-        }
-
-        guard _setId != 0 else
-        {
-            return 0
-        }
-
-        var _cardCount: Int = 0
-        let _countQuery = "SELECT COUNT(*) FROM flashcards WHERE set_id=?;"
-
-        if sqlite3_prepare_v2(_database, _countQuery, -1, &_sqlStatement, nil) == SQLITE_OK
-        {
-            sqlite3_bind_int64(_sqlStatement, 1, _setId)
-            if sqlite3_step(_sqlStatement) == SQLITE_ROW
-            {
-                _cardCount = Int(sqlite3_column_int(_sqlStatement, 0))
-            }
-            sqlite3_finalize(_sqlStatement)
-        }
-
-        return _cardCount
     }
 
-    var body: some View
+    var body: some SwiftUI.View
     {
         ZStack
         {
@@ -488,30 +475,25 @@ struct ContentView: View
             _userId = nil
         }
 
-        var _database: OpaquePointer?
-        if sqlite3_open(DatabaseManager.databaseURL.path, &_database) == SQLITE_OK
+        // SQLite.swift: open connection + fetch user id
+        var _db: Connection? = nil
+        do
         {
-            defer
-            {
-                if let _db = _database
-                {
-                    sqlite3_close(_db)
-                }
-            }
-            _ = sqlite3_exec(_database, "PRAGMA foreign_keys = ON;", nil, nil, nil)
+            let db = try Connection(DatabaseManager.databaseURL.path)
+            try db.run("PRAGMA foreign_keys = ON;")
+            _db = db
 
-            var _sqlStatement: OpaquePointer?
-            let _userQuery = "SELECT id FROM users WHERE username=? LIMIT 1;"
-
-            if sqlite3_prepare_v2(_database, _userQuery, -1, &_sqlStatement, nil) == SQLITE_OK
+            let userQuery = "SELECT id FROM users WHERE username=? LIMIT 1;"
+            let userStmt = try db.prepare(userQuery, _currentUsername)
+            if let row = userStmt.makeIterator().next(), let id64 = row[0] as? Int64
             {
-                sqlite3_bind_text(_sqlStatement, 1, (_currentUsername as NSString).utf8String, -1, SQLITE_TRANSIENT)
-                if sqlite3_step(_sqlStatement) == SQLITE_ROW
-                {
-                    _userId = Int(sqlite3_column_int64(_sqlStatement, 0))
-                }
-                sqlite3_finalize(_sqlStatement)
+                _userId = Int(id64)
             }
+        }
+        catch
+        {
+            _db = nil
+            _userId = nil
         }
 
         guard let _setFileURL = UserSession.getSetURL(for: set.name) else
@@ -526,18 +508,20 @@ struct ContentView: View
 
         // get setId for adaptive selection
         var _setId: Int? = nil
-        if let _db = _database
+        if let db = _db
         {
-            var _stmt: OpaquePointer?
-            let _setQuery = "SELECT id FROM flashcard_sets WHERE name=? LIMIT 1;"
-            if sqlite3_prepare_v2(_db, _setQuery, -1, &_stmt, nil) == SQLITE_OK
+            do
             {
-                sqlite3_bind_text(_stmt, 1, (set.name as NSString).utf8String, -1, SQLITE_TRANSIENT)
-                if sqlite3_step(_stmt) == SQLITE_ROW
+                let setQuery = "SELECT id FROM flashcard_sets WHERE name=? LIMIT 1;"
+                let setStmt = try db.prepare(setQuery, set.name)
+                if let row = setStmt.makeIterator().next(), let id64 = row[0] as? Int64
                 {
-                    _setId = Int(sqlite3_column_int64(_stmt, 0))
+                    _setId = Int(id64)
                 }
-                sqlite3_finalize(_stmt)
+            }
+            catch
+            {
+                _setId = nil
             }
         }
 

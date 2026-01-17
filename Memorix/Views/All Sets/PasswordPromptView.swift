@@ -325,7 +325,8 @@ struct PasswordPromptView: View
             }()
         )
         .background(
-            ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)                .fill(.ultraThinMaterial)
+            ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)
+                .fill(AppColors.popupBackground)
                 .shadow(color: AppColors.textShadowColor, radius: 24, x: 0, y: 16)
         )
         .overlay(

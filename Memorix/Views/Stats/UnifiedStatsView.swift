@@ -147,7 +147,7 @@ private struct SetPickerPill: View
             if isLoading
             {
                 ProgressView()
-                    .scaleEffect(0.8)
+                    .controlSize(.small)
                     .tint(AppColors.textOpacity85)
             }
         }

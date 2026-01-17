@@ -1,10 +1,23 @@
+/*
+ * Converted to SQLite.swift
+ *
+ * Main changes:
+ * - Replaced `import SQLite3` with `import SQLite`
+ * - Removed `SQLITE_TRANSIENT` constant (not needed with SQLite.swift)
+ * - Replaced `OpaquePointer?` database handles with `Connection?` from SQLite.swift
+ * - Replaced `sqlite3_open`/`sqlite3_close` with `Connection(path)` initialization
+ * - Replaced `sqlite3_exec` with `db.run(sql)` for executing SQL statements
+ * - Replaced `sqlite3_prepare_v2`/`sqlite3_step`/`sqlite3_finalize` with `db.prepare()` and row iteration
+ * - Replaced `sqlite3_column_*` with row index access
+ * - Replaced `sqlite3_bind_*` with parameter binding in `db.prepare()` and `db.run()`
+ * - All SQL execution now uses raw SQL strings via `db.run()` or `db.prepare()` to keep code readable and "A-Level friendly"
+ */
+
 // humanised
 
 import SwiftUI
 import Foundation
-import SQLite3
-
-fileprivate let SQLITE_TRANSIENT = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
+import SQLite
 
 enum TicTacToePlayer: String, CaseIterable
 {
@@ -357,7 +370,7 @@ class TicTacToeGameEngine: ObservableObject
 // MARK: - SwiftUI Views
 
 // main Tic Tac Toe game view
-struct TicTacToeView: View
+struct TicTacToeView: SwiftUI.View
 {
     let set: FlashcardSet
     let gameMode: TicTacToeGameMode
@@ -393,7 +406,8 @@ struct TicTacToeView: View
     
     // Flashcard progress tracking
     private let _scheduler = SM2Scheduler()
-    @State private var _database: OpaquePointer?
+    // SQLite.swift: Changed from OpaquePointer? to Connection?
+    @State private var _database: Connection?
     
     // Advanced AI and adaptive learning state
     @State private var _aiEngine = TTTAIEngine()
@@ -428,7 +442,7 @@ struct TicTacToeView: View
         self._gameEngine = TicTacToeGameEngine(gameMode: gameMode)
     }
     
-    var body: some View
+    var body: some SwiftUI.View
     {
         ZStack
         {
@@ -505,31 +519,53 @@ struct TicTacToeView: View
         }
         .onDisappear
         {
-            // End TTT session
             if let userId = _sessionUserId, let setId = _sessionSetId
             {
-                TTTSessionDAO.shared.endSession(userId: userId, setId: setId)
+                if let database = _database
+                {
+                    // check if session has any finished games (check before any modifications)
+                    let _hasGames = TTTSessionDAO.shared.hasSessionWithGames(db: database, userId: userId, setId: setId)
+                    
+                    if !_hasGames
+                    {
+                        // no games finished, delete any empty session
+                        _ = TTTSessionDAO.shared.deleteEmptySessionWithConnection(db: database, userId: userId, setId: setId)
+                    }
+                    else
+                    {
+                        // games were finished, end the session normally
+                        _ = TTTSessionDAO.shared.endActiveSessionWithConnection(db: database, userId: userId, setId: setId)
+                        
+                        // end GameSessionTracker session since games were finished
+                        if _sessionStarted, !_sessionEnded
+                        {
+                            GameSessionTracker.shared.endSessionWithConnection(db: database, userId: userId, setId: setId, mode: GameMode.ticTacToe)
+                            _sessionEnded = true
+                        }
+                    }
+                }
+                else
+                {
+                    // no database connection, use async endSession
+                    TTTSessionDAO.shared.endSession(userId: userId, setId: setId)
+                }
             }
             
-            if _sessionStarted, !_sessionEnded, let userId = _sessionUserId, let setId = _sessionSetId
+            if _sessionStarted, !_sessionEnded
             {
-                GameSessionTracker.shared.endSession(userId: userId, setId: setId, mode: .ticTacToe)
+                // if we didn't already end it above (because no database connection), mark as ended
                 _sessionEnded = true
             }
             
-            // Close database connection
-            if let database = _database
-            {
-                sqlite3_close(database)
-                self._database = nil
-            }
+            // SQLite.swift: Connection automatically closes when it goes out of scope (no need for sqlite3_close)
+            self._database = nil
         }
     }
     
     // MARK: - View Components
     
     // MARK: - Top Bar
-    private var topBar: some View
+    private var topBar: some SwiftUI.View
     {
         HStack(spacing: 12)
         {
@@ -550,7 +586,7 @@ struct TicTacToeView: View
         }
     }
     
-    private var gameBoardView: some View
+    private var gameBoardView: some SwiftUI.View
     {
         VStack(spacing: 4)
         {
@@ -585,7 +621,7 @@ struct TicTacToeView: View
         )
     }
     
-    private var gameStatusView: some View
+    private var gameStatusView: some SwiftUI.View
     {
         VStack(spacing: 12)
         {
@@ -619,7 +655,7 @@ struct TicTacToeView: View
     private func playerIndicatorView(
         player: TicTacToePlayer,
         isActive: Bool
-    ) -> some View
+    ) -> some SwiftUI.View
     {
         VStack(spacing: 8)
         {
@@ -1109,8 +1145,8 @@ struct TicTacToeView: View
             return 
         }
         
-        var db: OpaquePointer?
-        guard sqlite3_open(DatabaseManager.databaseURL.path, &db) == SQLITE_OK else 
+        // SQLite.swift: Create connection (replaces sqlite3_open)
+        guard let db = try? Connection(DatabaseManager.databaseURL.path) else 
         { 
             return 
         }
@@ -1122,30 +1158,37 @@ struct TicTacToeView: View
             _sessionUserId = SetPersistence.dbUserId(for: username, db: db)
         }
         
+        // SQLite.swift: Use db.prepare() to execute SELECT and get first row (replaces sqlite3_prepare_v2/sqlite3_step)
         // Get set ID from database
-        var statement: OpaquePointer?
         let sql = "SELECT id FROM flashcard_sets WHERE name=? LIMIT 1;"
-        
-        if sqlite3_prepare_v2(_database, sql, -1, &statement, nil) == SQLITE_OK 
+        let stmt = try? db.prepare(sql, setName)
+        if let row = stmt?.makeIterator().next() 
         {
-            sqlite3_bind_text(statement, 1, (setName as NSString).utf8String, -1, SQLITE_TRANSIENT)
-            if sqlite3_step(statement) == SQLITE_ROW 
+            // SQLite.swift: Read column value using row index (replaces sqlite3_column_int64)
+            if let id = row[0] as? Int64 
             {
-                _sessionSetId = Int(sqlite3_column_int64(statement, 0))
+                _sessionSetId = Int(id)
             }
-            sqlite3_finalize(statement)
+            else if let id = row[0] as? Int 
+            {
+                _sessionSetId = id
+            }
         }
         
+        // SQLite.swift: Use db.prepare() to execute SELECT and get first row (replaces sqlite3_prepare_v2/sqlite3_step)
         // Fetch user theta for adaptive AI
         if let userId = _sessionUserId, let setId = _sessionSetId {
             let thetaSQL = "SELECT user_theta FROM set_progress WHERE user_id=? AND set_id=? LIMIT 1;"
-            if sqlite3_prepare_v2(_database, thetaSQL, -1, &statement, nil) == SQLITE_OK {
-                sqlite3_bind_int64(statement, 1, sqlite3_int64(userId))
-                sqlite3_bind_int64(statement, 2, sqlite3_int64(setId))
-                if sqlite3_step(statement) == SQLITE_ROW {
-                    _userTheta = sqlite3_column_double(statement, 0)
+            let thetaStmt = try? db.prepare(thetaSQL, userId, setId)
+            if let row = thetaStmt?.makeIterator().next() {
+                // SQLite.swift: Read column value using row index (replaces sqlite3_column_double)
+                if let theta = row[0] as? Double {
+                    _userTheta = theta
+                } else if let theta = row[0] as? Int64 {
+                    _userTheta = Double(theta)
+                } else if let theta = row[0] as? Int {
+                    _userTheta = Double(theta)
                 }
-                sqlite3_finalize(statement)
             }
             
             // Configure AI based on user theta
@@ -1158,8 +1201,8 @@ struct TicTacToeView: View
             let flashcards = loadCardsFromSet()
             _flashcardIdMapping = _questionSelector.createFlashcardIdMapping(userId: userId, setId: setId, flashcards: flashcards)
             
-            // Start TTT session
-            _currentSessionId = TTTSessionDAO.shared.startSession(userId: userId, setId: setId)
+            // Don't create session here - sessions are only created when a game finishes (in persistGame)
+            // This prevents sessions from being created if user exits before playing any games
             
             // Clear AI transposition cache for the first game
             _aiEngine.clearCache()
@@ -1168,7 +1211,7 @@ struct TicTacToeView: View
         // Start legacy session tracking
         if let userId = _sessionUserId, let setId = _sessionSetId 
         {
-            GameSessionTracker.shared.startSession(userId: userId, setId: setId, mode: .ticTacToe)
+            GameSessionTracker.shared.startSession(userId: userId, setId: setId, mode: GameMode.ticTacToe)
             _sessionStarted = true
             _gameStartTime = Date()
         }
@@ -1226,13 +1269,14 @@ struct TicTacToeView: View
             {
             }
             
-            var _db: OpaquePointer?
-            guard sqlite3_open(DatabaseManager.databaseURL.path, &_db) == SQLITE_OK else
+            // SQLite.swift: Create connection (replaces sqlite3_open)
+            guard let _db = try? Connection(DatabaseManager.databaseURL.path) else
             {
                 return
             }
-            defer { sqlite3_close(_db) }
-            _ = sqlite3_exec(_db, "PRAGMA foreign_keys = ON;", nil, nil, nil)
+            // SQLite.swift: Connection automatically closes when it goes out of scope (no need for sqlite3_close)
+            // SQLite.swift: Execute PRAGMA using db.run() (replaces sqlite3_exec)
+            try? _db.run("PRAGMA foreign_keys = ON;")
             
             // End the session in the database first (sets ended_at)
             // Only proceed if session was actually ended
@@ -1251,7 +1295,7 @@ struct TicTacToeView: View
                 db: _db,
                 userId: userId,
                 setId: setId,
-                mode: .ticTacToe
+                mode: GameMode.ticTacToe
             )
         }
     }
@@ -1399,7 +1443,7 @@ struct TicTacToeView: View
     
     // MARK: - Question Popup UI
     
-    private var questionPopupView: some View
+    private var questionPopupView: some SwiftUI.View
     {
         ZStack
         {
@@ -1447,7 +1491,7 @@ struct TicTacToeView: View
                             TextField("Type the term", text: $_userAnswer)
                                 .textFieldStyle(.plain)
                                 .font(.body)
-                                .foregroundStyle(.white)
+                                .foregroundStyle(AppColors.primaryText)
                                 .padding(.horizontal, 16)
                                 .padding(.vertical, 14)
                                 .background(
@@ -1632,7 +1676,8 @@ struct TicTacToeView: View
                 }
             }
             .background(
-                ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)                    .fill(.ultraThinMaterial)
+                ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)
+                    .fill(AppColors.popupBackground)
             )
             .overlay(
                 ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true)                    .stroke(AppColors.strongBorderColor, lineWidth: 1)
@@ -1719,7 +1764,7 @@ struct TicTacToeView: View
     // MARK: - Almost Modal View
     
     /// Blocking modal for "Almost" decision (user must Accept or Reject)
-    @ViewBuilder private var almostModalView: some View
+    @ViewBuilder private var almostModalView: some SwiftUI.View
     {
         ZStack
         {
@@ -1868,7 +1913,7 @@ struct TicTacToeView: View
     }
 }
 
-struct TicTacToeCellView: View
+struct TicTacToeCellView: SwiftUI.View
 {
     let cellState: TicTacToeCellState
     let position: TicTacToePosition
@@ -1878,7 +1923,7 @@ struct TicTacToeCellView: View
     
     @State private var _isPressed = false
     
-    var body: some View
+    var body: some SwiftUI.View
     {
         ZStack
         {
@@ -1910,7 +1955,7 @@ struct TicTacToeCellView: View
         )
     }
     
-    private var cellContent: some View
+    private var cellContent: some SwiftUI.View
     {
         Group
         {
@@ -1964,7 +2009,7 @@ struct TicTacToeButtonStyle: ButtonStyle
         self.isSecondary = isSecondary
     }
     
-    func makeBody(configuration: Configuration) -> some View
+    func makeBody(configuration: Configuration) -> some SwiftUI.View
     {
         configuration.label
             .font(.headline.weight(.semibold))

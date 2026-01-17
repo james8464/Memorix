@@ -297,6 +297,19 @@ public enum AppColors
         isLightMode ? LightColors.overlayBg : DarkColors.overlayBg
     }
     
+    // popup background that uses light color in light mode and material in dark mode (matching Apple's design)
+    public static var popupBackground: AnyShapeStyle
+    {
+        if isLightMode
+        {
+            return AnyShapeStyle(LightColors.overlayBg)
+        }
+        else
+        {
+            return AnyShapeStyle(.ultraThinMaterial)
+        }
+    }
+    
     public static var lightBackground: Color
     {
         isLightMode ? LightColors.lightBg : DarkColors.lightBg

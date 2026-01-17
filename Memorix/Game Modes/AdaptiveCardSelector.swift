@@ -1,9 +1,7 @@
 // humanised
 
 import Foundation
-import SQLite3
-
-fileprivate let SQLITE_TRANSIENT = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
+import SQLite
 
 struct AdaptiveCardSelector
 {
@@ -34,68 +32,54 @@ struct AdaptiveCardSelector
         do
         {
             _ = try DatabaseManager.ensureDatabaseExists()
+            // SQLite.swift: open connection
+            let db = try Connection(DatabaseManager.databaseURL.path)
+            try db.run("PRAGMA foreign_keys = ON;")
+            
+            // SQLite.swift: simple query to get flashcard IDs
+            let sqlFlashcardIds = "SELECT id FROM flashcards WHERE set_id=?;"
+            var flashcardIds: [Int64] = []
+            for row in try db.prepare(sqlFlashcardIds, setId) {
+                if let id64 = row[0] as? Int64 {
+                    flashcardIds.append(id64)
+                }
+            }
+            
+            let dateFormatter = ISO8601DateFormatter()
+            
+            // SQLite.swift: simple query to get progress for each flashcard
+            let sqlProgress = "SELECT next_due_at, interval_days, ease_factor, streak, avg_difficulty FROM flashcard_progress WHERE flashcard_id=? AND user_id=? LIMIT 1;"
+            
+            for flashcardId64 in flashcardIds {
+                let stmt = try db.prepare(sqlProgress, flashcardId64, userId)
+                if let row = stmt.makeIterator().next() {
+                    let flashcardId = Int(flashcardId64)
+                    
+                    let dueStr = row[0] as? String
+                    let nextDueAt = dueStr.flatMap { dateFormatter.date(from: $0) }
+                    
+                    let intervalDays = (row[1] as? Double) ?? 0.0
+                    let easeFactor = (row[2] as? Double) ?? 0.0
+                    let streak = Int((row[3] as? Int64) ?? 0)
+                    let avgDifficulty = (row[4] as? Double) ?? 0.0
+                    
+                    _snapshots[flashcardId] = SM2Snapshot(
+                        flashcardId: flashcardId,
+                        nextDueAt: nextDueAt,
+                        intervalDays: intervalDays,
+                        easeFactor: easeFactor,
+                        streak: streak,
+                        avgDifficulty: avgDifficulty
+                    )
+                }
+            }
         }
         catch
         {
+            // Return what we have on error
             return _snapshots
         }
         
-        var _db: OpaquePointer?
-        guard sqlite3_open(DatabaseManager.databaseURL.path, &_db) == SQLITE_OK
-        else
-        {
-            return _snapshots
-        }
-        defer
-        {
-            if let _db
-            {
-                sqlite3_close(_db)
-            }
-        }
-        
-        _ = sqlite3_exec(_db, "PRAGMA foreign_keys = ON;", nil, nil, nil)
-        
-        let _sql = """
-            SELECT f.id, p.next_due_at, p.interval_days, p.ease_factor, p.streak, p.avg_difficulty
-            FROM flashcards f
-            LEFT JOIN flashcard_progress p ON f.id = p.flashcard_id AND p.user_id = ?
-            WHERE f.set_id = ?;
-            """
-        
-        var _stmt: OpaquePointer?
-        guard sqlite3_prepare_v2(_db, _sql, -1, &_stmt, nil) == SQLITE_OK
-        else
-        {
-            return _snapshots
-        }
-        
-        sqlite3_bind_int64(_stmt, 1, sqlite3_int64(userId))
-        sqlite3_bind_int64(_stmt, 2, sqlite3_int64(setId))
-        
-        let _dateFormatter = ISO8601DateFormatter()
-        
-        while sqlite3_step(_stmt) == SQLITE_ROW
-        {
-            let _flashcardId = Int(sqlite3_column_int64(_stmt, 0))
-            let _dueStr = sqlite3_column_text(_stmt, 1).flatMap { String(cString: $0) }
-            let _nextDueAt = _dueStr.flatMap { _dateFormatter.date(from: $0) }
-            let _intervalDays = sqlite3_column_double(_stmt, 2)
-            let _easeFactor = sqlite3_column_double(_stmt, 3)
-            let _streak = Int(sqlite3_column_int64(_stmt, 4))
-            let _avgDifficulty = sqlite3_column_double(_stmt, 5)
-            
-            _snapshots[_flashcardId] = SM2Snapshot(
-                flashcardId: _flashcardId,
-                nextDueAt: _nextDueAt,
-                intervalDays: _intervalDays,
-                easeFactor: _easeFactor,
-                streak: _streak,
-                avgDifficulty: _avgDifficulty
-            )
-        }
-        
-        sqlite3_finalize(_stmt)
         return _snapshots
     }
     
@@ -106,50 +90,35 @@ struct AdaptiveCardSelector
         do
         {
             _ = try DatabaseManager.ensureDatabaseExists()
+            // SQLite.swift: open connection
+            let db = try Connection(DatabaseManager.databaseURL.path)
+            try db.run("PRAGMA foreign_keys = ON;")
+            
+            // SQLite.swift: reusable prepared statement SQL
+            let sql = "SELECT id FROM flashcards WHERE set_id=? AND term=? AND definition=? LIMIT 1;"
+            
+            for flashcard in flashcards
+            {
+                let term = flashcard.plainTerm
+                let definition = flashcard.plainDefinition
+                let key = "\(term)|\(definition)"
+                
+                // SQLite.swift: simple query to get flashcard id
+                do {
+                    let stmt = try db.prepare(sql, setId, term, definition)
+                    if let row = stmt.makeIterator().next(), let id64 = row[0] as? Int64 {
+                        _mapping[key] = Int(id64)
+                    }
+                }
+                catch {
+                    // skip on error and continue
+                    continue
+                }
+            }
         }
         catch
         {
             return _mapping
-        }
-        
-        var _db: OpaquePointer?
-        guard sqlite3_open(DatabaseManager.databaseURL.path, &_db) == SQLITE_OK
-        else
-        {
-            return _mapping
-        }
-        defer
-        {
-            if let _db
-            {
-                sqlite3_close(_db)
-            }
-        }
-        
-        _ = sqlite3_exec(_db, "PRAGMA foreign_keys = ON;", nil, nil, nil)
-        
-        for _flashcard in flashcards
-        {
-            let _term = _flashcard.plainTerm
-            let _definition = _flashcard.plainDefinition
-            let _key = "\(_term)|\(_definition)"
-            
-            let _sql = "SELECT id FROM flashcards WHERE set_id=? AND term=? AND definition=? LIMIT 1;"
-            var _stmt: OpaquePointer?
-            
-            if sqlite3_prepare_v2(_db, _sql, -1, &_stmt, nil) == SQLITE_OK
-            {
-                sqlite3_bind_int64(_stmt, 1, sqlite3_int64(setId))
-                sqlite3_bind_text(_stmt, 2, (_term as NSString).utf8String, -1, SQLITE_TRANSIENT)
-                sqlite3_bind_text(_stmt, 3, (_definition as NSString).utf8String, -1, SQLITE_TRANSIENT)
-                
-                if sqlite3_step(_stmt) == SQLITE_ROW
-                {
-                    let _flashcardId = Int(sqlite3_column_int64(_stmt, 0))
-                    _mapping[_key] = _flashcardId
-                }
-                sqlite3_finalize(_stmt)
-            }
         }
         
         return _mapping
@@ -269,4 +238,3 @@ struct AdaptiveCardSelector
         )
     }
 }
-

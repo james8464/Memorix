@@ -272,6 +272,16 @@ extension AllSetsActions
                 _ = sqlite3_step(_stmt)
                 sqlite3_finalize(_stmt)
             }
+            
+            // update search_nodes
+            guard let _username = UserSession.currentUsername,
+                  let _userId = SetPersistence.dbUserId(for: _username, db: _db) else
+            {
+                notifyDataChanged()
+                return
+            }
+            si_updateSetNodeName(userId: _userId, oldName: set.name, newName: _trimmed, db: _db)
+            
             notifyDataChanged()
         }
     }

@@ -34,7 +34,8 @@ public struct CombineSelectorView: View
         .padding(20)
         .frame(minWidth: 520, minHeight: 480)
         .background(
-            ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)                .fill(.ultraThinMaterial)
+            ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)
+                .fill(AppColors.popupBackground)
                 .shadow(color: Color.black.opacity(0.25), radius: 20, x: 0, y: 12)
         )
         .overlay(
@@ -118,7 +119,8 @@ public struct CombineSelectorView: View
             .padding(.vertical, 6)
         }
         .background(
-            ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)                .fill(.ultraThinMaterial)
+            ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)
+                .fill(AppColors.popupBackground)
         )
         .overlay(
             ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)                .stroke(Color.white.opacity(0.10), lineWidth: 1)

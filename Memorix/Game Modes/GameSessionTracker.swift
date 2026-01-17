@@ -1,7 +1,7 @@
 // humanised
 
 import Foundation
-import SQLite3
+import SQLite
 
 public enum GameMode: String
 {
@@ -61,8 +61,9 @@ public final class GameSessionTracker
         )
     }
 
+    // SQLite.swift: Converted to use Connection? instead of OpaquePointer?
     // use this when you already have a db connection open
-    public func endSessionWithConnection(db: OpaquePointer?, userId: Int, setId: Int, mode: GameMode)
+    public func endSessionWithConnection(db: Connection?, userId: Int, setId: Int, mode: GameMode)
     {
         let _k = key(userId: userId, setId: setId, mode: mode)
         _lock.lock()
@@ -100,173 +101,125 @@ public final class GameSessionTracker
         {
             return
         }
-        
-        var _db: OpaquePointer?
-        guard sqlite3_open(DatabaseManager.databaseURL.path, &_db) == SQLITE_OK
-        else
+
+        do
         {
-            return
-        }
-        
-        defer
-        {
-            if let _db
+            let db = try Connection(DatabaseManager.databaseURL.path)
+            db.busyTimeout = 5.0
+            try db.run("PRAGMA foreign_keys = ON;")
+
+            // figure out which columns to update based on game mode
+            let _avgColumn: String
+            let _countColumn: String
+            switch mode
             {
-                sqlite3_close(_db)
+            case .flashcard:
+                _avgColumn = "avg_time_taken_flashcardReview"
+                _countColumn = "sessions_count_flashcardReview"
+
+            case .quiz:
+                _avgColumn = "avg_time_taken_quiz"
+                _countColumn = "sessions_count_quiz"
+
+            case .blocks:
+                _avgColumn = "avg_time_taken_blocks"
+                _countColumn = "sessions_count_blocks"
+
+            case .memoryLadder:
+                _avgColumn = "avg_time_taken_ML"
+                _countColumn = "sessions_count_ML"
+
+            case .ticTacToe:
+                _avgColumn = "avg_time_taken_TicTacToe"
+                _countColumn = "sessions_count_TicTacToe"
             }
-        }
-        
-        // enable foreign keys
-        _ = sqlite3_exec(
-            _db,
-            "PRAGMA foreign_keys = ON;",
-            nil,
-            nil,
-            nil
-        )
 
-        // figure out which columns to update based on game mode
-        let _avgColumn: String
-        let _countColumn: String
-        switch mode
-        {
-        case .flashcard:
-            _avgColumn = "avg_time_taken_flashcardReview"
-            _countColumn = "sessions_count_flashcardReview"
+            // fetch current values (and row id if present)
+            var _rowId: Int64 = 0
+            var _oldAvg: Double = 0.0
+            var _count: Int64 = 0
 
-        case .quiz:
-            _avgColumn = "avg_time_taken_quiz"
-            _countColumn = "sessions_count_quiz"
-
-        case .blocks:
-            _avgColumn = "avg_time_taken_blocks"
-            _countColumn = "sessions_count_blocks"
-
-        case .memoryLadder:
-            _avgColumn = "avg_time_taken_ML"
-            _countColumn = "sessions_count_ML"
-
-        case .ticTacToe:
-            _avgColumn = "avg_time_taken_TicTacToe"
-            _countColumn = "sessions_count_TicTacToe"
-        }
-
-        // check if we already have a record for this user/set combo
-        var _stmt: OpaquePointer?
-        var _rowId: Int64 = 0
-        var _oldAvg: Double = 0.0
-        var _count: Int64 = 0
-        let _selectSql = "SELECT id, IFNULL(\(_avgColumn),0.0), IFNULL(\(_countColumn),0) FROM set_progress WHERE user_id=? AND set_id=? LIMIT 1;"
-        
-        if sqlite3_prepare_v2(_db, _selectSql, -1, &_stmt, nil) == SQLITE_OK
-        {
-            sqlite3_bind_int64(_stmt, 1, sqlite3_int64(userId))
-            sqlite3_bind_int64(_stmt, 2, sqlite3_int64(setId))
-            let stepResult = sqlite3_step(_stmt)
-            
-            if stepResult == SQLITE_ROW
+            let _selectSql = "SELECT id, \(_avgColumn), \(_countColumn) FROM set_progress WHERE user_id=? AND set_id=? LIMIT 1;"
+            let _selectStmt = try db.prepare(_selectSql, userId, setId)
+            if let _row = _selectStmt.makeIterator().next()
             {
-                _rowId = sqlite3_column_int64(_stmt, 0)
-                _oldAvg = sqlite3_column_double(_stmt, 1)
-                _count = sqlite3_column_int64(_stmt, 2)
+                if let v = _row[0] as? Int64 { _rowId = v }
+                else if let v = _row[0] as? Int { _rowId = Int64(v) }
+
+                if let v = _row[1] as? Double { _oldAvg = v }
+                else if let v = _row[1] as? Int64 { _oldAvg = Double(v) }
+                else if let v = _row[1] as? Int { _oldAvg = Double(v) }
+
+                if let v = _row[2] as? Int64 { _count = v }
+                else if let v = _row[2] as? Int { _count = Int64(v) }
             }
-            sqlite3_finalize(_stmt)
-        }
 
-        // create a new record if this is the first time
-        if _rowId == 0
-        {
-            let _nextId = DatabaseManager.nextAvailableId(db: _db, table: "set_progress") ?? 1
-            let _insertSql = """
-            INSERT INTO set_progress (id, user_id, set_id, last_reviewed_at, avg_time_taken_flashcardReview, sessions_count_flashcardReview, avg_time_taken_quiz, sessions_count_quiz, avg_time_taken_blocks, sessions_count_blocks, avg_time_taken_ML, sessions_count_ML, avg_time_taken_TicTacToe, sessions_count_TicTacToe)
-            VALUES (?,?,?,strftime('%Y-%m-%dT%H:%M:%fZ','now'),0.0,0,0.0,0,0.0,0,0.0,0,0.0,0);
-            """
-            if sqlite3_prepare_v2(_db, _insertSql, -1, &_stmt, nil) == SQLITE_OK
+            // create a new record if this is the first time
+            if _rowId == 0
             {
-                sqlite3_bind_int64(_stmt, 1, _nextId)
-                sqlite3_bind_int64(_stmt, 2, sqlite3_int64(userId))
-                sqlite3_bind_int64(_stmt, 3, sqlite3_int64(setId))
-                _ = sqlite3_step(_stmt)
-                sqlite3_finalize(_stmt)
-            }
-            
-            // grab the record we just created
-            if sqlite3_prepare_v2(_db, _selectSql, -1, &_stmt, nil) == SQLITE_OK
-            {
-                sqlite3_bind_int64(_stmt, 1, sqlite3_int64(userId))
-                sqlite3_bind_int64(_stmt, 2, sqlite3_int64(setId))
-                if sqlite3_step(_stmt) == SQLITE_ROW
+                let _nextId = DatabaseManager.nextAvailableId(db: db, table: "set_progress") ?? 1
+                let _insertSql = """
+                INSERT INTO set_progress (id, user_id, set_id, last_reviewed_at, avg_time_taken_flashcardReview, sessions_count_flashcardReview, avg_time_taken_quiz, sessions_count_quiz, avg_time_taken_blocks, sessions_count_blocks, avg_time_taken_ML, sessions_count_ML, avg_time_taken_TicTacToe, sessions_count_TicTacToe)
+                VALUES (?,?,?,strftime('%Y-%m-%dT%H:%M:%fZ','now'),0.0,0,0.0,0,0.0,0,0.0,0,0.0,0);
+                """
+                try? db.run(_insertSql, _nextId, userId, setId)
+
+                // re-fetch after insert
+                let _refetchStmt = try db.prepare(_selectSql, userId, setId)
+                if let _row = _refetchStmt.makeIterator().next()
                 {
-                    _rowId = sqlite3_column_int64(_stmt, 0)
-                    _oldAvg = sqlite3_column_double(_stmt, 1)
-                    _count = sqlite3_column_int64(_stmt, 2)
+                    if let v = _row[0] as? Int64 { _rowId = v }
+                    else if let v = _row[0] as? Int { _rowId = Int64(v) }
+
+                    if let v = _row[1] as? Double { _oldAvg = v }
+                    else if let v = _row[1] as? Int64 { _oldAvg = Double(v) }
+                    else if let v = _row[1] as? Int { _oldAvg = Double(v) }
+
+                    if let v = _row[2] as? Int64 { _count = v }
+                    else if let v = _row[2] as? Int { _count = Int64(v) }
                 }
-                sqlite3_finalize(_stmt)
             }
+
+            guard _rowId != 0 else
+            {
+                return
+            }
+
+            // for memory ladder, only update average time (session counting is handled elsewhere)
+            if mode == .memoryLadder
+            {
+                let _newAvg = ((_oldAvg * Double(_count)) + duration) / Double(_count + 1)
+                let _updateSql = "UPDATE set_progress SET \(_avgColumn)=?, last_reviewed_at=? WHERE id=?;"
+                try? db.run(_updateSql, _newAvg, isoNow(), _rowId)
+            }
+            else
+            {
+                // for other game modes, update both average time and session count
+                let _newCount = _count + 1
+                let _newAvg = ((_oldAvg * Double(_count)) + duration) / Double(_newCount)
+
+                let _updateSql = "UPDATE set_progress SET \(_avgColumn)=?, \(_countColumn)=?, last_reviewed_at=? WHERE id=?;"
+                try? db.run(_updateSql, _newAvg, _newCount, isoNow(), _rowId)
+            }
+
+            // check achievements after session tracking is persisted
+            AchievementsService.shared.checkAndUnlock(
+                db: db,
+                userId: userId,
+                setId: setId,
+                mode: mode.rawValue
+            )
         }
-        
-        guard _rowId != 0 else
+        catch
         {
             return
         }
-
-        // for memory ladder, only update average time (session counting is handled by LadderSessionDAO)
-        if mode == .memoryLadder
-        {
-            let _newAvg = ((_oldAvg * Double(_count)) + duration) / Double(_count + 1)
-            let _updateSql = "UPDATE set_progress SET \(_avgColumn)=?, last_reviewed_at=? WHERE id=?;"
-            if sqlite3_prepare_v2(_db, _updateSql, -1, &_stmt, nil) == SQLITE_OK
-            {
-                sqlite3_bind_double(_stmt, 1, _newAvg)
-                sqlite3_bind_text(
-                    _stmt,
-                    2,
-                    (isoNow() as NSString).utf8String,
-                    -1,
-                    unsafeBitCast(-1, to: sqlite3_destructor_type.self)
-                )
-                sqlite3_bind_int64(_stmt, 3, _rowId)
-                _ = sqlite3_step(_stmt)
-                sqlite3_finalize(_stmt)
-            }
-        }
-        else
-        {
-            // for other game modes, update both average time and session count
-            let _newCount = _count + 1
-            let _newAvg = ((_oldAvg * Double(_count)) + duration) / Double(_newCount)
-
-            let _updateSql = "UPDATE set_progress SET \(_avgColumn)=?, \(_countColumn)=?, last_reviewed_at=? WHERE id=?;"
-            
-            if sqlite3_prepare_v2(_db, _updateSql, -1, &_stmt, nil) == SQLITE_OK
-            {
-                sqlite3_bind_double(_stmt, 1, _newAvg)
-                sqlite3_bind_int64(_stmt, 2, _newCount)
-                sqlite3_bind_text(
-                    _stmt,
-                    3,
-                    (isoNow() as NSString).utf8String,
-                    -1,
-                    unsafeBitCast(-1, to: sqlite3_destructor_type.self)
-                )
-                sqlite3_bind_int64(_stmt, 4, _rowId)
-                _ = sqlite3_step(_stmt)
-                sqlite3_finalize(_stmt)
-            }
-        }
-
-        // check achievements after session tracking is persisted
-        AchievementsService.shared.checkAndUnlock(
-            db: _db,
-            userId: userId,
-            setId: setId,
-            mode: mode.rawValue
-        )
     }
 
     // updates the running average response time using an existing database connection
+    // SQLite.swift: Converted to use Connection? and db.prepare()/db.run()
     private func updateAverageResponseTimeWithConnection(
-        db: OpaquePointer?,
+        db: Connection?,
         userId: Int,
         setId: Int,
         mode: GameMode,
@@ -279,8 +232,8 @@ public final class GameSessionTracker
             return
         }
 
-        // set busy timeout to handle locking gracefully
-        sqlite3_busy_timeout(_db, 5000) // 5 second timeout
+        // SQLite.swift: Set busy timeout (replaces sqlite3_busy_timeout)
+        _db.busyTimeout = 5.0
         
         let _avgColumn: String
         let _countColumn: String
@@ -303,36 +256,54 @@ public final class GameSessionTracker
             _countColumn = "sessions_count_TicTacToe"
         }
 
-        // use UPSERT pattern to handle both INSERT and UPDATE cases
-        let _upsertSql = """
-        INSERT INTO set_progress (
-            user_id, set_id, last_reviewed_at,
-            \(_avgColumn), \(_countColumn),
-            avg_time_taken_flashcardReview, sessions_count_flashcardReview,
-            avg_time_taken_quiz, sessions_count_quiz,
-            avg_time_taken_blocks, sessions_count_blocks,
-            avg_time_taken_ML, sessions_count_ML,
-            avg_time_taken_TicTacToe, sessions_count_TicTacToe
-        ) VALUES (?,?,strftime('%Y-%m-%dT%H:%M:%fZ','now'),?,1,0.0,0,0.0,0,0.0,0,0.0,0,0.0,0)
-        ON CONFLICT(user_id, set_id) DO UPDATE SET
-            \(_avgColumn) = CASE 
-                WHEN \(_countColumn) = 0 THEN excluded.\(_avgColumn)
-                ELSE ((\(_avgColumn) * \(_countColumn)) + excluded.\(_avgColumn)) / (\(_countColumn) + 1)
-            END,
-            \(_countColumn) = \(_countColumn) + 1,
-            last_reviewed_at = excluded.last_reviewed_at;
-        """
-        
-        var _stmt: OpaquePointer?
-        if sqlite3_prepare_v2(_db, _upsertSql, -1, &_stmt, nil) == SQLITE_OK
+        // SQLite.swift: Use db.prepare() to execute SELECT and get first row (replaces sqlite3_prepare_v2/sqlite3_step)
+        // fetch current values
+        var _oldAvg: Double = 0.0
+        var _count: Int64 = 0
+        let _selectSql = "SELECT \(_avgColumn), \(_countColumn) FROM set_progress WHERE user_id=? AND set_id=? LIMIT 1;"
+        let _selectStmt = try? _db.prepare(_selectSql, userId, setId)
+        if let _row = _selectStmt?.makeIterator().next()
         {
-            sqlite3_bind_int64(_stmt, 1, sqlite3_int64(userId))
-            sqlite3_bind_int64(_stmt, 2, sqlite3_int64(setId))
-            sqlite3_bind_double(_stmt, 3, duration)
+            // SQLite.swift: Read column values using row index (replaces sqlite3_column_double/sqlite3_column_int64)
+            if let _avg = _row[0] as? Double
+            {
+                _oldAvg = _avg
+            }
+            else if let _avg = _row[0] as? Int64
+            {
+                _oldAvg = Double(_avg)
+            }
+            else if let _avg = _row[0] as? Int
+            {
+                _oldAvg = Double(_avg)
+            }
             
-            _ = sqlite3_step(_stmt)
-            sqlite3_finalize(_stmt)
+            if let _c = _row[1] as? Int64
+            {
+                _count = _c
+            }
+            else if let _c = _row[1] as? Int
+            {
+                _count = Int64(_c)
+            }
         }
+
+        // calculate new average
+        let _newAvg: Double
+        if _count == 0
+        {
+            _newAvg = duration
+        }
+        else
+        {
+            _newAvg = ((_oldAvg * Double(_count)) + duration) / Double(_count + 1)
+        }
+        let _newCount = _count + 1
+        
+        // SQLite.swift: Use db.run() with parameter binding (replaces sqlite3_prepare_v2/sqlite3_bind_*/sqlite3_step)
+        // update existing record
+        let _updateSql = "UPDATE set_progress SET \(_avgColumn)=?, \(_countColumn)=?, last_reviewed_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE user_id=? AND set_id=?;"
+        try? _db.run(_updateSql, _newAvg, _newCount, userId, setId)
 
         // check achievements after session tracking is persisted
         AchievementsService.shared.checkAndUnlock(

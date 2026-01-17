@@ -87,38 +87,39 @@ struct BlocksStatsView: View
     
     var body: some View
     {
-        ScrollView
+        Group
         {
-            VStack(alignment: .leading, spacing: 20)
+            // Show loading state during initial priming
+            if isPrimingSession && analyticsData == nil && errorMessage == nil
             {
-                // Show loading state during initial priming
-                if isPrimingSession && analyticsData == nil && errorMessage == nil
+                VStack(spacing: 16)
                 {
-                    VStack(spacing: 16)
-                    {
-                        ProgressView()
-                            .scaleEffect(1.2)
-                        Text("Loading analytics...")
-                            .font(.subheadline)
-                            .foregroundColor(.secondary)
-                    }
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .padding()
+                    ProgressView()
+                        .controlSize(.regular)
+                    Text("Loading analytics...")
+                        .font(.subheadline)
+                        .foregroundColor(.secondary)
                 }
-                else if let _error = errorMessage
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+            else if let _error = errorMessage
+            {
+                StatsEmptyStateView(
+                    title: "Unable to load analytics",
+                    message: _error,
+                    icon: "exclamationmark.triangle",
+                    actionTitle: nil,
+                    action: nil
+                )
+            }
+            else if let _data = analyticsData
+            {
+                ScrollView
                 {
-                    StatsEmptyStateView(
-                        title: "Unable to load analytics",
-                        message: _error,
-                        icon: "exclamationmark.triangle",
-                        actionTitle: nil,
-                        action: nil
-                    )
-                }
-                else if let _data = analyticsData
-                {
-                    VStack(alignment: .leading, spacing: 24)
+                    VStack(alignment: .leading, spacing: 20)
                     {
+                        VStack(alignment: .leading, spacing: 24)
+                        {
                         StatsHeader(
                             title: "Blocks Game Analytics",
                             subtitle: "Performance insights and placement patterns"
@@ -259,25 +260,25 @@ struct BlocksStatsView: View
                             }
                         }
                     }
+                    }
                 }
-                    .padding(.horizontal, 20)
-                    .padding(.vertical, 8)
+                .padding(.horizontal, 20)
+                .padding(.vertical, 8)
                 }
-                else if !isPrimingSession
-                {
-                    // Only show error if we're not still priming
-                    StatsEmptyStateView(
-                        title: "Unable to load analytics",
-                        message: "No analytics data available",
-                        icon: "exclamationmark.triangle",
-                        actionTitle: nil,
-                        action: nil
-                    )
-                }
+                .scrollIndicators(.never)
             }
-            .padding(.vertical)
+            else if !isPrimingSession
+            {
+                // Only show error if we're not still priming
+                StatsEmptyStateView(
+                    title: "Unable to load analytics",
+                    message: "No analytics data available",
+                    icon: "exclamationmark.triangle",
+                    actionTitle: nil,
+                    action: nil
+                )
+            }
         }
-        .scrollIndicators(.never)
         .task
         {
             // Retry mechanism to handle initialization timing
@@ -442,11 +443,11 @@ struct BlocksStatsView: View
 // simple press feedback for list rows
 struct SessionRowButtonStyle: ButtonStyle
 {
-    func makeBody(configuration: Configuration) -> some View
-    {
+    func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .background(
-                ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                    .fill(AppColors.selectionBackground)
+                ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)
+                    .fill(AppColors.selectionBackground)
                     .opacity(configuration.isPressed ? 0.08 : 0.0)
             )
     }

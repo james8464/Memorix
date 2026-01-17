@@ -244,20 +244,6 @@ class FlashcardQualityAssessor
             
             if let _issue = _contentResult.issue, _issue != "Good", _contentResult.confidence >= _contentConfidenceThreshold
             {
-                if shouldIgnoreContentIssue(_issue, flashcard: flashcard)
-                {
-                    return QualityScore(
-                        overallScore: _overallScore,
-                        isDuplicate: _isDuplicate,
-                        isVague: _isVague,
-                        lengthAppropriate: _lengthAppropriate,
-                        issues: _issues,
-                        structuralIssue: _structuralIssue,
-                        contentIssue: nil,
-                        primaryIssue: _primaryIssue
-                    )
-                }
-                
                 _contentIssue = _issue
                 
                 if _issue == "TermRepetition"
@@ -397,98 +383,6 @@ class FlashcardQualityAssessor
         {
             return (nil, 0.0)
         }
-    }
-    
-    private func shouldIgnoreContentIssue(_ issue: String, flashcard: (term: String, definition: String)) -> Bool
-    {
-        if issue == "TermRepetition"
-        {
-            let _termWords = Set(flashcard.term.lowercased().components(separatedBy: .whitespacesAndNewlines).filter { !$0.isEmpty })
-            let _defWords = flashcard.definition.lowercased().components(separatedBy: .whitespacesAndNewlines).filter { !$0.isEmpty }
-            
-            let _stopWords =
-            [
-                "what",
-                "is",
-                "how",
-                "does",
-                "do",
-                "define",
-                "a",
-                "an",
-                "the",
-                "of",
-                "by",
-                "for",
-                "with",
-                "through"
-            ]
-            let _keyTermWords = _termWords.filter { _word in
-                !_stopWords.contains(_word) && _word.count > 2
-            }
-            
-            let _defLower = flashcard.definition.lowercased()
-            var _totalTermAppearances = 0
-            for _keyWord in _keyTermWords
-            {
-                let _occurrences = _defLower.components(separatedBy: _keyWord).count - 1
-                _totalTermAppearances += max(0, _occurrences)
-            }
-            
-            if _totalTermAppearances >= 2
-            {
-                return false
-            }
-            
-            let _uniqueDefWords = Set(_defWords).subtracting(_termWords)
-            
-            if _uniqueDefWords.count >= 5
-            {
-                return true
-            }
-            
-            let _informativeWords =
-            [
-                "method",
-                "system",
-                "structure",
-                "function",
-                "contains",
-                "made",
-                "uses",
-                "produces",
-                "creates",
-                "maintains",
-                "controls",
-                "transmits",
-                "converts",
-                "divides",
-                "bonds",
-                "attracts",
-                "moves",
-                "flows",
-                "transforms",
-                "generates"
-            ]
-            
-            let _hasProcess = _defLower.contains("process")
-            let _isCircularProcess = _totalTermAppearances >= 1 && _defLower.contains("process of") && _defLower.contains(_keyTermWords.first ?? "")
-            
-            if _hasProcess && _isCircularProcess
-            {
-                return false
-            }
-            
-            for _word in _informativeWords
-            {
-                if _defLower.contains(_word)
-                {
-                    return true
-                }
-            }
-        }
-        
-        return false
     }
     
     func filterByQuality(

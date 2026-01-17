@@ -398,6 +398,19 @@ extension AllSetsActions
                 _ = sqlite3_step(_stmt)
                 sqlite3_finalize(_stmt)
             }
+            
+            // update search_nodes parent relationship
+            guard let _username = UserSession.currentUsername,
+                  let _userId = md_dbUserId(for: _username, db: _db) else
+            {
+                Sound.move()
+                notifyDataChanged()
+                return
+            }
+            let _setName = _srcUrl.deletingPathExtension().lastPathComponent
+            let _newParentId: Int64? = _parentId != nil ? Int64(_parentId!) : nil
+            si_updateSetNodeParent(userId: _userId, setName: _setName, newParentId: _newParentId, db: _db)
+            
             Sound.move()
             notifyDataChanged()
         }

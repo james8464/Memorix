@@ -122,7 +122,7 @@ struct LoginView: View
                             .resizable()
                             .scaledToFit()
                             .frame(width: 52, height: 52)
-                            .foregroundStyle(Color.white.opacity(0.9))
+                            .foregroundStyle(AppColors.textOpacity90)
                     }
                     .transition(
                         .scale
@@ -136,7 +136,7 @@ struct LoginView: View
                                 design: .default
                             )
                         )
-                        .foregroundStyle(Color.white)
+                        .foregroundStyle(AppColors.primaryText)
                 }
                 VStack(spacing: 14)
                 {
@@ -151,7 +151,7 @@ struct LoginView: View
                     .padding(.vertical, 16)
                     .background(
                         ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true)
-                        .fill(Color.white.opacity(0.04))
+                        .fill(AppColors.cardBackground)
                         .background(
                             .ultraThinMaterial.opacity(0.12)
                         )
@@ -160,8 +160,8 @@ struct LoginView: View
                         ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true)
                         .stroke(
                             focusedField == .username
-                                ? Color.accentColor.opacity(0.5)
-                                : Color.white.opacity(0.12),
+                                ? AppColors.accentColorSemi
+                                : AppColors.borderColor,
                             lineWidth: focusedField == .username ? 2 : 1
                         )
                         .animation(
@@ -169,7 +169,7 @@ struct LoginView: View
                             value: focusedField
                         )
                     )
-                    .foregroundStyle(Color.white)
+                    .foregroundStyle(AppColors.primaryText)
                     .focused($focusedField, equals: .username)
                     .submitLabel(.next)
                     .onSubmit
@@ -204,7 +204,7 @@ struct LoginView: View
                     .padding(.vertical, 16)
                     .background(
                         ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true)
-                        .fill(Color.white.opacity(0.04))
+                        .fill(AppColors.cardBackground)
                         .background(
                             .ultraThinMaterial.opacity(0.12)
                         )
@@ -213,8 +213,8 @@ struct LoginView: View
                         ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true)
                         .stroke(
                             focusedField == .password
-                                ? Color.accentColor.opacity(0.5)
-                                : Color.white.opacity(0.12),
+                                ? AppColors.accentColorSemi
+                                : AppColors.borderColor,
                             lineWidth: focusedField == .password ? 2 : 1
                         )
                         .animation(
@@ -233,14 +233,14 @@ struct LoginView: View
                             {
                                 Image(systemName: isPasswordVisible ? "eye.slash.fill" : "eye.fill")
                                     .font(.system(size: 16))
-                                    .foregroundStyle(Color.white.opacity(0.7))
+                                    .foregroundStyle(AppColors.textOpacity70)
                                     .frame(width: 24, height: 24)
                             }
                             .buttonStyle(.plain)
                             .padding(.trailing, 16)
                         }
                     )
-                    .foregroundStyle(Color.white)
+                    .foregroundStyle(AppColors.primaryText)
                     .focused($focusedField, equals: .password)
                     .submitLabel(.go)
                     .onSubmit
@@ -255,12 +255,12 @@ struct LoginView: View
                         }) {
                             HStack(spacing: 8) {
                                 Image(systemName: viewModel.rememberMe ? "checkmark.square.fill" : "square")
-                                    .foregroundColor(viewModel.rememberMe ? Color.accentColor : Color.white.opacity(0.6))
+                                    .foregroundStyle(viewModel.rememberMe ? AppColors.accentColor : AppColors.textOpacity60)
                                     .font(.system(size: 16))
                                 
                                 Text("Remember Me")
                                     .font(.system(size: 14, weight: .medium))
-                                    .foregroundColor(Color.white.opacity(0.9))
+                                    .foregroundStyle(AppColors.textOpacity90)
                             }
                         }
                         .buttonStyle(.plain)
@@ -275,7 +275,7 @@ struct LoginView: View
                         }) {
                             Text("Forgot Password?")
                                 .font(.system(size: 14, weight: .medium))
-                                .foregroundColor(Color.accentColor.opacity(0.9))
+                                .foregroundStyle(AppColors.accentColor)
                         }
                         .buttonStyle(.plain)
                     }
@@ -287,7 +287,7 @@ struct LoginView: View
                 }
                 label:
                 {
-                    Text("Sign in")
+                        Text("Sign in")
                         .font(
                             .system(
                                 size: 18,
@@ -300,7 +300,7 @@ struct LoginView: View
                             .regular.tint(Color.accentColor),
                             in: .rect(cornerRadius: 14)
                         )
-                        .foregroundStyle(Color.white)
+                        .foregroundStyle(AppColors.primaryText)
                 }
                 .buttonStyle(.plain)
                 .scaleEffect(isPressed ? 0.98 : 1.0)
@@ -335,16 +335,16 @@ struct LoginView: View
                         .padding(.vertical, 12)
                         .background(
                             ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true)
-                            .fill(Color.white.opacity(0.06))
+                            .fill(AppColors.cardBackgroundLight)
                         )
                         .overlay(
                             ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true)
                             .stroke(
-                                Color.white.opacity(0.12),
+                                AppColors.borderColor,
                                 lineWidth: 1
                             )
                         )
-                        .foregroundStyle(Color.white.opacity(0.9))
+                        .foregroundStyle(AppColors.textOpacity90)
                 }
                 .buttonStyle(.plain)
             }

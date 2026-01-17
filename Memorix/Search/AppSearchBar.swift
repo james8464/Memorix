@@ -1,7 +1,6 @@
 // humanised
 
 import SwiftUI
-import Foundation
 
 public enum AppSearchBarDefaults
 {
@@ -9,7 +8,7 @@ public enum AppSearchBarDefaults
     "Search flashcards, notes, and study materials"
 }
 
-public struct AppSearchBar: View
+public struct AppSearchBar: SwiftUI.View
 {
     private let username: String?
     private let placeholder: String
@@ -26,7 +25,7 @@ public struct AppSearchBar: View
         self.onSelect = onSelect
     }
 
-    public var body: some View
+    public var body: some SwiftUI.View
     {
         let _resolvedUsername = username ?? UserSession.currentUsername
         UnifiedSearchBar(

@@ -22,9 +22,11 @@ struct SessionDetailContainer<Content: View>: View
             AppColors.background
                 .edgesIgnoringSafeArea(.all)
 
-            ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)                .fill(.ultraThinMaterial)
+            ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)
+                .fill(AppColors.popupBackground)
                 .overlay(
-                    ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)                        .stroke(AppColors.borderColor, lineWidth: 1)
+                    ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)
+                        .stroke(AppColors.borderColor, lineWidth: 1)
                 )
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
 

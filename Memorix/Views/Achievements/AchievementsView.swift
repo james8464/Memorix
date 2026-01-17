@@ -145,23 +145,49 @@ struct AchievementsView: View
         guard uid != 0 else { return }
         
         // earned
-        var earnedRows: [AchievementRow] = []
-        let earnedSQL = """
-            SELECT a.key, a.title, a.description, a.icon, a.points, a.category
-            FROM achievements a
-            JOIN user_achievements ua ON ua.achievement_id = a.id
-            WHERE ua.user_id=?
-            ORDER BY ua.unlocked_at DESC, a.points DESC;
-        """
-        if sqlite3_prepare_v2(db, earnedSQL, -1, &stmt, nil) == SQLITE_OK
+        // get user achievement IDs first
+        var _userAchievementData: [(achievementId: Int64, unlockedAt: String)] = []
+        let _getUserAchievementsSQL = "SELECT achievement_id, unlocked_at FROM user_achievements WHERE user_id=?;"
+        if sqlite3_prepare_v2(db, _getUserAchievementsSQL, -1, &stmt, nil) == SQLITE_OK
         {
             sqlite3_bind_int64(stmt, 1, uid)
             while sqlite3_step(stmt) == SQLITE_ROW
             {
-                earnedRows.append(AchievementRow.from(stmt))
+                let _achievementId = sqlite3_column_int64(stmt, 0)
+                let _unlockedAt = String(cString: sqlite3_column_text(stmt, 1))
+                _userAchievementData.append((achievementId: _achievementId, unlockedAt: _unlockedAt))
             }
             sqlite3_finalize(stmt)
         }
+        
+        // get achievement details for each
+        var _earnedWithData: [(row: AchievementRow, unlockedAt: String)] = []
+        for _userAchievement in _userAchievementData
+        {
+            let _getAchievementSQL = "SELECT key, title, description, icon, points, category FROM achievements WHERE id=? LIMIT 1;"
+            if sqlite3_prepare_v2(db, _getAchievementSQL, -1, &stmt, nil) == SQLITE_OK
+            {
+                sqlite3_bind_int64(stmt, 1, _userAchievement.achievementId)
+                if sqlite3_step(stmt) == SQLITE_ROW
+                {
+                    let _row = AchievementRow.from(stmt)
+                    _earnedWithData.append((row: _row, unlockedAt: _userAchievement.unlockedAt))
+                }
+                sqlite3_finalize(stmt)
+            }
+        }
+        
+        // sort by unlocked_at DESC, then points DESC
+        _earnedWithData.sort
+        {
+            if $0.unlockedAt != $1.unlockedAt
+            {
+                return $0.unlockedAt > $1.unlockedAt
+            }
+            return $0.row.points > $1.row.points
+        }
+        
+        let earnedRows = _earnedWithData.map { $0.row }
         
         // locked (remaining)
         var lockedRows: [AchievementRow] = []

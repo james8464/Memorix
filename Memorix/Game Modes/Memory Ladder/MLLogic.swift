@@ -1,10 +1,23 @@
+/*
+ * Converted to SQLite.swift
+ *
+ * Main changes:
+ * - Replaced `import SQLite3` with `import SQLite`
+ * - Removed `SQLITE_TRANSIENT` constant (not needed with SQLite.swift)
+ * - Replaced `OpaquePointer?` database handles with `Connection?` from SQLite.swift
+ * - Replaced `sqlite3_open`/`sqlite3_close` with `Connection(path)` initialization
+ * - Replaced `sqlite3_exec` with `db.run(sql)` for executing SQL statements
+ * - Replaced `sqlite3_prepare_v2`/`sqlite3_step`/`sqlite3_finalize` with `db.prepare()` and row iteration
+ * - Replaced `sqlite3_column_*` with row index access
+ * - Replaced `sqlite3_bind_*` with parameter binding in `db.prepare()` and `db.run()`
+ * - All SQL execution now uses raw SQL strings via `db.run()` or `db.prepare()` to keep code readable and "A-Level friendly"
+ */
+
 // humanised
 
 import Foundation
 import SwiftUI
-import SQLite3
-
-fileprivate let SQLITE_TRANSIENT = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
+import SQLite
 
 extension MemoryLadder
 {
@@ -66,67 +79,38 @@ extension MemoryLadder
                 return
             }
 
-            var _db: OpaquePointer?
-            guard sqlite3_open(
-                DatabaseManager.databaseURL.path,
-                &_db
-            ) == SQLITE_OK
+            // SQLite.swift: Create connection (replaces sqlite3_open)
+            guard let _db = try? Connection(DatabaseManager.databaseURL.path)
             else
             {
                 return
             }
 
-            defer
-            {
-                if let _db
-                {
-                    sqlite3_close(_db)
-                }
-            }
-
-            _ = sqlite3_exec(
-                _db,
-                "PRAGMA foreign_keys = ON;",
-                nil,
-                nil,
-                nil
-            )
+            // SQLite.swift: Execute PRAGMA using db.run() (replaces sqlite3_exec)
+            try? _db.run("PRAGMA foreign_keys = ON;")
 
             if let _userId = SetPersistence.dbUserId(
                 for: _username,
                 db: _db
             )
             {
+                // SQLite.swift: Use db.prepare() to execute SELECT and get first row (replaces sqlite3_prepare_v2/sqlite3_step)
                 var _setId: Int64 = 0
-                var _stmt: OpaquePointer?
                 let _setSql =
                     "SELECT id FROM flashcard_sets WHERE user_id=? AND file_path=? LIMIT 1;"
 
-                if sqlite3_prepare_v2(
-                    _db,
-                    _setSql,
-                    -1,
-                    &_stmt,
-                    nil
-                ) == SQLITE_OK
+                let _setStmt = try? _db.prepare(_setSql, _userId, _setUrl.path)
+                if let _row = _setStmt?.makeIterator().next()
                 {
-                    sqlite3_bind_int64(
-                        _stmt,
-                        1,
-                        sqlite3_int64(_userId)
-                    )
-                    sqlite3_bind_text(
-                        _stmt,
-                        2,
-                        (_setUrl.path as NSString).utf8String,
-                        -1,
-                        SQLITE_TRANSIENT
-                    )
-                    if sqlite3_step(_stmt) == SQLITE_ROW
+                    // SQLite.swift: Read column value using row index (replaces sqlite3_column_int64)
+                    if let _id = _row[0] as? Int64
                     {
-                        _setId = sqlite3_column_int64(_stmt, 0)
+                        _setId = _id
                     }
-                    sqlite3_finalize(_stmt)
+                    else if let _id = _row[0] as? Int
+                    {
+                        _setId = Int64(_id)
+                    }
                 }
 
                 if _setId != 0
@@ -584,6 +568,7 @@ extension MemoryLadder
                 self.currentSessionId = _sessionId
                 self.currentRoundId = _roundId
                 self.hasPersistedThisRound = true
+                self.roundsCompleted += 1
                 self.showResults = true
             case .failure(let _error):
                 self.saveErrorMessage = _error.message
@@ -637,96 +622,128 @@ extension MemoryLadder
             return _snapshots
         }
 
-        var _db: OpaquePointer?
-        guard sqlite3_open(DatabaseManager.databaseURL.path, &_db) == SQLITE_OK
+        // SQLite.swift: Create connection (replaces sqlite3_open)
+        guard let _db = try? Connection(DatabaseManager.databaseURL.path)
         else
         {
             return _snapshots
         }
 
-        defer
+        // SQLite.swift: Execute PRAGMA using db.run() (replaces sqlite3_exec)
+        try? _db.run("PRAGMA foreign_keys = ON;")
+
+        // SQLite.swift: Use db.prepare() to execute SELECT and iterate rows (replaces sqlite3_prepare_v2/sqlite3_step)
+        // get all flashcard IDs for this set
+        var _flashcardIds: [Int64] = []
+        let _getFlashcardIdsSQL = "SELECT id FROM flashcards WHERE set_id=?;"
+        if let _stmt = try? _db.prepare(_getFlashcardIdsSQL, setId)
         {
-            if let _db
+            for _row in _stmt
             {
-                sqlite3_close(_db)
+                // SQLite.swift: Read column value using row index (replaces sqlite3_column_int64)
+                if let _id = _row[0] as? Int64
+                {
+                    _flashcardIds.append(_id)
+                }
+                else if let _id = _row[0] as? Int
+                {
+                    _flashcardIds.append(Int64(_id))
+                }
             }
         }
-
-        _ = sqlite3_exec(_db, "PRAGMA foreign_keys = ON;", nil, nil, nil)
-
-        var _stmt: OpaquePointer?
-        let _sql = """
-            SELECT f.id, f.term, f.definition, s.next_due_at, s.interval_days, s.ease_factor, s.last_reviewed_at
-            FROM flashcards f
-            LEFT JOIN flashcard_progress s ON f.id = s.flashcard_id AND s.user_id = ?
-            WHERE f.set_id = ?
-            """
-
-        guard sqlite3_prepare_v2(
-            _db,
-            _sql,
-            -1,
-            &_stmt,
-            nil
-        ) == SQLITE_OK
-        else
+        
+        // SQLite.swift: Use db.prepare() to execute SELECT and get first row (replaces sqlite3_prepare_v2/sqlite3_step)
+        // get flashcard details and progress for each
+        for _flashcardId in _flashcardIds
         {
-            return _snapshots
-        }
-
-        sqlite3_bind_int64(
-            _stmt,
-            1,
-            sqlite3_int64(userId)
-        )
-        sqlite3_bind_int64(
-            _stmt,
-            2,
-            sqlite3_int64(setId)
-        )
-
-        while sqlite3_step(_stmt) == SQLITE_ROW
-        {
-            let _flashcardId = Int(sqlite3_column_int64(_stmt, 0))
-            let _termText = sqlite3_column_text(_stmt, 1)
-            let _definitionText = sqlite3_column_text(_stmt, 2)
-            let _nextDueAtText = sqlite3_column_text(_stmt, 3)
-            let _nextDueAt =
-                _nextDueAtText != nil
-                ? ISO8601DateFormatter().date(
-                    from: String(cString: _nextDueAtText!)
-                )?.timeIntervalSince1970 ?? 0
-                : 0
-
-            let _intervalDays = sqlite3_column_double(_stmt, 4)
-            let _easeFactor = sqlite3_column_double(_stmt, 5)
-            let _lastReviewedText = sqlite3_column_text(_stmt, 6)
-            let _lastReviewed =
-                _lastReviewedText != nil
-                ? ISO8601DateFormatter().date(
-                    from: String(cString: _lastReviewedText!)
-                )?.timeIntervalSince1970 ?? 0
-                : 0
-
-            // populate flashcard ID cache
-            if let _term = _termText, let _definition = _definitionText
+            // get flashcard details
+            let _getFlashcardSQL = "SELECT id, term, definition FROM flashcards WHERE id=? LIMIT 1;"
+            let _flashcardStmt = try? _db.prepare(_getFlashcardSQL, _flashcardId)
+            if let _row = _flashcardStmt?.makeIterator().next()
             {
-                let _termStr = String(cString: _term)
-                let _definitionStr = String(cString: _definition)
-                let _cacheKey = "\(_termStr)|\(_definitionStr)"
-                flashcardIds[_cacheKey] = _flashcardId
-            }
-
-            _snapshots[_flashcardId] =
-                [
-                    "nextDueAt": _nextDueAt,
+                // SQLite.swift: Read column values using row index (replaces sqlite3_column_int64/sqlite3_column_text)
+                var _id = 0
+                if let _flashcardId = _row[0] as? Int64
+                {
+                    _id = Int(_flashcardId)
+                }
+                else if let _flashcardId = _row[0] as? Int
+                {
+                    _id = _flashcardId
+                }
+                
+                let _term = _row[1] as? String ?? ""
+                let _definition = _row[2] as? String ?? ""
+                
+                // SQLite.swift: Use db.prepare() to execute SELECT and get first row (replaces sqlite3_prepare_v2/sqlite3_step)
+                // get progress for this flashcard
+                var _nextDueAt: Date? = nil
+                var _intervalDays: Int = 0
+                var _easeFactor: Double = 2.5
+                var _lastReviewedAt: Date? = nil
+                
+                let _getProgressSQL = "SELECT next_due_at, interval_days, ease_factor, last_reviewed_at FROM flashcard_progress WHERE flashcard_id=? AND user_id=? LIMIT 1;"
+                let _progressStmt = try? _db.prepare(_getProgressSQL, _flashcardId, userId)
+                if let _progressRow = _progressStmt?.makeIterator().next()
+                {
+                    // SQLite.swift: Read column values using row index (replaces sqlite3_column_text/sqlite3_column_int64/sqlite3_column_double)
+                    if let _dueStr = _progressRow[0] as? String
+                    {
+                        _nextDueAt = parseISO8601(_dueStr)
+                    }
+                    
+                    if let _interval = _progressRow[1] as? Int64
+                    {
+                        _intervalDays = Int(_interval)
+                    }
+                    else if let _interval = _progressRow[1] as? Int
+                    {
+                        _intervalDays = _interval
+                    }
+                    
+                    if let _ease = _progressRow[2] as? Double
+                    {
+                        _easeFactor = _ease
+                    }
+                    else if let _ease = _progressRow[2] as? Int64
+                    {
+                        _easeFactor = Double(_ease)
+                    }
+                    else if let _ease = _progressRow[2] as? Int
+                    {
+                        _easeFactor = Double(_ease)
+                    }
+                    
+                    if let _reviewedStr = _progressRow[3] as? String
+                    {
+                        _lastReviewedAt = parseISO8601(_reviewedStr)
+                    }
+                }
+                
+                // populate flashcard ID cache
+                let _cacheKey = "\(_term)|\(_definition)"
+                flashcardIds[_cacheKey] = _id
+                
+                // build snapshot dictionary
+                let _nextDueAtTime = _nextDueAt?.timeIntervalSince1970 ?? 0
+                let _lastReviewedTime = _lastReviewedAt?.timeIntervalSince1970 ?? 0
+                
+                _snapshots[_id] = [
+                    "nextDueAt": _nextDueAtTime,
                     "intervalDays": _intervalDays,
                     "easeFactor": _easeFactor,
-                    "lastReviewed": _lastReviewed
+                    "lastReviewed": _lastReviewedTime
                 ]
+            }
         }
-        sqlite3_finalize(_stmt)
+        
         return _snapshots
+    }
+    
+    private func parseISO8601(_ s: String) -> Date?
+    {
+        let _fmt = ISO8601DateFormatter()
+        return _fmt.date(from: s)
     }
 
     // map SM-2 quality value from int to evaluation for scheduling
@@ -851,16 +868,25 @@ extension MemoryLadder
             return
         }
         
-        var _db: OpaquePointer?
-        guard sqlite3_open(DatabaseManager.databaseURL.path, &_db) == SQLITE_OK else
+        // SQLite.swift: Create connection (replaces sqlite3_open)
+        guard let _db = try? Connection(DatabaseManager.databaseURL.path) else
         {
             return
         }
-        defer
+        // SQLite.swift: Execute PRAGMA using db.run() (replaces sqlite3_exec)
+        try? _db.run("PRAGMA foreign_keys = ON;")
+        
+        // only record session if at least one round was completed
+        if roundsCompleted == 0
         {
-            sqlite3_close(_db)
+            // no rounds completed - delete empty session instead of recording it
+            _ = LadderSessionDao.shared.deleteEmptySessionWithConnection(
+                db: _db,
+                userId: _uid,
+                setId: _sid
+            )
+            return
         }
-        _ = sqlite3_exec(_db, "PRAGMA foreign_keys = ON;", nil, nil, nil)
         
         // end the session in the database first (sets ended_at)
         // only proceed if session was actually ended
@@ -936,41 +962,33 @@ extension MemoryLadder
             return nil
         }
 
-        var _db: OpaquePointer?
-        guard sqlite3_open(DatabaseManager.databaseURL.path, &_db) == SQLITE_OK
+        // SQLite.swift: Create connection (replaces sqlite3_open)
+        guard let _db = try? Connection(DatabaseManager.databaseURL.path)
         else
         {
             return nil
         }
 
-        defer
+        // SQLite.swift: Execute PRAGMA using db.run() (replaces sqlite3_exec)
+        try? _db.run("PRAGMA foreign_keys = ON;")
+
+        // SQLite.swift: Use db.prepare() to execute SELECT and get first row (replaces sqlite3_prepare_v2/sqlite3_step)
+        let _findSql = "SELECT id FROM flashcards WHERE set_id=? AND term=? AND definition=? LIMIT 1;"
+        let _findStmt = try? _db.prepare(_findSql, _setId, flashcard.term, flashcard.definition)
+        
+        var _flashcardId: Int? = nil
+        if let _row = _findStmt?.makeIterator().next()
         {
-            if let _db
+            // SQLite.swift: Read column value using row index (replaces sqlite3_column_int64)
+            if let _id = _row[0] as? Int64
             {
-                sqlite3_close(_db)
+                _flashcardId = Int(_id)
+            }
+            else if let _id = _row[0] as? Int
+            {
+                _flashcardId = _id
             }
         }
-
-        _ = sqlite3_exec(_db, "PRAGMA foreign_keys = ON;", nil, nil, nil)
-
-        var _stmt: OpaquePointer?
-        let _findSql = "SELECT id FROM flashcards WHERE set_id=? AND term=? AND definition=? LIMIT 1;"
-        guard sqlite3_prepare_v2(_db, _findSql, -1, &_stmt, nil) == SQLITE_OK
-        else
-        {
-            return nil
-        }
-
-        sqlite3_bind_int64(_stmt, 1, sqlite3_int64(_setId))
-        sqlite3_bind_text(_stmt, 2, (flashcard.term as NSString).utf8String, -1, SQLITE_TRANSIENT)
-        sqlite3_bind_text(_stmt, 3, (flashcard.definition as NSString).utf8String, -1, SQLITE_TRANSIENT)
-
-        var _flashcardId: Int? = nil
-        if sqlite3_step(_stmt) == SQLITE_ROW
-        {
-            _flashcardId = Int(sqlite3_column_int64(_stmt, 0))
-        }
-        sqlite3_finalize(_stmt)
         return _flashcardId
     }
 

@@ -492,7 +492,12 @@ struct QuestionsDetailView: View
                 var _stmt: OpaquePointer?
                 
                 // get user id
-                let _userSql = "SELECT id FROM users WHERE username = ? LIMIT 1;"
+                let _userSql = """
+                    SELECT id
+                    FROM users
+                    WHERE username = ?
+                    LIMIT 1
+                    """
                 if sqlite3_prepare_v2(_db, _userSql, -1, &_stmt, nil) == SQLITE_OK
                 {
                     sqlite3_bind_text(_stmt, 1, (_username as NSString).utf8String, -1, SQLITE_TRANSIENT)
@@ -510,74 +515,147 @@ struct QuestionsDetailView: View
                 var _ticTacToe = 0
                 
                 // flashcard review
-                let _frSql = "SELECT COALESCE(SUM(cards_reviewed), 0) FROM flashcard_review_sessions WHERE user_id=? AND ended_at IS NOT NULL;"
+                let _frSql = """
+                    SELECT SUM(cards_reviewed)
+                    FROM flashcard_review_sessions
+                    WHERE user_id=? AND ended_at IS NOT NULL
+                    """
                 if sqlite3_prepare_v2(_db, _frSql, -1, &_stmt, nil) == SQLITE_OK
                 {
                     sqlite3_bind_int64(_stmt, 1, _userId)
                     if sqlite3_step(_stmt) == SQLITE_ROW
                     {
-                        _fr = Int(sqlite3_column_int64(_stmt, 0))
+                        let _sumValue = sqlite3_column_int64(_stmt, 0)
+                        _fr = Int(_sumValue)
                     }
                     sqlite3_finalize(_stmt)
                 }
                 
                 // quiz
-                let _quizSql = "SELECT COALESCE(SUM(questions_total), 0) FROM quiz_sessions WHERE user_id=? AND ended_at IS NOT NULL;"
+                let _quizSql = """
+                    SELECT SUM(questions_total)
+                    FROM quiz_sessions
+                    WHERE user_id=? AND ended_at IS NOT NULL
+                    """
                 if sqlite3_prepare_v2(_db, _quizSql, -1, &_stmt, nil) == SQLITE_OK
                 {
                     sqlite3_bind_int64(_stmt, 1, _userId)
                     if sqlite3_step(_stmt) == SQLITE_ROW
                     {
-                        _quiz = Int(sqlite3_column_int64(_stmt, 0))
+                        let _sumValue = sqlite3_column_int64(_stmt, 0)
+                        _quiz = Int(_sumValue)
                     }
                     sqlite3_finalize(_stmt)
                 }
                 
                 // blocks
-                let _blocksSql = "SELECT COALESCE(SUM(questions_total), 0) FROM blocks_sessions WHERE user_id=? AND ended_at IS NOT NULL;"
+                let _blocksSql = """
+                    SELECT SUM(questions_total)
+                    FROM blocks_sessions
+                    WHERE user_id=? AND ended_at IS NOT NULL
+                    """
                 if sqlite3_prepare_v2(_db, _blocksSql, -1, &_stmt, nil) == SQLITE_OK
                 {
                     sqlite3_bind_int64(_stmt, 1, _userId)
                     if sqlite3_step(_stmt) == SQLITE_ROW
                     {
-                        _blocks = Int(sqlite3_column_int64(_stmt, 0))
+                        let _sumValue = sqlite3_column_int64(_stmt, 0)
+                        _blocks = Int(_sumValue)
                     }
                     sqlite3_finalize(_stmt)
                 }
                 
-                // memory ladder - count from ladder_round_items
-                let _mlSql = """
-                    SELECT COALESCE(COUNT(*), 0) 
-                    FROM ladder_round_items lri
-                    INNER JOIN ladder_rounds lr ON lri.round_id = lr.id
-                    INNER JOIN ladder_sessions ls ON lr.session_id = ls.id
-                    WHERE ls.user_id = ? AND ls.ended_at IS NOT NULL;
-                """
-                if sqlite3_prepare_v2(_db, _mlSql, -1, &_stmt, nil) == SQLITE_OK
+                // memory ladder - get session IDs first, then count items
+                var _mlSessionIds: [Int64] = []
+                let _getMLSessionsSQL = """
+                    SELECT id
+                    FROM ladder_sessions
+                    WHERE user_id=? AND ended_at IS NOT NULL
+                    """
+                if sqlite3_prepare_v2(_db, _getMLSessionsSQL, -1, &_stmt, nil) == SQLITE_OK
                 {
                     sqlite3_bind_int64(_stmt, 1, _userId)
-                    if sqlite3_step(_stmt) == SQLITE_ROW
+                    while sqlite3_step(_stmt) == SQLITE_ROW
                     {
-                        _memoryLadder = Int(sqlite3_column_int64(_stmt, 0))
+                        _mlSessionIds.append(sqlite3_column_int64(_stmt, 0))
                     }
                     sqlite3_finalize(_stmt)
                 }
                 
-                // tic tac toe - count remediation_count (questions asked during games)
-                let _tttSql = """
-                    SELECT COALESCE(SUM(remediation_count), 0) 
-                    FROM ttt_games tg
-                    INNER JOIN ttt_sessions ts ON tg.session_id = ts.id
-                    WHERE ts.user_id = ? AND ts.ended_at IS NOT NULL;
-                """
-                if sqlite3_prepare_v2(_db, _tttSql, -1, &_stmt, nil) == SQLITE_OK
+                // get round IDs for these sessions
+                var _mlRoundIds: [Int64] = []
+                for _sessionId in _mlSessionIds
+                {
+                    let _getRoundsSQL = """
+                        SELECT id
+                        FROM ladder_rounds
+                        WHERE session_id=?
+                        """
+                    if sqlite3_prepare_v2(_db, _getRoundsSQL, -1, &_stmt, nil) == SQLITE_OK
+                    {
+                        sqlite3_bind_int64(_stmt, 1, _sessionId)
+                        while sqlite3_step(_stmt) == SQLITE_ROW
+                        {
+                            _mlRoundIds.append(sqlite3_column_int64(_stmt, 0))
+                        }
+                        sqlite3_finalize(_stmt)
+                    }
+                }
+                
+                // count items in these rounds
+                for _roundId in _mlRoundIds
+                {
+                    let _countItemsSQL = """
+                        SELECT COUNT(*)
+                        FROM ladder_round_items
+                        WHERE round_id=?
+                        """
+                    if sqlite3_prepare_v2(_db, _countItemsSQL, -1, &_stmt, nil) == SQLITE_OK
+                    {
+                        sqlite3_bind_int64(_stmt, 1, _roundId)
+                        if sqlite3_step(_stmt) == SQLITE_ROW
+                        {
+                            _memoryLadder += Int(sqlite3_column_int64(_stmt, 0))
+                        }
+                        sqlite3_finalize(_stmt)
+                    }
+                }
+                
+                // tic tac toe - get session IDs first, then sum remediation_count
+                var _tttSessionIds: [Int64] = []
+                let _getTTTSessionsSQL = """
+                    SELECT id
+                    FROM ttt_sessions
+                    WHERE user_id=? AND ended_at IS NOT NULL
+                    """
+                if sqlite3_prepare_v2(_db, _getTTTSessionsSQL, -1, &_stmt, nil) == SQLITE_OK
                 {
                     sqlite3_bind_int64(_stmt, 1, _userId)
-                    if sqlite3_step(_stmt) == SQLITE_ROW
+                    while sqlite3_step(_stmt) == SQLITE_ROW
                     {
-                        _ticTacToe = Int(sqlite3_column_int64(_stmt, 0))
+                        _tttSessionIds.append(sqlite3_column_int64(_stmt, 0))
                     }
                     sqlite3_finalize(_stmt)
+                }
+                
+                // sum remediation_count for games in these sessions
+                for _sessionId in _tttSessionIds
+                {
+                    let _getGamesSQL = """
+                        SELECT SUM(remediation_count)
+                        FROM ttt_games
+                        WHERE session_id=?
+                        """
+                    if sqlite3_prepare_v2(_db, _getGamesSQL, -1, &_stmt, nil) == SQLITE_OK
+                    {
+                        sqlite3_bind_int64(_stmt, 1, _sessionId)
+                        if sqlite3_step(_stmt) == SQLITE_ROW
+                        {
+                            let _sumValue = sqlite3_column_int64(_stmt, 0)
+                            _ticTacToe += Int(_sumValue)
+                        }
+                        sqlite3_finalize(_stmt)
+                    }
                 }
                 
                 let _breakdown = QuestionBreakdown(

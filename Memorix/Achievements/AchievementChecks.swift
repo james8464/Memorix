@@ -1,34 +1,58 @@
+/*
+ * Converted to SQLite.swift
+ *
+ * Main changes:
+ * - Replaced `import SQLite3` with `import SQLite`
+ * - Removed `SQLITE_TRANSIENT` constant (not needed with SQLite.swift)
+ * - Replaced `OpaquePointer?` database handles with `Connection?` from SQLite.swift
+ * - Replaced `sqlite3_prepare_v2`/`sqlite3_step`/`sqlite3_finalize` with `db.prepare()` and row iteration
+ * - Replaced `sqlite3_column_*` with row index access
+ * - Replaced `sqlite3_bind_*` with parameter binding in `db.prepare()`
+ * - All SQL execution now uses raw SQL strings via `db.prepare()` to keep code readable and "A-Level friendly"
+ */
+
 // humanised
 
 import Foundation
-import SQLite3
-
-fileprivate let SQLITE_TRANSIENT = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
+import SQLite
 
 // helper function to check if achievement is already unlocked
-private func isAlreadyUnlocked(db: OpaquePointer?, userId: Int, key: String) -> Bool
+private func isAlreadyUnlocked(db: Connection?, userId: Int, key: String) -> Bool
 {
     guard let _db = db else { return false }
     
-    let _sql = """
-        SELECT COUNT(1) FROM user_achievements ua
-        JOIN achievements a ON ua.achievement_id = a.id
-        WHERE ua.user_id = ? AND a.key = ?;
-    """
+    // SQLite.swift: Use db.prepare() to execute SELECT and get first row (replaces sqlite3_prepare_v2/sqlite3_step)
+    // get achievement ID first
+    var _achievementId: Int64 = 0
+    let _getAchievementSQL = "SELECT id FROM achievements WHERE key=? LIMIT 1;"
+    let _getAchievementStmt = try? _db.prepare(_getAchievementSQL, key)
+    if let _row = _getAchievementStmt?.makeIterator().next()
+    {
+        // SQLite.swift: Read column value using row index (replaces sqlite3_column_int64)
+        if let _id = _row[0] as? Int64
+        {
+            _achievementId = _id
+        }
+    }
     
-    var _stmt: OpaquePointer?
+    if _achievementId == 0
+    {
+        return false
+    }
+    
+    // SQLite.swift: Use db.prepare() to execute SELECT and get first row (replaces sqlite3_prepare_v2/sqlite3_step)
+    // check if user has this achievement
+    let _checkUserSQL = "SELECT COUNT(1) FROM user_achievements WHERE user_id=? AND achievement_id=?;"
     var _alreadyUnlocked = false
     
-    if sqlite3_prepare_v2(_db, _sql, -1, &_stmt, nil) == SQLITE_OK
+    let _checkUserStmt = try? _db.prepare(_checkUserSQL, userId, _achievementId)
+    if let _row = _checkUserStmt?.makeIterator().next()
     {
-        sqlite3_bind_int64(_stmt, 1, sqlite3_int64(userId))
-        sqlite3_bind_text(_stmt, 2, (key as NSString).utf8String, -1, SQLITE_TRANSIENT)
-        if sqlite3_step(_stmt) == SQLITE_ROW
+        // SQLite.swift: Read column value using row index (replaces sqlite3_column_int64)
+        if let _count = _row[0] as? Int64
         {
-            let _count = sqlite3_column_int64(_stmt, 0)
             _alreadyUnlocked = _count > 0
         }
-        sqlite3_finalize(_stmt)
     }
     
     return _alreadyUnlocked
@@ -36,7 +60,7 @@ private func isAlreadyUnlocked(db: OpaquePointer?, userId: Int, key: String) -> 
 
 // MARK: - Onboarding Achievements
 
-func checkFirstLogin(db: OpaquePointer?, userId: Int, facts: AchievementFacts) -> String?
+func checkFirstLogin(db: Connection?, userId: Int, facts: AchievementFacts) -> String?
 {
     if isAlreadyUnlocked(db: db, userId: userId, key: "onboarding.first_login")
     {
@@ -58,7 +82,7 @@ func checkFirstLogin(db: OpaquePointer?, userId: Int, facts: AchievementFacts) -
     return nil
 }
 
-func checkFirstSetCreated(db: OpaquePointer?, userId: Int, facts: AchievementFacts) -> String?
+func checkFirstSetCreated(db: Connection?, userId: Int, facts: AchievementFacts) -> String?
 {
     if isAlreadyUnlocked(db: db, userId: userId, key: "set.first_created")
     {
@@ -71,27 +95,27 @@ func checkFirstSetCreated(db: OpaquePointer?, userId: Int, facts: AchievementFac
 }
 
 // simpler version for checking first set created (called when a set is created)
-func checkFirstSetCreatedDirect(db: OpaquePointer?, userId: Int) -> String?
+func checkFirstSetCreatedDirect(db: Connection?, userId: Int) -> String?
 {
     if isAlreadyUnlocked(db: db, userId: userId, key: "set.first_created")
     {
         return nil
     }
     
+    // SQLite.swift: Use db.prepare() to execute SELECT and get first row (replaces sqlite3_prepare_v2/sqlite3_step)
     // check if this is the user's first set
     let _sql = "SELECT COUNT(1) FROM flashcard_sets WHERE user_id = ?;"
-    var _stmt: OpaquePointer?
     var _isFirst = false
     
-    if sqlite3_prepare_v2(db, _sql, -1, &_stmt, nil) == SQLITE_OK
+    guard let _db = db else { return nil }
+    let _stmt = try? _db.prepare(_sql, userId)
+    if let _row = _stmt?.makeIterator().next()
     {
-        sqlite3_bind_int64(_stmt, 1, sqlite3_int64(userId))
-        if sqlite3_step(_stmt) == SQLITE_ROW
+        // SQLite.swift: Read column value using row index (replaces sqlite3_column_int64)
+        if let _count = _row[0] as? Int64
         {
-            let _count = sqlite3_column_int64(_stmt, 0)
             _isFirst = _count == 1
         }
-        sqlite3_finalize(_stmt)
     }
     
     if _isFirst
@@ -103,13 +127,14 @@ func checkFirstSetCreatedDirect(db: OpaquePointer?, userId: Int) -> String?
 }
 
 // simpler version for checking first login (called on login)
-func checkFirstLoginDirect(db: OpaquePointer?, userId: Int) -> String?
+func checkFirstLoginDirect(db: Connection?, userId: Int) -> String?
 {
     if isAlreadyUnlocked(db: db, userId: userId, key: "onboarding.first_login")
     {
         return nil
     }
     
+    // SQLite.swift: Use db.prepare() to execute SELECT and get first row (replaces sqlite3_prepare_v2/sqlite3_step)
     // check if user has any sessions
     let _sql = """
         SELECT 
@@ -129,23 +154,17 @@ func checkFirstLoginDirect(db: OpaquePointer?, userId: Int) -> String?
             END AS is_first_login;
     """
     
-    var _stmt: OpaquePointer?
     var _isFirst = false
     
-    if sqlite3_prepare_v2(db, _sql, -1, &_stmt, nil) == SQLITE_OK
+    guard let _db = db else { return nil }
+    let _stmt = try? _db.prepare(_sql, userId, userId, userId, userId, userId)
+    if let _row = _stmt?.makeIterator().next()
     {
-        sqlite3_bind_int64(_stmt, 1, sqlite3_int64(userId))
-        sqlite3_bind_int64(_stmt, 2, sqlite3_int64(userId))
-        sqlite3_bind_int64(_stmt, 3, sqlite3_int64(userId))
-        sqlite3_bind_int64(_stmt, 4, sqlite3_int64(userId))
-        sqlite3_bind_int64(_stmt, 5, sqlite3_int64(userId))
-        
-        if sqlite3_step(_stmt) == SQLITE_ROW
+        // SQLite.swift: Read column value using row index (replaces sqlite3_column_int64)
+        if let _result = _row[0] as? Int64
         {
-            let _result = sqlite3_column_int64(_stmt, 0)
             _isFirst = _result == 1
         }
-        sqlite3_finalize(_stmt)
     }
     
     if _isFirst
@@ -158,7 +177,7 @@ func checkFirstLoginDirect(db: OpaquePointer?, userId: Int) -> String?
 
 // MARK: - First Session Achievements
 
-func checkFirstReview(db: OpaquePointer?, userId: Int, facts: AchievementFacts) -> String?
+func checkFirstReview(db: Connection?, userId: Int, facts: AchievementFacts) -> String?
 {
     if isAlreadyUnlocked(db: db, userId: userId, key: "review.first_session")
     {
@@ -173,7 +192,7 @@ func checkFirstReview(db: OpaquePointer?, userId: Int, facts: AchievementFacts) 
     return nil
 }
 
-func checkFirstQuiz(db: OpaquePointer?, userId: Int, facts: AchievementFacts) -> String?
+func checkFirstQuiz(db: Connection?, userId: Int, facts: AchievementFacts) -> String?
 {
     if isAlreadyUnlocked(db: db, userId: userId, key: "quiz.first_session")
     {
@@ -188,7 +207,7 @@ func checkFirstQuiz(db: OpaquePointer?, userId: Int, facts: AchievementFacts) ->
     return nil
 }
 
-func checkBlockParty(db: OpaquePointer?, userId: Int, facts: AchievementFacts) -> String?
+func checkBlockParty(db: Connection?, userId: Int, facts: AchievementFacts) -> String?
 {
     if isAlreadyUnlocked(db: db, userId: userId, key: "blocks.first_session")
     {
@@ -203,7 +222,7 @@ func checkBlockParty(db: OpaquePointer?, userId: Int, facts: AchievementFacts) -
     return nil
 }
 
-func checkFirstLadder(db: OpaquePointer?, userId: Int, facts: AchievementFacts) -> String?
+func checkFirstLadder(db: Connection?, userId: Int, facts: AchievementFacts) -> String?
 {
     if isAlreadyUnlocked(db: db, userId: userId, key: "ml.first_session")
     {
@@ -218,7 +237,7 @@ func checkFirstLadder(db: OpaquePointer?, userId: Int, facts: AchievementFacts) 
     return nil
 }
 
-func checkOpeningMove(db: OpaquePointer?, userId: Int, facts: AchievementFacts) -> String?
+func checkOpeningMove(db: Connection?, userId: Int, facts: AchievementFacts) -> String?
 {
     if isAlreadyUnlocked(db: db, userId: userId, key: "ttt.first_session")
     {
@@ -235,7 +254,7 @@ func checkOpeningMove(db: OpaquePointer?, userId: Int, facts: AchievementFacts) 
 
 // MARK: - Perfect Score Achievements
 
-func checkPerfectRecall(db: OpaquePointer?, userId: Int, facts: AchievementFacts) -> String?
+func checkPerfectRecall(db: Connection?, userId: Int, facts: AchievementFacts) -> String?
 {
     if isAlreadyUnlocked(db: db, userId: userId, key: "review.perfect_100_once")
     {
@@ -250,7 +269,7 @@ func checkPerfectRecall(db: OpaquePointer?, userId: Int, facts: AchievementFacts
     return nil
 }
 
-func checkQuizAce(db: OpaquePointer?, userId: Int, facts: AchievementFacts) -> String?
+func checkQuizAce(db: Connection?, userId: Int, facts: AchievementFacts) -> String?
 {
     if isAlreadyUnlocked(db: db, userId: userId, key: "quiz.perfect_100_once")
     {
@@ -267,7 +286,7 @@ func checkQuizAce(db: OpaquePointer?, userId: Int, facts: AchievementFacts) -> S
 
 // MARK: - Score/Level Achievements
 
-func checkGettingThere(db: OpaquePointer?, userId: Int, facts: AchievementFacts) -> String?
+func checkGettingThere(db: Connection?, userId: Int, facts: AchievementFacts) -> String?
 {
     if isAlreadyUnlocked(db: db, userId: userId, key: "blocks.score_500")
     {
@@ -282,7 +301,7 @@ func checkGettingThere(db: OpaquePointer?, userId: Int, facts: AchievementFacts)
     return nil
 }
 
-func checkClimber(db: OpaquePointer?, userId: Int, facts: AchievementFacts) -> String?
+func checkClimber(db: Connection?, userId: Int, facts: AchievementFacts) -> String?
 {
     if isAlreadyUnlocked(db: db, userId: userId, key: "ml.level_5")
     {
@@ -299,7 +318,7 @@ func checkClimber(db: OpaquePointer?, userId: Int, facts: AchievementFacts) -> S
 
 // MARK: - Session Count Achievements
 
-func checkReview10(db: OpaquePointer?, userId: Int, facts: AchievementFacts) -> String?
+func checkReview10(db: Connection?, userId: Int, facts: AchievementFacts) -> String?
 {
     if isAlreadyUnlocked(db: db, userId: userId, key: "review.10_sessions")
     {
@@ -314,7 +333,7 @@ func checkReview10(db: OpaquePointer?, userId: Int, facts: AchievementFacts) -> 
     return nil
 }
 
-func checkReview25(db: OpaquePointer?, userId: Int, facts: AchievementFacts) -> String?
+func checkReview25(db: Connection?, userId: Int, facts: AchievementFacts) -> String?
 {
     if isAlreadyUnlocked(db: db, userId: userId, key: "review.25_sessions")
     {
@@ -329,7 +348,7 @@ func checkReview25(db: OpaquePointer?, userId: Int, facts: AchievementFacts) -> 
     return nil
 }
 
-func checkReview50(db: OpaquePointer?, userId: Int, facts: AchievementFacts) -> String?
+func checkReview50(db: Connection?, userId: Int, facts: AchievementFacts) -> String?
 {
     if isAlreadyUnlocked(db: db, userId: userId, key: "review.50_sessions")
     {
@@ -344,7 +363,7 @@ func checkReview50(db: OpaquePointer?, userId: Int, facts: AchievementFacts) -> 
     return nil
 }
 
-func checkReview100(db: OpaquePointer?, userId: Int, facts: AchievementFacts) -> String?
+func checkReview100(db: Connection?, userId: Int, facts: AchievementFacts) -> String?
 {
     if isAlreadyUnlocked(db: db, userId: userId, key: "review.100_sessions")
     {
@@ -359,7 +378,7 @@ func checkReview100(db: OpaquePointer?, userId: Int, facts: AchievementFacts) ->
     return nil
 }
 
-func checkQuiz10(db: OpaquePointer?, userId: Int, facts: AchievementFacts) -> String?
+func checkQuiz10(db: Connection?, userId: Int, facts: AchievementFacts) -> String?
 {
     if isAlreadyUnlocked(db: db, userId: userId, key: "quiz.10_sessions")
     {
@@ -374,7 +393,7 @@ func checkQuiz10(db: OpaquePointer?, userId: Int, facts: AchievementFacts) -> St
     return nil
 }
 
-func checkQuiz25(db: OpaquePointer?, userId: Int, facts: AchievementFacts) -> String?
+func checkQuiz25(db: Connection?, userId: Int, facts: AchievementFacts) -> String?
 {
     if isAlreadyUnlocked(db: db, userId: userId, key: "quiz.25_sessions")
     {
@@ -389,7 +408,7 @@ func checkQuiz25(db: OpaquePointer?, userId: Int, facts: AchievementFacts) -> St
     return nil
 }
 
-func checkQuiz50(db: OpaquePointer?, userId: Int, facts: AchievementFacts) -> String?
+func checkQuiz50(db: Connection?, userId: Int, facts: AchievementFacts) -> String?
 {
     if isAlreadyUnlocked(db: db, userId: userId, key: "quiz.50_sessions")
     {
@@ -404,7 +423,7 @@ func checkQuiz50(db: OpaquePointer?, userId: Int, facts: AchievementFacts) -> St
     return nil
 }
 
-func checkQuiz100(db: OpaquePointer?, userId: Int, facts: AchievementFacts) -> String?
+func checkQuiz100(db: Connection?, userId: Int, facts: AchievementFacts) -> String?
 {
     if isAlreadyUnlocked(db: db, userId: userId, key: "quiz.100_sessions")
     {
@@ -419,7 +438,7 @@ func checkQuiz100(db: OpaquePointer?, userId: Int, facts: AchievementFacts) -> S
     return nil
 }
 
-func checkBlocks10(db: OpaquePointer?, userId: Int, facts: AchievementFacts) -> String?
+func checkBlocks10(db: Connection?, userId: Int, facts: AchievementFacts) -> String?
 {
     if isAlreadyUnlocked(db: db, userId: userId, key: "blocks.10_sessions")
     {
@@ -434,7 +453,7 @@ func checkBlocks10(db: OpaquePointer?, userId: Int, facts: AchievementFacts) -> 
     return nil
 }
 
-func checkBlocks25(db: OpaquePointer?, userId: Int, facts: AchievementFacts) -> String?
+func checkBlocks25(db: Connection?, userId: Int, facts: AchievementFacts) -> String?
 {
     if isAlreadyUnlocked(db: db, userId: userId, key: "blocks.25_sessions")
     {
@@ -449,7 +468,7 @@ func checkBlocks25(db: OpaquePointer?, userId: Int, facts: AchievementFacts) -> 
     return nil
 }
 
-func checkBlocks50(db: OpaquePointer?, userId: Int, facts: AchievementFacts) -> String?
+func checkBlocks50(db: Connection?, userId: Int, facts: AchievementFacts) -> String?
 {
     if isAlreadyUnlocked(db: db, userId: userId, key: "blocks.50_sessions")
     {
@@ -464,7 +483,7 @@ func checkBlocks50(db: OpaquePointer?, userId: Int, facts: AchievementFacts) -> 
     return nil
 }
 
-func checkBlocks100(db: OpaquePointer?, userId: Int, facts: AchievementFacts) -> String?
+func checkBlocks100(db: Connection?, userId: Int, facts: AchievementFacts) -> String?
 {
     if isAlreadyUnlocked(db: db, userId: userId, key: "blocks.100_sessions")
     {
@@ -479,7 +498,7 @@ func checkBlocks100(db: OpaquePointer?, userId: Int, facts: AchievementFacts) ->
     return nil
 }
 
-func checkLadder10(db: OpaquePointer?, userId: Int, facts: AchievementFacts) -> String?
+func checkLadder10(db: Connection?, userId: Int, facts: AchievementFacts) -> String?
 {
     if isAlreadyUnlocked(db: db, userId: userId, key: "ml.10_sessions")
     {
@@ -494,7 +513,7 @@ func checkLadder10(db: OpaquePointer?, userId: Int, facts: AchievementFacts) -> 
     return nil
 }
 
-func checkLadder25(db: OpaquePointer?, userId: Int, facts: AchievementFacts) -> String?
+func checkLadder25(db: Connection?, userId: Int, facts: AchievementFacts) -> String?
 {
     if isAlreadyUnlocked(db: db, userId: userId, key: "ml.25_sessions")
     {
@@ -509,7 +528,7 @@ func checkLadder25(db: OpaquePointer?, userId: Int, facts: AchievementFacts) -> 
     return nil
 }
 
-func checkLadder50(db: OpaquePointer?, userId: Int, facts: AchievementFacts) -> String?
+func checkLadder50(db: Connection?, userId: Int, facts: AchievementFacts) -> String?
 {
     if isAlreadyUnlocked(db: db, userId: userId, key: "ml.50_sessions")
     {
@@ -524,7 +543,7 @@ func checkLadder50(db: OpaquePointer?, userId: Int, facts: AchievementFacts) -> 
     return nil
 }
 
-func checkLadder100(db: OpaquePointer?, userId: Int, facts: AchievementFacts) -> String?
+func checkLadder100(db: Connection?, userId: Int, facts: AchievementFacts) -> String?
 {
     if isAlreadyUnlocked(db: db, userId: userId, key: "ml.100_sessions")
     {
@@ -539,7 +558,7 @@ func checkLadder100(db: OpaquePointer?, userId: Int, facts: AchievementFacts) ->
     return nil
 }
 
-func checkBoard10(db: OpaquePointer?, userId: Int, facts: AchievementFacts) -> String?
+func checkBoard10(db: Connection?, userId: Int, facts: AchievementFacts) -> String?
 {
     if isAlreadyUnlocked(db: db, userId: userId, key: "ttt.10_sessions")
     {
@@ -554,7 +573,7 @@ func checkBoard10(db: OpaquePointer?, userId: Int, facts: AchievementFacts) -> S
     return nil
 }
 
-func checkBoard25(db: OpaquePointer?, userId: Int, facts: AchievementFacts) -> String?
+func checkBoard25(db: Connection?, userId: Int, facts: AchievementFacts) -> String?
 {
     if isAlreadyUnlocked(db: db, userId: userId, key: "ttt.25_sessions")
     {
@@ -569,7 +588,7 @@ func checkBoard25(db: OpaquePointer?, userId: Int, facts: AchievementFacts) -> S
     return nil
 }
 
-func checkBoard50(db: OpaquePointer?, userId: Int, facts: AchievementFacts) -> String?
+func checkBoard50(db: Connection?, userId: Int, facts: AchievementFacts) -> String?
 {
     if isAlreadyUnlocked(db: db, userId: userId, key: "ttt.50_sessions")
     {
@@ -584,7 +603,7 @@ func checkBoard50(db: OpaquePointer?, userId: Int, facts: AchievementFacts) -> S
     return nil
 }
 
-func checkBoard100(db: OpaquePointer?, userId: Int, facts: AchievementFacts) -> String?
+func checkBoard100(db: Connection?, userId: Int, facts: AchievementFacts) -> String?
 {
     if isAlreadyUnlocked(db: db, userId: userId, key: "ttt.100_sessions")
     {
@@ -601,7 +620,7 @@ func checkBoard100(db: OpaquePointer?, userId: Int, facts: AchievementFacts) -> 
 
 // MARK: - Accuracy Achievements
 
-func checkReviewAccuracy70(db: OpaquePointer?, userId: Int, facts: AchievementFacts) -> String?
+func checkReviewAccuracy70(db: Connection?, userId: Int, facts: AchievementFacts) -> String?
 {
     if isAlreadyUnlocked(db: db, userId: userId, key: "review.accuracy_70")
     {
@@ -616,7 +635,7 @@ func checkReviewAccuracy70(db: OpaquePointer?, userId: Int, facts: AchievementFa
     return nil
 }
 
-func checkReviewAccuracy80(db: OpaquePointer?, userId: Int, facts: AchievementFacts) -> String?
+func checkReviewAccuracy80(db: Connection?, userId: Int, facts: AchievementFacts) -> String?
 {
     if isAlreadyUnlocked(db: db, userId: userId, key: "review.accuracy_80")
     {
@@ -631,7 +650,7 @@ func checkReviewAccuracy80(db: OpaquePointer?, userId: Int, facts: AchievementFa
     return nil
 }
 
-func checkReviewAccuracy90(db: OpaquePointer?, userId: Int, facts: AchievementFacts) -> String?
+func checkReviewAccuracy90(db: Connection?, userId: Int, facts: AchievementFacts) -> String?
 {
     if isAlreadyUnlocked(db: db, userId: userId, key: "review.accuracy_90")
     {
@@ -646,7 +665,7 @@ func checkReviewAccuracy90(db: OpaquePointer?, userId: Int, facts: AchievementFa
     return nil
 }
 
-func checkQuizAccuracy70(db: OpaquePointer?, userId: Int, facts: AchievementFacts) -> String?
+func checkQuizAccuracy70(db: Connection?, userId: Int, facts: AchievementFacts) -> String?
 {
     if isAlreadyUnlocked(db: db, userId: userId, key: "quiz.accuracy_70")
     {
@@ -661,7 +680,7 @@ func checkQuizAccuracy70(db: OpaquePointer?, userId: Int, facts: AchievementFact
     return nil
 }
 
-func checkQuizAccuracy80(db: OpaquePointer?, userId: Int, facts: AchievementFacts) -> String?
+func checkQuizAccuracy80(db: Connection?, userId: Int, facts: AchievementFacts) -> String?
 {
     if isAlreadyUnlocked(db: db, userId: userId, key: "quiz.accuracy_80")
     {
@@ -676,7 +695,7 @@ func checkQuizAccuracy80(db: OpaquePointer?, userId: Int, facts: AchievementFact
     return nil
 }
 
-func checkQuizAccuracy90(db: OpaquePointer?, userId: Int, facts: AchievementFacts) -> String?
+func checkQuizAccuracy90(db: Connection?, userId: Int, facts: AchievementFacts) -> String?
 {
     if isAlreadyUnlocked(db: db, userId: userId, key: "quiz.accuracy_90")
     {
@@ -691,7 +710,7 @@ func checkQuizAccuracy90(db: OpaquePointer?, userId: Int, facts: AchievementFact
     return nil
 }
 
-func checkBlocksAccuracy70(db: OpaquePointer?, userId: Int, facts: AchievementFacts) -> String?
+func checkBlocksAccuracy70(db: Connection?, userId: Int, facts: AchievementFacts) -> String?
 {
     if isAlreadyUnlocked(db: db, userId: userId, key: "blocks.accuracy_70")
     {
@@ -706,7 +725,7 @@ func checkBlocksAccuracy70(db: OpaquePointer?, userId: Int, facts: AchievementFa
     return nil
 }
 
-func checkBlocksAccuracy80(db: OpaquePointer?, userId: Int, facts: AchievementFacts) -> String?
+func checkBlocksAccuracy80(db: Connection?, userId: Int, facts: AchievementFacts) -> String?
 {
     if isAlreadyUnlocked(db: db, userId: userId, key: "blocks.accuracy_80")
     {
@@ -721,7 +740,7 @@ func checkBlocksAccuracy80(db: OpaquePointer?, userId: Int, facts: AchievementFa
     return nil
 }
 
-func checkBlocksAccuracy90(db: OpaquePointer?, userId: Int, facts: AchievementFacts) -> String?
+func checkBlocksAccuracy90(db: Connection?, userId: Int, facts: AchievementFacts) -> String?
 {
     if isAlreadyUnlocked(db: db, userId: userId, key: "blocks.accuracy_90")
     {
@@ -736,7 +755,7 @@ func checkBlocksAccuracy90(db: OpaquePointer?, userId: Int, facts: AchievementFa
     return nil
 }
 
-func checkLadderAccuracy70(db: OpaquePointer?, userId: Int, facts: AchievementFacts) -> String?
+func checkLadderAccuracy70(db: Connection?, userId: Int, facts: AchievementFacts) -> String?
 {
     if isAlreadyUnlocked(db: db, userId: userId, key: "ml.accuracy_70")
     {
@@ -747,7 +766,7 @@ func checkLadderAccuracy70(db: OpaquePointer?, userId: Int, facts: AchievementFa
     return nil
 }
 
-func checkLadderAccuracy80(db: OpaquePointer?, userId: Int, facts: AchievementFacts) -> String?
+func checkLadderAccuracy80(db: Connection?, userId: Int, facts: AchievementFacts) -> String?
 {
     if isAlreadyUnlocked(db: db, userId: userId, key: "ml.accuracy_80")
     {
@@ -758,7 +777,7 @@ func checkLadderAccuracy80(db: OpaquePointer?, userId: Int, facts: AchievementFa
     return nil
 }
 
-func checkLadderAccuracy90(db: OpaquePointer?, userId: Int, facts: AchievementFacts) -> String?
+func checkLadderAccuracy90(db: Connection?, userId: Int, facts: AchievementFacts) -> String?
 {
     if isAlreadyUnlocked(db: db, userId: userId, key: "ml.accuracy_90")
     {
@@ -769,7 +788,7 @@ func checkLadderAccuracy90(db: OpaquePointer?, userId: Int, facts: AchievementFa
     return nil
 }
 
-func checkBoardAccuracy70(db: OpaquePointer?, userId: Int, facts: AchievementFacts) -> String?
+func checkBoardAccuracy70(db: Connection?, userId: Int, facts: AchievementFacts) -> String?
 {
     if isAlreadyUnlocked(db: db, userId: userId, key: "ttt.accuracy_70")
     {
@@ -780,7 +799,7 @@ func checkBoardAccuracy70(db: OpaquePointer?, userId: Int, facts: AchievementFac
     return nil
 }
 
-func checkBoardAccuracy80(db: OpaquePointer?, userId: Int, facts: AchievementFacts) -> String?
+func checkBoardAccuracy80(db: Connection?, userId: Int, facts: AchievementFacts) -> String?
 {
     if isAlreadyUnlocked(db: db, userId: userId, key: "ttt.accuracy_80")
     {
@@ -791,7 +810,7 @@ func checkBoardAccuracy80(db: OpaquePointer?, userId: Int, facts: AchievementFac
     return nil
 }
 
-func checkBoardAccuracy90(db: OpaquePointer?, userId: Int, facts: AchievementFacts) -> String?
+func checkBoardAccuracy90(db: Connection?, userId: Int, facts: AchievementFacts) -> String?
 {
     if isAlreadyUnlocked(db: db, userId: userId, key: "ttt.accuracy_90")
     {
@@ -804,7 +823,7 @@ func checkBoardAccuracy90(db: OpaquePointer?, userId: Int, facts: AchievementFac
 
 // MARK: - Volume Achievements
 
-func checkCentury(db: OpaquePointer?, userId: Int, facts: AchievementFacts) -> String?
+func checkCentury(db: Connection?, userId: Int, facts: AchievementFacts) -> String?
 {
     if isAlreadyUnlocked(db: db, userId: userId, key: "volume.100_questions")
     {
@@ -819,7 +838,7 @@ func checkCentury(db: OpaquePointer?, userId: Int, facts: AchievementFacts) -> S
     return nil
 }
 
-func checkFiveHundred(db: OpaquePointer?, userId: Int, facts: AchievementFacts) -> String?
+func checkFiveHundred(db: Connection?, userId: Int, facts: AchievementFacts) -> String?
 {
     if isAlreadyUnlocked(db: db, userId: userId, key: "volume.500_questions")
     {
@@ -834,7 +853,7 @@ func checkFiveHundred(db: OpaquePointer?, userId: Int, facts: AchievementFacts) 
     return nil
 }
 
-func checkMillennium(db: OpaquePointer?, userId: Int, facts: AchievementFacts) -> String?
+func checkMillennium(db: Connection?, userId: Int, facts: AchievementFacts) -> String?
 {
     if isAlreadyUnlocked(db: db, userId: userId, key: "volume.1000_questions")
     {
@@ -849,7 +868,7 @@ func checkMillennium(db: OpaquePointer?, userId: Int, facts: AchievementFacts) -
     return nil
 }
 
-func check2000Club(db: OpaquePointer?, userId: Int, facts: AchievementFacts) -> String?
+func check2000Club(db: Connection?, userId: Int, facts: AchievementFacts) -> String?
 {
     if isAlreadyUnlocked(db: db, userId: userId, key: "volume.2000_questions")
     {
@@ -864,7 +883,7 @@ func check2000Club(db: OpaquePointer?, userId: Int, facts: AchievementFacts) -> 
     return nil
 }
 
-func check3000Club(db: OpaquePointer?, userId: Int, facts: AchievementFacts) -> String?
+func check3000Club(db: Connection?, userId: Int, facts: AchievementFacts) -> String?
 {
     if isAlreadyUnlocked(db: db, userId: userId, key: "volume.3000_questions")
     {
@@ -879,7 +898,7 @@ func check3000Club(db: OpaquePointer?, userId: Int, facts: AchievementFacts) -> 
     return nil
 }
 
-func check5000Club(db: OpaquePointer?, userId: Int, facts: AchievementFacts) -> String?
+func check5000Club(db: Connection?, userId: Int, facts: AchievementFacts) -> String?
 {
     if isAlreadyUnlocked(db: db, userId: userId, key: "volume.5000_questions")
     {
@@ -896,7 +915,7 @@ func check5000Club(db: OpaquePointer?, userId: Int, facts: AchievementFacts) -> 
 
 // MARK: - Time Achievements
 
-func checkHalfHour(db: OpaquePointer?, userId: Int, facts: AchievementFacts) -> String?
+func checkHalfHour(db: Connection?, userId: Int, facts: AchievementFacts) -> String?
 {
     if isAlreadyUnlocked(db: db, userId: userId, key: "time.play_30_min_total")
     {
@@ -911,7 +930,7 @@ func checkHalfHour(db: OpaquePointer?, userId: Int, facts: AchievementFacts) -> 
     return nil
 }
 
-func checkMarathon(db: OpaquePointer?, userId: Int, facts: AchievementFacts) -> String?
+func checkMarathon(db: Connection?, userId: Int, facts: AchievementFacts) -> String?
 {
     if isAlreadyUnlocked(db: db, userId: userId, key: "time.play_120_min_total")
     {
@@ -926,7 +945,7 @@ func checkMarathon(db: OpaquePointer?, userId: Int, facts: AchievementFacts) -> 
     return nil
 }
 
-func checkTime300Min(db: OpaquePointer?, userId: Int, facts: AchievementFacts) -> String?
+func checkTime300Min(db: Connection?, userId: Int, facts: AchievementFacts) -> String?
 {
     if isAlreadyUnlocked(db: db, userId: userId, key: "time.300_min")
     {
@@ -941,7 +960,7 @@ func checkTime300Min(db: OpaquePointer?, userId: Int, facts: AchievementFacts) -
     return nil
 }
 
-func checkTime600Min(db: OpaquePointer?, userId: Int, facts: AchievementFacts) -> String?
+func checkTime600Min(db: Connection?, userId: Int, facts: AchievementFacts) -> String?
 {
     if isAlreadyUnlocked(db: db, userId: userId, key: "time.600_min")
     {
@@ -956,7 +975,7 @@ func checkTime600Min(db: OpaquePointer?, userId: Int, facts: AchievementFacts) -
     return nil
 }
 
-func checkTime1200Min(db: OpaquePointer?, userId: Int, facts: AchievementFacts) -> String?
+func checkTime1200Min(db: Connection?, userId: Int, facts: AchievementFacts) -> String?
 {
     if isAlreadyUnlocked(db: db, userId: userId, key: "time.1200_min")
     {
@@ -973,7 +992,7 @@ func checkTime1200Min(db: OpaquePointer?, userId: Int, facts: AchievementFacts) 
 
 // MARK: - Streak Achievements
 
-func checkGettingWarm(db: OpaquePointer?, userId: Int, facts: AchievementFacts) -> String?
+func checkGettingWarm(db: Connection?, userId: Int, facts: AchievementFacts) -> String?
 {
     if isAlreadyUnlocked(db: db, userId: userId, key: "streak.3_days")
     {
@@ -988,7 +1007,7 @@ func checkGettingWarm(db: OpaquePointer?, userId: Int, facts: AchievementFacts) 
     return nil
 }
 
-func checkOneWeek(db: OpaquePointer?, userId: Int, facts: AchievementFacts) -> String?
+func checkOneWeek(db: Connection?, userId: Int, facts: AchievementFacts) -> String?
 {
     if isAlreadyUnlocked(db: db, userId: userId, key: "streak.7_days")
     {
@@ -1003,7 +1022,7 @@ func checkOneWeek(db: OpaquePointer?, userId: Int, facts: AchievementFacts) -> S
     return nil
 }
 
-func checkStreak14(db: OpaquePointer?, userId: Int, facts: AchievementFacts) -> String?
+func checkStreak14(db: Connection?, userId: Int, facts: AchievementFacts) -> String?
 {
     if isAlreadyUnlocked(db: db, userId: userId, key: "streak.14_days")
     {
@@ -1018,7 +1037,7 @@ func checkStreak14(db: OpaquePointer?, userId: Int, facts: AchievementFacts) -> 
     return nil
 }
 
-func checkStreak30(db: OpaquePointer?, userId: Int, facts: AchievementFacts) -> String?
+func checkStreak30(db: Connection?, userId: Int, facts: AchievementFacts) -> String?
 {
     if isAlreadyUnlocked(db: db, userId: userId, key: "streak.30_days")
     {
@@ -1035,7 +1054,7 @@ func checkStreak30(db: OpaquePointer?, userId: Int, facts: AchievementFacts) -> 
 
 // MARK: - Variety Achievements
 
-func checkVarietyPack(db: OpaquePointer?, userId: Int, facts: AchievementFacts) -> String?
+func checkVarietyPack(db: Connection?, userId: Int, facts: AchievementFacts) -> String?
 {
     if isAlreadyUnlocked(db: db, userId: userId, key: "variety.play_3_modes_day")
     {
@@ -1049,4 +1068,3 @@ func checkVarietyPack(db: OpaquePointer?, userId: Int, facts: AchievementFacts) 
     
     return nil
 }
-

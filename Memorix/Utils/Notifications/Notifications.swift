@@ -202,11 +202,116 @@ final class NotificationScheduler
     private var notificationCounts: [String: Int] = [:]
     private let countsKey = "com.memorix.notificationCounts"
     
+    // cache for notification messages
+    private var messageCache: [String: [String]] = [:]
+    
     private init()
     {
         loadNotificationCounts()
         setupNotificationCategories()
         cleanupOldCounts()
+    }
+    
+    // load notification messages from file
+    private func loadNotificationMessages(filename: String) -> [String]
+    {
+        // check cache first
+        if let cached = messageCache[filename]
+        {
+            return cached
+        }
+        
+        var url: URL?
+        
+        // try bundle resource first (production)
+        if let bundleUrl = Bundle.main.url(forResource: filename, withExtension: "txt", subdirectory: "Utils/Notifications")
+        {
+            url = bundleUrl
+        }
+        else if let bundleUrl = Bundle.main.url(forResource: filename, withExtension: "txt")
+        {
+            // try without subdirectory
+            url = bundleUrl
+        }
+        else
+        {
+            // fallback to file system path (for development)
+            // try relative to bundle resource path
+            if let resourcePath = Bundle.main.resourcePath
+            {
+                let filePath = (resourcePath as NSString).appendingPathComponent("Utils/Notifications/\(filename).txt")
+                if FileManager.default.fileExists(atPath: filePath)
+                {
+                    url = URL(fileURLWithPath: filePath)
+                }
+            }
+            
+            // if still not found, try relative to source code (development)
+            if url == nil
+            {
+                let currentFile = (#file as NSString).deletingLastPathComponent
+                let sourcePath = (currentFile as NSString).appendingPathComponent("Notifications/\(filename).txt")
+                if FileManager.default.fileExists(atPath: sourcePath)
+                {
+                    url = URL(fileURLWithPath: sourcePath)
+                }
+            }
+        }
+        
+        guard let fileUrl = url else
+        {
+            // fallback to default messages if file not found
+            return []
+        }
+        
+        do
+        {
+            let content = try String(contentsOf: fileUrl, encoding: .utf8)
+            let messages = content.components(separatedBy: .newlines)
+                .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+                .filter { !$0.isEmpty }
+            
+            // cache the messages
+            messageCache[filename] = messages
+            return messages
+        }
+        catch
+        {
+            return []
+        }
+    }
+    
+    // get a random notification message from file
+    private func getRandomMessage(filename: String, replacePlaceholders: [String: String] = [:]) -> String
+    {
+        let messages = loadNotificationMessages(filename: filename)
+        
+        guard !messages.isEmpty else
+        {
+            // return default fallback message
+            switch filename
+            {
+            case "daily_study_reminder":
+                return "Don't forget to review your flashcards today"
+            case "streak_reminder_scheduled":
+                return "Complete a study session today to keep your streak alive"
+            case "streak_reminder_sent":
+                return "Study now to keep your streak going!"
+            default:
+                return ""
+            }
+        }
+        
+        let randomIndex = Int.random(in: 0..<messages.count)
+        var message = messages[randomIndex]
+        
+        // replace placeholders
+        for (key, value) in replacePlaceholders
+        {
+            message = message.replacingOccurrences(of: "{\(key)}", with: value)
+        }
+        
+        return message
     }
     
     // set up notification categories for actions
@@ -405,7 +510,7 @@ final class NotificationScheduler
             
             let _content = UNMutableNotificationContent()
             _content.title = "Time to Study! 📚"
-            _content.body = "Don't forget to review your flashcards today"
+            _content.body = self.getRandomMessage(filename: "daily_study_reminder")
             _content.sound = .default
             _content.categoryIdentifier = "STUDY_REMINDER"
             // Note: hiddenPreviewsBodyPlaceholder is iOS-only, not available on macOS
@@ -447,6 +552,14 @@ final class NotificationScheduler
             return
         }
         
+        // check if user has an active streak before scheduling
+        let _currentStreak = StreakTracker.shared.getStreak(userId: userId)
+        if _currentStreak <= 0
+        {
+            // user has no streak, don't schedule streak reminder
+            return
+        }
+        
         // schedule for 8 PM daily to check if user hasn't studied
         var _dateComponents = DateComponents()
         _dateComponents.hour = 20 // 8 PM
@@ -456,7 +569,7 @@ final class NotificationScheduler
         
         let _content = UNMutableNotificationContent()
         _content.title = "Maintain Your Streak! 🔥"
-        _content.body = "Complete a study session today to keep your streak alive"
+        _content.body = self.getRandomMessage(filename: "streak_reminder_scheduled")
         _content.sound = .default
         _content.categoryIdentifier = "STUDY_REMINDER"
         // Note: hiddenPreviewsBodyPlaceholder is iOS-only, not available on macOS
@@ -502,7 +615,10 @@ final class NotificationScheduler
         // customize message based on current streak
         if currentStreak > 0
         {
-            _content.body = "You have a \(currentStreak)-day streak. Study now to keep it going!"
+            _content.body = self.getRandomMessage(
+                filename: "streak_reminder_sent",
+                replacePlaceholders: ["streak": String(currentStreak)]
+            )
         }
         else
         {
@@ -641,6 +757,15 @@ class MemorixNotificationDelegate: NSObject, UNUserNotificationCenterDelegate
             if _activeDays.contains(_today)
             {
                 // user already did their streak today, don't show notification
+                completionHandler([])
+                return
+            }
+            
+            // check if user has an active streak
+            let _currentStreak = StreakTracker.shared.getStreak(userId: _userId)
+            if _currentStreak <= 0
+            {
+                // user has no streak, don't show streak reminder notification
                 completionHandler([])
                 return
             }
