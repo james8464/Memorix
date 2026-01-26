@@ -1,192 +1,123 @@
-// humanised
-
 import Foundation
 import AppKit
 import AVFoundation
 import AVKit
 
-// cache for preloaded media to avoid reloading on each display
-class MediaCache
-{
-    private var _imageCache: [String: NSImage] = [:]
-    private var _audioCache: [String: AVAudioPlayer] = [:]
-    private var _videoCache: [String: AVPlayer] = [:]
-    private var _mediaTypeCache: [String: MediaType] = [:]
-    private var _loadingPaths: Set<String> = []
-    
-    enum MediaType
-    {
-        case image
-        case audio
-        case video
+class MediaCache {
+    private var imageCache: [String: NSImage] = [:]
+    private var audioCache: [String: AVAudioPlayer] = [:]
+    private var videoCache: [String: AVPlayer] = [:]
+    private var mediaTypeCache: [String: MediaType] = [:]
+    private var loadingPaths: Set<String> = []
+
+    enum MediaType {
+        case image, audio, video
     }
-    
+
     static let shared = MediaCache()
-    
+
     private init() {}
-    
-    // preload all media from paths
-    func preloadMedia(paths: [String])
-    {
-        // clear existing cache before loading new media
+
+    func preloadMedia(paths: [String]) {
         clear()
-        
-        // simple limit: only cache first 25 items to save memory
-        let _limitedPaths = Array(paths.prefix(25))
-        
-        let _imageExtensions = ["png", "jpg", "jpeg", "gif", "heic"]
-        let _audioExtensions = ["mp3", "m4a", "wav", "aiff"]
-        let _videoExtensions = ["mp4", "mov", "m4v"]
-        
-        // mark all paths as loading
-        DispatchQueue.main.async
-        {
-            for _path in _limitedPaths
-            {
-                if !_path.isEmpty
-                {
-                    self._loadingPaths.insert(_path)
-                }
+        let limitedPaths: [String] = Array(paths.prefix(25))
+        let imageExtensions: [String] = ["png", "jpg", "jpeg", "gif", "heic"]
+        let audioExtensions: [String] = ["mp3", "m4a", "wav", "aiff"]
+        let videoExtensions: [String] = ["mp4", "mov", "m4v"]
+
+        DispatchQueue.main.async {
+            for path in limitedPaths where !path.isEmpty {
+                self.loadingPaths.insert(path)
             }
         }
-        
-        DispatchQueue.global(qos: .userInitiated).async
-        {
-            for _path in _limitedPaths
-            {
-                guard !_path.isEmpty,
-                      FileManager.default.fileExists(atPath: _path) else
-                {
-                    DispatchQueue.main.async
-                    {
-                        self._loadingPaths.remove(_path)
-                    }
+
+        DispatchQueue.global(qos: .userInitiated).async {
+            for path in limitedPaths {
+                guard !path.isEmpty, FileManager.default.fileExists(atPath: path) else {
+                    DispatchQueue.main.async { self.loadingPaths.remove(path) }
                     continue
                 }
-                
-                let _url = URL(fileURLWithPath: _path)
-                let _ext = _url.pathExtension.lowercased()
-                
-                if _imageExtensions.contains(_ext)
-                {
-                    if let _image = NSImage(contentsOf: _url)
-                    {
-                        DispatchQueue.main.async
-                        {
-                            self._imageCache[_path] = _image
-                            self._mediaTypeCache[_path] = .image
-                            self._loadingPaths.remove(_path)
+
+                let url: URL = URL(fileURLWithPath: path)
+                let ext: String = url.pathExtension.lowercased()
+
+                if imageExtensions.contains(ext) {
+                    if let image: NSImage = NSImage(contentsOf: url) {
+                        DispatchQueue.main.async {
+                            self.imageCache[path] = image
+                            self.mediaTypeCache[path] = .image
+                            self.loadingPaths.remove(path)
                         }
+                    } else {
+                        DispatchQueue.main.async { self.loadingPaths.remove(path) }
                     }
-                    else
-                    {
-                        DispatchQueue.main.async
-                        {
-                            self._loadingPaths.remove(_path)
+                } else if audioExtensions.contains(ext) {
+                    do {
+                        let player: AVAudioPlayer = try AVAudioPlayer(contentsOf: url)
+                        player.prepareToPlay()
+                        DispatchQueue.main.async {
+                            self.audioCache[path] = player
+                            self.mediaTypeCache[path] = .audio
+                            self.loadingPaths.remove(path)
                         }
+                    } catch {
+                        DispatchQueue.main.async { self.loadingPaths.remove(path) }
                     }
-                }
-                else if _audioExtensions.contains(_ext)
-                {
-                    do
-                    {
-                        let _player = try AVAudioPlayer(contentsOf: _url)
-                        _player.prepareToPlay()
-                        DispatchQueue.main.async
-                        {
-                            self._audioCache[_path] = _player
-                            self._mediaTypeCache[_path] = .audio
-                            self._loadingPaths.remove(_path)
-                        }
+                } else if videoExtensions.contains(ext) {
+                    let player: AVPlayer = AVPlayer(url: url)
+                    DispatchQueue.main.async {
+                        self.videoCache[path] = player
+                        self.mediaTypeCache[path] = .video
+                        self.loadingPaths.remove(path)
                     }
-                    catch
-                    {
-                        DispatchQueue.main.async
-                        {
-                            self._loadingPaths.remove(_path)
-                        }
-                    }
-                }
-                else if _videoExtensions.contains(_ext)
-                {
-                    let _player = AVPlayer(url: _url)
-                    DispatchQueue.main.async
-                    {
-                        self._videoCache[_path] = _player
-                        self._mediaTypeCache[_path] = .video
-                        self._loadingPaths.remove(_path)
-                    }
-                }
-                else
-                {
-                    DispatchQueue.main.async
-                    {
-                        self._loadingPaths.remove(_path)
-                    }
+                } else {
+                    DispatchQueue.main.async { self.loadingPaths.remove(path) }
                 }
             }
         }
     }
-    
-    // get preloaded image
-    func getImage(for path: String?) -> NSImage?
-    {
-        guard let _path = path else { return nil }
-        return _imageCache[_path]
+
+    func getImage(for path: String?) -> NSImage? {
+        guard let path = path else { return nil }
+        return imageCache[path]
     }
-    
-    // get preloaded audio player
-    func getAudioPlayer(for path: String?) -> AVAudioPlayer?
-    {
-        guard let _path = path else { return nil }
-        return _audioCache[_path]
+
+    func getAudioPlayer(for path: String?) -> AVAudioPlayer? {
+        guard let path = path else { return nil }
+        return audioCache[path]
     }
-    
-    // get preloaded video player
-    func getVideoPlayer(for path: String?) -> AVPlayer?
-    {
-        guard let _path = path else { return nil }
-        return _videoCache[_path]
+
+    func getVideoPlayer(for path: String?) -> AVPlayer? {
+        guard let path = path else { return nil }
+        return videoCache[path]
     }
-    
-    // get media type
-    func getMediaType(for path: String?) -> MediaType?
-    {
-        guard let _path = path else { return nil }
-        return _mediaTypeCache[_path]
+
+    func getMediaType(for path: String?) -> MediaType? {
+        guard let path = path else { return nil }
+        return mediaTypeCache[path]
     }
-    
-    // check if media is cached
-    func isCached(_ path: String?) -> Bool
-    {
-        guard let _path = path else { return false }
-        return _imageCache[_path] != nil || 
-               _audioCache[_path] != nil || 
-               _videoCache[_path] != nil
+
+    func isCached(_ path: String?) -> Bool {
+        guard let path = path else { return false }
+        return imageCache[path] != nil || audioCache[path] != nil || videoCache[path] != nil
     }
-    
-    // check if media is currently being loaded
-    func isLoading(path: String?) -> Bool
-    {
-        guard let _path = path else { return false }
-        return _loadingPaths.contains(_path)
+
+    func isLoading(path: String?) -> Bool {
+        guard let path = path else { return false }
+        return loadingPaths.contains(path)
     }
-    
-    // clear cache
-    func clear()
-    {
-        _audioCache.values.forEach { $0.stop() }
-        _videoCache.values.forEach { $0.pause() }
-        _imageCache.removeAll()
-        _audioCache.removeAll()
-        _videoCache.removeAll()
-        _mediaTypeCache.removeAll()
-        _loadingPaths.removeAll()
+
+    func clear() {
+        audioCache.values.forEach { $0.stop() }
+        videoCache.values.forEach { $0.pause() }
+        imageCache.removeAll()
+        audioCache.removeAll()
+        videoCache.removeAll()
+        mediaTypeCache.removeAll()
+        loadingPaths.removeAll()
     }
-    
-    // clear cache when memory is low (simple memory pressure handling)
-    func handleMemoryWarning()
-    {
+
+    func handleMemoryWarning() {
         clear()
     }
 }

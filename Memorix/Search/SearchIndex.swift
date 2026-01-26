@@ -1,6 +1,3 @@
-// SearchIndex using SQLite.swift (raw SQL) — kept intentionally simple.
-
-// humanised
 
 import Foundation
 import SQLite
@@ -15,7 +12,7 @@ public final class SearchIndex
     {
         self.username = username
         _ = try DatabaseManager.ensureDatabaseExists()
-        guard let db = try? Connection(DatabaseManager.databaseURL.path) else
+        guard let db: Connection = try? Connection(DatabaseManager.databaseURL.path) else
         {
             throw NSError(
                 domain: "SearchIndex",
@@ -42,8 +39,8 @@ public final class SearchIndex
                 userInfo: [NSLocalizedDescriptionKey: "Database not open"]
             )
         }
-        let _uid = try userId(for: username, db: _db)
-        let _root = DatabaseManager.userFolderURL(username: username)
+        let _uid: Int32 = try userId(for: username, db: _db)
+        let _root: URL = DatabaseManager.userFolderURL(username: username)
         _ = try? DatabaseManager.ensureUserFolderExists(username: username)
         try _db.transaction
         {
@@ -61,13 +58,13 @@ public final class SearchIndex
         {
             return []
         }
-        let _uid = try userId(for: username, db: _db)
-        let _tokens = tokenize(query)
+        let _uid: Int32 = try userId(for: username, db: _db)
+        let _tokens: [String] = tokenize(query)
         if _tokens.isEmpty
         {
             return []
         }
-        let _depths = try computeDepths(userId: _uid)
+        let _depths: [Int64: Int] = try computeDepths(userId: _uid)
         var _likeTokens: [String] = []
         for _token in _tokens
         {
@@ -87,16 +84,17 @@ public final class SearchIndex
             }
             _orClauses += _orClauseParts[_i]
         }
-        let _sql =
-        "SELECT n.id, n.type, n.name, LOWER(n.name), n.keywords " +
-        "FROM search_nodes n " +
-        "WHERE n.user_id=? AND LOWER(n.name) != 'usersettings' AND (" + _orClauses + ");"
-        
-        // Build parameter array: userId first, then each token twice (for name and keywords LIKE)
+        let _sql = """
+        SELECT n.id, n.type, n.name, LOWER(n.name), n.keywords
+        FROM search_nodes n
+        WHERE n.user_id=? AND LOWER(n.name) != 'usersettings' AND (\(_orClauses));
+        """
+
+        // build search parameters
         var _params: [Binding?] = [Int(_uid)]
         for _t in _likeTokens
         {
-            let _lower = _t.lowercased()
+            let _lower: String = _t.lowercased()
             _params.append(_lower)
             _params.append(_lower)
         }
@@ -108,7 +106,7 @@ public final class SearchIndex
         }
         catch
         {
-            let _message = error.localizedDescription
+            let _message: String = error.localizedDescription
             throw NSError(
                 domain: "SearchIndex",
                 code: 20,
@@ -118,11 +116,11 @@ public final class SearchIndex
                 ]
             )
         }
-        
-        let _wExactName = 100.0
-        let _wPartialName = 50.0
-        let _wKeyword = 20.0
-        let _depthPenalty = 5.0
+
+        let _wExactName: Double = 100.0
+        let _wPartialName: Double = 50.0
+        let _wKeyword: Double = 20.0
+        let _depthPenalty: Double = 5.0
         var _results: [(Int64, String, String, Double)] = []
         func int64At(_ row: DBRow, _ idx: Int) -> Int64
         {
@@ -179,20 +177,21 @@ public final class SearchIndex
             }
             _achievementOrClauses += _achievementOrClauseParts[_i]
         }
-        let _achievementSQL =
-        "SELECT a.id, a.title, LOWER(a.title), LOWER(a.description) " +
-        "FROM achievements a " +
-        "WHERE a.is_hidden=0 AND (" + _achievementOrClauses + ");"
-        
-        // Build parameter array: each token twice (for title and description LIKE)
+        let _achievementSQL = """
+        SELECT a.id, a.title, LOWER(a.title), LOWER(a.description)
+        FROM achievements a
+        WHERE a.is_hidden=0 AND (\(_achievementOrClauses));
+        """
+
+        // build achievement search parameters
         var _achievementParams: [Binding?] = []
         for _t in _likeTokens
         {
-            let _lower = _t.lowercased()
+            let _lower: String = _t.lowercased()
             _achievementParams.append(_lower)
             _achievementParams.append(_lower)
         }
-        
+
         if let _achievementStmt = try? _db.prepare(_achievementSQL, _achievementParams)
         {
             for _row in _achievementStmt
@@ -217,7 +216,7 @@ public final class SearchIndex
                         _score += _wKeyword
                     }
                 }
-                // Use achievement id with offset to avoid conflicts (add 1 billion)
+                // offset achievement ids to avoid conflicts
                 let _achievementId = Int64(1_000_000_000) + _aid
                 _results.append((_achievementId, "achievement", _atitle, _score))
             }
@@ -234,7 +233,7 @@ public final class SearchIndex
         return _results
     }
 
-    // gets the path from root to a node
+    // get path from root to node
     public func pathForNode(id: Int64) throws -> [(type: String, name: String)]
     {
         guard let _db = db else
@@ -264,7 +263,7 @@ public final class SearchIndex
             }
             catch
             {
-                let _message = error.localizedDescription
+                let _message: String = error.localizedDescription
                 throw NSError(
                     domain: "SearchIndex",
                     code: 30,
@@ -289,7 +288,8 @@ public final class SearchIndex
             }
             else
             {
-                break
+                _current = nil
+                continue
             }
             _pathReversed.append((_t, _n))
             let _parentSQL = """
@@ -308,7 +308,7 @@ public final class SearchIndex
                 _current = nil
             }
         }
-        // reverse it so it goes root -> node
+        // reverse path to go from root to node
         var _path: [(String, String)] = []
         for _i in (0..<_pathReversed.count).reversed()
         {
@@ -317,7 +317,7 @@ public final class SearchIndex
         return _path
     }
 
-    // works out how deep each node is from the root folders
+    // calculate node depths from root
     private func computeDepths(userId: Int32) throws -> [Int64: Int]
     {
         guard let _db = db else
@@ -339,7 +339,7 @@ public final class SearchIndex
         }
         catch
         {
-            let _message = error.localizedDescription
+            let _message: String = error.localizedDescription
             throw NSError(
                 domain: "SearchIndex",
                 code: 21,
@@ -412,13 +412,7 @@ public final class SearchIndex
         {
             return nil
         }
-        return try findOrCreateNodeInParent(
-            userId: userId,
-            type: "folder",
-            name: _name,
-            keywords: nil,
-            parentId: parentNodeId
-        )
+        return try findOrCreateNodeInParent(userId: userId, type: "folder", name: _name, keywords: nil, parentId: parentNodeId)
     }
 
     private func indexFolderContents(
@@ -433,11 +427,7 @@ public final class SearchIndex
             .isDirectoryKey,
             .isRegularFileKey
         ]
-        let _items = try? _fm.contentsOfDirectory(
-            at: folderURL,
-            includingPropertiesForKeys: _keys,
-            options: [.skipsHiddenFiles]
-        )
+        let _items = try? _fm.contentsOfDirectory(at: folderURL, includingPropertiesForKeys: _keys, options: [.skipsHiddenFiles])
         if let _items = _items
         {
             for _item in _items
@@ -451,36 +441,22 @@ public final class SearchIndex
                 let _isDirectory = _resourceValues?.isDirectory ?? false
                 if _isDirectory == true
                 {
-                    if let _folderId = try indexFolder(
-                        at: _item,
-                        userId: userId,
-                        parentNodeId: parentNodeId
-                    )
+                    if let _folderId = try indexFolder(at: _item, userId: userId, parentNodeId: parentNodeId)
                     {
-                        try indexFolderContents(
-                            at: _item,
-                            userId: userId,
-                            parentNodeId: _folderId
-                        )
+                        try indexFolderContents(at: _item, userId: userId, parentNodeId: _folderId)
                     }
                 }
                 else if _item.pathExtension.lowercased() == "json"
                 {
                     let _setName = _item.deletingPathExtension().lastPathComponent
                     let _keywords = extractKeywords(fromSetAt: _item, setName: _setName)
-                    _ = try findOrCreateNodeInParent(
-                        userId: userId,
-                        type: "set",
-                        name: _setName,
-                        keywords: _keywords,
-                        parentId: parentNodeId
-                    )
+                    _ = try findOrCreateNodeInParent(userId: userId, type: "set", name: _setName, keywords: _keywords, parentId: parentNodeId)
                 }
             }
         }
     }
 
-    // finds a node if it exists, otherwise creates it
+    // find or create node
     private func findOrCreateNodeInParent(
         userId: Int32,
         type: String,
@@ -506,13 +482,10 @@ public final class SearchIndex
                 FROM search_edges
                 WHERE parent_id=?
                 """
-            // SQLite.swift: Use db.prepare() to execute SELECT and iterate rows (replaces sqlite3_prepare_v2/sqlite3_step)
             if let _stmt = try? _db.prepare(_getChildIdsSQL, _parentId)
             {
-                // SQLite.swift: Iterate rows (replaces sqlite3_step)
                 for _row in _stmt
                 {
-                    // SQLite.swift: Read column value using row index (replaces sqlite3_column_int64)
                     if let _id = _row[0] as? Int64
                     {
                         _childIds.append(_id)
@@ -523,9 +496,6 @@ public final class SearchIndex
                     }
                 }
             }
-            
-            // SQLite.swift: Use db.prepare() to execute SELECT and get first row (replaces sqlite3_prepare_v2/sqlite3_step)
-            // find the one matching user_id, type, and name
             var _found: Int64? = nil
             for _childId in _childIds
             {
@@ -539,7 +509,6 @@ public final class SearchIndex
                 {
                     if let _row = _stmt.makeIterator().next()
                     {
-                        // SQLite.swift: Read column value using row index (replaces sqlite3_column_int64)
                         if let _id = _row[0] as? Int64
                         {
                             _found = _id
@@ -570,13 +539,10 @@ public final class SearchIndex
                 FROM search_nodes
                 WHERE user_id=? AND type=? AND name=?
                 """
-            // SQLite.swift: Use db.prepare() to execute SELECT and iterate rows (replaces sqlite3_prepare_v2/sqlite3_step)
             if let _stmt = try? _db.prepare(_getNodesSQL, Int(userId), type, name)
             {
-                // SQLite.swift: Iterate rows (replaces sqlite3_step)
                 for _row in _stmt
                 {
-                    // SQLite.swift: Read column value using row index (replaces sqlite3_column_int64)
                     if let _id = _row[0] as? Int64
                     {
                         _nodeIds.append(_id)
@@ -587,9 +553,6 @@ public final class SearchIndex
                     }
                 }
             }
-            
-            // SQLite.swift: Use db.prepare() to execute SELECT and get first row (replaces sqlite3_prepare_v2/sqlite3_step)
-            // find one that has no parent (not a child in search_edges)
             var _found: Int64? = nil
             for _nodeId in _nodeIds
             {
@@ -625,7 +588,6 @@ public final class SearchIndex
         {
             _nextNodeId = _id
         }
-        // SQLite.swift: Use db.run() with parameter binding (replaces sqlite3_prepare_v2/sqlite3_bind_*/sqlite3_step)
         let _insertNode =
         "INSERT INTO search_nodes (id, user_id, type, name, keywords) VALUES (?,?,?,?,?);"
         do
@@ -634,7 +596,7 @@ public final class SearchIndex
         }
         catch
         {
-            let _message = error.localizedDescription
+            let _message: String = error.localizedDescription
             throw NSError(
                 domain: "SearchIndex",
                 code: 8,
@@ -647,7 +609,6 @@ public final class SearchIndex
         let _nodeId = _nextNodeId
         if let _parentId = parentId
         {
-            // SQLite.swift: Use db.run() with parameter binding (replaces sqlite3_prepare_v2/sqlite3_bind_*/sqlite3_step)
             let _insertEdge =
             "INSERT OR IGNORE INTO search_edges (parent_id, child_id) VALUES (?,?);"
             _ = try? _db.run(_insertEdge, _parentId, _nodeId)
@@ -655,7 +616,7 @@ public final class SearchIndex
         return _nodeId
     }
 
-    // only updates keywords if they've changed
+    // update keywords only if changed
     private func updateKeywordsIfNeeded(nodeId: Int64, keywords: String) throws
     {
         guard let _db = db else
@@ -667,13 +628,11 @@ public final class SearchIndex
             FROM search_nodes
             WHERE id=?
             """
-        // SQLite.swift: Use db.prepare() to execute SELECT and get first row (replaces sqlite3_prepare_v2/sqlite3_step)
         if let _stmt = try? _db.prepare(_select, nodeId)
         {
             var _current: String? = nil
             if let _row = _stmt.makeIterator().next()
             {
-                // SQLite.swift: Read column value using row index (replaces sqlite3_column_text)
                 if let _kw = _row[0] as? String
                 {
                     _current = _kw
@@ -684,16 +643,10 @@ public final class SearchIndex
                 return
             }
         }
-        // SQLite.swift: Use db.run() with parameter binding (replaces sqlite3_prepare_v2/sqlite3_bind_*/sqlite3_step)
         let _update =
         "UPDATE search_nodes SET keywords=?, updated_at=(strftime('%Y-%m-%dT%H:%M:%fZ','now')) WHERE id=?;"
         _ = try? _db.run(_update, keywords, nodeId)
     }
-
-    // SQLite.swift: Removed exec() helper - use db.run() directly instead
-    // (This function was only used for BEGIN/COMMIT which are now handled directly)
-
-    // SQLite.swift: Converted to use Connection? and db.prepare()
     private func userId(for username: String, db: Connection?) throws -> Int32
     {
         guard let _db = db else
@@ -707,7 +660,6 @@ public final class SearchIndex
                 ]
             )
         }
-        // SQLite.swift: Use db.prepare() to execute SELECT and get first row (replaces sqlite3_prepare_v2/sqlite3_step)
         let _sql = """
             SELECT id
             FROM users
@@ -721,7 +673,7 @@ public final class SearchIndex
         }
         catch
         {
-            let _message = error.localizedDescription
+            let _message: String = error.localizedDescription
             throw NSError(
                 domain: "SearchIndex",
                 code: 9,
@@ -733,7 +685,6 @@ public final class SearchIndex
         }
         if let _row = _stmt.makeIterator().next()
         {
-            // SQLite.swift stores integer columns as Int64 (or Int). Convert to Int32.
             if let _id64 = _row[0] as? Int64
             {
                 return Int32(_id64)
@@ -753,7 +704,7 @@ public final class SearchIndex
         )
     }
 
-    // gets keywords from a flashcard set JSON file
+    // extract keywords from set json
     private func extractKeywords(fromSetAt url: URL, setName: String) -> String
     {
         var _tokens: [String] = []
@@ -830,7 +781,7 @@ public final class SearchIndex
         return _result
     }
 
-    // splits a string into words and numbers
+    // split string into words and numbers
     private func tokenize(_ input: String) -> [String]
     {
         let _lower = input.lowercased()

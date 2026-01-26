@@ -1,5 +1,3 @@
-// humanised
-
 import SwiftUI
 import AppKit
 import UserNotifications

@@ -1,22 +1,5 @@
-/*
- * Converted to SQLite.swift
- *
- * Main changes:
- * - Replaced `import SQLite3` with `import SQLite`
- * - Removed `SQLITE_TRANSIENT` constant (not needed with SQLite.swift)
- * - Replaced `OpaquePointer?` database handles with `Connection?` from SQLite.swift
- * - Replaced `sqlite3_open`/`sqlite3_close` with `Connection(path)` initialization
- * - Replaced `sqlite3_exec` with `db.run(sql)` for executing SQL statements
- * - Replaced `sqlite3_prepare_v2`/`sqlite3_step`/`sqlite3_finalize` with `db.prepare()` and row iteration
- * - Replaced `sqlite3_column_*` with row index access
- * - Replaced `sqlite3_bind_*` with parameter binding in `db.prepare()` and `db.run()`
- * - All SQL execution now uses raw SQL strings via `db.run()` or `db.prepare()` to keep code readable and "A-Level friendly"
- */
-
-// humanised
-
-import SwiftUI
 import Foundation
+import SwiftUI
 import SQLite
 
 @MainActor
@@ -47,7 +30,6 @@ class QuizViewModel: ObservableObject
     let session: QuizSession
     
     private let scheduler = SM2Scheduler()
-    // SQLite.swift: Changed from OpaquePointer? to Connection?
     private var database: Connection?
     private var setId: Int64 = 0
     private var userId: Int?
@@ -123,12 +105,11 @@ class QuizViewModel: ObservableObject
         }
     }
 
-    // SQLite.swift: Converted to use Connection(path) and db.prepare()
     private func setupDatabaseAndSession()
     {
-        let _setName = self.session.setName
-        let _userId = self.userId
-        
+        let setName = session.setName
+        let userId = self.userId
+
         DispatchQueue.global(qos: .userInitiated).async
         {
             do
@@ -139,71 +120,74 @@ class QuizViewModel: ObservableObject
             {
                 return
             }
-            
-            // SQLite.swift: Create connection (replaces sqlite3_open)
-            guard let _database = try? Connection(DatabaseManager.databaseURL.path) else
+
+            guard let db = try? Connection(DatabaseManager.databaseURL.path) else
             {
                 return
             }
             DispatchQueue.main.async
             {
-                self.database = _database
+                self.database = db
             }
-            // SQLite.swift: Execute PRAGMA using db.run() (replaces sqlite3_exec)
-            _ = try? _database.run("PRAGMA foreign_keys = ON;")
-            
-            // SQLite.swift: Use db.prepare() to execute SELECT and get first row (replaces sqlite3_prepare_v2/sqlite3_step)
-            // find the set ID in the database
-            if let _userId = _userId,
-               let _setURL = UserSession.getSetURL(for: _setName)
+            _ = try? db.run("PRAGMA foreign_keys = ON;")
+
+            if let userId = userId,
+               let setURL = UserSession.getSetURL(for: setName)
             {
-                let _sql = "SELECT id FROM flashcard_sets WHERE user_id=? AND file_path=? LIMIT 1;"
-                let _stmt = try? _database.prepare(_sql, _userId, _setURL.path)
-                if let _row = _stmt?.makeIterator().next()
+                let sql = """
+SELECT id
+FROM flashcard_sets
+WHERE user_id = ? AND file_path = ?
+LIMIT 1;
+"""
+                let stmt = try? db.prepare(sql, userId, setURL.path)
+                if let row = stmt?.makeIterator().next()
                 {
-                    // SQLite.swift: Read column value using row index (replaces sqlite3_column_int64)
-                    var _setId: Int64 = 0
-                    if let _id = _row[0] as? Int64
+                    var setId: Int64 = 0
+                    if let id = row[0] as? Int64
                     {
-                        _setId = _id
+                        setId = id
                     }
-                    else if let _id = _row[0] as? Int
+                    else if let id = row[0] as? Int
                     {
-                        _setId = Int64(_id)
+                        setId = Int64(id)
                     }
                     DispatchQueue.main.async
                     {
-                        self.setId = _setId
-                        if _setId != 0 && !self.sessionStarted
+                        self.setId = setId
+                        if setId != 0 && !self.sessionStarted
                         {
-                            GameSessionTracker.shared.startSession(userId: _userId, setId: Int(_setId), mode: GameMode.quiz)
+                            GameSessionTracker.shared.startSession(userId: userId, setId: Int(setId), mode: GameMode.quiz)
                             self.sessionStarted = true
                         }
                     }
                 }
                 else
                 {
-                    // SQLite.swift: Fallback: match by set name if file_path lookup fails
-                    let _byNameSQL = "SELECT id FROM flashcard_sets WHERE user_id=? AND name=? LIMIT 1;"
-                    let _byNameStmt = try? _database.prepare(_byNameSQL, _userId, _setName)
-                    if let _row = _byNameStmt?.makeIterator().next()
+                    let byNameSQL = """
+SELECT id
+FROM flashcard_sets
+WHERE user_id = ? AND name = ?
+LIMIT 1;
+"""
+                    let byNameStmt = try? db.prepare(byNameSQL, userId, setName)
+                    if let row = byNameStmt?.makeIterator().next()
                     {
-                        // SQLite.swift: Read column value using row index (replaces sqlite3_column_int64)
-                        var _setId: Int64 = 0
-                        if let _id = _row[0] as? Int64
+                        var setId: Int64 = 0
+                        if let id = row[0] as? Int64
                         {
-                            _setId = _id
+                            setId = id
                         }
-                        else if let _id = _row[0] as? Int
+                        else if let id = row[0] as? Int
                         {
-                            _setId = Int64(_id)
+                            setId = Int64(id)
                         }
                         DispatchQueue.main.async
                         {
-                            self.setId = _setId
-                            if _setId != 0 && !self.sessionStarted
+                            self.setId = setId
+                            if setId != 0 && !self.sessionStarted
                             {
-                                GameSessionTracker.shared.startSession(userId: _userId, setId: Int(_setId), mode: GameMode.quiz)
+                                GameSessionTracker.shared.startSession(userId: userId, setId: Int(setId), mode: GameMode.quiz)
                                 self.sessionStarted = true
                             }
                         }
@@ -213,10 +197,9 @@ class QuizViewModel: ObservableObject
         }
     }
 
-    // SQLite.swift: Converted to use db.prepare() and row iteration
     private func ensureFlashcardId(for question: Flashcard) -> Int64?
     {
-        guard let _database = self.database else
+        guard let db = self.database else
         {
             return nil
         }
@@ -224,45 +207,42 @@ class QuizViewModel: ObservableObject
         {
             return nil
         }
-        
-        let _term = question.plainTerm
-        let _definition = question.plainDefinition
-        
-        guard !_term.isEmpty, !_definition.isEmpty else
+
+        let term = question.plainTerm
+        let definition = question.plainDefinition
+
+        guard !term.isEmpty, !definition.isEmpty else
         {
             return nil
         }
-        
-        // SQLite.swift: Use db.prepare() to execute SELECT and get first row (replaces sqlite3_prepare_v2/sqlite3_step)
-        // try both directions to find existing flashcard
-        // this handles cases where quiz direction is flipped
-        let _findSQL = """
-            SELECT id FROM flashcards 
-            WHERE set_id=? AND (
-                (term=? AND definition=?) OR 
-                (term=? AND definition=?)
-            ) 
-            LIMIT 1;
-        """
-        
-        let _stmt = try? _database.prepare(_findSQL, setId, _term, _definition, _definition, _term)
-        if let _row = _stmt?.makeIterator().next()
+
+        let findSQL = """
+SELECT id
+FROM flashcards
+WHERE set_id = ? AND (
+    (term = ? AND definition = ?) OR
+    (term = ? AND definition = ?)
+)
+LIMIT 1;
+"""
+
+        let stmt = try? db.prepare(findSQL, setId, term, definition, definition, term)
+        if let row = stmt?.makeIterator().next()
         {
-            // SQLite.swift: Read column value using row index (replaces sqlite3_column_int64)
-            if let _id = _row[0] as? Int64
+            if let id = row[0] as? Int64
             {
-                return _id
+                return id
             }
-            else if let _id = _row[0] as? Int
+            else if let id = row[0] as? Int
             {
-                return Int64(_id)
+                return Int64(id)
             }
         }
-        
-        // do not create new flashcard if not found - this prevents duplicates
-        // the flashcard should already exist in the database
-        print("[Quiz] WARNING: Could not find flashcard for term='\(_term)' def='\(_definition)' in set_id=\(setId)")
-        
+
+#if DEBUG
+        print("[Quiz] could not find flashcard in db (setId=\(setId))")
+#endif
+
         return nil
     }
 
@@ -369,8 +349,7 @@ class QuizViewModel: ObservableObject
                 self.typedAnswer = ""
             }
             self.isAnswerCorrect = answerCorrectness[currentQuestionIndex]
-            // clear matchResult when loading a question that's already been answered
-            // this prevents the almost modal from showing for already-processed questions
+             // clear matchResult when loading a question that's already been answered. this prevents the almost modal from showing for already-processed questions.
             if answerCorrectness[currentQuestionIndex] != nil
             {
                 self.matchResult = nil
@@ -399,27 +378,27 @@ class QuizViewModel: ObservableObject
             {
                 let _allCards = session.cards
                 let _correctAnswer = _question.plainDefinition
-                
+
                 // get wrong answers (distractors)
-                var _wrongAnswers = _allCards
-                    .map
+                var _wrongAnswers: [String] = []
+                for _card in _allCards
+                {
+                    let _candidate = _card.definition
+                    let _clean = quizStripped(_candidate).trimmingCharacters(in: .whitespacesAndNewlines)
+                    if _clean != _correctAnswer
                     {
-                        $0.definition
+                        _wrongAnswers.append(_candidate)
                     }
-                    .filter
-                    {
-                        quizStripped($0).trimmingCharacters(in: .whitespacesAndNewlines) != _correctAnswer
-                    }
-                
+                }
                 _wrongAnswers.shuffle()
-                
+
                 // create four options: 3 wrong + 1 correct
                 var _fourOptions = Array(_wrongAnswers.prefix(3))
                 _fourOptions.append(_question.definition)
                 _fourOptions.shuffle()
-                
+
                 self.answerOptions = _fourOptions
-                
+
                 // cache the options
                 if currentQuestionIndex < self.optionsForEachQuestion.count
                 {
@@ -527,18 +506,15 @@ class QuizViewModel: ObservableObject
             {
                 typedAnswers[currentQuestionIndex] = typedAnswer
                 answerCorrectness[currentQuestionIndex] = self.isAnswerCorrect
-                print("[Quiz] Saved answer at index \(currentQuestionIndex): '\(typedAnswer)' correct=\(self.isAnswerCorrect?.description ?? "nil")")
             }
         }
     }
     
     // MARK: - AI Verification
     
-    // verifies the current answer using MLX Swift LLM
-    // only available when answer is marked as incorrect
+     // verifies the current answer using MLX Swift LLM. only available when answer is marked as incorrect.
     func verifyWithAI()
     {
-        print("[Quiz] Verify with AI: Starting verification")
         
         guard isAnswerCorrect == false,
               let _question = currentQuestion else
@@ -551,11 +527,9 @@ class QuizViewModel: ObservableObject
         // start observing download progress
         startObservingDownloadProgress()
         
-        // perform verification on background thread using MLX Swift
         Task
         {
-            // use the correct answer - quiz shows term, user provides definition
-            // so canonical answer should be question.plainDefinition
+             // use the correct answer - quiz shows term, user provides definition. so canonical answer should be question.plainDefinition.
             let _canonicalAnswer = _question.plainDefinition
             
             // use MLX Swift for verification
@@ -563,8 +537,6 @@ class QuizViewModel: ObservableObject
                 userAnswer: userAnswer,
                 canonicalAnswers: [_canonicalAnswer]
             )
-            
-            print("[Quiz] Verify with AI: Result - \(_result.isCorrect ? "Correct" : "Incorrect") (confidence: \(String(format: "%.2f", _result.confidence)))")
             
             await MainActor.run
             {
@@ -757,7 +729,7 @@ class QuizViewModel: ObservableObject
             return
         }
 
-        // resolve userId and setId robustly (mirror Flashcard Review flow)
+        // resolve userId and setId
         var _resolvedUserId: Int = self.userId ?? 0
         var _resolvedSetId: Int64 = self.setId
         if _resolvedUserId == 0 || _resolvedSetId == 0
@@ -771,20 +743,21 @@ class QuizViewModel: ObservableObject
                 catch
                 {
                 }
-                // SQLite.swift: Create connection (replaces sqlite3_open)
                 guard let _db = try? Connection(DatabaseManager.databaseURL.path) else
                 {
                     return
                 }
-                // SQLite.swift: Connection automatically closes when it goes out of scope (no need for sqlite3_close)
-                // SQLite.swift: Execute PRAGMA using db.run() (replaces sqlite3_exec)
                 _ = try? _db.run("PRAGMA foreign_keys = ON;")
-                
-                // SQLite.swift: Use db.prepare() to execute SELECT and get first row (replaces sqlite3_prepare_v2/sqlite3_step)
-                let _userStmt = try? _db.prepare("SELECT id FROM users WHERE username=? LIMIT 1;", _username)
+
+                let userSQL = """
+SELECT id
+FROM users
+WHERE username = ?
+LIMIT 1;
+"""
+                let _userStmt = try? _db.prepare(userSQL, _username)
                 if let _row = _userStmt?.makeIterator().next()
                 {
-                    // SQLite.swift: Read column value using row index (replaces sqlite3_column_int64)
                     if let _id = _row[0] as? Int64
                     {
                         _resolvedUserId = Int(_id)
@@ -798,10 +771,15 @@ class QuizViewModel: ObservableObject
                 {
                     if let _setURL = UserSession.getSetURL(for: self.session.setName)
                     {
-                        let _setStmt = try? _db.prepare("SELECT id FROM flashcard_sets WHERE user_id=? AND file_path=? LIMIT 1;", _resolvedUserId, _setURL.path)
+                        let setSQL = """
+SELECT id
+FROM flashcard_sets
+WHERE user_id = ? AND file_path = ?
+LIMIT 1;
+"""
+                        let _setStmt = try? _db.prepare(setSQL, _resolvedUserId, _setURL.path)
                         if let _row = _setStmt?.makeIterator().next()
                         {
-                            // SQLite.swift: Read column value using row index (replaces sqlite3_column_int64)
                             if let _id = _row[0] as? Int64
                             {
                                 _resolvedSetId = _id
@@ -814,10 +792,15 @@ class QuizViewModel: ObservableObject
                     }
                     if _resolvedSetId == 0
                     {
-                        let _byNameStmt = try? _db.prepare("SELECT id FROM flashcard_sets WHERE user_id=? AND name=? LIMIT 1;", _resolvedUserId, self.session.setName)
+                        let byNameSQL = """
+SELECT id
+FROM flashcard_sets
+WHERE user_id = ? AND name = ?
+LIMIT 1;
+"""
+                        let _byNameStmt = try? _db.prepare(byNameSQL, _resolvedUserId, self.session.setName)
                         if let _row = _byNameStmt?.makeIterator().next()
                         {
-                            // SQLite.swift: Read column value using row index (replaces sqlite3_column_int64)
                             if let _id = _row[0] as? Int64
                             {
                                 _resolvedSetId = _id
@@ -836,28 +819,22 @@ class QuizViewModel: ObservableObject
             return
         }
 
-        // SQLite.swift: Create connection (replaces sqlite3_open)
-        // get database connection for session tracking
         guard let _db = try? Connection(DatabaseManager.databaseURL.path) else
         {
             return
         }
-        // SQLite.swift: Connection automatically closes when it goes out of scope (no need for sqlite3_close)
-        // SQLite.swift: Execute PRAGMA using db.run() (replaces sqlite3_exec)
         _ = try? _db.run("PRAGMA foreign_keys = ON;")
-        
-        
+
         for (_questionIndex, _question) in self.questionOrder.enumerated()
         {
             var _processed = false
-            
-            // check if we have a typed answer for this question
+
+            // check for typed answer
             if _questionIndex < self.typedAnswers.count && !self.typedAnswers[_questionIndex].isEmpty
             {
-                // process typed answer
                 let _isCorrect = (_questionIndex < self.answerCorrectness.count) ? (self.answerCorrectness[_questionIndex] ?? false) : false
                 let _score: Score = _isCorrect ? .good : .blackout
-                
+
                 if let _flashcardId = ensureFlashcardId(for: _question)
                 {
                     let _evaluation = Evaluation(score: _score)
@@ -870,17 +847,17 @@ class QuizViewModel: ObservableObject
                     _processed = true
                 }
             }
-            
-            // check if we have a multiple choice selection for this question
+
+            // check for multiple choice selection
             if !_processed && _questionIndex < self.userSelections.count,
                let _selectedIndex = self.userSelections[_questionIndex]
             {
                 let _options = (_questionIndex < self.optionsForEachQuestion.count ? self.optionsForEachQuestion[_questionIndex] : nil)
                 let _selectedAnswer = (_options?.indices.contains(_selectedIndex) == true) ? _options![_selectedIndex] : nil
                 let _isCorrect = (_selectedAnswer != nil) ? (quizStripped(_selectedAnswer!).trimmingCharacters(in: .whitespacesAndNewlines) == _question.plainDefinition) : false
-                
+
                 let _score: Score = _isCorrect ? .good : .blackout
-                
+
                 if let _flashcardId = ensureFlashcardId(for: _question)
                 {
                     let _evaluation = Evaluation(score: _score)
@@ -893,38 +870,41 @@ class QuizViewModel: ObservableObject
                 }
             }
         }
-        
-        // end session tracking AFTER all SM2Scheduler updates are complete
-        // use the same database connection to avoid locking conflicts
+
         if !self.sessionEnded
         {
-            // persist session summary in quiz_sessions
             let _startedISO = ISO8601DateFormatter().string(from: self.sessionStartTime)
             let _endedISO = ISO8601DateFormatter().string(from: Date())
             let _durationSec = Int(Date().timeIntervalSince(self.sessionStartTime))
 
             let _totalQuestions = self.questionOrder.count
-            let _correctCount = self.answerCorrectness.compactMap
+            var _correctCount = 0
+            for _value in self.answerCorrectness
             {
-                $0
+                if _value == true
+                {
+                    _correctCount += 1
+                }
             }
-            .filter
+            var _typedCount = 0
+            for _text in self.typedAnswers
             {
-                $0
+                if !_text.isEmpty
+                {
+                    _typedCount += 1
+                }
             }
-            .count
-            let _typedCount = self.typedAnswers.filter
+            var _usedMC = false
+            for _sel in self.userSelections
             {
-                !$0.isEmpty
-            }
-            .count
-            let _usedMC = self.userSelections.contains
-            {
-                $0 != nil
+                if _sel != nil
+                {
+                    _usedMC = true
+                }
             }
             let _usedTyped = _typedCount > 0
             let _mode: String = (_usedMC && _usedTyped) ? "mixed" : (_usedTyped ? "typed" : "multiple_choice")
-            let _almostAccepted = 0 // not tracked granularly yet
+            let _almostAccepted = 0
 
             let _ok = QuizSessionDAO.shared.insertSessionWithConnection(
                 db: _db,
@@ -987,14 +967,11 @@ class QuizViewModel: ObservableObject
             return
         }
         
-        // SQLite.swift: Create connection (replaces sqlite3_open)
         guard let _database = try? Connection(DatabaseManager.databaseURL.path) else
         {
             self.showBasicSummary()
             return
         }
-        // SQLite.swift: Connection automatically closes when it goes out of scope (no need for sqlite3_close)
-        // SQLite.swift: Execute PRAGMA using db.run() (replaces sqlite3_exec)
         _ = try? _database.run("PRAGMA foreign_keys = ON;")
 
         var _totalAttempts: Int = 0
@@ -1003,12 +980,19 @@ class QuizViewModel: ObservableObject
         var _sessionsCountQuiz: Int = 0
         var _avgTimeTakenQuiz: Double = 0.0
 
-        // SQLite.swift: Use db.prepare() to execute SELECT and get first row (replaces sqlite3_prepare_v2/sqlite3_step)
-        let _sql = "SELECT total_attempts, correct_attempts, avg_difficulty, sessions_count_quiz, avg_time_taken_quiz FROM set_progress WHERE user_id=? AND set_id=? LIMIT 1;"
+        let _sql = """
+SELECT total_attempts,
+       correct_attempts,
+       avg_difficulty,
+       sessions_count_quiz,
+       avg_time_taken_quiz
+FROM set_progress
+WHERE user_id = ? AND set_id = ?
+LIMIT 1;
+"""
         let _stmt = try? _database.prepare(_sql, _userId, self.setId)
         if let _row = _stmt?.makeIterator().next()
         {
-            // SQLite.swift: Read column values using row index (replaces sqlite3_column_int64/sqlite3_column_double)
             if let _total = _row[0] as? Int64
             {
                 _totalAttempts = Int(_total)
@@ -1017,7 +1001,7 @@ class QuizViewModel: ObservableObject
             {
                 _totalAttempts = _total
             }
-            
+
             if let _correct = _row[1] as? Int64
             {
                 _correctAttempts = Int(_correct)
@@ -1026,7 +1010,7 @@ class QuizViewModel: ObservableObject
             {
                 _correctAttempts = _correct
             }
-            
+
             if let _diff = _row[2] as? Double
             {
                 _avgDifficulty = _diff
@@ -1039,7 +1023,7 @@ class QuizViewModel: ObservableObject
             {
                 _avgDifficulty = Double(_diff)
             }
-            
+
             if let _sessions = _row[3] as? Int64
             {
                 _sessionsCountQuiz = Int(_sessions)
@@ -1048,7 +1032,7 @@ class QuizViewModel: ObservableObject
             {
                 _sessionsCountQuiz = _sessions
             }
-            
+
             if let _avg = _row[4] as? Double
             {
                 _avgTimeTakenQuiz = _avg
@@ -1085,8 +1069,7 @@ class QuizViewModel: ObservableObject
             let _totalReviewed = min(self.session.totalQuestions, self.currentQuestionIndex)
             let _percentCorrect = self.currentQuestionIndex > 0 ? Double(self.score) / Double(_totalReviewed) : 0.0
             
-            // calculate average difficulty from answers
-            // good answers = difficulty 4, wrong answers = difficulty 1
+             // calculate average difficulty from answers. good answers = difficulty 4, wrong answers = difficulty 1.
             let _avgDifficulty = _totalReviewed > 0 ? (Double(self.score) * 4.0 + Double(_totalReviewed - self.score) * 1.0) / Double(_totalReviewed) : 0.0
             
             // count cards scheduled for tomorrow (all cards with correct answers get 1-day interval)

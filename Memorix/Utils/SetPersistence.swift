@@ -1,13 +1,13 @@
-// SetPersistence using SQLite.swift (raw SQL)
-
 import Foundation
 import SQLite
 
+// functions for set persistence
 struct SetPersistence
 {
+    // copy file with overwrite
     static func copyFile(from src: URL, to dst: URL) throws
     {
-        let _fileManager = FileManager.default
+        let _fileManager: FileManager = FileManager.default
         
         if _fileManager.fileExists(atPath: dst.path)
         {
@@ -22,13 +22,14 @@ struct SetPersistence
         try copyFile(from: src, to: dst)
     }
 
+    // find available filename for set
     static func nextAvailableSetURL(in parent: URL, base: String, ext: String) -> (URL, String)
     {
-        let _fileManager = FileManager.default
-        var _candidateBase = base
-        var _candidateUrl = parent.appendingPathComponent(_candidateBase).appendingPathExtension(ext)
-        var _counter = 2
-        
+        let _fileManager: FileManager = FileManager.default
+        var _candidateBase: String = base
+        var _candidateUrl: URL = parent.appendingPathComponent(_candidateBase).appendingPathExtension(ext)
+        var _counter: Int = 2
+
         // keep trying until we find an available name
         while _fileManager.fileExists(atPath: _candidateUrl.path)
         {
@@ -40,13 +41,11 @@ struct SetPersistence
         return (_candidateUrl, _candidateBase)
     }
 
-    // MARK: - database helpers (shared)
-
     // compute path components of a url relative to a root url safely
     static func relativeComponents(of url: URL, under root: URL) -> [String]
     {
-        let _urlComponents = url.standardizedFileURL.pathComponents
-        let _rootComponents = root.standardizedFileURL.pathComponents
+        let _urlComponents: [String] = url.standardizedFileURL.pathComponents
+        let _rootComponents: [String] = root.standardizedFileURL.pathComponents
         
         // check if url is actually under the root
         if _urlComponents.count >= _rootComponents.count
@@ -65,7 +64,7 @@ struct SetPersistence
     // insert or update a flashcard set record for a file url
     static func dbInsertSetRecord(fileURL: URL, setName: String, username: String)
     {
-        // make sure database exists first
+        // ensure database is ready
         do
         {
             _ = try DatabaseManager.ensureDatabaseExists()
@@ -74,46 +73,58 @@ struct SetPersistence
         {
             return
         }
-        
-        guard let _db = try? Connection(DatabaseManager.databaseURL.path) else
+
+        // connect to database
+        guard let _db: Connection = try? Connection(DatabaseManager.databaseURL.path) else
         {
             return
         }
 
-        guard let _userId = dbUserId(for: username, db: _db) else
+        // get user id from username
+        guard let _userId: Int = dbUserId(for: username, db: _db) else
         {
             return
         }
 
-        let _parentFolderUrl = fileURL.deletingLastPathComponent()
-        let _userRoot = DatabaseManager.userFolderURL(username: username)
-        let _pathComponents = relativeComponents(of: _parentFolderUrl, under: _userRoot)
-        
+        // find parent folder hierarchy
+        let _parentFolderUrl: URL = fileURL.deletingLastPathComponent()
+        let _userRoot: URL = DatabaseManager.userFolderURL(username: username)
+        let _pathComponents: [String] = relativeComponents(of: _parentFolderUrl, under: _userRoot)
+
+        // create folder hierarchy in database
         var _parentId: Int? = nil
         for _folderName in _pathComponents where !_folderName.isEmpty
         {
-            _parentId = dbFindOrCreateFolder(
-                userId: _userId,
-                parentId: _parentId,
-                name: _folderName,
-                db: _db
-            )
+            _parentId = dbFindOrCreateFolder(userId: _userId, parentId: _parentId, name: _folderName, db: _db)
         }
 
-        let _nextSetId = DatabaseManager.nextAvailableId(db: _db, table: "flashcard_sets") ?? 1
+        // get next available set id
+        let _nextSetId: Int64 = DatabaseManager.nextAvailableId(db: _db, table: "flashcard_sets") ?? 1
 
-        let _insertSql = "INSERT OR IGNORE INTO flashcard_sets (id, user_id, folder_id, name, file_path) VALUES (?,?,?,?,?);"
+        // insert set record
+        let _insertSql: String =
+        """
+        INSERT OR IGNORE INTO flashcard_sets (id, user_id, folder_id, name, file_path)
+        VALUES (?,?,?,?,?);
+        """
         
         do
         {
             try _db.run(_insertSql, _nextSetId, _userId, _parentId, setName, fileURL.path)
-            
+
+            // check for first set achievement
             if _db.changes > 0
             {
-                let _checkSql = "SELECT COUNT(1) FROM flashcard_sets WHERE user_id = ?;"
-                var _isFirstSet = false
-                
-                let _checkStmt = try? _db.prepare(_checkSql, _userId)
+                // check if this is user's first set
+                let _checkSql: String =
+                """
+                SELECT COUNT(1)
+                FROM flashcard_sets
+                WHERE user_id=?;
+                """
+                var _isFirstSet: Bool = false
+
+                let _checkStmt: Statement? = try? _db.prepare(_checkSql, _userId)
                 if let _row = _checkStmt?.makeIterator().next()
                 {
                     if let _count = _row[0] as? Int64
@@ -125,7 +136,7 @@ struct SetPersistence
                         _isFirstSet = (_count == 1)
                     }
                 }
-                
+
                 // unlock achievement if this is their first set
                 if _isFirstSet
                 {
@@ -140,7 +151,12 @@ struct SetPersistence
         {
         }
 
-        let _updateSql = "UPDATE flashcard_sets SET name=?, updated_at=(strftime('%Y-%m-%dT%H:%M:%fZ','now')) WHERE file_path=?;"
+        let _updateSql: String =
+        """
+        UPDATE flashcard_sets
+        SET name=?, updated_at=(strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+        WHERE file_path=?;
+        """
         _ = try? _db.run(_updateSql, setName, fileURL.path)
     }
 
@@ -162,7 +178,12 @@ struct SetPersistence
             return
         }
         
-        let _sql = "UPDATE flashcard_sets SET name=?, file_path=?, updated_at=(strftime('%Y-%m-%dT%H:%M:%fZ','now')) WHERE file_path=?;"
+        let _sql: String =
+        """
+        UPDATE flashcard_sets
+        SET name=?, file_path=?, updated_at=(strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+        WHERE file_path=?;
+        """
         _ = try? _db.run(_sql, newName, newPath, oldPath)
     }
 
@@ -171,8 +192,13 @@ struct SetPersistence
     {
         guard let _db = db else { return nil }
         
-        let _sql = "SELECT id FROM users WHERE username=? LIMIT 1;"
-        
+        let _sql: String =
+        """
+        SELECT id
+        FROM users
+        WHERE username=?
+        LIMIT 1;
+        """
         let _stmt = try? _db.prepare(_sql, username)
         if let _row = _stmt?.makeIterator().next()
         {
@@ -197,11 +223,23 @@ struct SetPersistence
         var _selectSql = ""
         if parentId == nil
         {
-            _selectSql = "SELECT id FROM folders WHERE user_id=? AND parent_id IS NULL AND name=? LIMIT 1;"
+            _selectSql =
+            """
+            SELECT id
+            FROM folders
+            WHERE user_id=? AND parent_id IS NULL AND name=?
+            LIMIT 1;
+            """
         }
         else
         {
-            _selectSql = "SELECT id FROM folders WHERE user_id=? AND parent_id=? AND name=? LIMIT 1;"
+            _selectSql =
+            """
+            SELECT id
+            FROM folders
+            WHERE user_id=? AND parent_id=? AND name=?
+            LIMIT 1;
+            """
         }
         
         var _foundId: Int? = nil
@@ -246,11 +284,19 @@ struct SetPersistence
         var _insertSql = ""
         if parentId == nil
         {
-            _insertSql = "INSERT INTO folders (id, user_id, name, parent_id) VALUES (?,?,?,NULL);"
+            _insertSql =
+            """
+            INSERT INTO folders (id, user_id, name, parent_id)
+            VALUES (?,?,?,NULL);
+            """
         }
         else
         {
-            _insertSql = "INSERT INTO folders (id, user_id, name, parent_id) VALUES (?,?,?,?);"
+            _insertSql =
+            """
+            INSERT INTO folders (id, user_id, name, parent_id)
+            VALUES (?,?,?,?);
+            """
         }
         
         do
@@ -271,13 +317,11 @@ struct SetPersistence
         }
     }
 
-    // MARK: - flashcards sync
-
     // strip markdown/html-like formatting to plain text
     static func stripMarkup(_ s: String) -> String
     {
-        var _output = s
-        
+        var _output: String = s
+
         // decode HTML entities
         _output = _output.replacingOccurrences(of: "&lt;", with: "<")
         _output = _output.replacingOccurrences(of: "&gt;", with: ">")
@@ -332,10 +376,10 @@ struct SetPersistence
         return _result
     }
 
-    // synchronise the flashcards table with the json file for a set
+    // sync flashcards table with json file
     static func syncFlashcardsForSet(fileURL: URL, username: String)
     {
-        // make sure database exists
+        // ensure database exists
         do
         {
             _ = try DatabaseManager.ensureDatabaseExists()
@@ -345,7 +389,6 @@ struct SetPersistence
             return
         }
         
-        // SQLite.swift: Create connection (replaces sqlite3_open)
         guard let _db = try? Connection(DatabaseManager.databaseURL.path) else
         {
             return
@@ -380,7 +423,8 @@ struct SetPersistence
         {
             return
         }
-        
+
+        // parse json data
         var _jsonObject: Any
         do
         {
@@ -390,17 +434,18 @@ struct SetPersistence
         {
             return
         }
-        
+
+        // validate json structure
         guard let _dictionary = _jsonObject as? [String: Any] else
         {
             return
         }
-        
+
         guard let _cardsArray = _dictionary["cards"] as? [[String: Any]] else
         {
             return
         }
-        
+
         // extract term-definition pairs from the JSON
         var _newPairs: [(String, String)] = []
         
@@ -433,7 +478,12 @@ struct SetPersistence
 
         var _existingMap: [String: [Int64]] = [:]
         
-        let _sql = "SELECT id, term, definition FROM flashcards WHERE set_id=?;"
+        let _sql: String =
+        """
+        SELECT id, term, definition
+        FROM flashcards
+        WHERE set_id=?;
+        """
         
         if let _stmt = try? _db.prepare(_sql, _setId)
         {
@@ -463,19 +513,23 @@ struct SetPersistence
             }
         }
 
-        // start database transaction
+        // start the database transaction
         _ = try? _db.run("BEGIN IMMEDIATE;")
-        var _inserted = 0
-        var _kept = 0
-        var _deleted = 0
+        var _inserted: Int = 0
+        var _kept: Int = 0
+        var _deleted: Int = 0
 
-        let _insertSql = "INSERT INTO flashcards (id, set_id, term, definition) VALUES (?,?,?,?);"
+        let _insertSql: String =
+        """
+        INSERT INTO flashcards (id, set_id, term, definition)
+        VALUES (?,?,?,?);
+        """
         
         // process each new flashcard pair
         for _pair in _newPairs
         {
-            let _term = _pair.0
-            let _definition = _pair.1
+            let _term: String = _pair.0
+            let _definition: String = _pair.1
             let _key = _term + "\u{1F}" + _definition
             
             // check if this flashcard already exists
@@ -504,7 +558,11 @@ struct SetPersistence
             }
         }
 
-        let _deleteSql = "DELETE FROM flashcards WHERE id=?;"
+        let _deleteSql: String =
+        """
+        DELETE FROM flashcards
+        WHERE id=?;
+        """
         
         // delete any remaining flashcards that weren't matched
         for _mapEntry in _existingMap
@@ -534,7 +592,6 @@ struct SetPersistence
             return
         }
         
-        // SQLite.swift: Create connection (replaces sqlite3_open)
         guard let _db = try? Connection(DatabaseManager.databaseURL.path) else
         {
             return
@@ -563,10 +620,16 @@ struct SetPersistence
             return
         }
 
+        // build map of flashcards in target set
         var _targetMap: [String: Int64] = [:]
-        
-        let _sql = "SELECT id, term, definition FROM flashcards WHERE set_id=?;"
-        
+
+        let _sql: String =
+        """
+        SELECT id, term, definition
+        FROM flashcards
+        WHERE set_id=?;
+        """
+
         if let _stmt = try? _db.prepare(_sql, _targetSetId)
         {
             for _row in _stmt
@@ -580,10 +643,10 @@ struct SetPersistence
                 {
                     _flashcardId = Int64(_id)
                 }
-                
+
                 let _term = _row[1] as? String ?? ""
                 let _definition = _row[2] as? String ?? ""
-                
+
                 let _key = _term + "\u{1F}" + _definition
                 _targetMap[_key] = _flashcardId
             }
@@ -609,7 +672,12 @@ struct SetPersistence
                 continue
             }
 
-            let _fcSql = "SELECT id, term, definition FROM flashcards WHERE set_id=?;"
+            let _fcSql: String =
+            """
+            SELECT id, term, definition
+            FROM flashcards
+            WHERE set_id=?;
+            """
             if let _fcStmt = try? _db.prepare(_fcSql, _sourceSetId)
             {
                 for _row in _fcStmt
@@ -635,7 +703,13 @@ struct SetPersistence
                     var _sourceProgress: (id: Int64, total: Int64, correct: Int64, streak: Int64, last: String?, next: String?)? = nil
                     var _targetProgress: (id: Int64, total: Int64, correct: Int64, streak: Int64, last: String?, next: String?)? = nil
 
-                    let _selectProgressSql = "SELECT id, total_attempts, correct_attempts, streak, last_reviewed_at, next_due_at FROM flashcard_progress WHERE user_id=? AND flashcard_id=? LIMIT 1;"
+                    let _selectProgressSql: String =
+                    """
+                    SELECT id, total_attempts, correct_attempts, streak, last_reviewed_at, next_due_at
+                    FROM flashcard_progress
+                    WHERE user_id=? AND flashcard_id=?
+                    LIMIT 1;
+                    """
                     
                     let _sourceProgressStmt = try? _db.prepare(_selectProgressSql, _userId, _sourceFlashId)
                     if let _row = _sourceProgressStmt?.makeIterator().next()
@@ -745,25 +819,41 @@ struct SetPersistence
                         let _newLastReviewed: String? = maxISO8601(_targetData.last, _sourceData.last)
                         let _newNextDue: String? = minISO8601(_targetData.next, _sourceData.next)
                         
-                        let _updateSql = "UPDATE flashcard_progress SET total_attempts=?, correct_attempts=?, streak=?, last_reviewed_at=?, next_due_at=? WHERE id=?;"
+                        let _updateSql: String =
+                        """
+                        UPDATE flashcard_progress
+                        SET total_attempts=?, correct_attempts=?, streak=?, last_reviewed_at=?, next_due_at=?
+                        WHERE id=?;
+                        """
                         _ = try? _db.run(_updateSql, _newTotal, _newCorrect, _newStreak, _newLastReviewed, _newNextDue, _targetData.id)
-                        
                         _ = try? _db.run("DELETE FROM flashcard_progress WHERE id=?;", _sourceData.id)
                     }
                     else
                     {
-                        let _insertSql = "INSERT INTO flashcard_progress (id, user_id, flashcard_id, total_attempts, correct_attempts, streak, last_reviewed_at, next_due_at) VALUES (?,?,?,?,?,?,?,?);"
+                        let _insertSql: String =
+                        """
+                        INSERT INTO flashcard_progress (id, user_id, flashcard_id, total_attempts, correct_attempts, streak, last_reviewed_at, next_due_at)
+                        VALUES (?,?,?,?,?,?,?,?);
+                        """
                         let _nextId = DatabaseManager.nextAvailableId(db: _db, table: "flashcard_progress") ?? 1
-                        
                         _ = try? _db.run(_insertSql, _nextId, _userId, _targetFlashId, _sourceData.total, _sourceData.correct, _sourceData.streak, _sourceData.last, _sourceData.next)
-                        
                         _ = try? _db.run("DELETE FROM flashcard_progress WHERE id=?;", _sourceData.id)
                     }
                 }
             }
 
-            _ = try? _db.run("DELETE FROM set_progress WHERE set_id=?;", _sourceSetId)
-            _ = try? _db.run("DELETE FROM flashcards WHERE set_id=?;", _sourceSetId)
+            let _deleteSetProgressSql: String =
+            """
+            DELETE FROM set_progress
+            WHERE set_id=?;
+            """
+            _ = try? _db.run(_deleteSetProgressSql, _sourceSetId)
+            let _deleteFlashcardsSql: String =
+            """
+            DELETE FROM flashcards
+            WHERE set_id=?;
+            """
+            _ = try? _db.run(_deleteFlashcardsSql, _sourceSetId)
         }
 
         // commit the transaction
@@ -774,7 +864,12 @@ struct SetPersistence
         
         // get all flashcard IDs for this set
         var _flashcardIds: [Int64] = []
-        let _getFlashcardIdsSQL = "SELECT id FROM flashcards WHERE set_id=?;"
+        let _getFlashcardIdsSQL: String =
+        """
+        SELECT id
+        FROM flashcards
+        WHERE set_id=?;
+        """
         if let _stmt = try? _db.prepare(_getFlashcardIdsSQL, _targetSetId)
         {
             for _row in _stmt
@@ -792,7 +887,13 @@ struct SetPersistence
         
         for _flashcardId in _flashcardIds
         {
-            let _getProgressSQL = "SELECT total_attempts, correct_attempts FROM flashcard_progress WHERE user_id=? AND flashcard_id=? LIMIT 1;"
+            let _getProgressSQL: String =
+            """
+            SELECT total_attempts, correct_attempts
+            FROM flashcard_progress
+            WHERE user_id=? AND flashcard_id=?
+            LIMIT 1;
+            """
             let _progressStmt = try? _db.prepare(_getProgressSQL, _userId, _flashcardId)
             if let _row = _progressStmt?.makeIterator().next()
             {
@@ -820,7 +921,13 @@ struct SetPersistence
             : 0.0
 
         var _existingId: Int64 = 0
-        let _checkSql = "SELECT id FROM set_progress WHERE user_id=? AND set_id=? LIMIT 1;"
+        let _checkSql: String =
+        """
+        SELECT id
+        FROM set_progress
+        WHERE user_id=? AND set_id=?
+        LIMIT 1;
+        """
         let _checkStmt = try? _db.prepare(_checkSql, _userId, _targetSetId)
         if let _row = _checkStmt?.makeIterator().next()
         {
@@ -836,13 +943,22 @@ struct SetPersistence
         
         if _existingId != 0
         {
-            let _updateSql = "UPDATE set_progress SET total_attempts=?, correct_attempts=?, avg_difficulty=?, updated_at=(strftime('%Y-%m-%dT%H:%M:%fZ','now')) WHERE id=?;"
+            let _updateSql: String =
+            """
+            UPDATE set_progress
+            SET total_attempts=?, correct_attempts=?, avg_difficulty=?, updated_at=(strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+            WHERE id=?;
+            """
             _ = try? _db.run(_updateSql, _totalAttempts, _correctAttempts, _avgDifficulty, _existingId)
         }
         else
         {
             let _nextId = DatabaseManager.nextAvailableId(db: _db, table: "set_progress") ?? 1
-            let _insertSql = "INSERT INTO set_progress (id, user_id, set_id, total_attempts, correct_attempts, avg_difficulty, updated_at) VALUES (?,?,?,?,?,?, strftime('%Y-%m-%dT%H:%M:%fZ','now'));"
+            let _insertSql: String =
+            """
+            INSERT INTO set_progress (id, user_id, set_id, total_attempts, correct_attempts, avg_difficulty, updated_at)
+            VALUES (?,?,?,?,?,?, strftime('%Y-%m-%dT%H:%M:%fZ','now'));
+            """
             _ = try? _db.run(_insertSql, _nextId, _userId, _targetSetId, _totalAttempts, _correctAttempts, _avgDifficulty)
         }
     }
@@ -933,7 +1049,13 @@ struct SetPersistence
             )
         }
         
-        let _sql = "SELECT id FROM flashcard_sets WHERE file_path=? LIMIT 1;"
+        let _sql: String =
+        """
+        SELECT id
+        FROM flashcard_sets
+        WHERE file_path=?
+        LIMIT 1;
+        """
         
         do
         {

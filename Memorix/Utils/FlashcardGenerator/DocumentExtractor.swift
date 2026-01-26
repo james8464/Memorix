@@ -1,19 +1,19 @@
-// humanised
-
 import Foundation
 import PDFKit
 
+// extract text from documents
 struct DocumentExtractor
 {
+    // extract text from file
     static func extractText(from url: URL) async throws -> String
     {
-        let fileExtension = url.pathExtension.lowercased()
+        let _fileExtension: String = url.pathExtension.lowercased()
         
-        if fileExtension == "pdf"
+        if _fileExtension == "pdf"
         {
             return try await extractTextFromPDF(from: url)
         }
-        else if fileExtension == "docx"
+        else if _fileExtension == "docx"
         {
             return try await extractTextFromDOCX(from: url)
         }
@@ -23,6 +23,7 @@ struct DocumentExtractor
         }
     }
     
+    // extract text from pdf
     private static func extractTextFromPDF(from url: URL) async throws -> String
     {
         return try await withCheckedThrowingContinuation
@@ -38,11 +39,11 @@ struct DocumentExtractor
                         return
                     }
                     
-                    var text = ""
-                    let pageCount = pdfDocument.pageCount
+                    var _text: String = ""
+                    let _pageCount: Int = pdfDocument.pageCount
                     
-                    // processes pages one at a time to keep memory usage low
-                    for pageIndex in 0..<pageCount
+                    // process each page
+                    for pageIndex in 0..<(_pageCount)
                     {
                         autoreleasepool
                         {
@@ -50,28 +51,29 @@ struct DocumentExtractor
                                let pageText = page.string,
                                !pageText.isEmpty
                             {
-                                text += pageText
-                                if pageIndex < pageCount - 1
+                                _text += pageText
+                                if pageIndex < _pageCount - 1
                                 {
-                                    text += "\n"
+                                    _text += "\n"
                                 }
                             }
                         }
                     }
-                    
-                    guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+
+                    guard !_text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                     else
                     {
                         continuation.resume(throwing: DocumentExtractionError.extractionFailed)
                         return
                     }
-                    
-                    continuation.resume(returning: text)
+
+                    continuation.resume(returning: _text)
                 }
             }
         }
     }
     
+    // extract text from docx
     private static func extractTextFromDOCX(from url: URL) async throws -> String
     {
         return try await withCheckedThrowingContinuation
@@ -82,31 +84,31 @@ struct DocumentExtractor
                 {
                     do
                     {
-                        let data = try Data(contentsOf: url)
+                        let _data: Data = try Data(contentsOf: url)
                         
-                        // uses NSAttributedString to parse Office Open XML - Apple's recommended approach
-                        let options: [NSAttributedString.DocumentReadingOptionKey: Any] =
+                        // parse docx file
+                        let _options: [NSAttributedString.DocumentReadingOptionKey: Any] =
                         [
                             .documentType: NSAttributedString.DocumentType.officeOpenXML,
                             .characterEncoding: String.Encoding.utf8.rawValue
                         ]
                         
-                        let attributedString = try NSAttributedString(
-                            data: data,
-                            options: options,
+                        let _attributedString: NSAttributedString = try NSAttributedString(
+                            data: _data,
+                            options: _options,
                             documentAttributes: nil
                         )
                         
-                        let text = attributedString.string
+                        let _text: String = _attributedString.string
                         
-                        guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                        guard !_text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                         else
                         {
                             continuation.resume(throwing: DocumentExtractionError.extractionFailed)
                             return
                         }
-                        
-                        continuation.resume(returning: text)
+
+                        continuation.resume(returning: _text)
                     }
                     catch
                     {

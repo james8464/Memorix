@@ -1,7 +1,7 @@
-// humanised
 
 import Foundation
 
+// sound settings management
 public enum SoundSettings 
 {
     // main toggle for all sound effects
@@ -95,7 +95,8 @@ public enum SoundSettings
             UserSettingsManager.shared.settings.flashcardReviewSoundsEnabled = newValue
         }
     }
-    
+
+    // check if sound should play for game mode
     public static func shouldPlaySound(for gameMode: SoundGameMode) -> Bool 
     {
         if !soundEffectsEnabled 
@@ -121,13 +122,15 @@ public enum SoundSettings
             return flashcardReviewSoundsEnabled
         }
     }
-    
+
+    // check if app sounds should play
     public static func shouldPlayAppSound() -> Bool 
     {
         return soundEffectsEnabled
     }
 }
 
+// game modes for sound settings
 public enum SoundGameMode: String, CaseIterable 
 {
     case flashcardReview = "Flashcard Review"

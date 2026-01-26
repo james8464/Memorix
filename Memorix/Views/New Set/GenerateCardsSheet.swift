@@ -1,5 +1,3 @@
-// humanised
-
 import SwiftUI
 import AppKit
 import UniformTypeIdentifiers
@@ -8,10 +6,7 @@ struct GenerateCardsSheet: View
 {
     @Binding var isPresented: Bool
     var onGenerate: ([(String, String)]) -> Void
-    
-    // max document size: 50,000 characters (~10-15 pages)
     private static let maxDocumentSize: Int = 50_000
-    
     @State private var pastedText: String = ""
     @State private var isProcessing = false
     @State private var progressMessage = ""

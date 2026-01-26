@@ -1,36 +1,51 @@
-// humanised
-
 import Foundation
 
-struct ImportCardsParser {
-    static func parse(
-        text: String,
-        termSeparator: String,
-        cardSeparator: String
-    ) -> [(String, String)] {
-        var result: [(String, String)] = []
+struct ImportCardsParser
+{
+    static func parse(text: String, termSeparator: String, cardSeparator: String) -> [(String, String)]
+    {
+        // initialize array to hold pairs of terms and definitions
+        var _pairs: [(String, String)] = []
         
-        let actualCardSeparator = cardSeparator.replacingOccurrences(of: "\\n", with: "\n")
+        // replace any escaped newline characters in the card separator with actual newlines
+        let _actualCardSeparator: String = cardSeparator.replacingOccurrences(of: "\\n", with: "\n")
         
-        let cards = text.components(separatedBy: actualCardSeparator)
+        // split the input text into individual cards using the card separator
+        let _cards: [String] = text.components(separatedBy: _actualCardSeparator)
         
-        for card in cards {
-            let parts = card.components(separatedBy: termSeparator)
+        for _card in _cards
+        {
+            // split each card into parts using the term separator
+            let _parts: [String] = _card.components(separatedBy: termSeparator)
             
-            if parts.count >= 2 {
-                let term = parts[0].trimmingCharacters(in: .whitespacesAndNewlines)
-                // Join remaining parts in case separator appears in definition
-                let definition = parts.dropFirst().joined(separator: termSeparator)
-                    .trimmingCharacters(in: .whitespacesAndNewlines)
+            if _parts.count >= 2
+            {
+                // trim whitespace and newlines from the first part to get the term
+                let _term: String = _parts[0].trimmingCharacters(in: .whitespacesAndNewlines)
                 
-                // Only add if both term and definition are non-empty
-                if !term.isEmpty && !definition.isEmpty {
-                    result.append((term, definition))
+                // start building the definition by trimming the second part
+                var _definition: String = _parts[1].trimmingCharacters(in: .whitespacesAndNewlines)
+                
+                // append remaining parts to the definition separated by the term separator
+                if _parts.count > 2
+                {
+                    for i in 2..<_parts.count
+                    {
+                        _definition += termSeparator + _parts[i]
+                    }
+                    
+                    // trim whitespace and newlines from the complete definition
+                    _definition = _definition.trimmingCharacters(in: .whitespacesAndNewlines)
+                }
+                
+                // add the pair only if both term and definition are not empty
+                if !_term.isEmpty && !_definition.isEmpty
+                {
+                    _pairs.append((_term, _definition))
                 }
             }
         }
         
-        return result
+        return _pairs
     }
 }
-

@@ -1,10 +1,6 @@
-// humanised
-
 import SwiftUI
 import AppKit
 
-// liquid glass can flicker during window moves/resizes (even Apple's apps do this)
-// so we fall back to standard materials while the window is in motion
 final class LiquidGlassRuntime: ObservableObject
 {
     static let shared = LiquidGlassRuntime()
@@ -16,11 +12,8 @@ final class LiquidGlassRuntime: ObservableObject
     func noteWindowMoved()
     {
         setMoving(true)
-
         debounceWorkItem?.cancel()
-        let work = DispatchWorkItem { [weak self] in
-            self?.setMoving(false)
-        }
+        let work = DispatchWorkItem { [weak self] in self?.setMoving(false) }
         debounceWorkItem = work
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.18, execute: work)
     }
@@ -33,7 +26,7 @@ final class LiquidGlassRuntime: ObservableObject
 
     func noteResizeEnd()
     {
-        noteWindowMoved() // end with a short debounce for stability
+        noteWindowMoved()
     }
 
     private func setMoving(_ value: Bool)
@@ -45,12 +38,9 @@ final class LiquidGlassRuntime: ObservableObject
 
 struct WindowActivityObserver: NSViewRepresentable
 {
-    func makeNSView(context: Context) -> NSView
-    {
-        ObserverView()
-    }
+    func makeNSView(context: Context) -> NSView { ObserverView() }
 
-    func updateNSView(_ nsView: NSView, context: Context) {}
+    func updateNSView(_ nsView: NSView, context: Context) { }
 
     private final class ObserverView: NSView
     {
@@ -64,39 +54,9 @@ struct WindowActivityObserver: NSViewRepresentable
             guard let window else { return }
 
             let nc = NotificationCenter.default
-
-            observers.append(
-                nc.addObserver(
-                    forName: NSWindow.didMoveNotification,
-                    object: window,
-                    queue: .main
-                )
-                { _ in
-                    LiquidGlassRuntime.shared.noteWindowMoved()
-                }
-            )
-
-            observers.append(
-                nc.addObserver(
-                    forName: NSWindow.willStartLiveResizeNotification,
-                    object: window,
-                    queue: .main
-                )
-                { _ in
-                    LiquidGlassRuntime.shared.noteResizeStart()
-                }
-            )
-
-            observers.append(
-                nc.addObserver(
-                    forName: NSWindow.didEndLiveResizeNotification,
-                    object: window,
-                    queue: .main
-                )
-                { _ in
-                    LiquidGlassRuntime.shared.noteResizeEnd()
-                }
-            )
+            observers.append(nc.addObserver(forName: NSWindow.didMoveNotification, object: window, queue: .main) { _ in LiquidGlassRuntime.shared.noteWindowMoved() })
+            observers.append(nc.addObserver(forName: NSWindow.willStartLiveResizeNotification, object: window, queue: .main) { _ in LiquidGlassRuntime.shared.noteResizeStart() })
+            observers.append(nc.addObserver(forName: NSWindow.didEndLiveResizeNotification, object: window, queue: .main) { _ in LiquidGlassRuntime.shared.noteResizeEnd() })
         }
 
         deinit { tearDown() }
@@ -104,15 +64,12 @@ struct WindowActivityObserver: NSViewRepresentable
         private func tearDown()
         {
             let nc = NotificationCenter.default
-            for o in observers { nc.removeObserver(o) }
+            observers.forEach { nc.removeObserver($0) }
             observers.removeAll()
         }
     }
 }
 
-// MARK: - Convenience surfaces
-
-// apply glassEffect to the same view as the content, not in a background - otherwise it can obscure foreground
 private struct LiquidGlassPillModifier: ViewModifier
 {
     let cornerRadius: CGFloat
@@ -125,50 +82,33 @@ private struct LiquidGlassPillModifier: ViewModifier
     {
         if runtime.isMoving
         {
-            content
-                .background(
-                    ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                        .fill(fallbackMaterial)
+            return AnyView(
+                content.background(
+                    ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)
+                        .fill(fallbackMaterial)
                         .overlay(
                             Group
                             {
                                 if let tint
                                 {
-                                    ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                                        .fill(tint.opacity(0.18))
+                                    ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)
+                                        .fill(tint.opacity(0.18))
                                 }
                             }
                         )
                 )
+            )
         }
-        else
-        {
-            if let tint
-            {
-                content.glassEffect(.regular.tint(tint), in: .rect(cornerRadius: cornerRadius))
-            }
-            else
-            {
-                content.glassEffect(.regular, in: .rect(cornerRadius: cornerRadius))
-            }
-        }
+        return AnyView(
+            content.glassEffect(tint == nil ? .regular : .regular.tint(tint!), in: .rect(cornerRadius: cornerRadius))
+        )
     }
 }
 
 extension View
 {
-    // applies liquid glass directly to the view, falls back to standard material during window motion
-    func liquidGlassPill(
-        cornerRadius: CGFloat,
-        fallbackMaterial: Material = .ultraThinMaterial,
-        tint: Color? = nil
-    ) -> some View
+    func liquidGlassPill(cornerRadius: CGFloat, fallbackMaterial: Material = .ultraThinMaterial, tint: Color? = nil) -> some View
     {
-        self.modifier(
-            LiquidGlassPillModifier(
-                cornerRadius: cornerRadius,
-                fallbackMaterial: fallbackMaterial,
-                tint: tint
-            )
-        )
+        modifier(LiquidGlassPillModifier(cornerRadius: cornerRadius, fallbackMaterial: fallbackMaterial, tint: tint))
     }
 }
-

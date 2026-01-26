@@ -1,4 +1,3 @@
-// humanised
 
 import SwiftUI
 
@@ -8,7 +7,6 @@ public struct SaveLocationSelectorView: View
     public let onConfirm: (URL) -> Void
     public let onCancel: () -> Void
 
-    // tracks the navigation path through folders (like column browser)
     @State private var selectionPath: [URL] = []
     @State private var selectedFolder: URL? = nil
     @State private var columnWidth: CGFloat = 240
@@ -24,7 +22,6 @@ public struct SaveLocationSelectorView: View
         self.onConfirm = onConfirm
         self.onCancel = onCancel
         
-        // Initialize selection path if initial folder is provided
         if let _initial = initialFolder, _initial != rootURL
         {
             let _path = Self.computePathComponents(from: rootURL, to: _initial)
@@ -33,7 +30,6 @@ public struct SaveLocationSelectorView: View
         }
     }
     
-    // Static helper to compute path components (used in init)
     private static func computePathComponents(from root: URL, to dest: URL) -> [URL]
     {
         let _rootPath = root.standardizedFileURL.path
@@ -73,11 +69,9 @@ public struct SaveLocationSelectorView: View
     {
         VStack(spacing: 0)
         {
-            // Column browser section
             columnBrowserView
                 .frame(maxHeight: .infinity)
             
-            // Footer with action buttons
             footer
                 .padding(.horizontal, 32)
                 .padding(.bottom, 24)
@@ -98,7 +92,6 @@ public struct SaveLocationSelectorView: View
         )
     }
 
-    // Column browser view similar to All Sets view
     private var columnBrowserView: some View
     {
         ScrollViewReader
@@ -107,7 +100,6 @@ public struct SaveLocationSelectorView: View
             {
                 HStack(spacing: 12)
                 {
-                    // Root column
                     ColumnList(
                         title: rootURL.lastPathComponent,
                         folders: listFolders(in: rootURL),
@@ -117,7 +109,6 @@ public struct SaveLocationSelectorView: View
                     )
                     .id("col-0")
                     
-                    // Child columns for each selection depth
                     ForEach(Array(selectionPath.enumerated()), id: \.offset)
                     { _index, _folder in
                         ColumnList(
@@ -153,7 +144,6 @@ public struct SaveLocationSelectorView: View
         }
     }
     
-    // Creates a binding for folder selection at a specific column index
     private func bindingForIndex(_ index: Int) -> Binding<URL?>
     {
         Binding<URL?>(
@@ -187,7 +177,6 @@ public struct SaveLocationSelectorView: View
                     return
                 }
                 
-                // Truncate path if needed
                 if selectionPath.count > index
                 {
                     selectionPath = Array(selectionPath.prefix(index))
@@ -210,7 +199,6 @@ public struct SaveLocationSelectorView: View
         )
     }
     
-    // Column list component
     private struct ColumnList: View
     {
         let title: String
@@ -223,7 +211,6 @@ public struct SaveLocationSelectorView: View
         {
             VStack(spacing: 0)
             {
-                // Column header
                 HStack
                 {
                     Text(title)
@@ -240,7 +227,6 @@ public struct SaveLocationSelectorView: View
                         .frame(maxHeight: .infinity, alignment: .bottom)
                 )
                 
-                // Folder list
                 if folders.isEmpty
                 {
                     VStack(spacing: 8)
@@ -288,7 +274,6 @@ public struct SaveLocationSelectorView: View
         }
     }
     
-    // Folder row component
     private struct FolderRow: View
     {
         let folder: URL
@@ -343,7 +328,6 @@ public struct SaveLocationSelectorView: View
         }
     }
 
-    // shows the footer with action buttons for confirm and cancel
     private var footer: some View
     {
         HStack(spacing: 12)
@@ -390,7 +374,6 @@ public struct SaveLocationSelectorView: View
         .frame(maxWidth: .infinity, alignment: .trailing)
     }
 
-    // lists subfolders under a folder within the root
     private func listFolders(in folder: URL) -> [URL]
     {
         let _fm = FileManager.default
@@ -428,7 +411,6 @@ public struct SaveLocationSelectorView: View
                 }
                 catch
                 {
-                    // if directory check fails, assume it's not a directory
                 }
                 return _isDir
             }
@@ -444,7 +426,6 @@ public struct SaveLocationSelectorView: View
             }
     }
 
-    // builds breadcrumb path components from root to destination
     private func pathComponents(
         from root: URL,
         to dest: URL

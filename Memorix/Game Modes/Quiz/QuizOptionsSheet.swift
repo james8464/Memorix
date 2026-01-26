@@ -1,5 +1,3 @@
-// humanised
-
 import SwiftUI
 import Foundation
 
@@ -249,7 +247,6 @@ struct QuizOptionsSheet: SwiftUI.View
             return
         }
         
-        // validate against reasonable maximum (1000 cards should be enough for any set)
         if _requestedCount > 1000
         {
             validationMessage = "Please enter a number of questions between 1 and 1000."

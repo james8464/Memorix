@@ -1,42 +1,22 @@
-// humanised
-
 import SwiftUI
 
-final class WelcomeViewModel: ObservableObject
-{
+final class WelcomeViewModel: ObservableObject {
     @Published var shouldNavigateToLogin: Bool = false
-
-    func goToLogin()
-    {
-        shouldNavigateToLogin = true
-    }
+    func goToLogin() { shouldNavigateToLogin = true }
 }
 
-struct WelcomeView: View
-{
+struct WelcomeView: View {
     @Binding var currentScreen: AppScreen
     @StateObject private var viewModel = WelcomeViewModel()
     @State private var animationPhase: CGFloat = 0
-    @Environment(\.colorScheme) private var colorScheme
 
-    var body: some View
-    {
-        ZStack
-        {
-            AppColors.background
-                .ignoresSafeArea()
-
-            VStack(spacing: 0)
-            {
+    var body: some View {
+        ZStack {
+            AppColors.background.ignoresSafeArea()
+            VStack(spacing: 0) {
                 Spacer()
-                
-                ZStack
-                {
-                    ForEach(0..<6, id: \.self)
-                    { index in
-                        floatingIcon(at: index)
-                    }
-                    
+                ZStack {
+                    ForEach(0..<6, id: \.self) { index in floatingIcon(at: index) }
                     Image("AppIconImage")
                         .resizable()
                         .aspectRatio(contentMode: .fit)
@@ -47,21 +27,12 @@ struct WelcomeView: View
                 }
                 .frame(height: 300)
                 .padding(.bottom, 60)
-
-                // app title
                 Text("Memorix")
                     .font(.system(size: 64, weight: .bold, design: .default))
                     .foregroundStyle(AppColors.primaryText)
                     .multilineTextAlignment(.center)
                     .padding(.bottom, 40)
-
-                // sign in button
-                Button
-                {
-                    viewModel.goToLogin()
-                }
-                label:
-                {
+                Button { viewModel.goToLogin() } label: {
                     Text("Sign in")
                         .fontWeight(.semibold)
                         .foregroundStyle(Color.white)
@@ -72,43 +43,27 @@ struct WelcomeView: View
                 }
                 .buttonStyle(.plain)
                 .padding(.bottom, 20)
-
-                // description text
                 Text("The best place for all your flashcards, notes, and study progress")
                     .font(.system(size: 16, weight: .regular))
                     .foregroundStyle(AppColors.textOpacity70)
                     .multilineTextAlignment(.center)
                     .lineLimit(2)
                     .padding(.horizontal, 60)
-                
                 Spacer()
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .onChange(of: viewModel.shouldNavigateToLogin)
-            { _, _shouldNav in
-                if _shouldNav
-                {
-                    currentScreen = .login
-                }
-            }
-            .onReceive(
-                Timer.publish(every: 1.0 / 30.0, on: .main, in: .common).autoconnect()
-            )
-            { _ in
-                animationPhase += 0.015
-            }
+            .onChange(of: viewModel.shouldNavigateToLogin) { shouldNav in if shouldNav { currentScreen = .login } }
+            .onReceive(Timer.publish(every: 1.0 / 30.0, on: .main, in: .common).autoconnect()) { _ in animationPhase += 0.015 }
         }
     }
-    
-    // creates floating icons around the central app icon
+
     @ViewBuilder
-    private func floatingIcon(at index: Int) -> some View
-    {
-        let _angle = Double(index) * (2 * .pi / 6)
-        let _radius: CGFloat = 140
-        let _x = cos(_angle + Double(animationPhase) * 0.3) * _radius
-        let _y = sin(_angle + Double(animationPhase) * 0.3) * _radius
-        
+    private func floatingIcon(at index: Int) -> some View {
+        let angle = Double(index) * (2 * .pi / 6)
+        let radius: CGFloat = 140
+        let x = cos(angle + Double(animationPhase) * 0.3) * radius
+        let y = sin(angle + Double(animationPhase) * 0.3) * radius
+
         Image(systemName: iconNames[index])
             .font(.system(size: 28, weight: .medium))
             .foregroundStyle(AppColors.accentColorMedium)
@@ -118,19 +73,10 @@ struct WelcomeView: View
                     .fill(AppColors.cardBackgroundLight)
                     .shadow(color: .black.opacity(0.1), radius: 12, x: 0, y: 6)
             )
-            .offset(x: _x, y: _y)
+            .offset(x: x, y: y)
             .scaleEffect(1.0 + 0.1 * sin(Double(animationPhase * 2 + CGFloat(index))))
             .opacity(0.8 + 0.2 * sin(Double(animationPhase + CGFloat(index) * 0.5)))
     }
-    
-    private let iconNames =
-        [
-            "brain.head.profile",
-            "book.fill",
-            "graduationcap.fill",
-            "chart.line.uptrend.xyaxis",
-            "timer",
-            "star.fill"
-        ]
-}
 
+    private let iconNames = ["brain.head.profile", "book.fill", "graduationcap.fill", "chart.line.uptrend.xyaxis", "timer", "star.fill"]
+}

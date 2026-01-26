@@ -1,94 +1,13 @@
+
 import SwiftUI
 import Foundation
 
-class LoginScreenViewModel: ObservableObject
-{
-    @Published var username: String = ""
-    @Published var password: String = ""
-    @Published var isLoggedIn: Bool = false
-    @Published var showLoginError: Bool = false
-    @Published var loginErrorMessage: String = ""
-    @Published var rememberMe: Bool = false
 
-    func signIn()
-    {
-        let _trimmedUser = username
-            .trimmingCharacters(in: .whitespacesAndNewlines)
-        let _trimmedPass = password
-            .trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !_trimmedUser.isEmpty, !_trimmedPass.isEmpty else
-        {
-            loginErrorMessage = "Please enter both username and password"
-            Sound.error()
-            showLoginError = true
-            return
-        }
-        do
-        {
-            let _exists = try checkCredentials(
-                username: _trimmedUser,
-                password: _trimmedPass
-            )
-            if _exists
-            {
-                UserSession.setCurrentUsername(_trimmedUser)
-                isLoggedIn = true
-                
-                if rememberMe
-                {
-                    LoginPersistenceManager.shared.saveLoginState(username: _trimmedUser, shouldRemember: true)
-                }
-                else
-                {
-                    LoginPersistenceManager.shared.clearLoginState()
-                }
-                if let _userData = DatabaseOperations.getUserByUsername(_trimmedUser)
-                {
-                    AchievementsService.shared.checkFirstLogin(userId: _userData.id)
-                }
-            }
-            else
-            {
-                loginErrorMessage = "Invalid username or password"
-                Sound.error()
-                showLoginError = true
-            }
-        }
-        catch
-        {
-            loginErrorMessage =
-            "Couldn't check credentials\n\n" + error.localizedDescription
-            Sound.error()
-            showLoginError = true
-        }
-    }
-
-    // checks the supplied credentials against the database using centralised database operations
-    private func checkCredentials(
-        username: String,
-        password: String
-    ) throws -> Bool
-    {
-        // use centralised database operation to get user data
-        if let _userData = DatabaseOperations.getUserByUsername(username)
-        {
-            return PasswordHash.verify(
-                password: password,
-                stored: _userData.passwordHash
-            )
-        }
-        else
-        {
-            return false
-        }
-    }
-}
-
-// main login screen view
+// main login view
 struct LoginView: SwiftUI.View
 {
     @Binding var currentScreen: AppScreen
-    @StateObject private var viewModel = LoginScreenViewModel()
+    @StateObject private var viewModel: LoginViewModel = LoginViewModel()
     @FocusState private var focusedField: Field?
     @State private var cardAppear: Bool = false
     @State private var isPressed: Bool = false
@@ -100,7 +19,6 @@ struct LoginView: SwiftUI.View
         case password
     }
 
-    // renders the login screen view
     var body: some SwiftUI.View
     {
         VStack(spacing: 0)
@@ -220,7 +138,7 @@ struct LoginView: SwiftUI.View
                         )
                     )
                     .overlay(
-                        // Password visibility toggle button
+                        // password toggle button
                         HStack
                         {
                             Spacer()
@@ -245,7 +163,7 @@ struct LoginView: SwiftUI.View
                         viewModel.signIn()
                     }
                     
-                    // Remember Me checkbox and Forgot Password link
+                    // remember me checkbox and forgot password
                     HStack {
                         Button(action: {
                             viewModel.rememberMe.toggle()
@@ -401,13 +319,12 @@ struct LoginView: SwiftUI.View
     }
 }
 
-// view modifier for press events
+// modifier for press events
 fileprivate struct PressEvents: SwiftUI.ViewModifier
 {
     let onPress: () -> Void
     let onRelease: () -> Void
 
-    // adds press events that fire on press and release gestures
     func body(content: Content) -> some SwiftUI.View
     {
         content
@@ -419,20 +336,11 @@ fileprivate struct PressEvents: SwiftUI.ViewModifier
     }
 }
 
-// extension for adding press events to views
+// extension to add press events
 fileprivate extension SwiftUI.View
 {
-    // attaches press event handlers to any view
-    func pressEvents(
-        onPress: @escaping () -> Void,
-        onRelease: @escaping () -> Void
-    ) -> some SwiftUI.View
+    func pressEvents(onPress: @escaping () -> Void, onRelease: @escaping () -> Void) -> some SwiftUI.View
     {
-        self.modifier(
-            PressEvents(
-                onPress: onPress,
-                onRelease: onRelease
-            )
-        )
+        self.modifier(PressEvents(onPress: onPress, onRelease: onRelease))
     }
 }

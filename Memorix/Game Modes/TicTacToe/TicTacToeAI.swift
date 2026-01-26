@@ -100,8 +100,7 @@ class TTTAIEngine
     
     // MARK: - Minimax Algorithm
     
-    // core minimax algorithm with alpha-beta pruning
-    // returns: (score, position) where score is from maximizing player's perspective
+     // minimax algorithm
     private func minimax(
         board: [[TicTacToeCellState]],
         depth: Int,
@@ -234,9 +233,7 @@ class TTTAIEngine
     
     // MARK: - Temperature-Based Move Selection
     
-    // select a move using softmax with temperature parameter
-    // lower tau → more deterministic (picks best move)
-    // higher tau → more random (explores more)
+     // select move with temperature
     private func selectMoveWithTemperature(
         moves: [(position: TicTacToePosition, score: Double)],
         tau: Double
@@ -274,26 +271,18 @@ class TTTAIEngine
     
     // MARK: - Board Evaluation
     
-    // evaluate terminal board states with depth-adjusted scoring
-    // returns nil if not terminal, otherwise score from AI's perspective
-    // depth adjustment: prefers winning quickly (higher score) and delays losses (less negative score)
+     // evaluate terminal states
     private func evaluateTerminal(board: [[TicTacToeCellState]], player: TicTacToePlayer, depth: Int) -> Double?
     {
         let _opponent = (player == .x) ? TicTacToePlayer.o : TicTacToePlayer.x
         
-        // check for AI win
-        // faster wins get higher scores: 10 - (maxDepth - depth)
-        // e.g., depth=4 when maxDepth=4 → 10 - 0 = 10 (immediate win)
-        //       depth=2 when maxDepth=4 → 10 - 2 = 8 (win in 2 moves)
+         // check for ai win
         if hasWon(board: board, player: player)
         {
             return 10.0 - Double(_maxDepth - depth)
         }
         
-        // check for opponent win
-        // delayed losses get less negative scores: -10 + (maxDepth - depth)
-        // e.g., depth=2 when maxDepth=4 → -10 + 2 = -8 (loss delayed 2 moves)
-        //       depth=4 when maxDepth=4 → -10 + 0 = -10 (immediate loss)
+         // check for opponent win
         if hasWon(board: board, player: _opponent)
         {
             return -10.0 + Double(_maxDepth - depth)
@@ -309,10 +298,7 @@ class TTTAIEngine
         return nil
     }
     
-    // static evaluation for non-terminal positions (used only at depth cutoff)
-    // returns a heuristic score based on potential winning lines
-    // +1 for each line where AI has 2 pieces and 1 empty
-    // -1 for each line where opponent has 2 pieces and 1 empty
+     // static evaluation
     private func staticEvaluation(board: [[TicTacToeCellState]], player: TicTacToePlayer) -> Double
     {
         let _opponent = (player == .x) ? TicTacToePlayer.o : TicTacToePlayer.x
@@ -344,8 +330,7 @@ class TTTAIEngine
         return _score
     }
     
-    // evaluate a single line (row/column/diagonal) for static evaluation
-    // returns +1 if AI has 2 and 1 empty, -1 if opponent has 2 and 1 empty, 0 otherwise
+     // evaluate line
     private func evaluateLine(_ line: [TicTacToeCellState], player: TicTacToePlayer, opponent: TicTacToePlayer) -> Double
     {
         var _playerCount = 0

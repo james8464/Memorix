@@ -273,14 +273,11 @@ struct AllSetsView: View
                     }
                     else if _setsInFolder.count > 1
                     {
-                        // multiple sets - can't reliably determine which one was renamed
-                        // but if this is the last item in preserved path, try to keep selection
-                        // by using the first set (better than losing selection entirely)
+                         // multiple sets - can't reliably determine which one was renamed. but if this is the last item in preserved path, try to keep selection. by using the first set (better than losing selection entirely).
                         let _isLastItem = _index == _preservedItems.count - 1
                         if _isLastItem
                         {
-                            // it's the selected item, try to preserve selection by using first set
-                            // (in practice, if user renamed a set, it's likely the only one or first one)
+                             // it's the selected item, try to preserve selection by using first set. (in practice, if user renamed a set, it's likely the only one or first one).
                             _restoredPath.append(_setsInFolder[0])
                             _currentNode = _setsInFolder[0]
                         }
@@ -483,8 +480,7 @@ fileprivate struct ColumnBrowser: View
                         selectionPath: selectionPath
                     )
                         .id("col-0")
-                    // child columns for each folder in the selection path
-                    // only create columns for folders (sets don't have children to show)
+                     // child columns for each folder in the selection path. only create columns for folders (sets don't have children to show).
                     ForEach(Array(selectionPath.enumerated()), id: \.element.id)
                     { _index, _node in
                         // only show column if this node is a folder (has children to display)
@@ -539,12 +535,9 @@ fileprivate struct ColumnBrowser: View
             }
             .onChange(of: selectionPath)
             { _, _path in
-                // calculate which column to scroll to
-                // col-0 is root, then each folder in path gets a column
-                // find the index of the last folder in the path
+                 // calculate which column to scroll to. col-0 is root, then each folder in path gets a column. find the index of the last folder in the path.
                 let _lastFolderIndex = _path.lastIndex(where: { $0.isFolder }) ?? -1
-                // column ID is index + 1 (since col-0 is root)
-                // if no folder found, scroll to root (col-0)
+                 // column ID is index + 1 (since col-0 is root). if no folder found, scroll to root (col-0).
                 let _targetColumn = _lastFolderIndex >= 0 ? _lastFolderIndex + 1 : 0
                 // use a small delay to ensure the column is rendered before scrolling
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.05)
@@ -630,12 +623,10 @@ fileprivate struct ColumnBrowser: View
                     }
                     else
                     {
-                        // for sets: append to path but don't create new column (columns only created for folders)
-                        // keep all folder columns open, just update the selection
+                         // for sets: append to path but don't create new column (columns only created for folders). keep all folder columns open, just update the selection.
                         if !selectionPath.isEmpty
                         {
-                            // check if last item is already a set - if so, replace it
-                            // otherwise, append the set (this keeps folder columns open)
+                             // check if last item is already a set - if so, replace it. otherwise, append the set (this keeps folder columns open).
                             if let _last = selectionPath.last, !_last.isFolder
                             {
                                 // last item is a set, replace it
@@ -1283,8 +1274,7 @@ fileprivate struct BottomToolbar: View
         return nil
     }
 
-    // builds a toolbar button with text and an icon (for creation actions)
-    // Button style with press state for toolbar text buttons
+     // builds a toolbar button with text and an icon (for creation actions). Button style with press state for toolbar text buttons.
     private struct ToolbarTextButtonStyle: ButtonStyle {
         func makeBody(configuration: Configuration) -> some View {
             configuration.label

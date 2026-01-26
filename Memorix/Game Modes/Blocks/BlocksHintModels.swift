@@ -1,7 +1,5 @@
-// humanised
-
 import SwiftUI
-import Foundation
+
 
 struct PlacementMove
 {
@@ -11,28 +9,12 @@ struct PlacementMove
     let targetCol: Int
     let anchorRow: Int
     let anchorCol: Int
-    
-    init(block: BlockShape, blockIndex: Int, targetRow: Int, targetCol: Int, anchorRow: Int, anchorCol: Int)
-    {
-        self.block = block
-        self.blockIndex = blockIndex
-        self.targetRow = targetRow
-        self.targetCol = targetCol
-        self.anchorRow = anchorRow
-        self.anchorCol = anchorCol
-    }
 }
 
 struct HintSuggestion
 {
     let move: PlacementMove
     let score: Double
-    
-    init(move: PlacementMove, score: Double)
-    {
-        self.move = move
-        self.score = score
-    }
 }
 
 class BoardState
@@ -42,45 +24,45 @@ class BoardState
     
     init(copying grid: [[Color?]])
     {
-        // deep copy to avoid mutating the original
-        var _newGrid: [[Color?]] = []
+        //deep copy so original grid is not changed
+        var newGrid: [[Color?]] = []
         
-        for _row in grid
+        for row in grid
         {
-            var _newRow: [Color?] = []
-            for _cell in _row
+            var newRow: [Color?] = []
+            for cell in row
             {
-                _newRow.append(_cell)
+                newRow.append(cell)
             }
-            _newGrid.append(_newRow)
+            newGrid.append(newRow)
         }
         
-        self.grid = _newGrid
+        self.grid = newGrid
     }
     
-    // check if we can actually place this move
+    //check if a move can be placed
     func canPlace(_ move: PlacementMove) -> Bool
     {
-        for _cell in move.block.cells
+        for cell in move.block.cells
         {
-            let _rowOffset = _cell.row - move.anchorRow
-            let _colOffset = _cell.col - move.anchorCol
-            let _targetRow = move.targetRow + _rowOffset
-            let _targetCol = move.targetCol + _colOffset
+            let rowOffset = cell.row - move.anchorRow
+            let colOffset = cell.col - move.anchorCol
+            let targetRow = move.targetRow + rowOffset
+            let targetCol = move.targetCol + colOffset
             
-            // bounds check first
-            if _targetRow < 0 || _targetRow >= gridSize
+            //bounds check
+            if targetRow < 0 || targetRow >= gridSize
             {
                 return false
             }
             
-            if _targetCol < 0 || _targetCol >= gridSize
+            if targetCol < 0 || targetCol >= gridSize
             {
                 return false
             }
             
-            // make sure it's empty
-            if grid[_targetRow][_targetCol] != nil
+            //must be empty
+            if grid[targetRow][targetCol] != nil
             {
                 return false
             }
@@ -88,226 +70,225 @@ class BoardState
         return true
     }
     
-    // simulate what happens if we place this block
+    //simulate placing a move and return a new board
     func simulatePlace(_ move: PlacementMove) -> BoardState
     {
-        let _newBoard = BoardState(copying: grid)
+        let newBoard = BoardState(copying: grid)
         
-        // place each cell of the block
-        for _cell in move.block.cells
+        //place each cell
+        for cell in move.block.cells
         {
-            let _rowOffset = _cell.row - move.anchorRow
-            let _colOffset = _cell.col - move.anchorCol
-            let _row = move.targetRow + _rowOffset
-            let _col = move.targetCol + _colOffset
+            let rowOffset = cell.row - move.anchorRow
+            let colOffset = cell.col - move.anchorCol
+            let row = move.targetRow + rowOffset
+            let col = move.targetCol + colOffset
             
-            // should be safe since we check canPlace first, but just in case
-            if _row >= 0 && _row < gridSize && _col >= 0 && _col < gridSize
+            //extra safety check
+            if row >= 0 && row < gridSize && col >= 0 && col < gridSize
             {
-                _newBoard.grid[_row][_col] = move.block.color
+                newBoard.grid[row][col] = move.block.color
             }
         }
         
-        return _newBoard
+        return newBoard
     }
     
-    // how many lines would get cleared if we place here?
+    //count how many lines are full
     func getLineClearCount() -> Int
     {
-        var _cleared = 0
+        var cleared = 0
         
-        // check each row
-        for _i in 0..<gridSize
+        //check rows
+        for i in 0..<gridSize
         {
-            var _rowFull = true
-            for _j in 0..<gridSize
+            var rowFull = true
+            for j in 0..<gridSize
             {
-                if grid[_i][_j] == nil
+                if grid[i][j] == nil
                 {
-                    _rowFull = false
+                    rowFull = false
                     break
                 }
             }
-            if _rowFull
+            if rowFull
             {
-                _cleared += 1
+                cleared += 1
             }
         }
         
-        // now check columns
-        for _j in 0..<gridSize
+        //check columns
+        for j in 0..<gridSize
         {
-            var _colFull = true
-            for _i in 0..<gridSize
+            var colFull = true
+            for i in 0..<gridSize
             {
-                if grid[_i][_j] == nil
+                if grid[i][j] == nil
                 {
-                    _colFull = false
+                    colFull = false
                     break
                 }
             }
-            if _colFull
+            if colFull
             {
-                _cleared += 1
+                cleared += 1
             }
         }
         
-        return _cleared
+        return cleared
     }
     
-    // count how many empty cells we have left
+    //count empty cells
     func getEmptySpaces() -> Int
     {
-        var _count = 0
-        for _row in 0..<gridSize
+        var count = 0
+        for row in 0..<gridSize
         {
-            for _col in 0..<gridSize
+            for col in 0..<gridSize
             {
-                if grid[_row][_col] == nil
+                if grid[row][col] == nil
                 {
-                    _count += 1
+                    count += 1
                 }
             }
         }
-        return _count
+        return count
     }
     
-    // count how many valid placements exist for the remaining blocks
-    // this helps us avoid moves that leave us stuck
+    //count how many valid placements exist for the remaining blocks
     func countValidPlacements(for blocks: [BlockShape?]) -> Int
     {
-        var _count = 0
+        var count = 0
         
-        // filter out nil blocks
-        var _availableBlocks: [BlockShape] = []
-        for _block in blocks
+        //remove nil blocks
+        var availableBlocks: [BlockShape] = []
+        for block in blocks
         {
-            if let _validBlock = _block
+            if let validBlock = block
             {
-                _availableBlocks.append(_validBlock)
+                availableBlocks.append(validBlock)
             }
         }
         
-        for _block in _availableBlocks
+        for block in availableBlocks
         {
-            var _foundOne = false
-            
-            // try each position
-            for _row in 0..<gridSize
+            var hasPlacement = false
+            var row = 0
+
+            while row < gridSize && !hasPlacement
             {
-                for _col in 0..<gridSize
+                var col = 0
+                while col < gridSize && !hasPlacement
                 {
-                    // try each anchor point
-                    for _cell in _block.cells
+                    var cellIndex = 0
+                    while cellIndex < block.cells.count && !hasPlacement
                     {
-                        let _testMove = PlacementMove(
-                            block: _block,
-                            blockIndex: 0, // doesn't matter for counting
-                            targetRow: _row,
-                            targetCol: _col,
-                            anchorRow: _cell.row,
-                            anchorCol: _cell.col
+                        let cell = block.cells[cellIndex]
+                        let testMove = PlacementMove(
+                            block: block,
+                            blockIndex: 0,
+
+                            //block index not needed for counting
+                            targetRow: row,
+                            targetCol: col,
+                            anchorRow: cell.row,
+                            anchorCol: cell.col
                         )
-                        
-                        if canPlace(_testMove)
+
+                        if canPlace(testMove)
                         {
-                            _count += 1
-                            _foundOne = true
-                            break
+                            count += 1
+                            hasPlacement = true
                         }
+
+                        cellIndex += 1
                     }
-                    if _foundOne
-                    {
-                        break
-                    }
+
+                    col += 1
                 }
-                if _foundOne
-                {
-                    break
-                }
+
+                row += 1
             }
         }
         
-        return _count
+        return count
     }
     
-    // mostly for debugging
+    //debug helper for inspecting the grid
     func getGrid() -> [[Color?]]
     {
         return grid
     }
     
-    // calculate how efficiently we're using space
-    // bigger contiguous empty areas = better, lots of small fragments = bad
+    //score how fragmented the empty space is
     func getSpaceEfficiencyScore() -> Double
     {
-        // create a visited array to track which cells we've checked
-        var _visited: [[Bool]] = []
+        //track visited cells
+        var visited: [[Bool]] = []
         for _ in 0..<gridSize
         {
-            var _row: [Bool] = []
+            var row: [Bool] = []
             for _ in 0..<gridSize
             {
-                _row.append(false)
+                row.append(false)
             }
-            _visited.append(_row)
+            visited.append(row)
         }
         
-        var _areas: [Int] = []
+        var areas: [Int] = []
         
-        // find all contiguous empty areas
-        for _row in 0..<gridSize
+        //find connected empty areas
+        for row in 0..<gridSize
         {
-            for _col in 0..<gridSize
+            for col in 0..<gridSize
             {
-                if grid[_row][_col] == nil && !_visited[_row][_col]
+                if grid[row][col] == nil && !visited[row][col]
                 {
-                    let _size = dfsEmptyArea(row: _row, col: _col, visited: &_visited)
-                    _areas.append(_size)
+                    let size = dfsEmptyArea(row: row, col: col, visited: &visited)
+                    areas.append(size)
                 }
             }
         }
         
-        // if no empty space, score is 0
-        if _areas.isEmpty
+        //no empty space
+        if areas.isEmpty
         {
             return 0
         }
         
-        // add up all the empty areas
-        var _totalEmpty = 0
-        for _area in _areas
+        //total empty cells
+        var totalEmpty = 0
+        for area in areas
         {
-            _totalEmpty += _area
+            totalEmpty += area
         }
         
-        if _totalEmpty <= 0
-        {
-            return 0
-        }
-        
-        // prefer fewer, larger areas over many small ones
-        let _areaCount = Double(_areas.count)
-        let _totalEmptyDouble = Double(_totalEmpty)
-        let _avgSize = _totalEmptyDouble / _areaCount
-        let _penalty = _areaCount * 0.1  // more areas = more penalty
-        let _bonus = _avgSize * 0.5
-        
-        let _score = _bonus - _penalty
-        
-        // don't go negative
-        if _score < 0
+        if totalEmpty <= 0
         {
             return 0
         }
-        return _score
+        
+        //prefer fewer larger areas
+        let areaCount = Double(areas.count)
+        let totalEmptyDouble = Double(totalEmpty)
+        let avgSize = totalEmptyDouble / areaCount
+        let penalty = areaCount * 0.1
+        //more areas gives a larger penalty
+        let bonus = avgSize * 0.5
+        
+        let score = bonus - penalty
+        
+        //dont go negative
+        if score < 0
+        {
+            return 0
+        }
+        return score
     }
     
-    // DFS to find the size of a contiguous empty area
-    // this recursively checks all connected empty cells
+    //dfs to get size of one empty area
     private func dfsEmptyArea(row: Int, col: Int, visited: inout [[Bool]]) -> Int
     {
-        // bounds check
+        //bounds check
         if row < 0 || row >= gridSize
         {
             return 0
@@ -317,7 +298,7 @@ class BoardState
             return 0
         }
         
-        // already visited or not empty
+        //already visited or not empty
         if visited[row][col]
         {
             return 0
@@ -327,21 +308,21 @@ class BoardState
             return 0
         }
         
-        // mark this cell as visited
+        //mark visited
         visited[row][col] = true
-        var _size = 1
+        var size = 1
         
-        // recurse in all 4 directions
-        let _upSize = dfsEmptyArea(row: row - 1, col: col, visited: &visited)  // up
-        let _downSize = dfsEmptyArea(row: row + 1, col: col, visited: &visited)  // down
-        let _leftSize = dfsEmptyArea(row: row, col: col - 1, visited: &visited)  // left
-        let _rightSize = dfsEmptyArea(row: row, col: col + 1, visited: &visited)  // right
+        //check 4 directions
+        let upSize = dfsEmptyArea(row: row - 1, col: col, visited: &visited)
+        let downSize = dfsEmptyArea(row: row + 1, col: col, visited: &visited)
+        let leftSize = dfsEmptyArea(row: row, col: col - 1, visited: &visited)
+        let rightSize = dfsEmptyArea(row: row, col: col + 1, visited: &visited)
         
-        _size += _upSize
-        _size += _downSize
-        _size += _leftSize
-        _size += _rightSize
+        size += upSize
+        size += downSize
+        size += leftSize
+        size += rightSize
         
-        return _size
+        return size
     }
 }

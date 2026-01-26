@@ -1,4 +1,3 @@
-// humanised
 
 import SwiftUI
 import Foundation
@@ -280,7 +279,7 @@ private struct CalendarDayView: SwiftUI.View
                 // Background circle - improved styling with larger size per HIG
                 Circle()
                     .fill(
-                        isToday 
+                        isToday
                             ? AppColors.accentColor.opacity(0.25)
                             : (isActive ? AppColors.accentColor.opacity(0.18) : Color.clear)
                     )

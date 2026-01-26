@@ -1,10 +1,8 @@
-// humanised
-
-import SwiftUI
 import Foundation
 
 struct NewSetActions
 {
+    // save or update a set file and update database records accordingly
     static func saveSet(
         draftURL: URL,
         desiredName: String,
@@ -14,101 +12,101 @@ struct NewSetActions
         destinationFolder: URL?
     ) throws -> String
     {
-        let _userRoot = try DatabaseManager.ensureUserFolderExists(
-            username: username
-        )
+        // resolves the destination folder for this user
+        let _userRootFolder: URL = try DatabaseManager.ensureUserFolderExists(username: username)
+        // stores the user-facing save result
+        var _message: String = ""
 
-        if let _existingURL = savedFileURL
+        // handles updating an existing set
+        if let _existingSetFileURL = savedFileURL
         {
-            try SetPersistence.overwriteFile(
-                at: _existingURL,
-                withContentsOf: draftURL
-            )
+            // updates the existing file contents
+            try SetPersistence.overwriteFile(at: _existingSetFileURL, withContentsOf: draftURL)
 
-            var _finalURL = _existingURL
-            var _finalBase = _existingURL
-                .deletingPathExtension()
-                .lastPathComponent
+            // tracks the final file path and display name
+            var _finalSetFileURL: URL = _existingSetFileURL
+            var _finalSetBaseName: String = _existingSetFileURL.deletingPathExtension().lastPathComponent
 
-            if desiredName != _finalBase
+            // attempts to rename the set if the title changed
+            if desiredName != _finalSetBaseName
             {
-                let _candidate = _userRoot
+                // builds the candidate filename in the user folder
+                let _candidateSetFileURL: URL = _userRootFolder
                     .appendingPathComponent(desiredName)
                     .appendingPathExtension("json")
 
-                if _candidate.standardizedFileURL != _existingURL.standardizedFileURL
+                // avoids redundant renames to the same path
+                if _candidateSetFileURL.standardizedFileURL != _existingSetFileURL.standardizedFileURL
                 {
-                    if !FileOperations.fileExists(at: _candidate)
+                    // prevents overwriting an existing set file
+                    if !FileOperations.fileExists(at: _candidateSetFileURL)
                     {
-                        try FileOperations.moveItem(
-                            from: _existingURL,
-                            to: _candidate
-                        )
+                        // moves the file to the new name
+                        try FileOperations.moveItem(from: _existingSetFileURL, to: _candidateSetFileURL)
 
+                        // updates stored references to the new path
                         SetPersistence.dbUpdateSetPath(
-                            oldPath: _existingURL.path,
-                            newPath: _candidate.path,
+                            oldPath: _existingSetFileURL.path,
+                            newPath: _candidateSetFileURL.path,
                             newName: desiredName
                         )
 
-                        _finalURL = _candidate
-                        _finalBase = desiredName
-                        savedFileURL = _candidate
+                        _finalSetFileURL = _candidateSetFileURL
+                        _finalSetBaseName = desiredName
+                        savedFileURL = _candidateSetFileURL
                     }
                 }
             }
 
-            SetPersistence.dbInsertSetRecord(
-                fileURL: _finalURL,
-                setName: _finalBase,
-                username: username
-            )
+            // ensures the set record exists in the database
+            SetPersistence.dbInsertSetRecord(fileURL: _finalSetFileURL, setName: _finalSetBaseName, username: username)
+            // synchronises flashcards to match the saved file
+            SetPersistence.syncFlashcardsForSet(fileURL: _finalSetFileURL, username: username)
 
-            SetPersistence.syncFlashcardsForSet(
-                fileURL: _finalURL,
-                username: username
-            )
-
-            setTitle = _finalBase
+            // updates the in-memory title to match the saved name
+            setTitle = _finalSetBaseName
+            // notifies listeners that set data changed
             AllSetsActions.notifyDataChanged()
+            // cleans up unused media files in the background
             MediaStore.cleanupUnusedMediaInBackground()
 
-            return "Saved ‘\(_finalBase).json’"
+            // prepares the success message for the caller
+            _message = "Saved ‘\(_finalSetBaseName).json’"
         }
+        // handles creating a new set
         else
         {
-            let _parent = destinationFolder ?? _userRoot
-
-            let (_destURL, _finalBase) = SetPersistence.nextAvailableSetURL(
-                in: _parent,
+            // chooses the destination folder for the new set
+            let _destinationParentFolder: URL = destinationFolder ?? _userRootFolder
+            // selects a non-conflicting filename
+            let (_nextAvailableSetFileURL, _nextAvailableSetBaseName) = SetPersistence.nextAvailableSetURL(
+                in: _destinationParentFolder,
                 base: desiredName,
                 ext: "json"
             )
 
-            try SetPersistence.copyFile(
-                from: draftURL,
-                to: _destURL
-            )
+            // creates the new saved set file from the draft
+            try SetPersistence.copyFile(from: draftURL, to: _nextAvailableSetFileURL)
+            // updates the caller with the saved file location
+            savedFileURL = _nextAvailableSetFileURL
 
-            savedFileURL = _destURL
+            // creates the database record for the new set
+            SetPersistence.dbInsertSetRecord(fileURL: _nextAvailableSetFileURL, setName: _nextAvailableSetBaseName, username: username)
+            // inserts or updates flashcards for this set
+            SetPersistence.syncFlashcardsForSet(fileURL: _nextAvailableSetFileURL, username: username)
 
-            SetPersistence.dbInsertSetRecord(
-                fileURL: _destURL,
-                setName: _finalBase,
-                username: username
-            )
-
-            SetPersistence.syncFlashcardsForSet(
-                fileURL: _destURL,
-                username: username
-            )
-
-            setTitle = _finalBase
+            // updates the in-memory title to the final saved name
+            setTitle = _nextAvailableSetBaseName
+            // notifies listeners that set data changed
             AllSetsActions.notifyDataChanged()
+            // cleans up unused media files in the background
             MediaStore.cleanupUnusedMediaInBackground()
 
-            return "Saved as ‘\(_finalBase).json’"
+            // prepares the success message for the caller
+            _message = "Saved as ‘\(_nextAvailableSetBaseName).json’"
         }
-    }
 
+        // returns a user-facing summary of the save outcome
+        return _message
+    }
 }

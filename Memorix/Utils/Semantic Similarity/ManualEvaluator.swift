@@ -1,7 +1,7 @@
-// humanised
 
 import Foundation
 
+// evaluation result with score and reasons
 public struct EvaluationResult
 {
     public enum Decision: String
@@ -27,6 +27,7 @@ public struct EvaluationResult
     }
 }
 
+// configuration for evaluation weights
 public struct EvaluationConfig
 {
     public var editWeight: Double
@@ -88,6 +89,7 @@ public struct EvaluationConfig
     }
 }
 
+// evaluation error types
 public enum EvaluationError: Error
 {
     case emptyCanonical
@@ -95,8 +97,10 @@ public enum EvaluationError: Error
     case databaseError(String)
 }
 
+// manual semantic similarity evaluator
 public final class ManualEvaluator
 {
+    // evaluate user answer against canonical answers
     public static func evaluate(
         userAnswer: String,
         canonicalAnswers: [String],
@@ -112,10 +116,12 @@ public final class ManualEvaluator
             )
         }
 
-        let _userAnswerCleaned = normalise(userAnswer)
+        // normalize and tokenize user answer
+        let _userAnswerCleaned: String = normalise(userAnswer)
         let (_userWords, _userLetterCombos) = tokensAndContentSet(_userAnswerCleaned)
 
-        var _bestResultSoFar = EvaluationResult(
+        // find best match across all canonical answers
+        var _bestResultSoFar: EvaluationResult = EvaluationResult(
             decision: .incorrect,
             score: 0.0,
             reasons: ["error:noValidCanonical"]
@@ -123,7 +129,7 @@ public final class ManualEvaluator
 
         for _correctAnswer in canonicalAnswers
         {
-            let _thisResult = evaluateSingle(
+            let _thisResult: EvaluationResult = evaluateSingle(
                 _userNormalised: _userAnswerCleaned,
                 _userTokens: _userWords,
                 _userContent: _userLetterCombos,
@@ -144,13 +150,14 @@ public final class ManualEvaluator
     {
         return normalise(s)
     }
-    
+
+    // load text file from bundle or use fallback
     private static func loadTextFile(
         _ filename: String,
         fallback: [String]
     ) -> [String]
     {
-        let filePath = Bundle.main.path(
+        let filePath: String? = Bundle.main.path(
             forResource: filename,
             ofType: "txt",
             inDirectory: "Utils/Semantic Similarity/Resources"
@@ -160,13 +167,13 @@ public final class ManualEvaluator
         {
             do
             {
-                let _fileContent = try String(contentsOfFile: filePath!, encoding: .utf8)
-                let _lines = _fileContent.components(separatedBy: .newlines)
+                let _fileContent: String = try String(contentsOfFile: filePath!, encoding: .utf8)
+                let _lines: [String] = _fileContent.components(separatedBy: .newlines)
 
                 var _result = [String]()
                 for _line in _lines
                 {
-                    let _trimmed = _line.trimmingCharacters(in: .whitespaces)
+                    let _trimmed: String = _line.trimmingCharacters(in: .whitespaces)
                     if !_trimmed.isEmpty && !_trimmed.hasPrefix("#")
                     {
                         _result.append(_trimmed)
@@ -183,7 +190,8 @@ public final class ManualEvaluator
 
         return fallback
     }
-    
+
+    // load phrase replacement mappings
     private static func loadPhraseMaps() -> [(pattern: String, replacement: String)]
     {
         let backupPhrases = [
@@ -223,7 +231,7 @@ public final class ManualEvaluator
             ("\\bacts upon\\b", "acts on")
         ]
 
-        let _fileLines = loadTextFile(
+        let _fileLines: [String] = loadTextFile(
             "phrase-maps",
             fallback: backupPhrases.map
             {
@@ -234,7 +242,7 @@ public final class ManualEvaluator
         var _result = [(pattern: String, replacement: String)]()
         for _line in _fileLines
         {
-            let _parts = _line.components(separatedBy: " -> ")
+            let _parts: [String] = _line.components(separatedBy: " -> ")
             if _parts.count == 2
             {
                 _result.append((pattern: _parts[0], replacement: _parts[1]))
@@ -250,7 +258,7 @@ public final class ManualEvaluator
         _studPolarity: PolarityChecker.Polarity
     ) -> (PolarityChecker.Polarity, PolarityChecker.Polarity)
     {
-        let _isTime = PolarityChecker.timeHeads.contains(_head)
+        let _isTime: Bool = PolarityChecker.timeHeads.contains(_head)
         if _isTime
         {
             let _canonAdj: PolarityChecker.Polarity = 
@@ -272,8 +280,8 @@ public final class ManualEvaluator
         config: EvaluationConfig
     ) -> EvaluationResult
     {
-        let _canonicalClauses = splitClauses(canonical)
-        let _studentClauses = splitClauses(_userNormalised)
+        let _canonicalClauses: [String] = splitClauses(canonical)
+        let _studentClauses: [String] = splitClauses(_userNormalised)
         
         var _scoreMatrix: [[Double]] = Array(
             repeating: Array(
@@ -286,20 +294,20 @@ public final class ManualEvaluator
         
         for (_canonIdx, _canonClause) in _canonicalClauses.enumerated()
         {
-            let _canonNormalised = normalise(_canonClause)
+            let _canonNormalised: String = normalise(_canonClause)
             let (_canonTokensRaw, _) = tokensAndContentSet(_canonNormalised)
-            let _canonTokens = _canonTokensRaw
+            let _canonTokens: [String] = _canonTokensRaw
                 .map(lemmatise)
                 .filter
                 {
                     _keepTokens.contains($0) ||
                     !_stopwordsToRemove.contains($0)
                 }
-            let _canonMultiset = StringMetric.buildMultiset(_canonTokens)
+            let _canonMultiset: [String: Int] = StringMetric.buildMultiset(_canonTokens)
             
             for (_studIdx, _studClause) in _studentClauses.enumerated()
             {
-                let _studNormalised = normalise(_studClause)
+                let _studNormalised: String = normalise(_studClause)
                 let (_studTokensRaw, _) = tokensAndContentSet(_studNormalised)
                 let _studTokens = _studTokensRaw
                     .map(lemmatise)
@@ -310,7 +318,7 @@ public final class ManualEvaluator
                     }
                 let _studMultiset = StringMetric.buildMultiset(_studTokens)
                 
-                let _dice = StringMetric.diceCoefficient(
+                let _dice: Double = StringMetric.diceCoefficient(
                     _canonMultiset,
                     _studMultiset
                 )
@@ -525,7 +533,8 @@ public final class ManualEvaluator
             reasons: _reasons
         )
     }
-    
+
+    // normalize text for comparison
     private static func normalise(_ s: String) -> String
     {
         var _cleanedText = s.lowercased()

@@ -1,5 +1,3 @@
-// humanised
-
 import Foundation
 import SQLite
 
@@ -32,25 +30,22 @@ struct AdaptiveCardSelector
         do
         {
             _ = try DatabaseManager.ensureDatabaseExists()
-            // SQLite.swift: open connection
             let db = try Connection(DatabaseManager.databaseURL.path)
             try db.run("PRAGMA foreign_keys = ON;")
-            
-            // SQLite.swift: simple query to get flashcard IDs
+
             let sqlFlashcardIds = "SELECT id FROM flashcards WHERE set_id=?;"
-            var flashcardIds: [Int64] = []
+            var _flashcardIds: [Int64] = []
             for row in try db.prepare(sqlFlashcardIds, setId) {
                 if let id64 = row[0] as? Int64 {
-                    flashcardIds.append(id64)
+                    _flashcardIds.append(id64)
                 }
             }
             
             let dateFormatter = ISO8601DateFormatter()
-            
-            // SQLite.swift: simple query to get progress for each flashcard
+
             let sqlProgress = "SELECT next_due_at, interval_days, ease_factor, streak, avg_difficulty FROM flashcard_progress WHERE flashcard_id=? AND user_id=? LIMIT 1;"
             
-            for flashcardId64 in flashcardIds {
+            for flashcardId64 in _flashcardIds {
                 let stmt = try db.prepare(sqlProgress, flashcardId64, userId)
                 if let row = stmt.makeIterator().next() {
                     let flashcardId = Int(flashcardId64)
@@ -90,11 +85,9 @@ struct AdaptiveCardSelector
         do
         {
             _ = try DatabaseManager.ensureDatabaseExists()
-            // SQLite.swift: open connection
             let db = try Connection(DatabaseManager.databaseURL.path)
             try db.run("PRAGMA foreign_keys = ON;")
-            
-            // SQLite.swift: reusable prepared statement SQL
+
             let sql = "SELECT id FROM flashcards WHERE set_id=? AND term=? AND definition=? LIMIT 1;"
             
             for flashcard in flashcards
@@ -102,9 +95,9 @@ struct AdaptiveCardSelector
                 let term = flashcard.plainTerm
                 let definition = flashcard.plainDefinition
                 let key = "\(term)|\(definition)"
-                
-                // SQLite.swift: simple query to get flashcard id
-                do {
+
+                do
+                {
                     let stmt = try db.prepare(sql, setId, term, definition)
                     if let row = stmt.makeIterator().next(), let id64 = row[0] as? Int64 {
                         _mapping[key] = Int(id64)

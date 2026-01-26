@@ -1,20 +1,3 @@
-/*
- * Converted to SQLite.swift
- *
- * Main changes:
- * - Replaced `import SQLite3` with `import SQLite`
- * - Removed `SQLITE_TRANSIENT` constant (not needed with SQLite.swift)
- * - Replaced `OpaquePointer?` database handles with `Connection?` from SQLite.swift
- * - Replaced `sqlite3_open`/`sqlite3_close` with `Connection(path)` initialization
- * - Replaced `sqlite3_exec` with `db.run(sql)` for executing SQL statements
- * - Replaced `sqlite3_prepare_v2`/`sqlite3_step`/`sqlite3_finalize` with `db.prepare()` and row iteration
- * - Replaced `sqlite3_column_*` with row index access
- * - Replaced `sqlite3_bind_*` with parameter binding in `db.prepare()` and `db.run()`
- * - All SQL execution now uses raw SQL strings via `db.run()` or `db.prepare()` to keep code readable and "A-Level friendly"
- */
-
-// humanised
-
 import Foundation
 import SwiftUI
 import SQLite
@@ -79,14 +62,12 @@ extension MemoryLadder
                 return
             }
 
-            // SQLite.swift: Create connection (replaces sqlite3_open)
             guard let _db = try? Connection(DatabaseManager.databaseURL.path)
             else
             {
                 return
             }
 
-            // SQLite.swift: Execute PRAGMA using db.run() (replaces sqlite3_exec)
             _ = try? _db.run("PRAGMA foreign_keys = ON;")
 
             if let _userId = SetPersistence.dbUserId(
@@ -94,15 +75,18 @@ extension MemoryLadder
                 db: _db
             )
             {
-                // SQLite.swift: Use db.prepare() to execute SELECT and get first row (replaces sqlite3_prepare_v2/sqlite3_step)
                 var _setId: Int64 = 0
                 let _setSql =
-                    "SELECT id FROM flashcard_sets WHERE user_id=? AND file_path=? LIMIT 1;"
+                    """
+                    SELECT id
+                    FROM flashcard_sets
+                    WHERE user_id=? AND file_path=?
+                    LIMIT 1;
+                    """
 
                 let _setStmt = try? _db.prepare(_setSql, _userId, _setUrl.path)
                 if let _row = _setStmt?.makeIterator().next()
                 {
-                    // SQLite.swift: Read column value using row index (replaces sqlite3_column_int64)
                     if let _id = _row[0] as? Int64
                     {
                         _setId = _id
@@ -139,14 +123,14 @@ extension MemoryLadder
         }
     }
 
-    // mark start of a memory ladder game
+    // start memory ladder game
     func startGame()
     {
         gameStarted = true
         generateNewBatch()
     }
 
-    // start a new batch of cards for a round
+    // start new batch
     func generateNewBatch()
     {
         let _level = currentLevelData
@@ -171,39 +155,41 @@ extension MemoryLadder
             requestedCount: _requestedBatchSize
         )
 
-        // deduplicate cards by flashcard ID to prevent duplicate cards in batch
+        // remove duplicate cards
         var _seenIds = Set<Int>()
-        let _uniqueCards = _selectedCards.filter
+        var _uniqueCards: [ScoredCard] = []
+        for _card in _selectedCards
         {
-            _card in
             guard let _id = _card.flashcardId else
             {
-                return true
+                _uniqueCards.append(_card)
+                continue
             }
-            if _seenIds.contains(_id)
+            if !_seenIds.contains(_id)
             {
-                return false
+                _seenIds.insert(_id)
+                _uniqueCards.append(_card)
             }
-            _seenIds.insert(_id)
-            return true
         }
 
         effectiveBatchSize = _uniqueCards.count
 
-        currentBatch = _uniqueCards.map
+        var _tempBatch: [LadderCard] = []
+        for _card in _uniqueCards
         {
-            LadderCard(
-                flashcard: $0.flashcard,
+            _tempBatch.append(LadderCard(
+                flashcard: _card.flashcard,
                 difficulty: _level.difficulty,
-                flashcardId: $0.flashcardId
-            )
+                flashcardId: _card.flashcardId
+            ))
         }
+        currentBatch = _tempBatch
 
         orderedBatch = createOptimalSequence(
             from: currentBatch
         )
 
-        // final assertion to catch any remaining duplicates
+        // check for duplicates
         let _ids = orderedBatch.compactMap
         {
             $0.flashcardId
@@ -221,7 +207,7 @@ extension MemoryLadder
         activateCurrentCard()
     }
 
-    // activate timer for the currently displayed card
+    // activate card timer
     private func activateCurrentCard()
     {
         timeRemaining = currentLevelData.timeLimit
@@ -240,16 +226,15 @@ extension MemoryLadder
         
         let _correctAnswer = _currentCard.flashcard.definition
         
-        // get all available definitions as wrong answers
-        var _wrongAnswers = allAvailableCards
-            .map
+        // get wrong answers
+        var _wrongAnswers: [String] = []
+        for _card in allAvailableCards
+        {
+            if _card.definition != _correctAnswer
             {
-                $0.definition
+                _wrongAnswers.append(_card.definition)
             }
-            .filter
-            {
-                $0 != _correctAnswer
-            }
+        }
         
         _wrongAnswers.shuffle()
         
@@ -263,7 +248,7 @@ extension MemoryLadder
         isAnswerCorrect = nil
     }
 
-    // start the countdown timer for user input on the current card
+    // start countdown timer
     func startTimer()
     {
         timer?.invalidate()
@@ -294,7 +279,7 @@ extension MemoryLadder
         isTimerRunning = true
     }
 
-    // resume the countdown timer after a pause without resetting remaining time
+    // resume countdown timer
     func resumeTimer()
     {
         timer?.invalidate()
@@ -325,7 +310,7 @@ extension MemoryLadder
         isTimerRunning = true
     }
 
-    // called when the app goes to background, this pauses the timer
+    // pause timer on background
     func handleBackground()
     {
         if isTimerRunning
@@ -354,7 +339,7 @@ extension MemoryLadder
         }
     }
 
-    // process answer input from user and move to next card or end round
+    // process answer input
     func submitAnswer(isCorrect: Bool? = nil)
     {
         guard let _card = currentCard
@@ -402,7 +387,7 @@ extension MemoryLadder
         _currentCard.difficulty = _adjustedDifficulty
         orderedBatch[currentCardIndex] = _currentCard
 
-        // play sound based on answer correctness
+        // play sound
         if _correct
         {
             Sound.memoryLadderCorrect()
@@ -427,7 +412,7 @@ extension MemoryLadder
         }
         else
         {
-            // clear answer state before ending round
+            // clear answer state
             selectedAnswerIndex = nil
             isAnswerCorrect = nil
             answerOptions = []
@@ -443,7 +428,7 @@ extension MemoryLadder
         }
     }
     
-    // handle multiple choice answer selection (Quiz-style)
+    // handle answer selection
     func selectAnswerOption(index: Int)
     {
         guard selectedAnswerIndex == nil else
@@ -463,11 +448,11 @@ extension MemoryLadder
         
         isAnswerCorrect = _isCorrect
         
-        // auto-advance after 0.3 seconds
+        // auto-advance
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.3)
         {
             self.submitAnswer(isCorrect: _isCorrect)
-            // reset state after submission to ensure clean round ending
+            // reset state
             self.selectedAnswerIndex = nil
             self.isAnswerCorrect = nil
         }
@@ -476,11 +461,14 @@ extension MemoryLadder
     // update the numeric score for the current batch/round
     func updateRoundScore()
     {
-        let _correctCount = orderedBatch.filter
+        var _correctCount = 0
+        for _card in orderedBatch
         {
-            $0.isCorrect == true
+            if _card.isCorrect == true
+            {
+                _correctCount += 1
+            }
         }
-        .count
 
         let _totalCount = orderedBatch.count
 
@@ -489,7 +477,7 @@ extension MemoryLadder
             : 0
     }
 
-    // finalise a round and process promotion/demotion logic
+    // finalize round
     func endRound() async
     {
         let _summary = calculateRoundSummary()
@@ -520,10 +508,10 @@ extension MemoryLadder
         )
     }
 
-    // persist all round data in a single atomic database transaction
+    // save round data
     func persistRoundTransactionally(summary: RoundSummary, levelUsed: Int) async
     {
-        // guard against duplicate persistence
+        // prevent duplicate saves
         guard !hasPersistedThisRound else
         {
             return
@@ -579,7 +567,7 @@ extension MemoryLadder
         }
     }
 
-    // retry saving the round data after a failed attempt
+    // retry save
     func retrySaveRound() async
     {
         guard let _summary = roundSummary
@@ -622,17 +610,14 @@ extension MemoryLadder
             return _snapshots
         }
 
-        // SQLite.swift: Create connection (replaces sqlite3_open)
         guard let _db = try? Connection(DatabaseManager.databaseURL.path)
         else
         {
             return _snapshots
         }
 
-        // SQLite.swift: Execute PRAGMA using db.run() (replaces sqlite3_exec)
         _ = try? _db.run("PRAGMA foreign_keys = ON;")
 
-        // SQLite.swift: Use db.prepare() to execute SELECT and iterate rows (replaces sqlite3_prepare_v2/sqlite3_step)
         // get all flashcard IDs for this set
         var _flashcardIds: [Int64] = []
         let _getFlashcardIdsSQL = "SELECT id FROM flashcards WHERE set_id=?;"
@@ -640,7 +625,6 @@ extension MemoryLadder
         {
             for _row in _stmt
             {
-                // SQLite.swift: Read column value using row index (replaces sqlite3_column_int64)
                 if let _id = _row[0] as? Int64
                 {
                     _flashcardIds.append(_id)
@@ -651,17 +635,15 @@ extension MemoryLadder
                 }
             }
         }
-        
-        // SQLite.swift: Use db.prepare() to execute SELECT and get first row (replaces sqlite3_prepare_v2/sqlite3_step)
+
         // get flashcard details and progress for each
         for _flashcardId in _flashcardIds
         {
             // get flashcard details
-            let _getFlashcardSQL = "SELECT id, term, definition FROM flashcards WHERE id=? LIMIT 1;"
+            let _getFlashcardSQL = "SELECT id, term, definition\nFROM flashcards\nWHERE id=?\nLIMIT 1;"
             let _flashcardStmt = try? _db.prepare(_getFlashcardSQL, _flashcardId)
             if let _row = _flashcardStmt?.makeIterator().next()
             {
-                // SQLite.swift: Read column values using row index (replaces sqlite3_column_int64/sqlite3_column_text)
                 var _id = 0
                 if let _flashcardId = _row[0] as? Int64
                 {
@@ -674,19 +656,23 @@ extension MemoryLadder
                 
                 let _term = _row[1] as? String ?? ""
                 let _definition = _row[2] as? String ?? ""
-                
-                // SQLite.swift: Use db.prepare() to execute SELECT and get first row (replaces sqlite3_prepare_v2/sqlite3_step)
+
                 // get progress for this flashcard
                 var _nextDueAt: Date? = nil
                 var _intervalDays: Int = 0
                 var _easeFactor: Double = 2.5
                 var _lastReviewedAt: Date? = nil
                 
-                let _getProgressSQL = "SELECT next_due_at, interval_days, ease_factor, last_reviewed_at FROM flashcard_progress WHERE flashcard_id=? AND user_id=? LIMIT 1;"
+                let _getProgressSQL =
+                    """
+                    SELECT next_due_at, interval_days, ease_factor, last_reviewed_at
+                    FROM flashcard_progress
+                    WHERE flashcard_id=? AND user_id=?
+                    LIMIT 1;
+                    """
                 let _progressStmt = try? _db.prepare(_getProgressSQL, _flashcardId, userId)
                 if let _progressRow = _progressStmt?.makeIterator().next()
                 {
-                    // SQLite.swift: Read column values using row index (replaces sqlite3_column_text/sqlite3_column_int64/sqlite3_column_double)
                     if let _dueStr = _progressRow[0] as? String
                     {
                         _nextDueAt = parseISO8601(_dueStr)
@@ -779,11 +765,16 @@ extension MemoryLadder
         roundAborted = true
         timer?.invalidate()
 
-        let _answered = orderedBatch.filter
+        var _cardsAnswered = 0
+        var _answered: [LadderCard] = []
+        for _card in orderedBatch
         {
-            $0.isCorrect != nil && $0.flashcardId != nil
+            if _card.isCorrect != nil && _card.flashcardId != nil
+            {
+                _answered.append(_card)
+                _cardsAnswered += 1
+            }
         }
-        let _cardsAnswered = _answered.count
 
         guard let _userId = sessionUserId,
               let _setId = sessionSetId,
@@ -844,7 +835,7 @@ extension MemoryLadder
         timer?.invalidate()
     }
 
-    // end the memory ladder session and update session/end in db
+    // end session
     func endSession()
     {
         guard !sessionEnded else
@@ -868,15 +859,13 @@ extension MemoryLadder
             return
         }
         
-        // SQLite.swift: Create connection (replaces sqlite3_open)
         guard let _db = try? Connection(DatabaseManager.databaseURL.path) else
         {
             return
         }
-        // SQLite.swift: Execute PRAGMA using db.run() (replaces sqlite3_exec)
         _ = try? _db.run("PRAGMA foreign_keys = ON;")
         
-        // only record session if at least one round was completed
+        // record session if rounds completed
         if roundsCompleted == 0
         {
             // no rounds completed - delete empty session instead of recording it
@@ -888,8 +877,7 @@ extension MemoryLadder
             return
         }
         
-        // end the session in the database first (sets ended_at)
-        // only proceed if session was actually ended
+         // end session in database
         guard LadderSessionDao.shared.endActiveSessionWithConnection(
             db: _db,
             userId: _uid,
@@ -916,14 +904,14 @@ extension MemoryLadder
         loadGameData()
     }
 
-    // predict probability of user success on a card using Rasch
+    // predict success probability
     func predictedP(theta: Double, d: Double) -> Double
     {
         let _raw = 1.0 / (1.0 + exp(-(theta - d)))
         return max(0.05, min(0.95, _raw))
     }
 
-    // predict probability of user success for a flashcard using cached value or 0
+    // predict success probability
     func predictedP(for flashcard: Flashcard) -> Double
     {
         guard let _flashcardId = getCachedFlashcardId(for: flashcard)
@@ -936,14 +924,14 @@ extension MemoryLadder
         return predictedP(theta: userTheta, d: _difficulty)
     }
 
-    // get the flashcard id from cache for the given card (no DB query)
+    // get cached flashcard id
     private func getCachedFlashcardId(for flashcard: Flashcard) -> Int?
     {
         let _cacheKey = "\(flashcard.term)|\(flashcard.definition)"
         return flashcardIds[_cacheKey]
     }
 
-    // get the flashcard id from the db for the given card in this set if it exists
+    // get flashcard id from db
     private func getFlashcardId(for flashcard: Flashcard) -> Int?
     {
         guard let _ = sessionUserId,
@@ -962,24 +950,26 @@ extension MemoryLadder
             return nil
         }
 
-        // SQLite.swift: Create connection (replaces sqlite3_open)
         guard let _db = try? Connection(DatabaseManager.databaseURL.path)
         else
         {
             return nil
         }
 
-        // SQLite.swift: Execute PRAGMA using db.run() (replaces sqlite3_exec)
         _ = try? _db.run("PRAGMA foreign_keys = ON;")
 
-        // SQLite.swift: Use db.prepare() to execute SELECT and get first row (replaces sqlite3_prepare_v2/sqlite3_step)
-        let _findSql = "SELECT id FROM flashcards WHERE set_id=? AND term=? AND definition=? LIMIT 1;"
+        let _findSql =
+            """
+            SELECT id
+            FROM flashcards
+            WHERE set_id=? AND term=? AND definition=?
+            LIMIT 1;
+            """
         let _findStmt = try? _db.prepare(_findSql, _setId, flashcard.term, flashcard.definition)
         
         var _flashcardId: Int? = nil
         if let _row = _findStmt?.makeIterator().next()
         {
-            // SQLite.swift: Read column value using row index (replaces sqlite3_column_int64)
             if let _id = _row[0] as? Int64
             {
                 _flashcardId = Int(_id)
@@ -1027,11 +1017,15 @@ extension MemoryLadder
             let _gapTolerances: [Double] = [0.1, 0.2, 0.3, 0.5, 1.0]
             for _tol in _gapTolerances
             {
-                let _qualified = _scoredCards.filter
+                var _qualified: [ScoredCard] = []
+                for _card in _scoredCards
                 {
-                    let _p = predictedP(for: $0.flashcard)
+                    let _p = predictedP(for: _card.flashcard)
                     let _gap = abs(_p - targetProbability)
-                    return _gap <= _tol
+                    if _gap <= _tol
+                    {
+                        _qualified.append(_card)
+                    }
                 }
                 if _qualified.count >= requestedCount
                 {
@@ -1055,7 +1049,7 @@ extension MemoryLadder
         return (_selected, _effectiveCount)
     }
 
-    // calculate a composite score for the flashcard based on learning priorities
+    // calculate card score
     private func calculateCardScore(for flashcard: Flashcard, id: Int?) -> ScoredCard
     {
         let _urgency = calculateUrgency(for: flashcard, id: id)
@@ -1080,7 +1074,7 @@ extension MemoryLadder
         )
     }
 
-    // return card urgency based on when it should next be reviewed (SM2)
+    // calculate card urgency
     private func calculateUrgency(for flashcard: Flashcard, id: Int?) -> Double
     {
         guard let _id = id,
@@ -1106,14 +1100,14 @@ extension MemoryLadder
         }
     }
 
-    // return target gap from predicted probability to desired target
+    // calculate gap to target
     private func calculateGapToTarget(for flashcard: Flashcard, id: Int?) -> Double
     {
         let _pred = predictedP(for: flashcard)
         return abs(_pred - targetProbability)
     }
 
-    // return a value representing retention stability for this card
+    // calculate retention stability
     private func calculateStability(for flashcard: Flashcard, id: Int?) -> Double
     {
         guard let _id = id,
@@ -1174,18 +1168,20 @@ extension MemoryLadder
         let _middle = Array(_withProb[_midStart..<_midEnd])
         let _final = Array(_withProb.suffix(_finalCount))
 
-        return _first.map
+        var _result: [LadderCard] = []
+        for _item in _first
         {
-            $0.card
+            _result.append(_item.card)
         }
-            + _middle.map
+        for _item in _middle
         {
-            $0.card
+            _result.append(_item.card)
         }
-            + _final.map
+        for _item in _final
         {
-            $0.card
+            _result.append(_item.card)
         }
+        return _result
     }
 
     // re-insert incorrectly answered card at a future position for repetition
@@ -1208,28 +1204,36 @@ extension MemoryLadder
         orderedBatch.insert(_rehabCard, at: _insertIdx)
     }
 
-    // build overall metrics for a round and determine promotion/demotion/hold
+    // calculate round summary
     private func calculateRoundSummary() -> RoundSummary
     {
         let _budget = currentLevelData.timeLimit
-        let _answered = orderedBatch.filter
+        var _answered: [LadderCard] = []
+        var _cardsCorrect = 0
+        for _card in orderedBatch
         {
-            $0.isCorrect != nil
+            if _card.isCorrect != nil
+            {
+                _answered.append(_card)
+                if _card.isCorrect == true
+                {
+                    _cardsCorrect += 1
+                }
+            }
         }
         let _cardsAnswered = _answered.count
-        let _cardsCorrect = _answered.filter
-        {
-            $0.isCorrect == true
-        }
-        .count
 
         let _accuracy = _cardsAnswered > 0
             ? Double(_cardsCorrect) / Double(_cardsAnswered)
             : 0
 
-        let _times = _answered.compactMap
+        var _times: [Double] = []
+        for _card in _answered
         {
-            $0.responseTime
+            if let _time = _card.responseTime
+            {
+                _times.append(_time)
+            }
         }
         let _avg = _times.isEmpty
             ? 0
@@ -1242,11 +1246,12 @@ extension MemoryLadder
         }
         else
         {
-            let _var = _times.map
+            var _sumSquares = 0.0
+            for _time in _times
             {
-                pow($0 - _avg, 2)
+                _sumSquares += pow(_time - _avg, 2)
             }
-            .reduce(0, +) / Double(_times.count - 1)
+            let _var = _sumSquares / Double(_times.count - 1)
             _std = sqrt(_var)
         }
 
@@ -1282,7 +1287,7 @@ extension MemoryLadder
         )
     }
 
-    // map correctness+speed to SM2 quality 5..2 only (for this mode)
+    // map to SM2 quality
     private func sm2Quality(correct: Bool, elapsedMs: Int, budgetMs: Int) -> Int
     {
         if correct
@@ -1304,6 +1309,363 @@ extension MemoryLadder
         {
             return 2
         }
+    }
+    
+    // MARK: - Database Updates
+    
+    // update set-level progress statistics
+    func updateSetProgress()
+    {
+        guard let _userId = sessionUserId,
+              let _setId = sessionSetId else
+        {
+            return
+        }
+
+        do
+        {
+            _ = try DatabaseManager.ensureDatabaseExists()
+        }
+        catch
+        {
+            return
+        }
+        
+        guard let _db = try? Connection(DatabaseManager.databaseURL.path) else
+        {
+            return
+        }
+        _ = try? _db.run("PRAGMA foreign_keys = ON;")
+        
+        // update set progress
+        updateSetProgressStats(userId: _userId, setId: _setId, db: _db)
+        
+        // update average time taken
+        let _avgTimeTaken = calculateAverageTimeTaken()
+        updateUserSetProgress(userId: _userId, setId: _setId, avgTimeTaken: _avgTimeTaken, db: _db)
+    }
+    
+     // update set progress statistics
+    private func updateSetProgressStats(userId: Int, setId: Int, db: Connection?)
+    {
+        guard let _db = db else
+        {
+            return
+        }
+        
+        var _setTotalAttempts: Int64 = 0
+        var _setCorrectAttempts: Int64 = 0
+        var _setAvgDifficulty: Double = 0.0
+        
+        // get all flashcard IDs for this set
+        var _flashcardIds: [Int64] = []
+        let _getFlashcardIdsSQL = "SELECT id FROM flashcards WHERE set_id=?;"
+        if let _stmt = try? _db.prepare(_getFlashcardIdsSQL, setId)
+        {
+            for _row in _stmt
+            {
+                if let _id = _row[0] as? Int64
+                {
+                    _flashcardIds.append(_id)
+                }
+                else if let _id = _row[0] as? Int
+                {
+                    _flashcardIds.append(Int64(_id))
+                }
+            }
+        }
+
+        // calculate totals for each flashcard
+        var _totalSum: Int64 = 0
+        var _correctSum: Int64 = 0
+        var _difficultySum: Double = 0.0
+        var _difficultyCount: Int64 = 0
+        
+        for _flashcardId in _flashcardIds
+        {
+            let _getProgressSQL =
+                """
+                SELECT total_attempts, correct_attempts, avg_difficulty
+                FROM flashcard_progress
+                WHERE user_id=? AND flashcard_id=?
+                LIMIT 1;
+                """
+            let _progressStmt = try? _db.prepare(_getProgressSQL, userId, _flashcardId)
+            if let _row = _progressStmt?.makeIterator().next()
+            {
+                var _attempts: Int64 = 0
+                if let _a = _row[0] as? Int64
+                {
+                    _attempts = _a
+                }
+                else if let _a = _row[0] as? Int
+                {
+                    _attempts = Int64(_a)
+                }
+                
+                var _correct: Int64 = 0
+                if let _c = _row[1] as? Int64
+                {
+                    _correct = _c
+                }
+                else if let _c = _row[1] as? Int
+                {
+                    _correct = Int64(_c)
+                }
+                
+                var _difficulty: Double = 0.0
+                if let _d = _row[2] as? Double
+                {
+                    _difficulty = _d
+                }
+                else if let _d = _row[2] as? Int64
+                {
+                    _difficulty = Double(_d)
+                }
+                else if let _d = _row[2] as? Int
+                {
+                    _difficulty = Double(_d)
+                }
+                
+                _totalSum += _attempts
+                _correctSum += _correct
+                if _difficulty > 0.0
+                {
+                    _difficultySum += _difficulty
+                    _difficultyCount += 1
+                }
+            }
+        }
+        
+        _setTotalAttempts = _totalSum
+        _setCorrectAttempts = _correctSum
+        if _difficultyCount > 0
+        {
+            _setAvgDifficulty = _difficultySum / Double(_difficultyCount)
+        }
+        else
+        {
+            _setAvgDifficulty = 0.0
+        }
+
+        // calculate due cards for this set
+        var _dueToday: Int64 = 0
+        let _now = ISO8601DateFormatter().string(from: Date())
+        
+        for _flashcardId in _flashcardIds
+        {
+            let _getDueSQL =
+                """
+                SELECT next_due_at
+                FROM flashcard_progress
+                WHERE user_id=? AND flashcard_id=?
+                LIMIT 1;
+                """
+            let _dueStmt = try? _db.prepare(_getDueSQL, userId, _flashcardId)
+            if let _row = _dueStmt?.makeIterator().next()
+            {
+                if let _dueAt = _row[0] as? String
+                {
+                    if _dueAt <= _now
+                    {
+                        _dueToday += 1
+                    }
+                }
+                else
+                {
+                    // NULL means card is due
+                    _dueToday += 1
+                }
+            }
+            else
+            {
+                // no progress record means card is due
+                _dueToday += 1
+            }
+        }
+
+        // simple upsert for set_progress - check if exists first
+        let _checkExistsSQL =
+            """
+            SELECT id
+            FROM set_progress
+            WHERE user_id=? AND set_id=?
+            LIMIT 1;
+            """
+        let _checkStmt = try? _db.prepare(_checkExistsSQL, userId, setId)
+        let _setProgressExists = (_checkStmt?.makeIterator().next() != nil)
+        
+        if _setProgressExists
+        {
+            // update existing record
+            let _updateSQL =
+                """
+                UPDATE set_progress
+                SET last_reviewed_at=?, total_attempts=?, correct_attempts=?, avg_difficulty=?, cards_due_today=?
+                WHERE user_id=? AND set_id=?;
+                """
+            _ = try? _db.run(_updateSQL, _now, _setTotalAttempts, _setCorrectAttempts, _setAvgDifficulty, _dueToday, userId, setId)
+        }
+        else
+        {
+            // insert new record
+            let _insertSQL =
+                """
+                INSERT INTO set_progress (user_id, set_id, last_reviewed_at, total_attempts, correct_attempts, avg_difficulty, cards_due_today)
+                VALUES (?,?,?,?,?,?,?);
+                """
+            _ = try? _db.run(_insertSQL, userId, setId, _now, _setTotalAttempts, _setCorrectAttempts, _setAvgDifficulty, _dueToday)
+        }
+    }
+    
+     // update user set progress
+    private func updateUserSetProgress(userId: Int, setId: Int, avgTimeTaken: Double, db: Connection?)
+    {
+        guard let _db = db else
+        {
+            return
+        }
+
+        // count actual sessions from ladder_sessions table
+        let _countSQL =
+            """
+            SELECT COUNT(*)
+            FROM ladder_sessions
+            WHERE user_id=? AND set_id=?;
+            """
+        var _actualSessionsCount = 0
+        
+        let _countStmt = try? _db.prepare(_countSQL, userId, setId)
+        if let _row = _countStmt?.makeIterator().next()
+        {
+            if let _count = _row[0] as? Int64
+            {
+                _actualSessionsCount = Int(_count)
+            }
+            else if let _count = _row[0] as? Int
+            {
+                _actualSessionsCount = _count
+            }
+        }
+        
+        let _selectSQL =
+            """
+            SELECT avg_time_taken_ML
+            FROM set_progress
+            WHERE user_id=? AND set_id=?
+            LIMIT 1;
+            """
+        var _existingAvgTimeTaken = 0.0
+        var _existingRecordFound = false
+        
+        let _selectStmt = try? _db.prepare(_selectSQL, userId, setId)
+        if let _row = _selectStmt?.makeIterator().next()
+        {
+            if let _avg = _row[0] as? Double
+            {
+                _existingAvgTimeTaken = _avg
+                _existingRecordFound = true
+            }
+            else if let _avg = _row[0] as? Int64
+            {
+                _existingAvgTimeTaken = Double(_avg)
+                _existingRecordFound = true
+            }
+            else if let _avg = _row[0] as? Int
+            {
+                _existingAvgTimeTaken = Double(_avg)
+                _existingRecordFound = true
+            }
+        }
+        
+        let _newAvgTimeTaken: Double
+        
+        if _existingRecordFound && _actualSessionsCount > 1
+        {
+            _newAvgTimeTaken = (_existingAvgTimeTaken * Double(_actualSessionsCount - 1) + avgTimeTaken) / Double(_actualSessionsCount)
+        }
+        else
+        {
+            _newAvgTimeTaken = avgTimeTaken
+        }
+        
+        let _now = ISO8601DateFormatter().string(from: Date())
+        
+        if _existingRecordFound
+        {
+            // update existing record
+            let _updateSQL =
+                """
+                UPDATE set_progress
+                SET avg_time_taken_ML=?, sessions_count_ML=?, last_reviewed_at=?
+                WHERE user_id=? AND set_id=?;
+                """
+            _ = try? _db.run(_updateSQL, _newAvgTimeTaken, _actualSessionsCount, _now, userId, setId)
+        }
+        else
+        {
+            // insert new record
+            let _insertSQL =
+                """
+                INSERT INTO set_progress (user_id, set_id, avg_time_taken_ML, sessions_count_ML, last_reviewed_at)
+                VALUES (?, ?, ?, ?, ?);
+                """
+            _ = try? _db.run(_insertSQL, userId, setId, _newAvgTimeTaken, _actualSessionsCount, _now)
+        }
+    }
+    
+    // calculate average time
+    private func calculateAverageTimeTaken() -> Double
+    {
+        var _responseTimes: [Double] = []
+        var _totalTime = 0.0
+        for _card in orderedBatch
+        {
+            if let _time = _card.responseTime
+            {
+                _responseTimes.append(_time)
+                _totalTime += _time
+            }
+        }
+        guard !_responseTimes.isEmpty else
+        {
+            return 0.0
+        }
+        return _totalTime / Double(_responseTimes.count)
+    }
+    
+    // MARK: - Time-Adjusted Difficulty Calculation
+    
+     // calculate time-adjusted difficulty
+    func calculateTimeAdjustedDifficulty(
+        sm2Quality: Int,
+        responseTime: TimeInterval,
+        timeLimit: TimeInterval
+    ) -> Double
+    {
+        // handle edge cases
+        guard timeLimit > 0, responseTime >= 0 else
+        {
+            return Double(sm2Quality)
+        }
+        
+        // use SM2 quality as base difficulty (1-5 scale)
+        let _baseDifficulty = Double(sm2Quality)
+        
+        // calculate time ratio
+        let _timeRatio = responseTime / timeLimit
+        
+        // time adjustment factor
+        let _maxAdjustment = 0.5
+        
+         // linear time adjustment
+        let _timeAdjustment = -_maxAdjustment * _timeRatio
+        
+        // apply adjustment
+        let _adjustedDifficulty = _baseDifficulty + _timeAdjustment
+        
+        // clamp to valid range
+        return max(1.0, min(5.0, _adjustedDifficulty))
     }
 
 }

@@ -1,5 +1,3 @@
-// humanised
-
 import SwiftUI
 
 struct FormattingToolbar: View
@@ -22,143 +20,93 @@ struct FormattingToolbar: View
     {
         VStack(spacing: 12)
         {
-            formatButton("bold")
-            {
-                boldActionTick += 1
-            }
-            formatButton("italic")
-            {
-                italicActionTick += 1
-            }
-            formatButton("underline")
-            {
-                underlineActionTick += 1
-            }
-            formatButton("strikethrough")
-            {
-                strikeActionTick += 1
-            }
+            formatButton("bold") { boldActionTick += 1 }
+            formatButton("italic") { italicActionTick += 1 }
+            formatButton("underline") { underlineActionTick += 1 }
+            formatButton("strikethrough") { strikeActionTick += 1 }
             Divider().overlay(AppColors.dividerColor)
-            formatButton("paintbrush")
-            {
-                showHighlightMenu.toggle()
-            }
-            .popover(isPresented: $showHighlightMenu)
-            {
-                highlightMenu
-            }
-            formatButton("paintpalette")
-            {
-                showTextColorMenu.toggle()
-            }
-            .popover(isPresented: $showTextColorMenu)
-            {
-                textColorMenu
-            }
-            formatButton("textformat.subscript")
-            {
-                subscriptActionTick += 1
-            }
-            formatButton("textformat.superscript")
-            {
-                superscriptActionTick += 1
-            }
+            formatButton("paintbrush") { showHighlightMenu.toggle() }
+                .popover(isPresented: $showHighlightMenu) { highlightMenu }
+            formatButton("paintpalette") { showTextColorMenu.toggle() }
+                .popover(isPresented: $showTextColorMenu) { textColorMenu }
+            formatButton("textformat.subscript") { subscriptActionTick += 1 }
+            formatButton("textformat.superscript") { superscriptActionTick += 1 }
         }
         .padding(10)
         .background(
-            ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)                .fill(.ultraThinMaterial)
+            ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)
+                .fill(.ultraThinMaterial)
                 .shadow(color: AppColors.textShadowColor, radius: 16, x: 0, y: 8)
         )
         .clipShape(ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true))
+    }
+
+    private let highlightOptions: [(Color, String)] = [(.yellow, "yellow"), (.green, "green"), (.pink, "pink"), (.blue, "blue")]
+    private let textColorOptions: [(Color, String)] = [(.red, "red"), (.green, "green"), (.blue, "blue"), (.orange, "orange")]
+
+    private func colorSwatch(_ color: Color) -> some View
+    {
+        Circle()
+            .fill(color)
+            .frame(width: 24, height: 24)
+            .overlay(Circle().stroke(Color.white.opacity(0.2), lineWidth: 1))
+            .shadow(color: .black.opacity(0.25), radius: 4, x: 0, y: 2)
     }
 
     private var highlightMenu: some View
     {
         VStack(alignment: .leading, spacing: 8)
         {
-            Text("Highlight")
-                .font(.caption)
-                .foregroundStyle(.secondary)
+            Text("Highlight").font(.caption).foregroundStyle(.secondary)
             HStack(spacing: 10)
             {
-                let _options: [(Color, String)] =
-                    [
-                        (.yellow, "yellow"),
-                        (.green, "green"),
-                        (.pink, "pink"),
-                        (.blue, "blue")
-                    ]
-                ForEach(_options.indices, id: \.self)
-                { _i in
-                    let _color = _options[_i].0
-                    let _name = _options[_i].1
+                ForEach(highlightOptions, id: \.1)
+                { option in
                     Button
                     {
-                        selectedHighlightColor = _color
+                        selectedHighlightColor = option.0
                         showHighlightMenu = false
-                        DispatchQueue.main.async
-                        {
-                            highlightActionTick += 1
-                        }
+                        DispatchQueue.main.async { highlightActionTick += 1 }
                     }
                     label:
                     {
-                        Circle()
-                            .fill(_color)
-                            .frame(width: 24, height: 24)
-                            .overlay(
-                                Circle().stroke(Color.white.opacity(0.2), lineWidth: 1)
-                            )
-                            .shadow(color: .black.opacity(0.25), radius: 4, x: 0, y: 2)
+                        colorSwatch(option.0)
                     }
                     .buttonStyle(.plain)
-                    .accessibilityLabel(Text("Highlight \(_name)"))
+                    .accessibilityLabel(Text("Highlight \(option.1)"))
                 }
             }
         }
         .padding(12)
     }
 
-    // menu for selecting text colour
     private var textColorMenu: some View
     {
         VStack(alignment: .leading, spacing: 8)
         {
-            Text("Text color")
-                .font(.caption)
-                .foregroundStyle(.secondary)
+            Text("Text color").font(.caption).foregroundStyle(.secondary)
             HStack(spacing: 10)
             {
-                let _options: [(Color, String)] = [(.red, "red"), (.green, "green"), (.blue, "blue"), (.orange, "orange")]
-                ForEach(_options.indices, id: \.self)
-                { _i in
-                    let _color = _options[_i].0
-                    let _name = _options[_i].1
+                ForEach(textColorOptions, id: \.1)
+                { option in
                     Button
                     {
-                        selectedTextColor = _color
+                        selectedTextColor = option.0
                         showTextColorMenu = false
                         DispatchQueue.main.async { textColorActionTick += 1 }
                     }
                     label:
                     {
-                        Circle()
-                            .fill(_color)
-                            .frame(width: 24, height: 24)
-                            .overlay(
-                                Circle().stroke(Color.white.opacity(0.2), lineWidth: 1)
-                            )
-                            .shadow(color: .black.opacity(0.25), radius: 4, x: 0, y: 2)
+                        colorSwatch(option.0)
                     }
                     .buttonStyle(.plain)
-                    .accessibilityLabel(Text("Text color \(_name)"))
+                    .accessibilityLabel(Text("Text color \(option.1)"))
                 }
             }
         }
         .padding(12)
     }
 
-    // builds a small button used for formatting actions
     private func formatButton(_ systemName: String, action: @escaping () -> Void) -> some View
     {
         Button(action: action)
@@ -171,10 +119,12 @@ struct FormattingToolbar: View
         }
         .buttonStyle(.plain)
         .background(
-            ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                .fill(AppColors.cardBackground)
+            ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)
+                .fill(AppColors.cardBackground)
         )
         .overlay(
-            ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                .stroke(AppColors.borderColor, lineWidth: 1)
+            ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)
+                .stroke(AppColors.borderColor, lineWidth: 1)
         )
         .accessibilityLabel(Text(systemName.replacingOccurrences(of: ".", with: " ")))
     }
@@ -182,122 +132,63 @@ struct FormattingToolbar: View
 
 extension FormattingToolbar
 {
-    // toggles bold formatting
+    private static func toggleInlineIntent(_ flag: InlinePresentationIntent, attrs: inout AttributeContainer)
+    {
+        var intent = attrs.inlinePresentationIntent ?? []
+        if intent.contains(flag) { intent.remove(flag) } else { intent.insert(flag) }
+        attrs.inlinePresentationIntent = intent
+    }
+
+    private static func toggleLineStyle(_ current: Text.LineStyle?, attrsSetter: (Text.LineStyle?) -> Void)
+    {
+        attrsSetter(current == nil ? Text.LineStyle.single : nil)
+    }
+
     static func toggleBold(text: inout AttributedString, selection: inout AttributedTextSelection)
     {
-        text.transformAttributes(in: &selection)
-        { attrs in
-            var intent = attrs.inlinePresentationIntent ?? []
-            if intent.contains(.stronglyEmphasized)
-            {
-                intent.remove(.stronglyEmphasized)
-            }
-            else
-            {
-                intent.insert(.stronglyEmphasized)
-            }
-            attrs.inlinePresentationIntent = intent
-        }
+        text.transformAttributes(in: &selection) { attrs in toggleInlineIntent(.stronglyEmphasized, attrs: &attrs) }
     }
 
-    // toggles italic formatting
     static func toggleItalic(text: inout AttributedString, selection: inout AttributedTextSelection)
     {
-        text.transformAttributes(in: &selection)
-        { attrs in
-            var intent = attrs.inlinePresentationIntent ?? []
-            if intent.contains(.emphasized)
-            {
-                intent.remove(.emphasized)
-            }
-            else
-            {
-                intent.insert(.emphasized)
-            }
-            attrs.inlinePresentationIntent = intent
-        }
+        text.transformAttributes(in: &selection) { attrs in toggleInlineIntent(.emphasized, attrs: &attrs) }
     }
 
-    // toggles underline formatting
     static func toggleUnderline(text: inout AttributedString, selection: inout AttributedTextSelection)
     {
-        text.transformAttributes(in: &selection)
-        { attrs in
-            if attrs.underlineStyle == nil
-            {
-                attrs.underlineStyle = Text.LineStyle.single
-            }
-            else
-            {
-                attrs.underlineStyle = nil
-            }
-        }
+        text.transformAttributes(in: &selection) { attrs in toggleLineStyle(attrs.underlineStyle) { attrs.underlineStyle = $0 } }
     }
 
-    // toggles strikethrough formatting
     static func toggleStrikethrough(text: inout AttributedString, selection: inout AttributedTextSelection)
     {
-        text.transformAttributes(in: &selection)
-        { attrs in
-            if attrs.strikethroughStyle == nil
-            {
-                attrs.strikethroughStyle = Text.LineStyle.single
-            }
-            else
-            {
-                attrs.strikethroughStyle = nil
-            }
-        }
+        text.transformAttributes(in: &selection) { attrs in toggleLineStyle(attrs.strikethroughStyle) { attrs.strikethroughStyle = $0 } }
     }
 
-    // applies highlight colour to selected text
     static func applyHighlight(text: inout AttributedString, selection: inout AttributedTextSelection, color: Color)
     {
-        text.transformAttributes(in: &selection)
-        { attrs in
-            attrs.backgroundColor = color
-        }
+        text.transformAttributes(in: &selection) { $0.backgroundColor = color }
     }
 
-    // applies text colour to selected text
     static func applyTextColor(text: inout AttributedString, selection: inout AttributedTextSelection, color: Color)
     {
-        text.transformAttributes(in: &selection)
-        { attrs in
-            attrs.foregroundColor = color
-        }
+        text.transformAttributes(in: &selection) { $0.foregroundColor = color }
     }
 
-    // toggles subscript formatting
     static func toggleSubscript(text: inout AttributedString, selection: inout AttributedTextSelection)
     {
         text.transformAttributes(in: &selection)
         { attrs in
-            if let offset = attrs.baselineOffset, offset < 0
-            {
-                attrs.baselineOffset = nil
-            }
-            else
-            {
-                attrs.baselineOffset = -3
-            }
+            if let offset = attrs.baselineOffset, offset < 0 { attrs.baselineOffset = nil }
+            else { attrs.baselineOffset = -3 }
         }
     }
 
-    // toggles superscript formatting
     static func toggleSuperscript(text: inout AttributedString, selection: inout AttributedTextSelection)
     {
         text.transformAttributes(in: &selection)
         { attrs in
-            if let offset = attrs.baselineOffset, offset > 0
-            {
-                attrs.baselineOffset = nil
-            }
-            else
-            {
-                attrs.baselineOffset = 3
-            }
+            if let offset = attrs.baselineOffset, offset > 0 { attrs.baselineOffset = nil }
+            else { attrs.baselineOffset = 3 }
         }
     }
 }
-

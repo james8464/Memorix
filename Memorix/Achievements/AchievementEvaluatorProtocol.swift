@@ -1,14 +1,3 @@
-/*
- * Converted to SQLite.swift
- *
- * Main changes:
- * - Replaced `import SQLite3` with `import SQLite`
- * - Replaced `OpaquePointer?` database handles with `Connection?` from SQLite.swift
- * - Protocol signature updated to use `Connection?` instead of `OpaquePointer?`
- */
-
-// humanised
-
 import Foundation
 import SQLite
 

@@ -1,5 +1,3 @@
-// humanised
-
 import SwiftUI
 
 struct SessionDetailContainer<Content: View>: View
@@ -10,17 +8,14 @@ struct SessionDetailContainer<Content: View>: View
 
     init(title: String, isPresented: Binding<Bool>, @ViewBuilder content: () -> Content)
     {
-        self.title = title
-        self._isPresented = isPresented
-        self.content = content()
+        self.title = title; self._isPresented = isPresented; self.content = content()
     }
 
     var body: some View
     {
         ZStack(alignment: .topTrailing)
         {
-            AppColors.background
-                .edgesIgnoringSafeArea(.all)
+            AppColors.background.edgesIgnoringSafeArea(.all)
 
             ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)
                 .fill(AppColors.popupBackground)
@@ -39,10 +34,8 @@ struct SessionDetailContainer<Content: View>: View
                 .padding(.vertical, 20)
             }
 
-            Button(action:
-            {
-                isPresented = false
-            })
+            Button { isPresented = false }
+            label:
             {
                 Image(systemName: "xmark")
                     .foregroundColor(AppColors.textOpacity85)
@@ -54,5 +47,3 @@ struct SessionDetailContainer<Content: View>: View
         }
     }
 }
-
-

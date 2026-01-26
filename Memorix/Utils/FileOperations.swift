@@ -1,7 +1,6 @@
-// humanised
-
 import Foundation
 
+// common file system helpers
 public enum FileOperations
 {
     public static func copyItem(from source: URL, to destination: URL) throws
@@ -26,11 +25,7 @@ public enum FileOperations
 
     public static func createDirectoryIfNeeded(at url: URL) throws
     {
-        try FileManager.default.createDirectory(
-            at: url,
-            withIntermediateDirectories: true,
-            attributes: nil
-        )
+        try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true, attributes: nil)
     }
 
     public static func safeRemoveItem(at url: URL) throws
@@ -41,25 +36,14 @@ public enum FileOperations
         }
     }
 
-    public static func contentsOfDirectory(
-        at url: URL,
-        includingPropertiesForKeys keys: [URLResourceKey]?,
-        options mask: FileManager.DirectoryEnumerationOptions
-    ) throws -> [URL]
+    public static func contentsOfDirectory(at url: URL, includingPropertiesForKeys keys: [URLResourceKey]?, options mask: FileManager.DirectoryEnumerationOptions) throws -> [URL]
     {
-        try FileManager.default.contentsOfDirectory(
-            at: url,
-            includingPropertiesForKeys: keys,
-            options: mask
-        )
+        try FileManager.default.contentsOfDirectory(at: url, includingPropertiesForKeys: keys, options: mask)
     }
 
     public static func documentsDirectory() -> URL
     {
-        guard let _url = FileManager.default.urls(
-            for: .documentDirectory,
-            in: .userDomainMask
-        ).first
+        guard let _url = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first
         else
         {
             return FileManager.default.temporaryDirectory
@@ -67,13 +51,10 @@ public enum FileOperations
         return _url
     }
 
-    // where we store app data
+    // app support storage location
     public static func applicationSupportDirectory() -> URL
     {
-        guard let _url = FileManager.default.urls(
-            for: .applicationSupportDirectory,
-            in: .userDomainMask
-        ).first
+        guard let _url = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
         else
         {
             return documentsDirectory()

@@ -1,382 +1,162 @@
-// humanised
-
 import Foundation
 import AppKit
 
-public enum Sound
-{
-    public static func duplicate()
-    {
-        guard shouldPlaySystemSound()
-        else
-        {
-            return
-        }
-        playMacSound(
-            name: "Glass"
-        )
+public enum Sound {
+    public static func duplicate() {
+        guard shouldPlaySystemSound() else { return }
+        playMacSound(name: "Glass")
     }
 
-    public static func move()
-    {
-        guard shouldPlaySystemSound()
-        else
-        {
-            return
-        }
-        playMacSound(
-            name: "Glass"
-        )
+    public static func move() {
+        guard shouldPlaySystemSound() else { return }
+        playMacSound(name: "Glass")
     }
 
-    public static func delete()
-    {
-        guard shouldPlaySystemSound()
-        else
-        {
-            return
-        }
-        playMacSound(
-            name: "Submarine"
-        )
+    public static func delete() {
+        guard shouldPlaySystemSound() else { return }
+        playMacSound(name: "Submarine")
     }
 
-    public static func newFolder()
-    {
-        guard shouldPlaySystemSound()
-        else
-        {
-            return
-        }
-        playMacSound(
-            name: "Glass"
-        )
+    public static func newFolder() {
+        guard shouldPlaySystemSound() else { return }
+        playMacSound(name: "Glass")
     }
 
-    // play sound for creating new set
-    public static func newSet()
-    {
-        guard shouldPlaySystemSound()
-        else
-        {
-            return
-        }
-        playMacSound(
-            name: "Ping"
-        )
+    public static func newSet() {
+        guard shouldPlaySystemSound() else { return }
+        playMacSound(name: "Ping")
     }
 
-    // play special sound for creating account
-    public static func createAccount()
-    {
-        playMacSound(
-            name: "Hero"
-        )
+    public static func createAccount() {
+        playMacSound(name: "Hero")
     }
 
-    // play sound for save
-    public static func save()
-    {
-        guard shouldPlaySystemSound()
-        else
-        {
-            return
-        }
-        playMacSound(
-            name: "Ping"
-        )
+    public static func save() {
+        guard shouldPlaySystemSound() else { return }
+        playMacSound(name: "Ping")
     }
 
-    // play sound when there is success
-    public static func success()
-    {
-        guard shouldPlaySystemSound()
-        else
-        {
-            return
-        }
-        playMacSound(
-            name: "Ping"
-        )
+    public static func success() {
+        guard shouldPlaySystemSound() else { return }
+        playMacSound(name: "Ping")
     }
 
-    // play warning sound
-    public static func warning()
-    {
-        guard shouldPlaySystemSound()
-        else
-        {
-            return
-        }
-        playMacSound(
-            name: "Sosumi"
-        )
+    public static func warning() {
+        guard shouldPlaySystemSound() else { return }
+        playMacSound(name: "Sosumi")
     }
 
-    // play error sound
-    public static func error()
-    {
-        guard shouldPlaySystemSound()
-        else
-        {
-            return
-        }
-        playMacSound(
-            name: "Basso"
-        )
+    public static func error() {
+        guard shouldPlaySystemSound() else { return }
+        playMacSound(name: "Basso")
     }
 
-    // play sound for block placed in blocks game
-    public static func blockPlaced()
-    {
-        guard shouldPlayBlocksSound()
-        else
-        {
-            return
-        }
-        playMacSound(
-            name: "Purr"
-        )
+    public static func blockPlaced() {
+        guard shouldPlayBlocksSound() else { return }
+        playMacSound(name: "Purr")
     }
 
-    // play sound for correct answer in blocks game
-    public static func correctAnswerBlocks()
-    {
-        guard shouldPlayBlocksSound()
-        else
-        {
-            return
-        }
-        playMacSound(
-            name: "Glass"
-        )
+    public static func correctAnswerBlocks() {
+        guard shouldPlayBlocksSound() else { return }
+        playMacSound(name: "Glass")
     }
 
-    // play sound when hint is activated in blocks game
-    public static func hintActivated()
-    {
-        guard shouldPlayBlocksSound()
-        else
-        {
-            return
-        }
-        playMacSound(
-            name: "Ping"
-        )
+    public static func hintActivated() {
+        guard shouldPlayBlocksSound() else { return }
+        playMacSound(name: "Ping")
     }
 
-    // play sound for move in tic tac toe
-    public static func ticTacToeMove()
-    {
-        guard shouldPlayTicTacToeSound()
-        else
-        {
-            return
-        }
-        playMacSound(
-            name: "Bottle"
-        )
+    public static func ticTacToeMove() {
+        guard shouldPlayTicTacToeSound() else { return }
+        playMacSound(name: "Bottle")
     }
 
-     // play sound for correct answer in tic tac toe
-     public static func correctAnswerTicTacToe()
-     {
-         guard shouldPlayTicTacToeSound()
-         else
-         {
-             return
-         }
-         playMacSound(
-             name: "Glass"
-         )
-     }
-
-     // play sound for correct answer in quiz
-     public static func correctAnswerQuiz()
-     {
-         guard shouldPlayQuizSound()
-         else
-         {
-             return
-         }
-         playMacSound(
-             name: "Frog"
-         )
-     }
-
-     // play sound for wrong answer in quiz
-     public static func wrongAnswerQuiz()
-     {
-         guard shouldPlayQuizSound()
-         else
-         {
-             return
-         }
-         playMacSound(
-             name: "Morse"
-         )
-     }
-
-     // play sound when flashcard review session ends
-     public static func flashcardReviewComplete()
-     {
-         guard shouldPlayFlashcardReviewSound()
-         else
-         {
-             return
-         }
-         playMacSound(
-             name: "Hero"
-         )
-     }
-
-     // play sound for memory ladder game events
-     public static func memoryLadderCorrect()
-     {
-         guard shouldPlayMemoryLadderSound()
-         else
-         {
-             return
-         }
-         playMacSound(
-             name: "Glass"
-         )
-     }
-
-     // play sound for memory ladder wrong answer
-     public static func memoryLadderWrong()
-     {
-         guard shouldPlayMemoryLadderSound()
-         else
-         {
-             return
-         }
-         playMacSound(
-             name: "Morse"
-         )
-     }
-
-     // play sound when memory ladder round completes
-     public static func memoryLadderRoundComplete()
-     {
-         guard shouldPlayMemoryLadderSound()
-         else
-         {
-             return
-         }
-         playMacSound(
-             name: "Hero"
-         )
-     }
-
-
-    // check if system sounds should be played
-    private static func shouldPlaySystemSound() -> Bool
-    {
-        // if no user logged in, always play sounds
-        if UserSession.currentUsername == nil
-        {
-            return true
-        }
-        
-        // check both master toggle and system sounds toggle
-        let _masterEnabled = SoundSettings.soundEffectsEnabled
-        let _systemEnabled = SoundSettings.systemSoundsEnabled
-        return _masterEnabled && _systemEnabled
+    public static func correctAnswerTicTacToe() {
+        guard shouldPlayTicTacToeSound() else { return }
+        playMacSound(name: "Glass")
     }
 
-    // check if blocks game sounds should be played
-    private static func shouldPlayBlocksSound() -> Bool
-    {
-        // if no user logged in, always play sounds
-        if UserSession.currentUsername == nil
-        {
-            return true
-        }
-        
-        // check both master toggle and blocks sounds toggle
-        let _masterEnabled = SoundSettings.soundEffectsEnabled
-        let _blocksEnabled = SoundSettings.blocksSoundsEnabled
-        return _masterEnabled && _blocksEnabled
+    public static func correctAnswerQuiz() {
+        guard shouldPlayQuizSound() else { return }
+        playMacSound(name: "Frog")
     }
 
-    // check if tic tac toe game sounds should be played
-    private static func shouldPlayTicTacToeSound() -> Bool
-    {
-        // if no user logged in, always play sounds
-        if UserSession.currentUsername == nil
-        {
-            return true
-        }
-        
-        // check both master toggle and tic tac toe sounds toggle
-        let _masterEnabled = SoundSettings.soundEffectsEnabled
-        let _tttEnabled = SoundSettings.ticTacToeSoundsEnabled
-        return _masterEnabled && _tttEnabled
+    public static func wrongAnswerQuiz() {
+        guard shouldPlayQuizSound() else { return }
+        playMacSound(name: "Morse")
     }
 
-    // check if quiz game sounds should be played
-    private static func shouldPlayQuizSound() -> Bool
-    {
-        // if no user logged in, always play sounds
-        if UserSession.currentUsername == nil
-        {
-            return true
-        }
-        
-        // check both master toggle and quiz sounds toggle
-        let _masterEnabled = SoundSettings.soundEffectsEnabled
-        let _quizEnabled = SoundSettings.quizSoundsEnabled
-        return _masterEnabled && _quizEnabled
+    public static func flashcardReviewComplete() {
+        guard shouldPlayFlashcardReviewSound() else { return }
+        playMacSound(name: "Hero")
     }
 
-    // check if flashcard review game sounds should be played
-    private static func shouldPlayFlashcardReviewSound() -> Bool
-    {
-        // if no user logged in, always play sounds
-        if UserSession.currentUsername == nil
-        {
-            return true
-        }
-        
-        // check both master toggle and flashcard review sounds toggle
-        let _masterEnabled = SoundSettings.soundEffectsEnabled
-        let _reviewEnabled = SoundSettings.flashcardReviewSoundsEnabled
-        return _masterEnabled && _reviewEnabled
+    public static func memoryLadderCorrect() {
+        guard shouldPlayMemoryLadderSound() else { return }
+        playMacSound(name: "Glass")
     }
 
-    // check if memory ladder game sounds should be played
-    private static func shouldPlayMemoryLadderSound() -> Bool
-    {
-        // if no user logged in, always play sounds
-        if UserSession.currentUsername == nil
-        {
-            return true
-        }
-        
-        // check both master toggle and memory ladder sounds toggle
-        let _masterEnabled = SoundSettings.soundEffectsEnabled
-        let _mlEnabled = SoundSettings.memoryLadderSoundsEnabled
-        return _masterEnabled && _mlEnabled
+    public static func memoryLadderWrong() {
+        guard shouldPlayMemoryLadderSound() else { return }
+        playMacSound(name: "Morse")
     }
 
+    public static func memoryLadderRoundComplete() {
+        guard shouldPlayMemoryLadderSound() else { return }
+        playMacSound(name: "Hero")
+    }
 
-    // play a sound by name with fallback to system beep for errors
-    private static func playMacSound(name: String)
-    {
-        // try to create the sound object
-        let _soundName = NSSound.Name(name)
-        if let _sound = NSSound(named: _soundName)
-        {
-            // stop any existing playback and start fresh
-            _sound.stop()
-            _sound.play()
+    private static func shouldPlaySystemSound() -> Bool {
+        if UserSession.currentUsername == nil { return true }
+        let masterEnabled = SoundSettings.soundEffectsEnabled
+        let systemEnabled = SoundSettings.systemSoundsEnabled
+        return masterEnabled && systemEnabled
+    }
+
+    private static func shouldPlayBlocksSound() -> Bool {
+        if UserSession.currentUsername == nil { return true }
+        let masterEnabled = SoundSettings.soundEffectsEnabled
+        let blocksEnabled = SoundSettings.blocksSoundsEnabled
+        return masterEnabled && blocksEnabled
+    }
+
+    private static func shouldPlayTicTacToeSound() -> Bool {
+        if UserSession.currentUsername == nil { return true }
+        let masterEnabled = SoundSettings.soundEffectsEnabled
+        let tttEnabled = SoundSettings.ticTacToeSoundsEnabled
+        return masterEnabled && tttEnabled
+    }
+
+    private static func shouldPlayQuizSound() -> Bool {
+        if UserSession.currentUsername == nil { return true }
+        let masterEnabled = SoundSettings.soundEffectsEnabled
+        let quizEnabled = SoundSettings.quizSoundsEnabled
+        return masterEnabled && quizEnabled
+    }
+
+    private static func shouldPlayFlashcardReviewSound() -> Bool {
+        if UserSession.currentUsername == nil { return true }
+        let masterEnabled = SoundSettings.soundEffectsEnabled
+        let reviewEnabled = SoundSettings.flashcardReviewSoundsEnabled
+        return masterEnabled && reviewEnabled
+    }
+
+    private static func shouldPlayMemoryLadderSound() -> Bool {
+        if UserSession.currentUsername == nil { return true }
+        let masterEnabled = SoundSettings.soundEffectsEnabled
+        let mlEnabled = SoundSettings.memoryLadderSoundsEnabled
+        return masterEnabled && mlEnabled
+    }
+
+    private static func playMacSound(name: String) {
+        let soundName = NSSound.Name(name)
+        if let sound = NSSound(named: soundName) {
+            sound.stop()
+            sound.play()
             return
         }
 
-        // fallback to system beep for error/warning sounds
-        if name == "Basso" || name == "Sosumi"
-        {
+        if name == "Basso" || name == "Sosumi" {
             NSSound.beep()
         }
     }

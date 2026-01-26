@@ -1,5 +1,3 @@
-// humanised
-
 import SwiftUI
 import AppKit
 import Foundation
@@ -8,32 +6,23 @@ public enum AllSetsActions {}
 
 public extension Notification.Name
 {
-    static let allSetsDataDidChange = Notification.Name(
-        "AllSetsDataDidChange"
-    )
-}
-
-public extension Notification.Name
-{
-    static let startFlashcardMode = Notification.Name(
-        "startFlashcardMode"
-    )
+    static let allSetsDataDidChange = Notification.Name("AllSetsDataDidChange")
+    static let startFlashcardMode = Notification.Name("startFlashcardMode")
 }
 
 public extension AllSetsActions
 {
+    // placeholder for unimplemented functionality
     static func notImplemented(_ message: String = "")
     {
     }
 
+    // posts notification that all sets data has changed
     static func notifyDataChanged()
     {
         DispatchQueue.main.async
         {
-            NotificationCenter.default.post(
-                name: .allSetsDataDidChange,
-                object: nil
-            )
+            NotificationCenter.default.post(name: .allSetsDataDidChange, object: nil)
         }
         // perform any heavy cleanup work off the main thread
         DispatchQueue.global(qos: .utility).async
@@ -74,10 +63,9 @@ public extension AllSetsActions
             }
             catch
             {
+                // do nothing
             }
-            if let _values = _values,
-               _values.isDirectory == true,
-               _url.lastPathComponent == name
+            if let _values = _values, _values.isDirectory == true, _url.lastPathComponent == name
             {
                 return _url
             }
@@ -108,9 +96,7 @@ public extension AllSetsActions
             catch
             {
             }
-            if let _values = _values,
-               _values.isRegularFile == true,
-               _url.deletingPathExtension().lastPathComponent == name
+            if let _values = _values, _values.isRegularFile == true, _url.deletingPathExtension().lastPathComponent == name
             {
                 return _url
             }
@@ -167,12 +153,13 @@ public extension AllSetsActions
         
         DispatchQueue.main.async
         {
+            // configure save panel for json export
             let _savePanel = NSSavePanel()
             _savePanel.allowedContentTypes = [.json]
             _savePanel.nameFieldStringValue = "\(setName).json"
             _savePanel.canCreateDirectories = true
             _savePanel.title = "Export Flashcard Set"
-            
+
             _savePanel.begin
             { _response in
                 if _response == .OK, let _destinationURL = _savePanel.url
@@ -196,71 +183,74 @@ public extension AllSetsActions
         {
             return
         }
-        
+
+        // determine if item is currently locked
         let _isLocked = ItemLockManager.isLocked(itemType: itemType, itemName: itemName, username: _username)
         let _title = _isLocked ? "Unlock \(itemType == "set" ? "Set" : "Folder")" : "Lock \(itemType == "set" ? "Set" : "Folder")"
-        let _message = _isLocked 
+        let _message = _isLocked
             ? "Enter the password to unlock \"\(itemName)\""
             : "Enter a password to lock \"\(itemName)\""
-        
+
+        // create window container for modal dialog
         class WindowBox { var window: NSWindow? }
         let _box = WindowBox()
-        
+
+        // create password prompt view with handlers
         let _content = PasswordPromptView(
             title: _title,
             message: _message,
             isForUnlock: _isLocked,
             onConfirm:
             { _password in
-            if let _w = _box.window
-            {
-                _w.sheetParent?.endSheet(_w)
-                _w.close()
-            }
-            
-            if _isLocked
-            {
-                // unlock (password already verified in view)
-                if ItemLockManager.unlockItem(itemType: itemType, itemName: itemName, password: _password, username: _username)
+                if let _w = _box.window
                 {
-                    Sound.success()
-                    notifyDataChanged()
+                    _w.sheetParent?.endSheet(_w)
+                    _w.close()
+                }
+
+                if _isLocked
+                {
+                    // unlock password already verified in view
+                    if ItemLockManager.unlockItem(itemType: itemType, itemName: itemName, password: _password, username: _username)
+                    {
+                        Sound.success()
+                        notifyDataChanged()
+                    }
+                    else
+                    {
+                        Sound.error()
+                        rr_showInfo(title: "Unlock Failed", message: "Failed to unlock the item. Please try again.")
+                    }
                 }
                 else
                 {
-                    Sound.error()
-                    rr_showInfo(title: "Unlock Failed", message: "Failed to unlock the item. Please try again.")
+                    if ItemLockManager.lockItem(itemType: itemType, itemName: itemName, password: _password, username: _username)
+                    {
+                        Sound.success()
+                        notifyDataChanged()
+                    }
+                    else
+                    {
+                        Sound.error()
+                        rr_showInfo(title: "Lock Failed", message: "Failed to lock the item. Please try again.")
+                    }
                 }
-            }
-            else
+            },
+            onCancel:
             {
-                // lock
-                if ItemLockManager.lockItem(itemType: itemType, itemName: itemName, password: _password, username: _username)
+                if let _w = _box.window
                 {
-                    Sound.success()
-                    notifyDataChanged()
+                    _w.sheetParent?.endSheet(_w)
+                    _w.close()
                 }
-                else
-                {
-                    Sound.error()
-                    rr_showInfo(title: "Lock Failed", message: "Failed to lock the item. Please try again.")
-                }
-            }
-        },
-        onCancel:
-        {
-            if let _w = _box.window
-            {
-                _w.sheetParent?.endSheet(_w)
-                _w.close()
-            }
-        },
-        verifyPassword: _isLocked ?
-        { _password in
-            ItemLockManager.verifyPassword(itemType: itemType, itemName: itemName, password: _password, username: _username)
-        } : nil
+            },
+            verifyPassword: _isLocked ?
+            { _password in
+                ItemLockManager.verifyPassword(itemType: itemType, itemName: itemName, password: _password, username: _username)
+            } : nil
         )
-        
+
+        // create and configure modal window
         let _hosting = NSHostingController(rootView: _content)
         let _window = NSWindow(contentViewController: _hosting)
         _window.title = _title
@@ -268,7 +258,8 @@ public extension AllSetsActions
         _window.styleMask = [NSWindow.StyleMask.titled, NSWindow.StyleMask.closable]
         _window.isReleasedWhenClosed = false
         _box.window = _window
-        
+
+        // display window as modal sheet or standalone
         if let _key = NSApp.keyWindow
         {
             _key.beginSheet(_window, completionHandler: nil)
@@ -317,7 +308,6 @@ public extension AllSetsActions
                     _w.close()
                 }
                 
-                // password already verified in the view, just execute the callback
                 Sound.success()
                 onUnlocked()
             },

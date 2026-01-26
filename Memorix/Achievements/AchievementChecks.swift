@@ -1,17 +1,3 @@
-/*
- * Converted to SQLite.swift
- *
- * Main changes:
- * - Replaced `import SQLite3` with `import SQLite`
- * - Removed `SQLITE_TRANSIENT` constant (not needed with SQLite.swift)
- * - Replaced `OpaquePointer?` database handles with `Connection?` from SQLite.swift
- * - Replaced `sqlite3_prepare_v2`/`sqlite3_step`/`sqlite3_finalize` with `db.prepare()` and row iteration
- * - Replaced `sqlite3_column_*` with row index access
- * - Replaced `sqlite3_bind_*` with parameter binding in `db.prepare()`
- * - All SQL execution now uses raw SQL strings via `db.prepare()` to keep code readable and "A-Level friendly"
- */
-
-// humanised
 
 import Foundation
 import SQLite
@@ -21,14 +7,11 @@ private func isAlreadyUnlocked(db: Connection?, userId: Int, key: String) -> Boo
 {
     guard let _db = db else { return false }
     
-    // SQLite.swift: Use db.prepare() to execute SELECT and get first row (replaces sqlite3_prepare_v2/sqlite3_step)
-    // get achievement ID first
     var _achievementId: Int64 = 0
     let _getAchievementSQL = "SELECT id FROM achievements WHERE key=? LIMIT 1;"
     let _getAchievementStmt = try? _db.prepare(_getAchievementSQL, key)
     if let _row = _getAchievementStmt?.makeIterator().next()
     {
-        // SQLite.swift: Read column value using row index (replaces sqlite3_column_int64)
         if let _id = _row[0] as? Int64
         {
             _achievementId = _id
@@ -40,15 +23,12 @@ private func isAlreadyUnlocked(db: Connection?, userId: Int, key: String) -> Boo
         return false
     }
     
-    // SQLite.swift: Use db.prepare() to execute SELECT and get first row (replaces sqlite3_prepare_v2/sqlite3_step)
-    // check if user has this achievement
     let _checkUserSQL = "SELECT COUNT(1) FROM user_achievements WHERE user_id=? AND achievement_id=?;"
     var _alreadyUnlocked = false
     
     let _checkUserStmt = try? _db.prepare(_checkUserSQL, userId, _achievementId)
     if let _row = _checkUserStmt?.makeIterator().next()
     {
-        // SQLite.swift: Read column value using row index (replaces sqlite3_column_int64)
         if let _count = _row[0] as? Int64
         {
             _alreadyUnlocked = _count > 0
@@ -67,7 +47,7 @@ func checkFirstLogin(db: Connection?, userId: Int, facts: AchievementFacts) -> S
         return nil
     }
     
-    // check if user has any sessions (if they do, they've logged in before)
+    // check if user has any sessions
     let _hasSessions = facts.frTotalSessions > 0 ||
                        facts.quizTotalSessions > 0 ||
                        facts.blocksTotalSessions > 0 ||
@@ -89,8 +69,7 @@ func checkFirstSetCreated(db: Connection?, userId: Int, facts: AchievementFacts)
         return nil
     }
     
-    // this is checked separately when a set is created, not here
-    // but we include it for completeness
+    // checked when set is created
     return nil
 }
 
@@ -102,8 +81,6 @@ func checkFirstSetCreatedDirect(db: Connection?, userId: Int) -> String?
         return nil
     }
     
-    // SQLite.swift: Use db.prepare() to execute SELECT and get first row (replaces sqlite3_prepare_v2/sqlite3_step)
-    // check if this is the user's first set
     let _sql = "SELECT COUNT(1) FROM flashcard_sets WHERE user_id = ?;"
     var _isFirst = false
     
@@ -111,7 +88,6 @@ func checkFirstSetCreatedDirect(db: Connection?, userId: Int) -> String?
     let _stmt = try? _db.prepare(_sql, userId)
     if let _row = _stmt?.makeIterator().next()
     {
-        // SQLite.swift: Read column value using row index (replaces sqlite3_column_int64)
         if let _count = _row[0] as? Int64
         {
             _isFirst = _count == 1
@@ -134,8 +110,6 @@ func checkFirstLoginDirect(db: Connection?, userId: Int) -> String?
         return nil
     }
     
-    // SQLite.swift: Use db.prepare() to execute SELECT and get first row (replaces sqlite3_prepare_v2/sqlite3_step)
-    // check if user has any sessions
     let _sql = """
         SELECT 
             CASE 
@@ -160,7 +134,6 @@ func checkFirstLoginDirect(db: Connection?, userId: Int) -> String?
     let _stmt = try? _db.prepare(_sql, userId, userId, userId, userId, userId)
     if let _row = _stmt?.makeIterator().next()
     {
-        // SQLite.swift: Read column value using row index (replaces sqlite3_column_int64)
         if let _result = _row[0] as? Int64
         {
             _isFirst = _result == 1

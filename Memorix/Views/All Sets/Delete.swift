@@ -240,8 +240,7 @@ extension AllSetsActions
             }
         }
     
-    // legacy delete function for backward compatibility
-    // deletes the provided node from disk, database, and search index
+     // legacy delete function for backward compatibility. deletes the provided node from disk, database, and search index.
     static func delete(_ node: Node)
     {
         delete(node, selectionPath: [])
@@ -329,8 +328,7 @@ extension AllSetsActions
         // start with the root URL
         var _currentURL = root
         
-        // skip the first element (root folder) since it's already included in the root URL
-        // walk through the remaining selection path to build the exact path
+         // skip the first element (root folder) since it's already included in the root URL. walk through the remaining selection path to build the exact path.
         for _node in selectionPath.dropFirst()
         {
             _currentURL = _currentURL.appendingPathComponent(_node.name, isDirectory: true)
@@ -391,8 +389,7 @@ extension AllSetsActions
         }
     }
     
-    // finds a folder by name in the hierarchy, returning the first match
-    // this is a temporary solution - ideally we should pass the exact path
+     // finds a folder by name in the hierarchy, returning the first match. this is a temporary solution - ideally we should pass the exact path.
     fileprivate static func findFolderInHierarchy(named folderName: String, under root: URL) -> URL?
     {
         let _fileManager = FileManager.default

@@ -4,10 +4,12 @@ import SQLite
 // tracks consecutive days with completed sessions across all game modes
 public final class StreakTracker
 {
+    // shared instance
     public static let shared = StreakTracker()
-    
+
     private init() {}
-    
+
+    // get current streak for user
     public func getStreak(userId: Int) -> Int
     {
         guard let db = openDB() else
@@ -28,7 +30,8 @@ public final class StreakTracker
 
         return getActiveDays(userId: userId, db: db)
     }
-    
+
+    // open database connection
     private func openDB() -> Connection?
     {
         _ = try? DatabaseManager.ensureDatabaseExists()
@@ -36,7 +39,8 @@ public final class StreakTracker
         _ = try? db?.run("PRAGMA foreign_keys = ON;")
         return db
     }
-    
+
+    // get days with completed sessions
     private func getActiveDays(userId: Int, db: Connection) -> Set<String>
     {
         var activeDays = Set<String>()
@@ -70,7 +74,8 @@ public final class StreakTracker
 
         return activeDays
     }
-    
+
+    // calculate consecutive day streak
     private func calculateConsecutiveDays(from activeDays: Set<String>) -> Int
     {
         if activeDays.isEmpty

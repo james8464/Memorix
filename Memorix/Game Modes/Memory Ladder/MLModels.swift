@@ -1,7 +1,4 @@
-// humanised
-
 import Foundation
-import SwiftUI
 
 struct LadderLevel: Identifiable
 {
@@ -43,7 +40,7 @@ struct LadderCard
     }
 }
 
-// result of a round evaluation
+// result for the round
 enum RoundResult
 {
     case promote    // move up one level
@@ -53,7 +50,7 @@ enum RoundResult
 
 extension RoundResult
 {
-    // convert the enum to a database-compatible string value
+    // value stored in the database
     var databaseValue: String
     {
         switch self
@@ -68,7 +65,7 @@ extension RoundResult
     }
 }
 
-// summary of round performance and metrics
+// round summary stats
 struct RoundSummary
 {
     let accuracy: Double              // overall accuracy (0.0-1.0)
@@ -95,12 +92,9 @@ struct RoundSummary
     }
 }
 
-// MARK: - RoundSummary Extensions (Encapsulation - Tell, Don't Ask)
-
 extension RoundSummary
 {
-    // determine the round result based on composite score and thresholds
-    // follows Tell, Don't Ask principle - object handles its own logic
+    // works out promote/hold/demote
     func determineResult(promotionThreshold: Double = 0.7, demotionThreshold: Double = 0.3) -> RoundResult
     {
         if compositeScore >= promotionThreshold
@@ -117,8 +111,7 @@ extension RoundSummary
         }
     }
     
-    // calculate composite score using weighted factors
-    // follows Encapsulation - behavior is contained within the object
+    // makes a single score from the stats
     func compositeScore(weights: (accuracy: Double, timing: Double, consistency: Double) = (1.0, 0.5, 0.3)) -> Double
     {
         let _timingScore = max(0.0, 1.0 - (averageResponseTime / timeBudget))
@@ -129,7 +122,7 @@ extension RoundSummary
                (_consistencyScore * weights.consistency)
     }
     
-    // return a human-readable performance description
+    // message shown to the user
     func performanceDescription() -> String
     {
         switch result
@@ -143,7 +136,7 @@ extension RoundSummary
         }
     }
     
-    // calculate efficiency score (accuracy vs time used)
+    // accuracy compared to time used
     func efficiencyScore() -> Double
     {
         let _timeUsed = averageResponseTime / timeBudget
@@ -151,12 +144,9 @@ extension RoundSummary
     }
 }
 
-// MARK: - LadderCard Extensions (DRY Principle)
-
 extension LadderCard
 {
-    // map SM2 quality score to Evaluation for scheduler updates
-    // follows DRY principle - centralised evaluation mapping
+    // turns sm2 quality into an evaluation
     static func evaluationFromQuality(_ quality: Int) -> Evaluation
     {
         switch quality
@@ -175,9 +165,9 @@ extension LadderCard
     }
 }
 
-// MARK: - Database Models
+// database models
 
-// represent a complete Memory Ladder session
+// one ladder session
 struct LadderSession: Codable
 {
     let id: Int?                    // session_id
@@ -202,7 +192,7 @@ struct LadderSession: Codable
     }
 }
 
-// represent a single round within a session
+// one round in a session
 struct LadderRound: Codable
 {
     let id: Int?                    // round_id
@@ -231,8 +221,7 @@ struct LadderRound: Codable
     }
 }
 
-// represent a single card within a round
-// note: this model reflects the actual database schema for ladder_round_items table
+// one answered card in a round
 struct LadderRoundItem: Codable
 {
     let id: Int?                    // item_id
@@ -244,7 +233,7 @@ struct LadderRoundItem: Codable
     let sm2Quality: Int             // sm2_quality_q
     let submittedAt: Date           // submitted_at
     
-    // non-persisted fields (not stored in database)
+    // not saved in the database
     let term: String?               // term (from flashcard, not persisted)
     let definition: String?         // definition (from flashcard, not persisted)
     
@@ -265,7 +254,7 @@ struct LadderRoundItem: Codable
     }
 }
 
-// debug snapshot for serialising rounds or sessions to JSON
+// debug snapshot saved as json
 struct DebugSnapshot: Codable
 {
     let timestamp: Date
@@ -283,7 +272,7 @@ struct DebugSnapshot: Codable
     }
 }
 
-// helper for encoding Any values in JSON
+// helper to encode any values
 struct AnyCodable: Codable
 {
     let value: Any
@@ -388,3 +377,52 @@ struct AnyCodable: Codable
     }
 }
 
+// overall ladder stats
+struct MLAnalyticsData
+{
+    let totalSessions: Int
+    let totalRounds: Int
+    let highestLevelReached: Int
+    let averageLevel: Double
+    let totalScore: Double
+    let averageScore: Double
+    let recentSessions: [MLSessionSummary]
+}
+
+// session summary for stats
+struct MLSessionSummary
+{
+    let sessionId: Int64
+    let totalRounds: Int
+    let highestLevel: Int
+    let totalScore: Double
+    let sessionDate: Date
+    let duration: TimeInterval?
+}
+
+// full session detail
+struct MLSessionDetail
+{
+    let sessionId: Int64
+    let totalRounds: Int
+    let highestLevel: Int
+    let totalScore: Double
+    let startDate: Date
+    let endDate: Date?
+    let duration: TimeInterval?
+    let rounds: [MLRoundSummary]
+}
+
+// round summary for stats
+struct MLRoundSummary
+{
+    let roundId: Int64
+    let level: Int
+    let score: Double
+    let startDate: Date
+    let endDate: Date?
+    let duration: TimeInterval?
+    let cardsAnswered: Int
+    let correctAnswers: Int
+    let accuracy: Double
+}

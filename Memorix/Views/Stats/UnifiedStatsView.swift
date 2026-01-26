@@ -1,5 +1,4 @@
 import SwiftUI
-// humanised
 
 import Foundation
 
@@ -40,7 +39,6 @@ struct UnifiedStatsView: View
     {
         VStack(spacing: 16)
         {
-            // toolbar area
             HStack(spacing: 12)
             {
                 SetPickerPill(availableSets: availableSets,
@@ -53,7 +51,6 @@ struct UnifiedStatsView: View
             }
             .padding(.horizontal)
             
-            // content for selected tab
             Group
             {
                 switch selectedTab
@@ -78,31 +75,25 @@ struct UnifiedStatsView: View
         }
         .padding(.top, 24)
         .ignoresSafeArea(.container, edges: .top)
-        .onAppear
-        {
-            loadAvailableSets()
-        }
+        .onAppear { loadAvailableSets() }
     }
     
-    // gets the available sets then defaults the picker to All Sets
     private func loadAvailableSets()
     {
         isLoadingSets = true
         DispatchQueue.global(qos: .userInitiated).async
         {
-            let _sets = FlashcardSetManager.shared.getAllSets()
+            let sets = FlashcardSetManager.shared.getAllSets()
             DispatchQueue.main.async
             {
-                self.availableSets = _sets
-                // default to "All Sets" (nil)
-                self.selectedSetId = nil
-                self.isLoadingSets = false
+                availableSets = sets
+                selectedSetId = nil
+                isLoadingSets = false
             }
         }
     }
 }
 
-// MARK: - Set Picker Pill
 private struct SetPickerPill: View
 {
     let availableSets: [FlashcardSetInfo]
@@ -113,31 +104,15 @@ private struct SetPickerPill: View
     {
         HStack(spacing: 8)
         {
-            Image(systemName: "square.stack.3d.up")
-                .font(.headline)
-                .foregroundColor(AppColors.textOpacity85)
+            Image(systemName: "square.stack.3d.up").font(.headline).foregroundColor(AppColors.textOpacity85)
             
-            // wrap picker mutations in an explicit animation so content crossfades
-            let _animatedSelection = Binding<Int?>(
-                get:
-                {
-                    selectedSetId
-                },
-                set:
-                { _new in
-                    withAnimation(.easeInOut(duration: 0.22))
-                    {
-                        selectedSetId = _new
-                    }
-                }
-            )
-
-            Picker("Select Set", selection: _animatedSelection)
+            let animatedSelection = Binding<Int?>(get: { selectedSetId }, set: { newValue in withAnimation(.easeInOut(duration: 0.22)) { selectedSetId = newValue } })
+            
+            Picker("Select Set", selection: animatedSelection)
             {
                 Text("All Sets").tag(nil as Int?)
-                ForEach(availableSets, id: \.id)
-                { _set in
-                    Text(_set.name).tag(_set.id as Int?)
+                ForEach(availableSets, id: \.id) { set in
+                    Text(set.name).tag(set.id as Int?)
                 }
             }
             .labelsHidden()
@@ -146,9 +121,7 @@ private struct SetPickerPill: View
             
             if isLoading
             {
-                ProgressView()
-                    .controlSize(.small)
-                    .tint(AppColors.textOpacity85)
+                ProgressView().controlSize(.small).tint(AppColors.textOpacity85)
             }
         }
         .padding(.vertical, 8)
@@ -164,7 +137,6 @@ private struct SetPickerPill: View
     }
 }
 
-// MARK: - Liquid Glass Tab Bar
 private struct LiquidGlassTabBar: View
 {
     @Binding var selection: UnifiedStatsView.GameModeTab
@@ -173,14 +145,13 @@ private struct LiquidGlassTabBar: View
     var body: some View
     {
         GeometryReader
-        { _proxy in
-            let _width = _proxy.size.width
-            let _segment = max((_width - 12) / CGFloat(max(tabs.count, 1)), 44)
-            let _index = CGFloat(tabs.firstIndex(of: selection) ?? 0)
+        { proxy in
+            let width = proxy.size.width
+            let segment = max((width - 12) / CGFloat(max(tabs.count, 1)), 44)
+            let index = CGFloat(tabs.firstIndex(of: selection) ?? 0)
             
             ZStack(alignment: .leading)
             {
-                // tab bar container
                 Capsule(style: .continuous)
                     .fill(.ultraThinMaterial)
                     .overlay(
@@ -188,39 +159,27 @@ private struct LiquidGlassTabBar: View
                             .stroke(AppColors.borderColor, lineWidth: 1)
                     )
                 
-                // animated selection pill
                 Capsule(style: .continuous)
                     .fill(AppColors.accentColorLight)
-                    .frame(width: _segment - 8, height: 32)
-                    .offset(x: 6 + _index * _segment)
+                    .frame(width: segment - 8, height: 32)
+                    .offset(x: 6 + index * segment)
                     .shadow(color: AppColors.accentColor.opacity(0.12), radius: 8, x: 0, y: 2)
                     .animation(.interpolatingSpring(stiffness: 220, damping: 24), value: selection)
                 
-                // tabs
                 HStack(spacing: 0)
                 {
-                    ForEach(Array(tabs.enumerated()), id: \.offset)
-                    { _item in
-                        let _tab = _item.element
-                        Button
-                        {
-                            withAnimation(.easeInOut(duration: 0.22))
-                            {
-                                selection = _tab
+                    ForEach(Array(tabs.enumerated()), id: \.offset) { item in
+                        let tab = item.element
+                        Button {
+                            withAnimation(.easeInOut(duration: 0.22)) { selection = tab }
+                        } label: {
+                            HStack(spacing: 6) {
+                                Image(systemName: tab.icon).font(.body)
+                                Text(tab.rawValue).font(.callout)
                             }
-                        }
-                        label:
-                        {
-                            HStack(spacing: 6)
-                            {
-                                Image(systemName: _tab.icon)
-                                    .font(.body)
-                                Text(_tab.rawValue)
-                                    .font(.callout)
-                            }
-                            .frame(width: _segment, height: 44)
+                            .frame(width: segment, height: 44)
                             .contentShape(Rectangle())
-                            .foregroundColor(selection == _tab ? AppColors.accentColor : AppColors.textOpacity85)
+                            .foregroundColor(selection == tab ? AppColors.accentColor : AppColors.textOpacity85)
                         }
                         .buttonStyle(.plain)
                     }

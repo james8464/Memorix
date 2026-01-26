@@ -1,4 +1,9 @@
-// humanised
+//
+//  UserSettings.swift
+//  Memorix
+//
+//  Created by James Durup on 26/01/2026.
+//
 
 import Foundation
 import SwiftUI

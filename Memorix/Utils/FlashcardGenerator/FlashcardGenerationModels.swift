@@ -1,5 +1,3 @@
-// humanised
-
 import Foundation
 
 struct FlashcardWithQuality
@@ -11,7 +9,7 @@ struct FlashcardWithQuality
 
 struct UploadedDocument: Identifiable
 {
-    let id = UUID()
+    let id: UUID = UUID()
     let url: URL
     let fileName: String
     var extractedText: String?

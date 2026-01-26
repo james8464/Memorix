@@ -1,14 +1,14 @@
-// humanised
-
 import SwiftUI
-import Foundation
 
+
+//common interface for scoring a move
 protocol MoveEvaluator
 {
     func evaluate(move: PlacementMove, board: BoardState) -> Double
     var name: String { get }
 }
 
+//base class for evaluators
 class BaseEvaluator: MoveEvaluator
 {
     var name: String
@@ -21,12 +21,14 @@ class BaseEvaluator: MoveEvaluator
         fatalError("Subclasses must implement evaluate method")
     }
     
+    //basic validation used by all evaluators
     func isValidMove(_ move: PlacementMove, board: BoardState) -> Bool
     {
         return board.canPlace(move)
     }
 }
 
+//prefers moves that clear lines
 class LineClearingEvaluator: BaseEvaluator
 {
     override var name: String
@@ -41,19 +43,17 @@ class LineClearingEvaluator: BaseEvaluator
             return 0
         }
         
-        let _simulatedBoard = board.simulatePlace(move)
-        let _linesCleared = _simulatedBoard.getLineClearCount()
+        let simulatedBoard = board.simulatePlace(move)
+        let linesCleared = simulatedBoard.getLineClearCount()
         
         // higher score for more lines cleared
-        let _linesClearedDouble = Double(_linesCleared)
-        let _score = _linesClearedDouble * 100.0
-        return _score
+        let linesClearedDouble = Double(linesCleared)
+        let score = linesClearedDouble * 100.0
+        return score
     }
 }
 
-// MARK: - Space Efficiency Evaluator
-
-// evaluates moves based on how efficiently they use space
+//scores a move based on how much space it saves
 class SpaceEfficiencyEvaluator: BaseEvaluator
 {
     override var name: String
@@ -68,16 +68,14 @@ class SpaceEfficiencyEvaluator: BaseEvaluator
             return 0
         }
         
-        let _simulatedBoard = board.simulatePlace(move)
-        let _spaceScore = _simulatedBoard.getSpaceEfficiencyScore()
+        let simulatedBoard = board.simulatePlace(move)
+        let spaceScore = simulatedBoard.getSpaceEfficiencyScore()
         
-        return _spaceScore
+        return spaceScore
     }
 }
 
-// MARK: - Future Moves Evaluator
-
-// evaluates moves based on how many future placement options they preserve
+//scores a move based on how many future moves stay possible
 class FutureMovesEvaluator: BaseEvaluator
 {
     private let availableBlocks: [BlockShape?]
@@ -99,27 +97,25 @@ class FutureMovesEvaluator: BaseEvaluator
             return 0
         }
         
-        let _simulatedBoard = board.simulatePlace(move)
+        let simulatedBoard = board.simulatePlace(move)
         
         // create remaining blocks (excluding the one being placed)
-        var _remainingBlocks = availableBlocks
-        if move.blockIndex < _remainingBlocks.count
+        var remainingBlocks = availableBlocks
+        if move.blockIndex < remainingBlocks.count
         {
-            _remainingBlocks[move.blockIndex] = nil
+            remainingBlocks[move.blockIndex] = nil
         }
         
-        let _validPlacements = _simulatedBoard.countValidPlacements(for: _remainingBlocks)
+        let validPlacements = simulatedBoard.countValidPlacements(for: remainingBlocks)
         
         // higher score for more future placement options
-        let _validPlacementsDouble = Double(_validPlacements)
-        let _score = _validPlacementsDouble * 10.0
-        return _score
+        let validPlacementsDouble = Double(validPlacements)
+        let score = validPlacementsDouble * 10.0
+        return score
     }
 }
 
-// MARK: - Hint Engine
-
-// main class that coordinates hint evaluation using multiple evaluators
+//picks the best move using a few weighted scores
 class HintEngine
 {
     private let evaluators: [MoveEvaluator]
@@ -130,57 +126,49 @@ class HintEngine
     init()
     {
         self.evaluators =
-            [
-                LineClearingEvaluator(),
-                SpaceEfficiencyEvaluator()
-            ]
+        [
+            LineClearingEvaluator(),
+            SpaceEfficiencyEvaluator()
+        ]
     }
     
-    // find the best placement suggestion for available blocks
+    //returns the best placement suggestion for the current board
     func findBestPlacement(board: BoardState, availableBlocks: [BlockShape?]) -> HintSuggestion?
     {
-        var _bestMove: PlacementMove?
-        var _bestScore: Double = -1
+        var bestMove: PlacementMove?
+        var bestScore: Double = -1
         
-        // add future moves evaluator with current available blocks
-        let _futureMovesEvaluator = FutureMovesEvaluator(availableBlocks: availableBlocks)
-        var _allEvaluators: [MoveEvaluator] = []
-        for _evaluator in evaluators
-        {
-            _allEvaluators.append(_evaluator)
-        }
-        _allEvaluators.append(_futureMovesEvaluator)
+        let futureMovesEvaluator = FutureMovesEvaluator(availableBlocks: availableBlocks)
+        var allEvaluators = evaluators
+        allEvaluators.append(futureMovesEvaluator)
         
-        // try each available block
-        for (_blockIndex, _block) in availableBlocks.enumerated()
+        for (blockIndex, block) in availableBlocks.enumerated()
         {
-            if let _validBlock = _block
+            if let validBlock = block
             {
-                // try each possible position on the board
-                for _row in 0..<10
+                for row in 0..<10
                 {
-                    for _col in 0..<10
+                    for col in 0..<10
                     {
-                        // try each cell of the block as the anchor point
-                        for _cell in _validBlock.cells
+                        for cell in validBlock.cells
                         {
-                            let _move = PlacementMove(
-                                block: _validBlock,
-                                blockIndex: _blockIndex,
-                                targetRow: _row,
-                                targetCol: _col,
-                                anchorRow: _cell.row,
-                                anchorCol: _cell.col
+                            let move = PlacementMove(
+                                block: validBlock,
+                                blockIndex: blockIndex,
+                                targetRow: row,
+                                targetCol: col,
+                                anchorRow: cell.row,
+                                anchorCol: cell.col
                             )
                             
-                            if board.canPlace(_move)
+                            if board.canPlace(move)
                             {
-                                let _score = evaluateMove(_move, board: board, evaluators: _allEvaluators)
+                                let score = evaluateMove(move, board: board, evaluators: allEvaluators)
                                 
-                                if _score > _bestScore
+                                if score > bestScore
                                 {
-                                    _bestScore = _score
-                                    _bestMove = _move
+                                    bestScore = score
+                                    bestMove = move
                                 }
                             }
                         }
@@ -189,11 +177,11 @@ class HintEngine
             }
         }
         
-        if let _move = _bestMove
+        if let move = bestMove
         {
             return HintSuggestion(
-                move: _move,
-                score: _bestScore
+                move: move,
+                score: bestScore
             )
         }
         else
@@ -202,39 +190,38 @@ class HintEngine
         }
     }
     
-    // evaluate a move using all evaluators with weighted scoring
+    //combine evaluator scores into one final score
     private func evaluateMove(_ move: PlacementMove, board: BoardState, evaluators: [MoveEvaluator]) -> Double
     {
-        var _totalScore: Double = 0
-        var _weightSum: Double = 0
+        var totalScore: Double = 0
+        var weightSum: Double = 0
         
-        for _evaluator in evaluators
+        for evaluator in evaluators
         {
-            let _rawScore = _evaluator.evaluate(move: move, board: board)
-            var _weight: Double = 1.0
+            let rawScore = evaluator.evaluate(move: move, board: board)
+            var weight: Double = 1.0
             
-            // apply specific weights based on evaluator type
-            if _evaluator is LineClearingEvaluator
+            if evaluator is LineClearingEvaluator
             {
-                _weight = lineClearingWeight
+                weight = lineClearingWeight
             }
-            else if _evaluator is SpaceEfficiencyEvaluator
+            else if evaluator is SpaceEfficiencyEvaluator
             {
-                _weight = spaceEfficiencyWeight
+                weight = spaceEfficiencyWeight
             }
-            else if _evaluator is FutureMovesEvaluator
+            else if evaluator is FutureMovesEvaluator
             {
-                _weight = futureMovesWeight
+                weight = futureMovesWeight
             }
             
-            let _weightedScore = _rawScore * _weight
-            _totalScore += _weightedScore
-            _weightSum += _weight
+            let weightedScore = rawScore * weight
+            totalScore += weightedScore
+            weightSum += weight
         }
         
-        if _weightSum > 0
+        if weightSum > 0
         {
-            return _totalScore / _weightSum
+            return totalScore / weightSum
         }
         else
         {

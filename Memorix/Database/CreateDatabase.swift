@@ -1,21 +1,3 @@
-/*
- * Converted to SQLite.swift
- *
- * Main changes:
- * - Replaced `import SQLite3` with `import SQLite`
- * - Removed `SQLITE_TRANSIENT` constant (not needed with SQLite.swift)
- * - Replaced `OpaquePointer?` database handles with `Connection` from SQLite.swift
- * - Replaced `sqlite3_open`/`sqlite3_close` with `Connection(path)` initialization
- * - Replaced `sqlite3_exec` with `db.run(sql)` for executing SQL statements
- * - Replaced `sqlite3_prepare_v2`/`sqlite3_step`/`sqlite3_finalize` with `db.prepare(sql)` and row iteration
- * - Replaced `sqlite3_column_*` with row index access (e.g., `row[0] as? String`, `row[1] as? String`)
- * - Replaced `sqlite3_bind_*` with parameter binding in `db.run("INSERT ... VALUES (?,?,?)", arg1, arg2, arg3)`
- * - PRAGMA table_info checks now use `db.prepare("PRAGMA table_info(...)")` and read column names from row[1]
- * - All SQL execution now uses raw SQL strings via `db.run()` to keep code readable and "A-Level friendly"
- */
-
-// humanised
-
 import Foundation
 import SQLite
 
@@ -125,10 +107,7 @@ public enum DatabaseManager
     }
 
     @discardableResult
-    public static func ensureFolderPathExists(
-        username: String,
-        relativePath: [String]
-    ) throws -> URL
+    public static func ensureFolderPathExists(username: String, relativePath: [String]) throws -> URL
     {
         var _url = try ensureUserFolderExists(username: username)
         for _component in relativePath
@@ -139,12 +118,7 @@ public enum DatabaseManager
         return _url
     }
 
-    public static func flashcardSetFileURL(
-        username: String,
-        relativePath: [String] = [],
-        setName: String,
-        fileExtension: String = "json"
-    ) throws -> URL
+    public static func flashcardSetFileURL(username: String, relativePath: [String] = [], setName: String, fileExtension: String = "json") throws -> URL
     {
         let _folderURL = try ensureFolderPathExists(
             username: username,
@@ -177,12 +151,10 @@ public enum DatabaseManager
         try FileOperations.createDirectoryIfNeeded(at: url)
     }
 
-    // Converted: Replaced sqlite3_open/sqlite3_close with Connection initialization
     private static func createEmptySQLiteDatabase(at url: URL) throws
     {
         do
         {
-            // Create the database file by opening a connection.
             _ = try Connection(url.path)
         }
         catch
@@ -198,16 +170,13 @@ public enum DatabaseManager
         }
     }
 
-    // Converted: Replaced OpaquePointer? with Connection, sqlite3_open/close with Connection(path)
     private static func initializeSchema(at url: URL) throws
     {
-        // SQLite.swift: Create connection (replaces sqlite3_open)
         let _db = try Connection(url.path)
-        // Note: Connection automatically closes when it goes out of scope (replaces sqlite3_close)
 
-        // SQLite.swift: Execute PRAGMA using db.run() (replaces sqlite3_exec)
         try exec(db: _db, sql: "PRAGMA foreign_keys = ON;")
 
+        // user accounts table
         let _createUsersSQL =
         """
         CREATE TABLE IF NOT EXISTS users (
@@ -220,6 +189,7 @@ public enum DatabaseManager
         """
         try exec(db: _db, sql: _createUsersSQL)
 
+        // folder structure table
         let _createFoldersSQL =
         """
         CREATE TABLE IF NOT EXISTS folders (
@@ -234,6 +204,7 @@ public enum DatabaseManager
         """
         try exec(db: _db, sql: _createFoldersSQL)
 
+        // flashcard set metadata table
         let _createFlashcardSetsSQL =
         """
         CREATE TABLE IF NOT EXISTS flashcard_sets (
@@ -257,6 +228,7 @@ public enum DatabaseManager
             sql: "CREATE INDEX IF NOT EXISTS idx_sets_user_folder ON flashcard_sets(user_id, folder_id);"
         )
 
+        // search indexing table
         let _createSearchNodesSQL =
         """
         CREATE TABLE IF NOT EXISTS search_nodes (
@@ -281,6 +253,7 @@ public enum DatabaseManager
         """
         try exec(db: _db, sql: _createSearchEdgesSQL)
 
+        // individual flashcards table
         let _createFlashcardsSQL =
         """
         CREATE TABLE IF NOT EXISTS flashcards (
@@ -294,6 +267,7 @@ public enum DatabaseManager
         """
         try exec(db: _db, sql: _createFlashcardsSQL)
 
+        // flashcard learning progress table
         let _createUserFlashcardProgressSQL =
         """
         CREATE TABLE IF NOT EXISTS flashcard_progress (
@@ -312,6 +286,7 @@ public enum DatabaseManager
         """
         try exec(db: _db, sql: _createUserFlashcardProgressSQL)
 
+        // set level progress tracking table
         let _createUserSetProgressSQL =
         """
         CREATE TABLE IF NOT EXISTS set_progress (
@@ -365,6 +340,7 @@ public enum DatabaseManager
             sql: "CREATE INDEX IF NOT EXISTS idx_progress_user_flashcard ON flashcard_progress(user_id, flashcard_id);"
         )
 
+        // memory ladder game sessions table
         let _createLadderSessionsSQL =
         """
         CREATE TABLE IF NOT EXISTS ladder_sessions (
@@ -380,6 +356,7 @@ public enum DatabaseManager
         """
         try exec(db: _db, sql: _createLadderSessionsSQL)
 
+        // memory ladder round details table
         let _createLadderRoundsSQL =
         """
         CREATE TABLE IF NOT EXISTS ladder_rounds (
@@ -397,15 +374,12 @@ public enum DatabaseManager
         """
         try exec(db: _db, sql: _createLadderRoundsSQL)
 
-        // Converted: Replaced sqlite3_prepare_v2/sqlite3_step/sqlite3_column_text with db.prepare() and row iteration
-        // SQLite.swift: Use PRAGMA table_info to check if columns exist
         var _hasLevel = false
         var _hasRung = false
         let _pragmaSQL = "PRAGMA table_info(ladder_rounds);"
         for _row in try _db.prepare(_pragmaSQL)
         {
-            // PRAGMA table_info returns: cid, name, type, notnull, dflt_value, pk
-            // Column name is at index 1
+             // PRAGMA table_info returns: cid, name, type, notnull, dflt_value, pk. Column name is at index 1.
             if let _columnName = _row[1] as? String
             {
                 if _columnName == "level"
@@ -433,7 +407,6 @@ public enum DatabaseManager
             }
         }
 
-        // Converted: Another PRAGMA table_info check using SQLite.swift
         var _cols: [String] = []
         for _row in try _db.prepare(_pragmaSQL)
         {
@@ -443,6 +416,7 @@ public enum DatabaseManager
             }
         }
 
+        // memory ladder individual answers table
         let _createLadderRoundItemsSQL =
         """
         CREATE TABLE IF NOT EXISTS ladder_round_items (
@@ -479,6 +453,7 @@ public enum DatabaseManager
             sql: "CREATE INDEX IF NOT EXISTS idx_ladder_round_items_flashcard ON ladder_round_items(flashcard_id);"
         )
 
+        // tic tac toe game sessions table
         let _createTTTSessionsSQL =
         """
         CREATE TABLE IF NOT EXISTS ttt_sessions (
@@ -494,6 +469,7 @@ public enum DatabaseManager
         """
         try exec(db: _db, sql: _createTTTSessionsSQL)
 
+        // tic tac toe individual games table
         let _createTTTGamesSQL =
         """
         CREATE TABLE IF NOT EXISTS ttt_games (
@@ -525,6 +501,7 @@ public enum DatabaseManager
             sql: "CREATE INDEX IF NOT EXISTS idx_ttt_games_session ON ttt_games(session_id);"
         )
 
+        // blocks game sessions table
         let _createBlocksSessionsSQL =
         """
         CREATE TABLE IF NOT EXISTS blocks_sessions (
@@ -557,7 +534,6 @@ public enum DatabaseManager
             sql: "CREATE INDEX IF NOT EXISTS idx_blocks_sessions_score ON blocks_sessions(user_id, set_id, score);"
         )
 
-        // Converted: PRAGMA table_info check for blocks_sessions using SQLite.swift
         var _hasHintsUsed = false
         var _hasQuestionsCorrect = false
         var _hasQuestionsTotal = false
@@ -604,6 +580,7 @@ public enum DatabaseManager
             try exec(db: _db, sql: "ALTER TABLE blocks_sessions ADD COLUMN placement_data TEXT;")
         }
 
+        // quiz game sessions table
         let _createQuizSessionsSQL =
         """
         CREATE TABLE IF NOT EXISTS quiz_sessions (
@@ -635,6 +612,7 @@ public enum DatabaseManager
             sql: "CREATE INDEX IF NOT EXISTS idx_quiz_sessions_user_set_started ON quiz_sessions(user_id, set_id, started_at);"
         )
 
+        // flashcard review sessions table
         let _createFRSessionsSQL =
         """
         CREATE TABLE IF NOT EXISTS flashcard_review_sessions (
@@ -666,6 +644,7 @@ public enum DatabaseManager
             sql: "CREATE INDEX IF NOT EXISTS idx_fr_sessions_user_set_started ON flashcard_review_sessions(user_id, set_id, started_at);"
         )
 
+        // achievements definitions table
         let _createAchievementsSQL =
         """
         CREATE TABLE IF NOT EXISTS achievements (
@@ -683,6 +662,7 @@ public enum DatabaseManager
         """
         try exec(db: _db, sql: _createAchievementsSQL)
 
+        // user unlocked achievements table
         let _createUserAchievementsSQL =
         """
         CREATE TABLE IF NOT EXISTS user_achievements (
@@ -697,6 +677,7 @@ public enum DatabaseManager
         try exec(db: _db, sql: "CREATE INDEX IF NOT EXISTS idx_user_achievements_user ON user_achievements(user_id);")
         try exec(db: _db, sql: "CREATE INDEX IF NOT EXISTS idx_user_achievements_ach ON user_achievements(achievement_id);")
 
+        // password protected items table
         let _createLockedItemsSQL =
         """
         CREATE TABLE IF NOT EXISTS locked_items (
@@ -718,12 +699,10 @@ public enum DatabaseManager
         try syncUserFoldersWithDatabase(db: _db)
     }
 
-    // Converted: Replaced sqlite3_exec with db.run() and wrapped SQLite.swift errors
     private static func exec(db: Connection, sql: String) throws
     {
         do
         {
-            // SQLite.swift: Execute raw SQL using db.run() (replaces sqlite3_exec)
             try db.run(sql)
         }
         catch
@@ -740,9 +719,9 @@ public enum DatabaseManager
         }
     }
 
-    // Converted: Replaced sqlite3_prepare_v2/sqlite3_bind_*/sqlite3_step with db.run() and parameter binding
     private static func seedAchievements(db: Connection) throws
     {
+        // insert achievement definitions
         let _insertSQL = "INSERT OR IGNORE INTO achievements (key, title, description, icon, points, category, is_hidden) VALUES (?,?,?,?,?,?,?);"
 
         var _achievements: [(String,String,String,String,Int,String,Int)] = [
@@ -814,14 +793,13 @@ public enum DatabaseManager
             _achievements.append(("streak.\(_d)_days","Streak \(_d)","play \(_d) days in a row","flame",30,"streak",0))
         }
 
-        // SQLite.swift: Use db.run() with parameter binding (replaces sqlite3_bind_* and sqlite3_step)
         for (_k, _t, _d, _i, _p, _c, _h) in _achievements
         {
             try db.run(_insertSQL, _k, _t, _d, _i, _p, _c, _h)
         }
     }
 
-    // Converted: Changed signature from OpaquePointer? to Connection?, replaced sqlite3_prepare_v2/sqlite3_step/sqlite3_column_int64 with db.prepare() and row iteration
+    // find next available id for table
     public static func nextAvailableId(db: Connection?, table: String) -> Int64?
     {
         guard let _db = db else
@@ -830,13 +808,11 @@ public enum DatabaseManager
         }
         let _sql = "SELECT id FROM \(table) ORDER BY id ASC;"
         
-        // SQLite.swift: Use db.prepare() to execute SELECT and iterate rows (replaces sqlite3_prepare_v2/sqlite3_step)
         do
         {
             var _expected: Int64 = 1
             for _row in try _db.prepare(_sql)
             {
-                // SQLite.swift: Read column value using row index (replaces sqlite3_column_int64)
                 if let _current = _row[0] as? Int64
                 {
                     if _current > _expected
@@ -857,15 +833,13 @@ public enum DatabaseManager
         }
     }
 
-    // Converted: Changed signature from OpaquePointer? to Connection?, replaced sqlite3_prepare_v2/sqlite3_step/sqlite3_column_text with db.prepare() and row iteration
+    // ensure user folders exist on disk
     private static func syncUserFoldersWithDatabase(db: Connection) throws
     {
         let _query = "SELECT username FROM users;"
         
-        // SQLite.swift: Use db.prepare() to execute SELECT and iterate rows (replaces sqlite3_prepare_v2/sqlite3_step)
         for _row in try db.prepare(_query)
         {
-            // SQLite.swift: Read column value using row index (replaces sqlite3_column_text)
             if let _username = _row[0] as? String
             {
                 try ensureUserFolderExists(username: _username)

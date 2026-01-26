@@ -1,10 +1,10 @@
-// humanised
 
 import Foundation
 import MLX
 import MLXLLM
 import MLXLMCommon
 
+// ai verification result
 public struct AIVerificationResult
 {
     public let isCorrect: Bool
@@ -23,6 +23,7 @@ public struct AIVerificationResult
 
 @Observable
 @MainActor
+// ai evaluator for semantic similarity
 public final class AIEvaluator
 {
     private let modelConfiguration = LLMRegistry.qwen2_5_7b
@@ -40,12 +41,14 @@ public final class AIEvaluator
     public static let shared = AIEvaluator()
     
     private init() {}
-    
+
+    // verify answer using ai
     public func verify(
         userAnswer: String,
         canonicalAnswers: [String]
     ) async -> AIVerificationResult
     {
+        // check for canonical answers
         guard !canonicalAnswers.isEmpty else
         {
             return AIVerificationResult(
@@ -54,7 +57,8 @@ public final class AIEvaluator
                 explanation: "No canonical answers provided"
             )
         }
-        
+
+        // clean user input
         let userTrimmed = userAnswer.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !userTrimmed.isEmpty else
         {
@@ -76,7 +80,7 @@ public final class AIEvaluator
             
             let _confidence = _isCorrect ? 0.9 : 0.1
             let _explanation = _isCorrect ?
-                "AI verification: Answers have the same meaning" : 
+                "AI verification: Answers have the same meaning" :
                 "AI verification: Answers do not have the same meaning"
             
             return AIVerificationResult(
@@ -94,7 +98,8 @@ public final class AIEvaluator
             )
         }
     }
-    
+
+    // load ai model
     private func load() async throws -> ModelContainer
     {
         switch loadState
@@ -111,7 +116,7 @@ public final class AIEvaluator
             let _modelContainer = try await LLMModelFactory.shared.loadContainer(
                 configuration: modelConfiguration
             )
-            { 
+            {
                 _progress in
                 Task
                 {
@@ -139,14 +144,16 @@ public final class AIEvaluator
             return _modelContainer
         }
     }
-    
+
+    // perform ai verification
     private func performVerification(
         userAnswer: String,
         canonicalAnswer: String
     ) async throws -> Bool
     {
         let _modelContainer = try await load()
-        
+
+        // setup ai chat prompt
         let _chat: [Chat.Message] =
         [
             .system("You are a semantic equivalence evaluator. You must respond with ONLY 'yes' or 'no' - nothing else. Do not explain or think out loud."),
@@ -156,13 +163,13 @@ public final class AIEvaluator
         let _userInput = UserInput(chat: _chat)
         
         return try await _modelContainer.perform
-        { 
+        {
             (_context: ModelContext) -> Bool in
             let _lmInput = try await _context.processor.prepare(input: _userInput)
             
             let _stream = try MLXLMCommon.generate(
                 input: _lmInput,
-                parameters: generateParameters, 
+                parameters: generateParameters,
                 context: _context
             )
             
@@ -176,12 +183,14 @@ public final class AIEvaluator
             }
             
             let _cleanResponse = _response.lowercased().trimmingCharacters(in: .whitespacesAndNewlines)
-            
+
+            // clean ai response
             let _processedResponse = _cleanResponse
                 .replacingOccurrences(of: "<think>", with: "")
                 .replacingOccurrences(of: "</think>", with: "")
                 .trimmingCharacters(in: .whitespacesAndNewlines)
-            
+
+            // determine if answers match
             let _isEquivalent: Bool
             if _processedResponse.contains("yes") && !_processedResponse.contains("no")
             {

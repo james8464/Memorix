@@ -1,5 +1,3 @@
-// humanised
-
 import Foundation
 import SQLite
 
@@ -43,12 +41,6 @@ public final class GameSessionTracker
         
         guard let _start else
         {
-            #if DEBUG
-            print(
-                "[GameSessionTracker] No active session to end for user=\(userId) " +
-                "set=\(setId) mode=\(mode.rawValue)"
-            )
-            #endif
             return
         }
         
@@ -61,8 +53,6 @@ public final class GameSessionTracker
         )
     }
 
-    // SQLite.swift: Converted to use Connection? instead of OpaquePointer?
-    // use this when you already have a db connection open
     public func endSessionWithConnection(db: Connection?, userId: Int, setId: Int, mode: GameMode)
     {
         let _k = key(userId: userId, setId: setId, mode: mode)
@@ -85,12 +75,7 @@ public final class GameSessionTracker
         )
     }
 
-    private func updateAverageResponseTime(
-        userId: Int,
-        setId: Int,
-        mode: GameMode,
-        duration: TimeInterval
-    )
+    private func updateAverageResponseTime(userId: Int, setId: Int, mode: GameMode, duration: TimeInterval)
     {
         // make sure db exists first
         do
@@ -216,15 +201,8 @@ public final class GameSessionTracker
         }
     }
 
-    // updates the running average response time using an existing database connection
-    // SQLite.swift: Converted to use Connection? and db.prepare()/db.run()
-    private func updateAverageResponseTimeWithConnection(
-        db: Connection?,
-        userId: Int,
-        setId: Int,
-        mode: GameMode,
-        duration: TimeInterval
-    )
+    // updates average response time using existing database connection
+    private func updateAverageResponseTimeWithConnection(db: Connection?, userId: Int, setId: Int, mode: GameMode, duration: TimeInterval)
     {
         guard let _db = db
         else
@@ -232,7 +210,6 @@ public final class GameSessionTracker
             return
         }
 
-        // SQLite.swift: Set busy timeout (replaces sqlite3_busy_timeout)
         _db.busyTimeout = 5.0
         
         let _avgColumn: String
@@ -256,15 +233,12 @@ public final class GameSessionTracker
             _countColumn = "sessions_count_TicTacToe"
         }
 
-        // SQLite.swift: Use db.prepare() to execute SELECT and get first row (replaces sqlite3_prepare_v2/sqlite3_step)
-        // fetch current values
         var _oldAvg: Double = 0.0
         var _count: Int64 = 0
         let _selectSql = "SELECT \(_avgColumn), \(_countColumn) FROM set_progress WHERE user_id=? AND set_id=? LIMIT 1;"
         let _selectStmt = try? _db.prepare(_selectSql, userId, setId)
         if let _row = _selectStmt?.makeIterator().next()
         {
-            // SQLite.swift: Read column values using row index (replaces sqlite3_column_double/sqlite3_column_int64)
             if let _avg = _row[0] as? Double
             {
                 _oldAvg = _avg
@@ -299,9 +273,7 @@ public final class GameSessionTracker
             _newAvg = ((_oldAvg * Double(_count)) + duration) / Double(_count + 1)
         }
         let _newCount = _count + 1
-        
-        // SQLite.swift: Use db.run() with parameter binding (replaces sqlite3_prepare_v2/sqlite3_bind_*/sqlite3_step)
-        // update existing record
+
         let _updateSql = "UPDATE set_progress SET \(_avgColumn)=?, \(_countColumn)=?, last_reviewed_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE user_id=? AND set_id=?;"
         _ = try? _db.run(_updateSql, _newAvg, _newCount, userId, setId)
 

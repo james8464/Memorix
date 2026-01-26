@@ -1,45 +1,47 @@
-// humanised
-
 import Foundation
 import MLX
 import MLXLLM
 import MLXLMCommon
 
+// generates flashcards using ai model
 @MainActor
 class FlashcardLLMGenerator
 {
-    private let _modelConfiguration = LLMRegistry.qwen2_5_7b
-    private let _generateParameters = GenerateParameters(
+    private let modelConfiguration: ModelConfiguration = LLMRegistry.qwen2_5_7b
+    private let generateParameters: GenerateParameters = GenerateParameters(
         maxTokens: 4000,
         temperature: 0.4
     )
-    
+
+    // tracks model loading state
     enum LoadState
     {
         case idle
         case loaded(ModelContainer)
     }
     
-    private var _loadState = LoadState.idle
-    private var _isUnloading = false
+    private var loadState: LoadState = LoadState.idle
+    private var isUnloading: Bool = false
     public var downloadProgress: Double = 0.0
     public var isDownloading: Bool = false
     public static let shared = FlashcardLLMGenerator()
     
     private init() {}
-    
+
+    // create flashcards from text input
     public func generateFlashcards(from notes: String) async throws -> [(String, String)]
     {
-        let _cleanedNotes = notes.trimmingCharacters(in: .whitespacesAndNewlines)
-        
+        let _cleanedNotes: String = notes.trimmingCharacters(in: .whitespacesAndNewlines)
+
+        // check for empty input
         guard !_cleanedNotes.isEmpty else
         {
             throw FlashcardGenerationError.emptyInput
         }
-        
-        let _modelContainer = try await load()
-        
-        let _systemPrompt = """
+
+        let modelContainer: ModelContainer = try await load()
+
+        let systemPrompt: String = """
         You are a flashcard extraction assistant.
         
         CRITICAL RULES:
@@ -65,93 +67,105 @@ class FlashcardLLMGenerator
         3) Every definition MUST be concise. Aim for 1 sentence long
            Definitions shouldn't be in full sentences - use fragments, keywords, or short phrases. 
            Never write paragraphs. It should be snappy. 
-        4) You MUST return a valid JSON array where EVERY item is an object with exactly two keys: 
-           "term" and "definition". Format: [{"term": "...", "definition": "..."}, ...]. 
-           NEVER use arrays like ["term", "definition"] - always use objects.
+        4) You MUST return ONLY a valid, well-formed JSON array. The response must be parseable by standard JSON parsers.
+           - Start with [ and end with ]
+           - EVERY item MUST be an object with exactly two keys: "term" and "definition"
+           - Format: [{"term": "...", "definition": "..."}, {"term": "...", "definition": "..."}, ...]
+           - All strings MUST be properly quoted with double quotes
+           - All commas MUST be present and correctly placed
+           - NO trailing commas
+           - NO markdown code blocks (no ```json or ```)
+           - NO explanatory text before or after the JSON
+           - Escape special characters in strings (quotes, backslashes, newlines)
+           - NEVER use arrays like ["term", "definition"] - always use objects
+           - The JSON must be valid and parseable without any modifications
         5) Generate as many flashcards as possible, using only the information given. 
         """
-        
-        let _userPrompt = """
+
+        let userPrompt: String = """
         Extract as many concise flashcards as you can from these notes below. The term side of the flashcard should be phrased as a question or statement, using varied question formats that best fit each concept. The definition side should be as concise as possible, not using full sentences. Generate as many flashcards from the information given as possible, covering every aspect of information mentioned, ensuring that each term has an associated definition. 
         
         \(_cleanedNotes)
         
-        NOTE:
-        1. Return ONLY a valid JSON array. EVERY item MUST be an object: {"term": "...", "definition": "..."}
-        2. Vary your question formats - use different structures like "What is/are", "How does", "Why", "When", "List", "True or false:", "Explain", "Define", "Which", "Name", etc. Choose the format that best fits each concept.
+        CRITICAL JSON FORMAT REQUIREMENTS:
+        - Return ONLY a valid JSON array, nothing else
+        - Start with [ and end with ]
+        - Every item MUST be an object: {"term": "...", "definition": "..."}
+        - All strings must be properly quoted with double quotes
+        - All commas must be present and correctly placed
+        - NO trailing commas before ] or }
+        - NO markdown code blocks (do not wrap in ```json or ```)
+        - NO explanatory text, comments, or additional content
+        - Escape special characters: use \\" for quotes inside strings, \\\\ for backslashes, \\n for newlines
+        - The JSON must be valid and parseable by standard JSON parsers without any modifications
         
-        CORRECT FORMAT example (note the varied question structures):
-        [
-          {"term": "What is transmission error?", "definition": "Electrical interference or power surges"},
-          {"term": "How do parity bits work?", "definition": "Error detection using odd/even bit counting"},
-          {"term": "What are the disadvantages of parity bits?", "definition": "Cannot detect even-numbered bit errors or correct errors"},
-          {"term": "Explain majority voting", "definition": "Sending each bit three times for error detection"},
-          {"term": "When is checksum used?", "definition": "Sum of all bytes calculated and sent with data"},
-          {"term": "True or false: Check digits can correct errors", "definition": "False - they only detect errors"},
-          {"term": "List the error detection methods", "definition": "Parity bits, majority voting, checksum, check digit"}
-        ]
+        CORRECT FORMAT example:
+        [{"term": "What is transmission error?", "definition": "Electrical interference or power surges"}, {"term": "How do parity bits work?", "definition": "Error detection using odd/even bit counting"}, {"term": "What are the disadvantages of parity bits?", "definition": "Cannot detect even-numbered bit errors or correct errors"}]
         
-        WRONG FORMAT (DO NOT USE):
-        [["What are parity bits?", "Error detection method"]]
+        WRONG FORMATS (DO NOT USE):
+        - [["What are parity bits?", "Error detection method"]] (array format)
+        - ```json\n[...]\n``` (markdown code blocks)
+        - Here are the flashcards: [...] (explanatory text)
+        - [{"term": "...", "definition": "..."},] (trailing comma)
+        - [{"term": "...", definition: "..."}] (unquoted key)
         
         Return ONLY the JSON array, nothing else.
         """
-        
-        let _chat: [Chat.Message] =
+
+        let chat: [Chat.Message] =
         [
-            .system(_systemPrompt),
-            .user(_userPrompt)
+            .system(systemPrompt),
+            .user(userPrompt)
         ]
-        
-        let _userInput = UserInput(chat: _chat)
-        
-        let _response = try await _modelContainer.perform
+
+        let userInput: UserInput = UserInput(chat: chat)
+
+        let response: String = try await modelContainer.perform
         {
-            (_context: ModelContext) -> String in
+            (context: ModelContext) -> String in
             try Task.checkCancellation()
-            
-            let _lmInput = try await _context.processor.prepare(input: _userInput)
-            
-            try Task.checkCancellation()
-            
-            let _stream = try MLXLMCommon.generate(
-                input: _lmInput,
-                parameters: _generateParameters,
-                context: _context
+
+            let lmInput: LMInput = try await context.processor.prepare(input: userInput)
+
+            var fullResponse: String = ""
+
+            _ = try MLXLMCommon.generate(
+                input: lmInput,
+                parameters: generateParameters,
+                context: context
             )
-            
-            var _fullResponse = ""
-            for await _generation in _stream
             {
-                try Task.checkCancellation()
-                
-                if case .chunk(let _chunk) = _generation
-                {
-                    _fullResponse += _chunk
-                    try Task.checkCancellation()
-                }
+                tokens in
+
+                // decode the tokens into text
+                let _text: String = context.tokenizer.decode(tokens: tokens)
+                fullResponse = _text
+
+                return .more
             }
-            
-            return _fullResponse
+
+            return fullResponse
         }
-        
-        return try parseFlashcardJSON(_response)
+
+        return try parseFlashcardJSON(response)
     }
-    
+
+    // get loaded model or load if needed
     private func load() async throws -> ModelContainer
     {
-        switch _loadState
+        switch loadState
         {
-        case .loaded(let _container):
-            return _container
-            
+        case .loaded(let container):
+            return container
+
         case .idle:
-            let _container = try await loadModel()
-            _loadState = .loaded(_container)
-            return _container
+            let container: ModelContainer = try await loadModel()
+            loadState = .loaded(container)
+            return container
         }
     }
-    
+
+    // download and load ai model
     private func loadModel() async throws -> ModelContainer
     {
         MLX.GPU.set(cacheLimit: 100 * 1024 * 1024)
@@ -161,17 +175,16 @@ class FlashcardLLMGenerator
             self.downloadProgress = 0.0
             self.isDownloading = true
         }
-        
-        let _container = try await LLMModelFactory.shared.loadContainer(
-            configuration: _modelConfiguration
+
+        let container: ModelContainer = try await LLMModelFactory.shared.loadContainer(
+            configuration: modelConfiguration
         )
-        { 
-            _progress in
+        {
+            (progress: Progress) in
             Task
             {
                 @MainActor in
-                let _progressValue = _progress.fractionCompleted
-                self.downloadProgress = _progressValue
+                self.downloadProgress = progress.fractionCompleted
             }
         }
         
@@ -181,395 +194,185 @@ class FlashcardLLMGenerator
             self.isDownloading = false
         }
         
-        return _container
+        return container
     }
-    
+
+    // free model from memory
     func unloadModel()
     {
-        // prevents multiple simultaneous unload calls
-        guard !_isUnloading else { return }
-        
-        _isUnloading = true
-        defer { _isUnloading = false }
-        
-        switch _loadState
+        guard !isUnloading else { return }
+
+        isUnloading = true
+        defer { isUnloading = false }
+
+        switch loadState
         {
         case .idle:
-            // already unloaded, nothing to do
             return
-            
+
         case .loaded:
-            _loadState = .idle
-            
+            loadState = .idle
+
             autoreleasepool
             {
-                // helps force memory cleanup
             }
         }
     }
-    
+
+    // extract flashcards from json response
     private func parseFlashcardJSON(_ response: String) throws -> [(String, String)]
     {
-        var _cleaned = response.trimmingCharacters(in: .whitespacesAndNewlines)
-        
-        if _cleaned.contains("```")
+        var cleaned: String = response.trimmingCharacters(in: .whitespacesAndNewlines)
+
+        if cleaned.contains("```")
         {
-            if let _codeStart = _cleaned.range(of: "```json")
+            if let codeStart: Range<String.Index> = cleaned.range(of: "```json")
             {
-                let _afterStart = String(_cleaned[_codeStart.upperBound...])
-                if let _codeEnd = _afterStart.range(of: "```")
+                let afterStart: String = String(cleaned[codeStart.upperBound...])
+                if let codeEnd: Range<String.Index> = afterStart.range(of: "```")
                 {
-                    _cleaned = String(_afterStart[..<_codeEnd.lowerBound]).trimmingCharacters(in: .whitespacesAndNewlines)
+                    cleaned = String(afterStart[..<(codeEnd.lowerBound)]).trimmingCharacters(in: .whitespacesAndNewlines)
                 }
                 else
                 {
-                    _cleaned = _afterStart.trimmingCharacters(in: .whitespacesAndNewlines)
+                    cleaned = afterStart.trimmingCharacters(in: .whitespacesAndNewlines)
                 }
             }
-            else if let _codeStart = _cleaned.range(of: "```")
+            else if let codeStart: Range<String.Index> = cleaned.range(of: "```")
             {
-                let _afterStart = String(_cleaned[_codeStart.upperBound...])
-                if let _codeEnd = _afterStart.range(of: "```")
+                let afterStart: String = String(cleaned[codeStart.upperBound...])
+                if let codeEnd: Range<String.Index> = afterStart.range(of: "```")
                 {
-                    _cleaned = String(_afterStart[..<_codeEnd.lowerBound]).trimmingCharacters(in: .whitespacesAndNewlines)
+                    cleaned = String(afterStart[..<(codeEnd.lowerBound)]).trimmingCharacters(in: .whitespacesAndNewlines)
                 }
                 else
                 {
-                    _cleaned = _afterStart.trimmingCharacters(in: .whitespacesAndNewlines)
+                    cleaned = afterStart.trimmingCharacters(in: .whitespacesAndNewlines)
                 }
             }
         }
-        
-        guard let _jsonStart = _cleaned.range(of: "[") else
+
+        guard let jsonStart: Range<String.Index> = cleaned.range(of: "[") else
         {
             throw FlashcardGenerationError.invalidJSON
         }
-        
-        _cleaned = String(_cleaned[_jsonStart.lowerBound...])
-        
-        var _bracketCount = 0
-        var _braceCount = 0
-        var _endIndex: String.Index? = nil
-        var _inString = false
-        var _escapeNext = false
-        
-        for _index in _cleaned.indices
+
+        cleaned = String(cleaned[jsonStart.lowerBound...])
+
+        var bracketCount: Int = 0
+        var braceCount: Int = 0
+        var endIndex: String.Index? = nil
+        var inString: Bool = false
+        var escapeNext: Bool = false
+
+        for index: String.Index in cleaned.indices
         {
-            let _char = _cleaned[_index]
-            
-            if _escapeNext
+            let character: Character = cleaned[index]
+
+            if escapeNext
             {
-                _escapeNext = false
+                escapeNext = false
                 continue
             }
-            
-            if _char == "\\"
+
+            if character == "\\"
             {
-                _escapeNext = true
+                escapeNext = true
                 continue
             }
-            
-            if _char == "\"" && !_escapeNext
+
+            if character == "\"" && !escapeNext
             {
-                _inString.toggle()
+                inString.toggle()
                 continue
             }
-            
-            if _inString
+
+            if inString
             {
                 continue
             }
-            
-            if _char == "["
+
+            if character == "["
             {
-                _bracketCount += 1
+                bracketCount += 1
             }
-            else if _char == "]"
+            else if character == "]"
             {
-                _bracketCount -= 1
-                if _bracketCount == 0 && _braceCount == 0
+                bracketCount -= 1
+                if bracketCount == 0 && braceCount == 0
                 {
-                    _endIndex = _cleaned.index(after: _index)
+                    endIndex = cleaned.index(after: index)
                     break
                 }
             }
-            else if _char == "{"
+            else if character == "{"
             {
-                _braceCount += 1
+                braceCount += 1
             }
-            else if _char == "}"
+            else if character == "}"
             {
-                _braceCount -= 1
+                braceCount -= 1
             }
         }
-        
-        if let _end = _endIndex
+
+        if let end: String.Index = endIndex
         {
-            _cleaned = String(_cleaned[..<_end])
+            cleaned = String(cleaned[..<(end)])
         }
-        else if let _jsonEnd = _cleaned.range(of: "]", options: .backwards)
+        else if let jsonEnd: Range<String.Index> = cleaned.range(of: "]", options: .backwards)
         {
-            _cleaned = String(_cleaned[..<_jsonEnd.upperBound])
+            cleaned = String(cleaned[..<(jsonEnd.upperBound)])
         }
         else
         {
-            // response may be truncated, try to extract complete objects
-            var _extractedObjects: [String] = []
-            var _currentObject = ""
-            var _objectBraceCount = 0
-            var _inString = false
-            var _escapeNext = false
-            
-            for _char in _cleaned
-            {
-                if _escapeNext
-                {
-                    _currentObject.append(_char)
-                    _escapeNext = false
-                    continue
-                }
-                
-                if _char == "\\"
-                {
-                    _currentObject.append(_char)
-                    _escapeNext = true
-                    continue
-                }
-                
-                if _char == "\"" && !_escapeNext
-                {
-                    _inString.toggle()
-                    _currentObject.append(_char)
-                    continue
-                }
-                
-                if _inString
-                {
-                    _currentObject.append(_char)
-                    continue
-                }
-                
-                if _char == "{"
-                {
-                    if _objectBraceCount == 0
-                    {
-                        _currentObject = "{"
-                    }
-                    else
-                    {
-                        _currentObject.append(_char)
-                    }
-                    _objectBraceCount += 1
-                }
-                else if _char == "}"
-                {
-                    _currentObject.append(_char)
-                    _objectBraceCount -= 1
-                    
-                    if _objectBraceCount == 0
-                    {
-                        if _currentObject.contains("\"term\"") && _currentObject.contains("\"definition\"")
-                        {
-                            _extractedObjects.append(_currentObject)
-                        }
-                        _currentObject = ""
-                    }
-                }
-                else if _objectBraceCount > 0
-                {
-                    _currentObject.append(_char)
-                }
-            }
-            
-            if _extractedObjects.count > 0
-            {
-                let _reconstructedJSON = "[" + _extractedObjects.joined(separator: ", ") + "]"
-                _cleaned = _reconstructedJSON
-            }
+            throw FlashcardGenerationError.invalidJSON
+        }
+
+        guard let data: Data = cleaned.data(using: .utf8) else
+        {
+            throw FlashcardGenerationError.invalidJSON
+        }
+
+        let parsed: Any
+        do
+        {
+            parsed = try JSONSerialization.jsonObject(with: data)
+        }
+        catch
+        {
+            throw FlashcardGenerationError.invalidJSON
+        }
+
+        guard let dictArray: [[String: Any]] = parsed as? [[String: Any]] else
+        {
+            throw FlashcardGenerationError.invalidJSON
+        }
+
+        var flashcards: [(String, String)] = []
+
+        for item: [String: Any] in dictArray
+        {
+            guard let term: String = item["term"] as? String,
+                  let definition: String = item["definition"] as? String
             else
-            {
-                throw FlashcardGenerationError.invalidJSON
-            }
-        }
-        
-        // converts array format ["term", "definition"] to object format
-        let _arrayPattern = #"\["([^"]+)",\s*"([^"]+)"\]"#
-        var _regex: NSRegularExpression?
-        
-        do
-        {
-            _regex = try NSRegularExpression(pattern: _arrayPattern, options: [])
-        }
-        catch
-        {
-            // pattern is hardcoded so shouldn't fail, but handle it anyway
-        }
-        
-        if let _regex = _regex
-        {
-            let _nsString = _cleaned as NSString
-            let _range = NSRange(location: 0, length: _nsString.length)
-            let _matches = _regex.matches(in: _cleaned, options: [], range: _range)
-            
-            if _matches.count > 0
-            {
-                var _fixedJson = _cleaned
-                
-                for _match in _matches.reversed()
-                {
-                    if _match.numberOfRanges == 3
-                    {
-                        let _term = _nsString.substring(with: _match.range(at: 1))
-                        let _def = _nsString.substring(with: _match.range(at: 2))
-                        let _replacement = "{\"term\": \"\(_term)\", \"definition\": \"\(_def)\"}"
-                        _fixedJson = (_fixedJson as NSString).replacingCharacters(in: _match.range, with: _replacement)
-                    }
-                }
-                
-                _cleaned = _fixedJson
-            }
-        }
-        
-        guard let _data = _cleaned.data(using: .utf8) else
-        {
-            throw FlashcardGenerationError.invalidJSON
-        }
-        
-        var _jsonArray: [Any]?
-        
-        do
-        {
-            let _parsed = try JSONSerialization.jsonObject(with: _data)
-            
-            if let _dictArray = _parsed as? [[String: Any]]
-            {
-                _jsonArray = _dictArray
-            }
-            else if let _array = _parsed as? [Any]
-            {
-                _jsonArray = _array
-            }
-        }
-        catch
-        {
-            // parse error occurred, will be handled by nil check below
-        }
-        
-        if _jsonArray == nil
-        {
-            var _fixed = _cleaned
-            
-            // removes trailing commas before brackets/braces
-            _fixed = _fixed.replacingOccurrences(
-                of: ",\\s*\\]",
-                with: "]",
-                options: .regularExpression
-            )
-            _fixed = _fixed.replacingOccurrences(
-                of: ",\\s*\\}",
-                with: "}",
-                options: .regularExpression
-            )
-            
-            // fixes missing closing quotes - LLM sometimes forgets them
-            _fixed = _fixed.replacingOccurrences(
-                of: "\"definition\":\\s*\"([^\"]+?)\\}\\s*\\]",
-                with: "\"definition\": \"$1\"}\\s*]",
-                options: .regularExpression
-            )
-            _fixed = _fixed.replacingOccurrences(
-                of: "\"([^\"]+)\":\\s*\"([^\"]+?)\\}\\s*\"",
-                with: "\"$1\": \"$2\"}\\s*\"",
-                options: .regularExpression
-            )
-            _fixed = _fixed.replacingOccurrences(
-                of: "([^\"\\]\\}\"])\\}\\s*\\]\\s*$",
-                with: "$1\"}\\s*]",
-                options: .regularExpression
-            )
-            _fixed = _fixed.replacingOccurrences(
-                of: "\"([^\"]+?)\\}\\s*\\]",
-                with: "\"$1\"}\\s*]",
-                options: .regularExpression
-            )
-            _fixed = _fixed.replacingOccurrences(
-                of: "\"definition\":\\s*\"([^\"]+?)\\}\\s*\\]\\s*$",
-                with: "\"definition\": \"$1\"}\\s*]",
-                options: .regularExpression
-            )
-            _fixed = _fixed.replacingOccurrences(
-                of: "\"([^\"]+?)\\}\\s*\\]\\s*$",
-                with: "\"$1\"}\\s*]",
-                options: .regularExpression
-            )
-            
-            if let _fixedData = _fixed.data(using: .utf8)
-            {
-                do
-                {
-                    let _parsed = try JSONSerialization.jsonObject(with: _fixedData)
-                    
-                    if let _dictArray = _parsed as? [[String: Any]]
-                    {
-                        _jsonArray = _dictArray
-                    }
-                    else if let _array = _parsed as? [Any]
-                    {
-                        _jsonArray = _array
-                    }
-                }
-                catch
-                {
-                    // parse error occurred, will be handled by nil check below
-                }
-            }
-        }
-        
-        guard let _jsonArray = _jsonArray else
-        {
-            throw FlashcardGenerationError.invalidJSON
-        }
-        
-        var _flashcards: [(String, String)] = []
-        
-        for (_, _item) in _jsonArray.enumerated()
-        {
-            var _term: String? = nil
-            var _definition: String? = nil
-            
-            // tries object format first
-            if let _dict = _item as? [String: Any]
-            {
-                _term = _dict["term"] as? String
-                _definition = _dict["definition"] as? String
-            }
-            // falls back to array format if needed
-            else if let _array = _item as? [Any], _array.count >= 2
-            {
-                _term = _array[0] as? String
-                _definition = _array[1] as? String
-            }
-            
-            guard let _finalTerm = _term, let _finalDef = _definition else
             {
                 continue
             }
-            
-            let _trimmedTerm = _finalTerm.trimmingCharacters(in: .whitespacesAndNewlines)
-            let _trimmedDef = _finalDef.trimmingCharacters(in: .whitespacesAndNewlines)
-            
-            if !_trimmedTerm.isEmpty && !_trimmedDef.isEmpty
+
+            let trimmedTerm: String = term.trimmingCharacters(in: .whitespacesAndNewlines)
+            let trimmedDef: String = definition.trimmingCharacters(in: .whitespacesAndNewlines)
+
+            if !trimmedTerm.isEmpty && !trimmedDef.isEmpty
             {
-                _flashcards.append((_trimmedTerm, _trimmedDef))
+                flashcards.append((trimmedTerm, trimmedDef))
             }
         }
-        
-        if _flashcards.isEmpty
+
+        if flashcards.isEmpty
         {
             throw FlashcardGenerationError.noFlashcardsFound
         }
-        
-        return _flashcards
+
+        return flashcards
     }
 }
-

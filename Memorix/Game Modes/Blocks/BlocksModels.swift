@@ -1,22 +1,22 @@
-// humanised
-
 import SwiftUI
 import Foundation
 
-private func getRandomBlockColor() -> Color
+private func getRandomBlockColor() -> SwiftUI.Color
 {
     AppColors.blockColors.randomElement() ?? AppColors.defaultBlockColor
 }
 
+// defines how block shapes work
 protocol BlockShape
 {
     var id: UUID { get }
     var cells: [BlockCell] { get }
     var dragPayload: String { get }
-    var color: Color { get }
+    var color: SwiftUI.Color { get }
     var shapeType: BlockShapeType { get }
 }
 
+// different types of block shapes available
 enum BlockShapeType: String, CaseIterable
 {
     case single = "block1"
@@ -31,55 +31,56 @@ enum BlockShapeType: String, CaseIterable
     case plusShape = "block10"
     case corner = "block11"
     case step = "block12"
-    
+
     var description: String
     {
         switch self
         {
         case .single:
             return "Single square block"
-            
+
         case .twoHorizontal:
             return "Two-block shape (2x1 horizontal)"
-            
+
         case .threeHorizontal:
             return "Three-block line (3x1 horizontal)"
-            
+
         case .fourHorizontal:
             return "Four-block line (4x1 horizontal)"
-            
+
         case .fiveHorizontal:
             return "Five-block line (5x1 horizontal)"
-            
+
         case .lShape:
             return "L-shape (3 blocks)"
-            
+
         case .tShape:
             return "T-shape (4 blocks)"
-            
+
         case .square:
             return "2x2 square (4 blocks)"
-            
+
         case .zShape:
             return "Z-shape (4 blocks)"
-            
+
         case .plusShape:
             return "Plus-shape (5 blocks)"
-            
+
         case .corner:
             return "Corner shape (3 blocks)"
-            
+
         case .step:
             return "Step shape (3 blocks)"
         }
     }
 }
 
+// represents a single cell in a block shape
 struct BlockCell: Equatable, Hashable
 {
     let row: Int
     let col: Int
-    
+
     init(_ row: Int, _ col: Int)
     {
         self.row = row
@@ -87,6 +88,7 @@ struct BlockCell: Equatable, Hashable
     }
 }
 
+// represents a position on the game grid
 struct GridPosition: Equatable, Hashable
 {
     let row: Int
@@ -101,10 +103,11 @@ struct GridPosition: Equatable, Hashable
 
 // MARK: - Block Shape Classes
 
+// base class for all block shapes
 class BaseBlockShape: BlockShape
 {
     let id = UUID()
-    let color: Color
+    let color: SwiftUI.Color
     let shapeType: BlockShapeType
     
     var cells: [BlockCell]
@@ -126,6 +129,7 @@ class BaseBlockShape: BlockShape
 
 // MARK: - Individual Block Shapes
 
+// concrete implementations of different block shapes
 class SingleBlock: BaseBlockShape
 {
     override var cells: [BlockCell]
@@ -337,10 +341,11 @@ class StepBlockShape: BaseBlockShape
 
 // MARK: - Block Shape Classes with Specific Colors
 
+// base class for block shapes with fixed colors
 class BaseBlockShapeWithColor: BlockShape
 {
     let id = UUID()
-    let color: Color
+    let color: SwiftUI.Color
     let shapeType: BlockShapeType
     
     var cells: [BlockCell]
@@ -369,7 +374,7 @@ class SingleBlockWithColor: BaseBlockShapeWithColor
         ]
     }
     
-    init(color: Color)
+    init(color: SwiftUI.Color)
     {
         super.init(shapeType: .single, color: color)
     }
@@ -384,8 +389,8 @@ class TwoBlockShapeWithColor: BaseBlockShapeWithColor
             BlockCell(0, 1)
         ]
     }
-    
-    init(color: Color)
+
+    init(color: SwiftUI.Color)
     {
         super.init(shapeType: .twoHorizontal, color: color)
     }
@@ -401,8 +406,8 @@ class ThreeBlockShapeWithColor: BaseBlockShapeWithColor
             BlockCell(0, 2)
         ]
     }
-    
-    init(color: Color)
+
+    init(color: SwiftUI.Color)
     {
         super.init(shapeType: .threeHorizontal, color: color)
     }
@@ -419,8 +424,8 @@ class FourBlockShapeWithColor: BaseBlockShapeWithColor
             BlockCell(0, 3)
         ]
     }
-    
-    init(color: Color)
+
+    init(color: SwiftUI.Color)
     {
         super.init(shapeType: .fourHorizontal, color: color)
     }
@@ -438,8 +443,8 @@ class FiveBlockShapeWithColor: BaseBlockShapeWithColor
             BlockCell(0, 4)
         ]
     }
-    
-    init(color: Color)
+
+    init(color: SwiftUI.Color)
     {
         super.init(shapeType: .fiveHorizontal, color: color)
     }
@@ -456,7 +461,7 @@ class LBlockShapeWithColor: BaseBlockShapeWithColor
         ]
     }
     
-    init(color: Color)
+    init(color: SwiftUI.Color)
     {
         super.init(shapeType: .lShape, color: color)
     }
@@ -473,8 +478,8 @@ class TBlockShapeWithColor: BaseBlockShapeWithColor
             BlockCell(1, 2)
         ]
     }
-    
-    init(color: Color)
+
+    init(color: SwiftUI.Color)
     {
         super.init(shapeType: .tShape, color: color)
     }
@@ -491,8 +496,8 @@ class SquareBlockShapeWithColor: BaseBlockShapeWithColor
             BlockCell(1, 1)
         ]
     }
-    
-    init(color: Color)
+
+    init(color: SwiftUI.Color)
     {
         super.init(shapeType: .square, color: color)
     }
@@ -509,8 +514,8 @@ class ZBlockShapeWithColor: BaseBlockShapeWithColor
             BlockCell(1, 2)
         ]
     }
-    
-    init(color: Color)
+
+    init(color: SwiftUI.Color)
     {
         super.init(shapeType: .zShape, color: color)
     }
@@ -528,8 +533,8 @@ class PlusBlockShapeWithColor: BaseBlockShapeWithColor
             BlockCell(2, 1)
         ]
     }
-    
-    init(color: Color)
+
+    init(color: SwiftUI.Color)
     {
         super.init(shapeType: .plusShape, color: color)
     }
@@ -545,8 +550,8 @@ class CornerBlockShapeWithColor: BaseBlockShapeWithColor
             BlockCell(1, 1)
         ]
     }
-    
-    init(color: Color)
+
+    init(color: SwiftUI.Color)
     {
         super.init(shapeType: .corner, color: color)
     }
@@ -563,10 +568,8 @@ class StepBlockShapeWithColor: BaseBlockShapeWithColor
         ]
     }
     
-    init(color: Color)
+    init(color: SwiftUI.Color)
     {
         super.init(shapeType: .step, color: color)
     }
 }
-
-

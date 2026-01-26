@@ -1,19 +1,3 @@
-/*
- * Converted to SQLite.swift
- *
- * Main changes:
- * - Replaced `import SQLite3` with `import SQLite`
- * - Removed `SQLITE_TRANSIENT` constant (not needed with SQLite.swift)
- * - Replaced `OpaquePointer?` database handles with `Connection?` from SQLite.swift
- * - Replaced `sqlite3_open`/`sqlite3_close` with `Connection(path)` initialization
- * - Replaced `sqlite3_exec` with `db.run(sql)` for executing SQL statements
- * - Replaced `sqlite3_prepare_v2`/`sqlite3_step`/`sqlite3_finalize` with `db.prepare()` and row iteration
- * - Replaced `sqlite3_column_*` with row index access
- * - Replaced `sqlite3_bind_*` with parameter binding in `db.prepare()` and `db.run()`
- * - All SQL execution now uses raw SQL strings via `db.run()` or `db.prepare()` to keep code readable and "A-Level friendly"
- */
-
-// humanised
 import SwiftUI
 import Foundation
 import SQLite
@@ -138,8 +122,7 @@ struct BlocksView : SwiftUI.View
 
     // MARK: - Game Logic
     
-    // generates new block shapes as required
-    // counts empty block slots, generates for empty slots only
+     // generates new block shapes as required. counts empty block slots, generates for empty slots only.
     private func generateNewBlocks( )
     {
         // Find all empty slots (where block is nil)
@@ -369,8 +352,7 @@ struct BlocksView : SwiftUI.View
     
     // MARK: - AI Verification
     
-    // verifies the current answer using MLX Swift LLM
-    // only available when answer is marked as incorrect
+     // verifies the current answer using MLX Swift LLM. only available when answer is marked as incorrect.
     private func verifyWithAI( )
     {
         print( "[Blocks] Verify with AI: Starting verification" )
@@ -552,93 +534,28 @@ struct BlocksView : SwiftUI.View
 
     // MARK: - Database Operations
     
-    // SQLite.swift: Converted to use db.prepare() and db.run() with parameter binding
-    // ensures card is present in DB and returns its id
+    // ensures flashcard is present in DB and returns its id
     private func ensureFlashcardId( for question : Flashcard ) -> Int64?
     {
-        guard let db = self.database
-        else { return nil }
-        guard let setId = self.sessionSetId
-        else { return nil }
-        let term = question.plainTerm
-        let definition = question.plainDefinition
-        guard !term.isEmpty, !definition.isEmpty
-        else { return nil }
-        var flashcardId : Int64 = 0
-        
-        // SQLite.swift: Use db.prepare() to execute SELECT and get first row (replaces sqlite3_prepare_v2/sqlite3_step)
-        let sqlFind = "SELECT id FROM flashcards WHERE set_id=? AND term=? AND definition=? LIMIT 1;"
-        let _findStmt = try? db.prepare(sqlFind, setId, term, definition)
-        if let _row = _findStmt?.makeIterator().next()
-        {
-            // SQLite.swift: Read column value using row index (replaces sqlite3_column_int64)
-            if let _id = _row[0] as? Int64
-            {
-                flashcardId = _id
-            }
-            else if let _id = _row[0] as? Int
-            {
-                flashcardId = Int64(_id)
-            }
-        }
-        
-        if flashcardId == 0
-        {
-            // Get the next available ID, or use 1 if none available
-            let optionalNextId = DatabaseManager.nextAvailableId(
-                db : db,
-                table : "flashcards"
-            )
-            let nextId = optionalNextId ?? 1
-            
-            // SQLite.swift: Use db.run() with parameter binding (replaces sqlite3_prepare_v2/sqlite3_bind_*/sqlite3_step)
-            let insertSql = "INSERT INTO flashcards (id, set_id, term, definition) VALUES (?,?,?,?);"
-            do
-            {
-                try db.run(insertSql, nextId, setId, term, definition)
-                flashcardId = Int64(nextId)
-            }
-            catch
-            {
-                return nil
-            }
-        }
-        return flashcardId == 0 ? nil : flashcardId
+        return ensureBlocksFlashcardId(
+            question: question,
+            database: database,
+            setId: sessionSetId
+        )
     }
 
     // commits flashcard progress to DB
     private func commitAnsweredQuestions( )
     {
-        guard let userId = sessionUserId else { return }
-        
-        for answeredQuestion in answeredQuestions
-        {
-            let question = answeredQuestion.question
-            let isCorrect = answeredQuestion.isCorrect
-            
-            // Determine the score based on correctness
-            let score: Score
-            if isCorrect
-            {
-                score = .good
-            }
-            else
-            {
-                score = .blackout
-            }
-            
-            let evaluation = Evaluation( score : score )
-            if let flashcardId = ensureFlashcardId( for : question ), let db = database
-            {
-                scheduler.updateProgressWithConnection(
-                    db: db,
-                    for: Int(flashcardId),
-                    userId: userId,
-                    evaluation: evaluation
-                )
-            }
+        commitBlocksAnsweredQuestions(
+            answeredQuestions: answeredQuestions,
+            database: database,
+            userId: sessionUserId,
+            setId: sessionSetId,
+            scheduler: scheduler
+        ) {
+            self.answeredQuestions.removeAll()
         }
-        answeredQuestions.removeAll( )
     }
 
     // detects if there is any way to place a block
@@ -739,154 +656,73 @@ struct BlocksView : SwiftUI.View
         gameState.clearHint()
     }
 
-    // SQLite.swift: Converted to use Connection(path) and db.prepare()
     // initialises database access and session
     private func setupDatabaseAndSession( )
     {
-        let setName = set.name
-        do
-        {
-            _ = try DatabaseManager.ensureDatabaseExists( )
-        }
-        catch
-        {
-            return
-        }
-        // SQLite.swift: Create connection (replaces sqlite3_open)
-        guard let db = try? Connection(DatabaseManager.databaseURL.path)
-        else { return }
-        self.database = db
-        if let username = UserSession.currentUsername
-        {
-            sessionUserId = SetPersistence.dbUserId(
-                for : username,
-                db : db
-            )
-        }
-        // SQLite.swift: Use db.prepare() to execute SELECT and get first row (replaces sqlite3_prepare_v2/sqlite3_step)
-        let sql = "SELECT id FROM flashcard_sets WHERE name=? LIMIT 1;"
-        let _stmt = try? db.prepare(sql, setName)
-        if let _row = _stmt?.makeIterator().next()
-        {
-            // SQLite.swift: Read column value using row index (replaces sqlite3_column_int64)
-            if let _id = _row[0] as? Int64
+        setupBlocksDatabaseAndSession(setName: set.name, blocksDAO: blocksDAO) { db, userId, setId, highScore, mapping, snapshots in
+            self.database = db
+            self.sessionUserId = userId
+            self.sessionSetId = setId
+            self.highScore = highScore
+            self.flashcardIdMapping = mapping
+            self.sm2Snapshots = snapshots
+            
+            if let userId = userId, let setId = setId
             {
-                sessionSetId = Int(_id)
+                // load cards
+                self.allCards = self.loadCardsFromSet()
+                
+                GameSessionTracker.shared.startSession(
+                    userId: userId,
+                    setId: setId,
+                    mode: .blocks
+                )
+                self.sessionStarted = true
+                self.gameStartTime = Date()
             }
-            else if let _id = _row[0] as? Int
-            {
-                sessionSetId = _id
-            }
-        }
-        if let userId = sessionUserId, let setId = sessionSetId
-        {
-            // Start Blocks session using DAO
-            _ = blocksDAO.startSession(userId: userId, setId: setId)
-            
-            // Load high score
-            highScore = blocksDAO.getHighScore(userId: userId, setId: setId)
-            
-            // load cards and setup adaptive selection
-            allCards = loadCardsFromSet()
-            flashcardIdMapping = AdaptiveCardSelector.createFlashcardIdMapping(
-                userId: userId,
-                setId: setId,
-                flashcards: allCards
-            )
-            sm2Snapshots = AdaptiveCardSelector.prefetchSM2Data(
-                userId: userId,
-                setId: setId
-            )
-            
-            GameSessionTracker.shared.startSession(
-                userId : userId,
-                setId : setId,
-                mode : .blocks
-            )
-            sessionStarted = true
-            gameStartTime = Date( )
         }
     }
 
     // wraps up session, saves results and shows summary
     private func finishGame( )
     {
-        commitAnsweredQuestions( )
-        // Check all conditions before proceeding
-        if sessionStarted && !sessionEnded
+        commitAnsweredQuestions()
+        
+        guard sessionStarted, !sessionEnded, let userId = sessionUserId, let setId = sessionSetId else
         {
-            if let userId = sessionUserId, let setId = sessionSetId
-            {
-            sessionEnded = true // Mark as ended early to prevent re-entry
-            
-            // Open database connection
-            do {
-                _ = try DatabaseManager.ensureDatabaseExists()
-            } catch {
-                loadAndPresentSummary()
-                showResults = true
-                return
-            }
-            
-            // SQLite.swift: Create connection (replaces sqlite3_open)
-            guard let _db = try? Connection(DatabaseManager.databaseURL.path) else
-            {
-                loadAndPresentSummary()
-                showResults = true
-                return
-            }
-            // SQLite.swift: Execute PRAGMA using db.run() (replaces sqlite3_exec)
-            _ = try? _db.run("PRAGMA foreign_keys = ON;")
-            
-            // Complete the Blocks session with final stats using the same DB connection
-            let finalScore = gameState.getScore()
-            let placementJSON = placementTracker.toJSON()
-            let result = blocksDAO.completeSessionWithConnection(
-                db: _db,
-                userId: userId,
-                setId: setId,
-                finalScore: finalScore,
-                blocksPlaced: blocksPlaced,
-                linesCleared: linesCleared,
-                hintsUsed: 3 - hintsRemaining,
-                questionsCorrect: {
-                    var correctCount = 0
-                    for answeredQuestion in answeredQuestions
-                    {
-                        if answeredQuestion.isCorrect
-                        {
-                            correctCount += 1
-                        }
-                    }
-                    return correctCount
-                }(),
-                questionsTotal: answeredQuestions.count,
-                placementData: placementJSON
-            )
-            
-            switch result {
-            case .success(let sessionId):
-                print("[Blocks] Session completed successfully: \(sessionId)")
-                // Update high score if this is a new record
-                if finalScore > highScore {
-                    highScore = finalScore
-                    isNewHighScore = true
-                }
-                
-                // Then call GameSessionTracker which will check achievements
-                GameSessionTracker.shared.endSessionWithConnection(
-                    db: _db,
-                    userId: userId,
-                    setId: setId,
-                    mode: .blocks
-                )
-            case .failure(let error):
-                print("[Blocks] Failed to complete session: \(error.message)")
-            }
-            }
+            loadAndPresentSummary()
+            showResults = true
+            return
         }
-        loadAndPresentSummary( )
-        showResults = true
+        
+        sessionEnded = true
+        
+        let finalScore = gameState.getScore()
+        let placementJSON = placementTracker.toJSON()
+        
+        finishBlocksGame(
+            answeredQuestions: answeredQuestions,
+            database: database,
+            userId: userId,
+            setId: setId,
+            sessionStarted: sessionStarted,
+            sessionEnded: sessionEnded,
+            finalScore: finalScore,
+            blocksPlaced: blocksPlaced,
+            linesCleared: linesCleared,
+            hintsRemaining: hintsRemaining,
+            placementJSON: placementJSON,
+            blocksDAO: blocksDAO,
+            scheduler: scheduler
+        ) { success, newHighScore in
+            if success && newHighScore > self.highScore
+            {
+                self.highScore = newHighScore
+                self.isNewHighScore = true
+            }
+            self.loadAndPresentSummary()
+            self.showResults = true
+        }
     }
 
     // queries DB for user statistics and populates summary
@@ -895,83 +731,31 @@ struct BlocksView : SwiftUI.View
         guard let userId = sessionUserId, let setId = sessionSetId
         else
         {
-            showBasicSummary( )
+            showBasicSummary()
             return
         }
-        do
-        {
-            _ = try DatabaseManager.ensureDatabaseExists( )
-        }
-        catch
-        {
-            showBasicSummary( )
-            return
-        }
-        // SQLite.swift: Create connection (replaces sqlite3_open)
-        guard let db = try? Connection(DatabaseManager.databaseURL.path)
-        else
-        {
-            showBasicSummary( )
-            return
-        }
-        // SQLite.swift: Execute PRAGMA using db.run() (replaces sqlite3_exec)
-        _ = try? db.run("PRAGMA foreign_keys = ON;")
         
-        // SQLite.swift: Use db.prepare() to execute SELECT and get first row (replaces sqlite3_prepare_v2/sqlite3_step)
-        var sessionsCountBlocks : Int = 0
-        var avgTimeTakenBlocks : Double = 0.0
-        let sql = "SELECT sessions_count_blocks, avg_time_taken_blocks FROM set_progress WHERE user_id=? AND set_id=? LIMIT 1;"
-        let _stmt = try? db.prepare(sql, userId, setId)
-        if let _row = _stmt?.makeIterator().next()
-        {
-            // SQLite.swift: Read column values using row index (replaces sqlite3_column_int64/sqlite3_column_double)
-            if let _count = _row[0] as? Int64
-            {
-                sessionsCountBlocks = Int(_count)
-            }
-            else if let _count = _row[0] as? Int
-            {
-                sessionsCountBlocks = _count
-            }
-            
-            if let _avg = _row[1] as? Double
-            {
-                avgTimeTakenBlocks = _avg
-            }
-            else if let _avg = _row[1] as? Int64
-            {
-                avgTimeTakenBlocks = Double(_avg)
-            }
-            else if let _avg = _row[1] as? Int
-            {
-                avgTimeTakenBlocks = Double(_avg)
-            }
-        }
-        DispatchQueue.main.async
-        {
-            self.summaryData = BlocksSummary(
-                totalBlocksPlaced : self.blocksPlaced,
-                totalLinesCleared : self.linesCleared,
-                finalScore : self.gameState.getScore( ),
-                sessionsCountBlocks : sessionsCountBlocks,
-                avgTimeTakenBlocks : avgTimeTakenBlocks
-            )
+        loadBlocksSummary(
+            userId: userId,
+            setId: setId,
+            blocksPlaced: blocksPlaced,
+            linesCleared: linesCleared,
+            finalScore: gameState.getScore()
+        ) { summary in
+            self.summaryData = summary
         }
     }
 
     // fallback summary for when DB unavailable
     private func showBasicSummary( )
     {
-        DispatchQueue.main.async
-        {
-            self.summaryData = BlocksSummary(
-                totalBlocksPlaced : self.blocksPlaced,
-                totalLinesCleared : self.linesCleared,
-                finalScore : self.gameState.getScore( ),
-                sessionsCountBlocks : 0,
-                avgTimeTakenBlocks : 0.0
-            )
-        }
+        summaryData = BlocksSummary(
+            totalBlocksPlaced: blocksPlaced,
+            totalLinesCleared: linesCleared,
+            finalScore: gameState.getScore(),
+            sessionsCountBlocks: 0,
+            avgTimeTakenBlocks: 0.0
+        )
     }
     
     private func formatSessionDuration() -> String
@@ -1038,7 +822,7 @@ struct BlocksView : SwiftUI.View
             let score: Score = isCorrect ? .good : .blackout
             let evaluation = Evaluation(score: score)
             
-            if let flashcardId = await findOrCreateFlashcard(question: question, database: database),
+            if let flashcardId = findOrCreateFlashcard(question: question, database: database),
                let userId = sessionUserId
             {
                 scheduler.updateProgressWithConnection(
@@ -1067,62 +851,14 @@ struct BlocksView : SwiftUI.View
         }
     }
     
-    // SQLite.swift: Converted to use db.prepare() and db.run() with parameter binding
-    // Helper method to find or create flashcard
-    private func findOrCreateFlashcard(question: Flashcard, database: Connection) async -> Int64? {
-        guard let setId = sessionSetId else { return nil }
-        
-        let term = question.plainTerm
-        let definition = question.plainDefinition
-        
-        // First try to find existing flashcard
-        if let existingId = await findFlashcard(term: term, definition: definition, setId: setId, database: database) {
-            return existingId
-        }
-        
-        // Create new flashcard if not found
-        return await createFlashcard(term: term, definition: definition, setId: setId, database: database)
-    }
-    
-    // SQLite.swift: Converted to use db.prepare() and row iteration
-    // Helper method to find existing flashcard
-    private func findFlashcard(term: String, definition: String, setId: Int, database: Connection) async -> Int64? {
-        let sql = "SELECT id FROM flashcards WHERE set_id=? AND term=? AND definition=? LIMIT 1;"
-        
-        // SQLite.swift: Use db.prepare() to execute SELECT and get first row (replaces sqlite3_prepare_v2/sqlite3_step)
-        let _stmt = try? database.prepare(sql, setId, term, definition)
-        if let _row = _stmt?.makeIterator().next()
-        {
-            // SQLite.swift: Read column value using row index (replaces sqlite3_column_int64)
-            if let _id = _row[0] as? Int64
-            {
-                return _id
-            }
-            else if let _id = _row[0] as? Int
-            {
-                return Int64(_id)
-            }
-        }
-        return nil
-    }
-    
-    // SQLite.swift: Converted to use db.run() with parameter binding
-    // Helper method to create new flashcard
-    private func createFlashcard(term: String, definition: String, setId: Int, database: Connection) async -> Int64? {
-        guard let nextId = DatabaseManager.nextAvailableId(db: database, table: "flashcards") else { return nil }
-        
-        let sql = "INSERT INTO flashcards (id, set_id, term, definition) VALUES (?,?,?,?);"
-        
-        // SQLite.swift: Use db.run() with parameter binding (replaces sqlite3_prepare_v2/sqlite3_bind_*/sqlite3_step)
-        do
-        {
-            try database.run(sql, nextId, setId, term, definition)
-            return nextId
-        }
-        catch
-        {
-            return nil
-        }
+    // finds or creates flashcard in database
+    private func findOrCreateFlashcard(question: Flashcard, database: Connection) -> Int64?
+    {
+        return findOrCreateBlocksFlashcard(
+            question: question,
+            setId: sessionSetId,
+            database: database
+        )
     }
 
     // MARK: - UI Components
@@ -1331,8 +1067,7 @@ struct BlocksView : SwiftUI.View
         }
         .onDisappear
         {
-            // when user quits, just end session without checking achievements
-            // achievements should only be checked when game finishes properly
+             // when user quits, just end session without checking achievements. achievements should only be checked when game finishes properly.
             if sessionStarted && !sessionEnded
             {
                 if let userId = sessionUserId, let setId = sessionSetId

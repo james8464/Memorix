@@ -1,44 +1,63 @@
-// SM2Scheduler using SQLite.swift (raw SQL)
-
-// humanised
-
 import Foundation
 import SQLite
 
 public final class SM2Scheduler
 {
-    public init() {}
+    public init()
+    {
+    }
     
-    // Helper to open database with common setup
+    // opens the database and turns on foreign keys
     private func openDB() -> Connection?
     {
         _ = try? DatabaseManager.ensureDatabaseExists()
-        let db = try? Connection(DatabaseManager.databaseURL.path)
-        db?.busyTimeout = 5.0
-        _ = try? db?.run("PRAGMA foreign_keys = ON;")
-        return db
+        let _db = try? Connection(DatabaseManager.databaseURL.path)
+        _db?.busyTimeout = 5.0
+        try? _db?.run("PRAGMA foreign_keys = ON;")
+        return _db
     }
     
-    // Simple helpers to read values from database rows
+    // basic helpers for reading row values
     private func int64(_ v: Binding?) -> Int64
     {
-        if let v = v as? Int64 { return v }
-        if let v = v as? Int { return Int64(v) }
+        if let _v = v as? Int64
+        {
+            return _v
+        }
+        if let _v = v as? Int
+        {
+            return Int64(_v)
+        }
         return 0
     }
     
     private func int(_ v: Binding?) -> Int
     {
-        if let v = v as? Int { return v }
-        if let v = v as? Int64 { return Int(v) }
+        if let _v = v as? Int
+        {
+            return _v
+        }
+        if let _v = v as? Int64
+        {
+            return Int(_v)
+        }
         return 0
     }
     
     private func double(_ v: Binding?) -> Double
     {
-        if let v = v as? Double { return v }
-        if let v = v as? Int64 { return Double(v) }
-        if let v = v as? Int { return Double(v) }
+        if let _v = v as? Double
+        {
+            return _v
+        }
+        if let _v = v as? Int64
+        {
+            return Double(_v)
+        }
+        if let _v = v as? Int
+        {
+            return Double(_v)
+        }
         return 0.0
     }
     
@@ -81,9 +100,13 @@ public final class SM2Scheduler
         skipSetProgressUpdate: Bool = false
     )
     {
-        guard let db = openDB() else { return }
+        guard let _db = openDB()
+        else
+        {
+            return
+        }
         updateProgressWithConnection(
-            db: db,
+            db: _db,
             for: flashcardId,
             userId: userId,
             evaluation: evaluation,
@@ -101,7 +124,7 @@ public final class SM2Scheduler
     )
     {
 
-        // Fetch existing progress or create new
+        // fetch existing progress or create new
         let _selectSQL = """
             SELECT id, interval_days, ease_factor, streak, total_attempts, correct_attempts, avg_difficulty
             FROM flashcard_progress
@@ -127,7 +150,7 @@ public final class SM2Scheduler
             _oldAvgDifficulty = double(_row[6])
         }
 
-        // Create new progress record if missing
+        // create new progress record if missing
         if _rowId == 0
         {
             let _nextProgId = DatabaseManager.nextAvailableId(db: db, table: "flashcard_progress") ?? 1
@@ -137,7 +160,7 @@ public final class SM2Scheduler
                 """
             _ = try? db.run(_insertSQL, _nextProgId, userId, flashcardId, 0, 2.5, 0)
             
-            // Re-fetch the new record
+            // re-fetch the new record
             if let _row = (try? db.prepare(_selectSQL, userId, flashcardId))?.makeIterator().next()
             {
                 _rowId = int64(_row[0])
@@ -185,7 +208,7 @@ public final class SM2Scheduler
             _newAvgDifficulty = _sum / Double(_newTotalAttempts)
         }
 
-        // Update flashcard progress
+        // update flashcard progress
         let _updateSQL = """
             UPDATE flashcard_progress
             SET interval_days=?, ease_factor=?, streak=?, last_reviewed_at=?, next_due_at=?, total_attempts=?, correct_attempts=?, avg_difficulty=?
@@ -193,18 +216,35 @@ public final class SM2Scheduler
             """
         _ = try? db.run(_updateSQL, _nextIntervalDaysInt, _next.easeFactor, _next.correctStreak, self.isoNow(), _nextDue, _newTotalAttempts, _newCorrectAttempts, _newAvgDifficulty, _rowId)
 
-        guard !skipSetProgressUpdate else { return }
+        guard !skipSetProgressUpdate
+        else
+        {
+            return
+        }
 
-        // Update set_progress aggregates
-        let _setIdSQL = "SELECT set_id FROM flashcards WHERE id=? LIMIT 1;"
-        guard let _setIdRow = (try? db.prepare(_setIdSQL, flashcardId))?.makeIterator().next() else { return }
+        // update set_progress aggregates
+        let _setIdSQL = """
+            SELECT set_id
+            FROM flashcards
+            WHERE id=?
+            LIMIT 1
+            """
+        guard let _setIdRow = (try? db.prepare(_setIdSQL, flashcardId))?.makeIterator().next()
+        else
+        {
+            return
+        }
         let _setIdForFlashcard = int64(_setIdRow[0])
-        guard _setIdForFlashcard != 0 else { return }
+        guard _setIdForFlashcard != 0
+        else
+        {
+            return
+        }
         
-        // Use SQL aggregates instead of loops
+        // use SQL aggregates instead of loops
         let _now = self.isoNow()
         
-        // Total attempts and correct attempts
+        // total attempts and correct attempts
         let _totalsSQL = """
             SELECT SUM(fp.total_attempts), SUM(fp.correct_attempts)
             FROM flashcard_progress fp
@@ -219,7 +259,7 @@ public final class SM2Scheduler
             _setCorrectAttempts = int64(_row[1])
         }
         
-        // Average difficulty
+        // average difficulty
         let _avgDiffSQL = """
             SELECT AVG(fp.avg_difficulty)
             FROM flashcard_progress fp
@@ -232,7 +272,7 @@ public final class SM2Scheduler
             _setAvgDifficulty = double(_row[0])
         }
         
-        // Due today: cards with progress that are due
+        // due today: cards with progress that are due
         let _dueWithProgressSQL = """
             SELECT COUNT(*)
             FROM flashcard_progress fp
@@ -245,7 +285,7 @@ public final class SM2Scheduler
             _dueToday = int64(_row[0])
         }
         
-        // Due today: cards with NO progress record (count as due)
+        // due today: cards with NO progress record (count as due)
         let _dueNoProgressSQL = """
             SELECT COUNT(*)
             FROM flashcards f
@@ -257,8 +297,13 @@ public final class SM2Scheduler
             _dueToday += int64(_row[0])
         }
         
-        // Upsert set_progress
-        let _checkExistsSQL = "SELECT id FROM set_progress WHERE user_id=? AND set_id=? LIMIT 1;"
+        // upsert set_progress
+        let _checkExistsSQL = """
+            SELECT id
+            FROM set_progress
+            WHERE user_id=? AND set_id=?
+            LIMIT 1
+            """
         let _exists = (try? db.prepare(_checkExistsSQL, userId, _setIdForFlashcard))?.makeIterator().next() != nil
         
         if _exists
@@ -282,9 +327,13 @@ public final class SM2Scheduler
 
     public func rankSetsForUser(userId: Int) -> [(setId: Int, score: Double)]
     {
-        guard let db = openDB() else { return [] }
+        guard let _db = openDB()
+        else
+        {
+            return []
+        }
         
-        // Get set_id and next_due_at in one query
+        // get set_id and next_due_at in one query
         let _sql = """
             SELECT f.set_id, fp.next_due_at
             FROM flashcard_progress fp
@@ -292,7 +341,7 @@ public final class SM2Scheduler
             WHERE fp.user_id=?;
             """
         var _scoresBySet: [Int64: Double] = [:]
-        if let _stmt = try? db.prepare(_sql, userId)
+        if let _stmt = try? _db.prepare(_sql, userId)
         {
             for _row in _stmt
             {
@@ -309,20 +358,22 @@ public final class SM2Scheduler
             _ranked.append((setId: Int(_setIdKey), score: _scoreValue))
         }
         
-        _ranked.sort { $0.score != $1.score ? $0.score > $1.score : $0.setId < $1.setId }
-        
-        #if DEBUG
-        if let _top = _ranked.first
+        _ranked.sort
         {
-            print("[SM2Scheduler] Most urgent set_id=\(_top.setId) score=\(String(format: "%.3f", _top.score))")
+            $0.score != $1.score ? $0.score > $1.score : $0.setId < $1.setId
         }
-        #endif
+        
+
         return _ranked
     }
 
     public func dueFlashcards(for userId: Int, setId: Int) -> [Int]
     {
-        guard let db = openDB() else { return [] }
+        guard let _db = openDB()
+        else
+        {
+            return []
+        }
         
         let _now = self.isoNow()
         let _sql = """
@@ -332,7 +383,7 @@ public final class SM2Scheduler
             WHERE f.set_id = ? AND (fp.id IS NULL OR fp.next_due_at IS NULL OR fp.next_due_at <= ?);
             """
         var _result: [Int] = []
-        if let _stmt = try? db.prepare(_sql, userId, setId, _now)
+        if let _stmt = try? _db.prepare(_sql, userId, setId, _now)
         {
             for _row in _stmt
             {
@@ -343,13 +394,14 @@ public final class SM2Scheduler
     }
 }
 
-// MARK: - Private helpers
+// helper functions
 private extension SM2Scheduler
 {
     // compute a due score based on when the card is due relative to now
     func computeDueScore(nextDueAt: String?) -> Double
     {
-        guard let _s = nextDueAt, let _due = parseISO(_s) else
+        guard let _s = nextDueAt, let _due = parseISO(_s)
+        else
         {
             // if we do not have a due date, treat as urgent to surface unknowns
             return 1.0
@@ -376,7 +428,10 @@ private extension SM2Scheduler
         return _fmt.date(from: s)
     }
 
-    func isoNow() -> String { isoString(for: Date()) }
+    func isoNow() -> String
+    {
+        isoString(for: Date())
+    }
 
     func isoString(for date: Date) -> String
     {

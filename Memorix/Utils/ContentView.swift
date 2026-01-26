@@ -1,4 +1,3 @@
-// humanised
 
 import SwiftUI
 import Foundation
@@ -72,71 +71,48 @@ struct ContentView: SwiftUI.View
     @State private var pendingTicTacToeSet: FlashcardSet? = nil
     @State private var ticTacToeGameMode: TicTacToeGameMode = .playerVsPlayer
 
+    private func animateSection(_ section: HomeSection)
+    {
+        withAnimation(.easeInOut(duration: 0.2))
+        {
+            selectedSection = section
+        }
+    }
+
     private func getCardCountFromDatabase(for set: FlashcardSet) -> Int
     {
-        guard let _currentUsername = UserSession.currentUsername else
-        {
-            return 0
-        }
-        guard let _setFilePath = UserSession.getSetURL(for: set.name) else
-        {
-            return 0
-        }
+        guard let _currentUsername = UserSession.currentUsername,
+              let _setFilePath = UserSession.getSetURL(for: set.name)
+        else { return 0 }
 
-        do
-        {
-            _ = try DatabaseManager.ensureDatabaseExists()
-        }
-        catch
-        {
-            return 0
-        }
+        do { _ = try DatabaseManager.ensureDatabaseExists() } catch { return 0 }
 
         do
         {
             let db = try Connection(DatabaseManager.databaseURL.path)
             try db.run("PRAGMA foreign_keys = ON;")
 
-            // 1) Get user id
-            let userQuery = "SELECT id FROM users WHERE username=? LIMIT 1;"
-            let userStmt = try db.prepare(userQuery, _currentUsername)
-            guard let userRow = userStmt.makeIterator().next() else
-            {
-                return 0
-            }
-            guard let userId = userRow[0] as? Int64, userId != 0 else
-            {
-                return 0
-            }
+            let userStmt = try db.prepare("SELECT id FROM users WHERE username=? LIMIT 1;", _currentUsername)
+            guard let userRow = userStmt.makeIterator().next(),
+                  let userId = userRow[0] as? Int64,
+                  userId != 0
+            else { return 0 }
 
-            // 2) Get set id for this user's file path
-            let setQuery = "SELECT id FROM flashcard_sets WHERE user_id=? AND file_path=? LIMIT 1;"
-            let setStmt = try db.prepare(setQuery, userId, _setFilePath.path)
-            guard let setRow = setStmt.makeIterator().next() else
-            {
-                return 0
-            }
-            guard let setId = setRow[0] as? Int64, setId != 0 else
-            {
-                return 0
-            }
+            let setStmt = try db.prepare(
+                "SELECT id FROM flashcard_sets WHERE user_id=? AND file_path=? LIMIT 1;",
+                userId,
+                _setFilePath.path
+            )
+            guard let setRow = setStmt.makeIterator().next(),
+                  let setId = setRow[0] as? Int64,
+                  setId != 0
+            else { return 0 }
 
-            // 3) Count flashcards
-            let countQuery = "SELECT COUNT(*) FROM flashcards WHERE set_id=?;"
-            let countStmt = try db.prepare(countQuery, setId)
-            guard let countRow = countStmt.makeIterator().next() else
-            {
-                return 0
-            }
+            let countStmt = try db.prepare("SELECT COUNT(*) FROM flashcards WHERE set_id=?;", setId)
+            guard let countRow = countStmt.makeIterator().next() else { return 0 }
 
-            if let count = countRow[0] as? Int64
-            {
-                return Int(count)
-            }
-            if let count = countRow[0] as? Int
-            {
-                return count
-            }
+            if let count = countRow[0] as? Int64 { return Int(count) }
+            if let count = countRow[0] as? Int { return count }
             return 0
         }
         catch
@@ -206,107 +182,30 @@ struct ContentView: SwiftUI.View
                 selectedSection = .overview
             }
         }
-        .onReceive(
-            NotificationCenter.default.publisher(
-                for: .navigateToAllSetsRequested
-            )
-        )
-        { _ in
-            withAnimation(.easeInOut(duration: 0.2))
-            {
-                selectedSection = .allSets
-            }
+        .onReceive(NotificationCenter.default.publisher(for: .navigateToAllSetsRequested)) { _ in
+            animateSection(.allSets)
         }
-        .onReceive(
-            NotificationCenter.default.publisher(
-                for: .navigateToSettingsRequested
-            )
-        )
-        { _ in
-            if currentScreen == .home
-            {
-                withAnimation(.easeInOut(duration: 0.2))
-                {
-                    selectedSection = .account
-                }
-            }
+        .onReceive(NotificationCenter.default.publisher(for: .navigateToSettingsRequested)) { _ in
+            if currentScreen == .home { animateSection(.account) }
         }
-        .onReceive(
-            NotificationCenter.default.publisher(
-                for: .navigateToHomeRequested
-            )
-        )
-        { _ in
-            if currentScreen == .home
-            {
-                withAnimation(.easeInOut(duration: 0.2))
-                {
-                    selectedSection = .overview
-                }
-            }
+        .onReceive(NotificationCenter.default.publisher(for: .navigateToHomeRequested)) { _ in
+            if currentScreen == .home { animateSection(.overview) }
         }
-        .onReceive(
-            NotificationCenter.default.publisher(
-                for: .navigateToStatsRequested
-            )
-        )
-        { _ in
-            if currentScreen == .home
-            {
-                withAnimation(.easeInOut(duration: 0.2))
-                {
-                    selectedSection = .stats
-                }
-            }
+        .onReceive(NotificationCenter.default.publisher(for: .navigateToStatsRequested)) { _ in
+            if currentScreen == .home { animateSection(.stats) }
         }
-        .onReceive(
-            NotificationCenter.default.publisher(
-                for: .navigateToAchievementsRequested
-            )
-        )
-        { _ in
-            if currentScreen == .home
-            {
-                withAnimation(.easeInOut(duration: 0.2))
-                {
-                    selectedSection = .achievements
-                }
-            }
+        .onReceive(NotificationCenter.default.publisher(for: .navigateToAchievementsRequested)) { _ in
+            if currentScreen == .home { animateSection(.achievements) }
         }
-        .onReceive(
-            NotificationCenter.default.publisher(
-                for: .navigateToNewSetRequested
-            )
-        )
-        { _notification in
-            if let _set = _notification.object as? FlashcardSet
-            {
-                editingSetForNewSet = _set
-            }
-            else
-            {
-                editingSetForNewSet = nil
-            }
-
-            withAnimation(.easeInOut(duration: 0.2))
-            {
-                selectedSection = .newSet
-            }
+        .onReceive(NotificationCenter.default.publisher(for: .navigateToNewSetRequested)) { _notification in
+            editingSetForNewSet = _notification.object as? FlashcardSet
+            animateSection(.newSet)
         }
-        .onReceive(
-            NotificationCenter.default.publisher(
-                for: .startFlashcardMode
-            )
-        )
-        { _notification in
+        .onReceive(NotificationCenter.default.publisher(for: .startFlashcardMode)) { _notification in
             if let _set = _notification.object as? FlashcardSet
             {
                 reviewingSet = _set
-
-                withAnimation(.easeInOut(duration: 0.2))
-                {
-                    selectedSection = .review
-                }
+                animateSection(.review)
             }
         }
         .onReceive(
@@ -335,20 +234,13 @@ struct ContentView: SwiftUI.View
                 showQuizOptions = true
             }
         }
-        .onReceive(
-            NotificationCenter.default.publisher(
-                for: .startBlocksMode
-            )
-        )
+        .onReceive(NotificationCenter.default.publisher(for: .startBlocksMode))
         {
             _notification in
             if let _set = _notification.object as? FlashcardSet
             {
                 blocksSet = _set
-                withAnimation(.easeInOut(duration: 0.2))
-                {
-                    selectedSection = .blocks
-                }
+                animateSection(.blocks)
             }
         }
         .onReceive(
@@ -365,20 +257,13 @@ struct ContentView: SwiftUI.View
                 showTicTacToeOptions = true
             }
         }
-        .onReceive(
-            NotificationCenter.default.publisher(
-                for: .startMemoryLadderMode
-            )
-        )
+        .onReceive(NotificationCenter.default.publisher(for: .startMemoryLadderMode))
         {
             _notification in
             if let _set = _notification.object as? FlashcardSet
             {
                 memoryLadderSet = _set
-                withAnimation(.easeInOut(duration: 0.2))
-                {
-                    selectedSection = .memoryLadder
-                }
+                animateSection(.memoryLadder)
             }
         }
         // quiz options sheet
@@ -411,10 +296,7 @@ struct ContentView: SwiftUI.View
                        )
                     {
                         quizSession = _session
-                        withAnimation(.easeInOut(duration: 0.2))
-                        {
-                            selectedSection = .quiz
-                        }
+                        animateSection(.quiz)
                     }
                     showQuizOptions = false
                 }
@@ -436,10 +318,7 @@ struct ContentView: SwiftUI.View
                     if let _set = pendingTicTacToeSet
                     {
                         ticTacToeSet = _set
-                        withAnimation(.easeInOut(duration: 0.2))
-                        {
-                            selectedSection = .ticTacToe
-                        }
+                        animateSection(.ticTacToe)
                     }
                     showTicTacToeOptions = false
                 }
@@ -460,75 +339,38 @@ struct ContentView: SwiftUI.View
         questionCount: Int? = nil
     ) -> QuizSession?
     {
-        guard let _currentUsername = UserSession.currentUsername else
-        {
-            return nil
-        }
-
+        guard let _currentUsername = UserSession.currentUsername else { return nil }
         var _userId: Int? = nil
-        do
-        {
-            _ = try DatabaseManager.ensureDatabaseExists()
-        }
-        catch
-        {
-            _userId = nil
-        }
-
-        // SQLite.swift: open connection + fetch user id
+        do { _ = try DatabaseManager.ensureDatabaseExists() } catch { _userId = nil }
         var _db: Connection? = nil
-        do
-        {
+        do {
             let db = try Connection(DatabaseManager.databaseURL.path)
             try db.run("PRAGMA foreign_keys = ON;")
             _db = db
-
             let userQuery = "SELECT id FROM users WHERE username=? LIMIT 1;"
             let userStmt = try db.prepare(userQuery, _currentUsername)
-            if let row = userStmt.makeIterator().next(), let id64 = row[0] as? Int64
-            {
+            if let row = userStmt.makeIterator().next(), let id64 = row[0] as? Int64 {
                 _userId = Int(id64)
             }
-        }
-        catch
-        {
+        } catch {
             _db = nil
             _userId = nil
         }
-
-        guard let _setFileURL = UserSession.getSetURL(for: set.name) else
-        {
-            return nil
-        }
+        guard let _setFileURL = UserSession.getSetURL(for: set.name) else { return nil }
         let _loadedCards = MarkupParser.loadFlashcardsFromJSON(fileURL: _setFileURL)
-        guard !_loadedCards.isEmpty else
-        {
-            return nil
-        }
-
-        // get setId for adaptive selection
+        guard !_loadedCards.isEmpty else { return nil }
         var _setId: Int? = nil
-        if let db = _db
-        {
-            do
-            {
+        if let db = _db {
+            do {
                 let setQuery = "SELECT id FROM flashcard_sets WHERE name=? LIMIT 1;"
                 let setStmt = try db.prepare(setQuery, set.name)
-                if let row = setStmt.makeIterator().next(), let id64 = row[0] as? Int64
-                {
+                if let row = setStmt.makeIterator().next(), let id64 = row[0] as? Int64 {
                     _setId = Int(id64)
                 }
-            }
-            catch
-            {
-                _setId = nil
-            }
+            } catch { _setId = nil }
         }
-
-        // use adaptive selection if we have userId and setId
         let _selectedCards: [Flashcard]
-        if let _uid = _userId, let _sid = _setId
-        {
+        if let _uid = _userId, let _sid = _setId {
             let _flashcardIdMapping = AdaptiveCardSelector.createFlashcardIdMapping(
                 userId: _uid,
                 setId: _sid,
@@ -538,10 +380,8 @@ struct ContentView: SwiftUI.View
                 userId: _uid,
                 setId: _sid
             )
-            
             let _requestedCount = questionCount ?? _loadedCards.count
             let _count = max(1, min(_requestedCount, _loadedCards.count))
-            
             _selectedCards = AdaptiveCardSelector.selectCards(
                 flashcards: _loadedCards,
                 flashcardIdMapping: _flashcardIdMapping,
@@ -549,20 +389,13 @@ struct ContentView: SwiftUI.View
                 count: _count,
                 targetDifficulty: 0.7
             )
-        }
-        else
-        {
-            // fallback to random selection if no user/set data
+        } else {
             var _cards = _loadedCards
-            if shuffle
-            {
-                _cards.shuffle()
-            }
+            if shuffle { _cards.shuffle() }
             let _requestedCount = questionCount ?? _cards.count
             let _count = max(1, min(_requestedCount, _cards.count))
             _selectedCards = Array(_cards.prefix(_count))
         }
-
         enum QuestionDirection
         {
             case termToDef
@@ -576,12 +409,9 @@ struct ContentView: SwiftUI.View
             let answerMediaPath: String?
             let direction: QuestionDirection
         }
-
         var _questionPool: [QuestionAnswer] = []
-        if includeTermToDef
-        {
-            for _card in _selectedCards
-            {
+        if includeTermToDef {
+            for _card in _selectedCards {
                 _questionPool.append(QuestionAnswer(
                     question: _card.term,
                     answer: _card.definition,
@@ -591,10 +421,8 @@ struct ContentView: SwiftUI.View
                 ))
             }
         }
-        if includeDefToTerm
-        {
-            for _card in _selectedCards
-            {
+        if includeDefToTerm {
+            for _card in _selectedCards {
                 _questionPool.append(QuestionAnswer(
                     question: _card.definition,
                     answer: _card.term,
@@ -604,23 +432,11 @@ struct ContentView: SwiftUI.View
                 ))
             }
         }
-        guard !_questionPool.isEmpty else
-        {
-            return nil
-        }
-
-        // shuffle question pool if requested (after adaptive selection)
-        if shuffle
-        {
-            _questionPool.shuffle()
-        }
-
+        guard !_questionPool.isEmpty else { return nil }
+        if shuffle { _questionPool.shuffle() }
         let _selectedQuestions = _questionPool
-
         var _finalFlashcards: [Flashcard] = []
-        for (_, _qa) in _selectedQuestions.enumerated()
-        {
-            // preserve media paths: question media goes to termMediaPath, answer media goes to definitionMediaPath
+        for (_, _qa) in _selectedQuestions.enumerated() {
             let _flashcard = Flashcard(
                 term: _qa.question,
                 definition: _qa.answer,
@@ -629,7 +445,6 @@ struct ContentView: SwiftUI.View
             )
             _finalFlashcards.append(_flashcard)
         }
-
         let _totalQuestionCount = _finalFlashcards.count
         return QuizSession(
             deckName: set.name,

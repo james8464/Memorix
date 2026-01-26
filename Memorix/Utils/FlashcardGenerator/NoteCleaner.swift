@@ -1,69 +1,71 @@
-// humanised
-
 import Foundation
 import NaturalLanguage
 
+// cleans notes for flashcard generation
 struct NoteCleaner
 {
+    // clean text by removing unwanted content
     static func clean(_ text: String) -> String
     {
-        var _cleaned = text
-        
-        _cleaned = removePageNumbers(_cleaned)
-        _cleaned = removeHeadersAndFooters(_cleaned)
-        _cleaned = normalizeWhitespace(_cleaned)
-        _cleaned = removeMetadata(_cleaned)
-        
-        return _cleaned
+        var cleaned: String = text
+
+        cleaned = removePageNumbers(cleaned)
+        cleaned = removeHeadersAndFooters(cleaned)
+        cleaned = normalizeWhitespace(cleaned)
+        cleaned = removeMetadata(cleaned)
+
+        return cleaned
     }
-    
+
+    // remove page number lines from text
     private static func removePageNumbers(_ text: String) -> String
     {
-        let _lines = text.components(separatedBy: .newlines)
-        var _filteredLines: [String] = []
-        
-        for _line in _lines
+        let lines: [String] = text.components(separatedBy: .newlines)
+        var filteredLines: [String] = []
+
+        for line: String in lines
         {
-            let _trimmed = _line.trimmingCharacters(in: .whitespaces)
-            
-            if _trimmed.isEmpty
+            let trimmed: String = line.trimmingCharacters(in: .whitespaces)
+
+            if trimmed.isEmpty
             {
-                _filteredLines.append(_line)
+                filteredLines.append(line)
                 continue
             }
-            
-            let _isPageNumber = _trimmed.range(
+
+            let isPageNumber: Bool = trimmed.range(
                 of: "^\\d+$",
                 options: .regularExpression
             ) != nil
-            
-            if !_isPageNumber
+
+            if !isPageNumber
             {
-                _filteredLines.append(_line)
+                filteredLines.append(line)
             }
         }
-        
-        return _filteredLines.joined(separator: "\n")
+
+        return filteredLines.joined(separator: "\n")
     }
-    
+
+    // remove header and footer content
     private static func removeHeadersAndFooters(_ text: String) -> String
     {
-        let _lines = text.components(separatedBy: .newlines)
-        
-        if _lines.count < 6
+        let lines: [String] = text.components(separatedBy: .newlines)
+
+        if lines.count < 6
         {
             return text
         }
-        
-        let _firstFew = Array(_lines.prefix(3))
-        let _lastFew = Array(_lines.suffix(3))
-        
-        var _result = Array(_lines.dropFirst(3).dropLast(3))
-        
-        let _firstText = _firstFew.joined(separator: " ").lowercased()
-        let _lastText = _lastFew.joined(separator: " ").lowercased()
-        
-        let _commonHeaderWords =
+
+        let firstFew: [String] = Array(lines.prefix(3))
+        let lastFew: [String] = Array(lines.suffix(3))
+
+        var result: [String] = Array(lines.dropFirst(3).dropLast(3))
+
+        let firstText: String = firstFew.joined(separator: " ").lowercased()
+        let lastText: String = lastFew.joined(separator: " ").lowercased()
+
+        let commonHeaderWords: [String] =
         [
             "page",
             "header",
@@ -71,85 +73,89 @@ struct NoteCleaner
             "chapter",
             "section"
         ]
-        
-        var _hasHeader = false
-        for _word in _commonHeaderWords
+
+        var hasHeader: Bool = false
+        var wordIndex: Int = 0
+        while !hasHeader && wordIndex < commonHeaderWords.count
         {
-            if _firstText.contains(_word)
+            if firstText.contains(commonHeaderWords[wordIndex])
             {
-                _hasHeader = true
-                break
+                hasHeader = true
             }
+            wordIndex += 1
         }
-        
-        var _hasFooter = false
-        for _word in _commonHeaderWords
+
+        var hasFooter: Bool = false
+        wordIndex = 0
+        while !hasFooter && wordIndex < commonHeaderWords.count
         {
-            if _lastText.contains(_word)
+            if lastText.contains(commonHeaderWords[wordIndex])
             {
-                _hasFooter = true
-                break
+                hasFooter = true
             }
+            wordIndex += 1
         }
-        
-        if !_hasHeader && !_hasFooter
+
+        if !hasHeader && !hasFooter
         {
             return text
         }
-        
-        if _hasHeader
+
+        if hasHeader
         {
-            _result = Array(_lines.dropFirst(3))
+            result = Array(lines.dropFirst(3))
         }
-        
-        if _hasFooter
+
+        if hasFooter
         {
-            _result = Array(_result.dropLast(3))
+            result = Array(result.dropLast(3))
         }
-        
-        return _result.joined(separator: "\n")
+
+        return result.joined(separator: "\n")
     }
-    
+
+    // normalize spacing and line breaks
     private static func normalizeWhitespace(_ text: String) -> String
     {
-        var _normalised = text
-        
-        _normalised = _normalised.replacingOccurrences(
+        var normalised: String = text
+
+        normalised = normalised.replacingOccurrences(
             of: "\\s+",
             with: " ",
             options: .regularExpression
         )
-        
-        _normalised = _normalised.replacingOccurrences(
+
+        normalised = normalised.replacingOccurrences(
             of: "\\n\\s*\\n\\s*\\n+",
             with: "\n\n",
             options: .regularExpression
         )
-        
-        return _normalised.trimmingCharacters(in: .whitespacesAndNewlines)
+
+        return normalised.trimmingCharacters(in: .whitespacesAndNewlines)
     }
-    
+
+    // remove metadata lines from text
     private static func removeMetadata(_ text: String) -> String
     {
-        var _cleaned = text
-        
-        let _metadataPatterns =
+        var cleaned: String = text
+
+        let metadataPatterns: [String] =
         [
             "author:.*?\\n",
             "date:.*?\\n",
             "created:.*?\\n",
             "modified:.*?\\n"
         ]
-        
-        for _pattern in _metadataPatterns
+
+        for pattern: String in metadataPatterns
         {
-            _cleaned = _cleaned.replacingOccurrences(
-                of: _pattern,
+            cleaned = cleaned.replacingOccurrences(
+                of: pattern,
                 with: "",
                 options: [.regularExpression, .caseInsensitive]
             )
         }
-        
-        return _cleaned
+
+        return cleaned
     }
 }

@@ -1,6 +1,64 @@
-// humanised
-
 import Foundation
+import SwiftUI
+
+// MARK: - Core Game Models
+
+enum TicTacToePlayer: String, CaseIterable
+{
+    case x = "X"
+    case o = "O"
+    
+    var color: SwiftUI.Color
+    {
+        switch self
+        {
+        case .x:
+            return AppColors.tttXColor
+            
+        case .o:
+            return AppColors.tttOColor
+        }
+    }
+    
+    var indicatorColor: SwiftUI.Color
+    {
+        switch self
+        {
+        case .x:
+            return AppColors.tttPlayerX
+            
+        case .o:
+            return AppColors.tttPlayerO
+        }
+    }
+}
+
+struct TicTacToePosition: Equatable
+{
+    let row: Int
+    let column: Int
+    
+    init(_ row: Int, _ column: Int)
+    {
+        self.row = row
+        self.column = column
+    }
+}
+
+enum TicTacToeCellState: Equatable
+{
+    case empty
+    case occupied(TicTacToePlayer)
+}
+
+enum TicTacToeGameState: Equatable
+{
+    case playing
+    case won(TicTacToePlayer, [TicTacToePosition])
+    case draw
+}
+
+// MARK: - Game Move Models
 
 struct TTTMove
 {
@@ -61,12 +119,7 @@ struct TTTGameStats
         return totalQuestionTime / Double(totalMoves)
     }
     
-    init(
-        totalMoves: Int = 0,
-        correctAnswers: Int = 0,
-        totalQuestionTime: TimeInterval = 0.0,
-        remediationRequiredCount: Int = 0
-    ) {
+    init(totalMoves: Int = 0, correctAnswers: Int = 0, totalQuestionTime: TimeInterval = 0.0, remediationRequiredCount: Int = 0) {
         self.totalMoves = totalMoves
         self.correctAnswers = correctAnswers
         self.totalQuestionTime = totalQuestionTime
@@ -90,7 +143,7 @@ struct TTTGameStats
 
 // MARK: - AI Configuration
 
-// configuration for the TicTacToe AI engine
+// ai configuration for tictactoe
 struct TTTAIConfig
 {
     let depth: Int
@@ -103,7 +156,7 @@ struct TTTAIConfig
         self.useAlphaBeta = useAlphaBeta
     }
     
-    // create AI config based on user's ability (theta)
+    // create ai config based on user ability
     static func adaptive(userTheta: Double) -> TTTAIConfig
     {
         let _depth = selectDepth(for: userTheta)
@@ -111,9 +164,7 @@ struct TTTAIConfig
         return TTTAIConfig(depth: _depth, tau: _tau, useAlphaBeta: true)
     }
     
-    // map user theta to AI search depth
-    // userTheta range: -3.0 to +3.0
-    // depth range: 2-3 (beginners) → 6-7 (experts)
+    // map user theta to ai search depth
     private static func selectDepth(for theta: Double) -> Int
     {
         if theta < -1.5
@@ -142,9 +193,7 @@ struct TTTAIConfig
         }
     }
     
-    // map user theta to temperature (randomness)
-    // lower tau → more deterministic (harder for user)
-    // higher tau → more random (easier for user)
+    // map user theta to temperature
     private static func selectTau(for theta: Double) -> Double
     {
         if theta < -1.5
@@ -176,7 +225,7 @@ struct TTTAIConfig
 
 // MARK: - SM2 Snapshot
 
-// snapshot of SM2 scheduler data for a flashcard at game start
+// snapshot of sm2 scheduler data for flashcard at game start
 struct SM2Snapshot
 {
     let flashcardId: Int

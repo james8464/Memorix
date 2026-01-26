@@ -1,5 +1,3 @@
-// humanised
-
 import SwiftUI
 import Foundation
 
@@ -59,7 +57,7 @@ public struct Flashcard
     }
 }
 
-// simple class to hold information about a game session
+// holds info abt a game session
 class GameSession
 {
     let deckName: String
@@ -72,7 +70,7 @@ class GameSession
     }
 }
 
-// class for quiz sessions that extends GameSession
+// quiz sessions that extends GameSession
 class QuizSession: GameSession
 {
     let totalQuestions: Int

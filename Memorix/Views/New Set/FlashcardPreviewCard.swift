@@ -1,5 +1,3 @@
-// humanised
-
 import SwiftUI
 
 struct FlashcardPreviewCard: View
@@ -47,7 +45,7 @@ struct FlashcardPreviewCard: View
                             isEditingTerm = true
                         }
                 }
-                
+
                 if isEditingDefinition
                 {
                     TextField("Definition", text: $editingDefinition, axis: .vertical)
@@ -77,19 +75,11 @@ struct FlashcardPreviewCard: View
                             isEditingDefinition = true
                         }
                 }
-                
-                if let _issue = flashcard.quality.primaryIssue, _issue != "Good"
+
+                if let issue = flashcard.quality.primaryIssue, issue != "Good"
                 {
-                    HStack(spacing: 4)
-                    {
-                        Image(systemName: "exclamationmark.triangle.fill")
-                            .font(.system(size: 10))
-                            .foregroundStyle(Color.yellow)
-                        Text(getIssueMessage(_issue))
-                            .font(.caption2)
-                            .foregroundStyle(Color.yellow)
-                    }
-                    .padding(.top, 4)
+                    issueLabel(issue)
+                        .padding(.top, 4)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -102,8 +92,8 @@ struct FlashcardPreviewCard: View
                             .stroke(AppColors.borderColor, lineWidth: 1)
                     )
             )
-            
-            if let _issue = flashcard.quality.primaryIssue, _issue != "Good"
+
+            if let issue = flashcard.quality.primaryIssue, issue != "Good"
             {
                 Image(systemName: "exclamationmark.triangle.fill")
                     .font(.system(size: 16))
@@ -117,18 +107,27 @@ struct FlashcardPreviewCard: View
             editingDefinition = flashcard.definition
         }
     }
+
+    private func issueLabel(_ issue: String) -> some View
+    {
+        HStack(spacing: 4)
+        {
+            Image(systemName: "exclamationmark.triangle.fill")
+                .font(.system(size: 10))
+                .foregroundStyle(Color.yellow)
+            Text(getIssueMessage(issue))
+                .font(.caption2)
+                .foregroundStyle(Color.yellow)
+        }
+    }
     
     private func getIssueMessage(_ issue: String) -> String
     {
         switch issue
         {
-        case "TooLong":
-            return "Too long"
-        case "TermRepetition":
-            return "Term repetition"
-        default:
-            return "Quality issue"
+        case "TooLong": return "Too long"
+        case "TermRepetition": return "Term repetition"
+        default: return "Quality issue"
         }
     }
 }
-

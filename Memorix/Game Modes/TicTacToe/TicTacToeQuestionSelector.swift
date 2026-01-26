@@ -1,9 +1,7 @@
-// humanised
-
 import Foundation
 import SQLite
 
-// uses Rasch model for adaptive question selection
+// uses rasch model for adaptive question selection
 class TTTQuestionSelector
 {
     func createFlashcardIdMapping(userId: Int, setId: Int, flashcards: [Flashcard]) -> [String: Int]
@@ -20,7 +18,8 @@ class TTTQuestionSelector
                 let _term = _flashcard.plainTerm
                 let _definition = _flashcard.plainDefinition
                 let _key = "\(_term)|\(_definition)"
-                do {
+                do
+                {
                     let stmt = try db.prepare(sql, setId, _term, _definition)
                     if let row = stmt.makeIterator().next(), let id64 = row[0] as? Int64 {
                         _mapping[_key] = Int(id64)
@@ -41,7 +40,7 @@ class TTTQuestionSelector
         return _mapping
     }
     
-    // get flashcard ID from mapping
+    // get flashcard id from mapping
     func getFlashcardId(flashcard: Flashcard, mapping: [String: Int]) -> Int?
     {
         let _key = "\(flashcard.plainTerm)|\(flashcard.plainDefinition)"
@@ -60,10 +59,11 @@ class TTTQuestionSelector
             let db = try Connection(DatabaseManager.databaseURL.path)
             try db.run("PRAGMA foreign_keys = ON;")
 
-            // get all flashcard IDs for this set
+            // get all flashcard ids for this set
             var _flashcardIds: [Int64] = []
             let _getFlashcardIdsSQL = "SELECT id FROM flashcards WHERE set_id=?;"
-            do {
+            do
+            {
                 for row in try db.prepare(_getFlashcardIdsSQL, setId) {
                     if let id64 = row[0] as? Int64 {
                         _flashcardIds.append(id64)
@@ -78,7 +78,8 @@ class TTTQuestionSelector
             let _getProgressSQL = "SELECT next_due_at, interval_days, ease_factor, avg_difficulty, last_reviewed_at, total_attempts, correct_attempts FROM flashcard_progress WHERE flashcard_id=? AND user_id=? LIMIT 1;"
             for _flashcardId in _flashcardIds
             {
-                do {
+                do
+                {
                     let stmt = try db.prepare(_getProgressSQL, _flashcardId, Int64(userId))
                     if let row = stmt.makeIterator().next() {
                         let _flashcardIdInt = Int(_flashcardId)
@@ -141,7 +142,6 @@ class TTTQuestionSelector
                     }
                 } catch {
                     print("[TTT][QuestionSelector] Error fetching flashcard progress: \(error)")
-                    // Return what we have so far
                     return _snapshots
                 }
             }
@@ -151,16 +151,12 @@ class TTTQuestionSelector
             print("[TTT][QuestionSelector] Database initialization failed: \(error)")
             return [:]
         }
-        #if DEBUG_TTT
-        print("[TTT][QuestionSelector] Prefetched \(_snapshots.count) flashcard snapshots for set \(setId)")
-        #endif
         return _snapshots
     }
     
     // MARK: - Rasch Probability Model
     
-    // calculate predicted probability of success using Rasch model
-    // P(success) = 1 / (1 + exp(-(theta - difficulty)))
+    // calculate predicted probability using rasch model
     func predictedProbability(theta: Double, difficulty: Double) -> Double
     {
         let _raw = 1.0 / (1.0 + exp(-(theta - difficulty)))
@@ -169,14 +165,8 @@ class TTTQuestionSelector
     
     // MARK: - Adaptive Flashcard Selection
     
-    // select the best flashcard based on Rasch model targeting
-    // returns tuple of (Flashcard, flashcardId)
-    func selectFlashcard(
-        candidates: [(flashcard: Flashcard, flashcardId: Int)],
-        sm2Data: [Int: SM2Snapshot],
-        userTheta: Double,
-        targetP: Double
-    ) -> (flashcard: Flashcard, flashcardId: Int)?
+    // select the best flashcard based on rasch model
+    func selectFlashcard(candidates: [(flashcard: Flashcard, flashcardId: Int)], sm2Data: [Int: SM2Snapshot], userTheta: Double, targetP: Double) -> (flashcard: Flashcard, flashcardId: Int)?
     {
         
         guard !candidates.isEmpty
@@ -208,8 +198,7 @@ class TTTQuestionSelector
             }
         }
         
-        // collect all candidates within 0.01 of smallestDelta (essentially tied)
-        // this ensures variety when multiple cards have similar difficulties
+         // collect all candidates within 0.01 of smallestDelta (essentially tied). this ensures variety when multiple cards have similar difficulties.
         var _tiedCandidates: [(flashcard: Flashcard, flashcardId: Int)] = []
         for _candidate in candidates
         {
@@ -227,63 +216,44 @@ class TTTQuestionSelector
         if _tiedCandidates.count > 1
         {
             _bestCandidate = _tiedCandidates.randomElement()
-            print("🎲 Randomized selection from \(_tiedCandidates.count) tied cards")
             if let _selected = _bestCandidate
             {
                 let _difficulty = sm2Data[_selected.flashcardId]?.avgDifficulty ?? 2.5
                 _bestPredictedP = predictedProbability(theta: userTheta, difficulty: _difficulty)
             }
         }
-        
-        #if DEBUG_TTT
-        if let _selected = _bestCandidate
-        {
-            let _difficulty = sm2Data[_selected.flashcardId]?.avgDifficulty ?? 2.5
-            print("[TTT][RASCH] card=\(_selected.flashcardId) theta=\(String(format: "%.3f", userTheta)) diff=\(String(format: "%.3f", _difficulty)) P=\(String(format: "%.3f", _bestPredictedP)) targetP=\(String(format: "%.3f", targetP)) delta=\(String(format: "%.3f", _smallestDelta))")
-        }
-        #endif
-        
+
         return _bestCandidate
     }
     
     // MARK: - Tactical Board Analysis
     
     // calculate tactical score for a board position
-    // returns 0-3 based on strategic importance
-    func calculateTacticalScore(
-        board: [[TicTacToeCellState]],
-        position: TicTacToePosition,
-        player: TicTacToePlayer
-    ) -> Int
+    func calculateTacticalScore(board: [[TicTacToeCellState]], position: TicTacToePosition, player: TicTacToePlayer) -> Int
     {
         var _score = 0
         
-        // +3: move creates immediate win
+        // +3 move creates immediate win
         if isWinningMove(board: board, position: position, player: player)
         {
             _score = 3
         }
-        // +2: move creates fork (two winning threats)
+        // +2 move creates fork
         else if createsFork(board: board, position: position, player: player)
         {
             _score = 2
         }
-        // +1: move blocks opponent win
+        // +1 move blocks opponent win
         else if blocksOpponentWin(board: board, position: position, player: player)
         {
             _score = 1
         }
-        // 0: neutral move
-        
-        #if DEBUG_TTT
-        print("[TTT][TACTICAL] pos=(\(position.row),\(position.column)) score=\(_score)")
-        #endif
-        
+        // 0 neutral move
+
         return _score
     }
     
     // map tactical score to target probability
-    // higher tactical difficulty → lower target P (harder questions)
     func tacticalScoreToTargetP(tacticalScore: Int) -> Double
     {
         switch tacticalScore
@@ -305,11 +275,7 @@ class TTTQuestionSelector
     // MARK: - Tactical Helper Methods
     
     // check if placing a piece at position would win the game
-    private func isWinningMove(
-        board: [[TicTacToeCellState]],
-        position: TicTacToePosition,
-        player: TicTacToePlayer
-    ) -> Bool
+    private func isWinningMove(board: [[TicTacToeCellState]], position: TicTacToePosition, player: TicTacToePlayer) -> Bool
     {
         var _testBoard = board
         _testBoard[position.row][position.column] = .occupied(player)
@@ -317,11 +283,7 @@ class TTTQuestionSelector
     }
     
     // check if placing a piece creates a fork (2+ winning lines)
-    private func createsFork(
-        board: [[TicTacToeCellState]],
-        position: TicTacToePosition,
-        player: TicTacToePlayer
-    ) -> Bool
+    private func createsFork(board: [[TicTacToeCellState]], position: TicTacToePosition, player: TicTacToePlayer) -> Bool
     {
         var _testBoard = board
         _testBoard[position.row][position.column] = .occupied(player)
@@ -331,11 +293,7 @@ class TTTQuestionSelector
     }
     
     // check if move blocks opponent from winning
-    private func blocksOpponentWin(
-        board: [[TicTacToeCellState]],
-        position: TicTacToePosition,
-        player: TicTacToePlayer
-    ) -> Bool
+    private func blocksOpponentWin(board: [[TicTacToeCellState]], position: TicTacToePosition, player: TicTacToePlayer) -> Bool
     {
         let _opponent = (player == .x) ? TicTacToePlayer.o : TicTacToePlayer.x
         return isWinningMove(board: board, position: position, player: _opponent)
@@ -440,13 +398,24 @@ class TTTQuestionSelector
         // check rows
         for _row in 0..<_size
         {
-            if (0..<_size).allSatisfy({ _col in
+            var _rowComplete = true
+            for _col in 0..<_size
+            {
                 if case .occupied(let _p) = board[_row][_col]
                 {
-                    return _p == player
+                    if _p != player
+                    {
+                        _rowComplete = false
+                        break
+                    }
                 }
-                return false
-            })
+                else
+                {
+                    _rowComplete = false
+                    break
+                }
+            }
+            if _rowComplete
             {
                 return true
             }
@@ -455,38 +424,71 @@ class TTTQuestionSelector
         // check columns
         for _col in 0..<_size
         {
-            if (0..<_size).allSatisfy({ _row in
+            var _colComplete = true
+            for _row in 0..<_size
+            {
                 if case .occupied(let _p) = board[_row][_col]
                 {
-                    return _p == player
+                    if _p != player
+                    {
+                        _colComplete = false
+                        break
+                    }
                 }
-                return false
-            })
+                else
+                {
+                    _colComplete = false
+                    break
+                }
+            }
+            if _colComplete
             {
                 return true
             }
         }
         
         // check main diagonal
-        if (0..<_size).allSatisfy({ _i in
+        var _diagComplete = true
+        for _i in 0..<_size
+        {
             if case .occupied(let _p) = board[_i][_i]
             {
-                return _p == player
+                if _p != player
+                {
+                    _diagComplete = false
+                    break
+                }
             }
-            return false
-        })
+            else
+            {
+                _diagComplete = false
+                break
+            }
+        }
+        if _diagComplete
         {
             return true
         }
         
         // check anti-diagonal
-        if (0..<_size).allSatisfy({ _i in
+        var _antiDiagComplete = true
+        for _i in 0..<_size
+        {
             if case .occupied(let _p) = board[_i][_size - 1 - _i]
             {
-                return _p == player
+                if _p != player
+                {
+                    _antiDiagComplete = false
+                    break
+                }
             }
-            return false
-        })
+            else
+            {
+                _antiDiagComplete = false
+                break
+            }
+        }
+        if _antiDiagComplete
         {
             return true
         }
@@ -496,12 +498,8 @@ class TTTQuestionSelector
     
     // MARK: - Remediation Filtering
     
-    // get cards that need remediation (struggle cards)
-    // returns array of (flashcard, flashcardId) tuples
-    func getRemediationCards(
-        allCards: [(flashcard: Flashcard, flashcardId: Int)],
-        sm2Data: [Int: SM2Snapshot]
-    ) -> [(flashcard: Flashcard, flashcardId: Int)]
+    // get cards that need remediation
+    func getRemediationCards(allCards: [(flashcard: Flashcard, flashcardId: Int)], sm2Data: [Int: SM2Snapshot]) -> [(flashcard: Flashcard, flashcardId: Int)]
     {
         return allCards.filter { _card in
             guard let _snapshot = sm2Data[_card.flashcardId]
@@ -527,7 +525,7 @@ class TTTQuestionSelector
     
     // MARK: - Helper Methods
     
-    // parse ISO8601 date string to Date
+    // parse iso8601 date string to date
     private func parseISO8601(_ dateString: String) -> Date?
     {
         let _formatter = ISO8601DateFormatter()

@@ -1,70 +1,75 @@
-// humanised
-
 import Foundation
 
+// generates flashcards from notes or documents
 class FlashcardGenerator
 {
+    // callback for reporting progress
     typealias ProgressCallback = (String) throws -> Void
-    
+
+    // generate flashcards from text notes
     static func generate(
         from notes: String,
         onProgress: @escaping ProgressCallback
     ) async throws -> [FlashcardWithQuality]
     {
         try Task.checkCancellation()
-        
+
         try onProgress("Cleaning notes...")
-        
-        let _cleanedNotes = NoteCleaner.clean(notes)
-        
-        guard !_cleanedNotes.isEmpty else
+
+        let cleanedNotes: String = NoteCleaner.clean(notes)
+
+        // check for empty input
+        guard !cleanedNotes.isEmpty else
         {
             throw FlashcardGenerationError.emptyInput
         }
         
         try Task.checkCancellation()
-        
+
         try onProgress("Generating flashcards...")
-        
-        let _rawFlashcards = try await Task { @MainActor in
+
+        // create flashcards using ai
+        let rawFlashcards: [(String, String)] = try await Task { @MainActor in
             try Task.checkCancellation()
-            return try await FlashcardLLMGenerator.shared.generateFlashcards(from: _cleanedNotes)
+            return try await FlashcardLLMGenerator.shared.generateFlashcards(from: cleanedNotes)
         }.value
         
         try Task.checkCancellation()
-        
+
         try onProgress("Assessing quality...")
-        
-        let _assessor = FlashcardQualityAssessor.shared
-        var _flashcardsWithQuality: [FlashcardWithQuality] = []
-        
-        for (_, _flashcard) in _rawFlashcards.enumerated()
+
+        // evaluate quality of each flashcard
+        let assessor: FlashcardQualityAssessor = FlashcardQualityAssessor.shared
+        var flashcardsWithQuality: [FlashcardWithQuality] = []
+
+        for (_, flashcard) in rawFlashcards.enumerated()
         {
             try Task.checkCancellation()
-            
-            let _quality = _assessor.assessQuality(_flashcard)
-            _flashcardsWithQuality.append(
+
+            let quality: QualityScore = assessor.assessQuality(flashcard)
+            flashcardsWithQuality.append(
                 FlashcardWithQuality(
-                    term: _flashcard.0,
-                    definition: _flashcard.1,
-                    quality: _quality
+                    term: flashcard.0,
+                    definition: flashcard.1,
+                    quality: quality
                 )
             )
         }
         
         try onProgress("Complete")
-        
-        return _flashcardsWithQuality
+
+        return flashcardsWithQuality
     }
-    
+
+    // generate flashcards from document file
     static func generate(
         from documentURL: URL,
         onProgress: @escaping ProgressCallback
     ) async throws -> [FlashcardWithQuality]
     {
         try onProgress("Extracting text from document...")
-        
-        let _text = try await DocumentExtractor.extractText(from: documentURL)
-        return try await generate(from: _text, onProgress: onProgress)
+
+        let extractedText: String = try await DocumentExtractor.extractText(from: documentURL)
+        return try await generate(from: extractedText, onProgress: onProgress)
     }
 }
