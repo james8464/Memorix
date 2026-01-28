@@ -69,7 +69,7 @@ struct ScoreProgressionChart: View
         .background(
             ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)
                 .fill(AppColors.cardBackground.opacity(0.12))
-                .glassEffect(.regular, in: .rect(cornerRadius: 14))
+                .glassEffect(.regular, in: .rect(cornerRadius: 20))
         )
     }
 }
@@ -141,7 +141,7 @@ struct AccuracyTrendChart: View
         .background(
             ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)
                 .fill(AppColors.cardBackground.opacity(0.12))
-                .glassEffect(.regular, in: .rect(cornerRadius: 14))
+                .glassEffect(.regular, in: .rect(cornerRadius: 20))
         )
     }
 }
@@ -202,7 +202,7 @@ struct PerformanceComparisonChart: View
         .background(
             ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)
                 .fill(AppColors.cardBackground.opacity(0.12))
-                .glassEffect(.regular, in: .rect(cornerRadius: 14))
+                .glassEffect(.regular, in: .rect(cornerRadius: 20))
         )
     }
 }
@@ -263,7 +263,7 @@ struct QuestionsOverTimeChart: View
         .background(
             ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)
                 .fill(AppColors.cardBackground.opacity(0.12))
-                .glassEffect(.regular, in: .rect(cornerRadius: 14))
+                .glassEffect(.regular, in: .rect(cornerRadius: 20))
         )
     }
 }

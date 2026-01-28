@@ -101,11 +101,11 @@ struct TicTacToeStatsView: View
             await viewModel.primeAndRetryLoad()
         }
         .onChange(of: selectedSetId)
-        { _newSetId in
+        { _, _newSetId in
             viewModel.updateSelectedSetId(_newSetId)
         }
         .onChange(of: loginPersistence.rememberedUsername)
-        { _ in
+        { _, _ in
             // reloads when a remembered session becomes available
             Task
             {

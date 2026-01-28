@@ -168,59 +168,51 @@ class TTTQuestionSelector
     // select the best flashcard based on rasch model
     func selectFlashcard(candidates: [(flashcard: Flashcard, flashcardId: Int)], sm2Data: [Int: SM2Snapshot], userTheta: Double, targetP: Double) -> (flashcard: Flashcard, flashcardId: Int)?
     {
-        
         guard !candidates.isEmpty
         else
         {
             return nil
         }
-        
+
         var _bestCandidate: (flashcard: Flashcard, flashcardId: Int)? = nil
         var _smallestDelta = Double.infinity
-        var _bestPredictedP: Double = 0.0
-        
+
         for _candidate in candidates
         {
             // get difficulty from SM2 data, default to 2.5 if not found
             let _difficulty = sm2Data[_candidate.flashcardId]?.avgDifficulty ?? 2.5
-            
+
             // calculate predicted probability
             let _predictedP = predictedProbability(theta: userTheta, difficulty: _difficulty)
-            
+
             // calculate delta from target probability
             let _delta = abs(_predictedP - targetP)
-            
+
             if _delta < _smallestDelta
             {
                 _smallestDelta = _delta
                 _bestCandidate = _candidate
-                _bestPredictedP = _predictedP
             }
         }
-        
-         // collect all candidates within 0.01 of smallestDelta (essentially tied). this ensures variety when multiple cards have similar difficulties.
+
+        // collect all candidates within 0.01 of smallestDelta (essentially tied). this ensures variety when multiple cards have similar difficulties.
         var _tiedCandidates: [(flashcard: Flashcard, flashcardId: Int)] = []
         for _candidate in candidates
         {
             let _difficulty = sm2Data[_candidate.flashcardId]?.avgDifficulty ?? 2.5
             let _predictedP = predictedProbability(theta: userTheta, difficulty: _difficulty)
             let _delta = abs(_predictedP - targetP)
-            
+
             if abs(_delta - _smallestDelta) < 0.01  // within tolerance
             {
                 _tiedCandidates.append(_candidate)
             }
         }
-        
+
         // if multiple tied candidates, pick randomly for variety
         if _tiedCandidates.count > 1
         {
             _bestCandidate = _tiedCandidates.randomElement()
-            if let _selected = _bestCandidate
-            {
-                let _difficulty = sm2Data[_selected.flashcardId]?.avgDifficulty ?? 2.5
-                _bestPredictedP = predictedProbability(theta: userTheta, difficulty: _difficulty)
-            }
         }
 
         return _bestCandidate

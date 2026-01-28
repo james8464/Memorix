@@ -160,7 +160,7 @@ fileprivate extension AllSetsActions
         let _hosting = NSHostingController(rootView: _content)
         let _window = NSWindow(contentViewController: _hosting)
         _window.title = "Combine Sets"
-        _window.setContentSize(NSSize(width: 560, height: 520))
+        _window.setContentSize(NSSize(width: 640, height: 520))
         _window.styleMask = [.titled, .closable, .miniaturizable]
         _window.isReleasedWhenClosed = false
         _box.window = _window
@@ -175,4 +175,3 @@ fileprivate extension AllSetsActions
         }
     }
 }
-

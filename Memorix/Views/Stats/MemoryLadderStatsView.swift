@@ -62,7 +62,7 @@ struct MemoryLadderStatsView: SwiftUI.View
         }
         .scrollIndicators(.hidden)
         .task { await runLoadTask() }
-        .onChange(of: selectedSetId) { _ in vm.loadAnalyticsData(selectedSetId: selectedSetId) }
+        .onChange(of: selectedSetId) { _, _ in vm.loadAnalyticsData(selectedSetId: selectedSetId) }
         .onChange(of: loginPersistence.rememberedUsername) { _, _ in Task { await runLoadTask() } }
         .sheet(isPresented: $vm.showSessionDetail) {
             if let detail = vm.selectedSessionDetail {
@@ -186,7 +186,7 @@ fileprivate struct MetricCard: SwiftUI.View
         }
         .padding()
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true).fill(Color.clear).glassEffect(.regular, in: .rect(cornerRadius: 16)))
+        .background(ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true).fill(Color.clear).glassEffect(.regular, in: .rect(cornerRadius: 20)))
         .overlay(ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true).stroke(AppColors.borderColor, lineWidth: 1))
     }
 }

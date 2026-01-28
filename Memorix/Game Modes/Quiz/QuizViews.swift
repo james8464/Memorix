@@ -402,7 +402,7 @@ struct QuizView: SwiftUI.View
                                 .padding(.vertical, 10)
                                 .background(
                                     ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                                        .fill(Color.clear)
-                                        .glassEffect(.regular, in: .rect(cornerRadius: 10))
+                                        .glassEffect(.regular, in: .rect(cornerRadius: 20))
                                 )
                                 .overlay(
                                     ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                                        .stroke(AppColors.accentColor.opacity(0.4), lineWidth: 1)
@@ -555,7 +555,7 @@ struct QuizView: SwiftUI.View
         .padding(.horizontal, 12)
         .background(
             ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                .fill(Color.clear)
-                .glassEffect(.regular, in: .rect(cornerRadius: 14))
+                .glassEffect(.regular, in: .rect(cornerRadius: 20))
         )
         .overlay(
             ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                .stroke(Color.white.opacity(0.10), lineWidth: 1)
@@ -799,7 +799,7 @@ struct QuizView: SwiftUI.View
                         .padding(.vertical, 14)
                         .background(
                             ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                                .fill(Color.clear)
-                                .glassEffect(.regular, in: .rect(cornerRadius: 14))
+                                .glassEffect(.regular, in: .rect(cornerRadius: 20))
                         )
                         .overlay(
                             ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                                .stroke(AppColors.successColor.opacity(0.4), lineWidth: 1)
@@ -824,10 +824,10 @@ struct QuizView: SwiftUI.View
                         .padding(.vertical, 14)
                         .background(
                             ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                                .fill(Color.clear)
-                                .glassEffect(.regular, in: .rect(cornerRadius: 14))
+                                .glassEffect(.regular, in: .rect(cornerRadius: 20))
                         )
                         .overlay(
-                            ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)                                .stroke(AppColors.errorColor.opacity(0.4), lineWidth: 1)
+                            ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                                .stroke(AppColors.errorColor.opacity(0.4), lineWidth: 1)
                         )
                     }
                     .buttonStyle(.plain)
@@ -846,4 +846,3 @@ struct QuizView: SwiftUI.View
         }
     }
 }
-

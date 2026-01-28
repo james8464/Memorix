@@ -1,5 +1,3 @@
-// humanised
-
 import Foundation
 import SwiftUI
 
@@ -485,7 +483,7 @@ extension MemoryLadder
                 .padding(.horizontal, 10)
                 .background(
                     ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                        .fill(Color.clear)
-                        .glassEffect(.regular, in: .rect(cornerRadius: 10))
+                        .glassEffect(.regular, in: .rect(cornerRadius: 20))
                 )
             }
         }

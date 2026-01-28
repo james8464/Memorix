@@ -134,7 +134,7 @@ struct FlashcardReview: SwiftUI.View
                     .padding(.horizontal, 10)
                     .background(
                         ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                            .fill(Color.clear)
-                            .glassEffect(.regular, in: .rect(cornerRadius: 10))
+                            .glassEffect(.regular, in: .rect(cornerRadius: 20))
                     )
             }
         }
@@ -254,7 +254,7 @@ struct FlashcardReview: SwiftUI.View
                     .padding(.horizontal, 8)
                     .background(
                         ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true)                            .fill(AppColors.inputBackground)
-                            .glassEffect(.regular, in: .rect(cornerRadius: 8))
+                            .glassEffect(.regular, in: .rect(cornerRadius: 14))
                     )
                     .overlay(
                         ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true)                            .stroke(AppColors.scoreBorder, lineWidth: 1)
@@ -352,7 +352,7 @@ struct FlashcardReview: SwiftUI.View
         .padding(.horizontal, 12)
         .background(
             ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                .fill(Color.clear)
-                .glassEffect(.regular, in: .rect(cornerRadius: 14))
+                .glassEffect(.regular, in: .rect(cornerRadius: 20))
         )
         .overlay(
             ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                .stroke(Color.white.opacity(0.10), lineWidth: 1)
@@ -390,7 +390,7 @@ struct FlashcardReview: SwiftUI.View
                                 ? AppColors.perfectScoreColor
                                 : (_anySelected ? AppColors.successBackground : AppColors.successBorder)
                         ),
-                        in: .rect(cornerRadius: 14)
+                        in: .rect(cornerRadius: 20)
                     )
             )
             .overlay(
@@ -420,7 +420,7 @@ struct FlashcardReview: SwiftUI.View
                                 ? AppColors.goodScoreColor
                                 : (_anySelected ? AppColors.buttonBackground : AppColors.buttonBackground)
                         ),
-                        in: .rect(cornerRadius: 14)
+                        in: .rect(cornerRadius: 20)
                     )
             )
             .overlay(
@@ -450,11 +450,11 @@ struct FlashcardReview: SwiftUI.View
                                 ? AppColors.hardScoreColor
                                 : (_anySelected ? AppColors.hardScoreColor : AppColors.hardScoreColor)
                         ),
-                        in: .rect(cornerRadius: 14)
+                        in: .rect(cornerRadius: 20)
                     )
             )
             .overlay(
-                ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true)                    .stroke(Color.white.opacity(0.10), lineWidth: 1)
+                ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                    .stroke(Color.white.opacity(0.10), lineWidth: 1)
             )
             .opacity((_anySelected && _selectedScore != .hard) ? 0.6 : 1.0)
 
@@ -480,7 +480,7 @@ struct FlashcardReview: SwiftUI.View
                                 ? AppColors.blackoutScoreColor
                                 : (_anySelected ? AppColors.errorBackground : AppColors.errorBorder)
                         ),
-                        in: .rect(cornerRadius: 14)
+                        in: .rect(cornerRadius: 20)
                     )
             )
             .overlay(

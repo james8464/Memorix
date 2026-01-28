@@ -83,7 +83,7 @@ struct FlashcardReviewStatsView: SwiftUI.View
                                             .background(
                                                 ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)
                                                     .fill(Color.clear)
-                                                    .glassEffect(.regular, in: .rect(cornerRadius: 12))
+                                                    .glassEffect(.regular, in: .rect(cornerRadius: 20))
                                             )
                                             .overlay(
                                                 ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)
@@ -120,7 +120,7 @@ struct FlashcardReviewStatsView: SwiftUI.View
             vm.isPrimingSession = false
         }
         .onChange(of: selectedSetId)
-        { _ in
+        { _, _ in
             vm.loadAnalyticsData(selectedSetId: selectedSetId)
         }
         .onChange(of: loginPersistence.rememberedUsername)

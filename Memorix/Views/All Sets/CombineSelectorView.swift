@@ -9,8 +9,10 @@ public struct CombineSelectorView: View
     let targetName: String
     let onConfirm: ([URL]) -> Void
     let onCancel: () -> Void
-    @State private var currentFolder: URL
-    @State private var selections: Set<URL> = []
+
+    @State private var selectionPath: [URL] = []
+    @State private var selectedSet: URL? = nil
+    @State private var columnWidth: CGFloat = 240
 
     public init(rootURL: URL, targetURL: URL, targetName: String, onConfirm: @escaping ([URL]) -> Void, onCancel: @escaping () -> Void)
     {
@@ -19,176 +21,140 @@ public struct CombineSelectorView: View
         self.targetName = targetName
         self.onConfirm = onConfirm
         self.onCancel = onCancel
-        _currentFolder = State(initialValue: rootURL)
     }
 
-    // displays the picker UI
     public var body: some View
     {
-        VStack(alignment: .leading, spacing: 16)
+        VStack(spacing: 16)
         {
             header
-            content
+
+            columnBrowserView
+                .frame(maxHeight: .infinity)
+
             footer
         }
-        .padding(20)
-        .frame(minWidth: 520, minHeight: 480)
+        .padding(24)
+        .frame(minWidth: 640, minHeight: 520)
         .background(
             ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)
                 .fill(AppColors.popupBackground)
-                .shadow(color: Color.black.opacity(0.25), radius: 20, x: 0, y: 12)
+                .shadow(
+                    color: AppColors.textShadowColor,
+                    radius: 20,
+                    x: 0,
+                    y: 10
+                )
         )
         .overlay(
-            ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)                .stroke(Color.white.opacity(0.10), lineWidth: 1)
+            ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)
+                .stroke(AppColors.borderColor, lineWidth: 1)
         )
     }
 
     private var header: some View
     {
-        VStack(alignment: .leading, spacing: 6)
+        HStack(alignment: .top)
         {
-            Text("Combine into ‘\(targetName)’")
-                .font(.system(size: 20, weight: .semibold))
-                .foregroundStyle(.white)
-            Text("Select one or more sets from your library to merge")
-                .font(.subheadline)
-                .foregroundStyle(.white.opacity(0.75))
-            breadcrumb
+            VStack(alignment: .leading, spacing: 6)
+            {
+                Text("Combine into ‘\(targetName)’")
+                    .font(.title2.weight(.semibold))
+                    .foregroundStyle(AppColors.primaryText)
+
+                Text("Select a set to merge.")
+                    .font(.subheadline)
+                    .foregroundStyle(AppColors.secondaryText)
+            }
+
+            Spacer()
+
+            currentFolderChip
         }
     }
 
-    private var breadcrumb: some View
+    private var currentFolderChip: some View
     {
-        ScrollView(.horizontal, showsIndicators: false)
+        HStack(spacing: 8)
         {
-            HStack(spacing: 6)
-            {
-                let comps = pathComponents(from: rootURL, to: currentFolder)
-                ForEach(Array(comps.enumerated()), id: \.offset)
-                { idx, url in
-                    Button(action:
-                    {
-                        currentFolder = url
-                        selections = selections.filter { $0.deletingLastPathComponent() == url }
-                    })
-                    {
-                        HStack(spacing: 6)
-                        {
-                            if idx == 0 { Image(systemName: "house") }
-                            Text(url.lastPathComponent)
-                                .font(
-                                    {
-                                        let _weight: Font.Weight
-                                        if idx == comps.count - 1
-                                        {
-                                            _weight = .semibold
-                                        }
-                                        else
-                                        {
-                                            _weight = .regular
-                                        }
-                                        return .footnote.weight(_weight)
-                                    }()
-                                )
-                                .lineLimit(1)
-                        }
-                        .foregroundStyle(
-                            {
-                                let _opacity: Double
-                                if idx == comps.count - 1
-                                {
-                                    _opacity = 0.95
-                                }
-                                else
-                                {
-                                    _opacity = 0.8
-                                }
-                                return Color.white.opacity(_opacity)
-                            }()
-                        )
-                    }
-                    .buttonStyle(.plain)
-                    if idx < comps.count - 1
-                    {
-                        Image(systemName: "chevron.right")
-                            .foregroundStyle(Color.white.opacity(0.5))
-                    }
-                }
-            }
-            .padding(.horizontal, 8)
-            .padding(.vertical, 6)
+            Image(systemName: "folder.fill")
+                .font(.system(size: 13, weight: .medium))
+                .foregroundStyle(AppColors.primaryText)
+
+            Text(currentFolder.lastPathComponent)
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(AppColors.primaryText)
+                .lineLimit(1)
         }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 6)
         .background(
-            ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)
-                .fill(AppColors.popupBackground)
+            ConcentricRectangle(corners: .concentric(minimum: 18), isUniform: true)
+                .fill(AppColors.selectionBackground.opacity(0.6))
         )
         .overlay(
-            ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)                .stroke(Color.white.opacity(0.10), lineWidth: 1)
+            ConcentricRectangle(corners: .concentric(minimum: 18), isUniform: true)
+                .stroke(AppColors.selectionBorder, lineWidth: 0.6)
         )
+        .frame(maxWidth: 220, alignment: .trailing)
     }
 
-    // displays the main content area
-    private var content: some View
+    private var columnBrowserView: some View
     {
-        VStack(alignment: .leading, spacing: 8)
-        {
-            HStack
+        ScrollViewReader
+        { _proxy in
+            ScrollView(.horizontal, showsIndicators: false)
             {
-                Text(currentFolder.lastPathComponent)
-                    .font(.headline)
-                    .foregroundStyle(.white)
-                Spacer()
-                Button(action: {
-                    let (_, sets) = listItems(in: currentFolder)
-                    let sanitized = sets.filter { $0.standardizedFileURL != targetURL.standardizedFileURL }
-                    selections.formUnion(sanitized)
-                })
+                HStack(spacing: 12)
                 {
-                    Text("Select All")
-                        .font(.system(size: 15, weight: .semibold))
-                        .foregroundStyle(Color.white)
-                        .padding(.vertical, 8)
-                        .padding(.horizontal, 12)
-                        .glassEffect(.regular, in: .rect(cornerRadius: 14))
-                }
-                .buttonStyle(.plain)
-                .help("Select all sets in this folder")
-            }
-            List
-            {
-                let (folders, sets) = listItems(in: currentFolder)
-                if !folders.isEmpty
-                {
-                    Section("Folders")
-                    {
-                        ForEach(folders, id: \.self)
-                        { folder in
-                            row(folder: folder)
-                        }
+                    let _rootItems = listItems(in: rootURL)
+                    ColumnList(
+                        title: rootURL.lastPathComponent,
+                        items: _rootItems,
+                        selectedFolder: bindingForIndex(0),
+                        selectedSet: $selectedSet,
+                        targetURL: targetURL,
+                        columnWidth: columnWidth
+                    )
+                    .id("col-0")
+
+                    ForEach(Array(selectionPath.enumerated()), id: \.offset)
+                    { _index, _folder in
+                        let _items = listItems(in: _folder)
+                        ColumnList(
+                            title: _folder.lastPathComponent,
+                            items: _items,
+                            selectedFolder: bindingForIndex(_index + 1),
+                            selectedSet: $selectedSet,
+                            targetURL: targetURL,
+                            columnWidth: columnWidth
+                        )
+                        .id("col-\(_index + 1)")
                     }
                 }
-                if !sets.isEmpty
+                .padding(.horizontal, 16)
+                .padding(.vertical, 16)
+            }
+            .onChange(of: selectionPath)
+            { _, _path in
+                withAnimation(.easeOut(duration: 0.2))
                 {
-                    Section("Sets")
+                    _proxy.scrollTo("col-\(_path.count)", anchor: .trailing)
+                }
+            }
+            .onAppear
+            {
+                if !selectionPath.isEmpty
+                {
+                    withAnimation(.easeOut(duration: 0.2))
                     {
-                        ForEach(sets, id: \.self)
-                        { file in
-                            setRow(file: file)
-                        }
+                        _proxy.scrollTo("col-\(selectionPath.count)", anchor: .trailing)
                     }
                 }
             }
-            .scrollContentBackground(.hidden)
-            .listRowSeparator(.hidden)
-            .listRowBackground(Color.clear)
-            .listStyle(.plain)
-            .scrollIndicators(.hidden)
-            .environment(\.defaultMinListRowHeight, 28)
-            .background(Color.clear)
         }
     }
 
-    // displays the footer with action buttons
     private var footer: some View
     {
         HStack(spacing: 12)
@@ -196,218 +162,317 @@ public struct CombineSelectorView: View
             Button(action: { onCancel() })
             {
                 Text("Cancel")
-                    .font(.system(size: 15, weight: .semibold))
-                    .foregroundStyle(Color.white)
-                    .padding(.vertical, 8)
-                    .padding(.horizontal, 12)
-                    .glassEffect(.regular, in: .rect(cornerRadius: 14))
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.bordered)
+            .controlSize(.large)
             .keyboardShortcut(.cancelAction)
 
             Spacer()
 
             Button
             {
-                let sanitized = selections.filter { $0.standardizedFileURL != targetURL.standardizedFileURL }
-                onConfirm(Array(sanitized).sorted { $0.lastPathComponent.localizedCaseInsensitiveCompare($1.lastPathComponent) == .orderedAscending })
+                if let _selected = selectedSet
+                {
+                    onConfirm([_selected])
+                }
             }
             label:
             {
                 Text("Combine")
-                    .font(.system(size: 15, weight: .semibold))
-                    .foregroundStyle(Color.white)
-                    .padding(.vertical, 8)
-                    .padding(.horizontal, 12)
-                    .glassEffect(.regular.tint(Color.accentColor), in: .rect(cornerRadius: 14))
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.borderedProminent)
+            .controlSize(.large)
             .keyboardShortcut(.defaultAction)
-            .disabled(selections.isEmpty)
-            .opacity(
-                {
-                    if selections.isEmpty
-                    {
-                        return 0.6
-                    }
-                    return 1.0
-                }()
-            )
+            .disabled(selectedSet == nil)
+            .opacity(selectedSet == nil ? 0.6 : 1.0)
         }
+        .frame(maxWidth: .infinity, alignment: .trailing)
     }
 
-    // row for a folder in the picker
-    @ViewBuilder
-    private func row(folder: URL) -> some View
+    private var currentFolder: URL
     {
-        HStack
-        {
-            Image(systemName: "folder")
-                .foregroundStyle(Color.white.opacity(0.9))
-            Text(folder.lastPathComponent)
-                .font(.system(size: 15, weight: .medium))
-                .foregroundStyle(Color.white.opacity(0.95))
-                .lineLimit(1)
-            Spacer()
-            Image(systemName: "chevron.right")
-                .foregroundStyle(Color.white.opacity(0.6))
-        }
-        .contentShape(Rectangle())
-        .onTapGesture { currentFolder = folder }
-        .onTapGesture(count: 2) { currentFolder = folder }
-        .padding(.vertical, 6)
-        .padding(.horizontal, 6)
-        .background(
-            ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                .fill(Color.white.opacity(0.0))
-        )
-        .overlay(
-            ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                .stroke(Color.white.opacity(0.0), lineWidth: 1)
-        )
+        selectionPath.last ?? rootURL
     }
 
-    // row for a set in the picker
-    @ViewBuilder
-    private func setRow(file: URL) -> some View
+    private func bindingForIndex(_ index: Int) -> Binding<URL?>
     {
-        let disabled = file.standardizedFileURL == targetURL.standardizedFileURL
-        let isOn = Binding<Bool>(
-            get: { selections.contains(file) },
-            set: { newValue in
-                if disabled { return }
-                if newValue { selections.insert(file) } else { selections.remove(file) }
-                selections.remove(targetURL)
-            }
-        )
-        Toggle(isOn: isOn)
-        {
-            HStack(spacing: 8)
+        Binding<URL?>(
+            get:
             {
-                Image(systemName: "rectangle.stack")
-                Text(file.deletingPathExtension().lastPathComponent)
-                    .font(.system(size: 15, weight: .medium))
-                    .lineLimit(1)
-            }
-            .foregroundStyle(
-                Color.white.opacity(
-                    {
-                        if disabled
-                        {
-                            return 0.6
-                        }
-                        return 0.95
-                    }()
-                )
-            )
-        }
-        .toggleStyle(.switch)
-        .padding(.vertical, 6)
-        .padding(.horizontal, 6)
-        .background(
-            ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                .fill(
-                    Color.white.opacity(
-                        {
-                            if selections.contains(file)
-                            {
-                                return 0.12
-                            }
-                            return 0.0
-                        }()
-                    )
-                )
-        )
-        .overlay(
-            ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true)                .stroke(
-                    Color.white.opacity(
-                        {
-                            if selections.contains(file)
-                            {
-                                return 0.20
-                            }
-                            return 0.0
-                        }()
-                    ),
-                    lineWidth: 1
-                )
-        )
-        .disabled(disabled)
-        .opacity(
-            {
-                if disabled
+                if index == 0
                 {
-                    return 0.6
+                    return selectionPath.first
                 }
-                return 1.0
-            }()
+                let _pathIndex = index
+                if _pathIndex >= 0 && _pathIndex < selectionPath.count
+                {
+                    return selectionPath[_pathIndex]
+                }
+                return nil
+            },
+            set:
+            { _newValue in
+                if index == 0
+                {
+                    if let _newValue
+                    {
+                        selectionPath = [_newValue]
+                    }
+                    else
+                    {
+                        selectionPath = []
+                    }
+                    return
+                }
+
+                if selectionPath.count > index
+                {
+                    selectionPath = Array(selectionPath.prefix(index))
+                }
+
+                if let _newValue
+                {
+                    if selectionPath.count == index
+                    {
+                        selectionPath.append(_newValue)
+                    }
+                    else if index >= 0 && index < selectionPath.count
+                    {
+                        selectionPath[index] = _newValue
+                    }
+                }
+            }
         )
     }
 
-    // lists folders and sets in a directory
-    private func listItems(in folder: URL) -> ([URL], [URL])
+    private func listItems(in folder: URL) -> [BrowserItem]
     {
-        let fm = FileManager.default
-        var folders: [URL] = []
-        var sets: [URL] = []
-        var items: [URL]? = nil
+        let _fm = FileManager.default
+        var _items: [URL]? = nil
         do
         {
-            items = try fm.contentsOfDirectory(at: folder, includingPropertiesForKeys: [.isDirectoryKey], options: [.skipsHiddenFiles])
+            _items = try _fm.contentsOfDirectory(
+                at: folder,
+                includingPropertiesForKeys: [.isDirectoryKey],
+                options: [.skipsHiddenFiles]
+            )
         }
         catch
         {
         }
-        if let items = items
+
+        var _folders: [URL] = []
+        var _sets: [URL] = []
+
+        if let _items
         {
-            for item in items
+            for _item in _items
             {
-                let standardizedItem = item.standardizedFileURL
-                let standardizedRoot = rootURL.standardizedFileURL
-                if !standardizedItem.path.hasPrefix(standardizedRoot.path)
+                let _standardizedItem = _item.standardizedFileURL
+                let _standardizedRoot = rootURL.standardizedFileURL
+                if !_standardizedItem.path.hasPrefix(_standardizedRoot.path)
                 {
                     continue
                 }
-                var isDir = false
+
+                if shouldHideItem(_item)
+                {
+                    continue
+                }
+
+                var _isDir = false
                 do
                 {
-                    if let _dirValue = try item.resourceValues(forKeys: [.isDirectoryKey]).isDirectory
+                    if let _dirValue = try _item.resourceValues(forKeys: [.isDirectoryKey]).isDirectory
                     {
-                        isDir = _dirValue
+                        _isDir = _dirValue
                     }
                 }
                 catch
                 {
-                    // if directory check fails, assume it's not a directory
                 }
-                if isDir
+
+                if _isDir
                 {
-                    folders.append(item)
+                    _folders.append(_item)
                 }
-                else if item.pathExtension.lowercased() == "json"
+                else if _item.pathExtension.lowercased() == "json"
                 {
-                    sets.append(item)
+                    _sets.append(_item)
                 }
             }
         }
-        folders.sort { $0.lastPathComponent.localizedCaseInsensitiveCompare($1.lastPathComponent) == .orderedAscending }
-        sets.sort { $0.lastPathComponent.localizedCaseInsensitiveCompare($1.lastPathComponent) == .orderedAscending }
-        return (folders, sets)
+
+        _folders.sort { $0.lastPathComponent.localizedCaseInsensitiveCompare($1.lastPathComponent) == .orderedAscending }
+        _sets.sort { $0.lastPathComponent.localizedCaseInsensitiveCompare($1.lastPathComponent) == .orderedAscending }
+
+        var _results: [BrowserItem] = []
+        _results.append(contentsOf: _folders.map { BrowserItem(url: $0, isFolder: true) })
+        _results.append(contentsOf: _sets.map { BrowserItem(url: $0, isFolder: false) })
+        return _results
     }
 
-    // builds breadcrumb path components from root to current folder
-    private func pathComponents(from root: URL, to current: URL) -> [URL]
+    private func shouldHideItem(_ url: URL) -> Bool
     {
-        let rootComps = root.standardizedFileURL.pathComponents
-        let curComps = current.standardizedFileURL.pathComponents
-        guard curComps.starts(with: rootComps) else { return [root] }
-        var urls: [URL] = []
-        for i in 0..<curComps.count
+        let _name = url.deletingPathExtension().lastPathComponent
+        return _name == "userSettings"
+    }
+
+    private struct BrowserItem: Identifiable
+    {
+        let url: URL
+        let isFolder: Bool
+
+        var id: URL { url }
+    }
+
+    private struct ColumnList: View
+    {
+        let title: String
+        let items: [BrowserItem]
+        @Binding var selectedFolder: URL?
+        @Binding var selectedSet: URL?
+        let targetURL: URL
+        let columnWidth: CGFloat
+
+        var body: some View
         {
-            let slice = Array(curComps.prefix(i+1))
-            if slice.count >= rootComps.count, slice.starts(with: rootComps)
+            VStack(spacing: 0)
             {
-                urls.append(URL(fileURLWithPath: NSString.path(withComponents: slice)))
+                HStack
+                {
+                    Text(title)
+                        .font(.system(size: 15, weight: .semibold))
+                        .foregroundStyle(AppColors.primaryText)
+                    Spacer()
+                }
+                .padding(.horizontal, 16)
+                .padding(.vertical, 12)
+                .overlay(
+                    Rectangle()
+                        .fill(AppColors.dividerColor)
+                        .frame(height: 1)
+                        .frame(maxHeight: .infinity, alignment: .bottom)
+                )
+
+                if items.isEmpty
+                {
+                    VStack(spacing: 8)
+                    {
+                        Image(systemName: "tray")
+                            .font(.system(size: 32, weight: .light))
+                            .foregroundStyle(AppColors.tertiaryText)
+                        Text("No items")
+                            .font(.system(size: 13))
+                            .foregroundStyle(AppColors.secondaryText)
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .padding(.vertical, 40)
+                }
+                else
+                {
+                    List
+                    {
+                        ForEach(items)
+                        { _item in
+                            BrowserRow(
+                                item: _item,
+                                isSelectedFolder: selectedFolder == _item.url,
+                                isSelectedSet: selectedSet == _item.url,
+                                isDisabled: !_item.isFolder && _item.url.standardizedFileURL == targetURL.standardizedFileURL
+                            )
+                            .contentShape(Rectangle())
+                            .onTapGesture
+                            {
+                                if _item.isFolder
+                                {
+                                    withAnimation(.easeInOut(duration: 0.15))
+                                    {
+                                        selectedFolder = _item.url
+                                    }
+                                }
+                                else
+                                {
+                                    if _item.url.standardizedFileURL == targetURL.standardizedFileURL
+                                    {
+                                        return
+                                    }
+                                    selectedSet = _item.url
+                                }
+                            }
+                        }
+                    }
+                    .scrollContentBackground(.hidden)
+                    .listRowSeparator(.hidden)
+                    .listRowBackground(Color.clear)
+                    .listStyle(.plain)
+                    .scrollIndicators(.hidden)
+                    .environment(\.defaultMinListRowHeight, 28)
+                    .background(Color.clear)
+                }
             }
+            .frame(width: columnWidth)
+            .background(AppColors.cardBackground.opacity(0.25))
+            .clipShape(ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true))
         }
-        return urls
+    }
+
+    private struct BrowserRow: View
+    {
+        let item: BrowserItem
+        let isSelectedFolder: Bool
+        let isSelectedSet: Bool
+        let isDisabled: Bool
+
+        var body: some View
+        {
+            let _isSelected = item.isFolder ? isSelectedFolder : isSelectedSet
+
+            HStack(spacing: 10)
+            {
+                Image(systemName: item.isFolder ? "folder.fill" : "rectangle.stack")
+                    .font(.system(size: 14, weight: .medium))
+                    .foregroundStyle(
+                        isDisabled
+                            ? AppColors.textOpacity60
+                            : (_isSelected ? AppColors.primaryText : AppColors.secondaryText)
+                    )
+                    .frame(width: 16)
+
+                Text(item.url.deletingPathExtension().lastPathComponent)
+                    .font(.system(size: 14, weight: _isSelected ? .semibold : .regular))
+                    .foregroundStyle(isDisabled ? AppColors.textOpacity60 : AppColors.primaryText)
+                    .lineLimit(1)
+
+                Spacer()
+
+                if item.isFolder
+                {
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(AppColors.tertiaryText)
+                }
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 8)
+            .background(
+                ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)
+                    .fill(
+                        _isSelected
+                            ? AppColors.selectionBackground
+                            : Color.clear
+                    )
+            )
+            .overlay(
+                ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)
+                    .stroke(
+                        _isSelected
+                            ? AppColors.selectionBorder
+                            : Color.clear,
+                        lineWidth: 0.5
+                    )
+            )
+            .opacity(isDisabled ? 0.6 : 1.0)
+        }
     }
 }
-

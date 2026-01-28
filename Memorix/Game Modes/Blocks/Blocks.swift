@@ -48,6 +48,7 @@ struct BlocksView : SwiftUI.View
     private let blocksDAO = BlocksSessionDAO.shared
     @State private var database: Connection?
     @State private var answeredQuestions: [(question: Flashcard, isCorrect: Bool)] = []
+    @State private var answeredQuestionsHistory: [(question: Flashcard, isCorrect: Bool)] = []
     @State private var showQuestionPopup = false
     @State private var currentQuestion: Flashcard?
     @State private var userAnswer = ""
@@ -284,7 +285,9 @@ struct BlocksView : SwiftUI.View
         {
         case .correct:
             isAnswerCorrect = true
-            answeredQuestions.append( ( question : question, isCorrect : true ) )
+            let _entry = ( question : question, isCorrect : true )
+            answeredQuestions.append( _entry )
+            answeredQuestionsHistory.append( _entry )
             proceedWithCorrectAnswer()
             
         case .almost:
@@ -298,7 +301,9 @@ struct BlocksView : SwiftUI.View
             isAnswerCorrect = false
             // Reset AI verification when answer is marked incorrect
             aiVerificationResult = nil
-            answeredQuestions.append( ( question : question, isCorrect : false ) )
+            let _entry = ( question : question, isCorrect : false )
+            answeredQuestions.append( _entry )
+            answeredQuestionsHistory.append( _entry )
             proceedWithIncorrectAnswer()
         }
     }
@@ -419,9 +424,28 @@ struct BlocksView : SwiftUI.View
                                 index = index + 1
                             }
                         }
+                        // remove matching incorrect entries from history as well
+                        var historyIndex = 0
+                        while historyIndex < self.answeredQuestionsHistory.count
+                        {
+                            let answeredQuestion = self.answeredQuestionsHistory[historyIndex]
+                            let sameTerm = answeredQuestion.question.plainTerm == question.plainTerm
+                            let sameDefinition = answeredQuestion.question.plainDefinition == question.plainDefinition
+                            let isIncorrect = answeredQuestion.isCorrect == false
+                            
+                            if sameTerm && sameDefinition && isIncorrect
+                            {
+                                self.answeredQuestionsHistory.remove(at: historyIndex)
+                            }
+                            else
+                            {
+                                historyIndex = historyIndex + 1
+                            }
+                        }
                         // Add the question as correct
                         let correctAnswer = (question: question, isCorrect: true)
                         self.answeredQuestions.append(correctAnswer)
+                        self.answeredQuestionsHistory.append(correctAnswer)
                     }
                     // proceed with correct answer flow
                     self.proceedWithCorrectAnswer( )
@@ -512,7 +536,9 @@ struct BlocksView : SwiftUI.View
         isAnswerAlmost = true
         almostModalProcessed = true
         showAlmostModal = false
-        answeredQuestions.append((question: question, isCorrect: true))
+        let _entry = (question: question, isCorrect: true)
+        answeredQuestions.append(_entry)
+        answeredQuestionsHistory.append(_entry)
         
         Sound.correctAnswerBlocks()
         proceedWithCorrectAnswer()
@@ -527,12 +553,22 @@ struct BlocksView : SwiftUI.View
         isAnswerAlmost = false
         almostModalProcessed = true
         showAlmostModal = false
-        answeredQuestions.append((question: question, isCorrect: false))
+        let _entry = (question: question, isCorrect: false)
+        answeredQuestions.append(_entry)
+        answeredQuestionsHistory.append(_entry)
         
         proceedWithIncorrectAnswer()
     }
 
     // MARK: - Database Operations
+
+    // computes question totals for the session using history that is not cleared on commit
+    private func computeQuestionStats() -> (questionsCorrect: Int, questionsTotal: Int)
+    {
+        let _questionsTotal = answeredQuestionsHistory.count
+        let _questionsCorrect = answeredQuestionsHistory.filter { $0.isCorrect }.count
+        return (_questionsCorrect, _questionsTotal)
+    }
     
     // ensures flashcard is present in DB and returns its id
     private func ensureFlashcardId( for question : Flashcard ) -> Int64?
@@ -688,41 +724,16 @@ struct BlocksView : SwiftUI.View
     {
         commitAnsweredQuestions()
         
-        guard sessionStarted, !sessionEnded, let userId = sessionUserId, let setId = sessionSetId else
+        guard sessionStarted, !sessionEnded, sessionUserId != nil, sessionSetId != nil else
         {
             loadAndPresentSummary()
             showResults = true
             return
         }
         
-        sessionEnded = true
-        
-        let finalScore = gameState.getScore()
-        let placementJSON = placementTracker.toJSON()
-        
-        finishBlocksGame(
-            answeredQuestions: answeredQuestions,
-            database: database,
-            userId: userId,
-            setId: setId,
-            sessionStarted: sessionStarted,
-            sessionEnded: sessionEnded,
-            finalScore: finalScore,
-            blocksPlaced: blocksPlaced,
-            linesCleared: linesCleared,
-            hintsRemaining: hintsRemaining,
-            placementJSON: placementJSON,
-            blocksDAO: blocksDAO,
-            scheduler: scheduler
-        ) { success, newHighScore in
-            if success && newHighScore > self.highScore
-            {
-                self.highScore = newHighScore
-                self.isNewHighScore = true
-            }
-            self.loadAndPresentSummary()
-            self.showResults = true
-        }
+        // reuse the same end-session flow as the explicit End Session button
+        endSession( )
+        showResults = true
     }
 
     // queries DB for user statistics and populates summary
@@ -779,6 +790,7 @@ struct BlocksView : SwiftUI.View
         // Complete the Blocks session with current stats
         let currentScore = gameState.getScore()
         let placementJSON = placementTracker.toJSON()
+        let questionStats = computeQuestionStats()
         let result = blocksDAO.completeSession(
             userId: userId,
             setId: setId,
@@ -786,8 +798,8 @@ struct BlocksView : SwiftUI.View
             blocksPlaced: blocksPlaced,
             linesCleared: linesCleared,
             hintsUsed: 3 - hintsRemaining,
-            questionsCorrect: answeredQuestions.filter { $0.isCorrect }.count,
-            questionsTotal: answeredQuestions.count,
+            questionsCorrect: questionStats.questionsCorrect,
+            questionsTotal: questionStats.questionsTotal,
             placementData: placementJSON
         )
         
@@ -905,7 +917,7 @@ struct BlocksView : SwiftUI.View
                         .background(
                             ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)
                                 .fill( Color.clear )
-                                .glassEffect( .regular, in : .rect(cornerRadius: 10) )
+                                .glassEffect( .regular, in : .rect(cornerRadius: 20) )
                         )
                         
                         VStack( spacing : 2 )
@@ -931,7 +943,7 @@ struct BlocksView : SwiftUI.View
                         .background(
                             ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)
                                 .fill( Color.clear )
-                                .glassEffect( .regular, in : .rect(cornerRadius: 10) )
+                                .glassEffect( .regular, in : .rect(cornerRadius: 20) )
                         )
                     }
                     Button( action: { requestHint() } )
@@ -1075,6 +1087,7 @@ struct BlocksView : SwiftUI.View
                     // complete session but don't check achievements (user quit, didn't finish)
                     let currentScore = gameState.getScore()
                     let placementJSON = placementTracker.toJSON()
+                    let questionStats = computeQuestionStats()
                     let _ = blocksDAO.completeSession(
                         userId: userId,
                         setId: setId,
@@ -1082,8 +1095,8 @@ struct BlocksView : SwiftUI.View
                         blocksPlaced: blocksPlaced,
                         linesCleared: linesCleared,
                         hintsUsed: 3 - hintsRemaining,
-                        questionsCorrect: answeredQuestions.filter { $0.isCorrect }.count,
-                        questionsTotal: answeredQuestions.count,
+                        questionsCorrect: questionStats.questionsCorrect,
+                        questionsTotal: questionStats.questionsTotal,
                         placementData: placementJSON
                     )
                     
@@ -1448,7 +1461,7 @@ struct BlocksView : SwiftUI.View
                                                 .padding( .vertical, 10 )
                                                 .background(
                                                     ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                                                        .fill( Color.clear )
-                                                        .glassEffect( .regular, in : .rect(cornerRadius: 10) )
+                                                        .glassEffect( .regular, in : .rect(cornerRadius: 20) )
                                                 )
                                                 .overlay(
                                                     ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                                                        .stroke( AppColors.accentColor.opacity( 0.4 ), lineWidth : 1 )

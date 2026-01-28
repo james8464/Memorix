@@ -183,7 +183,7 @@ private struct CalendarView: SwiftUI.View
             .padding(18)
         .background(
                 ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                .fill(Color.clear)
-                    .glassEffect(.regular, in: .rect(cornerRadius: 14))
+                    .glassEffect(.regular, in: .rect(cornerRadius: 20))
                 .overlay(
                         ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                        .stroke(AppColors.borderColor, lineWidth: 1)
                 )
@@ -1038,4 +1038,3 @@ struct DueCardSetInfo: Identifiable
     let name: String
     let dueCount: Int
 }
-

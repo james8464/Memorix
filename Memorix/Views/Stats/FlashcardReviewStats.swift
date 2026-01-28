@@ -1,4 +1,5 @@
 import Foundation
+import SQLite
 
 // manages flashcard review statistics and analytics data for the view
 final class FlashcardReviewStatsViewModel: ObservableObject
@@ -134,6 +135,52 @@ final class FlashcardReviewStatsViewModel: ObservableObject
     // returns user id and set id when available
     private func getUserIdAndSetId() -> (userId: Int64, setId: Int64)?
     {
-        return nil
+        guard let _username: String = UserSession.currentUsername else
+        {
+            return nil
+        }
+
+        do
+        {
+            try DatabaseManager.ensureDatabaseExists()
+        }
+        catch
+        {
+            return nil
+        }
+
+        guard let _db: Connection = try? Connection(DatabaseManager.databaseURL.path) else
+        {
+            return nil
+        }
+
+        let _userSql: String = """
+        SELECT id
+        FROM users
+        WHERE username = ?
+        LIMIT 1
+        """
+
+        let _userStatement = try? _db.prepare(_userSql, [_username])
+        let _userRow = _userStatement?.makeIterator().next()
+
+        guard let _userIdValue = _userRow?.first as? Int64 else
+        {
+            return nil
+        }
+
+        let _setSql: String = """
+        SELECT id
+        FROM flashcard_sets
+        WHERE user_id = ?
+        ORDER BY id DESC
+        LIMIT 1
+        """
+
+        let _setStatement = try? _db.prepare(_setSql, [_userIdValue])
+        let _setRow = _setStatement?.makeIterator().next()
+        let _setId: Int64 = (_setRow?.first as? Int64) ?? 0
+
+        return (_userIdValue, _setId)
     }
 }

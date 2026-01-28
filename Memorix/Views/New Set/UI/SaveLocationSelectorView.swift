@@ -62,21 +62,21 @@ public struct SaveLocationSelectorView: View
             )
         }
 
-        return _components
+        return Array(_components.dropFirst())
     }
 
     public var body: some View
     {
-        VStack(spacing: 0)
+        VStack(spacing: 16)
         {
-            columnBrowserView
-                .frame(maxHeight: .infinity)
+            header
+            
+            browserCard
             
             footer
-                .padding(.horizontal, 32)
-                .padding(.bottom, 24)
         }
-        .frame(minWidth: 600, minHeight: 500, idealHeight: 560)
+        .padding(24)
+        .frame(minWidth: 640, minHeight: 520, idealHeight: 580)
         .background(
             ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)
                 .fill(AppColors.popupBackground)
@@ -88,8 +88,71 @@ public struct SaveLocationSelectorView: View
                 )
         )
         .overlay(
-            ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)                .stroke(AppColors.borderColor, lineWidth: 1)
+            ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)
+                .stroke(AppColors.borderColor, lineWidth: 1)
         )
+    }
+
+    private var header: some View
+    {
+        HStack(alignment: .top)
+        {
+            VStack(alignment: .leading, spacing: 6)
+            {
+                Text("Choose Save Location")
+                    .font(.title2.weight(.semibold))
+                    .foregroundStyle(AppColors.primaryText)
+                
+                Text("Select a folder to save this set.")
+                    .font(.subheadline)
+                    .foregroundStyle(AppColors.secondaryText)
+            }
+            
+            Spacer()
+            
+            selectedFolderChip
+        }
+    }
+
+    private var selectedFolderChip: some View
+    {
+        HStack(spacing: 8)
+        {
+            Image(systemName: "folder.fill")
+                .font(.system(size: 13, weight: .medium))
+                .foregroundStyle(AppColors.primaryText)
+            
+            Text(selectedFolderName)
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(AppColors.primaryText)
+                .lineLimit(1)
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 6)
+        .background(
+            ConcentricRectangle(corners: .concentric(minimum: 18), isUniform: true)
+                .fill(AppColors.selectionBackground.opacity(0.6))
+        )
+        .overlay(
+            ConcentricRectangle(corners: .concentric(minimum: 18), isUniform: true)
+                .stroke(AppColors.selectionBorder, lineWidth: 0.6)
+        )
+        .frame(maxWidth: 220, alignment: .trailing)
+    }
+    
+    private var browserCard: some View
+    {
+        VStack(spacing: 0)
+        {
+            columnBrowserView
+                .frame(maxHeight: .infinity)
+            
+            Rectangle()
+                .fill(AppColors.dividerColor)
+                .frame(height: 1)
+            
+            pathBar
+        }
     }
 
     private var columnBrowserView: some View
@@ -121,8 +184,8 @@ public struct SaveLocationSelectorView: View
                         .id("col-\(_index + 1)")
                     }
                 }
-                .padding(.horizontal, 20)
-                .padding(.vertical, 20)
+                .padding(.horizontal, 16)
+                .padding(.vertical, 16)
             }
             .onChange(of: selectionPath)
             { _, _path in
@@ -141,6 +204,59 @@ public struct SaveLocationSelectorView: View
                     }
                 }
             }
+        }
+    }
+
+    private var pathBar: some View
+    {
+        ScrollView(.horizontal, showsIndicators: false)
+        {
+            HStack(spacing: 8)
+            {
+                ForEach(Array(displayPath.enumerated()), id: \.offset)
+                { _index, _folder in
+                    Button(action:
+                    {
+                        navigateToPathIndex(_index)
+                    })
+                    {
+                        HStack(spacing: 6)
+                        {
+                            Image(systemName: _index == 0 ? "person.crop.circle" : "folder")
+                                .font(.system(size: 12, weight: .medium))
+                            
+                            Text(_folder.lastPathComponent)
+                                .font(.subheadline.weight(.semibold))
+                                .lineLimit(1)
+                        }
+                        .foregroundStyle(
+                            _index == displayPath.count - 1
+                                ? AppColors.primaryText
+                                : AppColors.textOpacity80
+                        )
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 6)
+                        .background(
+                            ConcentricRectangle(corners: .concentric(minimum: 18), isUniform: true)
+                                .fill(
+                                    _index == displayPath.count - 1
+                                        ? AppColors.selectionBackground.opacity(0.5)
+                                        : Color.clear
+                                )
+                        )
+                    }
+                    .buttonStyle(.plain)
+                    
+                    if _index < displayPath.count - 1
+                    {
+                        Image(systemName: "chevron.right")
+                            .font(.system(size: 10, weight: .semibold))
+                            .foregroundStyle(AppColors.textOpacity50)
+                    }
+                }
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 10)
         }
     }
     
@@ -197,6 +313,31 @@ public struct SaveLocationSelectorView: View
                 }
             }
         )
+    }
+
+    private var displayPath: [URL]
+    {
+        [rootURL] + selectionPath
+    }
+    
+    private var selectedFolderName: String
+    {
+        let _folder = selectedFolder ?? selectionPath.last ?? rootURL
+        return _folder.lastPathComponent
+    }
+    
+    private func navigateToPathIndex(_ index: Int)
+    {
+        if index == 0
+        {
+            selectionPath = []
+            selectedFolder = nil
+            return
+        }
+        
+        let _newPath = Array(selectionPath.prefix(index))
+        selectionPath = _newPath
+        selectedFolder = _newPath.last
     }
     
     private struct ColumnList: View
@@ -269,7 +410,7 @@ public struct SaveLocationSelectorView: View
                 }
             }
             .frame(width: columnWidth)
-            .background(AppColors.cardBackground.opacity(0.3))
+            .background(AppColors.cardBackground.opacity(0.25))
             .clipShape(ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true))
         }
     }
@@ -311,14 +452,16 @@ public struct SaveLocationSelectorView: View
             .padding(.horizontal, 12)
             .padding(.vertical, 8)
             .background(
-                ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                    .fill(
+                ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)
+                    .fill(
                         isSelected 
                             ? AppColors.selectionBackground 
                             : Color.clear
                     )
             )
             .overlay(
-                ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                    .stroke(
+                ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)
+                    .stroke(
                         isSelected 
                             ? AppColors.selectionBorder 
                             : Color.clear,
@@ -347,25 +490,11 @@ public struct SaveLocationSelectorView: View
 
             Button(action:
             {
-                let _currentFolder = selectionPath.last ?? rootURL
-                withAnimation(.easeInOut(duration: 0.15))
-                {
-                    selectedFolder = _currentFolder
-                }
-            })
-            {
-                Text("Select Current")
-            }
-            .buttonStyle(.bordered)
-            .controlSize(.large)
-
-            Button(action:
-            {
                 let _targetFolder = selectedFolder ?? selectionPath.last ?? rootURL
                 onConfirm(_targetFolder)
             })
             {
-                Text("Choose")
+                Text("Save")
             }
             .buttonStyle(.borderedProminent)
             .controlSize(.large)
@@ -418,6 +547,10 @@ public struct SaveLocationSelectorView: View
             { _url in
                 _url.path.hasPrefix(rootURL.path)
             }
+            .filter
+            { _url in
+                _url.lastPathComponent != "userSettings"
+            }
             .sorted
             {
                 $0.lastPathComponent.localizedCaseInsensitiveCompare(
@@ -426,43 +559,6 @@ public struct SaveLocationSelectorView: View
             }
     }
 
-    private func pathComponents(
-        from root: URL,
-        to dest: URL
-    ) -> [URL]
-    {
-        let _rootPath = root.standardizedFileURL.path
-        let _destPath = dest.standardizedFileURL.path
-
-        guard _destPath.hasPrefix(_rootPath) else
-        {
-            return [root]
-        }
-
-        var _components: [URL] = [root]
-        let _rootComponents = _rootPath
-            .components(separatedBy: "/")
-            .filter { !$0.isEmpty }
-
-        let _destComponents = _destPath
-            .components(separatedBy: "/")
-            .filter { !$0.isEmpty }
-
-        for _i in _rootComponents.count..<_destComponents.count
-        {
-            let _newPath = "/" + _destComponents[0..._i]
-                .joined(separator: "/")
-
-            _components.append(
-                URL(
-                    fileURLWithPath: _newPath,
-                    isDirectory: true
-                )
-            )
-        }
-
-        return _components
-    }
 }
 
 struct SaveLocationSelectorView_Previews: PreviewProvider

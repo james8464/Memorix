@@ -133,6 +133,8 @@ extension MemoryLadder
     // start new batch
     func generateNewBatch()
     {
+        resetRoundStateForNewBatch()
+
         let _level = currentLevelData
         let _requestedBatchSize = min(
             _level.batchSize,
@@ -251,6 +253,18 @@ extension MemoryLadder
     // start countdown timer
     func startTimer()
     {
+        scheduleRoundTimer()
+    }
+
+    // resume countdown timer
+    func resumeTimer()
+    {
+        scheduleRoundTimer()
+    }
+
+    // schedules the round timer (used by both start and resume)
+    private func scheduleRoundTimer()
+    {
         timer?.invalidate()
         isTimerRunning = false
 
@@ -279,35 +293,27 @@ extension MemoryLadder
         isTimerRunning = true
     }
 
-    // resume countdown timer
-    func resumeTimer()
+    // reset per-round state before generating a new batch
+    private func resetRoundStateForNewBatch()
     {
+        // clear any prior round completion state so the next round can persist and show results
+        hasPersistedThisRound = false
+        showResults = false
+        showSaveError = false
+        saveErrorMessage = ""
+
+        roundSummary = nil
+        roundResult = nil
+        roundScore = 0.0
+
+        selectedAnswerIndex = nil
+        isAnswerCorrect = nil
+        answerOptions = []
+
         timer?.invalidate()
         isTimerRunning = false
-
-        timer = Timer.scheduledTimer(
-            withTimeInterval: 0.5,
-            repeats: true
-        )
-        {
-            _ in
-            if self.timeRemaining > 0
-            {
-                self.timeRemaining = max(0, self.timeRemaining - 0.5)
-            }
-            else
-            {
-                guard let _currentCard = self.currentCard,
-                _currentCard.isCorrect == nil
-                else
-                {
-                    return
-                }
-                self.submitAnswer(isCorrect: false)
-            }
-        }
-
-        isTimerRunning = true
+        timeRemaining = 0
+        currentCardStartTime = nil
     }
 
     // pause timer on background
@@ -485,7 +491,6 @@ extension MemoryLadder
         roundResult = _summary.result
         let _levelUsed = currentLevel
 
-
         switch roundResult
         {
         case .promote:
@@ -585,15 +590,6 @@ extension MemoryLadder
             summary: _summary,
             levelUsed: currentLevel
         )
-    }
-
-
-    struct Sm2Snapshot
-    {
-        let nextDueAt: Double
-        let intervalDays: Double
-        let easeFactor: Double
-        let lastReviewed: Double
     }
 
     // load and return SM-2 progress data for a user and flashcard set
@@ -730,24 +726,6 @@ extension MemoryLadder
     {
         let _fmt = ISO8601DateFormatter()
         return _fmt.date(from: s)
-    }
-
-    // map SM-2 quality value from int to evaluation for scheduling
-    private func evaluationFromQuality(_ q: Int) -> Evaluation
-    {
-        switch q
-        {
-        case 5:
-            return Evaluation(score: .perfect)
-        case 4:
-            return Evaluation(score: .good)
-        case 3:
-            return Evaluation(score: .hard)
-        case 2:
-            return Evaluation(score: .nearMiss)
-        default:
-            return Evaluation(score: .blackout)
-        }
     }
 
     // abort a round, optionally persisting results if any progress was made
@@ -1669,6 +1647,3 @@ extension MemoryLadder
     }
 
 }
-
-
-

@@ -40,6 +40,15 @@ struct SetDetailView: SwiftUI.View
     {
         return Color(NSColor.secondaryLabelColor)
     }
+    
+    private var isSetLocked: Bool
+    {
+        guard let _username = UserSession.currentUsername else
+        {
+            return false
+        }
+        return ItemLockManager.isLocked(itemType: "set", itemName: set.name, username: _username)
+    }
 
     var body: some SwiftUI.View
     {
@@ -139,13 +148,24 @@ struct SetDetailView: SwiftUI.View
             }
             ZStack
             {
-                ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)                    .fill(.ultraThinMaterial)
+                ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)
+                    .fill(.ultraThinMaterial)
                     .overlay(
-                        ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)                            .stroke(AppColors.borderColor, lineWidth: 1)
+                        ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)
+                            .stroke(AppColors.borderColor, lineWidth: 1)
                     )
                 VStack(spacing: 10)
                 {
-                    if let _term = model.firstTerm, let _def = model.firstDefinition, (model.cardsCount ?? 0) > 0
+                    if isSetLocked
+                    {
+                        Image(systemName: "lock.fill")
+                            .font(.system(size: 22, weight: .semibold))
+                            .foregroundStyle(previewSecondary)
+                        Text("This set is protected")
+                            .font(.headline.weight(.semibold))
+                            .foregroundStyle(previewSecondary)
+                    }
+                    else if let _term = model.firstTerm, let _def = model.firstDefinition, (model.cardsCount ?? 0) > 0
                     {
                         Text(forceForegroundColor(_term, to: previewText))
                             .multilineTextAlignment(.center)

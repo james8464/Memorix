@@ -941,7 +941,7 @@ struct TicTacToeView: SwiftUI.View
                                                 .padding(.vertical, 10)
                                                 .background(
                                                     ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                                                        .fill(Color.clear)
-                                                        .glassEffect(.regular, in: .rect(cornerRadius: 10))
+                                                        .glassEffect(.regular, in: .rect(cornerRadius: 20))
                                                 )
                                                 .overlay(
                                                     ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                                                        .stroke(AppColors.accentColor.opacity(0.4), lineWidth: 1)
@@ -1049,7 +1049,8 @@ struct TicTacToeView: SwiftUI.View
                     .fill(AppColors.popupBackground)
             )
             .overlay(
-                ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true)                    .stroke(AppColors.strongBorderColor, lineWidth: 1)
+                ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)
+                    .stroke(AppColors.strongBorderColor, lineWidth: 1)
             )
             .frame(maxWidth: 420)
             .shadow(color: AppColors.shadowColor, radius: 20, x: 0, y: 10)

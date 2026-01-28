@@ -1,4 +1,3 @@
-// memory ladder sessions + rounds (sqlite)
 
 import Foundation
 import SQLite
@@ -90,11 +89,11 @@ final class LadderSessionDao
             
             // find an active session
             let _sqlSelect = """
-SELECT id
-FROM ladder_sessions
-WHERE user_id=? AND set_id=? AND ended_at IS NULL
-LIMIT 1;
-"""
+            SELECT id
+            FROM ladder_sessions
+            WHERE user_id=? AND set_id=? AND ended_at IS NULL
+            LIMIT 1;
+            """
             var _existingId: Int64 = 0
             let _selectStmt = try? _db.prepare(_sqlSelect, userId, setId)
             if let _row = _selectStmt?.makeIterator().next()
@@ -420,11 +419,11 @@ LIMIT 1;
         
         // find an active session
         let _sqlSelect = """
-SELECT id
-FROM ladder_sessions
-WHERE user_id=? AND set_id=? AND ended_at IS NULL
-LIMIT 1;
-"""
+        SELECT id
+        FROM ladder_sessions
+        WHERE user_id=? AND set_id=? AND ended_at IS NULL
+        LIMIT 1;
+        """
         var _rowId: Int64 = 0
         let _selectStmt = try? _db.prepare(_sqlSelect, userId, setId)
         if let _row = _selectStmt?.makeIterator().next()
@@ -484,11 +483,11 @@ LIMIT 1;
             
         // find an active session
         let _sqlSelect = """
-SELECT id
-FROM ladder_sessions
-WHERE user_id=? AND set_id=? AND ended_at IS NULL
-LIMIT 1;
-"""
+        SELECT id
+        FROM ladder_sessions
+        WHERE user_id=? AND set_id=? AND ended_at IS NULL
+        LIMIT 1;
+        """
             var _rowId: Int64 = 0
             let _selectStmt = try? _db.prepare(_sqlSelect, userId, setId)
             if let _row = _selectStmt?.makeIterator().next()
@@ -568,11 +567,11 @@ LIMIT 1;
         // find an active session
         var _sessionId: Int64 = 0
         let _sqlSelect = """
-SELECT id, total_rounds, highest_level_reached, total_score
-FROM ladder_sessions
-WHERE user_id=? AND set_id=? AND ended_at IS NULL
-LIMIT 1;
-"""
+        SELECT id, total_rounds, highest_level_reached, total_score
+        FROM ladder_sessions
+        WHERE user_id=? AND set_id=? AND ended_at IS NULL
+        LIMIT 1;
+        """
         let _selectStmt = try? _db.prepare(_sqlSelect, userId, setId)
         if let _row = _selectStmt?.makeIterator().next()
         {
@@ -584,11 +583,6 @@ LIMIT 1;
             {
                 _sessionId = Int64(_id)
             }
-        }
-        else
-        {
-            let _msg = "failed to query session"
-            return rollback(_msg: _msg)
         }
         
         if _sessionId == 0
@@ -657,11 +651,11 @@ LIMIT 1;
         }
         // insert the round items
         let _sqlItemInsert = """
-INSERT INTO ladder_round_items (
-    id, round_id, flashcard_id, response_time_seconds, is_correct,
-    difficulty, sm2_quality_q
-) VALUES (?, ?, ?, ?, ?, ?, ?);
-"""
+        INSERT INTO ladder_round_items (
+            id, round_id, flashcard_id, response_time_seconds, is_correct,
+            difficulty, sm2_quality_q
+        ) VALUES (?, ?, ?, ?, ?, ?, ?);
+        """
         let _scheduler = SM2Scheduler()
         var _itemsInserted = 0
         var _flashcardsUpdated = 0

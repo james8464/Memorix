@@ -251,8 +251,7 @@ LIMIT 1;
     // prepare the list of questions for the quiz
     func prepareQuestions()
     {
-        var _availableCards = session.cards
-        let _desiredQuestionCount = session.totalQuestions
+        let _availableCards = session.cards
         
         if _availableCards.isEmpty
         {
@@ -262,15 +261,7 @@ LIMIT 1;
             self.optionsForEachQuestion = []
             return
         }
-        
-        let _questionsToUse = min(_desiredQuestionCount, _availableCards.count)
-        
-        if _availableCards.count > _questionsToUse
-        {
-            _availableCards.shuffle()
-            _availableCards = Array(_availableCards.prefix(_questionsToUse))
-        }
-        
+
         self.questionOrder = _availableCards
         
         // preload all media for selected questions
@@ -1086,4 +1077,3 @@ LIMIT 1;
         }
     }
 }
-

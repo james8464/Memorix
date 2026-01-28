@@ -251,9 +251,6 @@ private extension UnifiedSearchBar
                         }
                     }
                 }
-                                Divider()
-                                    .overlay(Color.white.opacity(0.06))
-                                    .padding(.leading, 52)
                             }
                         }
                         .padding(.vertical, 4)

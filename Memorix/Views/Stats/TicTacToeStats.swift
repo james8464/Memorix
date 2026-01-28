@@ -142,40 +142,62 @@ final class TicTacToeStatsViewModel: ObservableObject
 
     private func getUserIdAndSetId() -> (userId: Int64, setId: Int64)?
     {
-        guard let _username = UserSession.currentUsername else
+        guard let _username: String = UserSession.currentUsername else
         {
             return nil
         }
 
         do
         {
-            _ = try DatabaseManager.ensureDatabaseExists()
-
-            guard let _db = try? Connection(DatabaseManager.databaseURL.path) else
-            {
-                return nil
-            }
-
-            var _userId: Int64 = 0
-
-            if let row = (try? _db.prepare("SELECT id FROM users WHERE username = ? LIMIT 1;", [_username]))?.makeIterator().next()
-            {
-                if let id = row[0] as? Int64
-                {
-                    _userId = id
-                }
-                else if let id = row[0] as? Int
-                {
-                    _userId = Int64(id)
-                }
-            }
-
-            let _setId = selectedSetId ?? 1
-            return (userId: _userId, setId: Int64(_setId))
+            try DatabaseManager.ensureDatabaseExists()
         }
         catch
         {
             return nil
         }
+
+        guard let _db: Connection = try? Connection(DatabaseManager.databaseURL.path) else
+        {
+            return nil
+        }
+
+        let _userSql: String = """
+        SELECT id
+        FROM users
+        WHERE username = ?
+        LIMIT 1
+        """
+
+        let _userStatement = try? _db.prepare(_userSql, [_username])
+        let _userRow = _userStatement?.makeIterator().next()
+
+        guard let _userIdValue = _userRow?.first as? Int64 else
+        {
+            return nil
+        }
+
+        let _setSql: String = """
+        SELECT id
+        FROM flashcard_sets
+        WHERE user_id = ?
+        ORDER BY id DESC
+        LIMIT 1
+        """
+
+        let _setStatement = try? _db.prepare(_setSql, [_userIdValue])
+        let _setRow = _setStatement?.makeIterator().next()
+        let _latestSetId: Int64 = (_setRow?.first as? Int64) ?? 0
+
+        let _resolvedSetId: Int64
+        if let _selectedSetId: Int = selectedSetId
+        {
+            _resolvedSetId = Int64(_selectedSetId)
+        }
+        else
+        {
+            _resolvedSetId = _latestSetId
+        }
+
+        return (_userIdValue, _resolvedSetId)
     }
 }

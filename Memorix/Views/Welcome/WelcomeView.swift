@@ -52,7 +52,11 @@ struct WelcomeView: View {
                 Spacer()
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .onChange(of: viewModel.shouldNavigateToLogin) { shouldNav in if shouldNav { currentScreen = .login } }
+            .onChange(of: viewModel.shouldNavigateToLogin) { _, shouldNav in
+                if shouldNav {
+                    currentScreen = .login
+                }
+            }
             .onReceive(Timer.publish(every: 1.0 / 30.0, on: .main, in: .common).autoconnect()) { _ in animationPhase += 0.015 }
         }
     }

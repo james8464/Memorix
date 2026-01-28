@@ -183,20 +183,34 @@ public final class SM2: SpacedRepetitionAlgorithm
         {
             return 1
         }
-        
+
+        // use a base interval from the current streak
+        var _interval: Double = 1.0
+
         switch lastReview.correctStreak
         {
         case 0:
-            return 1
+            _interval = 1
 
         case 1:
-            return 6
+            _interval = 6
 
         default:
             let _base = max(1.0, lastReview.intervalDays)
             let _multiplied = _base * easeFactor
-            let _next = ceil(_multiplied)
-            return _next
+            _interval = ceil(_multiplied)
         }
+
+        // reduce the interval when the review was late
+        let _lateness = max(0.0, currentEvaluation.lateness)
+        if _lateness <= 0
+        {
+            return _interval
+        }
+
+        let _maxPenalty = _interval * 0.5
+        let _penalty = min(_maxPenalty, _lateness)
+        let _adjusted = max(1.0, _interval - _penalty)
+        return ceil(_adjusted)
     }
 }

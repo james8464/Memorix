@@ -396,23 +396,6 @@ struct SetPersistence
         
         _ = try? _db.run("PRAGMA foreign_keys = ON;")
 
-        // get the set ID from the file path
-        var _setId: Int64 = 0
-        do
-        {
-            _setId = try fetchSetId(forFilePath: fileURL.path, db: _db) ?? 0
-        }
-        catch
-        {
-            return
-        }
-        
-        // if we can't find the set, nothing to sync
-        if _setId == 0
-        {
-            return
-        }
-
         // read and parse the JSON file
         var _data: Data
         do
@@ -441,7 +424,15 @@ struct SetPersistence
             return
         }
 
-        guard let _cardsArray = _dictionary["cards"] as? [[String: Any]] else
+        // resolve set name from json (fallback to filename)
+        let _jsonSetName = (_dictionary["name"] as? String)?
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        let _fallbackSetName = fileURL.deletingPathExtension().lastPathComponent
+        let _resolvedSetName = (_jsonSetName?.isEmpty == false) ? _jsonSetName! : _fallbackSetName
+
+        // extract cards in a tolerant way
+        let _cardsAny = (_dictionary["cards"] as? [Any]) ?? []
+        if _cardsAny.isEmpty
         {
             return
         }
@@ -449,8 +440,13 @@ struct SetPersistence
         // extract term-definition pairs from the JSON
         var _newPairs: [(String, String)] = []
         
-        for _card in _cardsArray
+        for _cardAny in _cardsAny
         {
+            guard let _card = _cardAny as? [String: Any] else
+            {
+                continue
+            }
+
             // get the term from the card
             var _rawTerm = ""
             if let _termValue = _card["term"] as? String
@@ -474,6 +470,43 @@ struct SetPersistence
             {
                 _newPairs.append((_cleanTerm, _cleanDefinition))
             }
+        }
+
+        // nothing to sync if we have no valid term/definition pairs
+        if _newPairs.isEmpty
+        {
+            return
+        }
+
+        // get (or create) the set ID from the file path
+        var _setId: Int64 = 0
+        do
+        {
+            _setId = try fetchSetId(forFilePath: fileURL.path, db: _db) ?? 0
+        }
+        catch
+        {
+            _setId = 0
+        }
+
+        // if we can't find the set, attempt to create it and refetch
+        if _setId == 0
+        {
+            dbInsertSetRecord(fileURL: fileURL, setName: _resolvedSetName, username: username)
+            do
+            {
+                _setId = try fetchSetId(forFilePath: fileURL.path, db: _db) ?? 0
+            }
+            catch
+            {
+                _setId = 0
+            }
+        }
+
+        // if we still can't find the set, nothing to sync
+        if _setId == 0
+        {
+            return
         }
 
         var _existingMap: [String: [Int64]] = [:]

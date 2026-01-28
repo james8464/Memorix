@@ -72,161 +72,19 @@ final class HomeViewModel: ObservableObject
 
                 _ = try? _db.run("PRAGMA foreign_keys = ON;")
 
-                // finds the user id for the current username
-                let _userIdSQL: String =
-                """
-                SELECT id
-                FROM users
-                WHERE username = ?
-                LIMIT 1;
-                """
-
-                var _userId: Int64 = 0
-
-                if let _row = (try? _db.prepare(_userIdSQL, [_username]))?.makeIterator().next()
-                {
-                    let _rawId = _row[0]
-
-                    if let _id = _rawId as? Int64
-                    {
-                        _userId = _id
-                    }
-                    else if let _id = _rawId as? Int
-                    {
-                        _userId = Int64(_id)
-                    }
-                }
-
-                // blocks queries when the user id was not found
-                guard _userId != 0 else
+                // resolve the user id once
+                guard let _userId = self.resolveUserId(db: _db, username: _username) else
                 {
                     return
                 }
 
-                // fetches all sets belonging to the user
-                let _setsSQL: String =
-                """
-                SELECT id, name
-                FROM flashcard_sets
-                WHERE user_id = ?;
-                """
-
-                var _allSets: [(id: Int64, name: String)] = []
-
-                if let _stmt = try? _db.prepare(_setsSQL, [_userId])
-                {
-                    for _row in _stmt
-                    {
-                        let _rawId = _row[0]
-                        let _rawName = _row[1]
-
-                        let _id: Int64?
-                        if let _v = _rawId as? Int64 { _id = _v }
-                        else if let _v = _rawId as? Int { _id = Int64(_v) }
-                        else { _id = nil }
-
-                        guard let _setId = _id, let _name = _rawName as? String else
-                        {
-                            continue
-                        }
-
-                        _allSets.append((id: _setId, name: _name))
-                    }
-                }
-
-                // uses iso8601 strings to compare due dates
-                let _now: String = ISO8601DateFormatter().string(from: Date())
-
-                var _sets: [DueCardSetInfo] = []
-
-                // checks each set to find how many cards are due
-                for _set in _allSets
-                {
-                    // collects flashcard ids for the current set
-                    let _flashcardsSQL: String =
-                    """
-                    SELECT id
-                    FROM flashcards
-                    WHERE set_id = ?;
-                    """
-
-                    var _flashcardIds: [Int64] = []
-
-                    if let _stmt = try? _db.prepare(_flashcardsSQL, [_set.id])
-                    {
-                        for _row in _stmt
-                        {
-                            let _rawId = _row[0]
-
-                            if let _id = _rawId as? Int64
-                            {
-                                _flashcardIds.append(_id)
-                            }
-                            else if let _id = _rawId as? Int
-                            {
-                                _flashcardIds.append(Int64(_id))
-                            }
-                        }
-                    }
-
-                    // counts cards that are due now or missing progress
-                    let _progressSQL: String =
-                    """
-                    SELECT next_due_at
-                    FROM flashcard_progress
-                    WHERE user_id = ? AND flashcard_id = ?
-                    LIMIT 1;
-                    """
-
-                    var _dueCount: Int64 = 0
-
-                    // checks each card for a due date or missing progress
-                    for _flashcardId in _flashcardIds
-                    {
-                        if let _row = (try? _db.prepare(_progressSQL, [_userId, _flashcardId]))?.makeIterator().next()
-                        {
-                            let _rawDue = _row[0]
-
-                            if let _dueAt = _rawDue as? String
-                            {
-                                if _dueAt <= _now
-                                {
-                                    _dueCount += 1
-                                }
-                            }
-                            else
-                            {
-                                _dueCount += 1
-                            }
-                        }
-                        else
-                        {
-                            _dueCount += 1
-                        }
-                    }
-
-                    // keeps only sets that have at least one due card
-                    if _dueCount > 0
-                    {
-                        _sets.append(DueCardSetInfo(id: Int(_set.id), name: _set.name, dueCount: Int(_dueCount)))
-                    }
-                }
-
-                // sorts sets by due count and then alphabetically
-                _sets.sort
-                {
-                    if $0.dueCount != $1.dueCount
-                    {
-                        return $0.dueCount > $1.dueCount
-                    }
-
-                    return $0.name.lowercased() < $1.name.lowercased()
-                }
+                // compute due counts using the same logic as the dashboard widget
+                let _dueStats = self.computeDueStats(db: _db, userId: _userId)
 
                 // publishes the final list to the ui
                 DispatchQueue.main.async
                 {
-                    self.setsWithDueCards = _sets
+                    self.setsWithDueCards = _dueStats.setsWithDueCards
                 }
             }
             catch
@@ -332,82 +190,15 @@ final class HomeViewModel: ObservableObject
 
             _ = try? _db.run("PRAGMA foreign_keys = ON;")
 
-            // finds the user id for the current username
-            let _userIdSQL: String =
-            """
-            SELECT id
-            FROM users
-            WHERE username = ?
-            LIMIT 1;
-            """
-
-            var _userId: Int64 = 0
-
-            if let _row = (try? _db.prepare(_userIdSQL, [_username]))?.makeIterator().next()
-            {
-                let _rawId = _row[0]
-
-                if let _id = _rawId as? Int64
-                {
-                    _userId = _id
-                }
-                else if let _id = _rawId as? Int
-                {
-                    _userId = Int64(_id)
-                }
-            }
-
-            // blocks queries when the user id was not found
-            guard _userId != 0 else
+            // resolve the user id once
+            guard let _userId = resolveUserId(db: _db, username: _username) else
             {
                 return nil
             }
 
-            // collects due cards based on progress rows
-            // collects flashcards that are due now
-            var _dueFlashcardIds: Set<Int64> = []
-            let _now: String = ISO8601DateFormatter().string(from: Date())
-
-            let _progressSQL: String =
-            """
-            SELECT flashcard_id, next_due_at
-            FROM flashcard_progress
-            WHERE user_id = ?;
-            """
-
-            if let _stmt = try? _db.prepare(_progressSQL, [_userId])
-            {
-                for _row in _stmt
-                {
-                    let _rawId = _row[0]
-                    let _rawDue = _row[1]
-
-                    let _id: Int64?
-                    if let _v = _rawId as? Int64 { _id = _v }
-                    else if let _v = _rawId as? Int { _id = Int64(_v) }
-                    else { _id = nil }
-
-                    guard let _flashcardId = _id else
-                    {
-                        continue
-                    }
-
-                    if let _dueAt = _rawDue as? String
-                    {
-                        if _dueAt <= _now
-                        {
-                            _dueFlashcardIds.insert(_flashcardId)
-                        }
-                    }
-                    else
-                    {
-                        _dueFlashcardIds.insert(_flashcardId)
-                    }
-                }
-            }
-
-            // converts the due set to a count
-            let _dueToday: Int64 = Int64(_dueFlashcardIds.count)
+            // compute due counts using the same logic as the due-cards detail sheet
+            let _dueStats = computeDueStats(db: _db, userId: _userId)
+            let _dueToday: Int64 = Int64(_dueStats.dueToday)
 
             // builds a set of all flashcards in the user account
             var _newCards: Int64 = 0
@@ -566,6 +357,137 @@ final class HomeViewModel: ObservableObject
         }
     }
 
+    // resolves the user id for a username using an existing db connection
+    private func resolveUserId(db: Connection, username: String) -> Int64?
+    {
+        let _userIdSQL: String =
+        """
+        SELECT id
+        FROM users
+        WHERE username = ?
+        LIMIT 1;
+        """
+
+        guard let _row = (try? db.prepare(_userIdSQL, [username]))?.makeIterator().next()
+        else
+        {
+            return nil
+        }
+
+        let _rawId = _row[0]
+
+        if let _id = _rawId as? Int64
+        {
+            return _id
+        }
+        if let _id = _rawId as? Int
+        {
+            return Int64(_id)
+        }
+
+        return nil
+    }
+
+    // computes due-today totals and per-set due counts using consistent logic
+    private func computeDueStats(db: Connection, userId: Int64) -> (dueToday: Int, setsWithDueCards: [DueCardSetInfo])
+    {
+        let _now: String = ISO8601DateFormatter().string(from: Date())
+
+        // count all due cards for the user, including cards with no progress rows
+        var _dueToday: Int64 = 0
+        let _dueTotalSQL: String =
+        """
+        SELECT COUNT(1)
+        FROM flashcards f
+        JOIN flashcard_sets s ON s.id = f.set_id
+        LEFT JOIN flashcard_progress p
+            ON p.flashcard_id = f.id AND p.user_id = ?
+        WHERE s.user_id = ?
+          AND (p.next_due_at IS NULL OR p.next_due_at <= ?);
+        """
+
+        if let _row = (try? db.prepare(_dueTotalSQL, [userId, userId, _now]))?.makeIterator().next()
+        {
+            if let _v = _row[0] as? Int64
+            {
+                _dueToday = _v
+            }
+            else if let _v = _row[0] as? Int
+            {
+                _dueToday = Int64(_v)
+            }
+        }
+
+        // compute due counts per set using the same due criteria
+        var _sets: [DueCardSetInfo] = []
+        let _dueBySetSQL: String =
+        """
+        SELECT s.id, s.name,
+               SUM(CASE WHEN p.next_due_at IS NULL OR p.next_due_at <= ? THEN 1 ELSE 0 END) AS due_count
+        FROM flashcards f
+        JOIN flashcard_sets s ON s.id = f.set_id
+        LEFT JOIN flashcard_progress p
+            ON p.flashcard_id = f.id AND p.user_id = ?
+        WHERE s.user_id = ?
+        GROUP BY s.id, s.name
+        HAVING due_count > 0;
+        """
+
+        if let _stmt = try? db.prepare(_dueBySetSQL, [_now, userId, userId])
+        {
+            for _row in _stmt
+            {
+                guard let _name = _row[1] as? String else
+                {
+                    continue
+                }
+
+                let _setId: Int64
+                if let _v = _row[0] as? Int64
+                {
+                    _setId = _v
+                }
+                else if let _v = _row[0] as? Int
+                {
+                    _setId = Int64(_v)
+                }
+                else
+                {
+                    continue
+                }
+
+                let _dueCount: Int
+                if let _v = _row[2] as? Int64
+                {
+                    _dueCount = Int(_v)
+                }
+                else if let _v = _row[2] as? Int
+                {
+                    _dueCount = _v
+                }
+                else
+                {
+                    continue
+                }
+
+                _sets.append(DueCardSetInfo(id: Int(_setId), name: _name, dueCount: _dueCount))
+            }
+        }
+
+        // keep the same ordering used previously in the detail sheet
+        _sets.sort
+        {
+            if $0.dueCount != $1.dueCount
+            {
+                return $0.dueCount > $1.dueCount
+            }
+
+            return $0.name.lowercased() < $1.name.lowercased()
+        }
+
+        return (dueToday: Int(_dueToday), setsWithDueCards: _sets)
+    }
+
     private func getUserID(username: String) -> Int?
     {
         do
@@ -579,31 +501,10 @@ final class HomeViewModel: ObservableObject
             }
 
             _ = try? _db.run("PRAGMA foreign_keys = ON;")
-
-            // looks up the user id by username
-            let _sql: String =
-            """
-            SELECT id
-            FROM users
-            WHERE username = ?
-            LIMIT 1;
-            """
-
-            // reads the first matching user row
-            if let _row = (try? _db.prepare(_sql, [username]))?.makeIterator().next()
+            if let _userId = resolveUserId(db: _db, username: username)
             {
-                let _rawId = _row[0]
-
-                if let _id = _rawId as? Int64
-                {
-                    return Int(_id)
-                }
-                else if let _id = _rawId as? Int
-                {
-                    return _id
-                }
+                return Int(_userId)
             }
-
             return nil
         }
         catch

@@ -4,33 +4,33 @@ import Foundation
 
 struct UnifiedStatsView: View
 {
-    @State private var selectedTab: GameModeTab = .blocks
+    @State private var selectedTab: GameModeTab = .flashcardReview
     @State private var selectedSetId: Int? = nil
     @State private var availableSets: [FlashcardSetInfo] = []
     @State private var isLoadingSets = true
     
     enum GameModeTab: String, CaseIterable
     {
-        case blocks = "Blocks"
-        case ticTacToe = "TicTacToe"
-        case memoryLadder = "Memory Ladder"
-        case quiz = "Quiz"
         case flashcardReview = "Review"
+        case quiz = "Quiz"
+        case blocks = "Blocks"
+        case memoryLadder = "Memory Ladder"
+        case ticTacToe = "TicTacToe"
         
         var icon: String
         {
             switch self
             {
-            case .blocks:
-                return "square.grid.3x3"
-            case .ticTacToe:
-                return "gamecontroller"
-            case .memoryLadder:
-                return "brain.head.profile"
-            case .quiz:
-                return "doc.on.clipboard"
             case .flashcardReview:
                 return "rectangle.stack"
+            case .quiz:
+                return "doc.on.clipboard"
+            case .blocks:
+                return "square.grid.3x3"
+            case .memoryLadder:
+                return "brain.head.profile"
+            case .ticTacToe:
+                return "gamecontroller"
             }
         }
     }
@@ -55,16 +55,16 @@ struct UnifiedStatsView: View
             {
                 switch selectedTab
                 {
-                case .blocks:
-                    BlocksStatsView(selectedSetId: selectedSetId)
-                case .ticTacToe:
-                    TicTacToeStatsView(selectedSetId: selectedSetId)
-                case .memoryLadder:
-                    MemoryLadderStatsView(selectedSetId: selectedSetId)
-                case .quiz:
-                    QuizStatsView(selectedSetId: selectedSetId)
                 case .flashcardReview:
                     FlashcardReviewStatsView(selectedSetId: selectedSetId)
+                case .quiz:
+                    QuizStatsView(selectedSetId: selectedSetId)
+                case .blocks:
+                    BlocksStatsView(selectedSetId: selectedSetId)
+                case .memoryLadder:
+                    MemoryLadderStatsView(selectedSetId: selectedSetId)
+                case .ticTacToe:
+                    TicTacToeStatsView(selectedSetId: selectedSetId)
                 }
             }
             .id("\(selectedTab.rawValue)-\(selectedSetId?.description ?? "all")")

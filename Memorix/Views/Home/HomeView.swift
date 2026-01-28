@@ -463,30 +463,11 @@ struct HomeView: View
         color: Color
     ) -> some View
     {
-        VStack(spacing: 6)
-        {
-            HStack(spacing: 8)
-            {
-                Image(systemName: icon)
-                    .font(.system(size: 14, weight: .semibold))
-                    .foregroundStyle(color)
-                
-                Text(value)
-                    .font(.system(size: 20, weight: .bold))
-                    .foregroundStyle(AppColors.primaryText)
-            }
-            
-            Text(title)
-                .font(.caption)
-                .foregroundStyle(AppColors.textOpacity70)
-        }
-        .padding(.vertical, 12)
-        .padding(.horizontal, 16)
-        .background(
-            ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)                .fill(.ultraThinMaterial)
-                )
-        .overlay(
-            ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)                .stroke(AppColors.borderColor, lineWidth: 1)
+        StatPillView(
+            title: title,
+            value: value,
+            icon: icon,
+            color: color
         )
     }
     
@@ -855,15 +836,60 @@ struct HomeView: View
         }
     }
 
-    @ViewBuilder
-    private func quickActionButton(
-        title: String,
-        systemImage: String,
-        tint: Color,
-        action: @escaping () -> Void
-    ) -> some View
+    private struct StatPillView: View
     {
-        Button(action: action)
+        let title: String
+        let value: String
+        let icon: String
+        let color: Color
+        @State private var isHovered: Bool = false
+
+        var body: some View
+        {
+            VStack(spacing: 6)
+            {
+                HStack(spacing: 8)
+                {
+                    Image(systemName: icon)
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundStyle(color)
+                    
+                    Text(value)
+                        .font(.system(size: 20, weight: .bold))
+                        .foregroundStyle(AppColors.primaryText)
+                }
+                
+                Text(title)
+                    .font(.caption)
+                    .foregroundStyle(AppColors.textOpacity70)
+            }
+            .padding(.vertical, 12)
+            .padding(.horizontal, 16)
+            .background(
+                ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)                .fill(.ultraThinMaterial)
+                    )
+            .overlay(
+                ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)                .stroke(AppColors.borderColor, lineWidth: 1)
+            )
+            .contentShape(Rectangle())
+            .scaleEffect(isHovered ? 1.02 : 1.0)
+            .brightness(isHovered ? 0.02 : 0.0)
+            .animation(.spring(response: 0.3, dampingFraction: 0.8), value: isHovered)
+            .onHover
+            { hovering in
+                isHovered = hovering
+            }
+        }
+    }
+
+    private struct QuickActionButtonView: View
+    {
+        let title: String
+        let systemImage: String
+        let tint: Color
+        @State private var isHovered: Bool = false
+
+        var body: some View
         {
             HStack(spacing: 10)
             {
@@ -882,6 +908,32 @@ struct HomeView: View
                     .overlay(
                         ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                            .stroke(tint.opacity(0.3), lineWidth: 1)
                     )
+            )
+            .contentShape(Rectangle())
+            .scaleEffect(isHovered ? 1.02 : 1.0)
+            .brightness(isHovered ? 0.02 : 0.0)
+            .animation(.spring(response: 0.3, dampingFraction: 0.8), value: isHovered)
+            .onHover
+            { hovering in
+                isHovered = hovering
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func quickActionButton(
+        title: String,
+        systemImage: String,
+        tint: Color,
+        action: @escaping () -> Void
+    ) -> some View
+    {
+        Button(action: action)
+        {
+            QuickActionButtonView(
+                title: title,
+                systemImage: systemImage,
+                tint: tint
             )
         }
         .buttonStyle(QuickActionButtonStyle())
@@ -1099,7 +1151,7 @@ struct HomeView: View
                 ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                    .fill(Color.clear)
                     .glassEffect(
                         .regular,
-                        in: .rect(cornerRadius: 18)
+                        in: .rect(cornerRadius: 20)
                     )
                     .overlay(
                         ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                            .stroke(AppColors.borderColor.opacity(0.5), style: StrokeStyle(lineWidth: 1, dash: [5, 5]))
@@ -1245,7 +1297,7 @@ struct HomeView: View
                 ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                    .fill(Color.clear)
                     .glassEffect(
                         .regular,
-                        in: .rect(cornerRadius: 18)
+                        in: .rect(cornerRadius: 20)
                     )
                     .overlay(
                         ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                            .stroke(AppColors.borderColor.opacity(0.5), style: StrokeStyle(lineWidth: 1, dash: [5, 5]))
@@ -1315,10 +1367,10 @@ struct HomeView: View
             .padding(.horizontal, 14)
             .background(
                 ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true)                    .fill(AppColors.cardBackgroundLight)
-                    .glassEffect(.regular, in: .rect(cornerRadius: 16))
+                    .glassEffect(.regular, in: .rect(cornerRadius: 14))
             )
             .overlay(
-                ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                    .stroke(AppColors.borderColor, lineWidth: 1)
+                ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true)                    .stroke(AppColors.borderColor, lineWidth: 1)
             )
             .onAppear
             {
@@ -1359,4 +1411,3 @@ extension Notification.Name
         "navigateToNewSetRequested"
     )
 }
-

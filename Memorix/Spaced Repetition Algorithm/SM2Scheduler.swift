@@ -13,7 +13,7 @@ public final class SM2Scheduler
         _ = try? DatabaseManager.ensureDatabaseExists()
         let _db = try? Connection(DatabaseManager.databaseURL.path)
         _db?.busyTimeout = 5.0
-        try? _db?.run("PRAGMA foreign_keys = ON;")
+        _ = try? _db?.run("PRAGMA foreign_keys = ON;")
         return _db
     }
     
@@ -126,7 +126,7 @@ public final class SM2Scheduler
 
         // fetch existing progress or create new
         let _selectSQL = """
-            SELECT id, interval_days, ease_factor, streak, total_attempts, correct_attempts, avg_difficulty
+            SELECT id, interval_days, ease_factor, streak, total_attempts, correct_attempts, avg_difficulty, next_due_at
             FROM flashcard_progress
             WHERE user_id=? AND flashcard_id=?
             LIMIT 1
@@ -138,6 +138,7 @@ public final class SM2Scheduler
         var _totalAttemptsBefore: Int64 = 0
         var _correctAttemptsBefore: Int64 = 0
         var _oldAvgDifficulty: Double = 0.0
+        var _lastNextDueAt: String? = nil
         
         if let _row = (try? db.prepare(_selectSQL, userId, flashcardId))?.makeIterator().next()
         {
@@ -148,6 +149,7 @@ public final class SM2Scheduler
             _totalAttemptsBefore = int64(_row[4])
             _correctAttemptsBefore = int64(_row[5])
             _oldAvgDifficulty = double(_row[6])
+            _lastNextDueAt = string(_row[7])
         }
 
         // create new progress record if missing
@@ -170,6 +172,7 @@ public final class SM2Scheduler
                 _totalAttemptsBefore = int64(_row[4])
                 _correctAttemptsBefore = int64(_row[5])
                 _oldAvgDifficulty = double(_row[6])
+                _lastNextDueAt = string(_row[7])
             }
             else
             {
@@ -177,13 +180,19 @@ public final class SM2Scheduler
             }
         }
 
+        // compute lateness from the last due date
+        let _latenessDays = computeLatenessDays(nextDueAt: _lastNextDueAt)
+
+        // keep score while adding lateness for scheduling
+        let _evalForSchedule = Evaluation(score: evaluation.score, lateness: _latenessDays)
+
         // build last review and compute next
         let _last = Review(
             intervalDays: Double(_lastInterval),
             correctStreak: _lastStreak,
             easeFactor: _lastEF
         )
-        let _next = self.nextReview(lastReview: _last, evaluation: evaluation)
+        let _next = self.nextReview(lastReview: _last, evaluation: _evalForSchedule)
         let _nextIntervalDaysInt = max(1, Int(ceil(_next.intervalDays)))
         let _nextDue = self.isoString(
             for: Calendar.current.date(byAdding: .day, value: _nextIntervalDaysInt, to: Date()) ?? Date()
@@ -416,6 +425,24 @@ private extension SM2Scheduler
         let _days = max(0.0, ceil(_seconds / _secondsPerDay))
         let _denominator = _days + 1.0
         return 1.0 / _denominator
+    }
+
+    // compute days overdue to adjust scheduling
+    func computeLatenessDays(nextDueAt: String?) -> Double
+    {
+        guard let _s = nextDueAt, let _due = parseISO(_s)
+        else
+        {
+            return 0.0
+        }
+        let _now = Date()
+        let _secondsOverdue = _now.timeIntervalSince(_due)
+        if _secondsOverdue <= 0
+        {
+            return 0.0
+        }
+        let _days = _secondsOverdue / 86400.0
+        return _days
     }
 
     // parse an ISO-8601 UTC string used by the database into a date

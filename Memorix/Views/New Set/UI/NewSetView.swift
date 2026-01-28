@@ -117,12 +117,27 @@ struct NewSetView: SwiftUI.View
         }
         .onAppear
         {
-            if !didLoadEditing
-            {
-                vm.onAppear()
-                didLoadEditing = true
-            }
+            handleAppear()
         }
+        .onDisappear
+        {
+            handleDisappear()
+        }
+    }
+
+    private func handleAppear()
+    {
+        if !didLoadEditing
+        {
+            vm.onAppear()
+            didLoadEditing = true
+        }
+    }
+
+    private func handleDisappear()
+    {
+        vm.handleExit()
+        didLoadEditing = false
     }
 
     private var contentColumns: some SwiftUI.View
@@ -453,6 +468,8 @@ private struct CardDraftRow: SwiftUI.View
 
     @State private var termSelection = AttributedTextSelection()
     @State private var defSelection = AttributedTextSelection()
+    @State private var isHoveringTermMedia: Bool = false
+    @State private var isHoveringDefMedia: Bool = false
 
     var body: some SwiftUI.View
     {
@@ -483,9 +500,22 @@ private struct CardDraftRow: SwiftUI.View
             }
             .padding(16)
 
-            DashedAttachmentBox(onTap: { openMediaPicker(for: "term") }, imagePath: termPreviewPath)
-                .frame(width: 92, height: 64)
-                .padding(.horizontal, 12)
+            ZStack(alignment: .topTrailing)
+            {
+                DashedAttachmentBox(onTap: { openMediaPicker(for: "term") }, imagePath: termPreviewPath)
+                    .frame(width: 92, height: 64)
+
+                if termPreviewPath != nil
+                {
+                    mediaDeleteButton(action: { removeMedia(for: "term") })
+                        .opacity(isHoveringTermMedia ? 1.0 : 0.0)
+                        .animation(.easeInOut(duration: 0.15), value: isHoveringTermMedia)
+                        .allowsHitTesting(isHoveringTermMedia)
+                        .padding(4)
+                }
+            }
+            .onHover { isHoveringTermMedia = $0 }
+            .padding(.horizontal, 12)
 
             Divider()
                 .overlay(AppColors.dividerColor)
@@ -589,8 +619,21 @@ private struct CardDraftRow: SwiftUI.View
 
             HStack(spacing: 8)
             {
-                DashedAttachmentBox(onTap: { openMediaPicker(for: "definition") }, imagePath: defPreviewPath)
-                    .frame(width: 96, height: 64)
+                ZStack(alignment: .topTrailing)
+                {
+                    DashedAttachmentBox(onTap: { openMediaPicker(for: "definition") }, imagePath: defPreviewPath)
+                        .frame(width: 96, height: 64)
+
+                    if defPreviewPath != nil
+                    {
+                        mediaDeleteButton(action: { removeMedia(for: "definition") })
+                            .opacity(isHoveringDefMedia ? 1.0 : 0.0)
+                            .animation(.easeInOut(duration: 0.15), value: isHoveringDefMedia)
+                            .allowsHitTesting(isHoveringDefMedia)
+                            .padding(4)
+                    }
+                }
+                .onHover { isHoveringDefMedia = $0 }
 
                 VStack(spacing: 8)
                 {
@@ -694,19 +737,20 @@ private struct CardDraftRow: SwiftUI.View
     private func validatePickedFile(_ url: URL) -> Bool
     {
         let ext = url.pathExtension.lowercased()
-        let imageExts: Set<String> = ["png", "jpg", "jpeg", "gif", "heic", "heif", "tif", "tiff", "bmp", "webp"]
-        let audioExts: Set<String> = ["mp3", "m4a", "wav", "aiff", "aac", "flac", "ogg"]
-        let videoExts: Set<String> = ["mp4", "mov", "m4v", "avi", "mkv", "webm"]
+        let imageExtensions: Set<String> = ["png", "jpg", "jpeg", "gif", "heic", "heif"]
+        let audioExtensions: Set<String> = ["mp3", "m4a", "wav", "aiff"]
+        let videoExtensions: Set<String> = ["mp4", "mov", "m4v"]
 
         let kind: String
-        if imageExts.contains(ext) { kind = "image" }
-        else if audioExts.contains(ext) { kind = "audio" }
-        else if videoExts.contains(ext) { kind = "video" }
+        if imageExtensions.contains(ext) { kind = "image" }
+        else if audioExtensions.contains(ext) { kind = "audio" }
+        else if videoExtensions.contains(ext) { kind = "video" }
         else { kind = "unknown" }
-
-        let maxImageBytes = 10 * 1024 * 1024
-        let maxAudioBytes = 20 * 1024 * 1024
-        let maxVideoBytes = 100 * 1024 * 1024
+        
+        // so the size of the file they upload isnt too large
+        let maxImageSize = 10 * 1024 * 1024
+        let maxAudioSize = 20 * 1024 * 1024
+        let maxVideoSize = 100 * 1024 * 1024
 
         var fileSize = 0
         do
@@ -720,17 +764,17 @@ private struct CardDraftRow: SwiftUI.View
         {
         }
 
-        if kind == "image" && fileSize > maxImageBytes
+        if kind == "image" && fileSize > maxImageSize
         {
             showAlert("That image is too big (max 10 MB).")
             return false
         }
-        if kind == "audio" && fileSize > maxAudioBytes
+        if kind == "audio" && fileSize > maxAudioSize
         {
             showAlert("That audio file is too big (max 20 MB).")
             return false
         }
-        if kind == "video" && fileSize > maxVideoBytes
+        if kind == "video" && fileSize > maxVideoSize
         {
             showAlert("That video is too big (max 100 MB).")
             return false
@@ -752,6 +796,69 @@ private struct CardDraftRow: SwiftUI.View
             alert.messageText = message
             alert.runModal()
         }
+    }
+
+    private func mediaDeleteButton(action: @escaping () -> Void) -> some SwiftUI.View
+    {
+        Button(action: action)
+        {
+            Image(systemName: "trash")
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(AppColors.primaryText)
+                .frame(width: 22, height: 22)
+                .background(
+                    ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true)
+                        .fill(AppColors.cardBackgroundLight)
+                        .overlay(
+                            ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true)
+                                .stroke(AppColors.borderColor, lineWidth: 1)
+                        )
+                )
+        }
+        .buttonStyle(.plain)
+        .help("Remove media")
+    }
+
+    private func removeMedia(for whereToAttach: String)
+    {
+        if whereToAttach == "term"
+        {
+            if let _staged = termStagedURL
+            {
+                let _path = _staged.path
+                if MediaStore.isUnderStaging(_path) || MediaStore.isUnderAppMedia(_path)
+                {
+                    MediaStore.deleteFileIfExists(atPath: _path)
+                }
+                termStagedURL = nil
+            }
+
+            if let _path = termMediaPath, MediaStore.isUnderAppMedia(_path)
+            {
+                MediaStore.deleteFileIfExists(atPath: _path)
+            }
+            termMediaPath = nil
+        }
+        else
+        {
+            if let _staged = defStagedURL
+            {
+                let _path = _staged.path
+                if MediaStore.isUnderStaging(_path) || MediaStore.isUnderAppMedia(_path)
+                {
+                    MediaStore.deleteFileIfExists(atPath: _path)
+                }
+                defStagedURL = nil
+            }
+
+            if let _path = defMediaPath, MediaStore.isUnderAppMedia(_path)
+            {
+                MediaStore.deleteFileIfExists(atPath: _path)
+            }
+            defMediaPath = nil
+        }
+
+        onChanged?()
     }
 }
 

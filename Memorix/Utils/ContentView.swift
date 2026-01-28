@@ -433,8 +433,22 @@ struct ContentView: SwiftUI.View
             }
         }
         guard !_questionPool.isEmpty else { return nil }
-        if shuffle { _questionPool.shuffle() }
-        let _selectedQuestions = _questionPool
+        if shuffle
+        {
+            _questionPool.shuffle()
+        }
+
+        let _requestedCount = questionCount ?? _questionPool.count
+        let _questionCount = max(1, min(_requestedCount, _questionPool.count))
+        let _selectedQuestions: [QuestionAnswer]
+        if _questionPool.count > _questionCount
+        {
+            _selectedQuestions = Array(_questionPool.prefix(_questionCount))
+        }
+        else
+        {
+            _selectedQuestions = _questionPool
+        }
         var _finalFlashcards: [Flashcard] = []
         for (_, _qa) in _selectedQuestions.enumerated() {
             let _flashcard = Flashcard(

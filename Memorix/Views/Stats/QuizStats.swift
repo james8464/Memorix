@@ -1,5 +1,6 @@
 import Foundation
 import Combine
+import SQLite
 
 // manages quiz statistics and analytics state
 final class QuizStatsViewModel: ObservableObject
@@ -132,32 +133,56 @@ final class QuizStatsViewModel: ObservableObject
             errorMessage = "No analytics data available"
         }
     }
-    
-    // resolves the current user id and selected set id
-    private func getUserIdAndSetId() -> (userId: Int64, setId: Int?)? {
-        // ensure we have a logged-in username
-        guard let username = UserSession.currentUsername, !username.isEmpty else {
+
+    // resolves the current user id and latest set id for the logged in user
+    private func getUserIdAndSetId() -> (userId: Int64, setId: Int64)?
+    {
+        guard let _username: String = UserSession.currentUsername else
+        {
             return nil
         }
 
-        // Attempt to resolve a user id. Prefer DAO if available.
-        var resolvedUserId: Int64?
-
-        // If your DAO exposes a lookup, use it here. This optional call compiles even if the method doesn't exist when guarded.
-        // Replace this block with your real user lookup as appropriate.
-        if let daoAsAny = Optional(quizDao) {
-            // Attempt dynamic dispatch via protocol/selector-like approach is not possible in Swift; so we can't conditionally call unknown API.
-            // Leave placeholder for real implementation.
-            _ = daoAsAny // silence unused variable
+        do
+        {
+            try DatabaseManager.ensureDatabaseExists()
+        }
+        catch
+        {
+            return nil
         }
 
-        // Fallback: derive a stable but local id from the username when no DAO API is available.
-        if resolvedUserId == nil {
-            // Note: This is a temporary fallback. Replace with a real user id fetch from your data layer.
-            resolvedUserId = Int64(abs(username.hashValue))
+        guard let _db: Connection = try? Connection(DatabaseManager.databaseURL.path) else
+        {
+            return nil
         }
 
-        guard let userId = resolvedUserId else { return nil }
-        return (userId: userId, setId: selectedSetId)
+        let _userSql: String = """
+        SELECT id
+        FROM users
+        WHERE username = ?
+        LIMIT 1
+        """
+
+        let _userStatement = try? _db.prepare(_userSql, [_username])
+        let _userRow = _userStatement?.makeIterator().next()
+
+        guard let _userIdValue = _userRow?.first as? Int64 else
+        {
+            return nil
+        }
+
+        let _setSql: String = """
+        SELECT id
+        FROM flashcard_sets
+        WHERE user_id = ?
+        ORDER BY id DESC
+        LIMIT 1
+        """
+
+        let _setStatement = try? _db.prepare(_setSql, [_userIdValue])
+        let _setRow = _setStatement?.makeIterator().next()
+        let _setId: Int64 = (_setRow?.first as? Int64) ?? 0
+
+        return (_userIdValue, _setId)
     }
 }

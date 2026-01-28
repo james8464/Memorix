@@ -150,7 +150,7 @@ struct BlocksStatsView: SwiftUI.View
             await vm.retryLoadAnalytics(selectedSetId: selectedSetId)
         }
         .onChange(of: selectedSetId)
-        { _ in
+        { _, _ in
             vm.isPrimingSession = true
             vm.loadAnalytics(selectedSetId: selectedSetId)
         }
@@ -407,14 +407,6 @@ struct SessionRowView: SwiftUI.View
         return _f
     }
 
-    private var durationFormatter: DateComponentsFormatter
-    {
-        let _f = DateComponentsFormatter()
-        _f.allowedUnits = [.minute, .second]
-        _f.unitsStyle = .abbreviated
-        return _f
-    }
-
     var body: some SwiftUI.View
     {
         HStack
@@ -453,12 +445,6 @@ struct SessionRowView: SwiftUI.View
                     }
                 }
 
-                if let _duration = session.duration
-                {
-                    Text(durationFormatter.string(from: _duration) ?? "")
-                        .font(.caption2)
-                        .foregroundColor(AppColors.textOpacity70)
-                }
             }
         }
         .padding()
@@ -602,7 +588,7 @@ struct BlocksSessionDetailView: SwiftUI.View
                         .background(
                             ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)
                                 .fill(Color.clear)
-                                .glassEffect(.regular, in: .rect(cornerRadius: 16))
+                                .glassEffect(.regular, in: .rect(cornerRadius: 20))
                         )
                         .overlay(
                             ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)
