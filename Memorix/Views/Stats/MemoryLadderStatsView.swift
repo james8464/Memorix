@@ -13,14 +13,21 @@ struct MemoryLadderStatsView: SwiftUI.View
 
     var body: some SwiftUI.View
     {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 20) {
-                if let error = vm.errorMessage {
-                    StatsEmptyStateView(title: "Unable to load analytics", message: error, icon: "exclamationmark.triangle", actionTitle: nil, action: nil)
-                } else if let data = vm.analyticsData {
-                    VStack(alignment: .leading, spacing: 24) {
+        Group
+        {
+            if let error = vm.errorMessage
+            {
+                StatsUnavailableView(message: error)
+            }
+            else if let data = vm.analyticsData
+            {
+                ScrollView
+                {
+                    VStack(alignment: .leading, spacing: 24)
+                    {
                         StatsHeader(title: "Memory Ladder Analytics", subtitle: "Progress tracking and performance metrics")
-                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 220), spacing: 16)], spacing: 16) {
+                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 220), spacing: 16)], spacing: 16)
+                        {
                             StatCard(title: "Total Sessions", value: "\(data.totalSessions)", icon: "rectangle.stack", color: .blue)
                             StatCard(title: "Total Rounds", value: "\(data.totalRounds)", icon: "arrow.counterclockwise", color: .green)
                             StatCard(title: "Highest Level", value: "\(data.highestLevelReached)", icon: "arrow.up.circle.fill", color: .yellow)
@@ -28,23 +35,39 @@ struct MemoryLadderStatsView: SwiftUI.View
                             StatCard(title: "Total Score", value: String(format: "%.0f", data.totalScore), icon: "star.fill", color: .orange)
                             StatCard(title: "Average Score", value: String(format: "%.1f", data.averageScore), icon: "chart.line.uptrend.xyaxis", color: .cyan)
                         }
-                        StatsSection(title: "Level Achievement", subtitle: "Peak vs average performance") {
-                            HStack {
-                                VStack(alignment: .leading, spacing: 6) {
+                        let scoreValues = scoreProgressionValues()
+                        if scoreValues.count > 1
+                        {
+                            StatsSection(title: "Score Progression", subtitle: "Trend over recent sessions")
+                            {
+                                ScoreProgressionChart(scores: scoreValues)
+                            }
+                        }
+                        StatsSection(title: "Level Achievement", subtitle: "Peak vs average performance")
+                        {
+                            HStack
+                            {
+                                VStack(alignment: .leading, spacing: 6)
+                                {
                                     Text("Highest Level").font(.headline).foregroundColor(AppColors.textOpacity70)
                                     Text("Level \(data.highestLevelReached)").font(.system(size: 32, weight: .bold)).foregroundColor(.yellow)
                                 }
                                 Spacer()
-                                VStack(alignment: .trailing, spacing: 6) {
+                                VStack(alignment: .trailing, spacing: 6)
+                                {
                                     Text("Average Level").font(.headline).foregroundColor(AppColors.textOpacity70)
                                     Text(String(format: "%.1f", data.averageLevel)).font(.title3.weight(.semibold)).foregroundColor(AppColors.primaryText)
                                 }
                             }
                         }
-                        if !vm.allSessions.isEmpty {
-                            StatsSection(title: "All Sessions", subtitle: "Tap any run for detail") {
-                                LazyVStack(spacing: 10) {
-                                    ForEach(vm.allSessions, id: \.sessionId) { session in
+                        if !vm.allSessions.isEmpty
+                        {
+                            StatsSection(title: "All Sessions", subtitle: "Tap any run for detail")
+                            {
+                                LazyVStack(spacing: 10)
+                                {
+                                    ForEach(vm.allSessions, id: \.sessionId)
+                                    { session in
                                         Button { vm.presentSessionDetail(sessionId: session.sessionId) } label: { MLSessionRowView(session: session) }
                                             .buttonStyle(SessionRowButtonStyle())
                                     }
@@ -54,13 +77,15 @@ struct MemoryLadderStatsView: SwiftUI.View
                     }
                     .padding(.horizontal, 20)
                     .padding(.vertical, 8)
-                } else {
-                    StatsEmptyStateView(title: "Unable to load analytics", message: "No analytics data available", icon: "exclamationmark.triangle", actionTitle: nil, action: nil)
                 }
+                .padding(.vertical)
+                .scrollIndicators(.hidden)
             }
-            .padding(.vertical)
+            else
+            {
+                StatsUnavailableView(message: "No analytics data available")
+            }
         }
-        .scrollIndicators(.hidden)
         .task { await runLoadTask() }
         .onChange(of: selectedSetId) { _, _ in vm.loadAnalyticsData(selectedSetId: selectedSetId) }
         .onChange(of: loginPersistence.rememberedUsername) { _, _ in Task { await runLoadTask() } }
@@ -77,6 +102,25 @@ struct MemoryLadderStatsView: SwiftUI.View
         vm.isPrimingSession = true
         await vm.retryLoadAnalytics(selectedSetId: selectedSetId)
         vm.isPrimingSession = false
+    }
+
+    private func scoreProgressionValues() -> [Int]
+    {
+        if vm.allSessions.isEmpty
+        {
+            return []
+        }
+
+        let _limit = min(20, vm.allSessions.count)
+        let _recent = Array(vm.allSessions.prefix(_limit)).reversed()
+        var _values: [Int] = []
+
+        for _session in _recent
+        {
+            _values.append(Int(_session.totalScore.rounded()))
+        }
+
+        return _values
     }
 }
 

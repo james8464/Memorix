@@ -32,13 +32,7 @@ struct BlocksStatsView: SwiftUI.View
             }
             else if let _error = vm.errorMessage
             {
-                StatsEmptyStateView(
-                    title: "Unable to load analytics",
-                    message: _error,
-                    icon: "exclamationmark.triangle",
-                    actionTitle: nil,
-                    action: nil
-                )
+                StatsUnavailableView(message: _error)
             }
             else if let _data = vm.analyticsData
             {
@@ -135,13 +129,7 @@ struct BlocksStatsView: SwiftUI.View
             }
             else if !vm.isPrimingSession
             {
-                StatsEmptyStateView(
-                    title: "Unable to load analytics",
-                    message: "No analytics data available",
-                    icon: "exclamationmark.triangle",
-                    actionTitle: nil,
-                    action: nil
-                )
+                StatsUnavailableView(message: "No analytics data available")
             }
         }
         .task

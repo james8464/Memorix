@@ -74,6 +74,92 @@ struct ScoreProgressionChart: View
     }
 }
 
+struct AccuracyProgressionChart: View
+{
+    let accuracies: [Double]
+    
+    private struct AccuracyData: Identifiable { let id: Int; let session: Int; let accuracy: Double }
+    
+    private var chartData: [AccuracyData]
+    {
+        accuracies.enumerated().map { AccuracyData(id: $0.offset, session: $0.offset + 1, accuracy: $0.element) }
+    }
+    
+    var body: some View
+    {
+        VStack(alignment: .leading, spacing: 12)
+        {
+            HStack
+            {
+                Text("Last \(accuracies.count) sessions")
+                    .font(.caption)
+                    .foregroundStyle(AppColors.textOpacity70)
+                
+                Spacer()
+                
+                if let minValue = accuracies.min(), let maxValue = accuracies.max()
+                {
+                    Text("Range: \(Int(minValue))% - \(Int(maxValue))%")
+                        .font(.caption)
+                        .foregroundStyle(AppColors.textOpacity70)
+                }
+            }
+            
+            Chart(chartData)
+            {
+                LineMark(x: .value("Session", $0.session), y: .value("Accuracy", $0.accuracy))
+                    .foregroundStyle(AppColors.accentColor)
+                    .lineStyle(StrokeStyle(lineWidth: 2.5, lineCap: .round, lineJoin: .round))
+                    .interpolationMethod(.catmullRom)
+                
+                PointMark(x: .value("Session", $0.session), y: .value("Accuracy", $0.accuracy))
+                    .foregroundStyle(AppColors.accentColor)
+                    .symbolSize(60)
+            }
+            .chartXAxis
+            {
+                let desiredCount = min(6, accuracies.count)
+                AxisMarks(values: .automatic(desiredCount: desiredCount))
+                {
+                    AxisGridLine(stroke: StrokeStyle(lineWidth: 0.5))
+                        .foregroundStyle(AppColors.borderColor.opacity(0.2))
+                    AxisValueLabel()
+                        .foregroundStyle(AppColors.textOpacity70)
+                        .font(.caption2)
+                }
+            }
+            .chartYAxis
+            {
+                AxisMarks(position: .leading, values: .automatic(desiredCount: 5))
+                {
+                    AxisGridLine(stroke: StrokeStyle(lineWidth: 0.5))
+                        .foregroundStyle(AppColors.borderColor.opacity(0.2))
+                    if let doubleValue = $0.as(Double.self)
+                    {
+                        AxisValueLabel("\(Int(doubleValue))%")
+                            .foregroundStyle(AppColors.textOpacity70)
+                            .font(.caption2)
+                    }
+                    else
+                    {
+                        AxisValueLabel()
+                            .foregroundStyle(AppColors.textOpacity70)
+                            .font(.caption2)
+                    }
+                }
+            }
+            .chartYScale(domain: 0...100)
+            .frame(height: 180)
+        }
+        .padding(16)
+        .background(
+            ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)
+                .fill(AppColors.cardBackground.opacity(0.12))
+                .glassEffect(.regular, in: .rect(cornerRadius: 20))
+        )
+    }
+}
+
 struct AccuracyTrendChart: View
 {
     let accuracyData: [(date: Date, accuracy: Double)]

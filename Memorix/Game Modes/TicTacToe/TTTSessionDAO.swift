@@ -640,9 +640,12 @@ final class TTTSessionDAO
                 s.started_at,
                 s.ended_at,
                 s.last_ai_depth,
-                s.last_ai_tau
+                s.last_ai_tau,
+                AVG(g.human_accuracy)
             FROM ttt_sessions s
+            LEFT JOIN ttt_games g ON g.session_id = s.id
             WHERE s.user_id=? AND s.set_id=? AND s.ended_at IS NOT NULL
+            GROUP BY s.id
             ORDER BY s.started_at DESC
             LIMIT 10;
         """
@@ -709,13 +712,27 @@ final class TTTSessionDAO
                 {
                     _aiTau = Double(tau)
                 }
+                var _avgAccuracy: Double = 0.0
+                if let acc = row[6] as? Double
+                {
+                    _avgAccuracy = acc
+                }
+                else if let acc = row[6] as? Int64
+                {
+                    _avgAccuracy = Double(acc)
+                }
+                else if let acc = row[6] as? Int
+                {
+                    _avgAccuracy = Double(acc)
+                }
                 _recentSessions.append(TTTSessionSummary(
                     sessionId: _sessionId,
                     totalGames: _games,
                     sessionDate: _startDate,
                     duration: _duration,
                     aiDepth: _aiDepth,
-                    aiTau: _aiTau
+                    aiTau: _aiTau,
+                    averageAccuracy: _avgAccuracy
                 ))
             }
         }
@@ -741,15 +758,18 @@ final class TTTSessionDAO
         
         let sessionsSQL = """
             SELECT 
-                id,
-                total_games,
-                started_at,
-                ended_at,
-                last_ai_depth,
-                last_ai_tau
-            FROM ttt_sessions 
-            WHERE user_id=? AND set_id=? AND ended_at IS NOT NULL
-            ORDER BY started_at DESC;
+                s.id,
+                s.total_games,
+                s.started_at,
+                s.ended_at,
+                s.last_ai_depth,
+                s.last_ai_tau,
+                AVG(g.human_accuracy)
+            FROM ttt_sessions s
+            LEFT JOIN ttt_games g ON g.session_id = s.id
+            WHERE s.user_id=? AND s.set_id=? AND s.ended_at IS NOT NULL
+            GROUP BY s.id
+            ORDER BY s.started_at DESC;
         """
         
         if let stmt = try? db.prepare(sessionsSQL, userId, setId) {
@@ -798,13 +818,28 @@ final class TTTSessionDAO
                     _aiTau = Double(tau)
                 }
                 
+                var _avgAccuracy: Double = 0.0
+                if let acc = row[6] as? Double
+                {
+                    _avgAccuracy = acc
+                }
+                else if let acc = row[6] as? Int64
+                {
+                    _avgAccuracy = Double(acc)
+                }
+                else if let acc = row[6] as? Int
+                {
+                    _avgAccuracy = Double(acc)
+                }
+
                 _sessions.append(TTTSessionSummary(
                     sessionId: _sessionId,
                     totalGames: _totalGames,
                     sessionDate: _startDate,
                     duration: _duration,
                     aiDepth: _aiDepth,
-                    aiTau: _aiTau
+                    aiTau: _aiTau,
+                    averageAccuracy: _avgAccuracy
                 ))
             }
         }
@@ -994,4 +1029,3 @@ final class TTTSessionDAO
         )
     }
 }
-

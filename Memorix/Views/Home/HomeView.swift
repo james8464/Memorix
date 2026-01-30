@@ -537,18 +537,9 @@ struct HomeView: View
         {
             DueCardsDetailView(sets: vm.setsWithDueCards) { setName in
                 showDueCardsDetail = false
-                vm.navigateToSet(setName: setName) { hit in
-                    SearchNavigationCoordinator.shared.pendingHit = hit
-                    withAnimation(.easeInOut(duration: 0.2))
-                    {
-                        selectedSection = .allSets
-                    }
-                    NotificationCenter.default.post(name: .navigateToAllSetsRequested, object: hit)
-                } onFallback: {
-                    withAnimation(.easeInOut(duration: 0.2))
-                    {
-                        selectedSection = .allSets
-                    }
+                withAnimation(.easeInOut(duration: 0.2))
+                {
+                    selectedSection = .allSets
                 }
             }
         }
@@ -1203,18 +1194,9 @@ struct HomeView: View
     private func setCard(setInfo: SetCardInfo) -> some View
     {
         SetCardView(setInfo: setInfo, onTap: {
-            vm.navigateToSet(setName: setInfo.name) { hit in
-                SearchNavigationCoordinator.shared.pendingHit = hit
-                withAnimation(.easeInOut(duration: 0.2))
-                {
-                    selectedSection = .allSets
-                }
-                NotificationCenter.default.post(name: .navigateToAllSetsRequested, object: hit)
-            } onFallback: {
-                withAnimation(.easeInOut(duration: 0.2))
-                {
-                    selectedSection = .allSets
-                }
+            withAnimation(.easeInOut(duration: 0.2))
+            {
+                selectedSection = .allSets
             }
         })
     }

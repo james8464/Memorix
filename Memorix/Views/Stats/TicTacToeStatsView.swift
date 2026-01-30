@@ -16,21 +16,15 @@ struct TicTacToeStatsView: View
 
     var body: some View
     {
-        ScrollView
+        Group
         {
-            VStack(alignment: .leading, spacing: 20)
+            if let _error = viewModel.errorMessage
             {
-                if let _error = viewModel.errorMessage
-                {
-                    StatsEmptyStateView(
-                        title: "Unable to load analytics",
-                        message: _error,
-                        icon: "exclamationmark.triangle",
-                        actionTitle: nil,
-                        action: nil
-                    )
-                }
-                else if let _data = viewModel.analyticsData
+                StatsUnavailableView(message: _error)
+            }
+            else if let _data = viewModel.analyticsData
+            {
+                ScrollView
                 {
                     VStack(alignment: .leading, spacing: 24)
                     {
@@ -52,6 +46,18 @@ struct TicTacToeStatsView: View
                             TTTStatCard(title: "Win Rate", value: winRateText(from: _data), icon: "percent", color: .purple)
                             TTTStatCard(title: "Avg Accuracy", value: String(format: "%.1f%%", _data.averageAccuracy * 100), icon: "target", color: .cyan)
                             TTTStatCard(title: "Avg Moves", value: String(format: "%.1f", _data.averageMoves), icon: "arrow.triangle.2.circlepath", color: .orange)
+                        }
+
+                        let _accuracyValues = accuracyProgressionValues()
+                        if _accuracyValues.count > 1
+                        {
+                            StatsSection(
+                                title: "Accuracy Trend",
+                                subtitle: "Recent game accuracy"
+                            )
+                            {
+                                AccuracyProgressionChart(accuracies: _accuracyValues)
+                            }
                         }
 
                         if !viewModel.allSessions.isEmpty
@@ -81,20 +87,14 @@ struct TicTacToeStatsView: View
                     .padding(.horizontal, 20)
                     .padding(.vertical, 8)
                 }
-                else
-                {
-                    StatsEmptyStateView(
-                        title: "Unable to load analytics",
-                        message: "No analytics data available",
-                        icon: "exclamationmark.triangle",
-                        actionTitle: nil,
-                        action: nil
-                    )
-                }
+                .padding(.vertical)
+                .scrollIndicators(.never)
             }
-            .padding(.vertical)
+            else
+            {
+                StatsUnavailableView(message: "No analytics data available")
+            }
         }
-        .scrollIndicators(.never)
         .task
         {
             // primes user session and then loads analytics
@@ -146,6 +146,25 @@ struct TicTacToeStatsView: View
         let _total = Double(data.totalGames)
         let _percentage = (_wins / _total) * 100
         return String(format: "%.1f%%", _percentage)
+    }
+
+    private func accuracyProgressionValues() -> [Double]
+    {
+        if viewModel.allSessions.isEmpty
+        {
+            return []
+        }
+
+        let _limit = min(20, viewModel.allSessions.count)
+        let _recent = Array(viewModel.allSessions.prefix(_limit)).reversed()
+        var _values: [Double] = []
+
+        for _session in _recent
+        {
+            _values.append(_session.averageAccuracy * 100.0)
+        }
+
+        return _values
     }
 }
 

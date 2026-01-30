@@ -26,6 +26,7 @@ struct TTTSessionSummary
     let duration: TimeInterval?
     let aiDepth: Int?
     let aiTau: Double?
+    let averageAccuracy: Double
 }
 
 struct TTTSessionDetail

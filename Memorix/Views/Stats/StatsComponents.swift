@@ -48,6 +48,22 @@ struct StatsHeader: View
     }
 }
 
+struct StatsUnavailableView: View
+{
+    let message: String
+
+    var body: some View
+    {
+        StatsEmptyStateView(
+            title: "Unable to load analytics",
+            message: message,
+            icon: "exclamationmark.triangle",
+            actionTitle: nil,
+            action: nil
+        )
+    }
+}
+
 extension View
 {
     func appleGlassBackground(

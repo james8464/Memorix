@@ -15,21 +15,15 @@ struct FlashcardReviewStatsView: SwiftUI.View
 
     var body: some SwiftUI.View
     {
-        ScrollView
+        Group
         {
-            VStack(alignment: .leading, spacing: 20)
+            if let _error = vm.errorMessage
             {
-                if let _error = vm.errorMessage
-                {
-                    StatsEmptyStateView(
-                        title: "Unable to load analytics",
-                        message: _error,
-                        icon: "exclamationmark.triangle",
-                        actionTitle: nil,
-                        action: nil
-                    )
-                }
-                else if let _data = vm.analyticsData
+                StatsUnavailableView(message: _error)
+            }
+            else if let _data = vm.analyticsData
+            {
+                ScrollView
                 {
                     VStack(alignment: .leading, spacing: 24)
                     {
@@ -47,6 +41,15 @@ struct FlashcardReviewStatsView: SwiftUI.View
                             StatCard(title: "Cards Reviewed", value: "\(_data.totalReviewed)", icon: "square.on.square", color: .green)
                             StatCard(title: "Correct", value: "\(_data.totalCorrect)", icon: "checkmark.seal.fill", color: .teal)
                             StatCard(title: "Avg Accuracy", value: String(format: "%.1f%%", _data.averageAccuracy * 100), icon: "target", color: .purple)
+                        }
+
+                        let _accuracyValues = accuracyProgressionValues()
+                        if _accuracyValues.count > 1
+                        {
+                            StatsSection(title: "Accuracy Trend", subtitle: "Recent session accuracy")
+                            {
+                                AccuracyProgressionChart(accuracies: _accuracyValues)
+                            }
                         }
 
                         if !vm.allSessions.isEmpty
@@ -99,20 +102,14 @@ struct FlashcardReviewStatsView: SwiftUI.View
                     .padding(.horizontal, 20)
                     .padding(.vertical, 8)
                 }
-                else
-                {
-                    StatsEmptyStateView(
-                        title: "Unable to load analytics",
-                        message: "No analytics data available",
-                        icon: "exclamationmark.triangle",
-                        actionTitle: nil,
-                        action: nil
-                    )
-                }
+                .padding(.vertical)
+                .scrollIndicators(.never)
             }
-            .padding(.vertical)
+            else
+            {
+                StatsUnavailableView(message: "No analytics data available")
+            }
         }
-        .scrollIndicators(.never)
         .task
         {
             vm.isPrimingSession = true
@@ -151,6 +148,33 @@ struct FlashcardReviewStatsView: SwiftUI.View
             accuracy = 0
         }
         return String(format: "%.0f%%", accuracy)
+    }
+
+    private func accuracyProgressionValues() -> [Double]
+    {
+        if vm.allSessions.isEmpty
+        {
+            return []
+        }
+
+        let _limit = min(20, vm.allSessions.count)
+        let _recent = Array(vm.allSessions.prefix(_limit)).reversed()
+        var _values: [Double] = []
+
+        for _session in _recent
+        {
+            if _session.cardsReviewed > 0
+            {
+                let _accuracy = (Double(_session.correct) / Double(_session.cardsReviewed)) * 100.0
+                _values.append(_accuracy)
+            }
+            else
+            {
+                _values.append(0.0)
+            }
+        }
+
+        return _values
     }
 }
 
