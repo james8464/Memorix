@@ -1,21 +1,19 @@
 import Foundation
 import CryptoKit
 
+
 // password hashing utilities
 public struct PasswordHash
 {
     private static let separator = ":"
 
+    // handles
     public static func hash(password: String) -> String
     {
         // generate random salt
         var _saltBytes: [UInt8] = [UInt8](repeating: 0, count: 16)
         // fill salt with secure random bytes
-        let _result: Int32 = SecRandomCopyBytes(
-            kSecRandomDefault,
-            _saltBytes.count,
-            &_saltBytes
-        )
+        let _result: Int32 = SecRandomCopyBytes(kSecRandomDefault, _saltBytes.count, &_saltBytes)
         // abort if random generation fails
         if _result != errSecSuccess
         {
@@ -41,15 +39,12 @@ public struct PasswordHash
         return _saltB64 + separator + _hashHex
     }
 
+    // handles
     public static func verify(password: String, stored: String) -> Bool
     {
         // split stored value
         let _separatorChar: Character = Character(separator)
-        let _parts: [Substring] = stored.split(
-            separator: _separatorChar,
-            maxSplits: 1,
-            omittingEmptySubsequences: false
-        )
+        let _parts: [Substring] = stored.split(separator: _separatorChar, maxSplits: 1, omittingEmptySubsequences: false)
         // ensure correct format
         if _parts.count != 2
         {
@@ -59,7 +54,8 @@ public struct PasswordHash
         let _saltB64: String = String(_parts[0])
         let _expectedHashHex: String = String(_parts[1])
         // decode stored salt
-        guard let _saltData: Data = Data(base64Encoded: _saltB64) else
+        guard let _saltData = Data(base64Encoded: _saltB64)
+        else
         {
             return false
         }

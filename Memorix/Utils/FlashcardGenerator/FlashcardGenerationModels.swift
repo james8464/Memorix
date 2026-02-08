@@ -16,7 +16,7 @@ struct UploadedDocument: Identifiable
     var extractionError: Error?
     var extractionStatus: ExtractionStatus
     var errorMessage: String?
-    
+
     enum ExtractionStatus
     {
         case pending
@@ -31,7 +31,7 @@ enum FlashcardGenerationError: Error
     case invalidJSON
     case noTextInDocuments
     case noFlashcardsFound
-    
+
     var localizedDescription: String
     {
         switch self
@@ -53,7 +53,7 @@ enum DocumentExtractionError: Error
     case unsupportedFormat
     case extractionFailed
     case documentTooLarge(maxSize: Int)
-    
+
     var localizedDescription: String
     {
         switch self

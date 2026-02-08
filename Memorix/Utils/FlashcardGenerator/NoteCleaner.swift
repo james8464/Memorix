@@ -7,155 +7,128 @@ struct NoteCleaner
     // clean text by removing unwanted content
     static func clean(_ text: String) -> String
     {
-        var cleaned: String = text
+        var _cleaned: String = text
 
-        cleaned = removePageNumbers(cleaned)
-        cleaned = removeHeadersAndFooters(cleaned)
-        cleaned = normalizeWhitespace(cleaned)
-        cleaned = removeMetadata(cleaned)
+        _cleaned = removePageNumbers(_cleaned)
+        _cleaned = removeHeadersAndFooters(_cleaned)
+        _cleaned = normalizeWhitespace(_cleaned)
+        _cleaned = removeMetadata(_cleaned)
 
-        return cleaned
+        return _cleaned
     }
 
-    // remove page number lines from text
+    // remove page num lines from text
     private static func removePageNumbers(_ text: String) -> String
     {
-        let lines: [String] = text.components(separatedBy: .newlines)
-        var filteredLines: [String] = []
+        let _lines: [String] = text.components(separatedBy: .newlines)
+        var _filteredLines: [String] = []
 
-        for line: String in lines
+        for line: String in _lines
         {
-            let trimmed: String = line.trimmingCharacters(in: .whitespaces)
+            let _trimmed: String = line.trimmingCharacters(in: .whitespaces)
 
-            if trimmed.isEmpty
+            if _trimmed.isEmpty
             {
-                filteredLines.append(line)
+                _filteredLines.append(line)
                 continue
             }
 
-            let isPageNumber: Bool = trimmed.range(
-                of: "^\\d+$",
-                options: .regularExpression
-            ) != nil
+            let _isPageNumber: Bool = _trimmed.range(of: "^\\d+$", options: .regularExpression) != nil
 
-            if !isPageNumber
+            if !_isPageNumber
             {
-                filteredLines.append(line)
+                _filteredLines.append(line)
             }
         }
 
-        return filteredLines.joined(separator: "\n")
+        return _filteredLines.joined(separator: "\n")
     }
 
     // remove header and footer content
     private static func removeHeadersAndFooters(_ text: String) -> String
     {
-        let lines: [String] = text.components(separatedBy: .newlines)
+        let _lines: [String] = text.components(separatedBy: .newlines)
 
-        if lines.count < 6
+        if _lines.count < 6
         {
             return text
         }
 
-        let firstFew: [String] = Array(lines.prefix(3))
-        let lastFew: [String] = Array(lines.suffix(3))
+        let _firstFew: [String] = Array(_lines.prefix(3))
+        let _lastFew: [String] = Array(_lines.suffix(3))
 
-        var result: [String] = Array(lines.dropFirst(3).dropLast(3))
+        var _result: [String] = Array(_lines.dropFirst(3).dropLast(3))
 
-        let firstText: String = firstFew.joined(separator: " ").lowercased()
-        let lastText: String = lastFew.joined(separator: " ").lowercased()
+        let _firstText: String = _firstFew.joined(separator: " ").lowercased()
+        let _lastText: String = _lastFew.joined(separator: " ").lowercased()
 
-        let commonHeaderWords: [String] =
-        [
-            "page",
-            "header",
-            "footer",
-            "chapter",
-            "section"
-        ]
+        let _commonHeaderWords: [String] = ["page", "header", "footer", "chapter", "section"]
 
-        var hasHeader: Bool = false
-        var wordIndex: Int = 0
-        while !hasHeader && wordIndex < commonHeaderWords.count
+        var _hasHeader: Bool = false
+        var _wordIndex: Int = 0
+        while !_hasHeader && _wordIndex < _commonHeaderWords.count
         {
-            if firstText.contains(commonHeaderWords[wordIndex])
+            if _firstText.contains(_commonHeaderWords[_wordIndex])
             {
-                hasHeader = true
+                _hasHeader = true
             }
-            wordIndex += 1
+            _wordIndex += 1
         }
 
-        var hasFooter: Bool = false
-        wordIndex = 0
-        while !hasFooter && wordIndex < commonHeaderWords.count
+        var _hasFooter: Bool = false
+        _wordIndex = 0
+        while !_hasFooter && _wordIndex < _commonHeaderWords.count
         {
-            if lastText.contains(commonHeaderWords[wordIndex])
+            if _lastText.contains(_commonHeaderWords[_wordIndex])
             {
-                hasFooter = true
+                _hasFooter = true
             }
-            wordIndex += 1
+            _wordIndex += 1
         }
 
-        if !hasHeader && !hasFooter
+        if !_hasHeader && !_hasFooter
         {
             return text
         }
 
-        if hasHeader
+        if _hasHeader
         {
-            result = Array(lines.dropFirst(3))
+            _result = Array(_lines.dropFirst(3))
         }
 
-        if hasFooter
+        if _hasFooter
         {
-            result = Array(result.dropLast(3))
+            _result = Array(_result.dropLast(3))
         }
 
-        return result.joined(separator: "\n")
+        return _result.joined(separator: "\n")
     }
 
     // normalize spacing and line breaks
     private static func normalizeWhitespace(_ text: String) -> String
     {
-        var normalised: String = text
+        var _normalised: String = text
 
-        normalised = normalised.replacingOccurrences(
-            of: "\\s+",
-            with: " ",
-            options: .regularExpression
-        )
+        _normalised = _normalised.replacingOccurrences(of: "\\s+", with: " ", options: .regularExpression)
 
-        normalised = normalised.replacingOccurrences(
-            of: "\\n\\s*\\n\\s*\\n+",
-            with: "\n\n",
-            options: .regularExpression
-        )
+        _normalised = _normalised.replacingOccurrences(of: "\\n\\s*\\n\\s*\\n+", with: "\n\n", options: .regularExpression)
 
-        return normalised.trimmingCharacters(in: .whitespacesAndNewlines)
+        return _normalised.trimmingCharacters(in: .whitespacesAndNewlines)
     }
+
 
     // remove metadata lines from text
     private static func removeMetadata(_ text: String) -> String
     {
-        var cleaned: String = text
+        var _cleaned: String = text
 
-        let metadataPatterns: [String] =
-        [
-            "author:.*?\\n",
-            "date:.*?\\n",
-            "created:.*?\\n",
-            "modified:.*?\\n"
-        ]
+        let _metadataPatterns: [String] = ["author:.*?\\n", "date:.*?\\n", "created:.*?\\n", "modified:.*?\\n"]
 
-        for pattern: String in metadataPatterns
+        for pattern: String in _metadataPatterns
         {
-            cleaned = cleaned.replacingOccurrences(
-                of: pattern,
-                with: "",
-                options: [.regularExpression, .caseInsensitive]
-            )
+            _cleaned = _cleaned.replacingOccurrences(of: pattern, with: "", options: [.regularExpression, .caseInsensitive])
         }
 
-        return cleaned
+        return _cleaned
     }
 }

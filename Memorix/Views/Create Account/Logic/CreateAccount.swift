@@ -1,0 +1,193 @@
+import Foundation
+import Combine
+
+final class CreateAccountVM: ObservableObject
+{
+    @Published var username: String = ""
+    @Published var password: String = ""
+    @Published var confirmPassword: String = ""
+    @Published var showError: Bool = false
+    @Published var errorMessage: String = ""
+    @Published var didCreate: Bool = false
+    @Published var showSuccess: Bool = false
+    @Published var successMessage: String = ""
+    @Published var passwordValidation: PasswordValidationResult? = nil
+    @Published var usernameValidation: UsernameValidationResult? = nil
+
+    private let passwordValidator: PasswordValidator = PasswordValidator()
+
+    // checks whether both password fields match
+    var passwordsMatch: Bool
+    {
+        return !password.isEmpty && confirmPassword == password
+    }
+
+    // checks whether the password passes validation rules
+    var isPasswordStrongEnough: Bool
+    {
+        return passwordValidation?.passed ?? false
+    }
+
+    // checks whether the username passes basic validation
+    var isUsernameValid: Bool
+    {
+        return usernameValidation?.isValid ?? false
+    }
+
+    // handles
+    func updatePasswordValidation()
+    {
+        // refreshes the validation result for the current password
+        passwordValidation = passwordValidator.validate(password: password)
+    }
+
+    // handles
+    func updateUsernameValidation()
+    {
+        // trims whitespace to avoid accidental invalid usernames
+        let _trimmed: String = username.trimmingCharacters(in: .whitespacesAndNewlines)
+
+        if _trimmed.isEmpty
+        {
+            // clears validation state when there is no username
+            usernameValidation = nil
+            return
+        }
+
+        // stores the latest validation result for the current username
+        usernameValidation = UsernameValidationResult(username: _trimmed)
+    }
+
+    // handles
+    func createAccount()
+    {
+        // trims input to prevent whitespace-only entries
+        let _trimmedUser: String = username.trimmingCharacters(in: .whitespacesAndNewlines)
+        let _trimmedPass: String = password.trimmingCharacters(in: .whitespacesAndNewlines)
+        let _trimmedConfirm: String = confirmPassword.trimmingCharacters(in: .whitespacesAndNewlines)
+
+        if _trimmedUser.isEmpty || _trimmedPass.isEmpty || _trimmedConfirm.isEmpty
+        {
+            // shows an error when required fields are missing
+            errorMessage = "Please fill in all fields"
+            Sound.error()
+            showError = true
+            return
+        }
+
+        if _trimmedPass != _trimmedConfirm
+        {
+            // shows an error when the two passwords differ
+            errorMessage = "Passwords do not match"
+            Sound.error()
+            showError = true
+            return
+        }
+
+        if _trimmedUser.contains(":") || _trimmedUser.contains("\n") || _trimmedUser.contains("\r")
+        {
+            // blocks username characters that would break storage formats
+            errorMessage = "Username cannot contain ':' or newlines"
+            Sound.error()
+            showError = true
+            return
+        }
+
+        // validates the password before attempting account creation
+        let _validation: PasswordValidationResult = passwordValidator.validate(password: _trimmedPass)
+        passwordValidation = _validation
+
+        if !_validation.passed
+        {
+            // builds a readable bullet list of failed rules
+            var _bullets: String = ""
+
+            for _message in _validation.failedMessages
+            {
+                if !_bullets.isEmpty
+                {
+                    _bullets += "\n"
+                }
+
+                _bullets += "• \(_message)"
+            }
+
+            // shows an error with the specific failed requirements
+            errorMessage = "Password is not strong enough\n\n" + _bullets
+            Sound.error()
+            showError = true
+            return
+        }
+
+        do
+        {
+            // inserts the new user into the database
+            try insertUser(username: _trimmedUser, password: _trimmedPass)
+        }
+        catch let _error
+        {
+            // shows a specific message for duplicate usernames
+            if _error.localizedDescription.contains("Username already exists")
+            {
+                errorMessage = "This username is already taken. Please choose a different username."
+            }
+            else
+            {
+                errorMessage = "Failed to create account. Please try again."
+            }
+
+            Sound.error()
+            showError = true
+            return
+        }
+
+        do
+        {
+            // creates the user folder used for local storage
+            try DatabaseManager.checkIfUserFolderExists(username: _trimmedUser)
+        }
+        catch let _error
+        {
+            // reports folder creation failures without undoing the account
+            errorMessage = "Account created, but failed to create user folder: " + _error.localizedDescription
+            Sound.error()
+            showError = true
+            return
+        }
+
+        // updates ui state to indicate success
+        didCreate = true
+
+        // prepares a friendly confirmation message
+        successMessage = "Your account for " + _trimmedUser + " has been created successfully"
+
+        // plays the success sound
+        Sound.createAccount()
+
+        // shows the success alert
+        showSuccess = true
+
+        // clears the form after successful creation
+        username = ""
+        password = ""
+        confirmPassword = ""
+        passwordValidation = nil
+    }
+
+    // handles
+    private func insertUser(username: String, password: String) throws
+    {
+        // hashes the password before storing it
+        let _saltedHash: String = PasswordHash.hash(password: password)
+
+        // attempts to create the user record in the database
+        let _result = DatabaseOperations.createUser(username: username, passwordHash: _saltedHash)
+
+        if !_result.success
+        {
+            // converts database failures into a thrown error
+            let _errorMessage: String = _result.error ?? "Unknown error occurred"
+            throw NSError(domain: "CreateAccountVM", code: 100, userInfo: [NSLocalizedDescriptionKey: _errorMessage])
+        }
+    }
+}

@@ -26,6 +26,7 @@ struct MediaDisplayView: View {
         case image, audio, video
     }
 
+    // sets up instance
     init(mediaPath: String?, context: MediaContext) {
         self.mediaPath = mediaPath
         self.context = context
@@ -34,7 +35,7 @@ struct MediaDisplayView: View {
             _isLoading = State(initialValue: true)
         }
     }
-    
+
     var body: some View {
         Group {
             if let path = mediaPath, !path.isEmpty {
@@ -80,7 +81,7 @@ struct MediaDisplayView: View {
         case .none: EmptyView()
         }
     }
-    
+
     private var imageView: some View {
         Group {
             if let img = image {
@@ -133,6 +134,7 @@ struct MediaDisplayView: View {
         .frame(maxWidth: 300)
     }
 
+
     private var videoView: some View {
         VStack(spacing: 8) {
             if showVideoPlayer, let player = videoPlayer {
@@ -165,9 +167,20 @@ struct MediaDisplayView: View {
             }
         }
     }
-    
+
+
+    // handles
     private func loadFromCacheOrDetect() {
-        guard let path = mediaPath, !path.isEmpty else { return }
+        let _tempPath = mediaPath
+        if !(_tempPath == nil)
+        {
+            return
+        }
+        let path = _tempPath!
+        if !(!path.isEmpty)
+        {
+            return
+        }
 
         if let cachedImage = MediaCache.shared.getImage(for: path) {
             DispatchQueue.main.async {
@@ -243,7 +256,11 @@ struct MediaDisplayView: View {
                     if !MediaCache.shared.isLoading(path: path) { break }
 
                     attempts += 1
-                    do { try await Task.sleep(nanoseconds: 100_000_000) } catch {}
+                    do {
+                        try await Task.sleep(nanoseconds: 100_000_000)
+                    }
+                    catch {
+                    }
                 }
 
                 await MainActor.run { self.detectAndLoadMedia() }
@@ -253,7 +270,8 @@ struct MediaDisplayView: View {
 
         detectAndLoadMedia()
     }
-    
+
+    // handles
     private func detectAndLoadMedia() {
         guard let path = mediaPath, !path.isEmpty else {
             print("[MediaDisplayView] No media path provided")
@@ -314,59 +332,72 @@ struct MediaDisplayView: View {
             }
         }
     }
-    
+
+    // handles
     private func loadImage(from url: URL) {
         print("[MediaDisplayView] Loading image from: \(url.path)")
         if let img = NSImage(contentsOf: url) {
             print("[MediaDisplayView] Image loaded successfully, size: \(img.size)")
-            self.image = img
-            self.isLoading = false
-            self.loadError = false
+            image = img
+            isLoading = false
+            loadError = false
         } else {
             print("[MediaDisplayView] Failed to load image")
-            self.isLoading = false
-            self.loadError = true
+            isLoading = false
+            loadError = true
         }
     }
 
+
+    // handles
     private func loadAudio(from url: URL) {
         do {
-            let player = try AVAudioPlayer(contentsOf: url)
-            player.prepareToPlay()
-            self.audioPlayer = player
-            self.isLoading = false
-            self.loadError = false
-        } catch {
-            self.isLoading = false
-            self.loadError = true
+            let _player = try AVAudioPlayer(contentsOf: url)
+            _player.prepareToPlay()
+            audioPlayer = _player
+            isLoading = false
+            loadError = false
+        }
+        catch {
+            isLoading = false
+            loadError = true
         }
     }
 
+    // handles
     private func loadVideo(from url: URL) {
         let player = AVPlayer(url: url)
-        self.videoPlayer = player
-        self.isLoading = false
-        self.loadError = false
+        videoPlayer = player
+        isLoading = false
+        loadError = false
     }
 
+
+    // handles
     private func toggleAudioPlayback() {
-        guard let player = audioPlayer else { return }
+        let _tempPlayer = audioPlayer
+        if !(_tempPlayer == nil)
+        {
+            return
+        }
+        let _player = _tempPlayer!
 
         if isPlaying {
-            player.pause()
+            _player.pause()
             isPlaying = false
         } else {
-            player.play()
+            _player.play()
             isPlaying = true
 
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
-                if !player.isPlaying && self.isPlaying {
+                if !_player.isPlaying && self.isPlaying {
                     self.isPlaying = false
                 }
             }
         }
     }
 
+    // handles
     private func resetMedia() {
         print("[MediaDisplayView] Resetting media state")
         audioPlayer?.stop()
@@ -380,9 +411,10 @@ struct MediaDisplayView: View {
         loadError = false
     }
 
+    // handles
     private func formatDuration(_ duration: TimeInterval) -> String {
-        let minutes = Int(duration) / 60
-        let seconds = Int(duration) % 60
-        return String(format: "%d:%02d", minutes, seconds)
+        let _minutes = Int(duration) / 60
+        let _seconds = Int(duration) % 60
+        return String(format: "%d:%02d", _minutes, _seconds)
     }
 }

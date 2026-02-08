@@ -3,6 +3,7 @@
 ## Overview
 Memorix is a comprehensive flashcard-based learning application designed to help users memorize and retain information through multiple interactive game modes, spaced repetition algorithms, and achievement systems.
 
+
 ---
 
 ## 1. User Authentication & Account Management
@@ -342,4 +343,3 @@ Memorix is a comprehensive flashcard-based learning application designed to help
 ### 15.2 Error Handling
     - Handle errors (database, file operations, AI generation)
     - Display user-friendly error messages, log errors for debugging, and recover from errors gracefully
-

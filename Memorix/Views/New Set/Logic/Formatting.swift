@@ -31,14 +31,9 @@ extension NewSetViewModel
         // rebuilds drafts with defaults
         for _draft in drafts
         {
-            let _updated = CardDraft(
-                term: applyEditorDefaults(_draft.term),
-                definition: applyEditorDefaults(_draft.definition),
-                termMediaPath: _draft.termMediaPath,
-                definitionMediaPath: _draft.definitionMediaPath,
-                stagedTermSourceURL: _draft.stagedTermSourceURL,
-                stagedDefSourceURL: _draft.stagedDefSourceURL
-            )
+            let _term = applyEditorDefaults(_draft.term)
+            let _definition = applyEditorDefaults(_draft.definition)
+            let _updated = CardDraft(term: _term, definition: _definition, termMediaPath: _draft.termMediaPath, definitionMediaPath: _draft.definitionMediaPath, stagedTermSourceURL: _draft.stagedTermSourceURL, stagedDefSourceURL: _draft.stagedDefSourceURL)
             _newDrafts.append(_updated)
         }
 
@@ -276,7 +271,7 @@ extension NewSetViewModel
         return false
     }
 
-    // maps text colors
+    // maps text colours
     private func textColorName(_ run: AttributedString.Runs.Run) -> String?
     {
         if let _color = run.attributes.foregroundColor
@@ -286,7 +281,7 @@ extension NewSetViewModel
         return nil
     }
 
-    // maps background colors
+    // maps background colours
     private func backgroundColorName(_ run: AttributedString.Runs.Run) -> String?
     {
         if let _color = run.attributes.backgroundColor
@@ -296,7 +291,7 @@ extension NewSetViewModel
         return nil
     }
 
-    // maps supported colors to names
+    // maps supported colours to names
     private func cssColorName(for color: Color) -> String?
     {
         switch color

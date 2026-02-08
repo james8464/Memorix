@@ -1,0 +1,598 @@
+import Foundation
+import SwiftUI
+import SQLite
+
+
+extension MemoryLadder
+{
+    // handles
+    func startGame()
+    {
+        gameStarted = true
+        generateNewBatch()
+    }
+
+    // handles
+    func generateNewBatch()
+    {
+        // clears anything left over from the last round
+        resetRoundStateForNewBatch()
+
+        let _level = currentLevelData
+        let _requestedBatchSize = min(_level.batchSize, availableCards.count)
+
+        if let _userId = sessionUserId,
+           let _setId = sessionSetId
+        {
+            flashcardSM2Progress = prefetchSm2(for: _userId, setId: _setId)
+        }
+
+        // sets a simple time budget for the whole batch
+        totalMsBudget = Double(_requestedBatchSize) * _level.timeLimit * 1000
+
+        let (_selectedCards, _) = scoreAndSelectCardsWithFallback(requestedCount: _requestedBatchSize)
+
+        // removes duplicate cards by flashcard id
+        var _seenIds = Set<Int>()
+        var _uniqueCards: [ScoredCard] = []
+        for _card in _selectedCards
+        {
+            guard let _id = _card.flashcardId
+            else
+            {
+                _uniqueCards.append(_card)
+                continue
+            }
+            if !_seenIds.contains(_id)
+            {
+                _seenIds.insert(_id)
+                _uniqueCards.append(_card)
+            }
+        }
+
+        effectiveBatchSize = _uniqueCards.count
+
+        var _tempBatch: [LadderCard] = []
+        for _card in _uniqueCards
+        {
+            _tempBatch.append(LadderCard(flashcard: _card.flashcard, difficulty: _level.difficulty, flashcardId: _card.flashcardId))
+        }
+        currentBatch = _tempBatch
+
+        // arranges the batch into a more balanced order
+        orderedBatch = createOptimalSequence(from: currentBatch)
+
+        currentCardIndex = 0
+        showingFront = true
+        roundAborted = false
+
+        activateCurrentCard()
+    }
+
+
+    // handles
+    private func resetRoundStateForNewBatch()
+    {
+        // clears any previous save or results state
+        hasPersistedThisRound = false
+        showResults = false
+        showSaveError = false
+        saveErrorMessage = ""
+
+        roundSummary = nil
+        roundResult = nil
+        roundScore = 0.0
+
+        selectedAnswerIndex = nil
+        isAnswerCorrect = nil
+        answerOptions = []
+
+        timer?.invalidate()
+        isTimerRunning = false
+        timeRemaining = 0
+        currentCardStartTime = nil
+    }
+
+    // handles
+    private func prefetchSm2(for userId: Int, setId: Int) -> [Int: Any]
+    {
+        // stores a small snapshot for each flashcard id
+        var _flashcardSM2Progress: [Int: Any] = [:]
+
+        do {
+            _ = try DatabaseManager.checkIfDatabaseExists()
+        }
+        catch {
+            return _flashcardSM2Progress
+        }
+        let _optionalDatabase = {
+            do {
+                return Optional(try Connection(DatabaseManager.databaseURL.path))
+            }
+            catch {
+                return nil
+            }
+        }()
+        if _optionalDatabase == nil
+        {
+            return _flashcardSM2Progress
+        }
+        guard let _database = _optionalDatabase
+        else
+        {
+            return [:]
+        }
+
+        do {
+            _ = try _database.run("PRAGMA foreign_keys = ON;")
+        }
+        catch {
+            _ = error
+        }
+        // collects all flashcard ids for this set
+        var _flashcardIds: [Int64] = []
+        let _getFlashcardIdsSQL =
+            """
+            SELECT id
+            FROM flashcards
+            WHERE set_id=?;
+            """
+
+        if let _statement = try? _database.prepare(_getFlashcardIdsSQL, setId)
+        {
+            for _row in _statement
+            {
+                if let _id = _row[0] as? Int64
+                {
+                    _flashcardIds.append(_id)
+                }
+                else if let _id = _row[0] as? Int
+                {
+                    _flashcardIds.append(Int64(_id))
+                }
+            }
+        }
+
+        // loads a progress row for each flashcard
+        for _flashcardId in _flashcardIds
+        {
+            // loads the term and definition for this flashcard
+            let _getFlashcardSQL =
+                """
+                SELECT id, term, definition
+                FROM flashcards
+                WHERE id=?
+                LIMIT 1;
+                """
+
+            let _flashcardStatement = {
+                do {
+                    return Optional(try _database.prepare(_getFlashcardSQL, _flashcardId))
+                }
+                catch {
+                    return nil
+                }
+            }()
+            if let _row = _flashcardStatement?.makeIterator().next()
+            {
+                var _id = 0
+                if let _flashcardId = _row[0] as? Int64
+                {
+                    _id = Int(_flashcardId)
+                }
+                else if let _flashcardId = _row[0] as? Int
+                {
+                    _id = _flashcardId
+                }
+
+                let _term = _row[1] as? String ?? ""
+                let _definition = _row[2] as? String ?? ""
+
+                // sets defaults for cards with no progress row yet
+                var _nextDueAt: Date? = nil
+                var _intervalDays: Int = 0
+                var _easeFactor: Double = 2.5
+                var _lastReviewedAt: Date? = nil
+
+                let _getProgressSQL =
+                    """
+                    SELECT next_due_at, interval_days, ease_factor, last_reviewed_at
+                    FROM flashcard_progress
+                    WHERE flashcard_id=? AND user_id=?
+                    LIMIT 1;
+                    """
+
+                let _progressStatement = {
+                    do {
+                        return Optional(try _database.prepare(_getProgressSQL, _flashcardId, userId))
+                    }
+                    catch {
+                        return nil
+                    }
+                }()
+                if let _progressRow = _progressStatement?.makeIterator().next()
+                {
+                    if let _dueStr = _progressRow[0] as? String
+                    {
+                        _nextDueAt = parseISO8601(_dueStr)
+                    }
+
+                    if let _interval = _progressRow[1] as? Int64
+                    {
+                        _intervalDays = Int(_interval)
+                    }
+                    else if let _interval = _progressRow[1] as? Int
+                    {
+                        _intervalDays = _interval
+                    }
+
+                    if let _ease = _progressRow[2] as? Double
+                    {
+                        _easeFactor = _ease
+                    }
+                    else if let _ease = _progressRow[2] as? Int64
+                    {
+                        _easeFactor = Double(_ease)
+                    }
+                    else if let _ease = _progressRow[2] as? Int
+                    {
+                        _easeFactor = Double(_ease)
+                    }
+
+                    if let _reviewedStr = _progressRow[3] as? String
+                    {
+                        _lastReviewedAt = parseISO8601(_reviewedStr)
+                    }
+                }
+
+                // keeps a quick lookup for later scoring
+                let _cacheKey = "\(_term)|\(_definition)"
+                flashcardIds[_cacheKey] = _id
+
+                // stores just the values needed for urgency and novelty
+                let _nextDueAtTime = _nextDueAt?.timeIntervalSince1970 ?? 0
+                let _lastReviewedTime = _lastReviewedAt?.timeIntervalSince1970 ?? 0
+
+                _flashcardSM2Progress[_id] = ["nextDueAt": _nextDueAtTime, "intervalDays": _intervalDays, "easeFactor": _easeFactor, "lastReviewed": _lastReviewedTime]
+            }
+        }
+
+        return _flashcardSM2Progress
+    }
+
+    // handles
+    private func parseISO8601(_ s: String) -> Date?
+    {
+        let _fmt = ISO8601DateFormatter()
+        return _fmt.date(from: s)
+    }
+
+    // predicts success chance from theta and difficulty
+    func predictedSuccessProbability(theta: Double, d: Double) -> Double
+    {
+        // applies a logistic curve for the rasch model
+        let _raw = 1.0 / (1.0 + exp(-(theta - d)))
+        return max(0.05, min(0.95, _raw))
+    }
+
+
+    // predicts success chance for one flashcard
+    func predictedSuccessProbability(for flashcard: Flashcard) -> Double
+    {
+        guard let _flashcardId = getCachedFlashcardId(for: flashcard)
+        else
+        {
+            return predictedSuccessProbability(theta: userTheta, d: 0)
+        }
+
+        let _difficulty = cardDifficulty[_flashcardId] ?? 0
+        return predictedSuccessProbability(theta: userTheta, d: _difficulty)
+    }
+
+    // looks up cached flashcard id for scoring
+    private func getCachedFlashcardId(for flashcard: Flashcard) -> Int?
+    {
+        let _cacheKey = "\(flashcard.term)|\(flashcard.definition)"
+        return flashcardIds[_cacheKey]
+    }
+
+    // handles
+    private func getFlashcardId(for flashcard: Flashcard) -> Int?
+    {
+        guard let _ = sessionUserId
+        else
+        {
+            return nil
+        }
+        guard let _setId = sessionSetId
+        else
+        {
+            return nil
+        }
+
+        do {
+            _ = try DatabaseManager.checkIfDatabaseExists()
+        }
+        catch {
+            return nil
+        }
+        let _optionalDatabase2 = {
+            do {
+                return Optional(try Connection(DatabaseManager.databaseURL.path))
+            }
+            catch {
+                return nil
+            }
+        }()
+        if _optionalDatabase2 == nil
+        {
+            return nil
+        }
+        guard let _database = _optionalDatabase2
+        else
+        {
+            return nil
+        }
+
+        do {
+            _ = try _database.run("PRAGMA foreign_keys = ON;")
+        }
+        catch {
+            _ = error
+        }
+        let _findSql =
+            """
+            SELECT id
+            FROM flashcards
+            WHERE set_id=? AND term=? AND definition=?
+            LIMIT 1;
+            """
+
+        let _findStatement = {
+            do {
+                return Optional(try _database.prepare(_findSql, _setId, flashcard.term, flashcard.definition))
+            }
+            catch {
+                return nil
+            }
+        }()
+
+        var _flashcardId: Int? = nil
+        if let _row = _findStatement?.makeIterator().next()
+        {
+            if let _id = _row[0] as? Int64
+            {
+                _flashcardId = Int(_id)
+            }
+            else if let _id = _row[0] as? Int
+            {
+                _flashcardId = _id
+            }
+        }
+        return _flashcardId
+    }
+
+
+    struct ScoredCard
+    {
+        let flashcard: Flashcard
+        let score: Double
+        let urgency: Double
+        let gap: Double
+        let stability: Double
+        let novelty: Double
+        let flashcardId: Int?
+    }
+
+
+    // handles
+    private func scoreAndSelectCardsWithFallback(requestedCount: Int) -> ([ScoredCard], Int)
+    {
+        // builds a scored list for every available card
+        var _scoredCards: [ScoredCard] = []
+        for _flashcard in availableCards
+        {
+            let _flashcardId = getCachedFlashcardId(for: _flashcard)
+            let _score = calculateCardScore(for: _flashcard, id: _flashcardId)
+            _scoredCards.append(_score)
+        }
+
+
+        // sorts so the strongest cards are first
+        _scoredCards.sort
+        {
+            $0.score > $1.score
+        }
+
+        // picks the initial selection from the top of the list
+        var _selected = Array(_scoredCards.prefix(requestedCount))
+        var _effectiveCount = _selected.count
+
+        if _selected.count < requestedCount
+        {
+            // widens the gap tolerance until enough cards qualify
+            let _gapTolerances: [Double] = [0.1, 0.2, 0.3, 0.5, 1.0]
+            var _tolIndex = 0
+            var _foundEnough = false
+
+            while _tolIndex < _gapTolerances.count && !_foundEnough
+            {
+                let _tol = _gapTolerances[_tolIndex]
+                var _qualified: [ScoredCard] = []
+                for _card in _scoredCards
+                {
+                    let _p = predictedSuccessProbability(for: _card.flashcard)
+                    let _gap = abs(_p - targetProbability)
+                    if _gap <= _tol
+                    {
+                        _qualified.append(_card)
+                    }
+                }
+                if _qualified.count >= requestedCount
+                {
+                    _selected = Array(_qualified.prefix(requestedCount))
+                    _effectiveCount = _selected.count
+                    _foundEnough = true
+                }
+
+                _tolIndex += 1
+            }
+        }
+
+        // trims the selection if it cannot fit within the time budget
+        let _estimatedMs = Double(_selected.count) * currentLevelData.timeLimit * 1000
+        if _estimatedMs > totalMsBudget
+        {
+            let _max = Int(totalMsBudget / (currentLevelData.timeLimit * 1000))
+            if _max < _selected.count
+            {
+                _selected = Array(_selected.prefix(_max))
+                _effectiveCount = _selected.count
+            }
+        }
+        return (_selected, _effectiveCount)
+    }
+
+    // handles
+    private func calculateCardScore(for flashcard: Flashcard, id: Int?) -> ScoredCard
+    {
+        let _urgency = calculateUrgency(for: flashcard, id: id)
+        let _gap = calculateGapToTarget(for: flashcard, id: id)
+        let _stability = calculateStability(for: flashcard, id: id)
+        let _novelty = calculateNovelty(for: flashcard, id: id)
+
+        let _score =
+            scoringWeights.urgency * _urgency
+            - scoringWeights.gap * _gap
+            - scoringWeights.stability * _stability
+            + scoringWeights.novelty * _novelty
+
+        return ScoredCard(flashcard: flashcard, score: _score, urgency: _urgency, gap: _gap, stability: _stability, novelty: _novelty, flashcardId: id)
+    }
+
+    // handles
+    private func calculateUrgency(for flashcard: Flashcard, id: Int?) -> Double
+    {
+        guard let _id = id,
+              let _progress = flashcardSM2Progress[_id]
+        else
+        {
+            // treats unknown cards as middle urgency
+            return 0.5
+        }
+
+        // reads basic due information from the snapshot
+        let _now: Double = Date().timeIntervalSince1970
+        let _due: Double = (_progress as? [String: Any])?["nextDueAt"] as? Double ?? 0.0
+        let _interval: Double = (_progress as? [String: Any])?["intervalDays"] as? Double ?? 0.0
+
+        if _due <= _now
+        {
+            // pushes urgency up when overdue
+            let _over = (_now - _due) / (24.0 * 3600.0)
+            return min(1.0, 0.5 + (_over / 7))
+        }
+        else
+        {
+            // lowers urgency when the due date is still ahead
+            let _days = (_due - _now) / (24.0 * 3600.0)
+            return max(0.0, 0.5 - (_days / _interval))
+        }
+    }
+
+    // handles
+    private func calculateGapToTarget(for flashcard: Flashcard, id: Int?) -> Double
+    {
+        let _pred = predictedSuccessProbability(for: flashcard)
+        return abs(_pred - targetProbability)
+    }
+
+    // handles
+    private func calculateStability(for flashcard: Flashcard, id: Int?) -> Double
+    {
+        guard let _id = id
+        else
+        {
+            return 0
+        }
+        guard let _progress = flashcardSM2Progress[_id]
+        else
+        {
+            return 0
+        }
+
+        // normalises interval days into a 0 to 1 score
+        let _interval = (_progress as? [String: Any])?["intervalDays"] as? Double ?? 0.0
+        return min(1.0, _interval / 365.0)
+    }
+
+    // handles
+    private func calculateNovelty(for flashcard: Flashcard, id: Int?) -> Double
+    {
+        guard let _id = id
+        else
+        {
+            return 1.0
+        }
+        guard let _progress = flashcardSM2Progress[_id]
+        else
+        {
+            return 1.0
+        }
+
+        // scores higher when it has not been seen recently
+        let _last = (_progress as? [String: Any])?["lastReviewed"] as? Double ?? 0.0
+        let _now = Date().timeIntervalSince1970
+        let _days = (_now - _last) / (24 * 3600)
+        return min(1.0, _days / 7.0)
+    }
+
+    // handles
+    private func createOptimalSequence(from cards: [LadderCard]) -> [LadderCard]
+    {
+
+        // splits the batch into three simple sections
+        let _total = cards.count
+        let _firstCount = max(1, _total / 3)
+        let _midCount = max(1, (_total - _firstCount) / 2)
+        let _finalCount = _total - _firstCount - _midCount
+
+        // pairs each card with its predicted success probability
+        var _withProb: [(card: LadderCard, probability: Double)] = []
+
+        for _card in cards
+        {
+            let _p = predictedSuccessProbability(for: _card.flashcard)
+            _withProb.append((card: _card, probability: _p))
+        }
+
+        // sorts by how close each card is to the target probability
+        _withProb.sort
+        {
+            abs($0.probability - targetProbability) < abs($1.probability - targetProbability)
+        }
+
+        let _first = Array(_withProb.prefix(_firstCount))
+        let _midStart = _firstCount
+        let _midEnd = _midStart + _midCount
+        let _middle = Array(_withProb[_midStart..<_midEnd])
+        let _final = Array(_withProb.suffix(_finalCount))
+
+        // rebuilds the list using the new order
+        var _result: [LadderCard] = []
+        for _item in _first
+        {
+            _result.append(_item.card)
+        }
+        for _item in _middle
+        {
+            _result.append(_item.card)
+        }
+        for _item in _final
+        {
+            _result.append(_item.card)
+        }
+        return _result
+    }
+
+}

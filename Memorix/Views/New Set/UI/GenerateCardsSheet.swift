@@ -173,20 +173,7 @@ struct GenerateCardsSheet: View
                 {
                     if isProcessing
                     {
-                        ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)                            .stroke(
-                                AngularGradient(
-                                    gradient: Gradient(colors:
-                                    [
-                                        Color.accentColor,
-                                        Color.blue,
-                                        Color.purple,
-                                        Color.pink,
-                                        Color.accentColor
-                                    ]),
-                                    center: .center,
-                                    angle: .degrees(glowPhase)
-                                ),
-                                lineWidth: 3
+                        ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)                            .stroke(AngularGradient( gradient: Gradient(colors: [ Color.accentColor, Color.blue, Color.purple, Color.pink, Color.accentColor ]), center: .center, angle: .degrees(glowPhase)), lineWidth: 3
                             )
                             .blur(radius: 12)
                             .opacity(0.7)
@@ -198,20 +185,7 @@ struct GenerateCardsSheet: View
                 {
                     if isProcessing
                     {
-                        ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true)                            .stroke(
-                                AngularGradient(
-                                    gradient: Gradient(colors:
-                                    [
-                                        Color.accentColor.opacity(0.9),
-                                        Color.blue.opacity(0.9),
-                                        Color.purple.opacity(0.9),
-                                        Color.pink.opacity(0.9),
-                                        Color.accentColor.opacity(0.9)
-                                    ]),
-                                    center: .center,
-                                    angle: .degrees(glowPhase)
-                                ),
-                                lineWidth: 1.2
+                        ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true)                            .stroke(AngularGradient( gradient: Gradient(colors: [ Color.accentColor.opacity(0.9), Color.blue.opacity(0.9), Color.purple.opacity(0.9), Color.pink.opacity(0.9), Color.accentColor.opacity(0.9) ]), center: .center, angle: .degrees(glowPhase)), lineWidth: 1.2
                             )
                     }
                     else
@@ -345,8 +319,7 @@ struct GenerateCardsSheet: View
                     .foregroundStyle(AppColors.primaryText)
                     .lineLimit(1)
                 
-                if document.extractionStatus == .success,
-                   let text = document.extractedText
+                if document.extractionStatus == .success, let text = document.extractedText
                 {
                     Text("\(text.count) characters extracted")
                         .font(.caption2)
@@ -437,59 +410,47 @@ struct GenerateCardsSheet: View
     
     private func openFilePicker()
     {
-        let panel = NSOpenPanel()
-        panel.canChooseFiles = true
-        panel.canChooseDirectories = false
-        panel.allowsMultipleSelection = false
+        let _panel = NSOpenPanel()
+        _panel.canChooseFiles = true
+        _panel.canChooseDirectories = false
+        _panel.allowsMultipleSelection = false
         
         if #available(macOS 12.0, *)
         {
-            var contentTypes: [UTType] =
-            [
-                UTType.pdf
-            ]
-            if let docxType = UTType(filenameExtension: "docx")
+            var _contentTypes: [UTType] =
+            [UTType.pdf]
+            if let _docxType = UTType(filenameExtension: "docx")
             {
-                contentTypes.append(docxType)
+                _contentTypes.append(_docxType)
             }
-            panel.allowedContentTypes = contentTypes
+            _panel.allowedContentTypes = _contentTypes
         }
         else
         {
-            panel.allowedFileTypes =
-            [
-                "pdf",
-                "docx"
-            ]
+            _panel.allowedFileTypes =
+            ["pdf", "docx"]
         }
         
-        panel.title = "Choose documents to extract text from"
+        _panel.title = "Choose documents to extract text from"
         
-        panel.begin
+        _panel.begin
         { response in
             if response == .OK
             {
-                let selectedURLs = panel.urls
-                addDocuments(selectedURLs)
+                let _selectedURLs = _panel.urls
+                addDocuments(_selectedURLs)
             }
         }
     }
     
     private func addDocuments(_ urls: [URL])
     {
-        guard let url = urls.first else { return }
+        guard let _url = urls.first else { return }
         
-        let fileName = url.lastPathComponent
-        let document = UploadedDocument(
-            url: url,
-            fileName: fileName,
-            extractedText: nil,
-            extractionError: nil,
-            extractionStatus: .pending,
-            errorMessage: nil
-        )
+        let _fileName = _url.lastPathComponent
+        let _document = UploadedDocument(url: _url, fileName: _fileName, extractedText: nil, extractionError: nil, extractionStatus: .pending, errorMessage: nil)
         
-        uploadedDocuments = [document]
+        uploadedDocuments = [_document]
         extractTextFromDocuments()
     }
     
@@ -501,28 +462,28 @@ struct GenerateCardsSheet: View
     private func getUserFriendlyErrorMessage(_ error: Error) -> String
     {
         // handles DocumentExtractionError directly
-        if let docError = error as? DocumentExtractionError
+        if let _docError = error as? DocumentExtractionError
         {
-            return docError.localizedDescription
+            return _docError.localizedDescription
         }
         
         // checks if it's an NSError wrapping our error
-        let nsError = error as NSError
-        let errorDomain = nsError.domain
-        if errorDomain.contains("DocumentExtractionError") || errorDomain.contains("Memorix")
+        let _nsError = error as NSError
+        let _errorDomain = _nsError.domain
+        if _errorDomain.contains("DocumentExtractionError") || _errorDomain.contains("Memorix")
             {
-                let description = error.localizedDescription
+                let _description = error.localizedDescription
                 // provides better message for generic NSError format
-                if description.contains("The operation couldn't be completed") ||
-                   description.contains("error 0") ||
-                   description.contains("error 1") ||
-                   description.contains("error 2")
+                if _description.contains("The operation couldn't be completed") ||
+                   _description.contains("error 0") ||
+                   _description.contains("error 1") ||
+                   _description.contains("error 2")
                 {
-                    let formattedSize = Self.maxDocumentSize.formatted(.number.grouping(.automatic))
-                    return "The file is too large. Maximum size is \(formattedSize) characters."
+                    let _formattedSize = Self.maxDocumentSize.formatted(.number.grouping(.automatic))
+                    return "The file is too large. Maximum size is \(_formattedSize) characters."
                 }
                 
-                return description
+                return _description
             }
         
         return error.localizedDescription
@@ -534,60 +495,60 @@ struct GenerateCardsSheet: View
         
         Task
         {
-            for index in uploadedDocuments.indices
+            for _index in uploadedDocuments.indices
             {
-                let document = uploadedDocuments[index]
+                let _document = uploadedDocuments[_index]
                 
                 // only processes documents that are still pending
-                guard document.extractionStatus == .pending else
+                guard _document.extractionStatus == .pending else
                 {
                     continue
                 }
                 
                 do
                 {
-                    let extractedText = try await DocumentExtractor.extractText(from: document.url)
-                    let trimmedText = extractedText.trimmingCharacters(in: .whitespacesAndNewlines)
+                    let _extractedText = try await DocumentExtractor.extractText(from: _document.url)
+                    let _trimmedText = _extractedText.trimmingCharacters(in: .whitespacesAndNewlines)
                     
                     await MainActor.run
                     {
-                        if trimmedText.isEmpty
+                        if _trimmedText.isEmpty
                         {
-                            uploadedDocuments[index].extractionStatus = .failed
-                            uploadedDocuments[index].extractionError = DocumentExtractionError.extractionFailed
-                            uploadedDocuments[index].errorMessage = DocumentExtractionError.extractionFailed.localizedDescription
+                            uploadedDocuments[_index].extractionStatus = .failed
+                            uploadedDocuments[_index].extractionError = DocumentExtractionError.extractionFailed
+                            uploadedDocuments[_index].errorMessage = DocumentExtractionError.extractionFailed.localizedDescription
                         }
-                        else if extractedText.count > Self.maxDocumentSize
+                        else if _extractedText.count > Self.maxDocumentSize
                         {
                             // document exceeds size limit
-                            let error = DocumentExtractionError.documentTooLarge(maxSize: Self.maxDocumentSize)
-                            uploadedDocuments[index].extractionStatus = .failed
-                            uploadedDocuments[index].extractionError = error
-                            uploadedDocuments[index].errorMessage = error.localizedDescription
+                            let _error = DocumentExtractionError.documentTooLarge(maxSize: Self.maxDocumentSize)
+                            uploadedDocuments[_index].extractionStatus = .failed
+                            uploadedDocuments[_index].extractionError = _error
+                            uploadedDocuments[_index].errorMessage = _error.localizedDescription
                         }
                         else
                         {
-                            uploadedDocuments[index].extractedText = extractedText
-                            uploadedDocuments[index].extractionStatus = .success
-                            uploadedDocuments[index].errorMessage = nil
+                            uploadedDocuments[_index].extractedText = _extractedText
+                            uploadedDocuments[_index].extractionStatus = .success
+                            uploadedDocuments[_index].errorMessage = nil
                         }
                     }
                 }
-                catch
+                catch let _error
                 {
                     await MainActor.run
                     {
-                        uploadedDocuments[index].extractionStatus = .failed
-                        uploadedDocuments[index].extractionError = error
+                        uploadedDocuments[_index].extractionStatus = .failed
+                        uploadedDocuments[_index].extractionError = _error
                         
                         // stores user-friendly error message for display
-                        if let docError = error as? DocumentExtractionError
+                        if let _docError = _error as? DocumentExtractionError
                         {
-                            uploadedDocuments[index].errorMessage = docError.localizedDescription
+                            uploadedDocuments[_index].errorMessage = _docError.localizedDescription
                         }
                         else
                         {
-                            uploadedDocuments[index].errorMessage = getUserFriendlyErrorMessage(error)
+                            uploadedDocuments[_index].errorMessage = getUserFriendlyErrorMessage(_error)
                         }
                     }
                 }
@@ -615,23 +576,10 @@ struct GenerateCardsSheet: View
                     ForEach(Array(generatedFlashcards.enumerated()), id: \.offset)
                     { _index, _flashcard in
                         let _currentFlashcard = _flashcard
-                        FlashcardPreviewCard(
-                            flashcard: _currentFlashcard,
-                            onTermChanged:
-                                { _newTerm in
-                                    generatedFlashcards[_index] = FlashcardWithQuality(
-                                        term: _newTerm,
-                                        definition: _currentFlashcard.definition,
-                                        quality: _currentFlashcard.quality
-                                    )
-                                },
-                            onDefinitionChanged:
+                        FlashcardPreviewCard(flashcard: _currentFlashcard, onTermChanged: { _newTerm in generatedFlashcards[_index] = FlashcardWithQuality( term: _newTerm, definition: _currentFlashcard.definition, quality: _currentFlashcard.quality)
+                                }, onDefinitionChanged:
                                 { _newDef in
-                                    generatedFlashcards[_index] = FlashcardWithQuality(
-                                        term: _currentFlashcard.term,
-                                        definition: _newDef,
-                                        quality: _currentFlashcard.quality
-                                    )
+                                    generatedFlashcards[_index] = FlashcardWithQuality(term: _currentFlashcard.term, definition: _newDef, quality: _currentFlashcard.quality)
                                 }
                         )
                     }
@@ -660,106 +608,99 @@ struct GenerateCardsSheet: View
         {
             do
             {
-                var allFlashcards: [FlashcardWithQuality] = []
+                var _allFlashcards: [FlashcardWithQuality] = []
                 
                 // filters to only successfully extracted documents
-                let documentsToProcess = uploadedDocuments.filter
+                let _documentsToProcess = uploadedDocuments.filter
                 { document in
                     document.extractionStatus == .success &&
                     !(document.extractedText?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ?? true)
                 }
                 
-                let trimmedManualText = pastedText.trimmingCharacters(in: .whitespacesAndNewlines)
-                let hasManualText = !trimmedManualText.isEmpty
+                let _trimmedManualText = pastedText.trimmingCharacters(in: .whitespacesAndNewlines)
+                let _hasManualText = !_trimmedManualText.isEmpty
                 
-                let totalItems = documentsToProcess.count + (hasManualText ? 1 : 0)
+                let _totalItems = _documentsToProcess.count + (_hasManualText ? 1 : 0)
                 
-                guard totalItems > 0 else
+                guard _totalItems > 0 else
                 {
                     throw FlashcardGenerationError.emptyInput
                 }
                 
                 // processes each document individually
-                for (index, document) in documentsToProcess.enumerated()
+                for (index, document) in _documentsToProcess.enumerated()
                 {
                     if Task.isCancelled || isCancelled
                     {
                         throw CancellationError()
                     }
                     
-                    guard let text = document.extractedText,
-                          !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                    guard let _text = document.extractedText, !_text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                     else
                     {
                         continue
                     }
                     
-                    let currentItem = index + 1
+                    let _currentItem = index + 1
                     await MainActor.run
                     {
                         if !isCancelled
                         {
-                            progressMessage = "Processing document \(currentItem) of \(totalItems): \(document.fileName)"
+                                progressMessage = "Processing document \(_currentItem) of \(_totalItems): \(document.fileName)"
                         }
                     }
                     
-                    let flashcards = try await FlashcardGenerator.generate(
-                        from: text,
-                        onProgress:
-                            { _message in
-                                if Task.isCancelled || isCancelled
-                                {
-                                    throw CancellationError()
-                                }
-                                
-                                Task { @MainActor in
-                                    if !isCancelled
-                                    {
-                                        progressMessage = "\(document.fileName): \(_message)"
-                                    }
-                                }
+                    let _flashcards = try await FlashcardGenerator.generate(from: _text, onProgress:
+                    { _message in
+                        if Task.isCancelled || isCancelled
+                        {
+                            throw CancellationError()
+                        }
+                        
+                        Task { @MainActor in
+                            if !isCancelled
+                            {
+                                progressMessage = "\(document.fileName): \(_message)"
                             }
-                    )
+                        }
+                    })
                     
                     if Task.isCancelled || isCancelled
                     {
                         throw CancellationError()
                     }
                     
-                    allFlashcards.append(contentsOf: flashcards)
+                    _allFlashcards.append(contentsOf: _flashcards)
                 }
                 
                 // processes manual text input separately
-                if hasManualText && !Task.isCancelled && !isCancelled
+                if _hasManualText && !Task.isCancelled && !isCancelled
                 {
-                    let currentItem = documentsToProcess.count + 1
+                    let _currentItem = _documentsToProcess.count + 1
                     await MainActor.run
                     {
                         if !isCancelled
                         {
-                            progressMessage = "Processing manual notes (\(currentItem) of \(totalItems))"
+                            progressMessage = "Processing manual notes (\(_currentItem) of \(_totalItems))"
                         }
                     }
                     
-                    let flashcards = try await FlashcardGenerator.generate(
-                        from: trimmedManualText,
-                        onProgress:
-                            { _message in
-                                if Task.isCancelled || isCancelled
-                                {
-                                    throw CancellationError()
-                                }
-                                
-                                Task { @MainActor in
-                                    if !isCancelled
-                                    {
-                                        progressMessage = "Manual notes: \(_message)"
-                                    }
-                                }
+                    let _flashcards = try await FlashcardGenerator.generate(from: _trimmedManualText, onProgress:
+                    { _message in
+                        if Task.isCancelled || isCancelled
+                        {
+                            throw CancellationError()
+                        }
+                        
+                        Task { @MainActor in
+                            if !isCancelled
+                            {
+                                progressMessage = "Manual notes: \(_message)"
                             }
-                    )
+                        }
+                    })
                     
-                    allFlashcards.append(contentsOf: flashcards)
+                    _allFlashcards.append(contentsOf: _flashcards)
                 }
                 
                 if Task.isCancelled || isCancelled
@@ -771,7 +712,7 @@ struct GenerateCardsSheet: View
                 {
                     if !isCancelled
                     {
-                        generatedFlashcards = allFlashcards
+                        generatedFlashcards = _allFlashcards
                         showPreview = true
                         isProcessing = false
                     }
@@ -872,10 +813,10 @@ struct GenerateCardsSheet: View
                     break
                 }
                 
-                let processingComplete = !isProcessing
-                let downloadComplete = !_generator.isDownloading && _generator.downloadProgress >= 1.0
+                let _processingComplete = !isProcessing
+                let _downloadComplete = !_generator.isDownloading && _generator.downloadProgress >= 1.0
                 
-                if processingComplete || downloadComplete
+                if _processingComplete || _downloadComplete
                 {
                     modelDownloadProgress = _generator.downloadProgress
                     isDownloadingModel = _generator.isDownloading
@@ -885,4 +826,3 @@ struct GenerateCardsSheet: View
         }
     }
 }
-

@@ -3,231 +3,374 @@ import SQLite
 
 struct AdaptiveCardSelector
 {
-    struct SM2Snapshot
+    struct SM2FlashcardData
     {
-        let flashcardId: Int
         let nextDueAt: Date?
         let intervalDays: Double
         let easeFactor: Double
         let streak: Int
         let avgDifficulty: Double
     }
-    
-    struct ScoredCard
+
+    struct scoredCard
     {
         let flashcard: Flashcard
-        let flashcardId: Int?
         let score: Double
-        let urgency: Double
-        let gap: Double
-        let stability: Double
     }
-    
-    static func prefetchSM2Data(userId: Int, setId: Int) -> [Int: SM2Snapshot]
+
+
+    // converts sqlite values to double data type
+    private static func doubleValue(_ value: Binding?) -> Double
     {
-        var _snapshots: [Int: SM2Snapshot] = [:]
-        
-        do
+        // stored double
+        if let _double = value as? Double
         {
-            _ = try DatabaseManager.ensureDatabaseExists()
-            let db = try Connection(DatabaseManager.databaseURL.path)
-            try db.run("PRAGMA foreign_keys = ON;")
-
-            let sqlFlashcardIds = "SELECT id FROM flashcards WHERE set_id=?;"
-            var _flashcardIds: [Int64] = []
-            for row in try db.prepare(sqlFlashcardIds, setId) {
-                if let id64 = row[0] as? Int64 {
-                    _flashcardIds.append(id64)
-                }
-            }
-            
-            let dateFormatter = ISO8601DateFormatter()
-
-            let sqlProgress = "SELECT next_due_at, interval_days, ease_factor, streak, avg_difficulty FROM flashcard_progress WHERE flashcard_id=? AND user_id=? LIMIT 1;"
-            
-            for flashcardId64 in _flashcardIds {
-                let stmt = try db.prepare(sqlProgress, flashcardId64, userId)
-                if let row = stmt.makeIterator().next() {
-                    let flashcardId = Int(flashcardId64)
-                    
-                    let dueStr = row[0] as? String
-                    let nextDueAt = dueStr.flatMap { dateFormatter.date(from: $0) }
-                    
-                    let intervalDays = (row[1] as? Double) ?? 0.0
-                    let easeFactor = (row[2] as? Double) ?? 0.0
-                    let streak = Int((row[3] as? Int64) ?? 0)
-                    let avgDifficulty = (row[4] as? Double) ?? 0.0
-                    
-                    _snapshots[flashcardId] = SM2Snapshot(
-                        flashcardId: flashcardId,
-                        nextDueAt: nextDueAt,
-                        intervalDays: intervalDays,
-                        easeFactor: easeFactor,
-                        streak: streak,
-                        avgDifficulty: avgDifficulty
-                    )
-                }
-            }
+            return _double
         }
-        catch
+
+        // stored int64
+        if let _int64 = value as? Int64
         {
-            // Return what we have on error
-            return _snapshots
+            return Double(_int64)
         }
-        
-        return _snapshots
+
+        return 0.0
     }
-    
-    static func createFlashcardIdMapping(userId: Int, setId: Int, flashcards: [Flashcard]) -> [String: Int]
-    {
-        var _mapping: [String: Int] = [:]
-        
-        do
-        {
-            _ = try DatabaseManager.ensureDatabaseExists()
-            let db = try Connection(DatabaseManager.databaseURL.path)
-            try db.run("PRAGMA foreign_keys = ON;")
 
-            let sql = "SELECT id FROM flashcards WHERE set_id=? AND term=? AND definition=? LIMIT 1;"
-            
-            for flashcard in flashcards
+    // converts sqlite values to int data type
+    private static func intValue(_ value: Binding?) -> Int
+    {
+        // stored int64
+        if let _int64 = value as? Int64
+        {
+            return Int(_int64)
+        }
+
+        return 0
+    }
+
+
+    // loads sm2 progress snapshot for each card in set
+    static func getSM2FlashcardData(userId: Int, setId: Int) -> [Int: SM2FlashcardData]
+    {
+        var _flashcardSM2Progress: [Int: SM2FlashcardData] = [:]
+
+        // exits early if database cannot open
+        let _optionalDatabase = {
+            do {
+                return Optional(try Connection(DatabaseManager.databaseURL.path))
+            }
+            catch {
+                return nil
+            }
+        }()
+        guard let _database = _optionalDatabase
+        else
+        {
+            return [:]
+        }
+
+        // all the flashcard ids for the set
+        let _flashcardIdSql =
+            """
+            SELECT id
+            FROM flashcards
+            WHERE set_id=?;
+            """
+
+        // exits early if id query fails
+        let _optionalFlashcardIdStatement = {
+            do {
+                return Optional(try _database.prepare(_flashcardIdSql, setId))
+            }
+            catch {
+                return nil
+            }
+        }()
+        if _optionalFlashcardIdStatement == nil
+        {
+            return _flashcardSM2Progress
+        }
+        guard let _flashcardIdStatement = _optionalFlashcardIdStatement
+        else
+        {
+            return [:]
+        }
+
+        // parses due date strings
+        let _dateFormatter = ISO8601DateFormatter()
+
+        // progress for each flashcard id
+        let _progressSql =
+            """
+            SELECT next_due_at, interval_days, ease_factor, streak, avg_difficulty
+            FROM flashcard_progress
+            WHERE flashcard_id=? AND user_id=?
+            LIMIT 1;
+            """
+
+        for _row in _flashcardIdStatement
+        {
+            let _flashcardIdValue: Int64 = Int64(intValue(_row[0]))
+
+            // loads a progress row
+            guard let _progressRow = (try? _database.prepare(_progressSql, _flashcardIdValue, userId))?.makeIterator().next()
+            else
             {
-                let term = flashcard.plainTerm
-                let definition = flashcard.plainDefinition
-                let key = "\(term)|\(definition)"
-
-                do
-                {
-                    let stmt = try db.prepare(sql, setId, term, definition)
-                    if let row = stmt.makeIterator().next(), let id64 = row[0] as? Int64 {
-                        _mapping[key] = Int(id64)
-                    }
-                }
-                catch {
-                    // skip on error and continue
-                    continue
-                }
+                // skips cards without progress row
+                continue
             }
+
+            let _flashcardId = Int(_flashcardIdValue)
+
+            // parses due date if present
+            var _nextDueAt: Date? = nil
+            if let _dueString = _progressRow[0] as? String
+            {
+                _nextDueAt = _dateFormatter.date(from: _dueString)
+            }
+
+            // reads progress values with defaults
+            let _intervalDays: Double = doubleValue(_progressRow[1])
+            let _easeFactor: Double = doubleValue(_progressRow[2])
+            let _streak: Int = intValue(_progressRow[3])
+            let _averageDifficulty: Double = doubleValue(_progressRow[4])
+
+            // stores progress for quick lookup
+            _flashcardSM2Progress[_flashcardId] = SM2FlashcardData(nextDueAt: _nextDueAt, intervalDays: _intervalDays, easeFactor: _easeFactor, streak: _streak, avgDifficulty: _averageDifficulty)
         }
-        catch
+
+        return _flashcardSM2Progress
+    }
+
+    // maps flashcard text pairs to database ids
+    static func findFlashcardID(setId: Int, flashcards: [Flashcard]) -> [String: Int]
+    {
+        // builds lookup table for flashcards table ids
+
+        // mapping from term and definition to id
+        var _mapping: [String: Int] = [:]
+
+        // checks to see if the database exists
+        do {
+            _ = try DatabaseManager.checkIfDatabaseExists()
+        }
+        catch {
+            _ = error
+        }
+        // what happens if the database cant open
+        let _optionalDatabase2 = {
+            do {
+                return Optional(try Connection(DatabaseManager.databaseURL.path))
+            }
+            catch {
+                return nil
+            }
+        }()
+        if _optionalDatabase2 == nil
         {
             return _mapping
         }
-        
-        return _mapping
-    }
-    
-    static func getFlashcardId(flashcard: Flashcard, mapping: [String: Int]) -> Int?
-    {
-        let _key = "\(flashcard.plainTerm)|\(flashcard.plainDefinition)"
-        return mapping[_key]
-    }
-    
-    static func selectCards(
-        flashcards: [Flashcard],
-        flashcardIdMapping: [String: Int],
-        sm2Snapshots: [Int: SM2Snapshot],
-        count: Int,
-        targetDifficulty: Double = 0.7
-    ) -> [Flashcard]
-    {
-        var _scoredCards: [ScoredCard] = []
-        
+        guard let _database = _optionalDatabase2
+        else
+        {
+            return [:]
+        }
+
+        // looks up row id for each card
+        let _idSql =
+            """
+            SELECT id
+            FROM flashcards
+            WHERE set_id=? AND term=? AND definition=?
+            LIMIT 1;
+            """
+
         for _flashcard in flashcards
         {
+            // makes unique key for lookup
+            let _term = _flashcard.plainTerm
+            let _definition = _flashcard.plainDefinition
+
+            let _key = "\(_term)|\(_definition)"
+
+            // skips missing rows
+            let _statement = {
+                do {
+                    return Optional(try _database.prepare(_idSql, setId, _term, _definition))
+                }
+                catch {
+                    return nil
+                }
+            }()
+            if let _row = _statement?.makeIterator().next()
+            {
+                let _id = intValue(_row[0])
+                if _id != 0
+                {
+                    _mapping[_key] = _id
+                }
+            }
+        }
+
+        return _mapping
+    }
+
+
+    // gets mapped flashcard id for one card
+    static func getFlashcardId(flashcard: Flashcard, mapping: [String: Int]) -> Int?
+    {
+        // gets id for this flashcard (ie the id in the database in the flashcards table)
+        let _lookupKey = "\(flashcard.plainTerm)|\(flashcard.plainDefinition)"
+        return mapping[_lookupKey]
+    }
+
+
+    // scores and selects top cards for a round
+    static func selectCards(flashcards: [Flashcard], flashcardIdMapping: [String: Int], flashcardSM2Progress: [Int: SM2FlashcardData], count: Int, targetDifficulty: Double = 0.7) -> [Flashcard]
+    {
+        // scores each flashcard
+        var _scoredCards: [scoredCard] = []
+
+        for _flashcard in flashcards
+        {
+            // finds stored id if available
             let _flashcardId = getFlashcardId(flashcard: _flashcard, mapping: flashcardIdMapping)
-            let _score = calculateScore(
-                flashcard: _flashcard,
-                flashcardId: _flashcardId,
-                sm2Snapshots: sm2Snapshots,
-                targetDifficulty: targetDifficulty
-            )
+
+            // calculates selection score
+            let _score = calculateScore(flashcard: _flashcard, flashcardId: _flashcardId, flashcardSM2Progress: flashcardSM2Progress, targetDifficulty: targetDifficulty)
             _scoredCards.append(_score)
         }
-        
-        _scoredCards.sort
+
+        // sorts scores highest to lowest
+        if _scoredCards.count > 1
         {
-            $0.score > $1.score
+            // selection sort for predictable ordering
+            var _outerIndex = 0
+            while _outerIndex < _scoredCards.count
+            {
+                // finds best item for this slot
+                var _bestIndex = _outerIndex
+                var _innerIndex = _outerIndex + 1
+                while _innerIndex < _scoredCards.count
+                {
+                    if _scoredCards[_innerIndex].score > _scoredCards[_bestIndex].score
+                    {
+                        _bestIndex = _innerIndex
+                    }
+                    _innerIndex += 1
+                }
+                if _bestIndex != _outerIndex
+                {
+                    // swaps into place
+                    let _swap = _scoredCards[_outerIndex]
+                    _scoredCards[_outerIndex] = _scoredCards[_bestIndex]
+                    _scoredCards[_bestIndex] = _swap
+                }
+                _outerIndex += 1
+            }
         }
-        
-        return Array(_scoredCards.prefix(count)).map { $0.flashcard }
+
+        // returns requested count
+        var _selected: [Flashcard] = []
+        var _countIndex = 0
+        while _countIndex < _scoredCards.count && _countIndex < count
+        {
+            // keeps cards in sorted order
+            _selected.append(_scoredCards[_countIndex].flashcard)
+            _countIndex += 1
+        }
+        return _selected
     }
-    
-    private static func calculateUrgency(snapshot: SM2Snapshot?) -> Double
+
+
+    // calculates urgency from due date and interval
+    private static func calculateUrgency(progress: SM2FlashcardData?) -> Double
     {
-        guard let _snapshot = snapshot
+        guard let _progress = progress
         else
         {
             return 0.5
         }
-        
+
+        // compares due date with now
         let _now = Date()
-        guard let _due = _snapshot.nextDueAt
+        guard let _due = _progress.nextDueAt
         else
         {
+            // no due date, treat as due now
             return 1.0
         }
-        
+
+        // increases urgency when overdue
         if _due <= _now
         {
+            // overdue scaling by days
             let _overdue = _now.timeIntervalSince(_due)
             let _daysOverdue = _overdue / (24.0 * 3600.0)
             return min(1.0, 0.5 + (_daysOverdue / 7.0))
         }
         else
         {
+            // reduces urgency when time left
             let _daysUntil = _due.timeIntervalSince(_now) / (24.0 * 3600.0)
-            let _interval = _snapshot.intervalDays
+            let _interval = _progress.intervalDays
             return max(0.0, 0.5 - (_daysUntil / max(_interval, 1.0)))
         }
     }
-    
-    private static func calculateGap(snapshot: SM2Snapshot?, targetDifficulty: Double) -> Double
+
+
+    // calculates gap from target difficulty
+    private static func calculateGap(progress: SM2FlashcardData?, targetDifficulty: Double) -> Double
     {
-        guard let _snapshot = snapshot
+        // no progress row = default gap
+        guard let _progress = progress
         else
         {
             return abs(0.5 - targetDifficulty)
         }
-        
-        let _current = _snapshot.avgDifficulty / 5.0
+
+        // compares progress difficulty to target
+        let _current = _progress.avgDifficulty / 5.0
         return abs(_current - targetDifficulty)
     }
-    
-    private static func calculateStability(snapshot: SM2Snapshot?) -> Double
+
+
+    // estimates stability from ease and streak
+    private static func calculateStability(progress: SM2FlashcardData?) -> Double
     {
-        guard let _snapshot = snapshot
+        guard let _progress = progress
         else
         {
             return 0.0
         }
-        
-        let _easeNormalized = (_snapshot.easeFactor - 1.3) / (2.5 - 1.3)
-        let _streakNormalized = min(1.0, Double(_snapshot.streak) / 10.0)
-        return (_easeNormalized + _streakNormalized) / 2.0
+
+        // determines the ease factor
+        let _easeNormalised = (_progress.easeFactor - 1.3) / (2.5 - 1.3)
+
+        // determines streak length
+        let _streakNormalised = min(1.0, Double(_progress.streak) / 10.0)
+        return (_easeNormalised + _streakNormalised) / 2.0
     }
-    
-    private static func calculateScore(
-        flashcard: Flashcard,
-        flashcardId: Int?,
-        sm2Snapshots: [Int: SM2Snapshot],
-        targetDifficulty: Double
-    ) -> ScoredCard
+
+    // combines urgency gap and stability into one score
+    private static func calculateScore(flashcard: Flashcard, flashcardId: Int?, flashcardSM2Progress: [Int: SM2FlashcardData], targetDifficulty: Double) -> scoredCard
     {
-        let _snapshot = flashcardId.flatMap { sm2Snapshots[$0] }
-        let _urgency = calculateUrgency(snapshot: _snapshot)
-        let _gap = calculateGap(snapshot: _snapshot, targetDifficulty: targetDifficulty)
-        let _stability = calculateStability(snapshot: _snapshot)
-        
+        // finds progress row (if available)
+        var _progress: SM2FlashcardData? = nil
+        if let _id = flashcardId
+        {
+            _progress = flashcardSM2Progress[_id]
+        }
+
+        // each factor of the score
+        let _urgency = calculateUrgency(progress: _progress)
+        let _gap = calculateGap(progress: _progress, targetDifficulty: targetDifficulty)
+        let _stability = calculateStability(progress: _progress)
+
+        // makes one final score
         let _score = (_urgency * 0.5) - (_gap * 0.3) - (_stability * 0.2)
-        
-        return ScoredCard(
-            flashcard: flashcard,
-            flashcardId: flashcardId,
-            score: _score,
-            urgency: _urgency,
-            gap: _gap,
-            stability: _stability
-        )
+
+        return scoredCard(flashcard: flashcard, score: _score)
     }
 }

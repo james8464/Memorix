@@ -4,65 +4,92 @@ import SQLite
 final class AchievementsService
 {
     static let shared = AchievementsService()
+    // sets up instance
     private init() {}
 
+
+    // handles
     func checkFirstLogin(userId: Int)
     {
-        do
-        {
-            _ = try DatabaseManager.ensureDatabaseExists()
+        do {
+            _ = try DatabaseManager.checkIfDatabaseExists()
         }
-        catch
+        catch {
+            return
+        }
+        let _optionalDatabase = {
+            do {
+                return Optional(try Connection(DatabaseManager.databaseURL.path))
+            }
+            catch {
+                return nil
+            }
+        }()
+        guard let _database = _optionalDatabase
+        else
         {
             return
         }
-        
-        guard let _db = try? Connection(DatabaseManager.databaseURL.path) else
-        {
-            return
+        do {
+            _ = try _database.run("PRAGMA foreign_keys = ON;")
         }
-        _ = try? _db.run("PRAGMA foreign_keys = ON;")
-        
-        if let _key = checkFirstLoginDirect(db: _db, userId: userId)
+        catch {
+            _ = error
+        }
+        if let _key = checkFirstLoginDirect(database: _database, userId: userId)
         {
-            unlock(db: _db, userId: userId, keys: [_key])
+            unlock(database: _database, userId: userId, keys: [_key])
         }
     }
-    
+
+
+    // handles
     func checkFirstSetCreated(userId: Int)
     {
-        do
-        {
-            _ = try DatabaseManager.ensureDatabaseExists()
+        do {
+            _ = try DatabaseManager.checkIfDatabaseExists()
         }
-        catch
+        catch {
+            return
+        }
+        let _optionalDatabase2 = {
+            do {
+                return Optional(try Connection(DatabaseManager.databaseURL.path))
+            }
+            catch {
+                return nil
+            }
+        }()
+        guard let _database = _optionalDatabase2
+        else
         {
             return
         }
-        
-        guard let _db = try? Connection(DatabaseManager.databaseURL.path) else
-        {
-            return
+        do {
+            _ = try _database.run("PRAGMA foreign_keys = ON;")
         }
-        _ = try? _db.run("PRAGMA foreign_keys = ON;")
-        
-        if let _key = checkFirstSetCreatedDirect(db: _db, userId: userId)
+        catch {
+            _ = error
+        }
+        if let _key = checkFirstSetCreatedDirect(database: _database, userId: userId)
         {
-            unlock(db: _db, userId: userId, keys: [_key])
+            unlock(database: _database, userId: userId, keys: [_key])
         }
     }
 
+
     // check rules after session ends
-    func checkAndUnlock(db: Connection?, userId: Int, setId: Int, mode: String)
+    func checkAndUnlock(database: Connection?, userId: Int, setId: Int, mode: String)
     {
-        guard let _db = db else
+        guard let _database = database
+        else
         {
             return
         }
-        _db.busyTimeout = 5.0
+        _database.busyTimeout = 5.0
 
         // compute facts via SQL
-        let _facts = gatherFacts(db: _db, userId: userId, mode: mode)
+        let _facts = gatherFacts(database: _database, userId: userId, mode: mode)
 
         // collect achievement keys from individual check functions
         var _keys: [String] = []
@@ -70,149 +97,160 @@ final class AchievementsService
         // onboarding achievements
         let _globalCheckFirstLogin: (Connection?, Int, AchievementFacts) -> String? = Memorix.checkFirstLogin
         let _globalCheckFirstSetCreated: (Connection?, Int, AchievementFacts) -> String? = Memorix.checkFirstSetCreated
-        
-        if let _key = _globalCheckFirstLogin(_db, userId, _facts)
+
+        if let _key = _globalCheckFirstLogin(_database, userId, _facts)
         {
             _keys.append(_key)
         }
-        if let _key = _globalCheckFirstSetCreated(_db, userId, _facts)
+        if let _key = _globalCheckFirstSetCreated(_database, userId, _facts)
         {
             _keys.append(_key)
         }
 
         // first session achievements
-        if let _key = checkFirstReview(db: _db, userId: userId, facts: _facts)
+        if let _key = checkFirstReview(database: _database, userId: userId, facts: _facts)
         {
             _keys.append(_key)
         }
-        if let _key = checkFirstQuiz(db: _db, userId: userId, facts: _facts)
+        if let _key = checkFirstQuiz(database: _database, userId: userId, facts: _facts)
         {
             _keys.append(_key)
         }
-        if let _key = checkBlockParty(db: _db, userId: userId, facts: _facts)
+        if let _key = checkBlockParty(database: _database, userId: userId, facts: _facts)
         {
             _keys.append(_key)
         }
-        if let _key = checkFirstLadder(db: _db, userId: userId, facts: _facts)
+        if let _key = checkFirstLadder(database: _database, userId: userId, facts: _facts)
         {
             _keys.append(_key)
         }
-        if let _key = checkOpeningMove(db: _db, userId: userId, facts: _facts)
+        if let _key = checkOpeningMove(database: _database, userId: userId, facts: _facts)
         {
             _keys.append(_key)
         }
 
         // perfect score achievements
-        if let _key = checkPerfectRecall(db: _db, userId: userId, facts: _facts)
+        if let _key = checkPerfectRecall(database: _database, userId: userId, facts: _facts)
         {
             _keys.append(_key)
         }
-        if let _key = checkQuizAce(db: _db, userId: userId, facts: _facts)
+        if let _key = checkQuizAce(database: _database, userId: userId, facts: _facts)
         {
             _keys.append(_key)
         }
 
         // score/level achievements
-        if let _key = checkGettingThere(db: _db, userId: userId, facts: _facts)
+        if let _key = checkGettingThere(database: _database, userId: userId, facts: _facts)
         {
             _keys.append(_key)
         }
-        if let _key = checkClimber(db: _db, userId: userId, facts: _facts)
+        if let _key = checkClimber(database: _database, userId: userId, facts: _facts)
         {
             _keys.append(_key)
         }
 
         // session count achievements - review
-        if let _key = checkReview10(db: _db, userId: userId, facts: _facts) { _keys.append(_key) }
-        if let _key = checkReview25(db: _db, userId: userId, facts: _facts) { _keys.append(_key) }
-        if let _key = checkReview50(db: _db, userId: userId, facts: _facts) { _keys.append(_key) }
-        if let _key = checkReview100(db: _db, userId: userId, facts: _facts) { _keys.append(_key) }
+        if let _key = checkReview10(database: _database, userId: userId, facts: _facts) { _keys.append(_key) }
+        if let _key = checkReview25(database: _database, userId: userId, facts: _facts) { _keys.append(_key) }
+        if let _key = checkReview50(database: _database, userId: userId, facts: _facts) { _keys.append(_key) }
+        if let _key = checkReview100(database: _database, userId: userId, facts: _facts) { _keys.append(_key) }
 
         // session count achievements - quiz
-        if let _key = checkQuiz10(db: _db, userId: userId, facts: _facts) { _keys.append(_key) }
-        if let _key = checkQuiz25(db: _db, userId: userId, facts: _facts) { _keys.append(_key) }
-        if let _key = checkQuiz50(db: _db, userId: userId, facts: _facts) { _keys.append(_key) }
-        if let _key = checkQuiz100(db: _db, userId: userId, facts: _facts) { _keys.append(_key) }
+        if let _key = checkQuiz10(database: _database, userId: userId, facts: _facts) { _keys.append(_key) }
+        if let _key = checkQuiz25(database: _database, userId: userId, facts: _facts) { _keys.append(_key) }
+        if let _key = checkQuiz50(database: _database, userId: userId, facts: _facts) { _keys.append(_key) }
+        if let _key = checkQuiz100(database: _database, userId: userId, facts: _facts) { _keys.append(_key) }
 
         // session count achievements - blocks
-        if let _key = checkBlocks10(db: _db, userId: userId, facts: _facts) { _keys.append(_key) }
-        if let _key = checkBlocks25(db: _db, userId: userId, facts: _facts) { _keys.append(_key) }
-        if let _key = checkBlocks50(db: _db, userId: userId, facts: _facts) { _keys.append(_key) }
-        if let _key = checkBlocks100(db: _db, userId: userId, facts: _facts) { _keys.append(_key) }
+        if let _key = checkBlocks10(database: _database, userId: userId, facts: _facts) { _keys.append(_key) }
+        if let _key = checkBlocks25(database: _database, userId: userId, facts: _facts) { _keys.append(_key) }
+        if let _key = checkBlocks50(database: _database, userId: userId, facts: _facts) { _keys.append(_key) }
+        if let _key = checkBlocks100(database: _database, userId: userId, facts: _facts) { _keys.append(_key) }
 
         // session count achievements - ladder
-        if let _key = checkLadder10(db: _db, userId: userId, facts: _facts) { _keys.append(_key) }
-        if let _key = checkLadder25(db: _db, userId: userId, facts: _facts) { _keys.append(_key) }
-        if let _key = checkLadder50(db: _db, userId: userId, facts: _facts) { _keys.append(_key) }
-        if let _key = checkLadder100(db: _db, userId: userId, facts: _facts) { _keys.append(_key) }
+        if let _key = checkLadder10(database: _database, userId: userId, facts: _facts) { _keys.append(_key) }
+        if let _key = checkLadder25(database: _database, userId: userId, facts: _facts) { _keys.append(_key) }
+        if let _key = checkLadder50(database: _database, userId: userId, facts: _facts) { _keys.append(_key) }
+        if let _key = checkLadder100(database: _database, userId: userId, facts: _facts) { _keys.append(_key) }
 
         // session count achievements - tic tac toe
-        if let _key = checkBoard10(db: _db, userId: userId, facts: _facts) { _keys.append(_key) }
-        if let _key = checkBoard25(db: _db, userId: userId, facts: _facts) { _keys.append(_key) }
-        if let _key = checkBoard50(db: _db, userId: userId, facts: _facts) { _keys.append(_key) }
-        if let _key = checkBoard100(db: _db, userId: userId, facts: _facts) { _keys.append(_key) }
+        if let _key = checkBoard10(database: _database, userId: userId, facts: _facts) { _keys.append(_key) }
+        if let _key = checkBoard25(database: _database, userId: userId, facts: _facts) { _keys.append(_key) }
+        if let _key = checkBoard50(database: _database, userId: userId, facts: _facts) { _keys.append(_key) }
+        if let _key = checkBoard100(database: _database, userId: userId, facts: _facts) { _keys.append(_key) }
 
         // accuracy achievements - review
-        if let _key = checkReviewAccuracy70(db: _db, userId: userId, facts: _facts) { _keys.append(_key) }
-        if let _key = checkReviewAccuracy80(db: _db, userId: userId, facts: _facts) { _keys.append(_key) }
-        if let _key = checkReviewAccuracy90(db: _db, userId: userId, facts: _facts) { _keys.append(_key) }
+        if let _key = checkReviewAccuracy70(database: _database, userId: userId, facts: _facts) { _keys.append(_key) }
+        if let _key = checkReviewAccuracy80(database: _database, userId: userId, facts: _facts) { _keys.append(_key) }
+        if let _key = checkReviewAccuracy90(database: _database, userId: userId, facts: _facts) { _keys.append(_key) }
 
         // accuracy achievements - quiz
-        if let _key = checkQuizAccuracy70(db: _db, userId: userId, facts: _facts) { _keys.append(_key) }
-        if let _key = checkQuizAccuracy80(db: _db, userId: userId, facts: _facts) { _keys.append(_key) }
-        if let _key = checkQuizAccuracy90(db: _db, userId: userId, facts: _facts) { _keys.append(_key) }
+        if let _key = checkQuizAccuracy70(database: _database, userId: userId, facts: _facts) { _keys.append(_key) }
+        if let _key = checkQuizAccuracy80(database: _database, userId: userId, facts: _facts) { _keys.append(_key) }
+        if let _key = checkQuizAccuracy90(database: _database, userId: userId, facts: _facts) { _keys.append(_key) }
 
         // accuracy achievements - blocks
-        if let _key = checkBlocksAccuracy70(db: _db, userId: userId, facts: _facts) { _keys.append(_key) }
-        if let _key = checkBlocksAccuracy80(db: _db, userId: userId, facts: _facts) { _keys.append(_key) }
-        if let _key = checkBlocksAccuracy90(db: _db, userId: userId, facts: _facts) { _keys.append(_key) }
+        if let _key = checkBlocksAccuracy70(database: _database, userId: userId, facts: _facts) { _keys.append(_key) }
+        if let _key = checkBlocksAccuracy80(database: _database, userId: userId, facts: _facts) { _keys.append(_key) }
+        if let _key = checkBlocksAccuracy90(database: _database, userId: userId, facts: _facts) { _keys.append(_key) }
 
         // accuracy achievements - ladder (not implemented yet)
-        if let _key = checkLadderAccuracy70(db: _db, userId: userId, facts: _facts) { _keys.append(_key) }
-        if let _key = checkLadderAccuracy80(db: _db, userId: userId, facts: _facts) { _keys.append(_key) }
-        if let _key = checkLadderAccuracy90(db: _db, userId: userId, facts: _facts) { _keys.append(_key) }
+        if let _key = checkLadderAccuracy70(database: _database, userId: userId, facts: _facts) { _keys.append(_key) }
+        if let _key = checkLadderAccuracy80(database: _database, userId: userId, facts: _facts) { _keys.append(_key) }
+        if let _key = checkLadderAccuracy90(database: _database, userId: userId, facts: _facts) { _keys.append(_key) }
 
         // accuracy achievements - tic tac toe (not implemented yet)
-        if let _key = checkBoardAccuracy70(db: _db, userId: userId, facts: _facts) { _keys.append(_key) }
-        if let _key = checkBoardAccuracy80(db: _db, userId: userId, facts: _facts) { _keys.append(_key) }
-        if let _key = checkBoardAccuracy90(db: _db, userId: userId, facts: _facts) { _keys.append(_key) }
+        if let _key = checkBoardAccuracy70(database: _database, userId: userId, facts: _facts) { _keys.append(_key) }
+        if let _key = checkBoardAccuracy80(database: _database, userId: userId, facts: _facts) { _keys.append(_key) }
+        if let _key = checkBoardAccuracy90(database: _database, userId: userId, facts: _facts) { _keys.append(_key) }
 
         // volume achievements
-        if let _key = checkCentury(db: _db, userId: userId, facts: _facts) { _keys.append(_key) }
-        if let _key = checkFiveHundred(db: _db, userId: userId, facts: _facts) { _keys.append(_key) }
-        if let _key = checkMillennium(db: _db, userId: userId, facts: _facts) { _keys.append(_key) }
-        if let _key = check2000Club(db: _db, userId: userId, facts: _facts) { _keys.append(_key) }
-        if let _key = check3000Club(db: _db, userId: userId, facts: _facts) { _keys.append(_key) }
-        if let _key = check5000Club(db: _db, userId: userId, facts: _facts) { _keys.append(_key) }
+        if let _key = checkCentury(database: _database, userId: userId, facts: _facts) { _keys.append(_key) }
+        if let _key = checkFiveHundred(database: _database, userId: userId, facts: _facts) { _keys.append(_key) }
+        if let _key = checkMillennium(database: _database, userId: userId, facts: _facts) { _keys.append(_key) }
+        if let _key = check2000Club(database: _database, userId: userId, facts: _facts) { _keys.append(_key) }
+        if let _key = check3000Club(database: _database, userId: userId, facts: _facts) { _keys.append(_key) }
+        if let _key = check5000Club(database: _database, userId: userId, facts: _facts) { _keys.append(_key) }
 
         // time achievements
-        if let _key = checkHalfHour(db: _db, userId: userId, facts: _facts) { _keys.append(_key) }
-        if let _key = checkMarathon(db: _db, userId: userId, facts: _facts) { _keys.append(_key) }
-        if let _key = checkTime300Min(db: _db, userId: userId, facts: _facts) { _keys.append(_key) }
-        if let _key = checkTime600Min(db: _db, userId: userId, facts: _facts) { _keys.append(_key) }
-        if let _key = checkTime1200Min(db: _db, userId: userId, facts: _facts) { _keys.append(_key) }
+        if let _key = checkHalfHour(database: _database, userId: userId, facts: _facts) { _keys.append(_key) }
+        if let _key = checkMarathon(database: _database, userId: userId, facts: _facts) { _keys.append(_key) }
+        if let _key = checkTime300Min(database: _database, userId: userId, facts: _facts) { _keys.append(_key) }
+        if let _key = checkTime600Min(database: _database, userId: userId, facts: _facts) { _keys.append(_key) }
+        if let _key = checkTime1200Min(database: _database, userId: userId, facts: _facts) { _keys.append(_key) }
 
         // streak achievements
-        if let _key = checkGettingWarm(db: _db, userId: userId, facts: _facts) { _keys.append(_key) }
-        if let _key = checkOneWeek(db: _db, userId: userId, facts: _facts) { _keys.append(_key) }
-        if let _key = checkStreak14(db: _db, userId: userId, facts: _facts) { _keys.append(_key) }
-        if let _key = checkStreak30(db: _db, userId: userId, facts: _facts) { _keys.append(_key) }
+        if let _key = checkGettingWarm(database: _database, userId: userId, facts: _facts) { _keys.append(_key) }
+        if let _key = checkOneWeek(database: _database, userId: userId, facts: _facts) { _keys.append(_key) }
+        if let _key = checkStreak14(database: _database, userId: userId, facts: _facts) { _keys.append(_key) }
+        if let _key = checkStreak30(database: _database, userId: userId, facts: _facts) { _keys.append(_key) }
 
         // variety achievements
-        if let _key = checkVarietyPack(db: _db, userId: userId, facts: _facts) { _keys.append(_key) }
-        
-        unlock(db: _db, userId: userId, keys: _keys)
+        if let _key = checkVarietyPack(database: _database, userId: userId, facts: _facts) { _keys.append(_key) }
+
+        unlock(database: _database, userId: userId, keys: _keys)
     }
-    
 
     // collects lightweight aggregate facts for achievement checks
-    private func gatherFacts(db: Connection?, userId: Int, mode: String) -> AchievementFacts
+    private func gatherFacts(database: Connection?, userId: Int, mode: String) -> AchievementFacts
     {
+        // handles
         func scalarInt(_ sql: String, _ params: Binding?...) -> Int64
         {
-            guard let _db = db else { return 0 }
-            let _stmt = try? _db.prepare(sql, Array(params))
-            if let _row = _stmt?.makeIterator().next()
+            guard let _database = database
+            else
+            {
+                return 0
+            }
+            let _statement = {
+                do {
+                    return Optional(try _database.prepare(sql, Array(params)))
+                }
+                catch {
+                    return nil
+                }
+            }()
+            if let _row = _statement?.makeIterator().next()
             {
                 if let _value = _row[0] as? Int64
                 {
@@ -226,11 +264,23 @@ final class AchievementsService
             return 0
         }
 
+        // handles
         func scalarDouble(_ sql: String, _ params: Binding?...) -> Double
         {
-            guard let _db = db else { return 0.0 }
-            let _stmt = try? _db.prepare(sql, Array(params))
-            if let _row = _stmt?.makeIterator().next()
+            guard let _database = database
+            else
+            {
+                return 0.0
+            }
+            let _statement = {
+                do {
+                    return Optional(try _database.prepare(sql, Array(params)))
+                }
+                catch {
+                    return nil
+                }
+            }()
+            if let _row = _statement?.makeIterator().next()
             {
                 if let _value = _row[0] as? Double
                 {
@@ -254,40 +304,35 @@ final class AchievementsService
             SELECT COUNT(1)
             FROM flashcard_review_sessions
             WHERE user_id=? AND ended_at IS NOT NULL;
-            """,
-            userId
+            """, userId
         )
         let _quizTotal = scalarInt(
             """
             SELECT COUNT(1)
             FROM quiz_sessions
             WHERE user_id=? AND ended_at IS NOT NULL;
-            """,
-            userId
+            """, userId
         )
         let _blocksTotal = scalarInt(
             """
             SELECT COUNT(1)
             FROM blocks_sessions
             WHERE user_id=? AND ended_at IS NOT NULL;
-            """,
-            userId
+            """, userId
         )
         let _mlTotal = scalarInt(
             """
             SELECT COUNT(1)
             FROM ladder_sessions
             WHERE user_id=? AND ended_at IS NOT NULL;
-            """,
-            userId
+            """, userId
         )
         let _tttTotal = scalarInt(
             """
             SELECT COUNT(1)
             FROM ttt_sessions
             WHERE user_id=? AND ended_at IS NOT NULL;
-            """,
-            userId
+            """, userId
         )
 
         // perfect once checks
@@ -295,26 +340,18 @@ final class AchievementsService
             """
             SELECT COUNT(1)
             FROM flashcard_review_sessions
-            WHERE user_id=?
-              AND ended_at IS NOT NULL
-              AND cards_reviewed>0
-              AND correct*1.0/cards_reviewed>=1.0
+            WHERE user_id=? AND ended_at IS NOT NULL AND cards_reviewed>0 AND correct*1.0/cards_reviewed>=1.0
             LIMIT 1;
-            """,
-            userId
+            """, userId
         )
         let _frPerfect = _frPerfectCount > 0
         let _quizPerfectCount = scalarInt(
             """
             SELECT COUNT(1)
             FROM quiz_sessions
-            WHERE user_id=?
-              AND ended_at IS NOT NULL
-              AND questions_total>0
-              AND questions_correct*1.0/questions_total>=1.0
+            WHERE user_id=? AND ended_at IS NOT NULL AND questions_total>0 AND questions_correct*1.0/questions_total>=1.0
             LIMIT 1;
-            """,
-            userId
+            """, userId
         )
         let _quizPerfect = _quizPerfectCount > 0
 
@@ -324,8 +361,7 @@ final class AchievementsService
             SELECT MAX(score)
             FROM blocks_sessions
             WHERE user_id=?;
-            """,
-            userId
+            """, userId
         )
         let _blocksBest = _blocksBestValue > 0 ? _blocksBestValue : 0
         let _mlHighestValue = scalarInt(
@@ -333,20 +369,28 @@ final class AchievementsService
             SELECT MAX(highest_level_reached)
             FROM ladder_sessions
             WHERE user_id=?;
-            """,
-            userId
+            """, userId
         )
         let _mlHighest = _mlHighestValue > 0 ? _mlHighestValue : 0
 
         // variety (distinct modes today)
         let _modesToday = scalarInt("""
-            SELECT COUNT(DISTINCT m) FROM (
-              SELECT 'review' AS m FROM flashcard_review_sessions WHERE user_id=? AND date(ended_at)=date('now')
-              UNION ALL SELECT 'quiz' FROM quiz_sessions WHERE user_id=? AND date(ended_at)=date('now')
-              UNION ALL SELECT 'blocks' FROM blocks_sessions WHERE user_id=? AND date(ended_at)=date('now')
-              UNION ALL SELECT 'ladder' FROM ladder_sessions WHERE user_id=? AND date(ended_at)=date('now')
-              UNION ALL SELECT 'ttt' FROM ttt_sessions WHERE user_id=? AND date(ended_at)=date('now')
-            )
+            SELECT COUNT(DISTINCT m)
+            FROM ( SELECT 'review' AS m
+            FROM flashcard_review_sessions
+            WHERE user_id=? AND date(ended_at)=date('now')
+            UNION ALL SELECT 'quiz'
+            FROM quiz_sessions
+            WHERE user_id=? AND date(ended_at)=date('now')
+            UNION ALL SELECT 'blocks'
+            FROM blocks_sessions
+            WHERE user_id=? AND date(ended_at)=date('now')
+            UNION ALL SELECT 'ladder'
+            FROM ladder_sessions
+            WHERE user_id=? AND date(ended_at)=date('now')
+            UNION ALL SELECT 'ttt'
+            FROM ttt_sessions
+            WHERE user_id=? AND date(ended_at)=date('now') )
         """, userId, userId, userId, userId, userId)
 
         // totals across modes
@@ -355,24 +399,21 @@ final class AchievementsService
             SELECT SUM(questions_total)
             FROM quiz_sessions
             WHERE user_id=?;
-            """,
-            userId
+            """, userId
         )
         let _frCardsTotal = scalarInt(
             """
             SELECT SUM(cards_reviewed)
             FROM flashcard_review_sessions
             WHERE user_id=?;
-            """,
-            userId
+            """, userId
         )
         let _blocksQuestionsTotal = scalarInt(
             """
             SELECT SUM(questions_total)
             FROM blocks_sessions
             WHERE user_id=?;
-            """,
-            userId
+            """, userId
         )
         let _totalQuestions = _quizQuestionsTotal + _frCardsTotal + _blocksQuestionsTotal
 
@@ -382,16 +423,14 @@ final class AchievementsService
             SELECT SUM(duration_sec)
             FROM quiz_sessions
             WHERE user_id=?;
-            """,
-            userId
+            """, userId
         )
         let _frDuration = scalarDouble(
             """
             SELECT SUM(duration_sec)
             FROM flashcard_review_sessions
             WHERE user_id=?;
-            """,
-            userId
+            """, userId
         )
         let _totalSeconds = _quizDuration + _frDuration
         let _minutesPlayed = _totalSeconds / 60.0
@@ -401,50 +440,40 @@ final class AchievementsService
             """
             SELECT COUNT(1)
             FROM flashcard_review_sessions
-            WHERE user_id=?
-              AND ended_at >= datetime('now','-15 minutes');
-            """,
-            userId
+            WHERE user_id=? AND ended_at >= datetime('now','-15 minutes');
+            """, userId
         )
         let _frEndedRecently = _frEndedRecentlyCount > 0
         let _quizEndedRecentlyCount = scalarInt(
             """
             SELECT COUNT(1)
             FROM quiz_sessions
-            WHERE user_id=?
-              AND ended_at >= datetime('now','-15 minutes');
-            """,
-            userId
+            WHERE user_id=? AND ended_at >= datetime('now','-15 minutes');
+            """, userId
         )
         let _quizEndedRecently = _quizEndedRecentlyCount > 0
         let _blocksEndedRecentlyCount = scalarInt(
             """
             SELECT COUNT(1)
             FROM blocks_sessions
-            WHERE user_id=?
-              AND ended_at >= datetime('now','-15 minutes');
-            """,
-            userId
+            WHERE user_id=? AND ended_at >= datetime('now','-15 minutes');
+            """, userId
         )
         let _blocksEndedRecently = _blocksEndedRecentlyCount > 0
         let _mlEndedRecentlyCount = scalarInt(
             """
             SELECT COUNT(1)
             FROM ladder_sessions
-            WHERE user_id=?
-              AND ended_at >= datetime('now','-15 minutes');
-            """,
-            userId
+            WHERE user_id=? AND ended_at >= datetime('now','-15 minutes');
+            """, userId
         )
         let _mlEndedRecently = _mlEndedRecentlyCount > 0
         let _tttEndedRecentlyCount = scalarInt(
             """
             SELECT COUNT(1)
             FROM ttt_sessions
-            WHERE user_id=?
-              AND ended_at >= datetime('now','-15 minutes');
-            """,
-            userId
+            WHERE user_id=? AND ended_at >= datetime('now','-15 minutes');
+            """, userId
         )
         let _tttEndedRecently = _tttEndedRecentlyCount > 0
 
@@ -457,23 +486,19 @@ final class AchievementsService
                 """
                 SELECT cards_reviewed
                 FROM flashcard_review_sessions
-                WHERE user_id=?
-                  AND ended_at >= datetime('now','-15 minutes')
+                WHERE user_id=? AND ended_at >= datetime('now','-15 minutes')
                 ORDER BY ended_at DESC
                 LIMIT 1;
-                """,
-                userId
+                """, userId
             )
             let _correct = scalarInt(
                 """
                 SELECT correct
                 FROM flashcard_review_sessions
-                WHERE user_id=?
-                  AND ended_at >= datetime('now','-15 minutes')
+                WHERE user_id=? AND ended_at >= datetime('now','-15 minutes')
                 ORDER BY ended_at DESC
                 LIMIT 1;
-                """,
-                userId
+                """, userId
             )
             let _acc = _cardsReviewed > 0 ? Double(_correct) / Double(_cardsReviewed) : 0.0
             if _acc > 0.0
@@ -490,23 +515,19 @@ final class AchievementsService
                 """
                 SELECT questions_total
                 FROM quiz_sessions
-                WHERE user_id=?
-                  AND ended_at >= datetime('now','-15 minutes')
+                WHERE user_id=? AND ended_at >= datetime('now','-15 minutes')
                 ORDER BY ended_at DESC
                 LIMIT 1;
-                """,
-                userId
+                """, userId
             )
             let _questionsCorrect = scalarInt(
                 """
                 SELECT questions_correct
                 FROM quiz_sessions
-                WHERE user_id=?
-                  AND ended_at >= datetime('now','-15 minutes')
+                WHERE user_id=? AND ended_at >= datetime('now','-15 minutes')
                 ORDER BY ended_at DESC
                 LIMIT 1;
-                """,
-                userId
+                """, userId
             )
             let _acc = _questionsTotal > 0 ? Double(_questionsCorrect) / Double(_questionsTotal) : 0.0
             if _acc > 0.0
@@ -523,23 +544,19 @@ final class AchievementsService
                 """
                 SELECT questions_total
                 FROM blocks_sessions
-                WHERE user_id=?
-                  AND ended_at >= datetime('now','-15 minutes')
+                WHERE user_id=? AND ended_at >= datetime('now','-15 minutes')
                 ORDER BY ended_at DESC
                 LIMIT 1;
-                """,
-                userId
+                """, userId
             )
             let _questionsCorrect = scalarInt(
                 """
                 SELECT questions_correct
                 FROM blocks_sessions
-                WHERE user_id=?
-                  AND ended_at >= datetime('now','-15 minutes')
+                WHERE user_id=? AND ended_at >= datetime('now','-15 minutes')
                 ORDER BY ended_at DESC
                 LIMIT 1;
-                """,
-                userId
+                """, userId
             )
             let _acc = _questionsTotal > 0 ? Double(_questionsCorrect) / Double(_questionsTotal) : 0.0
             if _acc > 0.0
@@ -549,60 +566,77 @@ final class AchievementsService
         }
 
         // simple streak: consecutive days with any ended session up to today
-        let _streakDays = computeStreak(db: db, userId: userId)
+        let _streakDays = computeStreak(database: database, userId: userId)
 
-        return AchievementFacts(
-            frTotalSessions: Int(_frTotal),
-            quizTotalSessions: Int(_quizTotal),
-            blocksTotalSessions: Int(_blocksTotal),
-            mlTotalSessions: Int(_mlTotal),
-            tttTotalSessions: Int(_tttTotal),
-            frEndedRecently: _frEndedRecently,
-            quizEndedRecently: _quizEndedRecently,
-            blocksEndedRecently: _blocksEndedRecently,
-            mlEndedRecently: _mlEndedRecently,
-            tttEndedRecently: _tttEndedRecently,
-            frPerfectOnce: _frPerfect,
-            quizPerfectOnce: _quizPerfect,
-            blocksBestScore: Int(_blocksBest),
-            mlHighestLevel: Int(_mlHighest),
-            modesPlayedToday: Int(_modesToday),
-            totalQuestions: Int(_totalQuestions),
-            minutesPlayed: Int(_minutesPlayed),
-            streakDays: Int(_streakDays),
-            frRecentAccuracy: _frRecentAccuracy,
-            quizRecentAccuracy: _quizRecentAccuracy,
+        let _frTotalSessions = Int(_frTotal)
+        let _quizTotalSessions = Int(_quizTotal)
+        let _blocksTotalSessions = Int(_blocksTotal)
+        let _mlTotalSessions = Int(_mlTotal)
+        let _tttTotalSessions = Int(_tttTotal)
+        let _blocksBestScore = Int(_blocksBest)
+        let _mlHighestLevel = Int(_mlHighest)
+        let _modesPlayedTodayInt = Int(_modesToday)
+        let _totalQuestionsInt = Int(_totalQuestions)
+        let _minutesPlayedInt = Int(_minutesPlayed)
+        let _streakDaysInt = Int(_streakDays)
+
+        return AchievementFacts(frTotalSessions: _frTotalSessions, quizTotalSessions: _quizTotalSessions,
+            blocksTotalSessions: _blocksTotalSessions, mlTotalSessions: _mlTotalSessions,
+            tttTotalSessions: _tttTotalSessions, frEndedRecently: _frEndedRecently,
+            quizEndedRecently: _quizEndedRecently, blocksEndedRecently: _blocksEndedRecently,
+            mlEndedRecently: _mlEndedRecently, tttEndedRecently: _tttEndedRecently,
+            frPerfectOnce: _frPerfect, quizPerfectOnce: _quizPerfect,
+            blocksBestScore: _blocksBestScore, mlHighestLevel: _mlHighestLevel,
+            modesPlayedToday: _modesPlayedTodayInt, totalQuestions: _totalQuestionsInt,
+            minutesPlayed: _minutesPlayedInt, streakDays: _streakDaysInt,
+            frRecentAccuracy: _frRecentAccuracy, quizRecentAccuracy: _quizRecentAccuracy,
             blocksRecentAccuracy: _blocksRecentAccuracy
         )
     }
 
-    private func computeStreak(db: Connection?, userId: Int) -> Int
+    // handles
+    private func computeStreak(database: Connection?, userId: Int) -> Int
     {
         var _days = 0
         let _fmt = DateFormatter()
         _fmt.timeZone = TimeZone(secondsFromGMT: 0)
         _fmt.dateFormat = "yyyy-MM-dd"
 
-        guard let _db = db else { return 0 }
+        guard let _database = database
+        else
+        {
+            return 0
+        }
 
-        let _sql = """
-        SELECT DISTINCT date(ended_at)
-        FROM (
-          SELECT ended_at FROM quiz_sessions WHERE user_id=? AND ended_at IS NOT NULL
-          UNION ALL SELECT ended_at FROM flashcard_review_sessions WHERE user_id=? AND ended_at IS NOT NULL
-          UNION ALL SELECT ended_at FROM blocks_sessions WHERE user_id=? AND ended_at IS NOT NULL
-          UNION ALL SELECT ended_at FROM ladder_sessions WHERE user_id=? AND ended_at IS NOT NULL
-          UNION ALL SELECT ended_at FROM ttt_sessions WHERE user_id=? AND ended_at IS NOT NULL
-        ) ORDER BY 1 DESC
-        """
-        
-        guard let _stmt = try? _db.prepare(_sql, userId, userId, userId, userId, userId) else
+        let _sql =
+            """
+            SELECT DISTINCT date(ended_at)
+            FROM ( SELECT ended_at
+            FROM quiz_sessions
+            WHERE user_id=? AND ended_at IS NOT NULL
+            UNION ALL SELECT ended_at
+            FROM flashcard_review_sessions
+            WHERE user_id=? AND ended_at IS NOT NULL
+            UNION ALL SELECT ended_at
+            FROM blocks_sessions
+            WHERE user_id=? AND ended_at IS NOT NULL
+            UNION ALL SELECT ended_at
+            FROM ladder_sessions
+            WHERE user_id=? AND ended_at IS NOT NULL
+            UNION ALL SELECT ended_at
+            FROM ttt_sessions
+            WHERE user_id=? AND ended_at IS NOT NULL )
+            ORDER BY 1 DESC
+            """
+
+        guard let _statement = try? _database.prepare(_sql, userId, userId, userId, userId, userId)
+        else
         {
             return 0
         }
 
         let _cursor = Date()
-        for _row in _stmt
+        for _row in _statement
         {
             if let _txt = _row[0] as? String
             {
@@ -625,48 +659,49 @@ final class AchievementsService
         return _days
     }
 
-    // public method to unlock achievements (for use from SetPersistence with existing DB connection)
-    func unlockAchievements(db: Connection?, userId: Int, keys: [String])
+
+    // handles
+    func unlockAchievements(database: Connection?, userId: Int, keys: [String])
     {
-        unlock(db: db, userId: userId, keys: keys)
+        unlock(database: database, userId: userId, keys: keys)
     }
-    
-    private func unlock(db: Connection?, userId: Int, keys: [String])
+
+    // handles
+    private func unlock(database: Connection?, userId: Int, keys: [String])
     {
-        guard !keys.isEmpty else
+
+        guard let _database = database
+        else
         {
             return
         }
 
-        guard let _db = db else { return }
-
         var _newlyUnlocked: [String] = []
 
-        let _sql = """
-        INSERT OR IGNORE INTO user_achievements(user_id, achievement_id, unlocked_at)
-        SELECT ?, a.id, strftime('%Y-%m-%dT%H:%M:%fZ','now')
-        FROM achievements a
-        WHERE a.key = ?;
-        """
+        let _sql =
+            """
+            INSERT OR IGNORE INTO user_achievements(user_id, achievement_id, unlocked_at) SELECT ?, a.id, strftime('%Y-%m-%dT%H:%M:%fZ','now')
+            FROM achievements a
+            WHERE a.key = ?;
+            """
 
         for _k in keys
         {
             do
             {
-                try _db.run(_sql, userId, _k)
-                // If we get here, the insert succeeded (INSERT OR IGNORE means it won't throw if already exists, but changes will be 0)
-                if _db.changes > 0
+                try _database.run(_sql, userId, _k)
+                if _database.changes > 0
                 {
                     _newlyUnlocked.append(_k)
                 }
             }
             catch
             {
-                // Insert failed, skip this key
+                // insert failed, skip this key
                 continue
             }
         }
-        
+
         // notify about newly unlocked achievements
         if !_newlyUnlocked.isEmpty
         {

@@ -2,9 +2,10 @@ import Foundation
 
 struct ImportCardsParser
 {
+    // handles
     static func parse(text: String, termSeparator: String, cardSeparator: String) -> [(String, String)]
     {
-        // initialize array to hold pairs of terms and definitions
+        // initialise array to hold pairs of terms and definitions
         var _pairs: [(String, String)] = []
         
         // replace any escaped newline characters in the card separator with actual newlines
@@ -29,9 +30,9 @@ struct ImportCardsParser
                 // append remaining parts to the definition separated by the term separator
                 if _parts.count > 2
                 {
-                    for i in 2..<_parts.count
+                    for _i in 2..<_parts.count
                     {
-                        _definition += termSeparator + _parts[i]
+                        _definition += termSeparator + _parts[_i]
                     }
                     
                     // trim whitespace and newlines from the complete definition

@@ -1,5 +1,6 @@
 import Foundation
 
+
 // user session management
 enum UserSession
 {
@@ -13,9 +14,9 @@ enum UserSession
     static func setCurrentUsername(_ username: String?)
     {
         let _defaults = UserDefaults.standard
-        if let username, !username.isEmpty
+        if let _username = username, !_username.isEmpty
         {
-            _defaults.set(username, forKey: usernameKey)
+            _defaults.set(_username, forKey: usernameKey)
         }
         else
         {
@@ -23,44 +24,50 @@ enum UserSession
         }
     }
 
+
     // get current user folder
     static func getCurrentUserRoot() -> URL?
     {
-        guard let username = currentUsername else
+        guard let _username = currentUsername
+        else
         {
             return nil
         }
-        return DatabaseManager.userFolderURL(username: username)
+        return DatabaseManager.userFolderURL(username: _username)
     }
 
     // find set file location
     static func getSetURL(for setName: String) -> URL?
     {
-        guard let root = getCurrentUserRoot() else
+        guard let _root = getCurrentUserRoot()
+        else
         {
             return nil
         }
-        return AllSetsActions.findSetFileURL(named: setName, under: root)
+        return AllSetsActions.findSetFileURL(named: setName, under: _root)
     }
+
 
     // find folder location
     static func getFolderURL(for folderName: String) -> URL?
     {
-        guard let root = getCurrentUserRoot() else
+        guard let _root = getCurrentUserRoot()
+        else
         {
             return nil
         }
-        return AllSetsActions.findFolderURL(named: folderName, under: root)
+        return AllSetsActions.findFolderURL(named: folderName, under: _root)
     }
 
     // get user settings file location
     static func getUserSettingsURL() -> URL?
     {
-        guard let username = currentUsername else
+        guard let _username = currentUsername
+        else
         {
             return nil
         }
-        let _userRoot = DatabaseManager.userFolderURL(username: username)
+        let _userRoot = DatabaseManager.userFolderURL(username: _username)
         return _userRoot.appendingPathComponent("userSettings.json")
     }
 }

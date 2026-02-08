@@ -1,4 +1,3 @@
-
 import Foundation
 import SQLite
 
@@ -6,6 +5,7 @@ import SQLite
 public struct ItemLockManager
 {
 
+    // handles
     public static func isLocked(itemType: String, itemName: String, username: String) -> Bool
     {
         // check direct lock first
@@ -23,11 +23,13 @@ public struct ItemLockManager
         // check parent folder lock for folders
         return isLockedByParentFolder(folderName: itemName, username: username)
     }
-    
+
+    // handles
     private static func isDirectlyLocked(itemType: String, itemName: String, username: String) -> Bool
     {
         // get user id
-        guard let _userId = getUserId(for: username) else
+        guard let _userId = getUserId(for: username)
+        else
         {
             return false
         }
@@ -35,27 +37,28 @@ public struct ItemLockManager
         do
         {
             // check database for direct lock
-            let _db: Connection = try Connection(DatabaseManager.databaseURL.path)
-            try _db.run("PRAGMA foreign_keys = ON;")
+            let _database: Connection = try Connection(DatabaseManager.databaseURL.path)
+            try _database.run("PRAGMA foreign_keys = ON;")
 
             let _sql: String =
-            """
-            SELECT 1
-            FROM locked_items
-            WHERE user_id=? AND item_type=? AND item_name=?
-            LIMIT 1;
-            """
+                """
+                SELECT 1
+                FROM locked_items
+                WHERE user_id=? AND item_type=? AND item_name=?
+                LIMIT 1;
+                """
 
             // run lock lookup
-            let _stmt = try _db.prepare(_sql, Int64(_userId), itemType, itemName)
-            return _stmt.makeIterator().next() != nil
+            let _statement = try _database.prepare(_sql, Int64(_userId), itemType, itemName)
+            return _statement.makeIterator().next() != nil
         }
         catch
         {
             return false
         }
     }
-    
+
+    // handles
     private static func isLockedByParentFolder(setName: String, username: String) -> Bool
     {
         // find set file location
@@ -72,15 +75,10 @@ public struct ItemLockManager
         let _rootComponents = _root.pathComponents
 
         // check if set is inside user folder
-        guard _pathComponents.count > _rootComponents.count
-        else
-        {
-            return false
-        }
-        
+
         // check each parent folder
         var _currentPath = _root
-        
+
         for _i in _rootComponents.count..<(_pathComponents.count - 1)
         {
             _currentPath = _currentPath.appendingPathComponent(_pathComponents[_i], isDirectory: true)
@@ -92,33 +90,28 @@ public struct ItemLockManager
                 return true
             }
         }
-        
+
         return false
     }
-    
+
+    // handles
     private static func isLockedByParentFolder(folderName: String, username: String) -> Bool
     {
         // find user root folder
         let _root = DatabaseManager.userFolderURL(username: username)
-        
+
         guard let _folderURL = findFolderURLForParentCheck(named: folderName, under: _root)
         else
         {
             return false
         }
-        
+
         let _pathComponents = _folderURL.pathComponents
         let _rootComponents = _root.pathComponents
-        
-        guard _pathComponents.count > _rootComponents.count
-        else
-        {
-            return false
-        }
-        
+
         // check each parent folder
         var _currentPath = _root
-        
+
         for _i in _rootComponents.count..<(_pathComponents.count - 1)
         {
             _currentPath = _currentPath.appendingPathComponent(_pathComponents[_i], isDirectory: true)
@@ -130,27 +123,20 @@ public struct ItemLockManager
                 return true
             }
         }
-        
+
         return false
     }
-    
+
+    // handles
     private static func findSetFileURLForParentCheck(named name: String, under root: URL) -> URL?
     {
         // search for json files
         let _fileManager = FileManager.default
 
         // walk files under root
-        if let _enumerator = _fileManager.enumerator(
-            at: root,
-            includingPropertiesForKeys:
-            [
-                .isRegularFileKey
-            ],
-            options:
-            [
-                .skipsHiddenFiles
-            ]
-        )
+        let _enumeratorKeys: [URLResourceKey] = [.isRegularFileKey]
+        let _enumeratorOptions: FileManager.DirectoryEnumerationOptions = [.skipsHiddenFiles]
+        if let _enumerator = _fileManager.enumerator(at: root, includingPropertiesForKeys: _enumeratorKeys, options: _enumeratorOptions)
         {
             for case let _url as URL in _enumerator
             {
@@ -180,19 +166,22 @@ public struct ItemLockManager
                 }
             }
         }
-        
+
         return nil
     }
-    
+
+    // handles
     private static func findFolderURLForParentCheck(named name: String, under root: URL) -> URL?
     {
         return findFolderURL(named: name, under: root)
     }
-    
+
+    // handles
     public static func lockItem(itemType: String, itemName: String, password: String, username: String) -> Bool
     {
         // get user id
-        guard let _userId = getUserId(for: username) else
+        guard let _userId = getUserId(for: username)
+        else
         {
             return false
         }
@@ -206,18 +195,18 @@ public struct ItemLockManager
         // sets get locked directly
         let _passwordHash = PasswordHash.hash(password: password)
         let _sql: String =
-        """
-        INSERT OR REPLACE INTO locked_items (user_id, item_type, item_name, password_hash)
-        VALUES (?, ?, ?, ?);
-        """
+            """
+            INSERT OR REPLACE INTO locked_items (user_id, item_type, item_name, password_hash)
+            VALUES (?, ?, ?, ?);
+            """
 
         do
         {
-            let _db: Connection = try Connection(DatabaseManager.databaseURL.path)
-            try _db.run("PRAGMA foreign_keys = ON;")
+            let _database: Connection = try Connection(DatabaseManager.databaseURL.path)
+            try _database.run("PRAGMA foreign_keys = ON;")
 
             // write lock entry
-            try _db.run(_sql, Int64(_userId), itemType, itemName, _passwordHash)
+            try _database.run(_sql, Int64(_userId), itemType, itemName, _passwordHash)
             return true
         }
         catch
@@ -225,13 +214,16 @@ public struct ItemLockManager
             return false
         }
     }
-    
+
+
+    // handles
     private static func lockFolderRecursively(folderName: String, password: String, username: String) -> Bool
     {
         // find folder location
         let _root = DatabaseManager.userFolderURL(username: username)
 
-        guard let _folderURL = findFolderURL(named: folderName, under: _root) else
+        guard let _folderURL = findFolderURL(named: folderName, under: _root)
+        else
         {
             return false
         }
@@ -240,7 +232,8 @@ public struct ItemLockManager
         let _passwordHash = PasswordHash.hash(password: password)
 
         // get user id
-        guard let _userId = getUserId(for: username) else
+        guard let _userId = getUserId(for: username)
+        else
         {
             return false
         }
@@ -250,23 +243,15 @@ public struct ItemLockManager
         var _allItems: [(type: String, name: String)] = []
 
         // find all sets and folders
-        if let _enumerator = _fileManager.enumerator(
-            at: _folderURL,
-            includingPropertiesForKeys:
-            [
-                .isDirectoryKey,
-                .isRegularFileKey
-            ],
-            options:
-            [
-                .skipsHiddenFiles
-            ]
-        )
+        let _enumeratorKeys: [URLResourceKey] = [.isDirectoryKey, .isRegularFileKey]
+        let _enumeratorOptions: FileManager.DirectoryEnumerationOptions = [.skipsHiddenFiles]
+        if let _enumerator = _fileManager.enumerator(at: _folderURL, includingPropertiesForKeys: _enumeratorKeys, options: _enumeratorOptions)
         {
             for case let _url as URL in _enumerator
             {
                 // skip usersettings files
-                if _url.lastPathComponent.lowercased() == "usersettings" || _url.lastPathComponent.lowercased() == "usersettings.json"
+                let _lowerName = _url.lastPathComponent.lowercased()
+                if _lowerName == "usersettings" || _lowerName == "usersettings.json"
                 {
                     continue
                 }
@@ -284,6 +269,7 @@ public struct ItemLockManager
                 {
                     // assume not directory if check fails
                 }
+
 
                 if _isDir
                 {
@@ -303,27 +289,25 @@ public struct ItemLockManager
 
         // lock with same password
         let _sql: String =
-        """
-        INSERT OR REPLACE INTO locked_items (user_id, item_type, item_name, password_hash)
-        VALUES (?, ?, ?, ?);
-        """
+            """
+            INSERT OR REPLACE INTO locked_items (user_id, item_type, item_name, password_hash)
+            VALUES (?, ?, ?, ?);
+            """
 
         do
         {
-            let _db: Connection = try Connection(DatabaseManager.databaseURL.path)
-            try _db.run("PRAGMA foreign_keys = ON;")
+            let _database: Connection = try Connection(DatabaseManager.databaseURL.path)
+            try _database.run("PRAGMA foreign_keys = ON;")
 
             var _success = true
 
             // lock each collected item
             for _item in _allItems
             {
-                do
-                {
-                    try _db.run(_sql, Int64(_userId), _item.type, _item.name, _passwordHash)
+                do {
+                    try _database.run(_sql, Int64(_userId), _item.type, _item.name, _passwordHash)
                 }
-                catch
-                {
+                catch {
                     _success = false
                 }
             }
@@ -334,22 +318,13 @@ public struct ItemLockManager
             return false
         }
     }
-    
+
+    // handles
     private static func findFolderURL(named name: String, under root: URL) -> URL?
     {
         let _fileManager = FileManager.default
-        
-        if let _enumerator = _fileManager.enumerator(
-            at: root,
-            includingPropertiesForKeys:
-            [
-                .isDirectoryKey
-            ],
-            options:
-            [
-                .skipsHiddenFiles
-            ]
-        )
+
+        if let _enumerator = _fileManager.enumerator(at: root, includingPropertiesForKeys: [ .isDirectoryKey ], options: [ .skipsHiddenFiles ])
         {
             for case let _url as URL in _enumerator
             {
@@ -365,21 +340,23 @@ public struct ItemLockManager
                 {
                     // assume not directory if check fails
                 }
-                
+
                 if _isDir && _url.lastPathComponent == name
                 {
                     return _url
                 }
             }
         }
-        
+
         return nil
     }
-    
+
+    // handles
     public static func unlockItem(itemType: String, itemName: String, password: String, username: String) -> Bool
     {
         // get user id
-        guard let _userId = getUserId(for: username) else
+        guard let _userId = getUserId(for: username)
+        else
         {
             return false
         }
@@ -393,21 +370,22 @@ public struct ItemLockManager
         do
         {
             // check database
-            let _db: Connection = try Connection(DatabaseManager.databaseURL.path)
-            try _db.run("PRAGMA foreign_keys = ON;")
+            let _database: Connection = try Connection(DatabaseManager.databaseURL.path)
+            try _database.run("PRAGMA foreign_keys = ON;")
 
             // check direct lock first
             let _selectSQL: String =
-            """
-            SELECT password_hash
-            FROM locked_items
-            WHERE user_id=? AND item_type=? AND item_name=?
-            LIMIT 1;
-            """
-            let _selectStmt = try _db.prepare(_selectSQL, Int64(_userId), itemType, itemName)
+                """
+                SELECT password_hash
+                FROM locked_items
+                WHERE user_id=? AND item_type=? AND item_name=?
+                LIMIT 1;
+                """
+
+            let _selectStatement = try _database.prepare(_selectSQL, Int64(_userId), itemType, itemName)
 
             var _storedHash: String? = nil
-            if let _row = _selectStmt.makeIterator().next()
+            if let _row = _selectStatement.makeIterator().next()
             {
                 _storedHash = _row[0] as? String
             }
@@ -418,13 +396,13 @@ public struct ItemLockManager
                 if PasswordHash.verify(password: password, stored: _hash)
                 {
                     let _deleteSQL: String =
-                    """
-                    DELETE FROM locked_items
-                    WHERE user_id=? AND item_type=? AND item_name=?;
-                    """
+                        """
+                        DELETE FROM locked_items
+                        WHERE user_id=? AND item_type=? AND item_name=?;
+                        """
 
                     // remove lock entry
-                    _ = try _db.run(_deleteSQL, Int64(_userId), itemType, itemName)
+                    _ = try _database.run(_deleteSQL, Int64(_userId), itemType, itemName)
                     return true
                 }
                 return false
@@ -443,42 +421,48 @@ public struct ItemLockManager
             return false
         }
     }
-    
+
+    // handles
     private static func unlockFolderRecursively(folderName: String, password: String, username: String) -> Bool
     {
         let _root = DatabaseManager.userFolderURL(username: username)
 
-        guard let _folderURL = findFolderURL(named: folderName, under: _root) else
+        guard let _folderURL = findFolderURL(named: folderName, under: _root)
+        else
         {
             return false
         }
 
-        guard let _userId = getUserId(for: username) else
+        guard let _userId = getUserId(for: username)
+        else
         {
             return false
         }
 
         do
         {
-            let _db: Connection = try Connection(DatabaseManager.databaseURL.path)
-            try _db.run("PRAGMA foreign_keys = ON;")
+            let _database: Connection = try Connection(DatabaseManager.databaseURL.path)
+            try _database.run("PRAGMA foreign_keys = ON;")
 
             // verify folder password first
             let _verifySQL: String =
-            """
-            SELECT password_hash
-            FROM locked_items
-            WHERE user_id=? AND item_type=? AND item_name=?
-            LIMIT 1;
-            """
-            let _verifyStmt = try _db.prepare(_verifySQL, Int64(_userId), "folder", folderName)
+                """
+                SELECT password_hash
+                FROM locked_items
+                WHERE user_id=? AND item_type=? AND item_name=?
+                LIMIT 1;
+                """
 
-            guard let _verifyRow = _verifyStmt.makeIterator().next() else
+            let _verifyStatement = try _database.prepare(_verifySQL, Int64(_userId), "folder", folderName)
+
+            guard let _verifyRow = _verifyStatement.makeIterator().next()
+            else
             {
                 return false
             }
 
-            guard let _hash = _verifyRow[0] as? String else
+            guard let _hash = _verifyRow[0] as? String
+            else
             {
                 return false
             }
@@ -492,19 +476,7 @@ public struct ItemLockManager
             var _allItems: [(type: String, name: String)] = []
 
             // walk folder contents
-            // find all children
-            if let _enumerator = _fileManager.enumerator(
-                at: _folderURL,
-                includingPropertiesForKeys:
-                [
-                    .isDirectoryKey,
-                    .isRegularFileKey
-                ],
-                options:
-                [
-                    .skipsHiddenFiles
-                ]
-            )
+            if let _enumerator = _fileManager.enumerator(at: _folderURL, includingPropertiesForKeys: [ .isDirectoryKey, .isRegularFileKey ], options: [ .skipsHiddenFiles ])
             {
                 for case let _url as URL in _enumerator
                 {
@@ -545,14 +517,19 @@ public struct ItemLockManager
 
             // unlock items with same password hash
             let _deleteSQL: String =
-            """
-            DELETE FROM locked_items
-            WHERE user_id=? AND item_type=? AND item_name=? AND password_hash=?;
-            """
+                """
+                DELETE FROM locked_items
+                WHERE user_id=? AND item_type=? AND item_name=? AND password_hash=?;
+                """
 
             for _item in _allItems
             {
-                _ = try? _db.run(_deleteSQL, Int64(_userId), _item.type, _item.name, _hash)
+                do {
+                    _ = try _database.run(_deleteSQL, Int64(_userId), _item.type, _item.name, _hash)
+                }
+                catch {
+                    _ = error
+                }
             }
 
             return true
@@ -562,19 +539,23 @@ public struct ItemLockManager
             return false
         }
     }
-    
+
+
+    // handles
     private static func verifyParentFolderPassword(setName: String, password: String, username: String) -> Bool
     {
         // find set file location
         let _root = DatabaseManager.userFolderURL(username: username)
 
-        guard let _setURL = findSetFileURLForParentCheck(named: setName, under: _root) else
+        guard let _setURL = findSetFileURLForParentCheck(named: setName, under: _root)
+        else
         {
             return false
         }
 
         // get user id
-        guard let _userId = getUserId(for: username) else
+        guard let _userId = getUserId(for: username)
+        else
         {
             return false
         }
@@ -584,15 +565,11 @@ public struct ItemLockManager
         let _rootComponents = _root.pathComponents
 
         // check if set is inside user folder
-        guard _pathComponents.count > _rootComponents.count else
-        {
-            return false
-        }
 
         do
         {
-            let _db: Connection = try Connection(DatabaseManager.databaseURL.path)
-            try _db.run("PRAGMA foreign_keys = ON;")
+            let _database: Connection = try Connection(DatabaseManager.databaseURL.path)
+            try _database.run("PRAGMA foreign_keys = ON;")
 
             // check each parent folder
             for _i in (_rootComponents.count..<(_pathComponents.count - 1)).reversed()
@@ -600,15 +577,16 @@ public struct ItemLockManager
                 let _folderName = _pathComponents[_i]
 
                 let _sql: String =
-                """
-                SELECT password_hash
-                FROM locked_items
-                WHERE user_id=? AND item_type=? AND item_name=?
-                LIMIT 1;
-                """
-                let _stmt = try _db.prepare(_sql, Int64(_userId), "folder", _folderName)
+                    """
+                    SELECT password_hash
+                    FROM locked_items
+                    WHERE user_id=? AND item_type=? AND item_name=?
+                    LIMIT 1;
+                    """
 
-                if let _row = _stmt.makeIterator().next(), let _storedHash = _row[0] as? String
+                let _statement = try _database.prepare(_sql, Int64(_userId), "folder", _folderName)
+
+                if let _row = _statement.makeIterator().next(), let _storedHash = _row[0] as? String
                 {
                     if PasswordHash.verify(password: password, stored: _storedHash)
                     {
@@ -624,11 +602,14 @@ public struct ItemLockManager
             return false
         }
     }
-    
+
+
+    // handles
     public static func verifyPassword(itemType: String, itemName: String, password: String, username: String) -> Bool
     {
         // get user id
-        guard let _userId = getUserId(for: username) else
+        guard let _userId = getUserId(for: username)
+        else
         {
             return false
         }
@@ -636,20 +617,21 @@ public struct ItemLockManager
         do
         {
             // check database
-            let _db: Connection = try Connection(DatabaseManager.databaseURL.path)
-            try _db.run("PRAGMA foreign_keys = ON;")
+            let _database: Connection = try Connection(DatabaseManager.databaseURL.path)
+            try _database.run("PRAGMA foreign_keys = ON;")
 
             // check direct lock first
             let _sql: String =
-            """
-            SELECT password_hash
-            FROM locked_items
-            WHERE user_id=? AND item_type=? AND item_name=?
-            LIMIT 1;
-            """
-            let _stmt = try _db.prepare(_sql, Int64(_userId), itemType, itemName)
+                """
+                SELECT password_hash
+                FROM locked_items
+                WHERE user_id=? AND item_type=? AND item_name=?
+                LIMIT 1;
+                """
 
-            if let _row = _stmt.makeIterator().next(), let _storedHash = _row[0] as? String
+            let _statement = try _database.prepare(_sql, Int64(_userId), itemType, itemName)
+
+            if let _row = _statement.makeIterator().next(), let _storedHash = _row[0] as? String
             {
                 return PasswordHash.verify(password: password, stored: _storedHash)
             }
@@ -665,7 +647,7 @@ public struct ItemLockManager
         }
         catch
         {
-            // fallback to parent checks if db fails
+            // fallback to parent checks if database fails
             if itemType == "set"
             {
                 return verifyParentFolderPassword(setName: itemName, password: password, username: username)
@@ -673,17 +655,20 @@ public struct ItemLockManager
             return verifyParentFolderPassword(folderName: itemName, password: password, username: username)
         }
     }
-    
+
+    // handles
     private static func verifyParentFolderPassword(folderName: String, password: String, username: String) -> Bool
     {
         let _root = DatabaseManager.userFolderURL(username: username)
 
-        guard let _folderURL = findFolderURLForParentCheck(named: folderName, under: _root) else
+        guard let _folderURL = findFolderURLForParentCheck(named: folderName, under: _root)
+        else
         {
             return false
         }
 
-        guard let _userId = getUserId(for: username) else
+        guard let _userId = getUserId(for: username)
+        else
         {
             return false
         }
@@ -691,15 +676,10 @@ public struct ItemLockManager
         let _pathComponents = _folderURL.pathComponents
         let _rootComponents = _root.pathComponents
 
-        guard _pathComponents.count > _rootComponents.count else
-        {
-            return false
-        }
-
         do
         {
-            let _db: Connection = try Connection(DatabaseManager.databaseURL.path)
-            try _db.run("PRAGMA foreign_keys = ON;")
+            let _database: Connection = try Connection(DatabaseManager.databaseURL.path)
+            try _database.run("PRAGMA foreign_keys = ON;")
 
             // check each parent folder from closest to root
             for _i in (_rootComponents.count..<(_pathComponents.count - 1)).reversed()
@@ -707,15 +687,16 @@ public struct ItemLockManager
                 let _parentFolderName = _pathComponents[_i]
 
                 let _sql: String =
-                """
-                SELECT password_hash
-                FROM locked_items
-                WHERE user_id=? AND item_type=? AND item_name=?
-                LIMIT 1;
-                """
-                let _stmt = try _db.prepare(_sql, Int64(_userId), "folder", _parentFolderName)
+                    """
+                    SELECT password_hash
+                    FROM locked_items
+                    WHERE user_id=? AND item_type=? AND item_name=?
+                    LIMIT 1;
+                    """
 
-                if let _row = _stmt.makeIterator().next(), let _storedHash = _row[0] as? String
+                let _statement = try _database.prepare(_sql, Int64(_userId), "folder", _parentFolderName)
+
+                if let _row = _statement.makeIterator().next(), let _storedHash = _row[0] as? String
                 {
                     if PasswordHash.verify(password: password, stored: _storedHash)
                     {
@@ -731,26 +712,28 @@ public struct ItemLockManager
             return false
         }
     }
-    
+
+    // handles
     private static func getUserId(for username: String) -> Int?
     {
         do
         {
             // query database for user id
-            let _db: Connection = try Connection(DatabaseManager.databaseURL.path)
-            try _db.run("PRAGMA foreign_keys = ON;")
+            let _database: Connection = try Connection(DatabaseManager.databaseURL.path)
+            try _database.run("PRAGMA foreign_keys = ON;")
 
             let _sql: String =
-            """
-            SELECT id
-            FROM users
-            WHERE username=?
-            LIMIT 1;
-            """
-            let _stmt = try _db.prepare(_sql, username)
+                """
+                SELECT id
+                FROM users
+                WHERE username=?
+                LIMIT 1;
+                """
+
+            let _statement = try _database.prepare(_sql, username)
 
             // decode id from row
-            if let _row = _stmt.makeIterator().next()
+            if let _row = _statement.makeIterator().next()
             {
                 if let _v = _row[0] as? Int64
                 {
@@ -769,4 +752,3 @@ public struct ItemLockManager
         }
     }
 }
-

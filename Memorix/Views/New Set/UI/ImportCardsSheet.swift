@@ -1,4 +1,3 @@
-// humanised
 
 import SwiftUI
 
@@ -135,11 +134,7 @@ struct ImportCardsSheet: View
                     
                     Button(action:
                     {
-                        let _pairs = ImportCardsParser.parse(
-                            text: pastedText,
-                            termSeparator: termDefinitionSeparator,
-                            cardSeparator: cardSeparator
-                        )
+                        let _pairs = ImportCardsParser.parse(text: pastedText, termSeparator: termDefinitionSeparator, cardSeparator: cardSeparator)
                         onImport(_pairs)
                         isPresented = false
                     })

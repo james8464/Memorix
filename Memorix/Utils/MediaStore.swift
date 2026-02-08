@@ -84,7 +84,7 @@ struct MediaStore
             let _uuid: String = UUID().uuidString
             let _filename: String = _ext.isEmpty ? _uuid : "\(_uuid).\(_ext)"
             let _destURL: URL = appMediaFolderURL().appendingPathComponent(_filename, isDirectory: false)
-            
+
             do
             {
                 try FileOperations.copyItem(from: _fileURL, to: _destURL)
@@ -109,7 +109,7 @@ struct MediaStore
             let _uuid: String = UUID().uuidString
             let _filename: String = _ext.isEmpty ? _uuid : "\(_uuid).\(_ext)"
             let _destURL: URL = appMediaFolderURL().appendingPathComponent(_filename, isDirectory: false)
-            
+
             do
             {
                 try FileOperations.copyItem(from: _fileURL, to: _destURL)
@@ -123,7 +123,7 @@ struct MediaStore
         }
     }
 
-    // safely delete file if it exists
+    // delete file if it exists
     static func deleteFileIfExists(atPath path: String)
     {
         // build file url
@@ -131,12 +131,10 @@ struct MediaStore
         // remove file if present
         if FileOperations.fileExists(at: _fileURL)
         {
-            do
-            {
+            do {
                 try FileOperations.safeRemoveItem(at: _fileURL)
             }
-            catch
-            {
+            catch {
                 // ignore removal failure
             }
         }
@@ -181,12 +179,10 @@ struct MediaStore
 
             if !_usedPaths.contains(_standardized)
             {
-                do
-                {
+                do {
                     try FileOperations.safeRemoveItem(at: _fileURL)
                 }
-                catch
-                {
+                catch {
                     // ignore removal failure
                 }
             }
@@ -198,12 +194,10 @@ struct MediaStore
     {
         if !FileOperations.fileExists(at: url)
         {
-            do
-            {
+            do {
                 try FileOperations.createDirectoryIfNeeded(at: url)
             }
-            catch
-            {
+            catch {
                 // ignore create failure
             }
         }
@@ -229,12 +223,10 @@ struct MediaStore
             {
                 // decode json file
                 var _data: Data? = nil
-                do
-                {
+                do {
                     _data = try Data(contentsOf: _fileURL)
                 }
-                catch
-                {
+                catch {
                     // ignore read failure
                 }
                 // continue when data loaded
@@ -257,7 +249,7 @@ struct MediaStore
                 }
             }
         }
-        
+
         return _foundPaths
     }
 

@@ -1,16 +1,19 @@
-
 import SwiftUI
 import AppKit
 
+
 public enum AppColors
 {
+    // handles
     private static func rgb(_ r: Double, _ g: Double, _ b: Double) -> Color
     {
+        // sets up instance
         .init(red: r / 255.0, green: g / 255.0, blue: b / 255.0)
     }
     private static var isLightMode: Bool
     {
-        guard let _currentAppearance = NSApp?.effectiveAppearance else { return true }
+        let _tempCurrentAppearance = NSApp?.effectiveAppearance
+        let _currentAppearance = _tempCurrentAppearance!
         let _supportedAppearances: [NSAppearance.Name] = [.aqua, .darkAqua]
         if let _bestMatch = _currentAppearance.bestMatch(from: _supportedAppearances)
         {
@@ -21,47 +24,47 @@ public enum AppColors
         if _appearanceName == NSAppearance.Name.darkAqua.rawValue { return false }
         return !_appearanceName.contains("Dark")
     }
-    
+
     private struct DarkColors
     {
         static let background = AppColors.rgb(28, 28, 30)
         static let foreground = Color.white
         static let darkText = AppColors.rgb(28, 28, 30)
-        
+
         static let overlayBg = Color.black.opacity(0.95)
         static let lightBg = Color.white.opacity(0.06)
         static let subtleBg = Color.white.opacity(0.04)
-        
+
         static let border = Color.white.opacity(0.10)
         static let strongBorder = Color.white.opacity(0.12)
-        
+
         static let primaryText = Color.white
         static let secondaryText = Color.white.opacity(0.85)
         static let tertiaryText = Color.white.opacity(0.8)
         static let subtleText = Color.white.opacity(0.2)
-        
+
         static let inputBg = Color.white.opacity(0.08)
         static let inputBorder = Color.primary.opacity(0.1)
-        
+
         static let cardBg = Color.white.opacity(0.04)
         static let cardLight = Color.white.opacity(0.06)
         static let cardMedium = Color.white.opacity(0.08)
         static let cardStrong = Color.white.opacity(0.12)
-        
+
         static let selectionBg = Color.white.opacity(0.12)
         static let selectionBorder = Color.white.opacity(0.20)
         static let highlightBg = Color.white.opacity(0.15)
-        
+
         static let divider = Color.white.opacity(0.08)
         static let strongDivider = Color.white.opacity(0.15)
         static let subtleDivider = Color.white.opacity(0.5)
-        
+
         static let textShadow = Color.black.opacity(0.25)
         static let shadow = Color.black.opacity(0.2)
-        
+
         static let importBg = Color.black
         static let importBorder = Color.white.opacity(0.18)
-        
+
         static let tttBoardBg = Color.white.opacity(0.05)
         static let tttCellHover = Color.white.opacity(0.1)
         static let tttGrid = Color.white.opacity(0.3)
@@ -69,7 +72,8 @@ public enum AppColors
         static let defaultBg = Color.white.opacity(0.06)
         static let scoreBorder = Color.white.opacity(0.15)
     }
-    
+
+
     private struct LightColors
     {
         static let background = AppColors.rgb(249, 249, 249)
@@ -109,23 +113,11 @@ public enum AppColors
         static let defaultBg = AppColors.rgb(242, 242, 247)
         static let scoreBorder = grayBase.opacity(0.29)
     }
-    
-    public static let blockColors: [Color] =
-    [
-        .blue,
-        .green,
-        .orange,
-        .purple,
-        .red,
-        .pink,
-        .cyan,
-        .mint,
-        .indigo,
-        .teal
-    ]
-    
+
+    public static let blockColors: [Color] = [.blue, .green, .orange, .purple, .red, .pink, .cyan, .mint, .indigo, .teal]
+
     public static let defaultBlockColor = Color.blue
-    
+
     public static var background: Color { Color(NSColor.windowBackgroundColor) }
 
     public static var foreground: Color
@@ -137,295 +129,313 @@ public enum AppColors
     {
         isLightMode ? LightColors.darkText : DarkColors.darkText
     }
-    
+
     public static var appBackground: Color { background }
     public static var appForeground: Color { foreground }
     public static var welcomeDarkText: Color { darkText }
-    
+
+
     // use system semantic colours that automatically adapt (Apple HIG compliance)
     public static var primaryText: Color { Color(NSColor.labelColor) }
     public static var secondaryText: Color { Color(NSColor.secondaryLabelColor) }
     public static var tertiaryText: Color { Color(NSColor.tertiaryLabelColor) }
-    
+
     public static var subtleText: Color
     {
         isLightMode ? LightColors.subtleText : DarkColors.subtleText
     }
-    
+
+
     public static var overlayBackground: Color
     {
         isLightMode ? LightColors.overlayBg : DarkColors.overlayBg
     }
-    
-    // popup background that uses light color in light mode and material in dark mode (matching Apple's design)
+
+    // popup background that uses light colour in light mode and material in dark mode (matching Apple's design)
     public static var popupBackground: AnyShapeStyle
     {
         isLightMode ? AnyShapeStyle(LightColors.overlayBg) : AnyShapeStyle(.ultraThinMaterial)
     }
-    
+
     public static var lightBackground: Color
     {
         isLightMode ? LightColors.lightBg : DarkColors.lightBg
     }
-    
+
+
     public static var subtleBackground: Color
     {
         isLightMode ? LightColors.subtleBg : DarkColors.subtleBg
     }
-    
+
+
     public static var borderColor: Color { Color(NSColor.separatorColor) }
-    
+
     public static var strongBorderColor: Color
     {
         isLightMode ? LightColors.strongBorder : DarkColors.strongBorder
     }
-    
+
     public static var inputBackground: Color { Color(NSColor.controlBackgroundColor) }
     public static var inputBorder: Color { Color(NSColor.separatorColor) }
-    
+
     public static var shadowColor: Color
     {
         isLightMode ? LightColors.shadow : DarkColors.shadow
     }
-    
+
     public static var textShadowColor: Color
     {
         isLightMode ? LightColors.textShadow : DarkColors.textShadow
     }
-    
+
     public static let successColor = Color.green
     public static let errorColor = Color.red
     public static let warningColor = Color.orange
-    
+
+
     public static var successBackground: Color
     {
         let _opacity = isLightMode ? 0.15 : 0.2
         return Color.green.opacity(_opacity)
     }
-    
+
     public static var errorBackground: Color
     {
         let _opacity = isLightMode ? 0.15 : 0.2
         return Color.red.opacity(_opacity)
     }
-    
+
+
     public static var successBorder: Color
     {
         let _opacity = isLightMode ? 0.25 : 0.3
         return Color.green.opacity(_opacity)
     }
-    
+
     public static var errorBorder: Color
     {
         let _opacity = isLightMode ? 0.25 : 0.3
         return Color.red.opacity(_opacity)
     }
-    
+
     public static var buttonBackground: Color
     {
         let _opacity = isLightMode ? 0.2 : 0.3
         return Color.blue.opacity(_opacity)
     }
-    
+
     public static var perfectScoreColor: Color
     {
         let _opacity = isLightMode ? 0.2 : 0.3
         return Color.green.opacity(_opacity)
     }
-    
+
     public static var goodScoreColor: Color
     {
         let _opacity = isLightMode ? 0.2 : 0.3
         return Color.blue.opacity(_opacity)
     }
-    
+
     public static var hardScoreColor: Color
     {
         let _opacity = isLightMode ? 0.2 : 0.3
         return Color.orange.opacity(_opacity)
     }
-    
+
     public static var blackoutScoreColor: Color
     {
         let _opacity = isLightMode ? 0.2 : 0.3
         return Color.red.opacity(_opacity)
     }
-    
+
     public static var scoreBorder: Color { isLightMode ? LightColors.scoreBorder : DarkColors.scoreBorder }
-    
+
     public static let disabledButtonOpacity = 0.6
-    
+
     public static var correctAnswerBackground: Color
     {
         let _opacity = isLightMode ? 0.25 : 0.35
         return Color.green.opacity(_opacity)
     }
-    
+
     public static var incorrectAnswerBackground: Color
     {
         let _opacity = isLightMode ? 0.25 : 0.35
         return Color.red.opacity(_opacity)
     }
-    
+
+
     public static var selectedAnswerBackground: Color { isLightMode ? LightColors.selectedBg : DarkColors.selectedBg }
     public static var defaultAnswerBackground: Color { isLightMode ? LightColors.defaultBg : DarkColors.defaultBg }
-    
+
     public static let accentColor = Color.accentColor
-    
+
     public static var accentColorLight: Color
     {
         let _opacity = isLightMode ? 0.15 : 0.18
         return Color.accentColor.opacity(_opacity)
     }
-    
+
+
     public static var accentColorMedium: Color
     {
         let _opacity = isLightMode ? 0.25 : 0.35
         return Color.accentColor.opacity(_opacity)
     }
-    
+
     public static var accentColorSemi: Color
     {
         let _opacity = isLightMode ? 0.4 : 0.5
         return Color.accentColor.opacity(_opacity)
     }
-    
+
     public static var dividerColor: Color
     {
         isLightMode ? LightColors.divider : DarkColors.divider
     }
-    
+
     public static var strongDividerColor: Color
     {
         isLightMode ? LightColors.strongDivider : DarkColors.strongDivider
     }
-    
+
     public static var subtleDividerColor: Color
     {
         isLightMode ? LightColors.subtleDivider : DarkColors.subtleDivider
     }
-    
+
     public static var cardBackground: Color
     {
         isLightMode ? Color(NSColor.controlBackgroundColor) : Color(NSColor.controlBackgroundColor).opacity(0.5)
     }
-    
+
     public static var cardBackgroundLight: Color
     {
         isLightMode ? LightColors.cardLight : DarkColors.cardLight
     }
-    
+
     public static var cardBackgroundMedium: Color
     {
         isLightMode ? LightColors.cardMedium : DarkColors.cardMedium
     }
-    
+
+
     public static var cardBackgroundStrong: Color
     {
         isLightMode ? LightColors.cardStrong : DarkColors.cardStrong
     }
-    
+
+
     public static var selectionBackground: Color
     {
         isLightMode ? LightColors.selectionBg : DarkColors.selectionBg
     }
-    
+
+
     public static var selectionBorder: Color
     {
         isLightMode ? LightColors.selectionBorder : DarkColors.selectionBorder
     }
-    
+
+
     public static var highlightBackground: Color
     {
         isLightMode ? LightColors.highlightBg : DarkColors.highlightBg
     }
-    
+
     public static var textOpacity90: Color
     {
         isLightMode ? LightColors.primaryText.opacity(0.9) : DarkColors.primaryText.opacity(0.9)
     }
-    
+
+
     public static var textOpacity85: Color
     {
         isLightMode ? LightColors.secondaryText : DarkColors.secondaryText
     }
-    
+
+
     public static var textOpacity80: Color
     {
         isLightMode ? LightColors.tertiaryText : DarkColors.tertiaryText
     }
-    
+
     public static var textOpacity75: Color
     {
         isLightMode ? LightColors.primaryText.opacity(0.75) : DarkColors.primaryText.opacity(0.75)
     }
-    
+
     public static var textOpacity70: Color
     {
         isLightMode ? LightColors.secondaryText.opacity(0.82) : DarkColors.secondaryText.opacity(0.82)
     }
-    
+
+
     public static var textOpacity60: Color
     {
         isLightMode ? LightColors.tertiaryText.opacity(0.75) : DarkColors.tertiaryText.opacity(0.75)
     }
-    
+
     public static var textOpacity50: Color
     {
         isLightMode ? LightColors.subtleText : DarkColors.subtleText
     }
-    
+
     public static let statusGreen = Color.green.opacity(0.7)
     public static let statusRed = Color.red.opacity(0.7)
     public static let statusYellow = Color.yellow
     public static let statusOrange = Color.orange
-    
+
     public static let gameModeBlue = Color.blue
     public static let gameModePurple = Color.purple
-    
+
     public static var importBorder: Color
     {
         isLightMode ? LightColors.importBorder : DarkColors.importBorder
     }
-    
+
     public static var importBackground: Color
     {
         isLightMode ? LightColors.importBg : DarkColors.importBg
     }
-    
+
     public static let clear = Color.clear
-    
+
     public static let tttXColor = Color.red
     public static let tttOColor = Color.blue
     public static let tttWinLineColor = Color.yellow
-    
+
     public static var ticTacToeGridColor: Color
     {
         isLightMode ? LightColors.tttGrid : DarkColors.tttGrid
     }
-    
+
+
     public static var ticTacToeBoardBackground: Color
     {
         isLightMode ? LightColors.tttBoardBg : DarkColors.tttBoardBg
     }
-    
+
     public static var ticTacToeCellHover: Color
     {
         isLightMode ? LightColors.tttCellHover : DarkColors.tttCellHover
     }
-    
+
+
     public static var tttPlayerX: Color
     {
         let _opacity = isLightMode ? 0.15 : 0.2
         return Color.red.opacity(_opacity)
     }
-    
+
     public static var tttPlayerO: Color
     {
         let _opacity = isLightMode ? 0.15 : 0.2
         return Color.blue.opacity(_opacity)
     }
-    
+
+    // handles
     public static func colorFromName(_ name: String) -> Color
     {
         let _cleanName = name.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()

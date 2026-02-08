@@ -1,20 +1,15 @@
-
 import SwiftUI
 import Foundation
 
 public struct SearchHit: Identifiable, Hashable
 {
     public let id: Int64
-    public let type: String // "folder" or "set"
+    public let type: String
     public let name: String
     public let score: Double
 
-    public init(
-        id: Int64,
-        type: String,
-        name: String,
-        score: Double
-    )
+    // sets up instance
+    public init(id: Int64, type: String, name: String, score: Double)
     {
         self.id = id
         self.type = type
@@ -22,6 +17,7 @@ public struct SearchHit: Identifiable, Hashable
         self.score = score
     }
 }
+
 
 public struct UnifiedSearchBar: View
 {
@@ -45,9 +41,9 @@ public struct UnifiedSearchBar: View
     {
         if errorMessage != nil
         {
-            if let _msg = errorMessage
+            if let _message = errorMessage
             {
-                if !_msg.isEmpty
+                if !_message.isEmpty
                 {
                     return true
                 }
@@ -68,11 +64,8 @@ public struct UnifiedSearchBar: View
         return false
     }
 
-    public init(
-        username: String?,
-        placeholder: String = "Search flashcards, notes, and study materials",
-        onSelect: @escaping (SearchHit) -> Void
-    )
+    // sets up instance
+    public init(username: String?, placeholder: String = "Search flashcards, notes, and study materials", onSelect: @escaping (SearchHit) -> Void)
     {
         self.username = username
         self.placeholder = placeholder
@@ -121,7 +114,7 @@ private extension UnifiedSearchBar
                     debounceSearch(with: _newValue)
                 }
                 .focused($fieldFocused)
-            
+
             if !query.isEmpty
             {
                 Button(action:
@@ -140,13 +133,7 @@ private extension UnifiedSearchBar
         }
         .padding(.vertical, 10)
         .padding(.horizontal, 14)
-        .background(
-            ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)
-                .fill(Color.clear)
-                .glassEffect(
-                    .regular.interactive(),
-                    in: .rect(cornerRadius: 18)
-                )
+        .background(ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true) .fill(Color.clear) .glassEffect( .regular.interactive(), in: .rect(cornerRadius: 18))
         )
         .overlay(
             ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)
@@ -230,10 +217,7 @@ private extension UnifiedSearchBar
                                     select(_hit)
                                 })
                                 {
-                                    UnifiedSearchRow(
-                                        hit: _hit,
-                                        isHovered: hoveredId == _hit.id
-                                    )
+                                    UnifiedSearchRow(hit: _hit, isHovered: hoveredId == _hit.id)
                                 }
                                 .buttonStyle(.plain)
                 .onHover
@@ -257,13 +241,7 @@ private extension UnifiedSearchBar
                     }
                 }
             }
-            .background(
-                ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)
-                    .fill(Color.clear)
-                    .glassEffect(
-                        .regular.interactive(),
-                        in: .rect(cornerRadius: 16)
-                    )
+            .background(ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true) .fill(Color.clear) .glassEffect( .regular.interactive(), in: .rect(cornerRadius: 16))
             )
             .overlay(
                 ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true)
@@ -274,6 +252,7 @@ private extension UnifiedSearchBar
         }
     }
 
+
     // clear the search field and results
     func clear()
     {
@@ -281,7 +260,7 @@ private extension UnifiedSearchBar
         errorMessage = nil
         isSearching = false
         results = []
-        fieldFocused = false // Dismiss keyboard on macOS (HIG requirement)
+        fieldFocused = false
     }
 
     // debounce the search input before performing search
@@ -356,12 +335,7 @@ private extension UnifiedSearchBar
                     let _type = _tuple.1
                     let _name = _tuple.2
                     let _score = _tuple.3
-                    let _hit = SearchHit(
-                        id: _id,
-                        type: _type,
-                        name: _name,
-                        score: _score
-                    )
+                    let _hit = SearchHit(id: _id, type: _type, name: _name, score: _score)
                     _hits.append(_hit)
                 }
                 DispatchQueue.main.async
@@ -403,6 +377,7 @@ private struct UnifiedSearchRow: View
     let hit: SearchHit
     let isHovered: Bool
 
+
     var body: some View
     {
         HStack(spacing: 12)
@@ -412,18 +387,12 @@ private struct UnifiedSearchRow: View
                 ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true)
                     .fill(Color.white.opacity(0.10))
                     .frame(width: 28, height: 28)
-                    .glassEffect(
-                        .regular.interactive(),
-                        in: .rect(cornerRadius: 8)
-                    )
-                Image(
-                    systemName: hit.type == "folder"
-                        ? "folder.fill"
-                        : "rectangle.stack.fill"
-                )
+                    .glassEffect(.regular.interactive(), in: .rect(cornerRadius: 8))
+                Image(systemName: hit.type == "folder" ? "folder.fill" : "rectangle.stack.fill")
                 .font(.system(size: 13, weight: .semibold))
                 .foregroundStyle(Color.white)
             }
+
 
             VStack(alignment: .leading, spacing: 2)
             {
@@ -464,12 +433,7 @@ private struct UnifiedSearchRow: View
             ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)
                 .fill(Color.white.opacity(isHovered ? 0.10 : 0.0))
         )
-        .overlay(
-            ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)
-                .stroke(
-                    Color.white.opacity(isHovered ? 0.18 : 0.0),
-                    lineWidth: 1
-                )
+        .overlay(ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true) .stroke( Color.white.opacity(isHovered ? 0.18 : 0.0), lineWidth: 1)
         )
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)

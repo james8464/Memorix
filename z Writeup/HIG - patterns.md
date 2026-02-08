@@ -1,5 +1,6 @@
 Charting data
 
+
 Presenting data in a chart can help you communicate information with clarity and appeal.
 A sketch of a bar chart, suggesting data representation. The image is overlaid with rectangular and circular grid lines and is tinted orange to subtly reflect the orange in the original six-color Apple logo.
 Charts provide efficient ways to communicate complex information without requiring people to read and interpret a lot of text. The graphical nature of charts also gives you additional opportunities to express the personality of your experience and add visual interest to your interface. To learn about the components you use to create a chart, see Charts.
@@ -22,10 +23,6 @@ Prefer consistency across multiple charts, deviating only when you need to highl
 Maintain continuity among multiple charts that use the same data. When you use multiple charts to help people explore one dataset from different perspectives, it’s important to use one chart type and consistent colors, annotations, layouts, and descriptive text to signal that the dataset remains the same. For example, the Health Trends screen shows small charts that each use a specific visual style to depict a recent trend in an area like steps or resting heart rate. When people choose a chart to reveal all their data in that area, the expanded version uses the same style, colors, marks, and annotations to strengthen the relationship between the versions.
 Platform considerations
 
-
-
-
-
 Collaboration and sharing
 
 Great collaboration and sharing experiences are simple and responsive, letting people engage with the content while communicating effectively with others.
@@ -43,9 +40,6 @@ Provide custom actions in the collaboration popover only if needed. Choosing the
 If it makes sense in your app, customize the title of the modal view’s collaboration-management button. People choose this button — titled “Manage Shared File” by default — to reveal the collaboration-management view where they can change settings and add or remove collaborators. If you use CloudKit sharing, the system provides a management view for you; otherwise, you create your own.
 Consider posting collaboration event notifications in Messages. Choose the type of event that occurred — such as a change in the content or the collaboration membership, or the mention of a participant — and include a universal link people can use to open the relevant view in your app. For developer guidance, see SWHighlightEvent.
 Platform considerations
-
-
-
 
 Drag and drop
 
@@ -86,10 +80,8 @@ Consider displaying a badge during multi-item drag operations. A badge is a smal
 Consider changing the pointer appearance to indicate what will happen when people drop content. In addition to using the copy pointer, you might want to use the drag link, disappearing item, and operation not allowed pointers, depending on the situation. For guidance, see Pointers.
 As much as possible, let people select and drag content with a single motion. Unless people are selecting multiple items, they appreciate it when they don’t have to pause between making a selection and starting the drag operation.
 
-
-
-
 Entering data
+
 
 When you need information from people, design ways that make it easy for them to provide it without making mistakes.
 A sketch of a pencil writing within a field, suggesting data entry. The image is overlaid with rectangular and circular grid lines and is tinted orange to subtly reflect the orange in the original six-color Apple logo.
@@ -108,7 +100,6 @@ When data entry is necessary, make sure people understand that they must provide
 Platform considerations
 macOS
 Consider using an expansion tooltip to show the full version of clipped or truncated text in a field. An expansion tooltip behaves like a regular tooltip, appearing when the pointer rests on top of a field. Apps running in macOS can use an expansion tooltip to help people view the complete data they entered when a text field is too small to display it. For guidance, see Offering help.
-
 
 
 Feedback
@@ -130,9 +121,8 @@ When it makes sense, confirm that a significant action or task has completed. Fo
 Show people when a command can’t be carried out and help them understand why. For example, if people request directions without specifying a destination, Maps tells them that it can’t provide directions to and from the same location.
 Platform considerations
 
-
-
 File management
+
 
 Some apps can support documents and files that people expect to manage throughout the system.
 A sketch of a document with the upper right corner folded in, suggesting interaction with files. The image is overlaid with rectangular and circular grid lines and is tinted orange to subtly reflect the orange in the original six-color Apple logo.
@@ -164,9 +154,6 @@ Provide custom toolbar buttons that perform global actions, like initiating a sy
 Help people avoid losing work if they turn off autosaving. People can turn off autosaving by selecting the “Ask to keep changes when closing documents” toggle in Desktop & Dock settings. In this scenario, show that a document has unsaved changes and present a save dialog when people choose to close the document, quit your app, log out, or restart.
 When autosaving is off, make sure people know when a document has unsaved changes. To show that there are unsaved changes, display a dot on the document window’s close button and next to the document’s name in your app’s Window menu. When autosaving is on, showing a dot in these locations is confusing, because it implies that people need to take action to avoid losing their work. Regardless of autosave status, you can append “Edited” to the document’s title in the title bar, but be sure to remove this suffix as soon as autosave occurs or when people explicitly save their work.
 
-
-
-
 Going full screen
 
 Mac offers full-screen modes that let people expand a window to fill the screen, hiding system controls and providing a distraction-free environment.
@@ -186,8 +173,6 @@ In a game, don’t change the display mode when players go full screen. People e
 For additional developer guidance, see Managing your game window for Metal in macOS.
 Always let people choose when to enter full-screen mode. Prefer letting people use your window’s Enter Full Screen button, View menu item, or the Control-Command-F keyboard shortcut. Avoid offering a custom menu of window modes. In a game, you might also provide a custom toggle that turns full-screen mode on and off.
 
-
-
 Launching
 
 A streamlined launch experience helps people start using your app or game immediately.
@@ -204,9 +189,6 @@ Design a launch screen that’s nearly identical to the first screen of your app
 Avoid including text on your launch screen, even if your first screen displays text. Because the content in a launch screen doesn’t change, any text you display won’t be localized.
 Don’t advertise. The launch screen isn’t a branding opportunity. Avoid creating a screen that looks like a splash screen or an “About” window, and don’t include logos or other branding elements unless they’re a fixed part of your app’s first screen.
 Platform considerations
-
-
-
 
 
 Live-viewing apps
@@ -243,8 +225,6 @@ Consider offering a control that lets people manage cloud DVR settings. For exam
 Platform considerations
 
 
-
-
 Loading
 
 The best content-loading experience finishes before people become aware of it.
@@ -260,10 +240,8 @@ Clearly communicate that content is loading and how long it might take to comple
 For games, consider creating a custom loading view. Standard progress indicators work well in most apps, but can sometimes feel out of place in a game. Consider designing a more engaging experience by using custom animations and elements that match the style of your game.
 Platform considerations
 
-
-
-
 Managing accounts
+
 
 When it doesn’t create an unnecessary barrier to your experience, an account can be a convenient way for people to access their content and track personal details.
 A sketch of a person, suggesting personal information. The image is overlaid with rectangular and circular grid lines and is tinted orange to subtly reflect the orange in the original six-color Apple logo.
@@ -297,10 +275,6 @@ Many popular TV providers let people sign in to their accounts at the system lev
 Avoid displaying a sign-out option when people are signed in at the system level. If your app must include a sign-out option, invoking it needs to prompt people to navigate to Settings > TV Provider to sign out of their account.
 Never instruct people to sign out by adjusting privacy controls. The TV provider controls in Settings > Privacy aren’t a sign-out mechanism. These settings help people manage the apps that can access their TV provider account.
 Platform considerations
-
-
-
-
 
 Managing notifications
 
@@ -354,9 +328,8 @@ Make sure people can manage their notification settings within your app. In addi
 Platform considerations
 
 
-
-
 Modality
+
 
 Modality is a design technique that presents content in a separate, dedicated mode that prevents interaction with the parent view and requires an explicit action to dismiss.
 A sketch of an active window above an inactive window, suggesting focus on the frontmost window. The image is overlaid with rectangular and circular grid lines and is tinted orange to subtly reflect the orange in the original six-color Apple logo.
@@ -378,9 +351,8 @@ Make it easy to identify a modal view’s task. When people enter a modal view, 
 Let people dismiss a modal view before presenting another one. Allowing multiple modal views to be visible at the same time tends to create visual clutter and can make your app seem scattered and disorganized. People need to remember the context they were in before a modal view appears, so presenting multiple views adds to people’s cognitive load, especially when a modal view hides another one by appearing on top of it. Although an alert can appear on top of all other content — including other modal views — you never want to display more than one alert at the same time.
 
 
-
-
 Multitasking
+
 
 Multitasking lets people switch quickly from one app to another, performing tasks in each.
 A sketch of two side-by-side windows in a split view arrangement, suggesting multitasking. The image is overlaid with rectangular and circular grid lines and is tinted orange to subtly reflect the orange in the original six-color Apple logo.
@@ -398,7 +370,6 @@ Use notifications sparingly. Your app can send notifications when it’s suspend
 Platform considerations
 macOS
 On Mac, multitasking is the default experience because people typically run more than one app at a time, switching between windows and tasks as they work. When multiple app windows are open, macOS applies drop shadows that make the windows appear layered on the desktop, and applies other visual effects to help people distinguish different window states; for guidance, see macOS window states.
-
 
 
 Offering help
@@ -449,10 +420,6 @@ Developer documentation
 TipKit
 NSHelpManager — AppKit
 
-
-
-
-
 Onboarding
 
 Onboarding can help people get a quick start using your app or game.
@@ -473,10 +440,6 @@ Postpone nonessential setup flows or customization steps. Provide reasonable def
 If your app or game needs access to private data or resources before it can function, consider integrating the permission request into your onboarding flow. In this scenario, making the request during your onboarding flow gives you the opportunity to show people why your app or game needs their permission and the benefits of granting it. Otherwise, present a permission request when people first access the specific function that relies on private data or resources. For guidance, see Requesting permission.
 Prefer letting people experience your app or game before prompting them for ratings or purchases. People can be more likely to respond positively to such requests when they’ve had a chance to become engaged with your app or game.
 Platform considerations
-
-
-
-
 
 Playing audio
 
@@ -512,8 +475,8 @@ macOS
 In macOS, notification sounds mix with other audio by default.
 
 
-
 Playing haptics
+
 
 Playing haptics can engage people’s sense of touch and bring their familiarity with the physical world into your app or game.
 A sketch of a horizontal line of three slightly overlapping circles, suggesting vibration. The image is overlaid with rectangular and circular grid lines and is tinted orange to subtly reflect the orange in the original six-color Apple logo.
@@ -536,10 +499,8 @@ Continuous events feel like sustained vibrations, such as the experience of the 
 Regardless of the type of haptic event you use to generate a custom haptic, you can also control its sharpness and intensity. You can think of sharpness as a way to abstract a haptic experience into the waveform that produces the corresponding physical sensations. Specifying sharpness lets you relay to the system your intent for the experience. For example, you might use sharpness values to convey an experience that’s soft, rounded, or organic, or one that’s crisp, precise, or mechanical. As the term implies, intensity means the strength of the haptic.
 By combining transient and continuous events, varying sharpness and intensity, and including optional audio content, you can create a wide range of different haptic experiences. For developer guidance, see Core Haptics.
 
-
-
-
 Playing video
+
 
 People expect to enjoy rich video experiences on their devices, regardless of the app or game they’re using.
 A sketch of a play button, suggesting video playback. The image is overlaid with rectangular and circular grid lines and is tinted orange to subtly reflect the orange in the original six-color Apple logo.
@@ -585,8 +546,6 @@ Avoid creating a poster image that looks like a system control. You want people 
 Consider creating a poster image that represents a video clip’s contents. When people tap a poster image, the system replaces the image with the video and begins inline playback. A relevant poster image can help people make an informed decision about whether to view the video. In general, avoid creating a poster image that has nothing to do with the content or that people might mistake for a control.
 
 
-
-
 Printing
 
 An app can integrate system-provided print functionality when it makes sense, presenting custom printer- and document-specific options if necessary.
@@ -604,8 +563,6 @@ Separate advanced features from frequently used features. Consider using a discl
 Consider letting people preview the effect of a setting. For example, you could update a thumbnail image to show the effect of changing a tone control.
 Consider storing modified settings with the document. At minimum, it makes sense to store print settings until the document is closed in case people want to print it again.
 
-
-
 Ratings and reviews
 
 People often view the ratings and reviews for an app or game before they download it.
@@ -620,8 +577,6 @@ Avoid pestering people. Repeated rating requests can be irritating, and may even
 Prefer the system-provided prompt. Systems offer a consistent, nonintrusive way for apps and games to request ratings and reviews. When you identify places in your experience where it makes sense to ask for feedback, the system checks for previous feedback and — if there isn't any — displays an in-app prompt that asks for a rating and an optional written review. People can supply feedback or dismiss the prompt with a single tap or click; they can also opt out of receiving these prompts for all apps they have installed. The system automatically limits the display of the prompt to three occurrences per app within a 365-day period. For developer guidance, see RequestReviewAction.
 Weigh the benefits of resetting your summary rating against the potential disadvantage of showing fewer ratings. When you release a new version of your app or game, you can reset the summary of individual ratings you received since the last reset. Although resetting means that the ratings reflect the current version, it also tends to result in having fewer ratings overall, which can discourage some people from downloading your app. For developer guidance, see Reset app summary rating.
 Platform considerations
-
-
 
 Searching
 
@@ -651,7 +606,6 @@ Search fields
 Developer documentation
 Adding your app’s content to Spotlight indexes — Core Spotlight
 
-
 Settings
 
 People expect apps and games to just work, but they also appreciate having ways to customize the experience to fit their needs.
@@ -680,10 +634,6 @@ Dim a settings window’s minimize and maximize buttons. It’s quick to open a 
 In your settings window, use a noncustomizable toolbar that remains visible and always indicates the active toolbar button. A settings window’s toolbar identifies the areas people can customize and helps people navigate among those areas. People rely on a stable settings interface to help them find what they need.
 Update the window’s title to reflect the currently visible pane. If your settings window doesn’t have multiple panes, use the title App Name Settings.
 Restore the most recently viewed pane. People often adjust related settings more than once, so it can be convenient when a settings window opens to the last pane people used.
-
-
-
-
 
 
 Undo and redo

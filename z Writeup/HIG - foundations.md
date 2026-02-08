@@ -18,6 +18,7 @@ Prefer vector graphics when bringing layers into Icon Composer. Unlike raster im
 Icon shape
 An app icon's shape varies based on a platform's visual language. The system applies masking to produce the final icon shape.
 
+
 Produce appropriately shaped, unmasked layers. The system masks all layer edges to produce an icon's final shape. Providing layers with pre-defined masking negatively impacts specular highlight effects and makes edges look jagged.
 Keep primary content centered to avoid truncation when the system adjusts corners or applies masking. To help with icon placement, use the grids in the app icon production templates, which you can find in Apple Design Resources.
 Design
@@ -45,9 +46,6 @@ Design dark and tinted icons that feel at home beside system app icons and widge
 Use your light app icon as the basis for your dark icon. Choose complementary colors that reflect the default design, and avoid excessively bright images. Color backgrounds generally offer the greatest contrast in dark icons. For guidance, see Dark Mode.
 Consider offering alternate app icons. It's possible to let people visit your app's settings to choose an alternate version of your app icon. For example, a sports app might offer icons for different teams, letting someone choose their favorite. If you offer this capability, make sure each icon you design remains closely related to your content and experience. Avoid creating one someone might mistake for another app.
 
-
-
-
 Branding
 
 Apps and games express their unique brand identity in ways that make them instantly recognizable while feeling at home on the platform and giving people a consistent experience.
@@ -64,9 +62,8 @@ Avoid using a launch screen as a branding opportunity. Some platforms use a laun
 Follow Apple’s trademark guidelines. Apple trademarks must not appear in your app name or images. See Apple Trademark List and Guidelines for Using Apple Trademarks.
 
 
-
-
 Color
+
 
 Judicious use of color can enhance communication, evoke your brand, provide visual continuity, communicate status and feedback, and help people understand information.
 A sketch of a paint palette, suggesting the use of color. The image is overlaid with rectangular and circular grid lines and is tinted yellow to subtly reflect the yellow in the original six-color Apple logo.
@@ -258,9 +255,8 @@ A screenshot of the accent color picker in the System Settings app.
 If people set their accent color setting to a value other than multicolor, the system applies their chosen color to the relevant items throughout your app, replacing your accent color. The exception is a sidebar icon that uses a fixed color you specify. Because a fixed-color sidebar icon uses a specific color to provide meaning, the system doesn’t override its color when people change the value of accent color settings. For guidance, see Sidebars.
 
 
-
-
 Dark Mode
+
 
 Dark Mode is a systemwide appearance setting that uses a dark color palette to provide a comfortable viewing experience tailored for low-light environments.
 A sketch of concentric circles with half-filled areas, suggesting the presence of light and dark. The image is overlaid with rectangular and circular grid lines and is tinted yellow to subtly reflect the yellow in the original six-color Apple logo.
@@ -309,8 +305,6 @@ When people choose the graphite accent color in General settings, macOS causes w
 Include some transparency in custom component backgrounds when appropriate. Transparency lets your components pick up color from the window background when desktop tinting is active, creating a visual harmony that can persist even when the desktop picture changes. To help achieve this harmony, add transparency only to a custom component that has a visible background or bezel, and only when the component is in a neutral state, such as state that doesn’t use color. You don’t want to add transparency when the component is in a state that uses color, because doing so can cause the component’s color to fluctuate when the window background adjusts to a different location on the desktop or when the desktop picture changes
 
 
-
-
 Icons
 
 An effective icon is a graphic asset that expresses a single concept in ways people instantly understand.
@@ -349,11 +343,6 @@ Avoid using replicas of Apple hardware products. Hardware designs tend to change
 Standard icons
 For icons to represent common actions in menus, toolbars, buttons, and other places in interfaces across Apple platforms, you can use these SF Symbols.
 
-
-
-
-
-
 Images
 
 To make sure your artwork looks great on all devices you support, learn how the system displays content and how to deliver art at the appropriate scale factors.
@@ -388,11 +377,6 @@ Best practices
 Include a color profile with each image. Color profiles help ensure that your app’s colors appear as intended on different displays. For guidance, see Color management.
 Always test images on a range of actual devices. An image that looks great at design time may appear pixelated, stretched, or compressed when viewed on various devices.
 Platform considerations
-
-
-
-
-
 
 Layout
 
@@ -431,10 +415,6 @@ Platform considerations
 macOS
 Avoid placing controls or critical information at the bottom of a window. People often move windows so that the bottom edge is below the bottom of the screen.
 Avoid displaying content within the camera housing at the top edge of the window. For developer guidance, see NSPrefersDisplaySafeAreaCompatibilityMode.
-
-
-
-
 
 Materials
 
@@ -489,10 +469,6 @@ macOS provides several standard materials with designated purposes, and vibrant 
 Choose when to allow vibrancy in custom views and controls. Depending on configuration and system settings, system views and controls use vibrancy to make foreground content stand out against any background. Test your interface in a variety of contexts to discover when vibrancy enhances the appearance and improves communication.
 Choose a background blending mode that complements your interface design. macOS defines two modes that blend background content: behind window and within window. For developer guidance, see NSVisualEffectView.BlendingMode.
 
-
-
-
-
 Motion
 
 Beautiful, fluid motions bring the interface to life, conveying status, providing feedback and instruction, and enriching the visual experience of your app or game.
@@ -511,9 +487,6 @@ Consider using animated symbols where it makes sense. When you use SF Symbols 5 
 Leveraging platform capabilities
 Make sure your game’s motion looks great by default on each platform you support. In most games, maintaining a consistent frame rate of 30 to 60 fps typically results in a smooth, visually appealing experience. For each platform you support, use the device’s graphics capabilities to enable default settings that let people enjoy your game without first having to change those settings.
 Let people customize the visual experience of your game to optimize performance or battery life. For example, consider letting people switch between power modes when the system detects the presence of an external power source.
-
-
-
 
 Privacy
 
@@ -609,9 +582,6 @@ Protect people’s data with app sandboxing. Sandboxing provides your app with a
 Avoid making assumptions about who is signed in. Because of fast user switching, multiple people may be active on the same system.
 
 
-
-
-
 SF Symbols
 
 SF Symbols provides thousands of consistent, highly configurable symbols that integrate seamlessly with the San Francisco system font, automatically aligning with text in all weights and sizes.
@@ -689,6 +659,7 @@ Disappear — Causes a symbol to gradually recede out of view.
 Play
 Bounce — Briefly scales a symbol with an elastic-like movement that goes either up or down and then returns to the symbol’s initial state. The bounce animation plays once by default and can help communicate that an action occurred or needs to take place.
 
+
 Play
 Scale — Changes the size of a symbol, increasing or decreasing its scale. Unlike the bounce animation, which returns the symbol to its original state, the scale animation persists until you set a new scale or remove the effect. You might use the scale animation to draw people’s attention to a selected item or as feedback when people choose a symbol.
 
@@ -715,8 +686,10 @@ Wiggle — Moves the symbol back and forth along a directional axis. You might u
 Play
 Breathe — Smoothly increases and decreases the presence of a symbol, giving it a living quality. You might use the breathe animation to convey status changes, or signal that an activity is taking place, like an ongoing recording session. Breathe is similar to pulse; however pulse animates by changing opacity alone, while breathe changes both opacity and size to convey ongoing activity.
 
+
 Play
 Rotate — Rotates the symbol to act as a visual indicator or imitate an object’s behavior in the real world. For example, when a task is in progress, rotation confirms that it’s working as expected. The rotate animation causes some symbols to rotate entirely, while in others only certain parts of the symbol rotate. Symbols like the desk fan, for example, use the By Layer rotation option to spin only the fan blades.
+
 
 Play
 Draw On / Draw Off — In SF Symbols 7 and later, draws the symbol along a path through a set of guide points, either from offscreen to onscreen (Draw On) or from onscreen to offscreen (Draw Off). You can draw all layers at once, stagger them, or draw each layer one at a time. You might use the draw animation to convey progress, as with a download, or to reinforce the meaning of a symbol, like a directional arrow.
@@ -742,9 +715,6 @@ Avoid making custom symbols that include common variants, such as enclosures or 
 Provide alternative text labels for custom symbols. Alternative text labels — or accessibility descriptions — let VoiceOver describe visible UI and content, making navigation easier for people with visual disabilities. For guidance, see VoiceOver.
 Don’t design replicas of Apple products. Apple products are copyrighted and you can’t reproduce them in your custom symbols. Also, you can’t customize a symbol that SF Symbols identifies as representing an Apple feature or product.
 Platform considerations
-
-
-
 
 
 Typography
@@ -832,10 +802,8 @@ Maximize the contrast between text and the background of its container. By defau
 If you need to display text that’s not on a background, consider making it bold to improve legibility. In this situation, you generally want to avoid adding shadows to increase text contrast. The current space might not include a visual surface on which to cast an accurate shadow, and you can’t predict the size and density of shadow that would work well with a person’s current Environment.
 Keep text facing people as much as possible. If you display text that’s associated with a point in space, such as a label for a 3D object, you generally want to use billboarding — that is, you want the text to face the wearer regardless of how they or the object move. If you don’t rotate text to remain facing the wearer, the text can become impossible to read because people may view it from the side or a highly oblique angle. For example, imagine a virtual lamp that appears to be on a physical desk with a label anchored directly above it. For the text to remain readable, the label needs to rotate around the y-axis as people move around the desk; in other words, the baseline of the text needs to remain perpendicular to the person’s line of sight.
 
-
-
-
 Writing
+
 
 The words you choose within your app are an essential part of its user experience.
 A sketch of a document and pencil, suggesting written content. The image is overlaid with rectangular and circular grid lines and is tinted yellow to subtly reflect the yellow in the original six-color Apple logo.

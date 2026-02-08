@@ -1,16 +1,17 @@
-
 import Foundation
 import SQLite
 
 final class TimeAchievements: AchievementEvaluator
 {
     static let shared = TimeAchievements()
+    // sets up instance
     private init() {}
-    
-    public func checkTime(db: Connection?, userId: Int, facts: AchievementFacts) -> [String]
+
+    // handles
+    public func checkTime(database: Connection?, userId: Int, facts: AchievementFacts) -> [String]
     {
         var _keys: [String] = []
-        
+
         if facts.minutesPlayed >= 30
         {
             _keys.append("time.play_30_min_total")
@@ -31,12 +32,14 @@ final class TimeAchievements: AchievementEvaluator
         {
             _keys.append("time.1200_min")
         }
-        
+
         return _keys
     }
-    
-    func evaluate(db: Connection?, userId: Int, facts: AchievementFacts) -> [String]
+
+
+    // handles
+    func evaluate(database: Connection?, userId: Int, facts: AchievementFacts) -> [String]
     {
-        return checkTime(db: db, userId: userId, facts: facts)
+        return checkTime(database: database, userId: userId, facts: facts)
     }
 }

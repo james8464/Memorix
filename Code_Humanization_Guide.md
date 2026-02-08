@@ -46,12 +46,12 @@
 - Examples: "Base colors", "UI elements", "Interactive elements"
 
 ### 5. **Human-like Formatting Variations**
-- Mix comment styles (`///` vs `//`). dont use /// too much, it should pretty much only be // if possible. 
+- Mix comment styles (`///` vs `//`). dont use /// too much, it should pretty much only be // if possible.
 - Vary code patterns slightly (some ternary operators, some expanded if-else)
 - Add conversational comments ("Try the simple way first")
 - Use intermediate variables in calculations for clarity
 - comments should begin with lowercase letter rather than uppercase letter
-- local variables should always begin with an underscore. this is a common programming practise. 
+- local variables should always begin with an underscore. this is a common programming practise.
 
 ### 6. **Code Expansion and Readability**
 - **Square brackets on new lines**: Opening square brackets `[` always start on new lines
@@ -65,6 +65,7 @@
 ```swift
 // BEFORE: Condensed inline array
 if let bestMatch = appearance.bestMatch(from: [.aqua, .darkAqua]) {
+
 
 // AFTER: Expanded with brackets on new lines
 if let bestMatch = appearance.bestMatch(from:
@@ -130,9 +131,6 @@ case .dark:
 4. **Context**: Comments explain reasoning rather than just describing what code does
 5. **Flexibility**: Less rigid structure allows for easier future modifications
 
-
-
 This guide can be used as a reference for applying similar humanization techniques to other AI-generated codebases.
-
 
 once a file has been humanised, insert a comment at the top of the file saying only: "humanised"

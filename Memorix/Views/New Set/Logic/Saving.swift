@@ -113,10 +113,9 @@ extension NewSetViewModel
             for _draft in cardsToPersist
             {
                 // builds a card entry
-                var _item: [String: Any] = [
-                    "term": attributedStringToMarkdown(_draft.term),
-                    "definition": attributedStringToMarkdown(_draft.definition)
-                ]
+                let _termMarkdown = attributedStringToMarkdown(_draft.term)
+                let _definitionMarkdown = attributedStringToMarkdown(_draft.definition)
+                var _item: [String: Any] = ["term": _termMarkdown, "definition": _definitionMarkdown]
 
                 if let _path = _draft.termMediaPath
                 {
@@ -130,23 +129,14 @@ extension NewSetViewModel
                 _cardsArray.append(_item)
             }
 
-            let _payload: [String: Any] = [
-                "name": _desiredName,
-                "cards": _cardsArray
-            ]
+            let _payload: [String: Any] = ["name": _desiredName, "cards": _cardsArray]
 
             // writes the draft file
             let _draftData = try JSONSerialization.data(withJSONObject: _payload, options: [.prettyPrinted])
             try _draftData.write(to: _draftURL)
 
-            let _message = try NewSetActions.saveSet(
-                draftURL: _draftURL,
-                desiredName: _desiredName,
-                username: _username,
-                savedFileURL: &savedFileURL,
-                setTitle: &setTitle,
-                destinationFolder: chosenSaveFolder
-            )
+            let _destinationFolder = chosenSaveFolder
+            let _message = try NewSetActions.saveSet(draftURL: _draftURL, desiredName: _desiredName, username: _username, savedFileURL: &savedFileURL, setTitle: &setTitle, destinationFolder: _destinationFolder)
 
             // updates save state
             saveMessage = _message
@@ -198,10 +188,7 @@ extension NewSetViewModel
             for _draft in cardsToPersist
             {
                 // builds a card entry
-                var _item: [String: Any] = [
-                    "term": attributedStringToMarkdown(_draft.term),
-                    "definition": attributedStringToMarkdown(_draft.definition)
-                ]
+                var _item: [String: Any] = ["term": attributedStringToMarkdown(_draft.term), "definition": attributedStringToMarkdown(_draft.definition)]
 
                 if let _path = _draft.termMediaPath
                 {
@@ -215,23 +202,13 @@ extension NewSetViewModel
                 _cardsArray.append(_item)
             }
 
-            let _payload: [String: Any] = [
-                "name": _desiredName,
-                "cards": _cardsArray
-            ]
+            let _payload: [String: Any] = ["name": _desiredName, "cards": _cardsArray]
 
             // writes the draft file
             let _draftData = try JSONSerialization.data(withJSONObject: _payload, options: [.prettyPrinted])
             try _draftData.write(to: _draftURL)
 
-            let _ = try NewSetActions.saveSet(
-                draftURL: _draftURL,
-                desiredName: _desiredName,
-                username: _username,
-                savedFileURL: &savedFileURL,
-                setTitle: &setTitle,
-                destinationFolder: chosenSaveFolder
-            )
+            let _ = try NewSetActions.saveSet(draftURL: _draftURL, desiredName: _desiredName, username: _username, savedFileURL: &savedFileURL, setTitle: &setTitle, destinationFolder: chosenSaveFolder)
 
             // updates save state
             isSaved = true
@@ -262,7 +239,7 @@ extension NewSetViewModel
         }
 
         // ensures the base folder exists
-        let _baseFolder = try? DatabaseManager.ensureBaseFolderExists()
+        let _baseFolder = try? DatabaseManager.checkIfBaseFolderExists()
         if _baseFolder == nil
         {
             return
@@ -281,10 +258,7 @@ extension NewSetViewModel
         // builds the draft payload
         for _draft in cardsToPersist
         {
-            var _item: [String: Any] = [
-                "term": attributedStringToMarkdown(_draft.term),
-                "definition": attributedStringToMarkdown(_draft.definition)
-            ]
+            var _item: [String: Any] = ["term": attributedStringToMarkdown(_draft.term), "definition": attributedStringToMarkdown(_draft.definition)]
             if let _path = _draft.termMediaPath
             {
                 _item["termMediaPath"] = _path
@@ -296,10 +270,7 @@ extension NewSetViewModel
             _cardsArr.append(_item)
         }
 
-        let _payload: [String: Any] = [
-            "name": sanitizedSetName(setTitle),
-            "cards": _cardsArr
-        ]
+        let _payload: [String: Any] = ["name": sanitizedSetName(setTitle), "cards": _cardsArr]
 
         if let _data = try? JSONSerialization.data(withJSONObject: _payload, options: [.prettyPrinted])
         {

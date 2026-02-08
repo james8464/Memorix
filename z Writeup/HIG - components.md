@@ -72,9 +72,8 @@ Be consistent throughout your app when referring to a specific axis. For example
 Hide visible text labels for axes and ticks from assistive technologies. Axis and tick labels help people visually assess trends in a chart and estimate mark values. VoiceOver users can get mark values and trend information through accessibility labels and Audio Graphs, so they don’t generally need the content in the visible labels.
 Platform considerations
 
-
-
 Image views
+
 
 An image view displays a single image — or in some cases, an animated sequence of images — on a transparent or opaque background.
 A stylized representation of a photo. The image is tinted red to subtly reflect the red in the original six-color Apple logo.
@@ -101,9 +100,6 @@ Image — SwiftUI
 UIImageView — UIKit
 NSImageView — AppKit
 
-
-
-
 Text views
 
 A text view displays multiline, styled text content, which can optionally be editable.
@@ -125,7 +121,6 @@ UITextView — UIKit
 NSTextView — AppKit
 
 
-
 Web views
 
 A web view loads and displays rich web content, such as embedded HTML and websites, directly within your app.
@@ -141,12 +136,8 @@ Webkit.org
 Developer documentation
 WKWebView — WebKit
 
-
-
-
-
-
 Boxes
+
 
 A box creates a visually distinct group of logically related information and components.
 A stylized representation of a group of interface elements within a rounded rectangle. The image is tinted red to subtly reflect the red in the original six-color Apple logo.
@@ -162,9 +153,8 @@ macOS
 By default, macOS displays a box’s title above it.
 
 
-
-
 Collections
+
 
 A collection manages an ordered set of content and presents it in a customizable and highly visual layout.
 A stylized representation of eight image icons, separated into two rows of four. The image is tinted red to subtly reflect the red in the original six-color Apple logo.
@@ -186,8 +176,6 @@ UICollectionView — UIKit
 NSCollectionView — AppKit
 
 
-
-
 Column views
 
 A column view — also called a browser — lets people view and navigate a data hierarchy using a series of vertical columns.
@@ -207,10 +195,8 @@ Split views
 Developer documentation
 NSBrowser — AppKit
 
-
-
-
 Disclosure controls
+
 
 Disclosure controls reveal and hide information and functionality related to specific controls or views.
 A stylized representation of collapsed and expanded disclosure buttons. The image is tinted red to subtly reflect the red in the original six-color Apple logo.
@@ -245,10 +231,8 @@ NSButton.BezelStyle.disclosure — AppKit
 NSButton.BezelStyle.pushDisclosure — AppKit
 
 
-
-
-
 Labels
+
 
 A label is a static piece of text that people can read and often copy, but not edit.
 A stylized representation of a text label. The image is tinted red to subtly reflect the red in the original six-color Apple logo.
@@ -286,9 +270,6 @@ Text — SwiftUI
 UILabel — UIKit
 NSTextField — AppKit
 
-
-
-
 Lists and tables
 
 Lists and tables present data in one or more columns of rows.
@@ -323,14 +304,8 @@ Tables — SwiftUI
 UITableView — UIKit
 NSTableView — AppKit
 
-
-
-
-
-
-
-
 Outline views
+
 
 An outline view presents hierarchical data in a scrolling list of cells that are organized into columns and rows.
 A stylized representation of a list of folders and images, displayed in an outline view containing four columns: [Name], [Date Modified], [Size], and [Kind]. The image is tinted red to subtly reflect the red in the original six-color Apple logo.
@@ -359,11 +334,8 @@ Developer documentation
 OutlineGroup — SwiftUI
 NSOutlineView — AppKit
 
-
-
-
-
 Split views
+
 
 A split view manages the presentation of multiple adjacent panes of content, each of which can contain a variety of components, including tables, collections, images, and custom views.
 A stylized representation of a window consisting of three areas: a sidebar, a canvas, and an inspector. The image is tinted red to subtly reflect the red in the original six-color Apple logo.
@@ -393,9 +365,6 @@ NavigationSplitView — SwiftUI
 UISplitViewController — UIKit
 NSSplitViewController — AppKit
 
-
-
-
 Tab views
 
 A tab view presents multiple mutually exclusive panes of content in the same area, which people can switch between using a tabbed control.
@@ -420,9 +389,6 @@ Segmented controls
 Developer documentation
 TabView — SwiftUI
 NSTabView — AppKit
-
-
-
 
 Buttons
 
@@ -507,11 +473,8 @@ Button — SwiftUI
 UIButton — UIKit
 NSButton — AppKit
 
-
-
-
-
 Context menus
+
 
 A context menu provides access to functionality that’s directly related to an item, without cluttering the interface.
 A stylized representation of a contextual menu beneath a clicking pointer. The image is tinted red to subtly reflect the red in the original six-color Apple logo.
@@ -534,9 +497,6 @@ Platform considerations
 macOS
 On a Mac, a context menu is sometimes called a contextual menu.
 
-
-
-
 Dock menus
 
 On a Mac, people can secondary click an app’s or game’s icon in the Dock to reveal a Dock menu, which presents both system-provided and custom items.
@@ -555,10 +515,6 @@ Menus
 Home Screen quick actions
 Developer documentation
 applicationDockMenu(_:) — AppKit
-
-
-
-
 
 Edit menus
 
@@ -596,14 +552,8 @@ UIEditMenuInteraction — UIKit
 NSMenu — AppKit
 
 
-
-
-
-
-
-
-
 Menus
+
 
 A menu reveals its options when people interact with it, making it a space-efficient way to present commands in your app or game.
 A stylized representation of a menu containing a selected item and displaying a submenu. The image is tinted red to subtly reflect the red in the original six-color Apple logo.
@@ -657,8 +607,6 @@ Make sure your menus remain easy to open and read on all platforms you support. 
 Platform considerations
 
 
-
-
 Pop-up buttons
 
 A pop-up button displays a menu of mutually exclusive options.
@@ -684,12 +632,8 @@ MenuPickerStyle — SwiftUI
 changesSelectionAsPrimaryAction — UIKit
 NSPopUpButton — AppKit
 
-
-
-
-
-
 Pull-down buttons
+
 
 A pull-down button displays a menu of items or actions that directly relate to the button’s purpose.
 A stylized representation of a pull-down menu displaying a set of items. The image is tinted red to subtly reflect the red in the original six-color Apple logo.
@@ -715,11 +659,6 @@ Developer documentation
 MenuPickerStyle — SwiftUI
 showsMenuAsPrimaryAction — UIKit
 pullsDown — AppKit
-
-
-
-
-
 
 The menu bar
 
@@ -970,9 +909,8 @@ Adding menus and shortcuts to the menu bar and user interface — UIKit
 NSStatusBar — AppKit
 
 
-
-
 Toolbars
+
 
 A toolbar provides convenient access to frequently used commands, controls, navigation, and search.
 A stylized representation of a toolbar, with a Back control on the leading edge, and Compose, Share, and the More menu on the trailing edge. The image is tinted red to subtly reflect the red in the original six-color Apple logo.
@@ -1059,11 +997,6 @@ Toolbars — SwiftUI
 UIToolbar — UIKit
 NSToolbar — AppKit
 
-
-
-
-
-
 Path controls
 
 A path control shows the file system path of a selected file or folder.
@@ -1082,11 +1015,6 @@ Related
 File management
 Developer documentation
 NSPathControl — AppKit
-
-
-
-
-
 
 Search fields
 
@@ -1172,9 +1100,6 @@ UISearchTextField — UIKit
 NSSearchField — AppKit
 
 
-
-
-
 Sidebars
 
 A sidebar appears on the leading side of a view and lets people navigate between sections in your app or game.
@@ -1222,10 +1147,8 @@ sidebar — SwiftUI
 UICollectionLayoutListConfiguration — UIKit
 NSSplitViewController — AppKit
 
-
-
-
 Tab bars
+
 
 A tab bar lets people navigate between top-level sections of your app.
 A stylized representation of a tab bar containing four placeholder icons with names. The image is tinted red to subtly reflect the red in the original six-color Apple logo.
@@ -1279,6 +1202,7 @@ For additional guidance, see Live-viewing apps.
 visionOS
 In visionOS, a tab bar is always vertical, floating in a position that’s fixed relative to the window’s leading side. When people look at a tab bar, it automatically expands; to open a specific tab, people look at the tab and tap. While a tab bar is expanded, it can temporarily obscure the content behind it.
 
+
 Play
 Supply a symbol and a text label for each tab. A tab’s symbol is always visible in the tab bar. When people look at the tab bar, the system reveals tab labels, too. Even though the tab bar expands, you need to keep tab labels short so people can read them at a glance.
 A screenshot showing a collapsed tab bar containing only symbols.
@@ -1298,9 +1222,6 @@ TabViewBottomAccessoryPlacement — SwiftUI
 Enhancing your app’s content with tab navigation — SwiftUI
 UITabBar — UIKit
 Elevating your iPad app with a tab bar and sidebar — UIKit
-
-
-
 
 Token fields
 
@@ -1326,10 +1247,8 @@ Developer documentation
 NSTokenField — AppKit
 
 
-
-
-
 Action sheets
+
 
 An action sheet is a modal view that presents choices related to an action people initiate.
 A stylized representation of a set of action sheet buttons at the bottom of an iPhone. The image is tinted red to subtly reflect the red in the original six-color Apple logo.
@@ -1371,11 +1290,8 @@ Developer documentation
 confirmationDialog(_:isPresented:titleVisibility:actions:) — SwiftUI
 UIAlertController.Style.actionSheet — UIKit
 
-
-
-
-
 Alerts
+
 
 An alert gives people critical information they need right away.
 A stylized representation of an alert mockup that includes a title, description, primary button, and secondary button. The image is tinted red to subtly reflect the red in the original six-color Apple logo.
@@ -1434,6 +1350,7 @@ When your app is running in the Shared Space, visionOS displays an alert in fron
 Play
 If someone moves a window without dismissing its alert, the alert remains anchored to the window. If your app is running in a Full Space, the system displays the alert centered in the wearer’s field of view.
 
+
 Play
 If you need to display an accessory view in a visionOS alert, create a view that has a maximum height of 154 pt and a 16-pt corner radius.
 Resources
@@ -1445,9 +1362,6 @@ Developer documentation
 alert(_:isPresented:actions:) — SwiftUI
 UIAlertController — UIKit
 NSAlert — AppKit
-
-
-
 
 Page controls
 
@@ -1507,9 +1421,8 @@ PageTabViewStyle — SwiftUI
 UIPageControl — UIKit
 
 
-
-
 Panels
+
 
 In a macOS app, a panel typically floats above other open windows providing supplementary controls, options, or information related to the active window or current selection.
 A stylized representation of a panel floating above a window. The image is tinted red to subtly reflect the red in the original six-color Apple logo.
@@ -1544,10 +1457,8 @@ Developer documentation
 NSPanel — AppKit
 hudWindow — AppKit
 
-
-
-
 Scroll views
+
 
 A scroll view lets people view content that’s larger than the view’s boundaries by moving the content vertically or horizontally.
 A stylized representation of a scrollable image view. The image is tinted red to subtly reflect the red in the original six-color Apple logo.
@@ -1583,14 +1494,13 @@ visionOS
 In visionOS, the scroll indicator has a small, fixed size to help communicate that people can scroll efficiently without making large movements. To make it easy to find, the scroll indicator always appears in a predictable location with respect to the window: vertically centered at the trailing edge during vertical scrolling and horizontally centered at the window’s bottom edge during horizontal scrolling.
 When people begin swiping content in the direction they want it to scroll, the scroll indicator appears at the window’s edge, visually reinforcing the effect of their gesture and providing feedback about the content’s current position and overall length. When people look at the scroll indicator and begin a drag gesture, the indicator enables a jog bar experience that lets people manipulate the scrolling speed instead of the content’s position. In this experience, the scroll indicator reveals tick marks that speed up or slow down as people make small adjustments to their gesture, providing visual feedback that helps people precisely control scrolling acceleration.
 
+
 Play
 If necessary, account for the size of the scroll indicator. Although the indicator’s overall size is small, it’s a little thicker than the same component in iOS. If your content uses tight margins, consider increasing them to prevent the scroll indicator from overlapping the content.
 watchOS
 Prefer vertically scrolling content. People are accustomed to using the Digital Crown to navigate to and within apps on Apple Watch. If your app contains a single list or content view, rotating the Digital Crown scrolls vertically when your app’s content is taller than the height of the display.
 Use tab views to provide page-by-page scrolling. watchOS displays tab views as pages. If you place tab views in a vertical stack, people can rotate the Digital Crown to move vertically through full-screen pages of content. In this scenario, the system displays a page indicator next to the Digital Crown that shows people where they are in the content, both within the current page and within a set of pages. For guidance, see Tab views.
 When displaying paged content, consider limiting the content of an individual page to a single screen height. Embracing this constraint clarifies the purpose of each page, helping you create a more glanceable design. However, if your app has long pages, people can still use the Digital Crown both to navigate between shorter pages and to scroll content in a longer page because the page indicator expands into a scroll indicator when necessary. Use variable-height pages judiciously and place them after fixed-height pages when possible.
-
-
 
 
 Sheets
@@ -1633,9 +1543,6 @@ Present a sheet in a reasonable default size. People don’t generally expect to
 Let people interact with other app windows without first dismissing a sheet. When a sheet opens, you bring its parent window to the front — if the parent window is a document window, you also bring forward its modeless document-related panels. When people want to interact with other windows in your app, make sure they can bring those windows forward even if they haven’t dismissed the sheet yet.
 Position a sheet’s dismiss buttons as people expect. People expect to find all buttons that dismiss a sheet — including Done, OK, and Cancel — at the bottom of the view, in the trailing corner.
 Use a panel instead of a sheet if people need to repeatedly provide input and observe results. A find and replace panel, for example, might let people initiate replacements individually, so they can observe the result of each search for correctness. For guidance, see Panels.
-
-
-
 
 
 Segmented controls
@@ -1685,9 +1592,8 @@ UISegmentedControl — UIKit
 NSSegmentedControl — AppKit
 
 
-
-
 Sliders
+
 
 A slider is a horizontal track with a control, called a thumb, that people can adjust between a minimum and maximum value.
 A stylized representation of a brightness slider. The image is tinted red to subtly reflect the red in the original six-color Apple logo.
@@ -1735,10 +1641,8 @@ Slider — SwiftUI
 UISlider — UIKit
 NSSlider — AppKit
 
-
-
-
 Steppers
+
 
 A stepper is a two-segment control that people use to increase or decrease an incremental value.
 A stylized representation of a stepper control. The image is tinted red to subtly reflect the red in the original six-color Apple logo.
@@ -1758,11 +1662,8 @@ Developer documentation
 UIStepper — UIKit
 NSStepper — AppKit
 
-
-
-
-
 Text fields
+
 
 A text field is a rectangular area in which people enter or edit small, specific pieces of text.
 A stylized representation of a text field containing a value. The image is tinted red to subtly reflect the red in the original six-color Apple logo.
@@ -1806,9 +1707,6 @@ TextField — SwiftUI
 SecureField — SwiftUI
 UITextField — UIKit
 NSTextField — AppKit
-
-
-
 
 Toggles
 
@@ -1877,9 +1775,6 @@ UISwitch — UIKit
 NSButton.ButtonType.toggle — AppKit
 NSSwitch — AppKit
 
-
-
-
 Progress indicators
 
 Progress indicators let people know that your app isn’t stalled while it loads content or performs lengthy operations.
@@ -1942,10 +1837,8 @@ UIActivityIndicatorView — UIKit
 UIRefreshControl — UIKit
 NSProgressIndicator — AppKit
 
-
-
-
 Notifications
+
 
 A notification gives people timely, high-value information they can understand at a glance.
 A stylized representation of a notification mockup. The image is tinted red to subtly reflect the red in the original six-color Apple logo.

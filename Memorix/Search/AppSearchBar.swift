@@ -1,10 +1,8 @@
-
 import SwiftUI
 
 public enum AppSearchBarDefaults
 {
-    public static let placeholder: String =
-    "Search flashcards, notes, and study materials"
+    public static let placeholder: String = "Search flashcards, notes, and study materials"
 }
 
 public struct AppSearchBar: SwiftUI.View
@@ -13,11 +11,9 @@ public struct AppSearchBar: SwiftUI.View
     private let placeholder: String
     private let onSelect: (SearchHit) -> Void
 
-    public init(
-        username: String? = nil,
-        placeholder: String = AppSearchBarDefaults.placeholder,
-        onSelect: @escaping (SearchHit) -> Void
-    )
+
+    // sets up instance
+    public init(username: String? = nil, placeholder: String = AppSearchBarDefaults.placeholder, onSelect: @escaping (SearchHit) -> Void)
     {
         self.username = username
         self.placeholder = placeholder
@@ -27,16 +23,10 @@ public struct AppSearchBar: SwiftUI.View
     public var body: some SwiftUI.View
     {
         let _resolvedUsername = username ?? UserSession.currentUsername
-        UnifiedSearchBar(
-            username: _resolvedUsername,
-            placeholder: placeholder,
-            onSelect:
-            {
-                _hit in
-                SearchNavigationCoordinator.shared.handleSelected(_hit)
-                onSelect(_hit)
-            }
-        )
+        UnifiedSearchBar(username: _resolvedUsername, placeholder: placeholder, onSelect: { _hit in
+            SearchNavigationCoordinator.shared.handleSelected(_hit)
+            onSelect(_hit)
+        })
         .zIndex(1000)
     }
 }

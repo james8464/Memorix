@@ -1,166 +1,171 @@
-
 import Foundation
 
 // sound settings management
-public enum SoundSettings 
+public enum SoundSettings
 {
     // main toggle for all sound effects
-    public static var soundEffectsEnabled: Bool 
+    public static var soundEffectsEnabled: Bool
     {
-        get 
+        get
         {
             let settings = UserSettingsManager.shared.settings
             return settings.soundEffectsEnabled
         }
-        set 
+        set
         {
             UserSettingsManager.shared.settings.soundEffectsEnabled = newValue
         }
     }
-    
-    public static var systemSoundsEnabled: Bool 
+
+    public static var systemSoundsEnabled: Bool
     {
-        get 
+        get
         {
             let settings = UserSettingsManager.shared.settings
             return settings.systemSoundsEnabled
         }
-        set 
+        set
         {
             UserSettingsManager.shared.settings.systemSoundsEnabled = newValue
         }
     }
-    
-    public static var quizSoundsEnabled: Bool 
+
+
+    public static var quizSoundsEnabled: Bool
     {
-        get 
+        get
         {
             let settings = UserSettingsManager.shared.settings
             return settings.quizSoundsEnabled
         }
-        set 
+        set
         {
             UserSettingsManager.shared.settings.quizSoundsEnabled = newValue
         }
     }
-    
-    public static var blocksSoundsEnabled: Bool 
+
+
+    public static var blocksSoundsEnabled: Bool
     {
-        get 
+        get
         {
             let settings = UserSettingsManager.shared.settings
             return settings.blocksSoundsEnabled
         }
-        set 
+        set
         {
             UserSettingsManager.shared.settings.blocksSoundsEnabled = newValue
         }
     }
-    
-    public static var ticTacToeSoundsEnabled: Bool 
+
+
+    public static var ticTacToeSoundsEnabled: Bool
     {
-        get 
+        get
         {
             let settings = UserSettingsManager.shared.settings
             return settings.ticTacToeSoundsEnabled
         }
-        set 
+        set
         {
             UserSettingsManager.shared.settings.ticTacToeSoundsEnabled = newValue
         }
     }
-    
-    public static var memoryLadderSoundsEnabled: Bool 
+
+    public static var memoryLadderSoundsEnabled: Bool
     {
-        get 
+        get
         {
             let settings = UserSettingsManager.shared.settings
             return settings.memoryLadderSoundsEnabled
         }
-        set 
+        set
         {
             UserSettingsManager.shared.settings.memoryLadderSoundsEnabled = newValue
         }
     }
-    
-    public static var flashcardReviewSoundsEnabled: Bool 
+
+    public static var flashcardReviewSoundsEnabled: Bool
     {
-        get 
+        get
         {
             let settings = UserSettingsManager.shared.settings
             return settings.flashcardReviewSoundsEnabled
         }
-        set 
+        set
         {
             UserSettingsManager.shared.settings.flashcardReviewSoundsEnabled = newValue
         }
     }
 
     // check if sound should play for game mode
-    public static func shouldPlaySound(for gameMode: SoundGameMode) -> Bool 
+    public static func shouldPlaySound(for gameMode: SoundGameMode) -> Bool
     {
-        if !soundEffectsEnabled 
+        if !soundEffectsEnabled
         {
             return false
         }
-        
-        switch gameMode 
+
+
+        switch gameMode
         {
         case .quiz:
             return quizSoundsEnabled
-            
+
         case .blocks:
             return blocksSoundsEnabled
-            
+
         case .ticTacToe:
             return ticTacToeSoundsEnabled
-            
+
         case .memoryLadder:
             return memoryLadderSoundsEnabled
-            
+
         case .flashcardReview:
             return flashcardReviewSoundsEnabled
         }
     }
 
+
     // check if app sounds should play
-    public static func shouldPlayAppSound() -> Bool 
+    public static func shouldPlayAppSound() -> Bool
     {
         return soundEffectsEnabled
     }
 }
 
+
 // game modes for sound settings
-public enum SoundGameMode: String, CaseIterable 
+public enum SoundGameMode: String, CaseIterable
 {
     case flashcardReview = "Flashcard Review"
     case quiz = "Quiz"
     case blocks = "Blocks"
     case memoryLadder = "Memory Ladder"
     case ticTacToe = "TicTacToe"
-    
-    
-    public var displayName: String 
+
+    public var displayName: String
     {
-        return self.rawValue
+        return rawValue
     }
-    
-    public var icon: String 
+
+
+    public var icon: String
     {
-        switch self 
+        switch self
         {
         case .quiz:
             return "questionmark.circle"
-            
+
         case .blocks:
             return "square.grid.3x3"
-            
+
         case .ticTacToe:
             return "grid"
-            
+
         case .memoryLadder:
             return "brain.head.profile"
-            
+
         case .flashcardReview:
             return "rectangle.stack"
         }

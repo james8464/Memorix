@@ -134,9 +134,9 @@ extension FormattingToolbar
 {
     private static func toggleInlineIntent(_ flag: InlinePresentationIntent, attrs: inout AttributeContainer)
     {
-        var intent = attrs.inlinePresentationIntent ?? []
-        if intent.contains(flag) { intent.remove(flag) } else { intent.insert(flag) }
-        attrs.inlinePresentationIntent = intent
+        var _intent = attrs.inlinePresentationIntent ?? []
+        if _intent.contains(flag) { _intent.remove(flag) } else { _intent.insert(flag) }
+        attrs.inlinePresentationIntent = _intent
     }
 
     private static func toggleLineStyle(_ current: Text.LineStyle?, attrsSetter: (Text.LineStyle?) -> Void)
@@ -178,7 +178,7 @@ extension FormattingToolbar
     {
         text.transformAttributes(in: &selection)
         { attrs in
-            if let offset = attrs.baselineOffset, offset < 0 { attrs.baselineOffset = nil }
+            if let _offset = attrs.baselineOffset, _offset < 0 { attrs.baselineOffset = nil }
             else { attrs.baselineOffset = -3 }
         }
     }
@@ -187,7 +187,7 @@ extension FormattingToolbar
     {
         text.transformAttributes(in: &selection)
         { attrs in
-            if let offset = attrs.baselineOffset, offset > 0 { attrs.baselineOffset = nil }
+            if let _offset = attrs.baselineOffset, _offset > 0 { attrs.baselineOffset = nil }
             else { attrs.baselineOffset = 3 }
         }
     }

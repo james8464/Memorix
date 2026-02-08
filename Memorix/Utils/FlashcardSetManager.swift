@@ -1,6 +1,7 @@
 import Foundation
 import SQLite
 
+
 // represents information about a flashcard set
 struct FlashcardSetInfo: Identifiable, Hashable
 {
@@ -21,56 +22,66 @@ struct FlashcardSetInfo: Identifiable, Hashable
     }
 }
 
+
 // manages flashcard set operations and data retrieval
 class FlashcardSetManager
 {
     static let shared = FlashcardSetManager()
+    // sets up instance
     private init() {}
 
     // retrieves all flashcard sets for the current user
     func getAllSets() -> [FlashcardSetInfo]
     {
-        guard let _currentUsername = UserSession.currentUsername else
+        guard let _currentUsername = UserSession.currentUsername
+        else
         {
             return []
         }
 
         do
         {
-            _ = try DatabaseManager.ensureDatabaseExists()
+            _ = try DatabaseManager.checkIfDatabaseExists()
 
-            let _db: Connection = try Connection(DatabaseManager.databaseURL.path)
-            try _db.run("PRAGMA foreign_keys = ON;")
+            let _database: Connection = try Connection(DatabaseManager.databaseURL.path)
+            try _database.run("PRAGMA foreign_keys = ON;")
 
             let _findUserQuery =
-            """
-            SELECT id 
-            FROM users 
-            WHERE username = ? 
-            LIMIT 1;
-            """
-            let _userStmt = try _db.prepare(_findUserQuery, _currentUsername)
-            guard let _userRow = _userStmt.makeIterator().next() else
+                """
+                SELECT id
+                FROM users
+                WHERE username = ?
+                LIMIT 1;
+                """
+
+            let _userStatement = try _database.prepare(_findUserQuery, _currentUsername)
+            guard let _userRow = _userStatement.makeIterator().next()
+            else
             {
                 return []
             }
-            guard let _userId = _userRow[0] as? Int64, _userId != 0 else
+            guard let _userId = _userRow[0] as? Int64
+            else
+            {
+                return []
+            }
+            if !(_userId != 0)
             {
                 return []
             }
 
             var _flashcardSets: [FlashcardSetInfo] = []
             let _getSetsQuery: String =
-            """
-            SELECT id, name, file_path, created_at, updated_at
-            FROM flashcard_sets
-            WHERE user_id = ?
-            ORDER BY created_at DESC;
-            """
+                """
+                SELECT id, name, file_path, created_at, updated_at
+                FROM flashcard_sets
+                WHERE user_id = ?
+                ORDER BY created_at DESC;
+                """
 
             let _formatter: ISO8601DateFormatter = ISO8601DateFormatter()
 
-            for _row in try _db.prepare(_getSetsQuery, _userId)
+            for _row in try _database.prepare(_getSetsQuery, _userId)
             {
                 let _setId: Int
                 if let _v = _row[0] as? Int64
@@ -86,8 +97,16 @@ class FlashcardSetManager
                     continue
                 }
 
-                guard let _setName = _row[1] as? String else { continue }
-                guard let _setFilePath = _row[2] as? String else { continue }
+                guard let _setName = _row[1] as? String
+                else
+                {
+                    continue
+                }
+                guard let _setFilePath = _row[2] as? String
+                else
+                {
+                    continue
+                }
 
                 var _creationDate: Date = Date()
                 if let _dateString = _row[3] as? String, let _parsed = _formatter.date(from: _dateString)
@@ -101,7 +120,8 @@ class FlashcardSetManager
                     _updateDate = _parsed
                 }
 
-                let _setInfo = FlashcardSetInfo(id: _setId, name: _setName, filePath: _setFilePath, createdAt: _creationDate, updatedAt: _updateDate)
+                let _setInfo = FlashcardSetInfo(id: _setId, name: _setName, filePath: _setFilePath, createdAt: _creationDate,
+                    updatedAt: _updateDate)
                 _flashcardSets.append(_setInfo)
             }
 

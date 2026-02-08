@@ -7,72 +7,112 @@ public final class StreakTracker
     // shared instance
     public static let shared = StreakTracker()
 
-    private init() {}
+    // sets up instance
+    private init()
+    {
+    }
 
     // get current streak for user
     public func getStreak(userId: Int) -> Int
     {
-        guard let db = openDB() else
+        // open the database
+        guard let _database = openDatabase()
+        else
         {
             return 0
         }
 
-        let activeDays = getActiveDays(userId: userId, db: db)
-        return calculateConsecutiveDays(from: activeDays)
+        // load the active days
+        let _activeDays = getActiveDays(userId: userId, database: _database)
+        return calculateConsecutiveDays(from: _activeDays)
     }
-    
+
+    // handles
     public func getActiveDays(userId: Int) -> Set<String>
     {
-        guard let db = openDB() else
+        // open the database
+        guard let _database = openDatabase()
+        else
         {
             return []
         }
 
-        return getActiveDays(userId: userId, db: db)
+        return getActiveDays(userId: userId, database: _database)
     }
 
     // open database connection
-    private func openDB() -> Connection?
+    private func openDatabase() -> Connection?
     {
-        _ = try? DatabaseManager.ensureDatabaseExists()
-        let db = try? Connection(DatabaseManager.databaseURL.path)
-        _ = try? db?.run("PRAGMA foreign_keys = ON;")
-        return db
+        do {
+            _ = try DatabaseManager.checkIfDatabaseExists()
+        }
+        catch {
+            return nil
+        }
+        let _database: Connection
+        do {
+            _database = try Connection(DatabaseManager.databaseURL.path)
+        }
+        catch {
+            return nil
+        }
+        do {
+            try _database.run("PRAGMA foreign_keys = ON;")
+        }
+        catch {
+            let _ = error
+        }
+        return _database
     }
 
     // get days with completed sessions
-    private func getActiveDays(userId: Int, db: Connection) -> Set<String>
+    private func getActiveDays(userId: Int, database: Connection) -> Set<String>
     {
-        var activeDays = Set<String>()
+        var _activeDays = Set<String>()
 
-        let sql = """
+        let _sql =
+            """
             SELECT DISTINCT date(ended_at) as session_date
-            FROM (
-                SELECT ended_at FROM quiz_sessions WHERE user_id=? AND ended_at IS NOT NULL
-                UNION ALL SELECT ended_at FROM flashcard_review_sessions WHERE user_id=? AND ended_at IS NOT NULL
-                UNION ALL SELECT ended_at FROM blocks_sessions WHERE user_id=? AND ended_at IS NOT NULL
-                UNION ALL SELECT ended_at FROM ladder_sessions WHERE user_id=? AND ended_at IS NOT NULL
-                UNION ALL SELECT ended_at FROM ttt_sessions WHERE user_id=? AND ended_at IS NOT NULL
-            )
+            FROM ( SELECT ended_at
+            FROM quiz_sessions
+            WHERE user_id=? AND ended_at IS NOT NULL
+            UNION ALL SELECT ended_at
+            FROM flashcard_review_sessions
+            WHERE user_id=? AND ended_at IS NOT NULL
+            UNION ALL SELECT ended_at
+            FROM blocks_sessions
+            WHERE user_id=? AND ended_at IS NOT NULL
+            UNION ALL SELECT ended_at
+            FROM ladder_sessions
+            WHERE user_id=? AND ended_at IS NOT NULL
+            UNION ALL SELECT ended_at
+            FROM ttt_sessions
+            WHERE user_id=? AND ended_at IS NOT NULL )
             ORDER BY session_date DESC;
-        """
+            """
 
-        // Same userId bound 5 times (simple + readable)
-        let stmt = try? db.prepare(sql, userId, userId, userId, userId, userId)
-        guard let stmt else
+        // binds the user id for each session source
+        var _statement: Statement?
+        do {
+            _statement = try database.prepare(_sql, userId, userId, userId, userId, userId)
+        }
+        catch {
+            _statement = nil
+        }
+        guard let _statement = _statement else
         {
             return []
         }
 
-        for row in stmt
+        for _row in _statement
         {
-            if let day = row[0] as? String
+            if let _day = _row[0] as? String
             {
-                activeDays.insert(day)
+                _activeDays.insert(_day)
             }
         }
 
-        return activeDays
+        return _activeDays
     }
 
     // calculate consecutive day streak
@@ -82,17 +122,19 @@ public final class StreakTracker
         {
             return 0
         }
-        
+
+        // prepares date parsing and calendar tools
         let _formatter = DateFormatter()
         _formatter.timeZone = TimeZone(secondsFromGMT: 0)
         _formatter.dateFormat = "yyyy-MM-dd"
-        
+
         let _calendar = Calendar.current
         let _today = _calendar.startOfDay(for: Date())
         var _expectedDate = _today
         var _consecutiveDays = 0
         var _isConsecutive = true
-        
+
+        // converts stored strings into dates
         var _dates: [Date] = []
         for _dayString in activeDays
         {
@@ -102,24 +144,46 @@ public final class StreakTracker
                 _dates.append(_dayStart)
             }
         }
-        
-        _dates.sort
+
+        // sorts dates from newest to oldest
+        if _dates.count > 1
         {
-            $0 > $1
+            var _outerIndex = 0
+            while _outerIndex < _dates.count
+            {
+                var _bestIndex = _outerIndex
+                var _innerIndex = _outerIndex + 1
+                while _innerIndex < _dates.count
+                {
+                    if _dates[_innerIndex] > _dates[_bestIndex]
+                    {
+                        _bestIndex = _innerIndex
+                    }
+                    _innerIndex += 1
+                }
+                if _bestIndex != _outerIndex
+                {
+                    let _swap = _dates[_outerIndex]
+                    _dates[_outerIndex] = _dates[_bestIndex]
+                    _dates[_bestIndex] = _swap
+                }
+                _outerIndex += 1
+            }
         }
-        
+
         for _sessionDate in _dates
         {
             if !_isConsecutive
             {
                 break
             }
-            
+
             let _isSameDay = _calendar.isDate(_sessionDate, inSameDayAs: _expectedDate)
             if _isSameDay
             {
                 _consecutiveDays += 1
-                
+
+                // steps back one day for the next comparison
                 if let _previousDay = _calendar.date(byAdding: .day, value: -1, to: _expectedDate)
                 {
                     _expectedDate = _previousDay
@@ -130,7 +194,7 @@ public final class StreakTracker
                 _isConsecutive = false
             }
         }
-        
+
         return _consecutiveDays
     }
 }

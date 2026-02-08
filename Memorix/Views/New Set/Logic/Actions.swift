@@ -3,25 +3,17 @@ import Foundation
 struct NewSetActions
 {
     // saves a draft into a set file
-    static func saveSet(
-        draftURL: URL,
-        desiredName: String,
-        username: String,
-        savedFileURL: inout URL?,
-        setTitle: inout String,
-        destinationFolder: URL?
-    ) throws -> String
+    static func saveSet(draftURL: URL, desiredName: String, username: String, savedFileURL: inout URL?, setTitle: inout String, destinationFolder: URL?) throws -> String
     {
         // resolves the base folder for the user
-        let _userRootFolder: URL = try DatabaseManager.ensureUserFolderExists(username: username)
+        let _userRootFolder: URL = try DatabaseManager.checkIfUserFolderExists(username: username)
 
         // holds the message for the caller
         var _message: String = ""
 
         if let _existingSetFileURL = savedFileURL
         {
-            // writes the updated file contents
-            // overwrites the existing file
+            // overwrites the file with updated contents
             try SetPersistence.overwriteFile(at: _existingSetFileURL, withContentsOf: draftURL)
 
             // tracks the final file details
@@ -32,9 +24,7 @@ struct NewSetActions
             if desiredName != _finalSetBaseName
             {
                 // builds the new filename
-                let _candidateSetFileURL: URL = _userRootFolder
-                    .appendingPathComponent(desiredName)
-                    .appendingPathExtension("json")
+                let _candidateSetFileURL: URL = _userRootFolder.appendingPathComponent(desiredName).appendingPathExtension("json")
 
                 // avoids moving to the same path
                 if _candidateSetFileURL.standardizedFileURL != _existingSetFileURL.standardizedFileURL
@@ -45,11 +35,9 @@ struct NewSetActions
                         try FileOperations.moveItem(from: _existingSetFileURL, to: _candidateSetFileURL)
 
                         // updates the database path
-                        SetPersistence.dbUpdateSetPath(
-                            oldPath: _existingSetFileURL.path,
-                            newPath: _candidateSetFileURL.path,
-                            newName: desiredName
-                        )
+                        let _oldPath = _existingSetFileURL.path
+                        let _newPath = _candidateSetFileURL.path
+                        SetPersistence.databaseUpdateSetPath(oldPath: _oldPath, newPath: _newPath, newName: desiredName)
 
                         _finalSetFileURL = _candidateSetFileURL
                         _finalSetBaseName = desiredName
@@ -59,7 +47,7 @@ struct NewSetActions
             }
 
             // keeps the database in sync
-            SetPersistence.dbInsertSetRecord(fileURL: _finalSetFileURL, setName: _finalSetBaseName, username: username)
+            SetPersistence.databaseInsertSetRecord(fileURL: _finalSetFileURL, setName: _finalSetBaseName, username: username)
             SetPersistence.syncFlashcardsForSet(fileURL: _finalSetFileURL, username: username)
 
             // updates in-memory state
@@ -76,18 +64,14 @@ struct NewSetActions
             let _destinationParentFolder: URL = destinationFolder ?? _userRootFolder
 
             // picks an available filename
-            let (_nextAvailableSetFileURL, _nextAvailableSetBaseName) = SetPersistence.nextAvailableSetURL(
-                in: _destinationParentFolder,
-                base: desiredName,
-                ext: "json"
-            )
+            let (_nextAvailableSetFileURL, _nextAvailableSetBaseName) = SetPersistence.nextAvailableSetURL(in: _destinationParentFolder, base: desiredName, ext: "json")
 
             // writes the new set file
             try SetPersistence.copyFile(from: draftURL, to: _nextAvailableSetFileURL)
             savedFileURL = _nextAvailableSetFileURL
 
             // keeps the database in sync
-            SetPersistence.dbInsertSetRecord(fileURL: _nextAvailableSetFileURL, setName: _nextAvailableSetBaseName, username: username)
+            SetPersistence.databaseInsertSetRecord(fileURL: _nextAvailableSetFileURL, setName: _nextAvailableSetBaseName, username: username)
             SetPersistence.syncFlashcardsForSet(fileURL: _nextAvailableSetFileURL, username: username)
 
             // updates in-memory state

@@ -1,3 +1,13 @@
+UNIFIED SWIFT CODE FORMATTING & HUMANISATION RULES
+=================================================
+
+
+Purpose
+-------
+These rules define how Swift code should be formatted and commented so that it
+resembles natural, student-written code suitable for an A-level NEA project.
+The goal is to preserve exact functionality while removing AI- or tutorial-like
+patterns and ensuring clarity, readability, and beginner-friendly structure.
 
 General Principles
 ------------------
@@ -15,7 +25,7 @@ Comments
 - Comments are written in the third person (no “i”, “we”, “us”, or “our”)
 - Comments are placed above the line or block they describe
 - Avoid consecutive comment lines — never place two comment lines next to each other
-- Comments are used frequently and are plentiful
+- Comments are used frequently but lightly, only where clarity is needed
 - Avoid numbered comments or step-based explanations
 - Remove tutorial-style comments, framework references, or replacement notes
 - Remove long explanatory comment blocks, especially file headers
@@ -108,8 +118,7 @@ Quality Checklist
 - SQL queries correctly formatted
 - No unnecessary break statements
 - Beginner-friendly structures preferred
-- No AI-style or tutorial comments remain
 - No linter warnings present
 - Type ambiguities resolved
 - Exact functionality preserved
-
+- everything should be written/named with british english spellings

@@ -11,12 +11,7 @@ public struct SaveLocationSelectorView: View
     @State private var selectedFolder: URL? = nil
     @State private var columnWidth: CGFloat = 240
 
-    public init(
-        rootURL: URL,
-        initialFolder: URL? = nil,
-        onConfirm: @escaping (URL) -> Void,
-        onCancel: @escaping () -> Void
-    )
+    public init(rootURL: URL, initialFolder: URL? = nil, onConfirm: @escaping (URL) -> Void, onCancel: @escaping () -> Void)
     {
         self.rootURL = rootURL
         self.onConfirm = onConfirm
@@ -54,11 +49,7 @@ public struct SaveLocationSelectorView: View
             let _newPath = "/" + _destComponents[0..._i]
                 .joined(separator: "/")
 
-            _components.append(
-                URL(
-                    fileURLWithPath: _newPath,
-                    isDirectory: true
-                )
+            _components.append(URL( fileURLWithPath: _newPath, isDirectory: true)
             )
         }
 
@@ -77,15 +68,7 @@ public struct SaveLocationSelectorView: View
         }
         .padding(24)
         .frame(minWidth: 640, minHeight: 520, idealHeight: 580)
-        .background(
-            ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)
-                .fill(AppColors.popupBackground)
-                .shadow(
-                    color: AppColors.textShadowColor,
-                    radius: 20,
-                    x: 0,
-                    y: 10
-                )
+        .background(ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true) .fill(AppColors.popupBackground) .shadow( color: AppColors.textShadowColor, radius: 20, x: 0, y: 10)
         )
         .overlay(
             ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)
@@ -163,24 +146,12 @@ public struct SaveLocationSelectorView: View
             {
                 HStack(spacing: 12)
                 {
-                    ColumnList(
-                        title: rootURL.lastPathComponent,
-                        folders: listFolders(in: rootURL),
-                        selectedFolder: bindingForIndex(0),
-                        selectionPath: selectionPath,
-                        columnWidth: columnWidth
-                    )
+                    ColumnList(title: rootURL.lastPathComponent, folders: listFolders(in: rootURL), selectedFolder: bindingForIndex(0), selectionPath: selectionPath, columnWidth: columnWidth)
                     .id("col-0")
                     
                     ForEach(Array(selectionPath.enumerated()), id: \.offset)
                     { _index, _folder in
-                        ColumnList(
-                            title: _folder.lastPathComponent,
-                            folders: listFolders(in: _folder),
-                            selectedFolder: bindingForIndex(_index + 1),
-                            selectionPath: selectionPath,
-                            columnWidth: columnWidth
-                        )
+                        ColumnList(title: _folder.lastPathComponent, folders: listFolders(in: _folder), selectedFolder: bindingForIndex(_index + 1), selectionPath: selectionPath, columnWidth: columnWidth)
                         .id("col-\(_index + 1)")
                     }
                 }
@@ -262,9 +233,8 @@ public struct SaveLocationSelectorView: View
     
     private func bindingForIndex(_ index: Int) -> Binding<URL?>
     {
-        Binding<URL?>(
-            get:
-            {
+        Binding<URL?>(get:
+        {
                 if index == 0
                 {
                     return selectionPath.first
@@ -275,9 +245,8 @@ public struct SaveLocationSelectorView: View
                     return selectionPath[_pathIndex]
                 }
                 return nil
-            },
-            set:
-            { _newValue in
+        }, set:
+        { _newValue in
                 if index == 0
                 {
                     if let _newValue
@@ -311,8 +280,7 @@ public struct SaveLocationSelectorView: View
                         selectedFolder = _newValue
                     }
                 }
-            }
-        )
+        })
     }
 
     private var displayPath: [URL]
@@ -388,11 +356,7 @@ public struct SaveLocationSelectorView: View
                     {
                         ForEach(folders, id: \.self)
                         { _folder in
-                            FolderRow(
-                                folder: _folder,
-                                isSelected: selectedFolder == _folder,
-                                selectionPath: selectionPath
-                            )
+                            FolderRow(folder: _folder, isSelected: selectedFolder == _folder, selectionPath: selectionPath)
                             .contentShape(Rectangle())
                             .onTapGesture
                             {
@@ -459,14 +423,7 @@ public struct SaveLocationSelectorView: View
                             : Color.clear
                     )
             )
-            .overlay(
-                ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)
-                    .stroke(
-                        isSelected 
-                            ? AppColors.selectionBorder 
-                            : Color.clear,
-                        lineWidth: 0.5
-                    )
+            .overlay(ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true) .stroke( isSelected ? AppColors.selectionBorder : Color.clear, lineWidth: 0.5)
             )
         }
     }
@@ -510,11 +467,7 @@ public struct SaveLocationSelectorView: View
         var _contents: [URL]? = nil
         do
         {
-            _contents = try _fm.contentsOfDirectory(
-                at: folder,
-                includingPropertiesForKeys: [.isDirectoryKey],
-                options: [.skipsHiddenFiles]
-            )
+            _contents = try _fm.contentsOfDirectory(at: folder, includingPropertiesForKeys: [.isDirectoryKey], options: [.skipsHiddenFiles])
         }
         catch
         {
@@ -531,9 +484,7 @@ public struct SaveLocationSelectorView: View
                 var _isDir = false
                 do
                 {
-                    if let _dirValue = try _url.resourceValues(
-                        forKeys: [.isDirectoryKey]
-                    ).isDirectory
+                    if let _dirValue = try _url.resourceValues(forKeys: [.isDirectoryKey]).isDirectory
                     {
                         _isDir = _dirValue
                     }
@@ -553,13 +504,12 @@ public struct SaveLocationSelectorView: View
             }
             .sorted
             {
-                $0.lastPathComponent.localizedCaseInsensitiveCompare(
-                    $1.lastPathComponent
-                ) == .orderedAscending
+                $0.lastPathComponent.localizedCaseInsensitiveCompare($1.lastPathComponent) == .orderedAscending
             }
     }
 
 }
+
 
 struct SaveLocationSelectorView_Previews: PreviewProvider
 {
@@ -570,16 +520,11 @@ struct SaveLocationSelectorView_Previews: PreviewProvider
         let _appSupport = FileOperations.applicationSupportDirectory()
         _root = _appSupport
 
-        return SaveLocationSelectorView(
-            rootURL: _root,
-            initialFolder: nil,
-            onConfirm: { _url in
-                print("Selected folder: \(_url.path)")
-            },
-            onCancel: {
-                print("Cancelled")
-            }
-        )
+        return SaveLocationSelectorView(rootURL: _root, initialFolder: nil, onConfirm: { _url in
+            print("Selected folder: \(_url.path)")
+        }, onCancel: {
+            print("Cancelled")
+        })
         .frame(width: 600, height: 480)
         .background(Color.black)
     }

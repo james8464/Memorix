@@ -1,4 +1,3 @@
-
 import Foundation
 import MLX
 import MLXLLM
@@ -11,7 +10,8 @@ public struct AIVerificationResult
     public let confidence: Double
     public let explanation: String
     public let rawResponse: String
-    
+
+    // sets up instance
     public init(isCorrect: Bool, confidence: Double, explanation: String, rawResponse: String = "")
     {
         self.isCorrect = isCorrect
@@ -21,6 +21,7 @@ public struct AIVerificationResult
     }
 }
 
+
 @Observable
 @MainActor
 // ai evaluator for semantic similarity
@@ -28,76 +29,49 @@ public final class AIEvaluator
 {
     private let modelConfiguration = LLMRegistry.qwen2_5_7b
     private let generateParameters = GenerateParameters(maxTokens: 10, temperature: 0.0)
-    
+
     enum LoadState
     {
         case idle
         case loaded(ModelContainer)
     }
-    
+
     private var loadState = LoadState.idle
     public var downloadProgress: Double = 0.0
     public var isDownloading: Bool = false
     public static let shared = AIEvaluator()
-    
+
+
+    // sets up instance
     private init() {}
 
     // verify answer using ai
-    public func verify(
-        userAnswer: String,
-        canonicalAnswers: [String]
-    ) async -> AIVerificationResult
+    public func verify(userAnswer: String, storedAnswers: [String]) async -> AIVerificationResult
     {
-        // check for canonical answers
-        guard !canonicalAnswers.isEmpty else
-        {
-            return AIVerificationResult(
-                isCorrect: false,
-                confidence: 0.0,
-                explanation: "No canonical answers provided"
-            )
-        }
+        // check for stored answers
 
         // clean user input
-        let userTrimmed = userAnswer.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !userTrimmed.isEmpty else
-        {
-            return AIVerificationResult(
-                isCorrect: false,
-                confidence: 0.0,
-                explanation: "User answer is empty"
-            )
-        }
-        
-        let canonicalAnswer = canonicalAnswers[0].trimmingCharacters(in: .whitespacesAndNewlines)
-        
+        let _userTrimmed = userAnswer.trimmingCharacters(in: .whitespacesAndNewlines)
+
+        let _storedAnswer = storedAnswers[0].trimmingCharacters(in: .whitespacesAndNewlines)
+
         do
         {
-            let _isCorrect = try await performVerification(
-                userAnswer: userTrimmed,
-                canonicalAnswer: canonicalAnswer
-            )
-            
+            let _isCorrect = try await performVerification(userAnswer: _userTrimmed, storedAnswer: _storedAnswer)
+
             let _confidence = _isCorrect ? 0.9 : 0.1
             let _explanation = _isCorrect ?
                 "AI verification: Answers have the same meaning" :
                 "AI verification: Answers do not have the same meaning"
-            
-            return AIVerificationResult(
-                isCorrect: _isCorrect,
-                confidence: _confidence,
-                explanation: _explanation
-            )
+
+            return AIVerificationResult(isCorrect: _isCorrect, confidence: _confidence, explanation: _explanation)
         }
         catch
         {
-            return AIVerificationResult(
-                isCorrect: false,
-                confidence: 0.0,
-                explanation: "AI verification failed: \(error.localizedDescription)"
-            )
+            return AIVerificationResult(isCorrect: false, confidence: 0.0, explanation: "AI verification failed: \(error.localizedDescription)")
         }
     }
+
 
     // load ai model
     private func load() async throws -> ModelContainer
@@ -105,17 +79,15 @@ public final class AIEvaluator
         switch loadState
         {
         case .idle:
-            MLX.GPU.set(cacheLimit: 100 * 1024 * 1024)  // 100MB for 7B model
-            
+            MLX.GPU.set(cacheLimit: 100 * 1024 * 1024)
+
             await MainActor.run
             {
                 self.downloadProgress = 0.0
                 self.isDownloading = true
             }
-            
-            let _modelContainer = try await LLMModelFactory.shared.loadContainer(
-                configuration: modelConfiguration
-            )
+
+            let _modelContainer = try await LLMModelFactory.shared.loadContainer(configuration: modelConfiguration)
             {
                 _progress in
                 Task
@@ -125,16 +97,16 @@ public final class AIEvaluator
                     self.downloadProgress = _progressValue
                 }
             }
-            
+
             await MainActor.run
             {
                 self.downloadProgress = 1.0
                 self.isDownloading = false
             }
-            
+
             loadState = .loaded(_modelContainer)
             return _modelContainer
-            
+
         case .loaded(let _modelContainer):
             await MainActor.run
             {
@@ -146,33 +118,22 @@ public final class AIEvaluator
     }
 
     // perform ai verification
-    private func performVerification(
-        userAnswer: String,
-        canonicalAnswer: String
-    ) async throws -> Bool
+    private func performVerification(userAnswer: String, storedAnswer: String) async throws -> Bool
     {
         let _modelContainer = try await load()
 
         // setup ai chat prompt
-        let _chat: [Chat.Message] =
-        [
-            .system("You are a semantic equivalence evaluator. You must respond with ONLY 'yes' or 'no' - nothing else. Do not explain or think out loud."),
-            .user("Are these two answers semantically equivalent (same meaning)?\n\nAnswer 1: \(canonicalAnswer)\nAnswer 2: \(userAnswer)\n\nRespond with only 'yes' or 'no':")
-        ]
-        
+        let _chat: [Chat.Message] = [.system("You are a semantic equivalence evaluator. You must respond with ONLY 'yes' or 'no' - nothing else. Do not explain or think out loud."), .user("Are these two answers semantically equivalent (same meaning)?\n\nAnswer 1: \(storedAnswer)\nAnswer 2: \(userAnswer)\n\nRespond with only 'yes' or 'no':")]
+
         let _userInput = UserInput(chat: _chat)
-        
+
         return try await _modelContainer.perform
         {
             (_context: ModelContext) -> Bool in
             let _lmInput = try await _context.processor.prepare(input: _userInput)
-            
-            let _stream = try MLXLMCommon.generate(
-                input: _lmInput,
-                parameters: generateParameters,
-                context: _context
-            )
-            
+
+            let _stream = try MLXLMCommon.generate(input: _lmInput, parameters: generateParameters, context: _context)
+
             var _response = ""
             for await _generation in _stream
             {
@@ -181,7 +142,7 @@ public final class AIEvaluator
                     _response += _chunk
                 }
             }
-            
+
             let _cleanResponse = _response.lowercased().trimmingCharacters(in: .whitespacesAndNewlines)
 
             // clean ai response
@@ -212,9 +173,8 @@ public final class AIEvaluator
             {
                 _isEquivalent = false
             }
-            
+
             return _isEquivalent
         }
     }
 }
-

@@ -5,66 +5,79 @@ final class LiquidGlassRuntime: ObservableObject
 {
     static let shared = LiquidGlassRuntime()
 
+
     @Published private(set) var isMoving: Bool = false
 
     private var debounceWorkItem: DispatchWorkItem?
 
+    // handles
     func noteWindowMoved()
     {
         setMoving(true)
         debounceWorkItem?.cancel()
-        let work = DispatchWorkItem { [weak self] in self?.setMoving(false) }
-        debounceWorkItem = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.18, execute: work)
+        let _work = DispatchWorkItem { [weak self] in self?.setMoving(false) }
+        debounceWorkItem = _work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.18, execute: _work)
     }
 
+
+    // handles
     func noteResizeStart()
     {
         debounceWorkItem?.cancel()
         setMoving(true)
     }
 
+    // handles
     func noteResizeEnd()
     {
         noteWindowMoved()
     }
 
+    // handles
     private func setMoving(_ value: Bool)
     {
-        guard isMoving != value else { return }
         isMoving = value
     }
 }
 
 struct WindowActivityObserver: NSViewRepresentable
 {
+    // handles
     func makeNSView(context: Context) -> NSView { ObserverView() }
 
+    // handles
     func updateNSView(_ nsView: NSView, context: Context) { }
 
     private final class ObserverView: NSView
     {
         private var observers: [NSObjectProtocol] = []
 
+        // handles
         override func viewDidMoveToWindow()
         {
             super.viewDidMoveToWindow()
             tearDown()
 
-            guard let window else { return }
+            guard let _window = window else
+            {
+                return
+            }
 
-            let nc = NotificationCenter.default
-            observers.append(nc.addObserver(forName: NSWindow.didMoveNotification, object: window, queue: .main) { _ in LiquidGlassRuntime.shared.noteWindowMoved() })
-            observers.append(nc.addObserver(forName: NSWindow.willStartLiveResizeNotification, object: window, queue: .main) { _ in LiquidGlassRuntime.shared.noteResizeStart() })
-            observers.append(nc.addObserver(forName: NSWindow.didEndLiveResizeNotification, object: window, queue: .main) { _ in LiquidGlassRuntime.shared.noteResizeEnd() })
+            let _nc = NotificationCenter.default
+            observers.append(_nc.addObserver(forName: NSWindow.didMoveNotification, object: _window, queue: .main) { _ in LiquidGlassRuntime.shared.noteWindowMoved() })
+            observers.append(_nc.addObserver(forName: NSWindow.willStartLiveResizeNotification, object: _window, queue: .main) { _ in LiquidGlassRuntime.shared.noteResizeStart() })
+            observers.append(_nc.addObserver(forName: NSWindow.didEndLiveResizeNotification, object: _window, queue: .main) { _ in LiquidGlassRuntime.shared.noteResizeEnd() })
         }
 
+        // cleans up instance
         deinit { tearDown() }
 
+        // handles
         private func tearDown()
         {
-            let nc = NotificationCenter.default
-            observers.forEach { nc.removeObserver($0) }
+            let _nc = NotificationCenter.default
+            observers.forEach { _nc.removeObserver($0) }
             observers.removeAll()
         }
     }
@@ -89,10 +102,10 @@ private struct LiquidGlassPillModifier: ViewModifier
                         .overlay(
                             Group
                             {
-                                if let tint
+                                if let _tint = tint
                                 {
                                     ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)
-                                        .fill(tint.opacity(0.18))
+                                        .fill(_tint.opacity(0.18))
                                 }
                             }
                         )
@@ -105,8 +118,10 @@ private struct LiquidGlassPillModifier: ViewModifier
     }
 }
 
+
 extension View
 {
+    // handles
     func liquidGlassPill(cornerRadius: CGFloat, fallbackMaterial: Material = .ultraThinMaterial, tint: Color? = nil) -> some View
     {
         modifier(LiquidGlassPillModifier(cornerRadius: cornerRadius, fallbackMaterial: fallbackMaterial, tint: tint))

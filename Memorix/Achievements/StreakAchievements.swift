@@ -1,17 +1,17 @@
-
-
 import Foundation
 import SQLite
 
 final class StreakAchievements: AchievementEvaluator
 {
     static let shared = StreakAchievements()
+    // sets up instance
     private init() {}
-    
-    public func checkStreak(db: Connection?, userId: Int, facts: AchievementFacts) -> [String]
+
+    // handles
+    public func checkStreak(database: Connection?, userId: Int, facts: AchievementFacts) -> [String]
     {
         var _keys: [String] = []
-        
+
         if facts.streakDays >= 3
         {
             _keys.append("streak.3_days")
@@ -28,12 +28,13 @@ final class StreakAchievements: AchievementEvaluator
         {
             _keys.append("streak.30_days")
         }
-        
+
         return _keys
     }
-    
-    func evaluate(db: Connection?, userId: Int, facts: AchievementFacts) -> [String]
+
+    // handles
+    func evaluate(database: Connection?, userId: Int, facts: AchievementFacts) -> [String]
     {
-        return checkStreak(db: db, userId: userId, facts: facts)
+        return checkStreak(database: database, userId: userId, facts: facts)
     }
 }

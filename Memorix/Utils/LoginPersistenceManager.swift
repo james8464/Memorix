@@ -15,7 +15,8 @@ final class LoginPersistenceManager: ObservableObject
     private let persistenceFileURL: URL
     // token validity window
     private static let tokenExpirationTime: TimeInterval = 30 * 24 * 60 * 60
-    
+
+    // sets up instance
     private init()
     {
         // resolve application support directory
@@ -23,15 +24,20 @@ final class LoginPersistenceManager: ObservableObject
 
         // ensure app folder exists
         let _memorixFolder = _appSupportURL.appendingPathComponent("Memorix", isDirectory: true)
-        try? FileManager.default.createDirectory(at: _memorixFolder, withIntermediateDirectories: true)
-
+        do {
+            try FileManager.default.createDirectory(at: _memorixFolder, withIntermediateDirectories: true)
+        }
+        catch {
+            _ = error
+        }
         // build persistence file path
-        self.persistenceFileURL = _memorixFolder.appendingPathComponent("loginPersistence.json")
+        persistenceFileURL = _memorixFolder.appendingPathComponent("loginPersistence.json")
 
         // load any saved state
         loadPersistedLoginState()
     }
-    
+
+    // handles
     func saveLoginState(username: String, shouldRemember: Bool)
     {
         // update in memory flags
@@ -46,29 +52,29 @@ final class LoginPersistenceManager: ObservableObject
         }
 
         // create new persistence token
-        let token = SimpleTokenData(
-            username: username,
-            timestamp: Date().timeIntervalSince1970,
-            deviceId: generateDeviceId(),
-            sessionId: nil
-        )
+        let _token = SimpleTokenData(username: username, timestamp: Date().timeIntervalSince1970, deviceId: generateDeviceId(), sessionId: nil)
 
         // write token to disk
-        if let data = try? JSONEncoder().encode(token)
+        if let _data = try? JSONEncoder().encode(_token)
         {
-            try? data.write(to: persistenceFileURL)
+            do {
+                try _data.write(to: persistenceFileURL)
+            }
+            catch {
+                _ = error
+            }
         }
     }
-    
+
+    // handles
     func clearLoginState()
     {
         clearLoginStateInternal()
 
         // cancel login related notifications
-        NotificationScheduler.shared.cancelNotifications(
-            identifiers: ["streak_reminder"]
-        )
+        NotificationScheduler.shared.cancelNotifications(identifiers: ["streak_reminder"])
     }
+
 
     // quick remembered login check
     var hasValidRememberedLogin: Bool
@@ -76,14 +82,10 @@ final class LoginPersistenceManager: ObservableObject
         shouldRememberUser && !(rememberedUsername?.isEmpty ?? true)
     }
 
+    // handles
     private func loadPersistedLoginState()
     {
         // skip if no saved file exists
-        guard FileManager.default.fileExists(atPath: persistenceFileURL.path)
-        else
-        {
-            return
-        }
 
         // load and decode saved token
         do
@@ -108,12 +110,13 @@ final class LoginPersistenceManager: ObservableObject
             clearLoginStateInternal()
         }
     }
-    
+
+    // handles
     private func validateToken(_ tokenData: SimpleTokenData) -> Bool
     {
         // check token age
         let _currentTime = Date().timeIntervalSince1970
-        
+
         if _currentTime - tokenData.timestamp > Self.tokenExpirationTime
         {
             return false
@@ -128,7 +131,8 @@ final class LoginPersistenceManager: ObservableObject
 
         return true
     }
-    
+
+    // handles
     private func generateDeviceId() -> String
     {
         // derive host identifier
@@ -138,12 +142,19 @@ final class LoginPersistenceManager: ObservableObject
         return "\(_bundleId)_\(_hostName)"
     }
 
+
+    // handles
     private func clearLoginStateInternal()
     {
         shouldRememberUser = false
         rememberedUsername = nil
         // remove persisted file
-        try? FileManager.default.removeItem(at: persistenceFileURL)
+        do {
+            try FileManager.default.removeItem(at: persistenceFileURL)
+        }
+        catch {
+            _ = error
+        }
     }
 }
 

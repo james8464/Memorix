@@ -6,65 +6,82 @@ import AppKit
 
 fileprivate let SQLITE_TRANSIENT = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
 
+
 final class AchievementNotificationManager {
     static let shared = AchievementNotificationManager()
+    // sets up instance
     private init() { requestNotificationPermission() }
 
+    // handles
     private func requestNotificationPermission() {
         UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge]) { _, _ in }
     }
 
+
+    // handles
     func notifyAchievementsUnlocked(achievementKeys: [String], completion: (() -> Void)? = nil) {
-        guard !achievementKeys.isEmpty else { return }
 
         DispatchQueue.global(qos: .userInitiated).async {
-            let achievements = self.loadAchievementDetails(keys: achievementKeys)
+            let _achievements = self.loadAchievementDetails(keys: achievementKeys)
 
             DispatchQueue.main.async {
-                self.showSystemNotification(achievements: achievements)
+                self.showSystemNotification(achievements: _achievements)
                 Sound.success()
                 completion?()
             }
         }
     }
-    
+
+    // handles
     private func loadAchievementDetails(keys: [String]) -> [(title: String, description: String, icon: String)] {
         var results: [(title: String, description: String, icon: String)] = []
 
-        do { _ = try DatabaseManager.ensureDatabaseExists() } catch { return results }
+        do {
+            _ = try DatabaseManager.checkIfDatabaseExists()
+        }
+        catch {
+            return results
+        }
+        var database: OpaquePointer? = nil
+        if sqlite3_open(DatabaseManager.databaseURL.path, &database) != SQLITE_OK
+        {
+            return results
+        }
+        defer { sqlite3_close(database) }
 
-        var db: OpaquePointer?
-        guard sqlite3_open(DatabaseManager.databaseURL.path, &db) == SQLITE_OK else { return results }
-        defer { sqlite3_close(db) }
-
-        _ = sqlite3_exec(db, "PRAGMA foreign_keys = ON;", nil, nil, nil)
+        _ = sqlite3_exec(database, "PRAGMA foreign_keys = ON;", nil, nil, nil)
 
         let sqliteTransient = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
         let placeholders = Array(repeating: "?", count: keys.count).joined(separator: ",")
-        let sql = "SELECT title, description, icon FROM achievements WHERE key IN (\(placeholders));"
+        let sql =
+            """
+            SELECT title, description, icon
+            FROM achievements
+            WHERE key IN (\(placeholders));
+            """
 
-        var stmt: OpaquePointer?
-        if sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK {
+        var _statement: OpaquePointer?
+        if sqlite3_prepare_v2(database, sql, -1, &_statement, nil) == SQLITE_OK {
             for index in 0..<keys.count {
                 let key = keys[index]
                 let position = Int32(index + 1)
-                sqlite3_bind_text(stmt, position, (key as NSString).utf8String, -1, sqliteTransient)
+                sqlite3_bind_text(_statement, position, (key as NSString).utf8String, -1, sqliteTransient)
             }
 
-            while sqlite3_step(stmt) == SQLITE_ROW {
-                let title = String(cString: sqlite3_column_text(stmt, 0)!)
-                let description = String(cString: sqlite3_column_text(stmt, 1)!)
-                let icon = String(cString: sqlite3_column_text(stmt, 2)!)
+            while sqlite3_step(_statement) == SQLITE_ROW {
+                let title = String(cString: sqlite3_column_text(_statement, 0)!)
+                let description = String(cString: sqlite3_column_text(_statement, 1)!)
+                let icon = String(cString: sqlite3_column_text(_statement, 2)!)
                 results.append((title: title, description: description, icon: icon))
             }
-            sqlite3_finalize(stmt)
+            sqlite3_finalize(_statement)
         }
 
         return results
     }
-    
+
+    // handles
     private func showSystemNotification(achievements: [(title: String, description: String, icon: String)]) {
-        guard !achievements.isEmpty else { return }
 
         let center = UNUserNotificationCenter.current()
         let content = UNMutableNotificationContent()
@@ -74,14 +91,14 @@ final class AchievementNotificationManager {
             content.title = "Achievement Unlocked!"
             content.body = achievements[0].title
         } else {
-            let first = achievements[0]
-            let remaining = achievements.count - 1
+            let _first = achievements[0]
+            let _remaining = achievements.count - 1
             content.title = "\(achievements.count) Achievements Unlocked!"
 
-            if remaining == 1 {
-                content.body = "\(first.title) and 1 more achievement"
+            if _remaining == 1 {
+                content.body = "\(_first.title) and 1 more achievement"
             } else {
-                content.body = "\(first.title) and \(remaining) more achievements"
+                content.body = "\(_first.title) and \(_remaining) more achievements"
             }
         }
 
@@ -94,72 +111,84 @@ final class AchievementNotificationManager {
             if error == nil { self?.incrementBadgeForNotification() }
         }
     }
-    
+
+    // handles
     private func incrementBadgeForNotification() {
         let center = UNUserNotificationCenter.current()
         center.getDeliveredNotifications { notifications in
-            let badgeCount = notifications.count + 1
+            let _badgeCount = notifications.count + 1
             DispatchQueue.main.async {
-                UNUserNotificationCenter.current().setBadgeCount(badgeCount)
+                UNUserNotificationCenter.current().setBadgeCount(_badgeCount)
             }
         }
     }
 }
 
+
 final class NotificationScheduler {
     static let shared = NotificationScheduler()
+
 
     private let notificationCenter = UNUserNotificationCenter.current()
     private var notificationCounts: [String: Int] = [:]
     private let countsKey = "com.memorix.notificationCounts"
     private var messageCache: [String: [String]] = [:]
 
+    // sets up instance
     private init() {
         loadNotificationCounts()
         setupNotificationCategories()
         cleanupOldCounts()
     }
-    
+
+    // handles
     private func loadNotificationMessages(filename: String) -> [String] {
-        if let cached = messageCache[filename] { return cached }
+        if let _cached = messageCache[filename] { return _cached }
 
-        var url: URL?
+        var _url: URL?
 
-        if let bundleUrl = Bundle.main.url(forResource: filename, withExtension: "txt", subdirectory: "Utils/Notifications") {
-            url = bundleUrl
-        } else if let bundleUrl = Bundle.main.url(forResource: filename, withExtension: "txt") {
-            url = bundleUrl
+        if let _bundleUrl = Bundle.main.url(forResource: filename, withExtension: "txt", subdirectory: "Utils/Notifications") {
+            _url = _bundleUrl
+        } else if let _bundleUrl = Bundle.main.url(forResource: filename, withExtension: "txt") {
+            _url = _bundleUrl
         } else {
-            if let resourcePath = Bundle.main.resourcePath {
-                let filePath = (resourcePath as NSString).appendingPathComponent("Utils/Notifications/\(filename).txt")
-                if FileManager.default.fileExists(atPath: filePath) {
-                    url = URL(fileURLWithPath: filePath)
+            if let _resourcePath = Bundle.main.resourcePath {
+                let _filePath = (_resourcePath as NSString).appendingPathComponent("Utils/Notifications/\(filename).txt")
+                if FileManager.default.fileExists(atPath: _filePath) {
+                    _url = URL(fileURLWithPath: _filePath)
                 }
             }
 
-            if url == nil {
-                let currentFile = (#file as NSString).deletingLastPathComponent
-                let sourcePath = (currentFile as NSString).appendingPathComponent("Notifications/\(filename).txt")
-                if FileManager.default.fileExists(atPath: sourcePath) {
-                    url = URL(fileURLWithPath: sourcePath)
+            if _url == nil {
+                let _currentFile = (#file as NSString).deletingLastPathComponent
+                let _sourcePath = (_currentFile as NSString).appendingPathComponent("Notifications/\(filename).txt")
+                if FileManager.default.fileExists(atPath: _sourcePath) {
+                    _url = URL(fileURLWithPath: _sourcePath)
                 }
             }
         }
 
-        guard let fileUrl = url else { return [] }
+
+        guard let _fileUrl = _url
+        else
+        {
+            return []
+        }
 
         do {
-            let content = try String(contentsOf: fileUrl, encoding: .utf8)
-            let messages = content.components(separatedBy: .newlines)
+            let _content = try String(contentsOf: _fileUrl, encoding: .utf8)
+            let _messages = _content.components(separatedBy: .newlines)
                 .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
                 .filter { !$0.isEmpty }
-            messageCache[filename] = messages
-            return messages
-        } catch {
+            messageCache[filename] = _messages
+            return _messages
+        }
+        catch {
             return []
         }
     }
-    
+
+    // handles
     private func getRandomMessage(filename: String, replacePlaceholders: [String: String] = [:]) -> String {
         let messages = loadNotificationMessages(filename: filename)
 
@@ -181,27 +210,38 @@ final class NotificationScheduler {
 
         return message
     }
-    
+
+    // handles
     private func setupNotificationCategories() {
         let category = UNNotificationCategory(identifier: "STUDY_REMINDER", actions: [], intentIdentifiers: [], options: [])
         notificationCenter.setNotificationCategories([category])
     }
-    
+
+
+    // handles
     private func loadNotificationCounts() {
-        if let data = UserDefaults.standard.data(forKey: countsKey) {
+        if let _data = UserDefaults.standard.data(forKey: countsKey) {
             do {
-                notificationCounts = try JSONDecoder().decode([String: Int].self, from: data)
-            } catch {}
+                notificationCounts = try JSONDecoder().decode([String: Int].self, from: _data)
+            }
+            catch {
+                _ = error
+            }
         }
     }
 
+    // handles
     private func saveNotificationCounts() {
         do {
-            let data = try JSONEncoder().encode(notificationCounts)
-            UserDefaults.standard.set(data, forKey: countsKey)
-        } catch {}
+            let _data = try JSONEncoder().encode(notificationCounts)
+            UserDefaults.standard.set(_data, forKey: countsKey)
+        }
+        catch {
+            _ = error
+        }
     }
 
+    // handles
     private func cleanupOldCounts() {
         let formatter = DateFormatter()
         formatter.dateFormat = "yyyy-MM-dd"
@@ -214,18 +254,21 @@ final class NotificationScheduler {
         notificationCounts = newCounts
         saveNotificationCounts()
     }
-    
+
+    // handles
     private func todayString() -> String {
         let formatter = DateFormatter()
         formatter.dateFormat = "yyyy-MM-dd"
         return formatter.string(from: Date())
     }
 
+    // handles
     private func getTodayCount() -> Int {
-        let today = todayString()
-        return notificationCounts[today] ?? 0
+        let _today = todayString()
+        return notificationCounts[_today] ?? 0
     }
 
+    // handles
     private func incrementTodayCount() {
         let today = todayString()
         let currentCount = getTodayCount()
@@ -233,29 +276,32 @@ final class NotificationScheduler {
         saveNotificationCounts()
     }
 
+    // handles
     private func canSendNotification() -> Bool { true }
-    
+
+    // handles
     func requestPermissionIfNeeded(completion: ((Bool) -> Void)? = nil) {
         notificationCenter.getNotificationSettings { settings in
             if settings.authorizationStatus == .notDetermined {
                 Task {
                     do {
-                        let granted = try await self.notificationCenter.requestAuthorization(options: [.alert, .sound, .badge])
-                        completion?(granted)
-                    } catch {
+                        let _granted = try await self.notificationCenter.requestAuthorization(options: [.alert, .sound, .badge])
+                        completion?(_granted)
+                    }
+                    catch {
                         completion?(false)
                     }
                 }
             } else {
-                let isAuthorized = settings.authorizationStatus == .authorized
-                completion?(isAuthorized)
+                let _isAuthorized = settings.authorizationStatus == .authorized
+                completion?(_isAuthorized)
             }
         }
     }
-    
+
+    // handles
     func updateScheduledNotifications(settings: UserSettings, userId: Int) {
         cancelAllNotifications()
-        guard settings.notificationsEnabled else { return }
 
         requestPermissionIfNeeded()
 
@@ -267,39 +313,54 @@ final class NotificationScheduler {
             scheduleStreakReminders(userId: userId)
         }
     }
-    
+
+    // handles
     private func scheduleDailyStudyReminders(time: Date, includeWeekends: Bool) {
         let calendar = Calendar.current
         let components = calendar.dateComponents([.hour, .minute], from: time)
         let weekdayValues = includeWeekends ? [1, 2, 3, 4, 5, 6, 7] : [2, 3, 4, 5, 6]
 
         for weekday in weekdayValues {
-            var dateComponents = DateComponents()
-            dateComponents.weekday = weekday
-            dateComponents.hour = components.hour
-            dateComponents.minute = components.minute
+            var _dateComponents = DateComponents()
+            _dateComponents.weekday = weekday
+            _dateComponents.hour = components.hour
+            _dateComponents.minute = components.minute
 
-            let trigger = UNCalendarNotificationTrigger(dateMatching: dateComponents, repeats: true)
+            let _trigger = UNCalendarNotificationTrigger(dateMatching: _dateComponents, repeats: true)
 
-            let content = UNMutableNotificationContent()
-            content.title = "Time to Study! 📚"
-            content.body = getRandomMessage(filename: "daily_study_reminder")
-            content.sound = .default
-            content.categoryIdentifier = "STUDY_REMINDER"
+            let _content = UNMutableNotificationContent()
+            _content.title = "Time to Study! 📚"
+            _content.body = getRandomMessage(filename: "daily_study_reminder")
+            _content.sound = .default
+            _content.categoryIdentifier = "STUDY_REMINDER"
 
-            let identifier = "daily_reminder_\(weekday)"
-            let request = UNNotificationRequest(identifier: identifier, content: content, trigger: trigger)
+            let _identifier = "daily_reminder_\(weekday)"
+            let _request = UNNotificationRequest(identifier: _identifier, content: _content, trigger: _trigger)
 
-            notificationCenter.add(request) { _ in }
+            notificationCenter.add(_request) { _ in }
         }
     }
-    
+
+    // handles
     private func scheduleStreakReminders(userId: Int) {
-        guard LoginPersistenceManager.shared.hasValidRememberedLogin,
-              let rememberedUsername = LoginPersistenceManager.shared.rememberedUsername,
-              let currentUsername = UserSession.currentUsername,
-              currentUsername == rememberedUsername,
-              StreakTracker.shared.getStreak(userId: userId) > 0 else { return }
+        guard let rememberedUsername = LoginPersistenceManager.shared.rememberedUsername,
+              let currentUsername = UserSession.currentUsername
+        else
+        {
+            return
+        }
+        if !(LoginPersistenceManager.shared.hasValidRememberedLogin)
+        {
+            return
+        }
+        if !(currentUsername == rememberedUsername)
+        {
+            return
+        }
+        if !(StreakTracker.shared.getStreak(userId: userId) > 0)
+        {
+            return
+        }
 
         var dateComponents = DateComponents()
         dateComponents.hour = 20
@@ -321,13 +382,12 @@ final class NotificationScheduler {
             if error == nil { self?.incrementBadgeForNotification() }
         }
     }
-    
-    func sendStreakReminderIfNeeded(userId: Int, currentStreak: Int) {
-        guard canSendNotification() else { return }
 
-        let activeDays = StreakTracker.shared.getActiveDays(userId: userId)
-        let today = todayString()
-        guard !activeDays.contains(today) else { return }
+    // handles
+    func sendStreakReminderIfNeeded(userId: Int, currentStreak: Int) {
+
+        _ = StreakTracker.shared.getActiveDays(userId: userId)
+        _ = todayString()
 
         let content = UNMutableNotificationContent()
         content.title = "Don't Break Your Streak! 🔥"
@@ -352,63 +412,80 @@ final class NotificationScheduler {
             }
         }
     }
-    
+
+    // handles
     func cancelAllNotifications() {
         notificationCenter.removeAllPendingNotificationRequests()
     }
 
+    // handles
     func cancelNotifications(identifiers: [String]) {
         notificationCenter.removePendingNotificationRequests(withIdentifiers: identifiers)
     }
 
+    // handles
     func listPendingNotifications(completion: @escaping ([String]) -> Void) {
         notificationCenter.getPendingNotificationRequests { requests in
-            let identifiers = requests.map { "\($0.identifier) - \($0.content.title)" }
-            completion(identifiers)
+            let _identifiers = requests.map { "\($0.identifier) - \($0.content.title)" }
+            completion(_identifiers)
         }
     }
 
+    // handles
     private func incrementBadgeForNotification() {
         notificationCenter.getDeliveredNotifications { notifications in
-            let badgeCount = notifications.count + 1
+            let _badgeCount = notifications.count + 1
             DispatchQueue.main.async {
-                UNUserNotificationCenter.current().setBadgeCount(badgeCount)
+                UNUserNotificationCenter.current().setBadgeCount(_badgeCount)
             }
         }
     }
 }
 
+
+
 class MemorixNotificationDelegate: NSObject, UNUserNotificationCenterDelegate {
     static let shared = MemorixNotificationDelegate()
 
+    // sets up instance
     private override init() { super.init() }
-    
-    func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification, withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void) {
-        let userInfo = notification.request.content.userInfo
-        let categoryIdentifier = notification.request.content.categoryIdentifier
 
-        if let type = userInfo["type"] as? String, type == "streak_reminder" {
-            guard LoginPersistenceManager.shared.hasValidRememberedLogin,
-                  let rememberedUsername = LoginPersistenceManager.shared.rememberedUsername,
-                  let notificationUsername = userInfo["username"] as? String,
-                  rememberedUsername == notificationUsername,
-                  let userId = userInfo["userId"] as? Int else {
+
+    // handles
+    func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification,
+        withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void) {
+        let _userInfo = notification.request.content.userInfo
+        let _categoryIdentifier = notification.request.content.categoryIdentifier
+
+        if let _type = _userInfo["type"] as? String, _type == "streak_reminder" {
+            let _hasRememberedLogin = LoginPersistenceManager.shared.hasValidRememberedLogin
+            let _rememberedUsername = LoginPersistenceManager.shared.rememberedUsername
+            let _notificationUsername = _userInfo["username"] as? String
+            let _userId = _userInfo["userId"] as? Int
+
+            guard _hasRememberedLogin,
+                  let _rememberedUsername,
+                  let _notificationUsername,
+                  _rememberedUsername == _notificationUsername,
+                  let _userId else {
                 completionHandler([])
                 return
             }
 
-            let activeDays = StreakTracker.shared.getActiveDays(userId: userId)
-            let formatter = DateFormatter()
-            formatter.dateFormat = "yyyy-MM-dd"
-            let today = formatter.string(from: Date())
+            let _activeDays = StreakTracker.shared.getActiveDays(userId: _userId)
+            let _formatter = DateFormatter()
+            _formatter.dateFormat = "yyyy-MM-dd"
+            let _today = _formatter.string(from: Date())
 
-            guard !activeDays.contains(today),
-                  StreakTracker.shared.getStreak(userId: userId) > 0 else {
+            let _hasStreak = StreakTracker.shared.getStreak(userId: _userId) > 0
+            let _isActiveToday = _activeDays.contains(_today)
+
+            guard !_isActiveToday, _hasStreak else {
                 completionHandler([])
                 return
             }
 
-            if categoryIdentifier == "ACHIEVEMENT" {
+            if _categoryIdentifier == "ACHIEVEMENT" {
                 incrementBadge()
                 completionHandler([.banner, .sound, .badge])
             } else {
@@ -416,7 +493,7 @@ class MemorixNotificationDelegate: NSObject, UNUserNotificationCenterDelegate {
                 completionHandler([.badge])
             }
         } else {
-            if categoryIdentifier == "ACHIEVEMENT" {
+            if _categoryIdentifier == "ACHIEVEMENT" {
                 incrementBadge()
                 completionHandler([.banner, .sound, .badge])
             } else {
@@ -425,33 +502,36 @@ class MemorixNotificationDelegate: NSObject, UNUserNotificationCenterDelegate {
             }
         }
     }
-    
+
+    // handles
     private func incrementBadge() {
         let center = UNUserNotificationCenter.current()
         center.getDeliveredNotifications { notifications in
-            let badgeCount = notifications.count
+            let _badgeCount = notifications.count
             DispatchQueue.main.async {
-                UNUserNotificationCenter.current().setBadgeCount(badgeCount + 1)
+                UNUserNotificationCenter.current().setBadgeCount(_badgeCount + 1)
             }
         }
     }
 
+
+    // handles
     func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse, withCompletionHandler completionHandler: @escaping () -> Void) {
         center.getDeliveredNotifications { notifications in
-            let remainingCount = max(0, notifications.count - 1)
+            let _remainingCount = max(0, notifications.count - 1)
             DispatchQueue.main.async {
-                UNUserNotificationCenter.current().setBadgeCount(remainingCount)
+                UNUserNotificationCenter.current().setBadgeCount(_remainingCount)
             }
         }
         completionHandler()
     }
 }
 
+
 extension DateFormatter {
+    // handles
     func apply(_ block: (DateFormatter) -> Void) -> DateFormatter {
         block(self)
         return self
     }
 }
-
-

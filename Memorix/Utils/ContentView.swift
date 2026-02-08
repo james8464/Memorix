@@ -1,4 +1,3 @@
-
 import SwiftUI
 import Foundation
 import SQLite
@@ -28,13 +27,14 @@ public enum HomeSection: Hashable
     case memoryLadder
 }
 
+
 struct ContentView: SwiftUI.View
 {
     @StateObject private var loginPersistence = LoginPersistenceManager.shared
     @State private var currentScreen: AppScreen
     @ObservedObject private var settingsManager = UserSettingsManager.shared
     @State private var themeRefreshId: UUID = UUID()
-    
+
     init()
     {
         let _loginManager = LoginPersistenceManager.shared
@@ -49,7 +49,7 @@ struct ContentView: SwiftUI.View
             _currentScreen = State(initialValue: .welcome)
         }
     }
-    
+
     @State private var selectedSection: HomeSection = .overview
     @State private var editingSetForNewSet: FlashcardSet? = nil
     @State private var reviewingSet: FlashcardSet? = nil
@@ -79,40 +79,79 @@ struct ContentView: SwiftUI.View
         }
     }
 
+    // handles
     private func getCardCountFromDatabase(for set: FlashcardSet) -> Int
     {
-        guard let _currentUsername = UserSession.currentUsername,
-              let _setFilePath = UserSession.getSetURL(for: set.name)
-        else { return 0 }
+        let _tempCurrentUsername = UserSession.currentUsername
+        if !(_tempCurrentUsername == nil)
+        {
+            return 0
+        }
+        let _currentUsername = _tempCurrentUsername!
+        let _tempSetFilePath = UserSession.getSetURL(for: set.name)
+        if !(_tempSetFilePath == nil)
+        {
+            return 0
+        }
+        let _setFilePath = _tempSetFilePath!
 
-        do { _ = try DatabaseManager.ensureDatabaseExists() } catch { return 0 }
-
+        do {
+            _ = try DatabaseManager.checkIfDatabaseExists()
+        }
+        catch {
+            return 0
+        }
         do
         {
-            let db = try Connection(DatabaseManager.databaseURL.path)
-            try db.run("PRAGMA foreign_keys = ON;")
+            let _database = try Connection(DatabaseManager.databaseURL.path)
+            try _database.run("PRAGMA foreign_keys = ON;")
 
-            let userStmt = try db.prepare("SELECT id FROM users WHERE username=? LIMIT 1;", _currentUsername)
-            guard let userRow = userStmt.makeIterator().next(),
-                  let userId = userRow[0] as? Int64,
-                  userId != 0
-            else { return 0 }
+            let _userStatement = try _database.prepare("SELECT id FROM users WHERE username=? LIMIT 1;", _currentUsername)
+            let _tempUserRow = _userStatement.makeIterator().next()
+            if !(_tempUserRow == nil)
+            {
+                return 0
+            }
+            let _userRow = _tempUserRow!
+            let _tempUserId = _userRow[0] as? Int64
+            if !(_tempUserId == nil)
+            {
+                return 0
+            }
+            let _userId = _tempUserId!
+            if !(_userId != 0)
+            {
+                return 0
+            }
 
-            let setStmt = try db.prepare(
-                "SELECT id FROM flashcard_sets WHERE user_id=? AND file_path=? LIMIT 1;",
-                userId,
-                _setFilePath.path
-            )
-            guard let setRow = setStmt.makeIterator().next(),
-                  let setId = setRow[0] as? Int64,
-                  setId != 0
-            else { return 0 }
+            let _setStatement = try _database.prepare("SELECT id FROM flashcard_sets WHERE user_id=? AND file_path=? LIMIT 1;", _userId, _setFilePath.path)
+            let _tempSetRow = _setStatement.makeIterator().next()
+            if !(_tempSetRow == nil)
+            {
+                return 0
+            }
+            let _setRow = _tempSetRow!
+            let _tempSetId = _setRow[0] as? Int64
+            if !(_tempSetId == nil)
+            {
+                return 0
+            }
+            let _setId = _tempSetId!
+            if !(_setId != 0)
+            {
+                return 0
+            }
 
-            let countStmt = try db.prepare("SELECT COUNT(*) FROM flashcards WHERE set_id=?;", setId)
-            guard let countRow = countStmt.makeIterator().next() else { return 0 }
+            let _countStatement = try _database.prepare("SELECT COUNT(*) FROM flashcards WHERE set_id=?;", _setId)
+            let _tempCountRow = _countStatement.makeIterator().next()
+            if !(_tempCountRow == nil)
+            {
+                return 0
+            }
+            let _countRow = _tempCountRow!
 
-            if let count = countRow[0] as? Int64 { return Int(count) }
-            if let count = countRow[0] as? Int { return count }
+            if let _count = _countRow[0] as? Int64 { return Int(_count) }
+            if let _count = _countRow[0] as? Int { return _count }
             return 0
         }
         catch
@@ -140,27 +179,7 @@ struct ContentView: SwiftUI.View
                 ForgotPasswordView(currentScreen: $currentScreen)
                     .transition(.opacity)
             case .home:
-                HomeView(
-                    currentScreen: $currentScreen,
-                    selectedSection: $selectedSection,
-                    editingSetForNewSet: $editingSetForNewSet,
-                    reviewingSet: $reviewingSet,
-                    quizSession: $quizSession,
-                    blocksSet: $blocksSet,
-                    ticTacToeSet: $ticTacToeSet,
-                    memoryLadderSet: $memoryLadderSet,
-                    showQuizOptions: $showQuizOptions,
-                    pendingQuizSet: $pendingQuizSet,
-                    quizShuffle: $quizShuffle,
-                    quizIncludeTermToDef: $quizIncludeTermToDef,
-                    quizIncludeDefToTerm: $quizIncludeDefToTerm,
-                    quizAllowTypedAnswers: $quizAllowTypedAnswers,
-                    quizAllowMultipleChoice: $quizAllowMultipleChoice,
-                    quizQuestionCountText: $quizQuestionCountText,
-                    showTicTacToeOptions: $showTicTacToeOptions,
-                    pendingTicTacToeSet: $pendingTicTacToeSet,
-                    ticTacToeGameMode: $ticTacToeGameMode
-                )
+                HomeView(currentScreen: $currentScreen, selectedSection: $selectedSection, editingSetForNewSet: $editingSetForNewSet, reviewingSet: $reviewingSet, quizSession: $quizSession, blocksSet: $blocksSet, ticTacToeSet: $ticTacToeSet, memoryLadderSet: $memoryLadderSet, showQuizOptions: $showQuizOptions, pendingQuizSet: $pendingQuizSet, quizShuffle: $quizShuffle, quizIncludeTermToDef: $quizIncludeTermToDef, quizIncludeDefToTerm: $quizIncludeDefToTerm, quizAllowTypedAnswers: $quizAllowTypedAnswers, quizAllowMultipleChoice: $quizAllowMultipleChoice, quizQuestionCountText: $quizQuestionCountText, showTicTacToeOptions: $showTicTacToeOptions, pendingTicTacToeSet: $pendingTicTacToeSet, ticTacToeGameMode: $ticTacToeGameMode)
                 .transition(.opacity)
             }
         }
@@ -208,22 +227,18 @@ struct ContentView: SwiftUI.View
                 animateSection(.review)
             }
         }
-        .onReceive(
-            NotificationCenter.default.publisher(
-                for: .startQuizMode
-            )
-        )
+        .onReceive(NotificationCenter.default.publisher(for: .startQuizMode))
         {
             _notification in
             if let _set = _notification.object as? FlashcardSet
             {
                 let _cardCount = getCardCountFromDatabase(for: _set)
-                
+
                 if _cardCount == 0
                 {
                     return
                 }
-                
+
                 pendingQuizSet = _set
                 quizShuffle = true
                 quizIncludeTermToDef = true
@@ -243,11 +258,7 @@ struct ContentView: SwiftUI.View
                 animateSection(.blocks)
             }
         }
-        .onReceive(
-            NotificationCenter.default.publisher(
-                for: .startTicTacToeMode
-            )
-        )
+        .onReceive(NotificationCenter.default.publisher(for: .startTicTacToeMode))
         {
             _notification in
             if let _set = _notification.object as? FlashcardSet
@@ -269,31 +280,16 @@ struct ContentView: SwiftUI.View
         // quiz options sheet
         .sheet(isPresented: $showQuizOptions)
         {
-            QuizOptionsSheet(
-                deckName: pendingQuizSet?.name ?? "",
-                flashcardSet: pendingQuizSet,
-                shuffle: $quizShuffle,
-                includeTermToDef: $quizIncludeTermToDef,
-                includeDefToTerm: $quizIncludeDefToTerm,
-                allowTypedAnswers: $quizAllowTypedAnswers,
-                allowMultipleChoice: $quizAllowMultipleChoice,
-                questionCountText: $quizQuestionCountText,
-                onCancel: {
+            QuizOptionsSheet(deckName: pendingQuizSet?.name ?? "", flashcardSet: pendingQuizSet, shuffle: $quizShuffle,
+                includeTermToDef: $quizIncludeTermToDef, includeDefToTerm: $quizIncludeDefToTerm,
+                allowTypedAnswers: $quizAllowTypedAnswers, allowMultipleChoice: $quizAllowMultipleChoice,
+                questionCountText: $quizQuestionCountText, onCancel: {
                     showQuizOptions = false
-                },
-                onStart:
+                }, onStart:
                 {
                     _count in
                     if let _set = pendingQuizSet,
-                       let _session = buildQuizSession(
-                            for: _set,
-                            shuffle: quizShuffle,
-                            includeTermToDef: quizIncludeTermToDef,
-                            includeDefToTerm: quizIncludeDefToTerm,
-                            allowTypedAnswers: quizAllowTypedAnswers,
-                            allowMultipleChoice: quizAllowMultipleChoice,
-                            questionCount: _count
-                       )
+                       let _session = buildQuizSession(for: _set, shuffle: quizShuffle, includeTermToDef: quizIncludeTermToDef, includeDefToTerm: quizIncludeDefToTerm, allowTypedAnswers: quizAllowTypedAnswers, allowMultipleChoice: quizAllowMultipleChoice, questionCount: _count)
                     {
                         quizSession = _session
                         animateSection(.quiz)
@@ -307,88 +303,93 @@ struct ContentView: SwiftUI.View
         }
         .sheet(isPresented: $showTicTacToeOptions)
         {
-            TicTacToeOptionsSheet(
-                deckName: pendingTicTacToeSet?.name ?? "",
-                gameMode: $ticTacToeGameMode,
-                onCancel: {
-                    showTicTacToeOptions = false
-                },
-                onStart:
+            TicTacToeOptionsSheet(deckName: pendingTicTacToeSet?.name ?? "", gameMode: $ticTacToeGameMode, onCancel: {
+                showTicTacToeOptions = false
+            }, onStart:
+            {
+                if let _set = pendingTicTacToeSet
                 {
-                    if let _set = pendingTicTacToeSet
-                    {
-                        ticTacToeSet = _set
-                        animateSection(.ticTacToe)
-                    }
-                    showTicTacToeOptions = false
+                    ticTacToeSet = _set
+                    animateSection(.ticTacToe)
                 }
-            )
+                showTicTacToeOptions = false
+            })
             .frame(maxWidth: 400)
             .presentationCornerRadius(20)
             .presentationBackground(.clear)
         }
     }
-    
-    private func buildQuizSession(
-        for set: FlashcardSet,
-        shuffle: Bool = true,
-        includeTermToDef: Bool = true,
-        includeDefToTerm: Bool = true,
-        allowTypedAnswers: Bool = true,
-        allowMultipleChoice: Bool = true,
-        questionCount: Int? = nil
-    ) -> QuizSession?
+
+    // handles
+    private func buildQuizSession(for set: FlashcardSet, shuffle: Bool = true, includeTermToDef: Bool = true, includeDefToTerm: Bool = true, allowTypedAnswers: Bool = true, allowMultipleChoice: Bool = true, questionCount: Int? = nil) -> QuizSession?
     {
-        guard let _currentUsername = UserSession.currentUsername else { return nil }
+        let _tempCurrentUsername2 = UserSession.currentUsername
+        if !(_tempCurrentUsername2 == nil)
+        {
+            return nil
+        }
+        let _currentUsername = _tempCurrentUsername2!
         var _userId: Int? = nil
-        do { _ = try DatabaseManager.ensureDatabaseExists() } catch { _userId = nil }
-        var _db: Connection? = nil
         do {
-            let db = try Connection(DatabaseManager.databaseURL.path)
-            try db.run("PRAGMA foreign_keys = ON;")
-            _db = db
-            let userQuery = "SELECT id FROM users WHERE username=? LIMIT 1;"
-            let userStmt = try db.prepare(userQuery, _currentUsername)
-            if let row = userStmt.makeIterator().next(), let id64 = row[0] as? Int64 {
-                _userId = Int(id64)
-            }
-        } catch {
-            _db = nil
+            _ = try DatabaseManager.checkIfDatabaseExists()
+        }
+        catch {
             _userId = nil
         }
-        guard let _setFileURL = UserSession.getSetURL(for: set.name) else { return nil }
+        var _database: Connection? = nil
+        do {
+            let _openedDatabase = try Connection(DatabaseManager.databaseURL.path)
+            try _openedDatabase.run("PRAGMA foreign_keys = ON;")
+            _database = _openedDatabase
+            let _userQuery =
+                """
+                SELECT id
+                FROM users
+                WHERE username=?
+                LIMIT 1;
+                """
+
+            let _userStatement = try _openedDatabase.prepare(_userQuery, _currentUsername)
+            if let _row = _userStatement.makeIterator().next(), let id64 = _row[0] as? Int64 {
+                _userId = Int(id64)
+            }
+        }
+        catch {
+            _database = nil
+            _userId = nil
+        }
+        let _tempSetFileURL = UserSession.getSetURL(for: set.name)
+        if !(_tempSetFileURL == nil)
+        {
+            return nil
+        }
+        let _setFileURL = _tempSetFileURL!
         let _loadedCards = MarkupParser.loadFlashcardsFromJSON(fileURL: _setFileURL)
-        guard !_loadedCards.isEmpty else { return nil }
         var _setId: Int? = nil
-        if let db = _db {
+        if let _database = _database {
             do {
-                let setQuery = "SELECT id FROM flashcard_sets WHERE name=? LIMIT 1;"
-                let setStmt = try db.prepare(setQuery, set.name)
-                if let row = setStmt.makeIterator().next(), let id64 = row[0] as? Int64 {
+                let _setQuery =
+                    """
+                    SELECT id
+                    FROM flashcard_sets
+                    WHERE name=?
+                    LIMIT 1;
+                    """
+
+                let _setStatement = try _database.prepare(_setQuery, set.name)
+                if let _row = _setStatement.makeIterator().next(), let id64 = _row[0] as? Int64 {
                     _setId = Int(id64)
                 }
-            } catch { _setId = nil }
+            }
+            catch { _setId = nil }
         }
-        let _selectedCards: [Flashcard]
-        if let _uid = _userId, let _sid = _setId {
-            let _flashcardIdMapping = AdaptiveCardSelector.createFlashcardIdMapping(
-                userId: _uid,
-                setId: _sid,
-                flashcards: _loadedCards
-            )
-            let _sm2Snapshots = AdaptiveCardSelector.prefetchSM2Data(
-                userId: _uid,
-                setId: _sid
-            )
+	        let _selectedCards: [Flashcard]
+	        if let _userID = _userId, let _sid = _setId {
+	            let _flashcardIdMapping = AdaptiveCardSelector.findFlashcardID(setId: _sid, flashcards: _loadedCards)
+            let _flashcardSM2Progress = AdaptiveCardSelector.getSM2FlashcardData(userId: _userID, setId: _sid)
             let _requestedCount = questionCount ?? _loadedCards.count
             let _count = max(1, min(_requestedCount, _loadedCards.count))
-            _selectedCards = AdaptiveCardSelector.selectCards(
-                flashcards: _loadedCards,
-                flashcardIdMapping: _flashcardIdMapping,
-                sm2Snapshots: _sm2Snapshots,
-                count: _count,
-                targetDifficulty: 0.7
-            )
+            _selectedCards = AdaptiveCardSelector.selectCards(flashcards: _loadedCards, flashcardIdMapping: _flashcardIdMapping, flashcardSM2Progress: _flashcardSM2Progress, count: _count, targetDifficulty: 0.7)
         } else {
             var _cards = _loadedCards
             if shuffle { _cards.shuffle() }
@@ -403,36 +404,23 @@ struct ContentView: SwiftUI.View
         }
         struct QuestionAnswer
         {
-            let question: String
-            let answer: String
-            let questionMediaPath: String?
-            let answerMediaPath: String?
-            let direction: QuestionDirection
+            let _question: String
+            let _answer: String
+            let _questionMediaPath: String?
+            let _answerMediaPath: String?
+            let _direction: QuestionDirection
         }
         var _questionPool: [QuestionAnswer] = []
         if includeTermToDef {
             for _card in _selectedCards {
-                _questionPool.append(QuestionAnswer(
-                    question: _card.term,
-                    answer: _card.definition,
-                    questionMediaPath: _card.termMediaPath,
-                    answerMediaPath: _card.definitionMediaPath,
-                    direction: .termToDef
-                ))
+                _questionPool.append(QuestionAnswer(_question: _card.term, _answer: _card.definition, _questionMediaPath: _card.termMediaPath, _answerMediaPath: _card.definitionMediaPath, _direction: .termToDef))
             }
         }
         if includeDefToTerm {
             for _card in _selectedCards {
-                _questionPool.append(QuestionAnswer(
-                    question: _card.definition,
-                    answer: _card.term,
-                    questionMediaPath: _card.definitionMediaPath,
-                    answerMediaPath: _card.termMediaPath,
-                    direction: .defToTerm
-                ))
+                _questionPool.append(QuestionAnswer(_question: _card.definition, _answer: _card.term, _questionMediaPath: _card.definitionMediaPath, _answerMediaPath: _card.termMediaPath, _direction: .defToTerm))
             }
         }
-        guard !_questionPool.isEmpty else { return nil }
         if shuffle
         {
             _questionPool.shuffle()
@@ -451,23 +439,10 @@ struct ContentView: SwiftUI.View
         }
         var _finalFlashcards: [Flashcard] = []
         for (_, _qa) in _selectedQuestions.enumerated() {
-            let _flashcard = Flashcard(
-                term: _qa.question,
-                definition: _qa.answer,
-                termMediaPath: _qa.questionMediaPath,
-                definitionMediaPath: _qa.answerMediaPath
-            )
+            let _flashcard = Flashcard(term: _qa._question, definition: _qa._answer, termMediaPath: _qa._questionMediaPath, definitionMediaPath: _qa._answerMediaPath)
             _finalFlashcards.append(_flashcard)
         }
         let _totalQuestionCount = _finalFlashcards.count
-        return QuizSession(
-            deckName: set.name,
-            setName: set.name,
-            userId: _userId,
-            cards: _finalFlashcards,
-            totalQuestions: _totalQuestionCount,
-            allowTypedAnswers: allowTypedAnswers,
-            allowMultipleChoice: allowMultipleChoice
-        )
+        return QuizSession(deckName: set.name, setName: set.name, userId: _userId, cards: _finalFlashcards, totalQuestions: _totalQuestionCount, allowTypedAnswers: allowTypedAnswers, allowMultipleChoice: allowMultipleChoice)
     }
 }

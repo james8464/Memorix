@@ -1,16 +1,17 @@
-
 import Foundation
 import SQLite
 
 final class VolumeAchievements: AchievementEvaluator
 {
     static let shared = VolumeAchievements()
+    // sets up instance
     private init() {}
-    
-    public func checkVolume(db: Connection?, userId: Int, facts: AchievementFacts) -> [String]
+
+    // handles
+    public func checkVolume(database: Connection?, userId: Int, facts: AchievementFacts) -> [String]
     {
         var _keys: [String] = []
-        
+
         if facts.totalQuestions >= 100
         {
             _keys.append("volume.100_questions")
@@ -35,12 +36,13 @@ final class VolumeAchievements: AchievementEvaluator
         {
             _keys.append("volume.5000_questions")
         }
-        
+
         return _keys
     }
-    
-    func evaluate(db: Connection?, userId: Int, facts: AchievementFacts) -> [String]
+
+    // handles
+    func evaluate(database: Connection?, userId: Int, facts: AchievementFacts) -> [String]
     {
-        return checkVolume(db: db, userId: userId, facts: facts)
+        return checkVolume(database: database, userId: userId, facts: facts)
     }
 }

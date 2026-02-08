@@ -12,17 +12,9 @@ struct QualityScore
     let structuralIssue: String?
     let contentIssue: String?
     let primaryIssue: String?
-    
-    init(
-        overallScore: Double,
-        isDuplicate: Bool,
-        isVague: Bool,
-        lengthAppropriate: Bool,
-        issues: [String],
-        structuralIssue: String? = nil,
-        contentIssue: String? = nil,
-        primaryIssue: String? = nil
-    )
+
+    // sets up instance
+    init(overallScore: Double, isDuplicate: Bool, isVague: Bool, lengthAppropriate: Bool, issues: [String], structuralIssue: String? = nil, contentIssue: String? = nil, primaryIssue: String? = nil)
     {
         self.overallScore = overallScore
         self.isDuplicate = isDuplicate
@@ -35,6 +27,7 @@ struct QualityScore
     }
 }
 
+
 // evaluates flashcard quality using ml models
 class FlashcardQualityAssessor
 {
@@ -43,6 +36,8 @@ class FlashcardQualityAssessor
 
     static let shared = FlashcardQualityAssessor()
 
+
+    // sets up instance
     private init()
     {
         loadModels()
@@ -51,40 +46,36 @@ class FlashcardQualityAssessor
     // load ml models for quality assessment
     private func loadModels()
     {
-        var structuralURL: URL? = Bundle.main.url(forResource: "FlashcardStructuralModel", withExtension: "mlmodelc")
+        var _structuralURL: URL? = Bundle.main.url(forResource: "FlashcardStructuralModel", withExtension: "mlmodelc")
 
-        if structuralURL == nil
+        if _structuralURL == nil
         {
-            structuralURL = Bundle.main.url(forResource: "FlashcardStructuralModel", withExtension: "mlmodel")
+            _structuralURL = Bundle.main.url(forResource: "FlashcardStructuralModel", withExtension: "mlmodel")
         }
 
-        if let url: URL = structuralURL
+        if let _url: URL = _structuralURL
         {
-            do
-            {
-                structuralModel = try FlashcardStructuralModel(contentsOf: url)
+            do {
+                structuralModel = try FlashcardStructuralModel(contentsOf: _url)
             }
-            catch
-            {
+            catch {
                 print("[FlashcardQualityAssessor] Failed to load structural model: \(error)")
             }
         }
-        
-        var contentURL: URL? = Bundle.main.url(forResource: "FlashcardContentModel", withExtension: "mlmodelc")
 
-        if contentURL == nil
+        var _contentURL: URL? = Bundle.main.url(forResource: "FlashcardContentModel", withExtension: "mlmodelc")
+
+        if _contentURL == nil
         {
-            contentURL = Bundle.main.url(forResource: "FlashcardContentModel", withExtension: "mlmodel")
+            _contentURL = Bundle.main.url(forResource: "FlashcardContentModel", withExtension: "mlmodel")
         }
 
-        if let url: URL = contentURL
+        if let _url: URL = _contentURL
         {
-            do
-            {
-                contentModel = try FlashcardContentModel(contentsOf: url)
+            do {
+                contentModel = try FlashcardContentModel(contentsOf: _url)
             }
-            catch
-            {
+            catch {
                 print("[FlashcardQualityAssessor] Failed to load content model: \(error)")
             }
         }
@@ -93,42 +84,43 @@ class FlashcardQualityAssessor
     // find duplicate flashcards
     func detectDuplicates(_ flashcards: [(String, String)]) -> Set<Int>
     {
-        var duplicateIndices: Set<Int> = Set<Int>()
+        var _duplicateIndices: Set<Int> = Set<Int>()
 
         for i: Int in 0..<flashcards.count
         {
-            if duplicateIndices.contains(i)
+            if _duplicateIndices.contains(i)
             {
                 continue
             }
 
-            let current: (String, String) = flashcards[i]
+            let _current: (String, String) = flashcards[i]
 
             for j: Int in (i + 1)..<flashcards.count
             {
-                if duplicateIndices.contains(j)
+                if _duplicateIndices.contains(j)
                 {
                     continue
                 }
 
-                let other: (String, String) = flashcards[j]
+                let _other: (String, String) = flashcards[j]
 
-                if areCardsDuplicate(current, other)
+                if areCardsDuplicate(_current, _other)
                 {
-                    duplicateIndices.insert(j)
+                    _duplicateIndices.insert(j)
                 }
             }
         }
 
-        return duplicateIndices
+        return _duplicateIndices
     }
-    
+
+    // handles
     private func areCardsDuplicate(_ card1: (String, String), _ card2: (String, String)) -> Bool
     {
-        let termSimilarity: Double = similarity(card1.0, card2.0)
-        let definitionSimilarity: Double = similarity(card1.1, card2.1)
+        let _termSimilarity: Double = similarity(card1.0, card2.0)
+        let _definitionSimilarity: Double = similarity(card1.1, card2.1)
 
-        if termSimilarity > 0.85 && definitionSimilarity > 0.85
+        if _termSimilarity > 0.85 && _definitionSimilarity > 0.85
         {
             return true
         }
@@ -136,168 +128,148 @@ class FlashcardQualityAssessor
         return false
     }
 
+
     // calculate similarity between strings
     private func similarity(_ str1: String, _ str2: String) -> Double
     {
-        let string1: String = str1.lowercased().trimmingCharacters(in: .whitespacesAndNewlines)
-        let string2: String = str2.lowercased().trimmingCharacters(in: .whitespacesAndNewlines)
+        let _string1: String = str1.lowercased().trimmingCharacters(in: .whitespacesAndNewlines)
+        let _string2: String = str2.lowercased().trimmingCharacters(in: .whitespacesAndNewlines)
 
-        if string1 == string2
+        if _string1 == _string2
         {
             return 1.0
         }
 
-        let editDistance: Int = levenshteinDistance(string1, string2)
-        let maxLength: Int = max(string1.count, string2.count)
+        let _editDistance: Int = levenshteinDistance(_string1, _string2)
+        let _maxLength: Int = max(_string1.count, _string2.count)
 
-        if maxLength == 0
+        if _maxLength == 0
         {
             return 1.0
         }
 
-        return 1.0 - (Double(editDistance) / Double(maxLength))
+        return 1.0 - (Double(_editDistance) / Double(_maxLength))
     }
 
     // calculate edit distance between strings
     private func levenshteinDistance(_ s1: String, _ s2: String) -> Int
     {
-        let characters1: [Character] = Array(s1)
-        let characters2: [Character] = Array(s2)
-        let length1: Int = characters1.count
-        let length2: Int = characters2.count
+        let _characters1: [Character] = Array(s1)
+        let _characters2: [Character] = Array(s2)
+        let _length1: Int = _characters1.count
+        let _length2: Int = _characters2.count
 
-        var matrix: [[Int]] = Array(
-            repeating: Array(repeating: 0, count: length2 + 1),
-            count: length1 + 1
-        )
+        var _matrix: [[Int]] = Array(repeating: Array(repeating: 0, count: _length2 + 1), count: _length1 + 1)
 
-        for i: Int in 0...length1
+        for i: Int in 0..._length1
         {
-            matrix[i][0] = i
+            _matrix[i][0] = i
         }
 
-        for j: Int in 0...length2
+        for j: Int in 0..._length2
         {
-            matrix[0][j] = j
+            _matrix[0][j] = j
         }
 
-        for i: Int in 1...length1
+        for i: Int in 1..._length1
         {
-            for j: Int in 1...length2
+            for j: Int in 1..._length2
             {
-                let cost: Int = characters1[i - 1] == characters2[j - 1] ? 0 : 1
-                matrix[i][j] = min(
-                    matrix[i - 1][j] + 1,
-                    matrix[i][j - 1] + 1,
-                    matrix[i - 1][j - 1] + cost
-                )
+                let _cost: Int = _characters1[i - 1] == _characters2[j - 1] ? 0 : 1
+                _matrix[i][j] = min(_matrix[i - 1][j] + 1, _matrix[i][j - 1] + 1, _matrix[i - 1][j - 1] + _cost)
             }
         }
 
-        return matrix[length1][length2]
+        return _matrix[_length1][_length2]
     }
 
     // assess a single flashcard and return a quality score
     public func assessQuality(_ flashcard: (String, String)) -> QualityScore
     {
-        var issues: [String] = []
-        var overallScore: Double = 1.0
-        var structuralIssue: String? = nil
-        var contentIssue: String? = nil
-        var primaryIssue: String? = nil
+        var _issues: [String] = []
+        var _overallScore: Double = 1.0
+        var _structuralIssue: String? = nil
+        var _contentIssue: String? = nil
+        var _primaryIssue: String? = nil
 
-        let isDuplicate: Bool = false
-        let isVague: Bool = checkVagueness(flashcard.0, flashcard.1)
-        let lengthAppropriate: Bool = checkLength(flashcard.0, flashcard.1)
+        let _isDuplicate: Bool = false
+        let _isVague: Bool = checkVagueness(flashcard.0, flashcard.1)
+        let _lengthAppropriate: Bool = checkLength(flashcard.0, flashcard.1)
 
-        if isVague
+        if _isVague
         {
-            issues.append("definition is vague or unclear")
-            overallScore -= 0.3
+            _issues.append("definition is vague or unclear")
+            _overallScore -= 0.3
         }
 
-        if !lengthAppropriate
+
+        if !_lengthAppropriate
         {
-            issues.append("term or definition length is inappropriate")
-            overallScore -= 0.2
+            _issues.append("term or definition length is inappropriate")
+            _overallScore -= 0.2
         }
 
-        if let model: FlashcardStructuralModel = structuralModel
+        if let _model: FlashcardStructuralModel = structuralModel
         {
-            let structuralResult: (issue: String?, confidence: Double) = assessWithStructuralModel(
-                (term: flashcard.0, definition: flashcard.1),
-                model: model
-            )
-            let structuralConfidenceThreshold: Double = 0.7
+            let _structuralResult: (issue: String?, confidence: Double) = assessWithStructuralModel((term: flashcard.0, definition: flashcard.1), model: _model)
+            let _structuralConfidenceThreshold: Double = 0.7
 
-            if let issue: String = structuralResult.issue,
-               issue != "Good",
-               structuralResult.confidence >= structuralConfidenceThreshold
+            if let _issue: String = _structuralResult.issue,
+               _issue != "Good",
+               _structuralResult.confidence >= _structuralConfidenceThreshold
             {
-                structuralIssue = issue
+                _structuralIssue = _issue
 
-                if issue == "TooLong"
+                if _issue == "TooLong"
                 {
-                    if !issues.contains("definition is too long")
+                    if !_issues.contains("definition is too long")
                     {
-                        issues.append("definition is too long")
+                        _issues.append("definition is too long")
                     }
-                    overallScore -= 0.3
+                    _overallScore -= 0.3
                 }
             }
         }
 
-        if let model: FlashcardContentModel = contentModel
+        if let _model: FlashcardContentModel = contentModel
         {
-            let contentResult: (issue: String?, confidence: Double) = assessWithContentModel(
-                (term: flashcard.0, definition: flashcard.1),
-                model: model
-            )
-            let contentConfidenceThreshold: Double = 0.90
+            let _contentResult: (issue: String?, confidence: Double) = assessWithContentModel((term: flashcard.0, definition: flashcard.1), model: _model)
+            let _contentConfidenceThreshold: Double = 0.90
 
-            if let issue: String = contentResult.issue,
-               issue != "Good",
-               contentResult.confidence >= contentConfidenceThreshold
+            if let _issue: String = _contentResult.issue,
+               _issue != "Good",
+               _contentResult.confidence >= _contentConfidenceThreshold
             {
-                contentIssue = issue
+                _contentIssue = _issue
 
-                if issue == "TermRepetition"
+                if _issue == "TermRepetition"
                 {
-                    issues.append("term repetition")
-                    overallScore -= 0.3
+                    _issues.append("term repetition")
+                    _overallScore -= 0.3
                 }
             }
         }
 
-        if let structural: String = structuralIssue, structural != "Good"
+        if let _structural: String = _structuralIssue, _structural != "Good"
         {
-            primaryIssue = structural
+            _primaryIssue = _structural
         }
-        else if let content: String = contentIssue, content != "Good"
+        else if let _content: String = _contentIssue, _content != "Good"
         {
-            primaryIssue = content
+            _primaryIssue = _content
         }
 
-        overallScore = max(0.0, min(1.0, overallScore))
+        _overallScore = max(0.0, min(1.0, _overallScore))
 
-        return QualityScore(
-            overallScore: overallScore,
-            isDuplicate: isDuplicate,
-            isVague: isVague,
-            lengthAppropriate: lengthAppropriate,
-            issues: issues,
-            structuralIssue: structuralIssue,
-            contentIssue: contentIssue,
-            primaryIssue: primaryIssue
-        )
+        return QualityScore(overallScore: _overallScore, isDuplicate: _isDuplicate, isVague: _isVague, lengthAppropriate: _lengthAppropriate, issues: _issues, structuralIssue: _structuralIssue, contentIssue: _contentIssue, primaryIssue: _primaryIssue)
     }
 
     // check if definition contains vague words
     private func checkVagueness(_ term: String, _ definition: String) -> Bool
     {
-        let definitionLower: String = definition.lowercased()
+        let _definitionLower: String = definition.lowercased()
 
-        if definitionLower.contains(" thing") || definitionLower.contains(" stuff") || definitionLower.contains(" something")
+        if _definitionLower.contains(" thing") || _definitionLower.contains(" stuff") || _definitionLower.contains(" something")
         {
             return true
         }
@@ -313,15 +285,15 @@ class FlashcardQualityAssessor
     // check if lengths meet requirements
     private func checkLength(_ term: String, _ definition: String) -> Bool
     {
-        let termWords: Int = term.components(separatedBy: .whitespaces).count
-        let definitionWords: Int = definition.components(separatedBy: .whitespaces).count
+        let _termWords: Int = term.components(separatedBy: .whitespaces).count
+        let _definitionWords: Int = definition.components(separatedBy: .whitespaces).count
 
-        if termWords < 1 || termWords > 10
+        if _termWords < 1 || _termWords > 10
         {
             return false
         }
 
-        if definitionWords < 5 || definitionWords > 50
+        if _definitionWords < 5 || _definitionWords > 50
         {
             return false
         }
@@ -332,43 +304,31 @@ class FlashcardQualityAssessor
     // assess flashcard with structural ml model
     private func assessWithStructuralModel(_ flashcard: (term: String, definition: String), model: FlashcardStructuralModel) -> (issue: String?, confidence: Double)
     {
-        let features: [String: Double] = FlashcardFeatureExtractor.extractFeatures(from: flashcard)
+        let _features: [String: Double] = FlashcardFeatureExtractor.extractFeatures(from: flashcard)
 
-        let termLength: Int64 = Int64(features["term_length"] ?? 0)
-        let termWordCount: Int64 = Int64(features["term_word_count"] ?? 0)
-        let definitionLength: Int64 = Int64(features["definition_length"] ?? 0)
-        let definitionWordCount: Int64 = Int64(features["definition_word_count"] ?? 0)
-        let ratio: Double = features["term_definition_ratio"] ?? 0
-        let hasQuestionMark: Int64 = Int64(features["has_question_mark"] ?? 0)
-        let hasVague: Int64 = Int64(features["has_vague_words"] ?? 0)
-        let averageTermWord: Double = features["avg_word_length_term"] ?? 0
-        let averageDefinitionWord: Double = features["avg_word_length_definition"] ?? 0
-        let hasSpecial: Int64 = Int64(features["has_special_chars"] ?? 0)
-        let sentenceCount: Int64 = Int64(features["definition_sentence_count"] ?? 0)
-        let capitalizationRatio: Double = features["term_capitalization_ratio"] ?? 0
+        let _termLength: Int64 = Int64(_features["term_length"] ?? 0)
+        let _termWordCount: Int64 = Int64(_features["term_word_count"] ?? 0)
+        let _definitionLength: Int64 = Int64(_features["definition_length"] ?? 0)
+        let _definitionWordCount: Int64 = Int64(_features["definition_word_count"] ?? 0)
+        let _ratio: Double = _features["term_definition_ratio"] ?? 0
+        let _hasQuestionMark: Int64 = Int64(_features["has_question_mark"] ?? 0)
+        let _hasVague: Int64 = Int64(_features["has_vague_words"] ?? 0)
+        let _averageTermWord: Double = _features["avg_word_length_term"] ?? 0
+        let _averageDefinitionWord: Double = _features["avg_word_length_definition"] ?? 0
+        let _hasSpecial: Int64 = Int64(_features["has_special_chars"] ?? 0)
+        let _sentenceCount: Int64 = Int64(_features["definition_sentence_count"] ?? 0)
+        let _capitalizationRatio: Double = _features["term_capitalization_ratio"] ?? 0
 
-        let input: FlashcardStructuralModelInput = FlashcardStructuralModelInput(
-            term_length: termLength,
-            term_word_count: termWordCount,
-            definition_length: definitionLength,
-            definition_word_count: definitionWordCount,
-            term_definition_ratio: ratio,
-            has_question_mark: hasQuestionMark,
-            has_vague_words: hasVague,
-            avg_word_length_term: averageTermWord,
-            avg_word_length_definition: averageDefinitionWord,
-            has_special_chars: hasSpecial,
-            definition_sentence_count: sentenceCount,
-            term_capitalization_ratio: capitalizationRatio
-        )
+        let _input: FlashcardStructuralModelInput = FlashcardStructuralModelInput(term_length: _termLength, term_word_count: _termWordCount, definition_length: _definitionLength, definition_word_count: _definitionWordCount, term_definition_ratio: _ratio, has_question_mark: _hasQuestionMark, has_vague_words: _hasVague,
+            avg_word_length_term: _averageTermWord, avg_word_length_definition: _averageDefinitionWord, has_special_chars: _hasSpecial, definition_sentence_count: _sentenceCount, term_capitalization_ratio: _capitalizationRatio)
 
         do
         {
-            let prediction: FlashcardStructuralModelOutput = try model.prediction(input: input)
-            let issue: String = prediction.quality_issue
-            let confidence: Double = prediction.quality_issueProbability[issue] ?? 0.0
+            let _prediction: FlashcardStructuralModelOutput = try model.prediction(input: _input)
+            let _issue: String = _prediction.quality_issue
+            let _confidence: Double = _prediction.quality_issueProbability[_issue] ?? 0.0
 
-            return (issue, confidence)
+            return (_issue, _confidence)
         }
         catch
         {
@@ -376,27 +336,30 @@ class FlashcardQualityAssessor
         }
     }
 
+
     // assess flashcard with content ml model
     private func assessWithContentModel(_ flashcard: (term: String, definition: String), model: FlashcardContentModel) -> (issue: String?, confidence: Double)
     {
-        let combinedText: String = "\(flashcard.term) | \(flashcard.definition)"
-        let input: FlashcardContentModelInput = FlashcardContentModelInput(text: combinedText)
+        let _combinedText: String = "\(flashcard.term) | \(flashcard.definition)"
+        let _input: FlashcardContentModelInput = FlashcardContentModelInput(text: _combinedText)
 
         do
         {
-            let prediction: FlashcardContentModelOutput = try model.prediction(input: input)
-            let issue: String = prediction.label
-            var confidence: Double = 0.8
+            let _prediction: FlashcardContentModelOutput = try model.prediction(input: _input)
+            let _issue: String = _prediction.label
+            var _confidence: Double = 0.8
 
-            if let mirror: Mirror.Child = Mirror(reflecting: prediction).children.first(where: { $0.label == "probabilities" || $0.label == "labelProbability" })
+            let _predictionMirror = Mirror(reflecting: _prediction)
+            let _probabilityChild = _predictionMirror.children.first(where: { $0.label == "probabilities" || $0.label == "labelProbability" })
+            if let _mirror: Mirror.Child = _probabilityChild
             {
-                if let probabilities: [String: Double] = mirror.value as? [String: Double], let probability: Double = probabilities[issue]
+                if let _probabilities: [String: Double] = _mirror.value as? [String: Double], let probability: Double = _probabilities[_issue]
                 {
-                    confidence = probability
+                    _confidence = probability
                 }
             }
 
-            return (issue, confidence)
+            return (_issue, _confidence)
         }
         catch
         {
@@ -405,30 +368,28 @@ class FlashcardQualityAssessor
     }
 
     // filter flashcards by quality score
-    func filterByQuality(
-        _ flashcards: [(String, String)],
-        minScore: Double = 0.5
-    ) -> [(String, String)]
+    func filterByQuality(_ flashcards: [(String, String)], minScore: Double = 0.5) -> [(String, String)]
     {
-        let duplicateIndices: Set<Int> = detectDuplicates(flashcards)
+        let _duplicateIndices: Set<Int> = detectDuplicates(flashcards)
 
-        var filtered: [(String, String)] = []
+        var _filtered: [(String, String)] = []
 
         for (index, flashcard) in flashcards.enumerated()
         {
-            if duplicateIndices.contains(index)
+            if _duplicateIndices.contains(index)
             {
                 continue
             }
 
-            let quality: QualityScore = assessQuality(flashcard)
 
-            if quality.overallScore >= minScore
+            let _quality: QualityScore = assessQuality(flashcard)
+
+            if _quality.overallScore >= minScore
             {
-                filtered.append(flashcard)
+                _filtered.append(flashcard)
             }
         }
 
-        return filtered
+        return _filtered
     }
 }

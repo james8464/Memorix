@@ -2,10 +2,8 @@
 
 Format: ordered process → visual design → layout/blocks/notes, Apple-like style, varied (not all straight lines). All steps reflect actual code.
 
-
-
-
 🟦 DIAGRAM 11 — Achievement Unlock Pipeline
+
 
 (How achievements are evaluated and unlocked)
 
@@ -20,6 +18,7 @@ PROCESS ILLUSTRATED
 	6.	Display updated achievements UI
 
 ⸻
+
 
 VISUAL DESIGN
 
@@ -39,7 +38,7 @@ Middle Section:
 		- Inside: **Large grey rounded rectangle** labeled "Evaluate rules"
 		- Small text: "First session, Perfect score, Session count, Accuracy, Score, Volume, Time, Streak, Variety"
 		- Arrow pointing down from container (gray)
-	
+
 	•	"Gather facts" → **Blue rounded rectangle** (processing)
 		- Contains: SQL query icon
 		- Arrow pointing down (gray)
@@ -56,11 +55,11 @@ Bottom Section:
 	•	"Unlock achievement" → **Purple rounded rectangle** (outcome)
 		- Contains: trophy or badge icon
 		- Arrow pointing down (gray)
-	
+
 	•	"Update statistics" → **Blue rounded rectangle** (processing)
 		- Contains: chart/graph icon
 		- Arrow pointing down (gray)
-	
+
 	•	"Display updated UI" → **Purple rounded rectangle** (outcome)
 		- Contains: screen with achievement badge icon
 
@@ -71,6 +70,7 @@ Grouping
 	•	Decision diamond clearly shows branching
 
 Icons
+
 
 	•	Study event: game mode badges (quiz, review, blocks, tictactoe)
 	•	Gather facts: SQL query or database icon
@@ -87,6 +87,7 @@ Notes
 
 🟦 DIAGRAM 12 — Database Write/Read Pipeline (SQLite)
 
+
 (How actions persist and return data)
 
 ⸻
@@ -100,9 +101,12 @@ PROCESS ILLUSTRATED
 
 ⸻
 
+
 VISUAL DESIGN
 
+
 Layout
+
 
 Horizontal pipeline with SQLite database in center container. Flow left to right, then loops back.
 
@@ -112,7 +116,7 @@ Left Section:
 	•	"User action" → **Green rounded rectangle** (external input)
 		- Contains: hand tap or edit icon
 		- **Gray arrow** pointing right
-	
+
 	•	"Format data" → **Blue rounded rectangle** (processing)
 		- Contains: document with gear icon
 		- **Gray arrow** pointing right
@@ -129,7 +133,7 @@ Right Section:
 	•	"Read updated data" → **Blue rounded rectangle** (processing)
 		- Contains: document with checkmark icon
 		- **Gray arrow** pointing right
-	
+
 	•	"Return to UI" → **Purple rounded rectangle** (outcome)
 		- Contains: screen or document card icon
 
@@ -147,10 +151,10 @@ Icons
 	•	Read data: document with checkmark icon
 	•	Return to UI: screen or result card icon
 
+
 Notes
 	•	Container around SQLite emphasizes it as the persistence engine
 	•	Horizontal layout matches typical I/O pipeline style
 	•	Write/Read clearly separated but shown as part of same system
 
 ⸻
-

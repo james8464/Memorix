@@ -1,17 +1,18 @@
-
-
 import Foundation
 import SQLite
+
 
 final class SessionCountAchievements: AchievementEvaluator
 {
     static let shared = SessionCountAchievements()
+    // sets up instance
     private init() {}
-    
-    public func checkSessionCounts(db: Connection?, userId: Int, facts: AchievementFacts) -> [String]
+
+    // handles
+    public func checkSessionCounts(database: Connection?, userId: Int, facts: AchievementFacts) -> [String]
     {
         var _keys: [String] = []
-        
+
         if facts.frTotalSessions >= 10
         {
             _keys.append("review.10_sessions")
@@ -28,7 +29,7 @@ final class SessionCountAchievements: AchievementEvaluator
         {
             _keys.append("review.100_sessions")
         }
-        
+
         // quiz sessions
         if facts.quizTotalSessions >= 10
         {
@@ -46,7 +47,7 @@ final class SessionCountAchievements: AchievementEvaluator
         {
             _keys.append("quiz.100_sessions")
         }
-        
+
         // blocks sessions
         if facts.blocksTotalSessions >= 10
         {
@@ -64,7 +65,7 @@ final class SessionCountAchievements: AchievementEvaluator
         {
             _keys.append("blocks.100_sessions")
         }
-        
+
         // memory ladder sessions
         if facts.mlTotalSessions >= 10
         {
@@ -82,7 +83,7 @@ final class SessionCountAchievements: AchievementEvaluator
         {
             _keys.append("ml.100_sessions")
         }
-        
+
         // tictactoe sessions
         if facts.tttTotalSessions >= 10
         {
@@ -100,12 +101,13 @@ final class SessionCountAchievements: AchievementEvaluator
         {
             _keys.append("ttt.100_sessions")
         }
-        
+
         return _keys
     }
-    
-    func evaluate(db: Connection?, userId: Int, facts: AchievementFacts) -> [String]
+
+    // handles
+    func evaluate(database: Connection?, userId: Int, facts: AchievementFacts) -> [String]
     {
-        return checkSessionCounts(db: db, userId: userId, facts: facts)
+        return checkSessionCounts(database: database, userId: userId, facts: facts)
     }
 }

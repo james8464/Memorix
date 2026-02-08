@@ -144,18 +144,7 @@ struct NewSetView: SwiftUI.View
     {
         HStack(alignment: .top, spacing: 20)
         {
-            FormattingToolbar(
-                boldActionTick: $vm.boldActionTick,
-                italicActionTick: $vm.italicActionTick,
-                underlineActionTick: $vm.underlineActionTick,
-                strikeActionTick: $vm.strikeActionTick,
-                highlightActionTick: $vm.highlightActionTick,
-                selectedHighlightColor: $vm.selectedHighlightColor,
-                textColorActionTick: $vm.textColorActionTick,
-                selectedTextColor: $vm.selectedTextColor,
-                subscriptActionTick: $vm.subscriptActionTick,
-                superscriptActionTick: $vm.superscriptActionTick
-            )
+            FormattingToolbar(boldActionTick: $vm.boldActionTick, italicActionTick: $vm.italicActionTick, underlineActionTick: $vm.underlineActionTick, strikeActionTick: $vm.strikeActionTick, highlightActionTick: $vm.highlightActionTick, selectedHighlightColor: $vm.selectedHighlightColor, textColorActionTick: $vm.textColorActionTick, selectedTextColor: $vm.selectedTextColor, subscriptActionTick: $vm.subscriptActionTick, superscriptActionTick: $vm.superscriptActionTick)
             .frame(width: 56)
             .frame(maxHeight: .infinity, alignment: .center)
             .offset(y: -60)
@@ -178,31 +167,7 @@ struct NewSetView: SwiftUI.View
             {
                 ForEach(vm.drafts.indices, id: \.self)
                 { index in
-                    CardDraftRow(
-                        term: $vm.drafts[index].term,
-                        definition: $vm.drafts[index].definition,
-                        termMediaPath: $vm.drafts[index].termMediaPath,
-                        defMediaPath: $vm.drafts[index].definitionMediaPath,
-                        termStagedURL: $vm.drafts[index].stagedTermSourceURL,
-                        defStagedURL: $vm.drafts[index].stagedDefSourceURL,
-                        onDelete: { vm.deleteDraft(at: index) },
-                        canDelete: vm.drafts.count > 3,
-                        dragID: vm.drafts[index].id,
-                        boldActionTrigger: vm.boldActionTick,
-                        italicActionTrigger: vm.italicActionTick,
-                        underlineActionTrigger: vm.underlineActionTick,
-                        strikethroughActionTrigger: vm.strikeActionTick,
-                        highlightActionTrigger: vm.highlightActionTick,
-                        highlightColor: vm.selectedHighlightColor,
-                        textColorActionTrigger: vm.textColorActionTick,
-                        textColor: vm.selectedTextColor,
-                        subscriptActionTrigger: vm.subscriptActionTick,
-                        superscriptActionTrigger: vm.superscriptActionTick,
-                        onChanged: { vm.markDirty() },
-                        onAutoAdd: index == vm.drafts.count - 1 ? { vm.autoAddIfNeeded() } : nil,
-                        isLastCard: index == vm.drafts.count - 1,
-                        isBlank: vm.isBlank
-                    )
+                    CardDraftRow(term: $vm.drafts[index].term, definition: $vm.drafts[index].definition, termMediaPath: $vm.drafts[index].termMediaPath, defMediaPath: $vm.drafts[index].definitionMediaPath, termStagedURL: $vm.drafts[index].stagedTermSourceURL, defStagedURL: $vm.drafts[index].stagedDefSourceURL, onDelete: { vm.deleteDraft(at: index) }, canDelete: vm.drafts.count > 3, dragID: vm.drafts[index].id, boldActionTrigger: vm.boldActionTick, italicActionTrigger: vm.italicActionTick, underlineActionTrigger: vm.underlineActionTick, strikethroughActionTrigger: vm.strikeActionTick, highlightActionTrigger: vm.highlightActionTick, highlightColor: vm.selectedHighlightColor, textColorActionTrigger: vm.textColorActionTick, textColor: vm.selectedTextColor, subscriptActionTrigger: vm.subscriptActionTick, superscriptActionTrigger: vm.superscriptActionTick, onChanged: { vm.markDirty() }, onAutoAdd: index == vm.drafts.count - 1 ? { vm.autoAddIfNeeded() } : nil, isLastCard: index == vm.drafts.count - 1, isBlank: vm.isBlank)
                     .onDrop(of: [UTType.plainText], isTargeted: nil)
                     { providers in
                         vm.handleDrop(providers: providers, targetIndex: index)
@@ -431,6 +396,7 @@ public struct CardDraft: Identifiable, Hashable
     var stagedTermSourceURL: URL? = nil
     var stagedDefSourceURL: URL? = nil
 }
+
 
 // MARK: - row for editing a card draft
 
@@ -693,24 +659,24 @@ private struct CardDraftRow: SwiftUI.View
 
     private func openMediaPicker(for whereToAttach: String)
     {
-        let box = NSOpenPanel()
-        box.canChooseFiles = true
-        box.canChooseDirectories = false
-        box.allowsMultipleSelection = false
+        let _box = NSOpenPanel()
+        _box.canChooseFiles = true
+        _box.canChooseDirectories = false
+        _box.allowsMultipleSelection = false
 
         if #available(macOS 12.0, *)
         {
-            box.allowedContentTypes = [UTType.image, UTType.audio, UTType.movie]
+            _box.allowedContentTypes = [UTType.image, UTType.audio, UTType.movie]
         }
         else
         {
-            box.allowedFileTypes = ["png", "jpg", "jpeg", "gif", "heic", "mp3", "m4a", "wav", "aiff", "mp4", "mov", "m4v"]
+            _box.allowedFileTypes = ["png", "jpg", "jpeg", "gif", "heic", "mp3", "m4a", "wav", "aiff", "mp4", "mov", "m4v"]
         }
 
-        box.title = "Choose a media file for the \(whereToAttach)"
-        box.begin
+        _box.title = "Choose a media file for the \(whereToAttach)"
+        _box.begin
         { response in
-            if response == .OK, let picked = box.url
+            if response == .OK, let picked = _box.url
             {
                 if validatePickedFile(picked)
                 {
@@ -736,50 +702,50 @@ private struct CardDraftRow: SwiftUI.View
 
     private func validatePickedFile(_ url: URL) -> Bool
     {
-        let ext = url.pathExtension.lowercased()
-        let imageExtensions: Set<String> = ["png", "jpg", "jpeg", "gif", "heic", "heif"]
-        let audioExtensions: Set<String> = ["mp3", "m4a", "wav", "aiff"]
-        let videoExtensions: Set<String> = ["mp4", "mov", "m4v"]
+        let _ext = url.pathExtension.lowercased()
+        let _imageExtensions: Set<String> = ["png", "jpg", "jpeg", "gif", "heic", "heif"]
+        let _audioExtensions: Set<String> = ["mp3", "m4a", "wav", "aiff"]
+        let _videoExtensions: Set<String> = ["mp4", "mov", "m4v"]
 
-        let kind: String
-        if imageExtensions.contains(ext) { kind = "image" }
-        else if audioExtensions.contains(ext) { kind = "audio" }
-        else if videoExtensions.contains(ext) { kind = "video" }
-        else { kind = "unknown" }
+        let _kind: String
+        if _imageExtensions.contains(_ext) { _kind = "image" }
+        else if _audioExtensions.contains(_ext) { _kind = "audio" }
+        else if _videoExtensions.contains(_ext) { _kind = "video" }
+        else { _kind = "unknown" }
         
         // so the size of the file they upload isnt too large
-        let maxImageSize = 10 * 1024 * 1024
-        let maxAudioSize = 20 * 1024 * 1024
-        let maxVideoSize = 100 * 1024 * 1024
+        let _maxImageSize = 10 * 1024 * 1024
+        let _maxAudioSize = 20 * 1024 * 1024
+        let _maxVideoSize = 100 * 1024 * 1024
 
-        var fileSize = 0
+        var _fileSize = 0
         do
         {
             if let _size = try url.resourceValues(forKeys: [.fileSizeKey]).fileSize
             {
-                fileSize = _size
+                _fileSize = _size
             }
         }
         catch
         {
         }
 
-        if kind == "image" && fileSize > maxImageSize
+        if _kind == "image" && _fileSize > _maxImageSize
         {
             showAlert("That image is too big (max 10 MB).")
             return false
         }
-        if kind == "audio" && fileSize > maxAudioSize
+        if _kind == "audio" && _fileSize > _maxAudioSize
         {
             showAlert("That audio file is too big (max 20 MB).")
             return false
         }
-        if kind == "video" && fileSize > maxVideoSize
+        if _kind == "video" && _fileSize > _maxVideoSize
         {
             showAlert("That video is too big (max 100 MB).")
             return false
         }
-        if kind == "unknown"
+        if _kind == "unknown"
         {
             showAlert("Unsupported file type.")
             return false
@@ -792,9 +758,9 @@ private struct CardDraftRow: SwiftUI.View
     {
         DispatchQueue.main.async
         {
-            let alert = NSAlert()
-            alert.messageText = message
-            alert.runModal()
+            let _alert = NSAlert()
+            _alert.messageText = message
+            _alert.runModal()
         }
     }
 
@@ -861,6 +827,7 @@ private struct CardDraftRow: SwiftUI.View
         onChanged?()
     }
 }
+
 
 // MARK: - dashed box for attachments
 
@@ -959,24 +926,25 @@ private struct DashedAttachmentBox: SwiftUI.View
 
         DispatchQueue.main.async { isLoadingVideo = true }
 
-        let asset = AVURLAsset(url: URL(fileURLWithPath: path))
-        let generator = AVAssetImageGenerator(asset: asset)
-        generator.appliesPreferredTrackTransform = true
+        let _asset = AVURLAsset(url: URL(fileURLWithPath: path))
+        let _generator = AVAssetImageGenerator(asset: _asset)
+        _generator.appliesPreferredTrackTransform = true
 
-        let time = CMTime(seconds: 0.5, preferredTimescale: 600)
-        generator.generateCGImagesAsynchronously(forTimes: [NSValue(time: time)])
+        let _time = CMTime(seconds: 0.5, preferredTimescale: 600)
+        _generator.generateCGImagesAsynchronously(forTimes: [NSValue(time: _time)])
         { _, cgImage, _, _, _ in
             DispatchQueue.main.async
             {
-                if let cgImage
+                if let _cgImage = cgImage
                 {
-                    videoThumbnail = NSImage(cgImage: cgImage, size: .zero)
+                    videoThumbnail = NSImage(cgImage: _cgImage, size: .zero)
                 }
                 isLoadingVideo = false
             }
         }
     }
 }
+
 
 // MARK: - pill buttons
 
@@ -1028,6 +996,7 @@ private struct GlassPillButton: SwiftUI.View
     }
 }
 
+
 private struct GlowingPillButtonStyle: ButtonStyle
 {
     @State private var isHovered = false
@@ -1069,40 +1038,12 @@ private struct GlowingPillButton: SwiftUI.View
                     .fill(AppColors.cardBackgroundLight)
                     .background(.ultraThinMaterial.opacity(0.08))
             )
-            .overlay(
-                ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)
-                    .stroke(
-                        AngularGradient(
-                            gradient: Gradient(colors: [
-                                Color.accentColor,
-                                Color.blue,
-                                Color.purple,
-                                Color.pink,
-                                Color.accentColor
-                            ]),
-                            center: .center,
-                            angle: .degrees(phase)
-                        ),
-                        lineWidth: 2.5
+            .overlay(ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true) .stroke( AngularGradient( gradient: Gradient(colors: [ Color.accentColor, Color.blue, Color.purple, Color.pink, Color.accentColor ]), center: .center, angle: .degrees(phase)), lineWidth: 2.5
                     )
                     .blur(radius: 6)
                     .opacity(0.85)
             )
-            .overlay(
-                ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true)
-                    .stroke(
-                        AngularGradient(
-                            gradient: Gradient(colors: [
-                                Color.accentColor.opacity(0.95),
-                                Color.blue.opacity(0.95),
-                                Color.purple.opacity(0.95),
-                                Color.pink.opacity(0.95),
-                                Color.accentColor.opacity(0.95)
-                            ]),
-                            center: .center,
-                            angle: .degrees(phase)
-                        ),
-                        lineWidth: 1.2
+            .overlay(ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true) .stroke( AngularGradient( gradient: Gradient(colors: [ Color.accentColor.opacity(0.95), Color.blue.opacity(0.95), Color.purple.opacity(0.95), Color.pink.opacity(0.95), Color.accentColor.opacity(0.95) ]), center: .center, angle: .degrees(phase)), lineWidth: 1.2
                     )
             )
             .shadow(color: Color.accentColor.opacity(0.35), radius: 10, x: 0, y: 4)
@@ -1117,6 +1058,7 @@ private struct GlowingPillButton: SwiftUI.View
         }
     }
 }
+
 
 // MARK: - wrap layout
 
@@ -1142,6 +1084,7 @@ private struct WrapHStack<Content: SwiftUI.View>: SwiftUI.View
     }
 }
 
+
 private struct FlowLayout: Layout
 {
     var spacing: CGFloat = 8
@@ -1155,49 +1098,49 @@ private struct FlowLayout: Layout
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize
     {
-        let maxWidth = proposal.width ?? .infinity
-        var x: CGFloat = 0
-        var y: CGFloat = 0
-        var lineHeight: CGFloat = 0
+        let _maxWidth = proposal.width ?? .infinity
+        var _x: CGFloat = 0
+        var _y: CGFloat = 0
+        var _lineHeight: CGFloat = 0
 
-        for subview in subviews
+        for _subview in subviews
         {
-            let size = subview.sizeThatFits(.unspecified)
-            if x > 0 && x + size.width > maxWidth
+            let _size = _subview.sizeThatFits(.unspecified)
+            if _x > 0 && _x + _size.width > _maxWidth
             {
-                x = 0
-                y += lineHeight + lineSpacing
-                lineHeight = 0
+                _x = 0
+                _y += _lineHeight + lineSpacing
+                _lineHeight = 0
             }
-            x += size.width + (x > 0 ? spacing : 0)
-            lineHeight = max(lineHeight, size.height)
+            _x += _size.width + (_x > 0 ? spacing : 0)
+            _lineHeight = max(_lineHeight, _size.height)
         }
 
-        y += lineHeight
-        return CGSize(width: maxWidth.isFinite ? maxWidth : x, height: y)
+        _y += _lineHeight
+        return CGSize(width: _maxWidth.isFinite ? _maxWidth : _x, height: _y)
     }
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ())
     {
-        var x = bounds.minX
-        var y = bounds.minY
-        var lineHeight: CGFloat = 0
+        var _x = bounds.minX
+        var _y = bounds.minY
+        var _lineHeight: CGFloat = 0
 
-        for subview in subviews
+        for _subview in subviews
         {
-            let size = subview.sizeThatFits(.unspecified)
-            if x > bounds.minX && x + size.width > bounds.maxX
+            let _size = _subview.sizeThatFits(.unspecified)
+            if _x > bounds.minX && _x + _size.width > bounds.maxX
             {
-                x = bounds.minX
-                y += lineHeight + lineSpacing
-                lineHeight = 0
+                _x = bounds.minX
+                _y += _lineHeight + lineSpacing
+                _lineHeight = 0
             }
 
-            let proposed = ProposedViewSize(width: size.width, height: size.height)
-            subview.place(at: CGPoint(x: x, y: y), proposal: proposed)
+            let _proposed = ProposedViewSize(width: _size.width, height: _size.height)
+            _subview.place(at: CGPoint(x: _x, y: _y), proposal: _proposed)
 
-            x += size.width + spacing
-            lineHeight = max(lineHeight, size.height)
+            _x += _size.width + spacing
+            _lineHeight = max(_lineHeight, _size.height)
         }
     }
 }

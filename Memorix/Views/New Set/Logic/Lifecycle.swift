@@ -81,7 +81,10 @@ extension NewSetViewModel
         // resets visible state
         query = ""
         setTitle = "Untitled Set"
-        drafts = Array(repeating: .init(term: applyEditorDefaults(AttributedString("")), definition: applyEditorDefaults(AttributedString(""))), count: 3)
+        let _emptyTerm = applyEditorDefaults(AttributedString(""))
+        let _emptyDefinition = applyEditorDefaults(AttributedString(""))
+        let _emptyDraft = CardDraft(term: _emptyTerm, definition: _emptyDefinition)
+        drafts = Array(repeating: _emptyDraft, count: 3)
         saveMessage = ""
         showSaveSuccess = false
         showSaveError = false
