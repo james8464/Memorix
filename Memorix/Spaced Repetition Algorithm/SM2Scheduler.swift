@@ -3,7 +3,7 @@ import SQLite
 
 public final class SM2Scheduler
 {
-    // sets up instance
+    // constructor
     public init()
     {
     }

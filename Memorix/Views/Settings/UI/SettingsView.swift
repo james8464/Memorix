@@ -727,7 +727,7 @@ struct PasswordChangeSheet: SwiftUI.View
     @State private var currentPasswordValid: Bool = false
     @State private var currentPasswordChecked: Bool = false
     @State private var showingLogoutWarning: Bool = false
-    private let passwordValidator = PasswordValidator()
+    private let passwordValidator = PasswordValidaton()
     
     var body: some SwiftUI.View
     {

@@ -4,7 +4,7 @@ import SQLite
 final class AccuracyAchievements: AchievementEvaluator
 {
     static let shared = AccuracyAchievements()
-    // sets up instance
+    // constructor
     private init() {}
 
 

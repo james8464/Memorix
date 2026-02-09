@@ -4,7 +4,7 @@ import SQLite
 final class FRSessionDAO
 {
     static let shared = FRSessionDAO()
-    // sets up instance
+    // constructor
     private init()
     {
     }

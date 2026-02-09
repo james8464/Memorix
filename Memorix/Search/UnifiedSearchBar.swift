@@ -8,7 +8,7 @@ public struct SearchHit: Identifiable, Hashable
     public let name: String
     public let score: Double
 
-    // sets up instance
+    // constructor
     public init(id: Int64, type: String, name: String, score: Double)
     {
         self.id = id
@@ -64,7 +64,7 @@ public struct UnifiedSearchBar: View
         return false
     }
 
-    // sets up instance
+    // constructor
     public init(username: String?, placeholder: String = "Search flashcards, notes, and study materials", onSelect: @escaping (SearchHit) -> Void)
     {
         self.username = username

@@ -1,13 +1,12 @@
 import Foundation
 import SQLite
 
-// tracks consecutive days with completed sessions across all game modes
+// tracks num of consecutive days across all game modes
 public final class StreakTracker
 {
-    // shared instance
     public static let shared = StreakTracker()
 
-    // sets up instance
+    // constructor
     private init()
     {
     }
@@ -15,7 +14,7 @@ public final class StreakTracker
     // get current streak for user
     public func getStreak(userId: Int) -> Int
     {
-        // open the database
+        // open database
         guard let _database = openDatabase()
         else
         {
@@ -27,7 +26,6 @@ public final class StreakTracker
         return calculateConsecutiveDays(from: _activeDays)
     }
 
-    // handles
     public func getActiveDays(userId: Int) -> Set<String>
     {
         // open the database

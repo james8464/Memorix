@@ -83,7 +83,7 @@ struct BlockCell: Equatable, Hashable
     let row: Int
     let col: Int
 
-    // sets up instance
+    // constructor
     init(_ row: Int, _ col: Int)
     {
         self.row = row
@@ -98,7 +98,7 @@ struct GridPosition: Equatable, Hashable
     let row: Int
     let col: Int
 
-    // sets up instance
+    // constructor
     init(_ row: Int, _ col: Int)
     {
         self.row = row
@@ -124,7 +124,7 @@ class BaseBlockShape: BlockShape
         shapeType.rawValue
     }
 
-    // sets up instance
+    // constructor
     init(shapeType: BlockShapeType)
     {
         self.shapeType = shapeType
@@ -142,10 +142,10 @@ class SingleBlock: BaseBlockShape
         return [BlockCell(0, 0)]
     }
 
-    // sets up instance
+    // constructor
     init()
     {
-        // sets up instance
+        // constructor
         super.init(shapeType: .single)
     }
 }
@@ -158,10 +158,10 @@ class TwoBlockShape: BaseBlockShape
     }
 
 
-    // sets up instance
+    // constructor
     init()
     {
-        // sets up instance
+        // constructor
         super.init(shapeType: .twoHorizontal)
     }
 }
@@ -174,10 +174,10 @@ class ThreeBlockShape: BaseBlockShape
     }
 
 
-    // sets up instance
+    // constructor
     init()
     {
-        // sets up instance
+        // constructor
         super.init(shapeType: .threeHorizontal)
     }
 }
@@ -190,10 +190,10 @@ class FourBlockShape: BaseBlockShape
     }
 
 
-    // sets up instance
+    // constructor
     init()
     {
-        // sets up instance
+        // constructor
         super.init(shapeType: .fourHorizontal)
     }
 }
@@ -206,10 +206,10 @@ class FiveBlockShape: BaseBlockShape
     }
 
 
-    // sets up instance
+    // constructor
     init()
     {
-        // sets up instance
+        // constructor
         super.init(shapeType: .fiveHorizontal)
     }
 }
@@ -221,10 +221,10 @@ class LBlockShape: BaseBlockShape
         return [BlockCell(0, 0), BlockCell(1, 0), BlockCell(1, 1)]
     }
 
-    // sets up instance
+    // constructor
     init()
     {
-        // sets up instance
+        // constructor
         super.init(shapeType: .lShape)
     }
 }
@@ -236,10 +236,10 @@ class TBlockShape: BaseBlockShape
         return [BlockCell(0, 1), BlockCell(1, 0), BlockCell(1, 1), BlockCell(1, 2)]
     }
 
-    // sets up instance
+    // constructor
     init()
     {
-        // sets up instance
+        // constructor
         super.init(shapeType: .tShape)
     }
 }
@@ -253,10 +253,10 @@ class SquareBlockShape: BaseBlockShape
     }
 
 
-    // sets up instance
+    // constructor
     init()
     {
-        // sets up instance
+        // constructor
         super.init(shapeType: .square)
     }
 }
@@ -268,10 +268,10 @@ class ZBlockShape: BaseBlockShape
         return [BlockCell(0, 0), BlockCell(0, 1), BlockCell(1, 1), BlockCell(1, 2)]
     }
 
-    // sets up instance
+    // constructor
     init()
     {
-        // sets up instance
+        // constructor
         super.init(shapeType: .zShape)
     }
 }
@@ -284,10 +284,10 @@ class PlusBlockShape: BaseBlockShape
         return [BlockCell(0, 1), BlockCell(1, 0), BlockCell(1, 1), BlockCell(1, 2), BlockCell(2, 1)]
     }
 
-    // sets up instance
+    // constructor
     init()
     {
-        // sets up instance
+        // constructor
         super.init(shapeType: .plusShape)
     }
 }
@@ -301,10 +301,10 @@ class CornerBlockShape: BaseBlockShape
     }
 
 
-    // sets up instance
+    // constructor
     init()
     {
-        // sets up instance
+        // constructor
         super.init(shapeType: .corner)
     }
 }
@@ -316,10 +316,10 @@ class StepBlockShape: BaseBlockShape
         return [BlockCell(0, 0), BlockCell(1, 0), BlockCell(1, 1)]
     }
 
-    // sets up instance
+    // constructor
     init()
     {
-        // sets up instance
+        // constructor
         super.init(shapeType: .step)
     }
 }
@@ -341,7 +341,7 @@ class BaseBlockShapeWithColor: BlockShape
         return shapeType.rawValue
     }
 
-    // sets up instance
+    // constructor
     init(shapeType: BlockShapeType, color: Color)
     {
         self.shapeType = shapeType
@@ -357,10 +357,10 @@ class SingleBlockWithColor: BaseBlockShapeWithColor
         return [BlockCell(0, 0)]
     }
 
-    // sets up instance
+    // constructor
     init(color: SwiftUI.Color)
     {
-        // sets up instance
+        // constructor
         super.init(shapeType: .single, color: color)
     }
 }
@@ -372,10 +372,10 @@ class TwoBlockShapeWithColor: BaseBlockShapeWithColor
         return [BlockCell(0, 0), BlockCell(0, 1)]
     }
 
-    // sets up instance
+    // constructor
     init(color: SwiftUI.Color)
     {
-        // sets up instance
+        // constructor
         super.init(shapeType: .twoHorizontal, color: color)
     }
 }
@@ -387,10 +387,10 @@ class ThreeBlockShapeWithColor: BaseBlockShapeWithColor
         return [BlockCell(0, 0), BlockCell(0, 1), BlockCell(0, 2)]
     }
 
-    // sets up instance
+    // constructor
     init(color: SwiftUI.Color)
     {
-        // sets up instance
+        // constructor
         super.init(shapeType: .threeHorizontal, color: color)
     }
 }
@@ -403,10 +403,10 @@ class FourBlockShapeWithColor: BaseBlockShapeWithColor
         return [BlockCell(0, 0), BlockCell(0, 1), BlockCell(0, 2), BlockCell(0, 3)]
     }
 
-    // sets up instance
+    // constructor
     init(color: SwiftUI.Color)
     {
-        // sets up instance
+        // constructor
         super.init(shapeType: .fourHorizontal, color: color)
     }
 }
@@ -419,10 +419,10 @@ class FiveBlockShapeWithColor: BaseBlockShapeWithColor
         return [BlockCell(0, 0), BlockCell(0, 1), BlockCell(0, 2), BlockCell(0, 3), BlockCell(0, 4)]
     }
 
-    // sets up instance
+    // constructor
     init(color: SwiftUI.Color)
     {
-        // sets up instance
+        // constructor
         super.init(shapeType: .fiveHorizontal, color: color)
     }
 }
@@ -435,10 +435,10 @@ class LBlockShapeWithColor: BaseBlockShapeWithColor
         return [BlockCell(0, 0), BlockCell(1, 0), BlockCell(1, 1)]
     }
 
-    // sets up instance
+    // constructor
     init(color: SwiftUI.Color)
     {
-        // sets up instance
+        // constructor
         super.init(shapeType: .lShape, color: color)
     }
 }
@@ -451,10 +451,10 @@ class TBlockShapeWithColor: BaseBlockShapeWithColor
         return [BlockCell(0, 1), BlockCell(1, 0), BlockCell(1, 1), BlockCell(1, 2)]
     }
 
-    // sets up instance
+    // constructor
     init(color: SwiftUI.Color)
     {
-        // sets up instance
+        // constructor
         super.init(shapeType: .tShape, color: color)
     }
 }
@@ -467,10 +467,10 @@ class SquareBlockShapeWithColor: BaseBlockShapeWithColor
     }
 
 
-    // sets up instance
+    // constructor
     init(color: SwiftUI.Color)
     {
-        // sets up instance
+        // constructor
         super.init(shapeType: .square, color: color)
     }
 }
@@ -482,10 +482,10 @@ class ZBlockShapeWithColor: BaseBlockShapeWithColor
         return [BlockCell(0, 0), BlockCell(0, 1), BlockCell(1, 1), BlockCell(1, 2)]
     }
 
-    // sets up instance
+    // constructor
     init(color: SwiftUI.Color)
     {
-        // sets up instance
+        // constructor
         super.init(shapeType: .zShape, color: color)
     }
 }
@@ -497,10 +497,10 @@ class PlusBlockShapeWithColor: BaseBlockShapeWithColor
         return [BlockCell(0, 1), BlockCell(1, 0), BlockCell(1, 1), BlockCell(1, 2), BlockCell(2, 1)]
     }
 
-    // sets up instance
+    // constructor
     init(color: SwiftUI.Color)
     {
-        // sets up instance
+        // constructor
         super.init(shapeType: .plusShape, color: color)
     }
 }
@@ -513,10 +513,10 @@ class CornerBlockShapeWithColor: BaseBlockShapeWithColor
     }
 
 
-    // sets up instance
+    // constructor
     init(color: SwiftUI.Color)
     {
-        // sets up instance
+        // constructor
         super.init(shapeType: .corner, color: color)
     }
 }
@@ -528,10 +528,10 @@ class StepBlockShapeWithColor: BaseBlockShapeWithColor
         return [BlockCell(0, 0), BlockCell(1, 0), BlockCell(1, 1)]
     }
 
-    // sets up instance
+    // constructor
     init(color: SwiftUI.Color)
     {
-        // sets up instance
+        // constructor
         super.init(shapeType: .step, color: color)
     }
 }

@@ -50,33 +50,3 @@ enum Node: Identifiable, Hashable
         }
     }
 }
-
-
-struct Folder: Identifiable, Hashable
-{
-    let id: UUID
-    var name: String
-    var children: [Node]
-
-    // sets up instance
-    init(id: UUID = UUID(), name: String, children: [Node] = [])
-    {
-        self.id = id
-        self.name = name
-        self.children = children
-    }
-}
-
-
-struct FlashcardSet: Identifiable, Hashable
-{
-    let id: UUID
-    var name: String
-
-    // sets up instance
-    init(id: UUID = UUID(), name: String)
-    {
-        self.id = id
-        self.name = name
-    }
-}

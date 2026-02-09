@@ -5,7 +5,7 @@ import SQLite
 final class PerfectScoreAchievements: AchievementEvaluator
 {
     static let shared = PerfectScoreAchievements()
-    // sets up instance
+    // constructor
     private init() {}
 
     // handles

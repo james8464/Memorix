@@ -12,7 +12,7 @@ public struct AppSearchBar: SwiftUI.View
     private let onSelect: (SearchHit) -> Void
 
 
-    // sets up instance
+    // constructor
     public init(username: String? = nil, placeholder: String = AppSearchBarDefaults.placeholder, onSelect: @escaping (SearchHit) -> Void)
     {
         self.username = username

@@ -4,7 +4,7 @@ import SQLite
 final class AchievementsService
 {
     static let shared = AchievementsService()
-    // sets up instance
+    // constructor
     private init() {}
 
 

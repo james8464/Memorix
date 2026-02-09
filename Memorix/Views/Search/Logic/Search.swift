@@ -13,7 +13,7 @@ final class Search: ObservableObject
     private var indexBuilt: Bool = false
     private var debounceTimer: Timer? = nil
 
-    // sets up instance
+    // constructor
     init(username: String?)
     {
         self.username = username

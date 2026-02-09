@@ -12,7 +12,7 @@ class TicTacToeGameEngine: ObservableObject
     private var _gameMode: TicTacToeGameMode
 
 
-    // sets up instance
+    // constructor
     init(gameMode: TicTacToeGameMode = .playerVsPlayer)
     {
         _gameMode = gameMode

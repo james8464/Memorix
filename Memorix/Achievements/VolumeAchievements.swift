@@ -4,7 +4,7 @@ import SQLite
 final class VolumeAchievements: AchievementEvaluator
 {
     static let shared = VolumeAchievements()
-    // sets up instance
+    // constructor
     private init() {}
 
     // handles

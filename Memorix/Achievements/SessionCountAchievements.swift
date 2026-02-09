@@ -5,7 +5,7 @@ import SQLite
 final class SessionCountAchievements: AchievementEvaluator
 {
     static let shared = SessionCountAchievements()
-    // sets up instance
+    // constructor
     private init() {}
 
     // handles

@@ -16,7 +16,7 @@ final class TicTacToeStatsViewModel: ObservableObject
     private let loginPersistence = LoginPersistenceManager.shared
     private let tttDAO = TTTSessionDAO.shared
 
-    // sets up instance
+    // constructor
     init(selectedSetId: Int? = nil)
     {
         self.selectedSetId = selectedSetId

@@ -26,7 +26,7 @@ class BoardState
     private var grid: [[Color?]]
     private let gridSize = 10
 
-    // sets up instance
+    // constructor
     init(copying grid: [[Color?]])
     {
         // deep copy so original grid is not changed

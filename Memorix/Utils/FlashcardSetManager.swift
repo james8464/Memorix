@@ -27,7 +27,7 @@ struct FlashcardSetInfo: Identifiable, Hashable
 class FlashcardSetManager
 {
     static let shared = FlashcardSetManager()
-    // sets up instance
+    // constructor
     private init() {}
 
     // retrieves all flashcard sets for the current user

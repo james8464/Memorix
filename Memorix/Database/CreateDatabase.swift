@@ -183,7 +183,13 @@ public enum DatabaseManager
         // table: users
         let _createUsersSQL =
             """
-            CREATE TABLE IF NOT EXISTS users (id INTEGER PRIMARY KEY AUTOINCREMENT, username TEXT NOT NULL UNIQUE, password TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')), updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')));
+            CREATE TABLE IF NOT EXISTS users (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                username TEXT NOT NULL UNIQUE,
+                password TEXT NOT NULL,
+                created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+                updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+            );
 
             """
 
@@ -192,7 +198,15 @@ public enum DatabaseManager
         // table: folders
         let _createFoldersSQL =
             """
-            CREATE TABLE IF NOT EXISTS folders (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, name TEXT NOT NULL, parent_id INTEGER REFERENCES folders(id) ON DELETE CASCADE, created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')), updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')), UNIQUE(user_id, parent_id, name));
+            CREATE TABLE IF NOT EXISTS folders (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                name TEXT NOT NULL,
+                parent_id INTEGER REFERENCES folders(id) ON DELETE CASCADE,
+                created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+                updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+                UNIQUE(user_id, parent_id, name)
+            );
 
             """
 
@@ -201,7 +215,15 @@ public enum DatabaseManager
         // table: flashcard_sets
         let _createFlashcardSetsSQL =
             """
-            CREATE TABLE IF NOT EXISTS flashcard_sets (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, folder_id INTEGER REFERENCES folders(id) ON DELETE SET NULL, name TEXT NOT NULL, file_path TEXT NOT NULL UNIQUE, created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')), updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')));
+            CREATE TABLE IF NOT EXISTS flashcard_sets (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                folder_id INTEGER REFERENCES folders(id) ON DELETE SET NULL,
+                name TEXT NOT NULL,
+                file_path TEXT NOT NULL UNIQUE,
+                created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+                updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+            );
 
             """
 
@@ -214,7 +236,15 @@ public enum DatabaseManager
         // table: search_nodes
         let _createSearchNodesSQL =
             """
-            CREATE TABLE IF NOT EXISTS search_nodes (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, type TEXT NOT NULL CHECK (type IN ('folder','set')), name TEXT NOT NULL, keywords TEXT, created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')), updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')));
+            CREATE TABLE IF NOT EXISTS search_nodes (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                type TEXT NOT NULL CHECK (type IN ('folder','set')),
+                name TEXT NOT NULL,
+                keywords TEXT,
+                created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+                updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+            );
 
             """
 
@@ -223,7 +253,11 @@ public enum DatabaseManager
         // table: search_edges
         let _createSearchEdgesSQL =
             """
-            CREATE TABLE IF NOT EXISTS search_edges (parent_id INTEGER NOT NULL REFERENCES search_nodes(id) ON DELETE CASCADE, child_id INTEGER NOT NULL REFERENCES search_nodes(id) ON DELETE CASCADE, PRIMARY KEY (parent_id, child_id));
+            CREATE TABLE IF NOT EXISTS search_edges (
+                parent_id INTEGER NOT NULL REFERENCES search_nodes(id) ON DELETE CASCADE,
+                child_id INTEGER NOT NULL REFERENCES search_nodes(id) ON DELETE CASCADE,
+                PRIMARY KEY (parent_id, child_id)
+            );
 
             """
 
@@ -232,7 +266,14 @@ public enum DatabaseManager
         // table: flashcards
         let _createFlashcardsSQL =
             """
-            CREATE TABLE IF NOT EXISTS flashcards (id INTEGER PRIMARY KEY AUTOINCREMENT, set_id INTEGER NOT NULL REFERENCES flashcard_sets(id) ON DELETE CASCADE, term TEXT NOT NULL, definition TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')), updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')));
+            CREATE TABLE IF NOT EXISTS flashcards (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                set_id INTEGER NOT NULL REFERENCES flashcard_sets(id) ON DELETE CASCADE,
+                term TEXT NOT NULL,
+                definition TEXT NOT NULL,
+                created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+                updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+            );
 
             """
 
@@ -241,7 +282,19 @@ public enum DatabaseManager
         // table: flashcard_progress
         let _createUserFlashcardProgressSQL =
             """
-            CREATE TABLE IF NOT EXISTS flashcard_progress (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, flashcard_id INTEGER NOT NULL REFERENCES flashcards(id) ON DELETE CASCADE, last_reviewed_at TEXT, next_due_at TEXT, interval_days INTEGER DEFAULT 0, ease_factor REAL DEFAULT 2.5, streak INTEGER DEFAULT 0, total_attempts INTEGER DEFAULT 0, correct_attempts INTEGER DEFAULT 0, avg_difficulty REAL DEFAULT 0.0);
+            CREATE TABLE IF NOT EXISTS flashcard_progress (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                flashcard_id INTEGER NOT NULL REFERENCES flashcards(id) ON DELETE CASCADE,
+                last_reviewed_at TEXT,
+                next_due_at TEXT,
+                interval_days INTEGER DEFAULT 0,
+                ease_factor REAL DEFAULT 2.5,
+                streak INTEGER DEFAULT 0,
+                total_attempts INTEGER DEFAULT 0,
+                correct_attempts INTEGER DEFAULT 0,
+                avg_difficulty REAL DEFAULT 0.0
+            );
 
             """
 
@@ -250,7 +303,28 @@ public enum DatabaseManager
         // table: set_progress
         let _createUserSetProgressSQL =
             """
-            CREATE TABLE IF NOT EXISTS set_progress (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, set_id INTEGER NOT NULL REFERENCES flashcard_sets(id) ON DELETE CASCADE, last_reviewed_at TEXT, total_attempts INTEGER DEFAULT 0, correct_attempts INTEGER DEFAULT 0, avg_difficulty REAL DEFAULT 0.0, cards_due_today INTEGER DEFAULT 0, avg_time_taken_flashcardReview REAL DEFAULT 0.0, avg_time_taken_quiz REAL DEFAULT 0.0, user_theta REAL DEFAULT 0.0, avg_time_taken_blocks REAL DEFAULT 0.0, avg_time_taken_ML REAL DEFAULT 0.0, avg_time_taken_TicTacToe REAL DEFAULT 0.0, sessions_count_flashcardReview INTEGER DEFAULT 0, sessions_count_quiz INTEGER DEFAULT 0, sessions_count_blocks INTEGER DEFAULT 0, sessions_count_ML INTEGER DEFAULT 0, sessions_count_TicTacToe INTEGER DEFAULT 0, UNIQUE(user_id, set_id));
+            CREATE TABLE IF NOT EXISTS set_progress (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                set_id INTEGER NOT NULL REFERENCES flashcard_sets(id) ON DELETE CASCADE,
+                last_reviewed_at TEXT,
+                total_attempts INTEGER DEFAULT 0,
+                correct_attempts INTEGER DEFAULT 0,
+                avg_difficulty REAL DEFAULT 0.0,
+                cards_due_today INTEGER DEFAULT 0,
+                avg_time_taken_flashcardReview REAL DEFAULT 0.0,
+                avg_time_taken_quiz REAL DEFAULT 0.0,
+                user_theta REAL DEFAULT 0.0,
+                avg_time_taken_blocks REAL DEFAULT 0.0,
+                avg_time_taken_ML REAL DEFAULT 0.0,
+                avg_time_taken_TicTacToe REAL DEFAULT 0.0,
+                sessions_count_flashcardReview INTEGER DEFAULT 0,
+                sessions_count_quiz INTEGER DEFAULT 0,
+                sessions_count_blocks INTEGER DEFAULT 0,
+                sessions_count_ML INTEGER DEFAULT 0,
+                sessions_count_TicTacToe INTEGER DEFAULT 0,
+                UNIQUE(user_id, set_id)
+            );
 
             """
 
@@ -267,7 +341,16 @@ public enum DatabaseManager
         // table: ladder_sessions
         let _createLadderSessionsSQL =
             """
-            CREATE TABLE IF NOT EXISTS ladder_sessions (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, set_id INTEGER NOT NULL REFERENCES flashcard_sets(id) ON DELETE CASCADE, started_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')), ended_at TEXT, total_rounds INTEGER DEFAULT 0, highest_level_reached INTEGER DEFAULT 1, total_score REAL DEFAULT 0.0);
+            CREATE TABLE IF NOT EXISTS ladder_sessions (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                set_id INTEGER NOT NULL REFERENCES flashcard_sets(id) ON DELETE CASCADE,
+                started_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+                ended_at TEXT,
+                total_rounds INTEGER DEFAULT 0,
+                highest_level_reached INTEGER DEFAULT 1,
+                total_score REAL DEFAULT 0.0
+            );
 
             """
 
@@ -276,7 +359,18 @@ public enum DatabaseManager
         // table: ladder_rounds
         let _createLadderRoundsSQL =
             """
-            CREATE TABLE IF NOT EXISTS ladder_rounds (id INTEGER PRIMARY KEY AUTOINCREMENT, session_id INTEGER NOT NULL REFERENCES ladder_sessions(id) ON DELETE CASCADE, level INTEGER NOT NULL, started_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')), ended_at TEXT, accuracy REAL DEFAULT 0.0, avg_response_time_seconds REAL DEFAULT 0.0, cards_answered INTEGER DEFAULT 0, cards_correct INTEGER DEFAULT 0, result TEXT DEFAULT 'hold');
+            CREATE TABLE IF NOT EXISTS ladder_rounds (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                session_id INTEGER NOT NULL REFERENCES ladder_sessions(id) ON DELETE CASCADE,
+                level INTEGER NOT NULL,
+                started_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+                ended_at TEXT,
+                accuracy REAL DEFAULT 0.0,
+                avg_response_time_seconds REAL DEFAULT 0.0,
+                cards_answered INTEGER DEFAULT 0,
+                cards_correct INTEGER DEFAULT 0,
+                result TEXT DEFAULT 'hold'
+            );
 
             """
 
@@ -323,7 +417,16 @@ public enum DatabaseManager
         // table: ladder_round_items
         let _createLadderRoundItemsSQL =
             """
-            CREATE TABLE IF NOT EXISTS ladder_round_items (id INTEGER PRIMARY KEY AUTOINCREMENT, round_id INTEGER NOT NULL REFERENCES ladder_rounds(id) ON DELETE CASCADE, flashcard_id INTEGER REFERENCES flashcards(id) ON DELETE SET NULL, response_time_seconds REAL DEFAULT 0.0, is_correct INTEGER DEFAULT 0, difficulty REAL DEFAULT 0.0, sm2_quality_q INTEGER DEFAULT 0, submitted_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')));
+            CREATE TABLE IF NOT EXISTS ladder_round_items (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                round_id INTEGER NOT NULL REFERENCES ladder_rounds(id) ON DELETE CASCADE,
+                flashcard_id INTEGER REFERENCES flashcards(id) ON DELETE SET NULL,
+                response_time_seconds REAL DEFAULT 0.0,
+                is_correct INTEGER DEFAULT 0,
+                difficulty REAL DEFAULT 0.0,
+                sm2_quality_q INTEGER DEFAULT 0,
+                submitted_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+            );
 
             """
 
@@ -339,7 +442,16 @@ public enum DatabaseManager
         // table: ttt_sessions
         let _createTTTSessionsSQL =
             """
-            CREATE TABLE IF NOT EXISTS ttt_sessions (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, set_id INTEGER NOT NULL REFERENCES flashcard_sets(id) ON DELETE CASCADE, started_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')), ended_at TEXT, total_games INTEGER DEFAULT 0, last_ai_depth INTEGER, last_ai_tau REAL);
+            CREATE TABLE IF NOT EXISTS ttt_sessions (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                set_id INTEGER NOT NULL REFERENCES flashcard_sets(id) ON DELETE CASCADE,
+                started_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+                ended_at TEXT,
+                total_games INTEGER DEFAULT 0,
+                last_ai_depth INTEGER,
+                last_ai_tau REAL
+            );
 
             """
 
@@ -348,7 +460,19 @@ public enum DatabaseManager
         // table: ttt_games
         let _createTTTGamesSQL =
             """
-            CREATE TABLE IF NOT EXISTS ttt_games (id INTEGER PRIMARY KEY AUTOINCREMENT, session_id INTEGER NOT NULL REFERENCES ttt_sessions(id) ON DELETE CASCADE, started_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')), ended_at TEXT, result TEXT NOT NULL CHECK (result IN ('win','loss','draw')), ai_depth INTEGER NOT NULL, ai_tau REAL NOT NULL, human_accuracy REAL, avg_q_time REAL, moves_total INTEGER, remediation_count INTEGER DEFAULT 0);
+            CREATE TABLE IF NOT EXISTS ttt_games (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                session_id INTEGER NOT NULL REFERENCES ttt_sessions(id) ON DELETE CASCADE,
+                started_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+                ended_at TEXT,
+                result TEXT NOT NULL CHECK (result IN ('win','loss','draw')),
+                ai_depth INTEGER NOT NULL,
+                ai_tau REAL NOT NULL,
+                human_accuracy REAL,
+                avg_q_time REAL,
+                moves_total INTEGER,
+                remediation_count INTEGER DEFAULT 0
+            );
 
             """
 
@@ -362,7 +486,20 @@ public enum DatabaseManager
         // table: blocks_sessions
         let _createBlocksSessionsSQL =
             """
-            CREATE TABLE IF NOT EXISTS blocks_sessions (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, set_id INTEGER NOT NULL REFERENCES flashcard_sets(id) ON DELETE CASCADE, started_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')), ended_at TEXT, score INTEGER DEFAULT 0, blocks_placed INTEGER DEFAULT 0, lines_cleared INTEGER DEFAULT 0, hints_used INTEGER DEFAULT 0, questions_correct INTEGER DEFAULT 0, questions_total INTEGER DEFAULT 0, placement_data TEXT);
+            CREATE TABLE IF NOT EXISTS blocks_sessions (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                set_id INTEGER NOT NULL REFERENCES flashcard_sets(id) ON DELETE CASCADE,
+                started_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+                ended_at TEXT,
+                score INTEGER DEFAULT 0,
+                blocks_placed INTEGER DEFAULT 0,
+                lines_cleared INTEGER DEFAULT 0,
+                hints_used INTEGER DEFAULT 0,
+                questions_correct INTEGER DEFAULT 0,
+                questions_total INTEGER DEFAULT 0,
+                placement_data TEXT
+            );
 
             """
 
@@ -428,7 +565,19 @@ public enum DatabaseManager
         // table: quiz_sessions
         let _createQuizSessionsSQL =
             """
-            CREATE TABLE IF NOT EXISTS quiz_sessions (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, set_id INTEGER NOT NULL REFERENCES flashcard_sets(id) ON DELETE CASCADE, started_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')), ended_at TEXT, duration_sec INTEGER, questions_total INTEGER NOT NULL DEFAULT 0, questions_correct INTEGER NOT NULL DEFAULT 0, mode TEXT NOT NULL DEFAULT 'multiple_choice', almost_accepted INTEGER NOT NULL DEFAULT 0, typed_answers INTEGER NOT NULL DEFAULT 0);
+            CREATE TABLE IF NOT EXISTS quiz_sessions (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                set_id INTEGER NOT NULL REFERENCES flashcard_sets(id) ON DELETE CASCADE,
+                started_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+                ended_at TEXT,
+                duration_sec INTEGER,
+                questions_total INTEGER NOT NULL DEFAULT 0,
+                questions_correct INTEGER NOT NULL DEFAULT 0,
+                mode TEXT NOT NULL DEFAULT 'multiple_choice',
+                almost_accepted INTEGER NOT NULL DEFAULT 0,
+                typed_answers INTEGER NOT NULL DEFAULT 0
+            );
 
             """
 
@@ -442,7 +591,19 @@ public enum DatabaseManager
         // table: flashcard_review_sessions
         let _createFRSessionsSQL =
             """
-            CREATE TABLE IF NOT EXISTS flashcard_review_sessions (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, set_id INTEGER NOT NULL REFERENCES flashcard_sets(id) ON DELETE CASCADE, started_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')), ended_at TEXT, duration_sec INTEGER, cards_reviewed INTEGER NOT NULL DEFAULT 0, correct INTEGER NOT NULL DEFAULT 0, incorrect INTEGER NOT NULL DEFAULT 0, avg_difficulty REAL DEFAULT 0.0, scheduled_tomorrow INTEGER NOT NULL DEFAULT 0);
+            CREATE TABLE IF NOT EXISTS flashcard_review_sessions (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                set_id INTEGER NOT NULL REFERENCES flashcard_sets(id) ON DELETE CASCADE,
+                started_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+                ended_at TEXT,
+                duration_sec INTEGER,
+                cards_reviewed INTEGER NOT NULL DEFAULT 0,
+                correct INTEGER NOT NULL DEFAULT 0,
+                incorrect INTEGER NOT NULL DEFAULT 0,
+                avg_difficulty REAL DEFAULT 0.0,
+                scheduled_tomorrow INTEGER NOT NULL DEFAULT 0
+            );
 
             """
 
@@ -456,7 +617,18 @@ public enum DatabaseManager
         // table: achievements
         let _createAchievementsSQL =
             """
-            CREATE TABLE IF NOT EXISTS achievements (id INTEGER PRIMARY KEY AUTOINCREMENT, key TEXT NOT NULL UNIQUE, title TEXT NOT NULL, description TEXT NOT NULL, icon TEXT NOT NULL, points INTEGER NOT NULL DEFAULT 0, category TEXT NOT NULL, is_hidden INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')), updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')));
+            CREATE TABLE IF NOT EXISTS achievements (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                key TEXT NOT NULL UNIQUE,
+                title TEXT NOT NULL,
+                description TEXT NOT NULL,
+                icon TEXT NOT NULL,
+                points INTEGER NOT NULL DEFAULT 0,
+                category TEXT NOT NULL,
+                is_hidden INTEGER NOT NULL DEFAULT 0,
+                created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+                updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+            );
 
             """
 
@@ -465,7 +637,12 @@ public enum DatabaseManager
         // table: user_achievements
         let _createUserAchievementsSQL =
             """
-            CREATE TABLE IF NOT EXISTS user_achievements (user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, achievement_id INTEGER NOT NULL REFERENCES achievements(id) ON DELETE CASCADE, unlocked_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')), PRIMARY KEY (user_id, achievement_id));
+            CREATE TABLE IF NOT EXISTS user_achievements (
+                user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                achievement_id INTEGER NOT NULL REFERENCES achievements(id) ON DELETE CASCADE,
+                unlocked_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+                PRIMARY KEY (user_id, achievement_id)
+            );
 
             """
 
@@ -477,7 +654,15 @@ public enum DatabaseManager
         // table: locked_items
         let _createLockedItemsSQL =
             """
-            CREATE TABLE IF NOT EXISTS locked_items (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, item_type TEXT NOT NULL CHECK (item_type IN ('set','folder')), item_name TEXT NOT NULL, password_hash TEXT NOT NULL, locked_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')), UNIQUE(user_id, item_type, item_name));
+            CREATE TABLE IF NOT EXISTS locked_items (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                item_type TEXT NOT NULL CHECK (item_type IN ('set','folder')),
+                item_name TEXT NOT NULL,
+                password_hash TEXT NOT NULL,
+                locked_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+                UNIQUE(user_id, item_type, item_name)
+            );
 
             """
 

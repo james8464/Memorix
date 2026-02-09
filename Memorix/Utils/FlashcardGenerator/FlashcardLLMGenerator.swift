@@ -23,7 +23,7 @@ class FlashcardLLMGenerator
     public var isDownloading: Bool = false
     public static let shared = FlashcardLLMGenerator()
 
-    // sets up instance
+    // constructor
     private init() {}
 
     // create flashcards from text input

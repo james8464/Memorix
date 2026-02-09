@@ -4,7 +4,7 @@ import SQLite
 final class ScoreAchievements: AchievementEvaluator
 {
     static let shared = ScoreAchievements()
-    // sets up instance
+    // constructor
     private init() {}
 
     // handles

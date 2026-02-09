@@ -1,6 +1,6 @@
 # 5. Technical Solution
 
-The Memorix application is implemented in Swift for macOS, utilising SwiftUI for the user interface, SQLite3 for persistent data storage, and MLX (Machine Learning eXchange) for AI-assisted answer verification. This section provides detailed evidence of the technical implementation, focusing on the algorithms, data structures, and programming techniques that demonstrate sophisticated technical complexity. The solution implements advanced algorithms, sophisticated data structures, a well-designed database model, effective abstraction and modularity, and comprehensive robustness measures.
+The Memorix application is implemented in Swift for macOS, using SQLite3 for persistent data storage and MLX (Machine Learning eXchange) for AI-assisted answer verification. This section provides detailed evidence of the technical implementation, focusing on the algorithms, data structures, and programming techniques that demonstrate sophisticated technical complexity. The solution implements advanced algorithms, sophisticated data structures, a well-designed database model, effective abstraction and modularity, and comprehensive robustness measures.
 
 ## 5.1 Technical Complexity and Skills
 
@@ -13,7 +13,7 @@ Below is a table of technical complexity and skills from an object-oriented prog
 
 • **Encapsulation** | Almost all classes in the solution are fully encapsulated, meaning internal data and implementation details are kept private and accessed only through public methods or properties. This design choice prevents variables from being unexpectedly modified and ensures data integrity. For example, the `TTTAIEngine` class maintains a private `_transpositionCache` property (`Memorix/Game Modes/TicTacToe/Logic/TTTAI.swift`, line 6) that cannot be directly accessed from outside the class. Similarly, `SM2Scheduler` uses private extension methods such as `computeDueScore()` and `parseISO()` (`Memorix/Spaced Repetition Algorithm/SM2Scheduler.swift`, lines 509 and 553) to hide implementation details while exposing only the necessary public interface.
 
-• **Access Specifiers** | The solution makes extensive use of Swift's access control modifiers (private, fileprivate, and public) to control how classes, methods, and properties can be accessed. Private properties prevent external code from directly modifying internal state, as demonstrated in the `QuizViewModel` class where game state such as question order and user selections are kept private (`Memorix/Game Modes/Quiz/Logic/QuizState.swift`, lines 42-43). Public interfaces expose only the functionality that external code needs, creating a clear contract between different parts of the system.
+• **Access Specifiers** | The solution makes extensive use of Swift's access control modifiers (private, fileprivate, and public) to control how classes, methods, and properties can be accessed. Private properties prevent external code from directly modifying internal state, as demonstrated in the `TTTAIEngine` class where `_transpositionCache` is kept private (`Memorix/Game Modes/TicTacToe/Logic/TTTAI.swift`, line 6). Public interfaces expose only the functionality that external code needs, creating a clear contract between different parts of the system.
 
 • **Abstraction** | Protocols are used extensively to create abstractions without requiring inheritance. This approach allows different implementations to be used interchangeably while maintaining a consistent interface. The `SpacedRepetitionAlgorithm` protocol (`Memorix/Spaced Repetition Algorithm/SpacedRepetition.swift`, protocol at line 100) defines the interface for spaced repetition implementations, enabling the system to support different algorithms in the future. Similarly, the `EvaluateMove` protocol (`Memorix/Game Modes/Blocks/Logic/BlocksHintSystem.swift`, protocol at line 4) enables different evaluation strategies to be used in the Blocks game hint system without modifying the core hint logic.
 
@@ -23,10 +23,10 @@ Below is a table of technical complexity and skills from an object-oriented prog
 
 • **Structs** | Value types implemented as structs are used for data models and stateless utilities where value semantics are appropriate. The `PasswordHash` struct (`Memorix/Utils/PasswordHash.swift`) provides static methods for password hashing without maintaining any state. The `AdaptiveCardSelector` struct (`Memorix/Game Modes/AdaptiveCardSelector.swift`) performs card selection calculations without storing instance data. The `ItemLockManager` struct (`Memorix/Utils/ItemLockManager.swift`) provides utility functions for item locking. Using structs for these purposes ensures that data is copied rather than shared, preventing unexpected mutations.
 
-• **Composition** | Composition is demonstrated through strong ownership relationships where contained objects cannot exist independently of their container. One example is `QuizViewModel` (`Memorix/Game Modes/Quiz/Logic/QuizState.swift`, class `QuizViewModel`) storing instances of `Flashcard` in its `questionOrder` array (line 42) and `userSelections` array (line 43). If the `QuizViewModel` was destroyed, then these stored flashcards and selections would also be destroyed. The `TTTAIEngine` class (`Memorix/Game Modes/TicTacToe/Logic/TTTAI.swift`, class `TTTAIEngine`) stores a `_transpositionCache` dictionary (line 6) containing `TranspositionEntry` instances. If `TTTAIEngine` was destroyed, the cache entries would also be destroyed. This composition approach provides greater flexibility than inheritance and avoids deep class hierarchies.
+• **Composition** | Composition is demonstrated through strong ownership relationships where contained objects cannot exist independently of their container. The `TTTAIEngine` class (`Memorix/Game Modes/TicTacToe/Logic/TTTAI.swift`, class `TTTAIEngine`) stores a `_transpositionCache` dictionary (line 6) containing `TranspositionEntry` instances. If `TTTAIEngine` was destroyed, the cache entries would also be destroyed. The `HintEngine` class (`Memorix/Game Modes/Blocks/Logic/BlocksHintSystem.swift`, class `HintEngine` at line 135) stores evaluator instances in its `evaluators` collection (line 137), and those composed strategy objects are managed through the engine's lifecycle. This composition approach provides greater flexibility than inheritance and avoids deep class hierarchies.
 
 
-• **Static Methods** | Utility functions that don't require instance state are implemented as static methods, allowing them to be called without creating an object. The `PasswordHash` struct provides static methods `hash()` and `verify()` (`Memorix/Utils/PasswordHash.swift`) for password operations. The `MarkupParser` class uses static methods like `parseSavedMarkup()` (`Memorix/Utils/MarkupParser.swift`) to parse markup text. The `ImportCardsParser` struct provides a static `parse()` method (`Memorix/Views/New Set/Logic/ImportCardsParser.swift`) for parsing imported card data. Using static methods for utilities makes it clear that no instance state is required and prevents unnecessary object creation.
+• **Static Methods** | Utility functions that don't require instance state are implemented as static methods, allowing them to be called without creating an object. The `PasswordHash` struct provides static methods `hash()` and `verify()` (`Memorix/Utils/PasswordHash.swift`) for password operations. The `MarkupParser` class uses static methods like `parseSavedMarkup()` (`Memorix/Utils/MarkupParser.swift`) to parse markup text. Using static methods for utilities makes it clear that no instance state is required and prevents unnecessary object creation.
 
 
 • **Instantiation** | Objects are created through initialiser methods (`init`) that set up the initial state of instances. Every class and struct in the solution defines one or more initialisers to ensure objects are properly configured when created. For example, the `TTTAIEngine` class (`Memorix/Game Modes/TicTacToe/Logic/TTTAI.swift`, class `TTTAIEngine` at line 3) uses an initialiser to set up the transposition cache and other internal state. The `BlockCell` struct (`Memorix/Game Modes/Blocks/Logic/Block shapes.swift`, struct `BlockCell` at line 81) uses an initialiser to set row and column values. Initialisers ensure that objects are always in a valid state when created, preventing errors from uninitialised properties.
@@ -34,7 +34,7 @@ Below is a table of technical complexity and skills from an object-oriented prog
 • **Inheritance** | Class inheritance is used to create specialised classes that extend base classes, inheriting their properties and methods while adding or modifying functionality. The `BaseEvaluator` class (`Memorix/Game Modes/Blocks/Logic/BlocksHintSystem.swift`, class `BaseEvaluator` at line 12) serves as a base class for evaluation strategies, and specialised evaluators such as `LineClearingEvaluator` (line 35), `SpaceEfficiencyEvaluator` (line 63), and `FutureMovesEvaluator` (line 89) inherit from it. Similarly, the `BaseBlockShape` class (`Memorix/Game Modes/Blocks/Logic/Block shapes.swift`, class `BaseBlockShape` at line 111) is inherited by specific block shape classes like `SingleBlock` (line 138), `TwoBlockShape` (line 153), and `ThreeBlockShape` (line 169). Inheritance enables code reuse by allowing child classes to inherit common functionality from parent classes while specialising behaviour for specific use cases.
 
 
-• **Aggregation** | Aggregation is demonstrated through relationships where objects are stored in collections but can exist independently of their container. The `HintEngine` class (`Memorix/Game Modes/Blocks/Logic/BlocksHintSystem.swift`, class `HintEngine` at line 135) stores an array of `EvaluateMove` instances in its `evaluators` property (line 137). These evaluator objects can exist independently and are created separately before being added to the array. The `BlocksView` struct (`Memorix/Game Modes/Blocks/UI/BlocksView.swift`, struct `BlocksView` at line 5) stores an array of `BlockShape` instances in its `availableBlocks` property (line 24). These block shapes are created independently and can be moved between different containers. Aggregation allows objects to be shared and reused across different contexts, providing flexibility in how objects are organised and managed.
+• **Aggregation** | Aggregation is demonstrated through relationships where objects are stored in collections but can exist independently of their container. The `HintEngine` class (`Memorix/Game Modes/Blocks/Logic/BlocksHintSystem.swift`, class `HintEngine` at line 135) stores an array of `EvaluateMove` instances in its `evaluators` property (line 137). These evaluator objects can exist independently and are created separately before being added to the array. Aggregation allows objects to be shared and reused across different contexts, providing flexibility in how objects are organised and managed.
 
 • **Private Methods** | Private methods are used to encapsulate implementation details and helper functions that should not be part of the public interface. The `TTTAIEngine` class (`Memorix/Game Modes/TicTacToe/Logic/TTTAI.swift`, class `TTTAIEngine` at line 3) uses private methods such as `minimaxScore()` (line 137), `selectMoveWithTemperature()` (line 229), and `staticEvaluation()` (line 310) to hide the complexity of the AI algorithm from external code. The `SM2Scheduler` class (`Memorix/Spaced Repetition Algorithm/SM2Scheduler.swift`, class `SM2Scheduler` at line 4) uses private extension methods like `computeDueScore()` (line 509) and `parseISO()` (line 553) to encapsulate helper logic. Private methods improve code organisation by separating public interfaces from internal implementation details, making the codebase easier to understand and maintain.
 
@@ -94,14 +94,14 @@ Below is a table of complex user-defined algorithms within Memorix which carry o
 
 • **`calculateConsecutiveDays()`** | This method calculates the user's current streak by determining how many consecutive days they have completed study sessions. The method takes a set of active days (dates when sessions were completed) and iterates backwards from today, counting consecutive days until a gap is found. The algorithm handles timezone differences by normalising all dates to UTC start-of-day, ensuring consistent comparison regardless of when sessions were completed during the day. The method correctly handles edge cases such as multiple sessions per day (counted as one day) and gaps in activity (streak resets). This date arithmetic enables accurate streak tracking across multiple game modes. Implemented in `StreakTracker` class (`Memorix/Utils/StreakTracker.swift`, method `calculateConsecutiveDays(from:)` at line 119).
 
-• **`parseSavedMarkup()`** | This method implements a state machine-based parser that converts markdown and HTML markup into SwiftUI `AttributedString` with proper formatting. The parser processes characters sequentially, maintaining state for current formatting (bold, italic, underline, highlight colour, etc.). The parser handles nested tags, escaped characters, HTML entities, and attribute extraction. When formatting tags are encountered, the current text buffer is flushed with the current formatting applied, then the formatting state is updated. This character-by-character approach enables accurate parsing of complex markup with nested tags and escaped characters, producing properly formatted text for display. Implemented in `MarkupParser` class (`Memorix/Utils/MarkupParser.swift`, method `parseSavedMarkup()` at line 19).
+• **`parseSavedMarkup()`** | This method implements a state machine-based parser that converts markdown and HTML markup into `AttributedString` with proper formatting. The parser processes characters sequentially, maintaining state for current formatting (bold, italic, underline, highlight colour, etc.). The parser handles nested tags, escaped characters, HTML entities, and attribute extraction. When formatting tags are encountered, the current text buffer is flushed with the current formatting applied, then the formatting state is updated. This character-by-character approach enables accurate parsing of complex markup with nested tags and escaped characters, producing properly formatted text for display. Implemented in `MarkupParser` class (`Memorix/Utils/MarkupParser.swift`, method `parseSavedMarkup()` at line 19).
 
 • **`gatherFacts()`** | This method efficiently gathers lightweight statistics from multiple session tables using SQL scalar functions. The method executes multiple SQL queries to collect session counts, accuracy metrics, volume metrics, and other facts needed for achievement evaluation. Each query uses parameterised statements and returns a single scalar value (count, average, maximum), avoiding the need for expensive joins or full table scans. The gathered facts are stored in an `AchievementFacts` struct, which is then passed to individual achievement evaluators. This approach enables efficient achievement checking without loading large amounts of data into memory. Implemented in `AchievementsService` class (`Memorix/Achievements/AchievementsService.swift`, method `gatherFacts()` at line 235).
 
 
 • **`lockFolderRecursively()`** | This method implements recursive folder traversal to lock a folder and all its children (subfolders and sets) with the same password. The method uses `FileManager.enumerator` to traverse the folder hierarchy, finding all subfolders and sets within the target folder. Each discovered item is then locked in the database with the same password hash. This recursive approach ensures that locking a parent folder automatically protects all its contents, providing a convenient way to protect entire folder hierarchies without manually locking each item. The method handles edge cases such as hidden files and user settings files, which are skipped during traversal. Implemented in `ItemLockManager` struct (`Memorix/Utils/ItemLockManager.swift`, method `lockFolderRecursively()` at line 220).
 
-• **`updateAverageResponseTime()`** | This method implements incremental running average calculation, updating the average session duration without storing all individual session times. The method uses the formula `new_avg = ((old_avg * old_count) + new_value) / (old_count + 1)`, which mathematically produces the same result as calculating the average from all values but requires only the current average and count to be stored. This approach is memory-efficient and enables real-time average updates without the overhead of maintaining a list of all session durations. The method handles the initial case (count = 0) separately and updates both the average and count atomically in the database. Implemented in `GameSessionTracker` class (`Memorix/Game Modes/GameSessionTracker.swift`, method `updateAverageResponseTime()` at line 77).
+• **`updateAverageResponseTime()`** | This method implements incremental running average calculation, updating the average session duration without storing all individual session times. The method uses the formula `new_avg = ((old_avg * old_count) + new_value) / (old_count + 1)`, which mathematically produces the same result as calculating the average from all values but requires only the current average and count to be stored. This approach is memory-efficient and enables real-time average updates without the overhead of maintaining a list of all session durations. The method handles the initial case (count = 0) separately and updates both the average and count atomically in the database. Implemented in `GameSessionTracker` class (`Memorix/Game Modes/GameSessionTracker.swift`, method `updateAverageResponseTime()` at line 68).
 
 • **`rankSetsForUser()`** | This method ranks flashcard sets by aggregating urgency scores across all cards in each set. The method queries all progress records for the user, calculates an urgency score for each card based on its due date, and accumulates these scores by set using a dictionary. Cards without due dates receive maximum urgency to ensure they are reviewed, while future-due cards receive decreasing urgency based on days until due. The sets are then sorted by aggregated score using bubble sort, with set ID as a tie-breaker. This aggregation enables efficient set-level prioritisation, helping users identify which sets need the most attention. Implemented in `SM2Scheduler` class (`Memorix/Spaced Repetition Algorithm/SM2Scheduler.swift`, method `rankSetsForUser(userId:)` at line 393).
 
@@ -290,6 +290,7 @@ Code (paste below):
 
 [PASTE CODE SNIPPET HERE]
 
+
 ---
 
 **Type A — ACID Transaction Management**
@@ -326,6 +327,7 @@ Code (paste below):
 [PASTE CODE SNIPPET HERE]
 
 ---
+
 
 ### Type B Evidence (Medium Complexity)
 
@@ -379,15 +381,14 @@ Code (paste below):
 ---
 
 
-**Type B — ViewModel and View Separation**
+**Type B — Quiz State Management**
 
-What it does (1 sentence): Demonstrates clear separation where QuizViewModel encapsulates game logic and state management in Logic files, while QuizView contains SwiftUI presentation code.
+What it does (1 sentence): Manages quiz session state, question order, and scoring logic within dedicated logic files.
 
-Why it is Type B (1 sentence referencing Group B skills): Features simple data structures (arrays, dictionaries for state) and simple user-defined algorithms (state management and UI binding).
+Why it is Type B (1 sentence referencing Group B skills): Features simple data structures (arrays, dictionaries for state) and simple user-defined algorithms (state transitions and score updates).
 
-Code location to paste from: Memorix/Game Modes/Quiz/Logic/QuizState.swift (lines 7-78 for QuizViewModel state), Memorix/Game Modes/Quiz/UI/QuizView.swift (lines 5-779 for QuizView)
+Code location to paste from: Memorix/Game Modes/Quiz/Logic/QuizState.swift (lines 7-78)
 This code manages quiz state, question selection, and scoring during a session.
-This code presents the quiz UI and routes user input into the view model.
 
 Code (paste below):
 
@@ -395,22 +396,7 @@ Code (paste below):
 
 ---
 
-**Type B — Game Logic Separation (Flashcard Review)**
 
-What it does (1 sentence): Separates Flashcard Review game mode into Logic folder files for business rules and FlashcardReviewView.swift for SwiftUI presentation.
-
-Why it is Type B (1 sentence referencing Group B skills): Features simple user-defined algorithms (navigation, scoring, session management) and simple data structures (arrays for card management).
-
-
-Code location to paste from: Memorix/Game Modes/Flashcard Review/Logic/FRNavigation.swift (lines 1-38), Memorix/Game Modes/Flashcard Review/Logic/FRProgress.swift (lines 1-143), Memorix/Game Modes/Flashcard Review/Logic/FRSessionCommit.swift (lines 1-228), Memorix/Game Modes/Flashcard Review/UI/FlashcardReviewView.swift (lines 1-737)
-This code manages flashcard review state and records user feedback for scheduling.
-This code presents the flashcard review UI and drives the session flow.
-
-Code (paste below):
-
-[PASTE CODE SNIPPET HERE]
-
----
 
 **Type B — Set Persistence and File Management**
 
@@ -451,7 +437,7 @@ Code (paste below):
 
 **Type B — Markup Parser**
 
-What it does (1 sentence): Converts markdown and HTML markup into SwiftUI AttributedString with proper formatting using a state machine-based parser.
+What it does (1 sentence): Converts markdown and HTML markup into AttributedString with proper formatting using a state machine-based parser.
 
 Why it is Type B (1 sentence referencing Group B skills): Features simple user-defined algorithms (character-by-character parsing) and simple data structures (state tracking with variables).
 
@@ -476,9 +462,9 @@ What it does (1 sentence): Defines core data models including Flashcard, Flashca
 
 Why it is Type C (1 sentence referencing Group C skills): Features simple data structures (structs with basic properties) and simple data model (flat or shallow relationships).
 
-Code location to paste from: Memorix/Game Modes/Quiz/Logic/QuizModels.swift (lines 16-57 for Flashcard), Memorix/Views/All Sets/Logic/AllSetsModels.swift (lines 55-82 for Folder and FlashcardSet)
+Code location to paste from: Memorix/Utils/GeneralModels.swift (lines 4-75 for Flashcard, Folder, FlashcardSet)
 This code defines the flashcard model used across game modes and saving.
-This code defines the folder and set models used for hierarchical navigation in All Sets.
+This code defines folder and set models used for hierarchical set organisation.
 
 
 Code (paste below):
@@ -497,7 +483,7 @@ What it does (1 sentence): Defines session models for each game mode (QuizSessio
 Why it is Type C (1 sentence referencing Group C skills): Features simple data structures (structs with basic properties) and simple data model (flat session records).
 
 
-Code location to paste from: Memorix/Game Modes/Quiz/Logic/QuizModels.swift (lines 60-107), Memorix/Game Modes/Memory Ladder/Logic/MLModels.swift (lines 169-226)
+Code location to paste from: Memorix/Game Modes/Quiz/Logic/QuizModels.swift (lines 4-51), Memorix/Game Modes/Memory Ladder/Logic/MLModels.swift (lines 169-226)
 This code defines quiz model types that store per-session metrics used in analytics.
 This code defines memory ladder model types that store per-round metrics used in analytics.
 

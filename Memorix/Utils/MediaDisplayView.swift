@@ -26,7 +26,7 @@ struct MediaDisplayView: View {
         case image, audio, video
     }
 
-    // sets up instance
+    // constructor
     init(mediaPath: String?, context: MediaContext) {
         self.mediaPath = mediaPath
         self.context = context

@@ -4,7 +4,7 @@ import SQLite
 final class StreakAchievements: AchievementEvaluator
 {
     static let shared = StreakAchievements()
-    // sets up instance
+    // constructor
     private init() {}
 
     // handles

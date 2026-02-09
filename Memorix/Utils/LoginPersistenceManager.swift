@@ -16,7 +16,7 @@ final class LoginPersistenceManager: ObservableObject
     // token validity window
     private static let tokenExpirationTime: TimeInterval = 30 * 24 * 60 * 60
 
-    // sets up instance
+    // constructor
     private init()
     {
         // resolve application support directory

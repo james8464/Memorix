@@ -17,7 +17,7 @@ enum LadderPersistenceError: Error
 final class LadderSessionDao
 {
     static let shared = LadderSessionDao()
-    // sets up instance
+    // constructor
     private init()
     {
     }

@@ -13,7 +13,7 @@ class RecordBlockPlacements
         var count: Int
         var blockTypes: [BlockShapeType: Int]
 
-        // sets up instance
+        // constructor
         init()
         {
             count = 0
@@ -273,7 +273,7 @@ struct HeatMapVisualization
     let maxIntensity: Int
 
 
-    // sets up instance
+    // constructor
     init(heatMapData: [[Int]])
     {
         // finds the highest count to scale the gradient

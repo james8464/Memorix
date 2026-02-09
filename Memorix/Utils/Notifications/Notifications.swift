@@ -9,7 +9,7 @@ fileprivate let SQLITE_TRANSIENT = unsafeBitCast(-1, to: sqlite3_destructor_type
 
 final class AchievementNotificationManager {
     static let shared = AchievementNotificationManager()
-    // sets up instance
+    // constructor
     private init() { requestNotificationPermission() }
 
     // handles
@@ -134,7 +134,7 @@ final class NotificationScheduler {
     private let countsKey = "com.memorix.notificationCounts"
     private var messageCache: [String: [String]] = [:]
 
-    // sets up instance
+    // constructor
     private init() {
         loadNotificationCounts()
         setupNotificationCategories()
@@ -447,7 +447,7 @@ final class NotificationScheduler {
 class MemorixNotificationDelegate: NSObject, UNUserNotificationCenterDelegate {
     static let shared = MemorixNotificationDelegate()
 
-    // sets up instance
+    // constructor
     private override init() { super.init() }
 
 

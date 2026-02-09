@@ -1,20 +1,11 @@
 import Foundation
 import SQLite
 
-public enum GameMode: String
-{
-    case flashcard
-    case quiz
-    case blocks
-    case memoryLadder
-    case ticTacToe
-}
-
 public final class GameSessionTracker
 {
     public static let shared = GameSessionTracker()
 
-    // sets up instance
+    // constructor
     private init() {}
 
 

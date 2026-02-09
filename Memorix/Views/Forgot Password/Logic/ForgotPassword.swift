@@ -12,7 +12,7 @@ final class ForgotPasswordViewModel: ObservableObject
     @Published var usernameVerified: Bool = false
     @Published var passwordValidation: PasswordValidationResult? = nil
 
-    private let _passwordValidator: PasswordValidator = PasswordValidator()
+    private let _passwordValidator: PasswordValidaton = PasswordValidaton()
 
     // handles
     func verifyUsername()

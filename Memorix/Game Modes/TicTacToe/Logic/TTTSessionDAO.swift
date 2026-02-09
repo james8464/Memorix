@@ -20,7 +20,7 @@ final class TTTSessionDAO
 {
     static let shared = TTTSessionDAO()
 
-    // sets up instance
+    // constructor
     init()
     {
     }

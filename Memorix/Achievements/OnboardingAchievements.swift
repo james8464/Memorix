@@ -4,7 +4,7 @@ import SQLite
 final class OnboardingAchievements: AchievementEvaluator
 {
     static let shared = OnboardingAchievements()
-    // sets up instance
+    // constructor
     private init() {}
 
 

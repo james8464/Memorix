@@ -18,7 +18,7 @@ class MediaCache {
 
     static let shared = MediaCache()
 
-    // sets up instance
+    // constructor
     private init() {}
 
     // handles

@@ -11,7 +11,7 @@ public struct AIVerificationResult
     public let explanation: String
     public let rawResponse: String
 
-    // sets up instance
+    // constructor
     public init(isCorrect: Bool, confidence: Double, explanation: String, rawResponse: String = "")
     {
         self.isCorrect = isCorrect
@@ -42,7 +42,7 @@ public final class AIEvaluator
     public static let shared = AIEvaluator()
 
 
-    // sets up instance
+    // constructor
     private init() {}
 
     // verify answer using ai

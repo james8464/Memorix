@@ -29,7 +29,7 @@ struct PasswordPromptView: View
 
     @FocusState private var focusedField: Field?
 
-    private let passwordValidator: PasswordValidator = PasswordValidator()
+    private let passwordValidator: PasswordValidaton = PasswordValidaton()
 
     private enum Field
     {

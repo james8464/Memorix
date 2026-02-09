@@ -51,7 +51,7 @@ public class DatabaseOperations
         }
     }
 
-    // get user by username
+    // get user's ID from their username
     public static func getUserByUsername(_ username: String) -> (id: Int, passwordHash: String)?
     {
         do {
@@ -161,7 +161,7 @@ public class DatabaseOperations
     {
         do
         {
-            // ensure the database is ready
+            // is database is ready?
             _ = try DatabaseManager.checkIfDatabaseExists()
         }
         catch
@@ -171,7 +171,7 @@ public class DatabaseOperations
 
         do
         {
-            // open the database connection
+            // open database connection
             let _database = try Connection(DatabaseManager.databaseURL.path)
 
             // insert the new set record
@@ -195,7 +195,7 @@ public class DatabaseOperations
     {
         do
         {
-            // ensure the database is ready
+            // is database ready
             _ = try DatabaseManager.checkIfDatabaseExists()
         }
         catch
@@ -205,10 +205,10 @@ public class DatabaseOperations
 
         do
         {
-            // open the database connection
+            // open database connection
             let _database = try Connection(DatabaseManager.databaseURL.path)
 
-            // build the select query
+            // select query
             let _query =
                 """
                 SELECT id, name, file_path
@@ -218,7 +218,7 @@ public class DatabaseOperations
 
             var _sets: [(id: Int, name: String, filePath: String)] = []
 
-            // read all rows for the user
+            // look through all rows for the user
             for _row in try _database.prepare(_query, userId)
             {
                 var _idValue: Int?

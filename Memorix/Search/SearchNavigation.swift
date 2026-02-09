@@ -31,7 +31,7 @@ final class SearchNavigationCoordinator
     static let shared = SearchNavigationCoordinator()
     var pendingHit: SearchHit?
 
-    // sets up instance
+    // constructor
     private init() {}
 
     // handles

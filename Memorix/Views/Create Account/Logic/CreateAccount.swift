@@ -14,7 +14,7 @@ final class CreateAccountVM: ObservableObject
     @Published var passwordValidation: PasswordValidationResult? = nil
     @Published var usernameValidation: UsernameValidationResult? = nil
 
-    private let passwordValidator: PasswordValidator = PasswordValidator()
+    private let passwordValidator: PasswordValidaton = PasswordValidaton()
 
     // checks whether both password fields match
     var passwordsMatch: Bool

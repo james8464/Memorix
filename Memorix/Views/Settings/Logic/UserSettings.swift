@@ -25,7 +25,7 @@ struct UserSettings: Codable
     // profile picture path (stored in Media folder like flashcard media)
     var profilePicPath: String?
     
-    // sets up instance
+    // constructor
     init() {}
 }
 
