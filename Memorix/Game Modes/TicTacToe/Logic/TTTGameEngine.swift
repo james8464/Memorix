@@ -178,13 +178,13 @@ class TicTacToeGameEngine: ObservableObject
     }
 
 
-    // handles
+    // processes switch player
     private func switchPlayer()
     {
         _currentPlayer = _currentPlayer == .x ? .o : .x
     }
 
-    // handles
+    // checks game state
     private func checkGameState()
     {
         if let _winner = checkForWinner()
@@ -197,7 +197,7 @@ class TicTacToeGameEngine: ObservableObject
         }
     }
 
-    // handles
+    // checks for winner
     private func checkForWinner() -> (player: TicTacToePlayer, positions: [TicTacToePosition])?
     {
         // check rows
@@ -237,7 +237,7 @@ class TicTacToeGameEngine: ObservableObject
     }
 
 
-    // handles
+    // checks line
     private func checkLine(positions: [TicTacToePosition]) -> (player: TicTacToePlayer, positions: [TicTacToePosition])?
     {
 
@@ -261,7 +261,7 @@ class TicTacToeGameEngine: ObservableObject
 }
 
 
-// handles
+// processes tic tac toe is winning cell
 func ticTacToeIsWinningCell(gameState: TicTacToeGameState, row: Int, column: Int) -> Bool
 {
     switch gameState
@@ -273,7 +273,7 @@ func ticTacToeIsWinningCell(gameState: TicTacToeGameState, row: Int, column: Int
     }
 }
 
-// handles
+// processes tic tac toe winning player
 func ticTacToeWinningPlayer(gameState: TicTacToeGameState) -> TicTacToePlayer?
 {
     switch gameState
@@ -285,7 +285,7 @@ func ticTacToeWinningPlayer(gameState: TicTacToeGameState) -> TicTacToePlayer?
     }
 }
 
-// handles
+// processes tic tac toe game status text
 func ticTacToeGameStatusText(gameState: TicTacToeGameState, gameMode: TicTacToeGameMode, currentPlayer: TicTacToePlayer) -> String
 {
     switch gameState
@@ -316,7 +316,7 @@ func ticTacToeGameStatusText(gameState: TicTacToeGameState, gameMode: TicTacToeG
 }
 
 
-// handles
+// processes tic tac toe game over message
 func ticTacToeGameOverMessage(gameState: TicTacToeGameState, gameMode: TicTacToeGameMode) -> String
 {
     switch gameState

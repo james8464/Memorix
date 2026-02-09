@@ -12,13 +12,13 @@ final class AchievementNotificationManager {
     // constructor
     private init() { requestNotificationPermission() }
 
-    // handles
+    // processes request notification permission
     private func requestNotificationPermission() {
         UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge]) { _, _ in }
     }
 
 
-    // handles
+    // processes notify achievements unlocked
     func notifyAchievementsUnlocked(achievementKeys: [String], completion: (() -> Void)? = nil) {
 
         DispatchQueue.global(qos: .userInitiated).async {
@@ -32,7 +32,7 @@ final class AchievementNotificationManager {
         }
     }
 
-    // handles
+    // loads achievement details
     private func loadAchievementDetails(keys: [String]) -> [(title: String, description: String, icon: String)] {
         var results: [(title: String, description: String, icon: String)] = []
 
@@ -80,7 +80,7 @@ final class AchievementNotificationManager {
         return results
     }
 
-    // handles
+    // processes show system notification
     private func showSystemNotification(achievements: [(title: String, description: String, icon: String)]) {
 
         let center = UNUserNotificationCenter.current()
@@ -112,7 +112,7 @@ final class AchievementNotificationManager {
         }
     }
 
-    // handles
+    // processes increment badge for notification
     private func incrementBadgeForNotification() {
         let center = UNUserNotificationCenter.current()
         center.getDeliveredNotifications { notifications in
@@ -141,7 +141,7 @@ final class NotificationScheduler {
         cleanupOldCounts()
     }
 
-    // handles
+    // loads notification messages
     private func loadNotificationMessages(filename: String) -> [String] {
         if let _cached = messageCache[filename] { return _cached }
 
@@ -188,7 +188,7 @@ final class NotificationScheduler {
         }
     }
 
-    // handles
+    // gets random message
     private func getRandomMessage(filename: String, replacePlaceholders: [String: String] = [:]) -> String {
         let messages = loadNotificationMessages(filename: filename)
 
@@ -211,14 +211,14 @@ final class NotificationScheduler {
         return message
     }
 
-    // handles
+    // processes setup notification categories
     private func setupNotificationCategories() {
         let category = UNNotificationCategory(identifier: "STUDY_REMINDER", actions: [], intentIdentifiers: [], options: [])
         notificationCenter.setNotificationCategories([category])
     }
 
 
-    // handles
+    // loads notification counts
     private func loadNotificationCounts() {
         if let _data = UserDefaults.standard.data(forKey: countsKey) {
             do {
@@ -230,7 +230,7 @@ final class NotificationScheduler {
         }
     }
 
-    // handles
+    // saves notification counts
     private func saveNotificationCounts() {
         do {
             let _data = try JSONEncoder().encode(notificationCounts)
@@ -241,7 +241,7 @@ final class NotificationScheduler {
         }
     }
 
-    // handles
+    // processes cleanup old counts
     private func cleanupOldCounts() {
         let formatter = DateFormatter()
         formatter.dateFormat = "yyyy-MM-dd"
@@ -255,20 +255,20 @@ final class NotificationScheduler {
         saveNotificationCounts()
     }
 
-    // handles
+    // processes today string
     private func todayString() -> String {
         let formatter = DateFormatter()
         formatter.dateFormat = "yyyy-MM-dd"
         return formatter.string(from: Date())
     }
 
-    // handles
+    // gets today count
     private func getTodayCount() -> Int {
         let _today = todayString()
         return notificationCounts[_today] ?? 0
     }
 
-    // handles
+    // processes increment today count
     private func incrementTodayCount() {
         let today = todayString()
         let currentCount = getTodayCount()
@@ -276,10 +276,10 @@ final class NotificationScheduler {
         saveNotificationCounts()
     }
 
-    // handles
+    // checks whether can send notification
     private func canSendNotification() -> Bool { true }
 
-    // handles
+    // processes request permission if needed
     func requestPermissionIfNeeded(completion: ((Bool) -> Void)? = nil) {
         notificationCenter.getNotificationSettings { settings in
             if settings.authorizationStatus == .notDetermined {
@@ -299,7 +299,7 @@ final class NotificationScheduler {
         }
     }
 
-    // handles
+    // updates scheduled notifications
     func updateScheduledNotifications(settings: UserSettings, userId: Int) {
         cancelAllNotifications()
 
@@ -314,7 +314,7 @@ final class NotificationScheduler {
         }
     }
 
-    // handles
+    // processes schedule daily study reminders
     private func scheduleDailyStudyReminders(time: Date, includeWeekends: Bool) {
         let calendar = Calendar.current
         let components = calendar.dateComponents([.hour, .minute], from: time)
@@ -341,7 +341,7 @@ final class NotificationScheduler {
         }
     }
 
-    // handles
+    // processes schedule streak reminders
     private func scheduleStreakReminders(userId: Int) {
         guard let rememberedUsername = LoginPersistenceManager.shared.rememberedUsername,
               let currentUsername = UserSession.currentUsername
@@ -383,7 +383,7 @@ final class NotificationScheduler {
         }
     }
 
-    // handles
+    // processes send streak reminder if needed
     func sendStreakReminderIfNeeded(userId: Int, currentStreak: Int) {
 
         _ = StreakTracker.shared.getActiveDays(userId: userId)
@@ -413,17 +413,17 @@ final class NotificationScheduler {
         }
     }
 
-    // handles
+    // processes cancel all notifications
     func cancelAllNotifications() {
         notificationCenter.removeAllPendingNotificationRequests()
     }
 
-    // handles
+    // processes cancel notifications
     func cancelNotifications(identifiers: [String]) {
         notificationCenter.removePendingNotificationRequests(withIdentifiers: identifiers)
     }
 
-    // handles
+    // processes list pending notifications
     func listPendingNotifications(completion: @escaping ([String]) -> Void) {
         notificationCenter.getPendingNotificationRequests { requests in
             let _identifiers = requests.map { "\($0.identifier) - \($0.content.title)" }
@@ -431,7 +431,7 @@ final class NotificationScheduler {
         }
     }
 
-    // handles
+    // processes increment badge for notification
     private func incrementBadgeForNotification() {
         notificationCenter.getDeliveredNotifications { notifications in
             let _badgeCount = notifications.count + 1
@@ -451,7 +451,7 @@ class MemorixNotificationDelegate: NSObject, UNUserNotificationCenterDelegate {
     private override init() { super.init() }
 
 
-    // handles
+    // processes user notification center
     func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification,
         withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void) {
         let _userInfo = notification.request.content.userInfo
@@ -503,7 +503,7 @@ class MemorixNotificationDelegate: NSObject, UNUserNotificationCenterDelegate {
         }
     }
 
-    // handles
+    // processes increment badge
     private func incrementBadge() {
         let center = UNUserNotificationCenter.current()
         center.getDeliveredNotifications { notifications in
@@ -515,7 +515,7 @@ class MemorixNotificationDelegate: NSObject, UNUserNotificationCenterDelegate {
     }
 
 
-    // handles
+    // processes user notification center
     func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse, withCompletionHandler completionHandler: @escaping () -> Void) {
         center.getDeliveredNotifications { notifications in
             let _remainingCount = max(0, notifications.count - 1)
@@ -529,7 +529,7 @@ class MemorixNotificationDelegate: NSObject, UNUserNotificationCenterDelegate {
 
 
 extension DateFormatter {
-    // handles
+    // applies this section
     func apply(_ block: (DateFormatter) -> Void) -> DateFormatter {
         block(self)
         return self

@@ -349,7 +349,7 @@ struct AnyCodable: Codable
         }
     }
 
-    // handles
+    // processes encode
     func encode(to encoder: Encoder) throws
     {
         var _container = encoder.singleValueContainer()

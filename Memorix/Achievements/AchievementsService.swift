@@ -8,7 +8,7 @@ final class AchievementsService
     private init() {}
 
 
-    // handles
+    // checks first login
     func checkFirstLogin(userId: Int)
     {
         do {
@@ -43,7 +43,7 @@ final class AchievementsService
     }
 
 
-    // handles
+    // checks first set created
     func checkFirstSetCreated(userId: Int)
     {
         do {
@@ -234,7 +234,7 @@ final class AchievementsService
     // collects lightweight aggregate facts for achievement checks
     private func gatherFacts(database: Connection?, userId: Int, mode: String) -> AchievementFacts
     {
-        // handles
+        // reads scalar int
         func scalarInt(_ sql: String, _ params: Binding?...) -> Int64
         {
             guard let _database = database
@@ -264,7 +264,7 @@ final class AchievementsService
             return 0
         }
 
-        // handles
+        // reads scalar double
         func scalarDouble(_ sql: String, _ params: Binding?...) -> Double
         {
             guard let _database = database
@@ -594,7 +594,7 @@ final class AchievementsService
         )
     }
 
-    // handles
+    // computes streak
     private func computeStreak(database: Connection?, userId: Int) -> Int
     {
         var _days = 0
@@ -660,13 +660,13 @@ final class AchievementsService
     }
 
 
-    // handles
+    // unlocks achievements
     func unlockAchievements(database: Connection?, userId: Int, keys: [String])
     {
         unlock(database: database, userId: userId, keys: keys)
     }
 
-    // handles
+    // unlocks this section
     private func unlock(database: Connection?, userId: Int, keys: [String])
     {
 

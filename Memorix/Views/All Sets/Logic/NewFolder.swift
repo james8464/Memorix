@@ -6,7 +6,7 @@ import AppKit
 
 extension AllSetsActions
 {
-    // handles
+    // processes new folder
     static func newFolder(in node: Node)
     {
         let _presentPrompt: () -> Void =
@@ -41,7 +41,7 @@ extension AllSetsActions
         }
     }
 
-    // handles
+    // creates folder
     static func createFolder(named enteredName: String, in node: Node)
     {
         if !Thread.isMainThread
@@ -76,7 +76,7 @@ extension AllSetsActions
         if !nf_isValidFolderName(_name)
         {
             Sound.error()
-            nf_showInfo(title: "Invalid Name", message: "Please enter a valid folder name Names cannot be empty, '.', '..', or contain '/' or ':'")
+            _ = nf_showInfo(title: "Invalid Name", message: "Please enter a valid folder name Names cannot be empty, '.', '..', or contain '/' or ':'")
             return
         }
         let _newURL = _parentURL.appendingPathComponent(_name, isDirectory: true)
@@ -85,7 +85,7 @@ extension AllSetsActions
         if _fm.fileExists(atPath: _newURL.path, isDirectory: &_isDir)
         {
             Sound.error()
-            nf_showInfo(title: "Name Taken", message: "A folder named '\(_name)' already exists in this location")
+            _ = nf_showInfo(title: "Name Taken", message: "A folder named '\(_name)' already exists in this location")
             return
         }
         do
@@ -199,7 +199,6 @@ extension AllSetsActions
     }
 
     // shows an info alert to the user
-    @discardableResult
     private static func nf_showInfo(title: String, message: String) -> NSApplication.ModalResponse
     {
         let _alert = NSAlert()

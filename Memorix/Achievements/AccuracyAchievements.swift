@@ -8,7 +8,7 @@ final class AccuracyAchievements: AchievementEvaluator
     private init() {}
 
 
-    // handles
+    // checks accuracy
     public func checkAccuracy(database: Connection?, userId: Int, facts: AchievementFacts) -> [String]
     {
         var _keys: [String] = []
@@ -65,7 +65,7 @@ final class AccuracyAchievements: AchievementEvaluator
     }
 
 
-    // handles
+    // evaluates this rule
     func evaluate(database: Connection?, userId: Int, facts: AchievementFacts) -> [String]
     {
         return checkAccuracy(database: database, userId: userId, facts: facts)

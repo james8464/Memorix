@@ -6,7 +6,7 @@ import SQLite
 // navigation
 extension QuizViewModel
 {
-    // handles
+    // processes go forward
     func goForward()
     {
         if isTypedAnswerMode
@@ -414,7 +414,7 @@ extension QuizViewModel
         }
     }
 
-    // handles
+    // processes show basic summary
     private func showBasicSummary()
     {
         DispatchQueue.main.async

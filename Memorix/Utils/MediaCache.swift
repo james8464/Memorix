@@ -21,7 +21,7 @@ class MediaCache {
     // constructor
     private init() {}
 
-    // handles
+    // processes preload media
     func preloadMedia(paths: [String]) {
         clear()
         let _limitedPaths: [String] = Array(paths.prefix(25))
@@ -82,7 +82,7 @@ class MediaCache {
         }
     }
 
-    // handles
+    // gets image
     func getImage(for path: String?) -> NSImage? {
         guard let path = path else
         {
@@ -92,7 +92,7 @@ class MediaCache {
     }
 
 
-    // handles
+    // gets audio player
     func getAudioPlayer(for path: String?) -> AVAudioPlayer? {
         guard let path = path else
         {
@@ -101,7 +101,7 @@ class MediaCache {
         return audioCache[path]
     }
 
-    // handles
+    // gets video player
     func getVideoPlayer(for path: String?) -> AVPlayer? {
         guard let path = path else
         {
@@ -110,7 +110,7 @@ class MediaCache {
         return videoCache[path]
     }
 
-    // handles
+    // gets media type
     func getMediaType(for path: String?) -> MediaType? {
         guard let path = path else
         {
@@ -119,7 +119,7 @@ class MediaCache {
         return mediaTypeCache[path]
     }
 
-    // handles
+    // checks whether is cached
     func isCached(_ path: String?) -> Bool {
         guard let path = path else
         {
@@ -128,7 +128,7 @@ class MediaCache {
         return imageCache[path] != nil || audioCache[path] != nil || videoCache[path] != nil
     }
 
-    // handles
+    // checks whether is loading
     func isLoading(path: String?) -> Bool {
         guard let path = path else
         {
@@ -138,7 +138,7 @@ class MediaCache {
     }
 
 
-    // handles
+    // clears this section
     func clear() {
         audioCache.values.forEach { $0.stop() }
         videoCache.values.forEach { $0.pause() }
@@ -149,7 +149,7 @@ class MediaCache {
         loadingPaths.removeAll()
     }
 
-    // handles
+    // processes handle memory warning
     func handleMemoryWarning() {
         clear()
     }

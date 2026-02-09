@@ -97,7 +97,6 @@ final class QuizSessionDAO
     }
 
     // insert quiz session
-    @discardableResult
     func insertSessionWithConnection(database: Connection?, userId: Int, setId: Int, startedAtISO: String, endedAtISO: String?, durationSec: Int?, questionsTotal: Int, questionsCorrect: Int, mode: String, almostAccepted: Int, typedAnswers: Int) -> Bool
     {
         guard let _database = database

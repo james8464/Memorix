@@ -5,7 +5,7 @@ import Foundation
 
 extension AllSetsActions
 {
-    // handles
+    // deletes this section
     static func delete(_ node: Node, selectionPath: [Node], skipPasswordCheck: Bool = false)
     {
         guard let _root = resolveUserRoot(), let _username = UserSession.currentUsername
@@ -39,7 +39,7 @@ extension AllSetsActions
         }
     }
     
-    // handles
+    // processes perform delete
     private static func performDelete(node: Node, selectionPath: [Node], root: URL)
     {
         let _fileManager = FileManager.default

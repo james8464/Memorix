@@ -8,7 +8,7 @@ final class SessionCountAchievements: AchievementEvaluator
     // constructor
     private init() {}
 
-    // handles
+    // checks session counts
     public func checkSessionCounts(database: Connection?, userId: Int, facts: AchievementFacts) -> [String]
     {
         var _keys: [String] = []
@@ -105,7 +105,7 @@ final class SessionCountAchievements: AchievementEvaluator
         return _keys
     }
 
-    // handles
+    // evaluates this rule
     func evaluate(database: Connection?, userId: Int, facts: AchievementFacts) -> [String]
     {
         return checkSessionCounts(database: database, userId: userId, facts: facts)

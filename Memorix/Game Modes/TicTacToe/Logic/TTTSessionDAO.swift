@@ -28,7 +28,7 @@ final class TTTSessionDAO
     // keeps date formatting consistent across all queries
     let _isoFormatter: ISO8601DateFormatter = ISO8601DateFormatter()
 
-    // handles
+    // processes now iso
     func nowISO() -> String
     {
         // uses a single formatter instance for consistency
@@ -124,7 +124,7 @@ final class TTTSessionDAO
 
 extension TTTSessionDAO
 {
-    // handles
+    // processes start session
     func startSession(userId: Int, setId: Int) -> Int64?
     {
         guard let _database = openDatabase()
@@ -188,7 +188,7 @@ extension TTTSessionDAO
         }
     }
 
-    // handles
+    // processes end session
     func endSession(userId: Int, setId: Int)
     {
         DatabaseManager.databaseQueue.async
@@ -209,7 +209,7 @@ extension TTTSessionDAO
 
 extension TTTSessionDAO
 {
-    // handles
+    // deletes empty session with connection
     func deleteEmptySessionWithConnection(database: Connection?, userId: Int, setId: Int) -> Bool
     {
         guard let _database = database
@@ -263,7 +263,7 @@ extension TTTSessionDAO
     }
 
 
-    // handles
+    // checks whether has session with games
     func hasSessionWithGames(database: Connection?, userId: Int, setId: Int) -> Bool
     {
         guard let _database = database
@@ -295,7 +295,7 @@ extension TTTSessionDAO
         return _totalGames > 0
     }
 
-    // handles
+    // processes end active session with connection
     func endActiveSessionWithConnection(database: Connection?, userId: Int, setId: Int) -> Int64?
     {
         guard let _database = database
@@ -778,7 +778,7 @@ extension TTTSessionDAO
 
 extension TTTSessionDAO
 {
-    // handles
+    // gets all sessions
     func getAllSessions(userId: Int, setId: Int) -> [TTTSessionSummary]
     {
         guard let _database = openDatabase()
@@ -860,7 +860,7 @@ extension TTTSessionDAO
     }
 
 
-    // handles
+    // gets session detail
     func getSessionDetail(sessionId: Int64) -> TTTSessionDetail?
     {
         guard let _database = openDatabase()
@@ -996,7 +996,7 @@ extension TTTSessionDAO
 
 extension TTTSessionDAO
 {
-    // handles
+    // gets analytics data
     func getAnalyticsData(userId: Int, setId: Int) -> TTTAnalyticsData?
     {
         guard let _database = openDatabase()

@@ -135,7 +135,7 @@ struct MemorixApp: App
         }
     }
 
-    // handles
+    // observes system appearance
     private func observeSystemAppearance()
     {
         DistributedNotificationCenter.default.addObserver(forName: NSNotification.Name("AppleInterfaceThemeChangedNotification"), object: nil, queue: .main)
@@ -145,7 +145,7 @@ struct MemorixApp: App
     }
 
 
-    // handles
+    // clears notification badge
     private func clearNotificationBadge()
     {
         UNUserNotificationCenter.current().setBadgeCount(0)

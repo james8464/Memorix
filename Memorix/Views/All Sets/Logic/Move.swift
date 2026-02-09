@@ -13,7 +13,7 @@ enum DragDropSupport
         let name: String
     }
 
-    // handles
+    // processes item provider
     static func itemProvider(for node: Node) -> NSItemProvider
     {
         let _drag: DragItem
@@ -52,7 +52,6 @@ enum DragDropSupport
         return NSItemProvider(object: NSString(string: _json))
     }
 
-    @discardableResult
     static func handleDrop(providers: [NSItemProvider], destinationFolderName: String) -> Bool
     {
         guard let _provider = providers.first else
@@ -122,7 +121,7 @@ enum DragDropSupport
 // moves a folder or set into the destination folder and updates filesystem and database
 extension AllSetsActions
 {
-    // handles
+    // processes move
     static func move(_ dragged: Node, intoFolderNamed destFolderName: String)
     {
         guard let _root = resolveUserRoot() else
@@ -171,7 +170,7 @@ extension AllSetsActions
                 // show error message and play sound for duplicate folder name
                 Sound.error()
                 let _message = "A folder named '\(_srcUrl.lastPathComponent)' already exists in the destination folder."
-                showAlert(_message, title: "Cannot Move Folder")
+                _ = showAlert(_message, title: "Cannot Move Folder")
                 return
             }
             do
@@ -265,7 +264,7 @@ extension AllSetsActions
                 // show error message and play sound for duplicate set name
                 Sound.error()
                 let _message = "A flashcard set named '\(_baseName)' already exists in the destination folder."
-                showAlert(_message, title: "Cannot Move Set")
+                _ = showAlert(_message, title: "Cannot Move Set")
                 return
             }
             do
@@ -353,7 +352,7 @@ extension AllSetsActions
 fileprivate extension AllSetsActions
 {
     typealias DBRow = [SQLite.Binding?]
-    // handles
+    // processes md db user id
     static func md_dbUserId(for username: String, database _database: Connection?) -> Int?
     {
         guard let _database = _database else { return nil }

@@ -4,7 +4,7 @@ import AppKit
 
 extension AllSetsActions
 {
-    // handles
+    // processes new flashcard set
     static func newFlashcardSet(in node: Node)
     {
         if !Thread.isMainThread
@@ -60,7 +60,7 @@ extension AllSetsActions
         {
             Sound.error()
             let _invalidMessage = "Please enter a valid name Names cannot be empty, '.', '..', or contain '/' or ':'"
-            AllSetsActions.nsf_showInfo(title: "Invalid Name", message: _invalidMessage)
+            _ = AllSetsActions.nsf_showInfo(title: "Invalid Name", message: _invalidMessage)
             return
         }
         let _destUrl = _parentUrl!.appendingPathComponent(_enteredName).appendingPathExtension("json")
@@ -68,7 +68,7 @@ extension AllSetsActions
         {
             Sound.error()
             let _takenMessage = "A flashcard set named '\(_enteredName)' already exists in this folder"
-            AllSetsActions.nsf_showInfo(title: "Name Taken", message: _takenMessage)
+            _ = AllSetsActions.nsf_showInfo(title: "Name Taken", message: _takenMessage)
             return
         }
         let _payload: [String: Any] =
@@ -90,7 +90,7 @@ extension AllSetsActions
 // finds a folder URL by name under a root
 fileprivate extension AllSetsActions
 {
-    // handles
+    // builds nsf find folder url
     static func nsf_findFolderURL(named name: String, under root: URL) -> URL?
     {
         if root.lastPathComponent == name
@@ -176,7 +176,6 @@ fileprivate extension AllSetsActions
     }
 
     // shows an info alert to the user
-    @discardableResult
     static func nsf_showInfo(title: String, message: String) -> NSApplication.ModalResponse
     {
         let _alert = NSAlert()

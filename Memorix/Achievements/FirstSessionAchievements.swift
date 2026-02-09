@@ -7,7 +7,7 @@ final class FirstSessionAchievements: AchievementEvaluator
     // constructor
     private init() {}
 
-    // handles
+    // checks first session
     public func checkFirstSession(database: Connection?, userId: Int, mode: String, facts: AchievementFacts) -> [String]
     {
         var _keys: [String] = []
@@ -124,7 +124,7 @@ final class FirstSessionAchievements: AchievementEvaluator
     }
 
 
-    // handles
+    // evaluates this rule
     func evaluate(database: Connection?, userId: Int, facts: AchievementFacts) -> [String]
     {
         // use checkFirstSession with mode

@@ -6,7 +6,7 @@ import SQLite
 // answer handling
 extension QuizViewModel
 {
-    // handles
+    // processes select option
     func selectOption(index: Int)
     {
 
@@ -115,7 +115,7 @@ extension QuizViewModel
         }
     }
 
-    // handles
+    // processes reject almost answer
     func rejectAlmostAnswer()
     {
 

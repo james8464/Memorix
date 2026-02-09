@@ -4,7 +4,7 @@ import SQLite
 
 class AccountDeletionManager
 {
-    // handles
+    // deletes account
     static func deleteAccount(username: String, onSuccess: @escaping () -> Void, onError: @escaping (String) -> Void)
     {
         do
@@ -41,7 +41,7 @@ class AccountDeletionManager
         }
     }
     
-    // handles
+    // gets user id
     private static func getUserId(from _database: Connection, username: String) -> Int64?
     {
         let _sqlSelectUserId =
@@ -66,7 +66,7 @@ class AccountDeletionManager
         return nil
     }
     
-    // handles
+    // deletes user data
     private static func deleteUserData(from _database: Connection, userId: Int64) throws
     {
         // ensure foreign key cascades are enforced, then start transaction
@@ -91,7 +91,7 @@ class AccountDeletionManager
         }
     }
     
-    // handles
+    // gets flashcard set ids
     private static func getFlashcardSetIds(database _database: Connection, userId: Int64) -> [Int64]
     {
         var _setIds: [Int64] = []
@@ -121,7 +121,7 @@ class AccountDeletionManager
         return _setIds
     }
     
-    // handles
+    // gets search node ids
     private static func getSearchNodeIds(database _database: Connection, userId: Int64) -> [Int64]
     {
         var _nodeIds: [Int64] = []
@@ -152,7 +152,7 @@ class AccountDeletionManager
     }
     
     
-    // handles
+    // deletes user folder
     private static func deleteUserFolder(username: String) throws
     {
         let _appDataURL = DatabaseManager.appDataURL

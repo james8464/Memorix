@@ -1,7 +1,6 @@
 import Foundation
 import AppKit
 
-@discardableResult
 public func showAlert(_ message: String, title: String = "Notice") -> Bool
 {
     // check if not on main thread

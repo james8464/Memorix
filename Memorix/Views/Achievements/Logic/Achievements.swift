@@ -85,7 +85,7 @@ struct AchievementRow
     let points: Int
     let category: String
 
-    // handles
+    // processes from
     static func from(_ row: [SQLite.Binding?]) -> AchievementRow
     {
         let _key = string(row, 0)
@@ -100,7 +100,7 @@ struct AchievementRow
 }
 
 
-// handles
+// converts value to int
 private func int64(_ v: SQLite.Binding?) -> Int64
 {
     if let _x = v as? Int64 { return _x }
@@ -110,7 +110,7 @@ private func int64(_ v: SQLite.Binding?) -> Int64
     return 0
 }
 
-// handles
+// converts value to string
 private func string(_ row: [SQLite.Binding?], _ _index: Int) -> String
 {
     guard _index >= 0, _index < row.count else {
@@ -138,7 +138,7 @@ private extension Array
 }
 
 
-// handles
+// processes capitalise first
 private func capitaliseFirst(_ s: String) -> String
 {
     guard let _first = s.first else { return s }

@@ -5,7 +5,7 @@ import SQLite
 public struct ItemLockManager
 {
 
-    // handles
+    // checks whether is locked
     public static func isLocked(itemType: String, itemName: String, username: String) -> Bool
     {
         // check direct lock first
@@ -24,7 +24,7 @@ public struct ItemLockManager
         return isLockedByParentFolder(folderName: itemName, username: username)
     }
 
-    // handles
+    // checks whether is directly locked
     private static func isDirectlyLocked(itemType: String, itemName: String, username: String) -> Bool
     {
         // get user id
@@ -58,7 +58,7 @@ public struct ItemLockManager
         }
     }
 
-    // handles
+    // checks whether is locked by parent folder
     private static func isLockedByParentFolder(setName: String, username: String) -> Bool
     {
         // find set file location
@@ -94,7 +94,7 @@ public struct ItemLockManager
         return false
     }
 
-    // handles
+    // checks whether is locked by parent folder
     private static func isLockedByParentFolder(folderName: String, username: String) -> Bool
     {
         // find user root folder
@@ -127,7 +127,7 @@ public struct ItemLockManager
         return false
     }
 
-    // handles
+    // finds set file urlfor parent check
     private static func findSetFileURLForParentCheck(named name: String, under root: URL) -> URL?
     {
         // search for json files
@@ -170,13 +170,13 @@ public struct ItemLockManager
         return nil
     }
 
-    // handles
+    // finds folder urlfor parent check
     private static func findFolderURLForParentCheck(named name: String, under root: URL) -> URL?
     {
         return findFolderURL(named: name, under: root)
     }
 
-    // handles
+    // locks item
     public static func lockItem(itemType: String, itemName: String, password: String, username: String) -> Bool
     {
         // get user id
@@ -216,7 +216,7 @@ public struct ItemLockManager
     }
 
 
-    // handles
+    // locks folder recursively
     private static func lockFolderRecursively(folderName: String, password: String, username: String) -> Bool
     {
         // find folder location
@@ -319,7 +319,7 @@ public struct ItemLockManager
         }
     }
 
-    // handles
+    // finds folder url
     private static func findFolderURL(named name: String, under root: URL) -> URL?
     {
         let _fileManager = FileManager.default
@@ -351,7 +351,7 @@ public struct ItemLockManager
         return nil
     }
 
-    // handles
+    // unlocks item
     public static func unlockItem(itemType: String, itemName: String, password: String, username: String) -> Bool
     {
         // get user id
@@ -422,7 +422,7 @@ public struct ItemLockManager
         }
     }
 
-    // handles
+    // unlocks folder recursively
     private static func unlockFolderRecursively(folderName: String, password: String, username: String) -> Bool
     {
         let _root = DatabaseManager.userFolderURL(username: username)
@@ -541,7 +541,7 @@ public struct ItemLockManager
     }
 
 
-    // handles
+    // processes verify parent folder password
     private static func verifyParentFolderPassword(setName: String, password: String, username: String) -> Bool
     {
         // find set file location
@@ -604,7 +604,7 @@ public struct ItemLockManager
     }
 
 
-    // handles
+    // processes verify password
     public static func verifyPassword(itemType: String, itemName: String, password: String, username: String) -> Bool
     {
         // get user id
@@ -656,7 +656,7 @@ public struct ItemLockManager
         }
     }
 
-    // handles
+    // processes verify parent folder password
     private static func verifyParentFolderPassword(folderName: String, password: String, username: String) -> Bool
     {
         let _root = DatabaseManager.userFolderURL(username: username)
@@ -713,7 +713,7 @@ public struct ItemLockManager
         }
     }
 
-    // handles
+    // gets user id
     private static func getUserId(for username: String) -> Int?
     {
         do

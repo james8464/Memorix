@@ -37,7 +37,7 @@ func commitFlashcardReviewSession(cards: [(term: AttributedString, definition: A
         catch {
             _ = error
         }
-        // handles
+        // processes database user id
         func _databaseUserId(for _username: String, database: Connection?) -> Int?
         {
             return SetPersistence.databaseUserId(for: _username, database: database)
@@ -215,7 +215,7 @@ func commitFlashcardReviewSession(cards: [(term: AttributedString, definition: A
             return _sum / Double(_reviewed)
         }()
         let _scheduledTomorrow = _reviewed
-        FRSessionDAO.shared.insertSessionWithConnection(database: _database, userId: _userId, setId: Int(_setId), startedAtISO: _startedISO, endedAtISO: _endedISO, durationSec: _durationSec, cardsReviewed: _reviewed, correct: _correct, incorrect: _incorrect, avgDifficulty: _averageDifficulty, scheduledTomorrow: _scheduledTomorrow)
+        _ = FRSessionDAO.shared.insertSessionWithConnection(database: _database, userId: _userId, setId: Int(_setId), startedAtISO: _startedISO, endedAtISO: _endedISO, durationSec: _durationSec, cardsReviewed: _reviewed, correct: _correct, incorrect: _incorrect, avgDifficulty: _averageDifficulty, scheduledTomorrow: _scheduledTomorrow)
 
          // end session tracking
         GameSessionTracker.shared.endSessionWithConnection(database: _database, userId: _userId, setId: Int(_setId), mode: GameMode.flashcard)

@@ -4,7 +4,7 @@ import SwiftUI
 
 extension AllSetsActions
 {
-    // handles
+    // opens this section
     static func open(_ node: Node, selection: Binding<Node?>)
     {
         switch node

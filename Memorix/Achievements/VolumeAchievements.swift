@@ -7,7 +7,7 @@ final class VolumeAchievements: AchievementEvaluator
     // constructor
     private init() {}
 
-    // handles
+    // checks volume
     public func checkVolume(database: Connection?, userId: Int, facts: AchievementFacts) -> [String]
     {
         var _keys: [String] = []
@@ -40,7 +40,7 @@ final class VolumeAchievements: AchievementEvaluator
         return _keys
     }
 
-    // handles
+    // evaluates this rule
     func evaluate(database: Connection?, userId: Int, facts: AchievementFacts) -> [String]
     {
         return checkVolume(database: database, userId: userId, facts: facts)

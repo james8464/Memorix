@@ -444,7 +444,7 @@ final class LadderSessionDao
     }
 
 
-    // handles
+    // processes end active session
     func endActiveSession(userId: Int, setId: Int) -> Int64?
     {
         // open the database
@@ -629,7 +629,7 @@ final class LadderSessionDao
         catch {
             _ = error
         }
-        // handles
+        // processes rollback
         func rollback(_message: String) -> Swift.Result<(Int64, Int64), LadderPersistenceError>
         {
             do {
@@ -1202,7 +1202,7 @@ final class LadderSessionDao
         catch {
             _ = error
         }
-        // handles
+        // processes rollback
         func rollback(_message: String) -> Swift.Result<Int64, LadderPersistenceError>
         {
             do {

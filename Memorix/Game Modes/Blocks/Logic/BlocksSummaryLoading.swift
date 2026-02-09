@@ -1,7 +1,7 @@
 import SwiftUI
 import SQLite
 
-// handles
+// loads blocks summary
 func loadBlocksSummary(userId: Int, setId: Int, blocksPlaced: Int, linesCleared: Int, finalScore: Int, onComplete: @escaping (BlocksSummary) -> Void)
 {
     do

@@ -12,13 +12,13 @@ public final class GameSessionTracker
     private var _activeSessions: [String: Date] = [:]
     private let _lock = NSLock()
 
-    // handles
+    // processes key
     private func key(userId: Int, setId: Int, mode: GameMode) -> String
     {
         return "\(userId)-\(setId)-\(mode.rawValue)"
     }
 
-    // handles
+    // processes start session
     public func startSession(userId: Int, setId: Int, mode: GameMode)
     {
         let _k = key(userId: userId, setId: setId, mode: mode)
@@ -28,7 +28,7 @@ public final class GameSessionTracker
     }
 
 
-    // handles
+    // processes end session
     public func endSession(userId: Int, setId: Int, mode: GameMode)
     {
         let _k = key(userId: userId, setId: setId, mode: mode)
@@ -46,7 +46,7 @@ public final class GameSessionTracker
     }
 
 
-    // handles
+    // processes end session with connection
     public func endSessionWithConnection(database: Connection?, userId: Int, setId: Int, mode: GameMode)
     {
         let _k = key(userId: userId, setId: setId, mode: mode)
@@ -64,7 +64,7 @@ public final class GameSessionTracker
         updateAverageResponseTimeWithConnection(database: database, userId: userId, setId: setId, mode: mode, duration: _duration)
     }
 
-    // handles
+    // updates average response time
     private func updateAverageResponseTime(userId: Int, setId: Int, mode: GameMode, duration: TimeInterval)
     {
         // make sure database exists first

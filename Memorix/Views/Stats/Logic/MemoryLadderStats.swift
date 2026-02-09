@@ -164,7 +164,7 @@ final class MemoryLadderStatsViewModel: ObservableObject
         // ensures the database exists before opening a connection
         do
         {
-            try DatabaseManager.checkIfDatabaseExists()
+            _ = try DatabaseManager.checkIfDatabaseExists()
         }
         catch
         {

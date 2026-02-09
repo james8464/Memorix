@@ -34,7 +34,7 @@ final class SearchNavigationCoordinator
     // constructor
     private init() {}
 
-    // handles
+    // processes handle selected
     func handleSelected(_ hit: SearchHit)
     {
         pendingHit = hit

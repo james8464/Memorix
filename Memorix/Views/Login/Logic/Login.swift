@@ -68,7 +68,7 @@ final class LoginViewModel: ObservableObject
         }
     }
 
-    // handles
+    // checks credentials
     private func checkCredentials(username: String, password: String) throws -> Bool
     {
         // verify user exists and password matches

@@ -10,7 +10,7 @@ final class LiquidGlassRuntime: ObservableObject
 
     private var debounceWorkItem: DispatchWorkItem?
 
-    // handles
+    // processes note window moved
     func noteWindowMoved()
     {
         setMoving(true)
@@ -21,20 +21,20 @@ final class LiquidGlassRuntime: ObservableObject
     }
 
 
-    // handles
+    // processes note resize start
     func noteResizeStart()
     {
         debounceWorkItem?.cancel()
         setMoving(true)
     }
 
-    // handles
+    // processes note resize end
     func noteResizeEnd()
     {
         noteWindowMoved()
     }
 
-    // handles
+    // sets moving
     private func setMoving(_ value: Bool)
     {
         isMoving = value
@@ -43,17 +43,17 @@ final class LiquidGlassRuntime: ObservableObject
 
 struct WindowActivityObserver: NSViewRepresentable
 {
-    // handles
+    // creates nsview
     func makeNSView(context: Context) -> NSView { ObserverView() }
 
-    // handles
+    // updates nsview
     func updateNSView(_ nsView: NSView, context: Context) { }
 
     private final class ObserverView: NSView
     {
         private var observers: [NSObjectProtocol] = []
 
-        // handles
+        // processes view did move to window
         override func viewDidMoveToWindow()
         {
             super.viewDidMoveToWindow()
@@ -73,7 +73,7 @@ struct WindowActivityObserver: NSViewRepresentable
         // cleans up instance
         deinit { tearDown() }
 
-        // handles
+        // processes tear down
         private func tearDown()
         {
             let _nc = NotificationCenter.default
@@ -121,7 +121,7 @@ private struct LiquidGlassPillModifier: ViewModifier
 
 extension View
 {
-    // handles
+    // processes liquid glass pill
     func liquidGlassPill(cornerRadius: CGFloat, fallbackMaterial: Material = .ultraThinMaterial, tint: Color? = nil) -> some View
     {
         modifier(LiquidGlassPillModifier(cornerRadius: cornerRadius, fallbackMaterial: fallbackMaterial, tint: tint))

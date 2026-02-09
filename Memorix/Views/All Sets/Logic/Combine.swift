@@ -5,7 +5,7 @@ import AppKit
 
 extension AllSetsActions
 {
-    // handles
+    // processes combine
     static func combine(_ node: Node)
     {
         if !Thread.isMainThread
@@ -78,7 +78,7 @@ extension AllSetsActions
 
 fileprivate extension AllSetsActions
 {
-    // handles
+    // processes cb combine sets
     static func cb_combineSets(into targetURL: URL, from sources: [URL]) throws
     {
         let _targetDict = try cb_readSetJSON(at: targetURL)

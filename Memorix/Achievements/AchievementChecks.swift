@@ -94,7 +94,7 @@ func checkFirstLogin(database: Connection?, userId: Int, facts: AchievementFacts
     return nil
 }
 
-// handles
+// checks first set created
 func checkFirstSetCreated(database: Connection?, userId: Int, facts: AchievementFacts) -> String?
 {
     if isAlreadyUnlocked(database: database, userId: userId, key: "set.first_created")
@@ -231,7 +231,7 @@ func checkFirstReview(database: Connection?, userId: Int, facts: AchievementFact
     return nil
 }
 
-// handles
+// checks first quiz
 func checkFirstQuiz(database: Connection?, userId: Int, facts: AchievementFacts) -> String?
 {
     if isAlreadyUnlocked(database: database, userId: userId, key: "quiz.first_session")
@@ -248,7 +248,7 @@ func checkFirstQuiz(database: Connection?, userId: Int, facts: AchievementFacts)
     return nil
 }
 
-// handles
+// checks block party
 func checkBlockParty(database: Connection?, userId: Int, facts: AchievementFacts) -> String?
 {
     if isAlreadyUnlocked(database: database, userId: userId, key: "blocks.first_session")
@@ -265,7 +265,7 @@ func checkBlockParty(database: Connection?, userId: Int, facts: AchievementFacts
     return nil
 }
 
-// handles
+// checks first ladder
 func checkFirstLadder(database: Connection?, userId: Int, facts: AchievementFacts) -> String?
 {
     if isAlreadyUnlocked(database: database, userId: userId, key: "ml.first_session")
@@ -281,7 +281,7 @@ func checkFirstLadder(database: Connection?, userId: Int, facts: AchievementFact
     return nil
 }
 
-// handles
+// checks opening move
 func checkOpeningMove(database: Connection?, userId: Int, facts: AchievementFacts) -> String?
 {
     if isAlreadyUnlocked(database: database, userId: userId, key: "ttt.first_session")
@@ -318,7 +318,7 @@ func checkPerfectRecall(database: Connection?, userId: Int, facts: AchievementFa
 }
 
 
-// handles
+// checks quiz ace
 func checkQuizAce(database: Connection?, userId: Int, facts: AchievementFacts) -> String?
 {
     if isAlreadyUnlocked(database: database, userId: userId, key: "quiz.perfect_100_once")
@@ -353,7 +353,7 @@ func checkGettingThere(database: Connection?, userId: Int, facts: AchievementFac
     return nil
 }
 
-// handles
+// checks climber
 func checkClimber(database: Connection?, userId: Int, facts: AchievementFacts) -> String?
 {
     if isAlreadyUnlocked(database: database, userId: userId, key: "ml.level_5")
@@ -387,7 +387,7 @@ func checkReview10(database: Connection?, userId: Int, facts: AchievementFacts) 
     return nil
 }
 
-// handles
+// checks review25
 func checkReview25(database: Connection?, userId: Int, facts: AchievementFacts) -> String?
 {
     if isAlreadyUnlocked(database: database, userId: userId, key: "review.25_sessions")
@@ -405,7 +405,7 @@ func checkReview25(database: Connection?, userId: Int, facts: AchievementFacts) 
 }
 
 
-// handles
+// checks review50
 func checkReview50(database: Connection?, userId: Int, facts: AchievementFacts) -> String?
 {
     if isAlreadyUnlocked(database: database, userId: userId, key: "review.50_sessions")
@@ -422,7 +422,7 @@ func checkReview50(database: Connection?, userId: Int, facts: AchievementFacts) 
     return nil
 }
 
-// handles
+// checks review100
 func checkReview100(database: Connection?, userId: Int, facts: AchievementFacts) -> String?
 {
     if isAlreadyUnlocked(database: database, userId: userId, key: "review.100_sessions")
@@ -438,7 +438,7 @@ func checkReview100(database: Connection?, userId: Int, facts: AchievementFacts)
     return nil
 }
 
-// handles
+// checks quiz10
 func checkQuiz10(database: Connection?, userId: Int, facts: AchievementFacts) -> String?
 {
     if isAlreadyUnlocked(database: database, userId: userId, key: "quiz.10_sessions")
@@ -454,7 +454,7 @@ func checkQuiz10(database: Connection?, userId: Int, facts: AchievementFacts) ->
     return nil
 }
 
-// handles
+// checks quiz25
 func checkQuiz25(database: Connection?, userId: Int, facts: AchievementFacts) -> String?
 {
     if isAlreadyUnlocked(database: database, userId: userId, key: "quiz.25_sessions")
@@ -470,7 +470,7 @@ func checkQuiz25(database: Connection?, userId: Int, facts: AchievementFacts) ->
     return nil
 }
 
-// handles
+// checks quiz50
 func checkQuiz50(database: Connection?, userId: Int, facts: AchievementFacts) -> String?
 {
     if isAlreadyUnlocked(database: database, userId: userId, key: "quiz.50_sessions")
@@ -488,7 +488,7 @@ func checkQuiz50(database: Connection?, userId: Int, facts: AchievementFacts) ->
 }
 
 
-// handles
+// checks quiz100
 func checkQuiz100(database: Connection?, userId: Int, facts: AchievementFacts) -> String?
 {
     if isAlreadyUnlocked(database: database, userId: userId, key: "quiz.100_sessions")
@@ -504,7 +504,7 @@ func checkQuiz100(database: Connection?, userId: Int, facts: AchievementFacts) -
     return nil
 }
 
-// handles
+// checks blocks10
 func checkBlocks10(database: Connection?, userId: Int, facts: AchievementFacts) -> String?
 {
     if isAlreadyUnlocked(database: database, userId: userId, key: "blocks.10_sessions")
@@ -523,7 +523,7 @@ func checkBlocks10(database: Connection?, userId: Int, facts: AchievementFacts) 
 }
 
 
-// handles
+// checks blocks25
 func checkBlocks25(database: Connection?, userId: Int, facts: AchievementFacts) -> String?
 {
     if isAlreadyUnlocked(database: database, userId: userId, key: "blocks.25_sessions")
@@ -541,7 +541,7 @@ func checkBlocks25(database: Connection?, userId: Int, facts: AchievementFacts) 
 }
 
 
-// handles
+// checks blocks50
 func checkBlocks50(database: Connection?, userId: Int, facts: AchievementFacts) -> String?
 {
     if isAlreadyUnlocked(database: database, userId: userId, key: "blocks.50_sessions")
@@ -558,7 +558,7 @@ func checkBlocks50(database: Connection?, userId: Int, facts: AchievementFacts) 
     return nil
 }
 
-// handles
+// checks blocks100
 func checkBlocks100(database: Connection?, userId: Int, facts: AchievementFacts) -> String?
 {
     if isAlreadyUnlocked(database: database, userId: userId, key: "blocks.100_sessions")
@@ -576,7 +576,7 @@ func checkBlocks100(database: Connection?, userId: Int, facts: AchievementFacts)
     return nil
 }
 
-// handles
+// checks ladder10
 func checkLadder10(database: Connection?, userId: Int, facts: AchievementFacts) -> String?
 {
     if isAlreadyUnlocked(database: database, userId: userId, key: "ml.10_sessions")
@@ -593,7 +593,7 @@ func checkLadder10(database: Connection?, userId: Int, facts: AchievementFacts) 
     return nil
 }
 
-// handles
+// checks ladder25
 func checkLadder25(database: Connection?, userId: Int, facts: AchievementFacts) -> String?
 {
     if isAlreadyUnlocked(database: database, userId: userId, key: "ml.25_sessions")
@@ -611,7 +611,7 @@ func checkLadder25(database: Connection?, userId: Int, facts: AchievementFacts) 
 }
 
 
-// handles
+// checks ladder50
 func checkLadder50(database: Connection?, userId: Int, facts: AchievementFacts) -> String?
 {
     if isAlreadyUnlocked(database: database, userId: userId, key: "ml.50_sessions")
@@ -628,7 +628,7 @@ func checkLadder50(database: Connection?, userId: Int, facts: AchievementFacts) 
     return nil
 }
 
-// handles
+// checks ladder100
 func checkLadder100(database: Connection?, userId: Int, facts: AchievementFacts) -> String?
 {
     if isAlreadyUnlocked(database: database, userId: userId, key: "ml.100_sessions")
@@ -645,7 +645,7 @@ func checkLadder100(database: Connection?, userId: Int, facts: AchievementFacts)
     return nil
 }
 
-// handles
+// checks board10
 func checkBoard10(database: Connection?, userId: Int, facts: AchievementFacts) -> String?
 {
     if isAlreadyUnlocked(database: database, userId: userId, key: "ttt.10_sessions")
@@ -663,7 +663,7 @@ func checkBoard10(database: Connection?, userId: Int, facts: AchievementFacts) -
     return nil
 }
 
-// handles
+// checks board25
 func checkBoard25(database: Connection?, userId: Int, facts: AchievementFacts) -> String?
 {
     if isAlreadyUnlocked(database: database, userId: userId, key: "ttt.25_sessions")
@@ -679,7 +679,7 @@ func checkBoard25(database: Connection?, userId: Int, facts: AchievementFacts) -
     return nil
 }
 
-// handles
+// checks board50
 func checkBoard50(database: Connection?, userId: Int, facts: AchievementFacts) -> String?
 {
     if isAlreadyUnlocked(database: database, userId: userId, key: "ttt.50_sessions")
@@ -695,7 +695,7 @@ func checkBoard50(database: Connection?, userId: Int, facts: AchievementFacts) -
     return nil
 }
 
-// handles
+// checks board100
 func checkBoard100(database: Connection?, userId: Int, facts: AchievementFacts) -> String?
 {
     if isAlreadyUnlocked(database: database, userId: userId, key: "ttt.100_sessions")
@@ -731,7 +731,7 @@ func checkReviewAccuracy70(database: Connection?, userId: Int, facts: Achievemen
     return nil
 }
 
-// handles
+// checks review accuracy80
 func checkReviewAccuracy80(database: Connection?, userId: Int, facts: AchievementFacts) -> String?
 {
     if isAlreadyUnlocked(database: database, userId: userId, key: "review.accuracy_80")
@@ -748,7 +748,7 @@ func checkReviewAccuracy80(database: Connection?, userId: Int, facts: Achievemen
     return nil
 }
 
-// handles
+// checks review accuracy90
 func checkReviewAccuracy90(database: Connection?, userId: Int, facts: AchievementFacts) -> String?
 {
     if isAlreadyUnlocked(database: database, userId: userId, key: "review.accuracy_90")
@@ -765,7 +765,7 @@ func checkReviewAccuracy90(database: Connection?, userId: Int, facts: Achievemen
     return nil
 }
 
-// handles
+// checks quiz accuracy70
 func checkQuizAccuracy70(database: Connection?, userId: Int, facts: AchievementFacts) -> String?
 {
     if isAlreadyUnlocked(database: database, userId: userId, key: "quiz.accuracy_70")
@@ -781,7 +781,7 @@ func checkQuizAccuracy70(database: Connection?, userId: Int, facts: AchievementF
     return nil
 }
 
-// handles
+// checks quiz accuracy80
 func checkQuizAccuracy80(database: Connection?, userId: Int, facts: AchievementFacts) -> String?
 {
     if isAlreadyUnlocked(database: database, userId: userId, key: "quiz.accuracy_80")
@@ -797,7 +797,7 @@ func checkQuizAccuracy80(database: Connection?, userId: Int, facts: AchievementF
     return nil
 }
 
-// handles
+// checks quiz accuracy90
 func checkQuizAccuracy90(database: Connection?, userId: Int, facts: AchievementFacts) -> String?
 {
     if isAlreadyUnlocked(database: database, userId: userId, key: "quiz.accuracy_90")
@@ -814,7 +814,7 @@ func checkQuizAccuracy90(database: Connection?, userId: Int, facts: AchievementF
     return nil
 }
 
-// handles
+// checks blocks accuracy70
 func checkBlocksAccuracy70(database: Connection?, userId: Int, facts: AchievementFacts) -> String?
 {
     if isAlreadyUnlocked(database: database, userId: userId, key: "blocks.accuracy_70")
@@ -831,7 +831,7 @@ func checkBlocksAccuracy70(database: Connection?, userId: Int, facts: Achievemen
     return nil
 }
 
-// handles
+// checks blocks accuracy80
 func checkBlocksAccuracy80(database: Connection?, userId: Int, facts: AchievementFacts) -> String?
 {
     if isAlreadyUnlocked(database: database, userId: userId, key: "blocks.accuracy_80")
@@ -848,7 +848,7 @@ func checkBlocksAccuracy80(database: Connection?, userId: Int, facts: Achievemen
     return nil
 }
 
-// handles
+// checks blocks accuracy90
 func checkBlocksAccuracy90(database: Connection?, userId: Int, facts: AchievementFacts) -> String?
 {
     if isAlreadyUnlocked(database: database, userId: userId, key: "blocks.accuracy_90")
@@ -864,7 +864,7 @@ func checkBlocksAccuracy90(database: Connection?, userId: Int, facts: Achievemen
     return nil
 }
 
-// handles
+// checks ladder accuracy70
 func checkLadderAccuracy70(database: Connection?, userId: Int, facts: AchievementFacts) -> String?
 {
     if isAlreadyUnlocked(database: database, userId: userId, key: "ml.accuracy_70")
@@ -876,7 +876,7 @@ func checkLadderAccuracy70(database: Connection?, userId: Int, facts: Achievemen
     return nil
 }
 
-// handles
+// checks ladder accuracy80
 func checkLadderAccuracy80(database: Connection?, userId: Int, facts: AchievementFacts) -> String?
 {
     if isAlreadyUnlocked(database: database, userId: userId, key: "ml.accuracy_80")
@@ -889,7 +889,7 @@ func checkLadderAccuracy80(database: Connection?, userId: Int, facts: Achievemen
 }
 
 
-// handles
+// checks ladder accuracy90
 func checkLadderAccuracy90(database: Connection?, userId: Int, facts: AchievementFacts) -> String?
 {
     if isAlreadyUnlocked(database: database, userId: userId, key: "ml.accuracy_90")
@@ -902,7 +902,7 @@ func checkLadderAccuracy90(database: Connection?, userId: Int, facts: Achievemen
 }
 
 
-// handles
+// checks board accuracy70
 func checkBoardAccuracy70(database: Connection?, userId: Int, facts: AchievementFacts) -> String?
 {
     if isAlreadyUnlocked(database: database, userId: userId, key: "ttt.accuracy_70")
@@ -914,7 +914,7 @@ func checkBoardAccuracy70(database: Connection?, userId: Int, facts: Achievement
     return nil
 }
 
-// handles
+// checks board accuracy80
 func checkBoardAccuracy80(database: Connection?, userId: Int, facts: AchievementFacts) -> String?
 {
     if isAlreadyUnlocked(database: database, userId: userId, key: "ttt.accuracy_80")
@@ -926,7 +926,7 @@ func checkBoardAccuracy80(database: Connection?, userId: Int, facts: Achievement
     return nil
 }
 
-// handles
+// checks board accuracy90
 func checkBoardAccuracy90(database: Connection?, userId: Int, facts: AchievementFacts) -> String?
 {
     if isAlreadyUnlocked(database: database, userId: userId, key: "ttt.accuracy_90")
@@ -957,7 +957,7 @@ func checkCentury(database: Connection?, userId: Int, facts: AchievementFacts) -
     return nil
 }
 
-// handles
+// checks five hundred
 func checkFiveHundred(database: Connection?, userId: Int, facts: AchievementFacts) -> String?
 {
     if isAlreadyUnlocked(database: database, userId: userId, key: "volume.500_questions")
@@ -974,7 +974,7 @@ func checkFiveHundred(database: Connection?, userId: Int, facts: AchievementFact
 }
 
 
-// handles
+// checks millennium
 func checkMillennium(database: Connection?, userId: Int, facts: AchievementFacts) -> String?
 {
     if isAlreadyUnlocked(database: database, userId: userId, key: "volume.1000_questions")
@@ -990,7 +990,7 @@ func checkMillennium(database: Connection?, userId: Int, facts: AchievementFacts
     return nil
 }
 
-// handles
+// checks 2000 club
 func check2000Club(database: Connection?, userId: Int, facts: AchievementFacts) -> String?
 {
     if isAlreadyUnlocked(database: database, userId: userId, key: "volume.2000_questions")
@@ -1007,7 +1007,7 @@ func check2000Club(database: Connection?, userId: Int, facts: AchievementFacts) 
     return nil
 }
 
-// handles
+// checks 3000 club
 func check3000Club(database: Connection?, userId: Int, facts: AchievementFacts) -> String?
 {
     if isAlreadyUnlocked(database: database, userId: userId, key: "volume.3000_questions")
@@ -1026,7 +1026,7 @@ func check3000Club(database: Connection?, userId: Int, facts: AchievementFacts) 
 }
 
 
-// handles
+// checks 5000 club
 func check5000Club(database: Connection?, userId: Int, facts: AchievementFacts) -> String?
 {
     if isAlreadyUnlocked(database: database, userId: userId, key: "volume.5000_questions")
@@ -1060,7 +1060,7 @@ func checkHalfHour(database: Connection?, userId: Int, facts: AchievementFacts) 
 }
 
 
-// handles
+// checks marathon
 func checkMarathon(database: Connection?, userId: Int, facts: AchievementFacts) -> String?
 {
     if isAlreadyUnlocked(database: database, userId: userId, key: "time.play_120_min_total")
@@ -1079,7 +1079,7 @@ func checkMarathon(database: Connection?, userId: Int, facts: AchievementFacts) 
 }
 
 
-// handles
+// checks time300 min
 func checkTime300Min(database: Connection?, userId: Int, facts: AchievementFacts) -> String?
 {
     if isAlreadyUnlocked(database: database, userId: userId, key: "time.300_min")
@@ -1096,7 +1096,7 @@ func checkTime300Min(database: Connection?, userId: Int, facts: AchievementFacts
 }
 
 
-// handles
+// checks time600 min
 func checkTime600Min(database: Connection?, userId: Int, facts: AchievementFacts) -> String?
 {
     if isAlreadyUnlocked(database: database, userId: userId, key: "time.600_min")
@@ -1114,7 +1114,7 @@ func checkTime600Min(database: Connection?, userId: Int, facts: AchievementFacts
 }
 
 
-// handles
+// checks time1200 min
 func checkTime1200Min(database: Connection?, userId: Int, facts: AchievementFacts) -> String?
 {
     if isAlreadyUnlocked(database: database, userId: userId, key: "time.1200_min")
@@ -1150,7 +1150,7 @@ func checkGettingWarm(database: Connection?, userId: Int, facts: AchievementFact
 }
 
 
-// handles
+// checks one week
 func checkOneWeek(database: Connection?, userId: Int, facts: AchievementFacts) -> String?
 {
     if isAlreadyUnlocked(database: database, userId: userId, key: "streak.7_days")
@@ -1169,7 +1169,7 @@ func checkOneWeek(database: Connection?, userId: Int, facts: AchievementFacts) -
 }
 
 
-// handles
+// checks streak14
 func checkStreak14(database: Connection?, userId: Int, facts: AchievementFacts) -> String?
 {
     if isAlreadyUnlocked(database: database, userId: userId, key: "streak.14_days")
@@ -1186,7 +1186,7 @@ func checkStreak14(database: Connection?, userId: Int, facts: AchievementFacts) 
     return nil
 }
 
-// handles
+// checks streak30
 func checkStreak30(database: Connection?, userId: Int, facts: AchievementFacts) -> String?
 {
     if isAlreadyUnlocked(database: database, userId: userId, key: "streak.30_days")

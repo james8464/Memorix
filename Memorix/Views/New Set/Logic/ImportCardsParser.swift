@@ -2,7 +2,7 @@ import Foundation
 
 struct ImportCardsParser
 {
-    // handles
+    // parses this section
     static func parse(text: String, termSeparator: String, cardSeparator: String) -> [(String, String)]
     {
         // initialise array to hold pairs of terms and definitions

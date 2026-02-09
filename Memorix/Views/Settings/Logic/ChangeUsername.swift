@@ -4,7 +4,7 @@ import SQLite
 import SwiftUI
 
 public enum UsernameChangeManager {
-    // handles
+    // processes change username
     public static func changeUsername(from oldUsername: String, to newUsername: String, onSuccess: @escaping () -> Void, onError: @escaping (String) -> Void) {
         guard !oldUsername.isEmpty, !newUsername.isEmpty else {
             onError("Username cannot be empty")
@@ -132,7 +132,7 @@ public enum UsernameChangeManager {
         
         guard _oldFolderExists else {
             // creates new folder if old one is missing
-            try DatabaseManager.checkIfUserFolderExists(username: newUsername)
+            _ = try DatabaseManager.checkIfUserFolderExists(username: newUsername)
             return
         }
         

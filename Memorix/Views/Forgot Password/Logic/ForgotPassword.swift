@@ -15,7 +15,7 @@ final class ForgotPasswordViewModel: ObservableObject
 
     private let _passwordValidator: PasswordValidaton = PasswordValidaton()
 
-    // handles
+    // processes verify username
     func verifyUsername()
     {
         // trims input to avoid accidental whitespace
@@ -66,7 +66,7 @@ final class ForgotPasswordViewModel: ObservableObject
         Sound.success()
     }
 
-    // handles
+    // updates password validation
     func updatePasswordValidation()
     {
         // refreshes the validation result for the current password
@@ -93,7 +93,7 @@ final class ForgotPasswordViewModel: ObservableObject
         return !_trimmedUser.isEmpty && !_trimmedCode.isEmpty
     }
 
-    // handles
+    // resets password
     func resetPassword()
     {
         // trims input to prevent whitespace-only entries

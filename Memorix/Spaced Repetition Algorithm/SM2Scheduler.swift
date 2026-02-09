@@ -54,7 +54,7 @@ public final class SM2Scheduler
         return 0
     }
 
-    // handles
+    // converts value to int
     private func int(_ v: Binding?) -> Int
     {
         if let _v = v as? Int
@@ -68,7 +68,7 @@ public final class SM2Scheduler
         return 0
     }
 
-    // handles
+    // converts value to double
     private func double(_ v: Binding?) -> Double
     {
         if let _v = v as? Double
@@ -87,7 +87,7 @@ public final class SM2Scheduler
     }
 
 
-    // handles
+    // converts value to string
     private func string(_ v: Binding?) -> String?
     {
         return v as? String

@@ -55,8 +55,7 @@ public final class SearchIndex
         }
     }
 
-    // allows the caller to ignore the returned results
-    @discardableResult
+    // returns search hits for the given query
     public func search(query: String) throws -> [(Int64, String, String, Double)]
     {
         // gets the user id for filtering

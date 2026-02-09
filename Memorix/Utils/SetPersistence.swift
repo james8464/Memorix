@@ -18,7 +18,7 @@ struct SetPersistence
         try _fileManager.copyItem(at: src, to: dst)
     }
 
-    // handles
+    // processes overwrite file
     static func overwriteFile(at dst: URL, withContentsOf src: URL) throws
     {
         try copyFile(from: src, to: dst)

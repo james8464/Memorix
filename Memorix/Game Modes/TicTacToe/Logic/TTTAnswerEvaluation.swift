@@ -33,7 +33,7 @@ func evaluateTicTacToeAnswer(userAnswer: String, question: Flashcard, position: 
     onResult(_result, move, _shouldTrackQuestion)
 }
 
-// handles
+// creates tttmove for almost answer
 func createTTTMoveForAlmostAnswer(question: Flashcard, position: TicTacToePosition, board: [[TicTacToeCellState]], currentPlayer: TicTacToePlayer, questionSelector: TTTQuestionSelector, flashcardIdMapping: [String: Int], flashcardSM2Progress: [Int: SM2Snapshot], userTheta: Double, wasRemediationRequired: Bool, responseTime: TimeInterval, gameMode: TicTacToeGameMode, isAccepted: Bool) -> (move: TTTMove?, shouldTrack: Bool)
 {
     // get flashcard ID for tracking

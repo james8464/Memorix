@@ -139,7 +139,7 @@ final class TicTacToeStatsViewModel: ObservableObject
         }
     }
 
-    // handles
+    // gets user id and set id
     private func getUserIdAndSetId() -> (userId: Int64, setId: Int64)?
     {
         guard let _username: String = UserSession.currentUsername else
@@ -149,7 +149,7 @@ final class TicTacToeStatsViewModel: ObservableObject
 
         do
         {
-            try DatabaseManager.checkIfDatabaseExists()
+            _ = try DatabaseManager.checkIfDatabaseExists()
         }
         catch
         {

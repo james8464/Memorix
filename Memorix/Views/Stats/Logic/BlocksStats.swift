@@ -151,7 +151,7 @@ final class BlocksStatsViewModel: ObservableObject
 
         do
         {
-            try DatabaseManager.checkIfDatabaseExists()
+            _ = try DatabaseManager.checkIfDatabaseExists()
         }
         catch
         {

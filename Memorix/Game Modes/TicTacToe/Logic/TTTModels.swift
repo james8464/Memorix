@@ -113,7 +113,7 @@ struct TTTGameStats
         self.remediationRequiredCount = remediationRequiredCount
     }
 
-    // handles
+    // processes record move
     mutating func recordMove(isCorrect: Bool, responseTime: TimeInterval, wasRemediation: Bool)
     {
         totalMoves += 1

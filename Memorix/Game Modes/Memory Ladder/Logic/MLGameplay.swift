@@ -4,7 +4,7 @@ import SQLite
 
 extension MemoryLadder
 {
-    // handles
+    // processes activate current card
     func activateCurrentCard()
     {
         timeRemaining = currentLevelData.timeLimit
@@ -90,7 +90,7 @@ extension MemoryLadder
         isTimerRunning = true
     }
 
-    // handles
+    // processes handle background
     func handleBackground()
     {
         if isTimerRunning
@@ -339,7 +339,7 @@ extension MemoryLadder
     }
 
 
-    // handles
+    // processes abort round
     func abortRound()
     {
         // avoids saving twice or aborting a finished session
@@ -379,7 +379,7 @@ extension MemoryLadder
         }
     }
 
-    // handles
+    // processes handle rehabilitation
     private func handleRehabilitation(for card: LadderCard)
     {
         _ = orderedBatch.count - currentCardIndex - 1
@@ -394,7 +394,7 @@ extension MemoryLadder
         orderedBatch.insert(_rehabCard, at: _insertIdx)
     }
 
-    // handles
+    // calculates round summary
     private func calculateRoundSummary() -> RoundSummary
     {
         let _budget = currentLevelData.timeLimit

@@ -32,7 +32,7 @@ public enum DatabaseManager
     }
 
 
-    // handles
+    // builds user folder url
     public static func userFolderURL(username: String) -> URL
     {
         // path to a specific user's folder in AppData
@@ -40,12 +40,11 @@ public enum DatabaseManager
     }
 
 
-    @discardableResult
     public static func checkIfDatabaseExists() throws -> URL
     {
         // base folders on disk
-        try checkIfBaseFolderExists()
-        try checkIfAppDataFolderExists()
+        _ = try checkIfBaseFolderExists()
+        _ = try checkIfAppDataFolderExists()
 
         // checks database folder path
         let _dirURL = URL(fileURLWithPath: requiredDirectoryPath, isDirectory: true)
@@ -65,7 +64,6 @@ public enum DatabaseManager
         return _URLOfDatabase
     }
 
-    @discardableResult
     public static func checkIfBaseFolderExists() throws -> URL
     {
         // memorix app support folder
@@ -74,7 +72,6 @@ public enum DatabaseManager
         return _baseURL
     }
 
-    @discardableResult
     public static func checkIfAppDataFolderExists() throws -> URL
     {
         // appData folder
@@ -83,11 +80,10 @@ public enum DatabaseManager
         return _url
     }
 
-    @discardableResult
     public static func checkIfUserFolderExists(username: String) throws -> URL
     {
-        // ensures appData exists
-        try checkIfAppDataFolderExists()
+        // checks to see if appData exists
+        _ = try checkIfAppDataFolderExists()
         let _url = userFolderURL(username: username)
         try createDirectoryIfNeeded(at: _url)
 
@@ -102,7 +98,8 @@ public enum DatabaseManager
     }
 
 
-    // handles
+
+
     private static func createDefaultUserSettings(at url: URL) throws
     {
         // default settings object
@@ -114,14 +111,13 @@ public enum DatabaseManager
         try _data.write(to: url)
     }
 
-    @discardableResult
     public static func checkIfFolderPathExists(username: String, relativePath: [String]) throws -> URL
     {
         // starts from user folder
         var _url = try checkIfUserFolderExists(username: username)
         for _component in relativePath
         {
-            // steps down folders
+            // goes down each folder
             _url.appendPathComponent(_component, isDirectory: true)
             try createDirectoryIfNeeded(at: _url)
         }
@@ -129,7 +125,7 @@ public enum DatabaseManager
     }
 
 
-    // handles
+    // builds flashcard set file url
     public static func flashcardSetFileURL(username: String, relativePath: [String] = [], setName: String, fileExtension: String = "json") throws -> URL
     {
         // ensures parent folders exist
@@ -138,10 +134,9 @@ public enum DatabaseManager
         return _folderURL.appendingPathComponent(setName).appendingPathExtension(fileExtension)
     }
 
-    // handles
+    // creates directory if needed
     private static func createDirectoryIfNeeded(at url: URL) throws
     {
-        // avoids hitting file system twice
         let _exists = FileOperations.fileExists(at: url)
         if _exists
         {
@@ -154,26 +149,24 @@ public enum DatabaseManager
             // file where folder should be
             throw NSError(domain: "DatabaseManager", code: 1, userInfo: [NSLocalizedDescriptionKey: "A file exists where the database directory should be: \(url.path)"])
         }
-        // creates folder if missing
+        // creates folder if its not there
         try FileOperations.createDirectoryIfNeeded(at: url)
     }
 
-    // handles
+    // creates database
     private static func createDatabase(at url: URL) throws
     {
         do
         {
-            // triggers sqlite file creation
             _ = try Connection(url.path)
         }
         catch
         {
-            // bubbles up as app error
             throw NSError(domain: "DatabaseManager", code: 1, userInfo: [NSLocalizedDescriptionKey: "Failed to create/open database: \(error.localizedDescription)"])
         }
     }
 
-    // handles
+    // fills in the database with the tables+fields
     private static func initialiseSchema(at url: URL) throws
     {
         let _database = try Connection(url.path)
@@ -586,7 +579,7 @@ public enum DatabaseManager
         try syncWithDatabase(database: _database)
     }
 
-    // handles
+    // runs sql query
     private static func runSQLQuery(database: Connection, sql: String) throws
     {
         do
@@ -601,7 +594,7 @@ public enum DatabaseManager
     }
 
 
-    // handles
+    // seeds achievements
     private static func seedAchievements(database: Connection) throws
     {
         // insert achievement definitions
@@ -739,7 +732,7 @@ public enum DatabaseManager
         {
             if let _username = _row[0] as? String
             {
-                try checkIfUserFolderExists(username: _username)
+                _ = try checkIfUserFolderExists(username: _username)
             }
         }
     }

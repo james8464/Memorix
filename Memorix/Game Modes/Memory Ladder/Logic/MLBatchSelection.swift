@@ -5,14 +5,14 @@ import SQLite
 
 extension MemoryLadder
 {
-    // handles
+    // processes start game
     func startGame()
     {
         gameStarted = true
         generateNewBatch()
     }
 
-    // handles
+    // processes generate new batch
     func generateNewBatch()
     {
         // clears anything left over from the last round
@@ -70,7 +70,7 @@ extension MemoryLadder
     }
 
 
-    // handles
+    // resets round state for new batch
     private func resetRoundStateForNewBatch()
     {
         // clears any previous save or results state
@@ -93,7 +93,7 @@ extension MemoryLadder
         currentCardStartTime = nil
     }
 
-    // handles
+    // processes prefetch sm 2
     private func prefetchSm2(for userId: Int, setId: Int) -> [Int: Any]
     {
         // stores a small snapshot for each flashcard id
@@ -260,7 +260,7 @@ extension MemoryLadder
         return _flashcardSM2Progress
     }
 
-    // handles
+    // parses iso 8601
     private func parseISO8601(_ s: String) -> Date?
     {
         let _fmt = ISO8601DateFormatter()
@@ -296,7 +296,7 @@ extension MemoryLadder
         return flashcardIds[_cacheKey]
     }
 
-    // handles
+    // gets flashcard id
     private func getFlashcardId(for flashcard: Flashcard) -> Int?
     {
         guard let _ = sessionUserId
@@ -385,7 +385,7 @@ extension MemoryLadder
     }
 
 
-    // handles
+    // processes score and select cards with fallback
     private func scoreAndSelectCardsWithFallback(requestedCount: Int) -> ([ScoredCard], Int)
     {
         // builds a scored list for every available card
@@ -453,7 +453,7 @@ extension MemoryLadder
         return (_selected, _effectiveCount)
     }
 
-    // handles
+    // calculates card score
     private func calculateCardScore(for flashcard: Flashcard, id: Int?) -> ScoredCard
     {
         let _urgency = calculateUrgency(for: flashcard, id: id)
@@ -470,7 +470,7 @@ extension MemoryLadder
         return ScoredCard(flashcard: flashcard, score: _score, urgency: _urgency, gap: _gap, stability: _stability, novelty: _novelty, flashcardId: id)
     }
 
-    // handles
+    // calculates urgency
     private func calculateUrgency(for flashcard: Flashcard, id: Int?) -> Double
     {
         guard let _id = id,
@@ -500,14 +500,14 @@ extension MemoryLadder
         }
     }
 
-    // handles
+    // calculates gap to target
     private func calculateGapToTarget(for flashcard: Flashcard, id: Int?) -> Double
     {
         let _pred = predictedSuccessProbability(for: flashcard)
         return abs(_pred - targetProbability)
     }
 
-    // handles
+    // calculates stability
     private func calculateStability(for flashcard: Flashcard, id: Int?) -> Double
     {
         guard let _id = id
@@ -526,7 +526,7 @@ extension MemoryLadder
         return min(1.0, _interval / 365.0)
     }
 
-    // handles
+    // calculates novelty
     private func calculateNovelty(for flashcard: Flashcard, id: Int?) -> Double
     {
         guard let _id = id
@@ -547,7 +547,7 @@ extension MemoryLadder
         return min(1.0, _days / 7.0)
     }
 
-    // handles
+    // creates optimal sequence
     private func createOptimalSequence(from cards: [LadderCard]) -> [LadderCard]
     {
 

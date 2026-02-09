@@ -7,7 +7,7 @@ final class ScoreAchievements: AchievementEvaluator
     // constructor
     private init() {}
 
-    // handles
+    // checks scores
     public func checkScores(database: Connection?, userId: Int, facts: AchievementFacts) -> [String]
     {
         var _keys: [String] = []
@@ -25,7 +25,7 @@ final class ScoreAchievements: AchievementEvaluator
         return _keys
     }
 
-    // handles
+    // evaluates this rule
     func evaluate(database: Connection?, userId: Int, facts: AchievementFacts) -> [String]
     {
         return checkScores(database: database, userId: userId, facts: facts)

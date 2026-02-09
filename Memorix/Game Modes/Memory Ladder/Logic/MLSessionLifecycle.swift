@@ -5,7 +5,7 @@ import SQLite
 
 extension MemoryLadder
 {
-    // handles
+    // loads game data
     func loadGameData()
     {
         // shows a loading state while the set is read in
@@ -139,7 +139,7 @@ extension MemoryLadder
     }
 
 
-    // handles
+    // processes end game
     func endGame()
     {
         gameEnded = true
@@ -148,7 +148,7 @@ extension MemoryLadder
     }
 
 
-    // handles
+    // resets game
     func resetGame()
     {
         currentLevel = 1
@@ -170,7 +170,7 @@ extension MemoryLadder
         timer?.invalidate()
     }
 
-    // handles
+    // processes end session
     func endSession()
     {
 
@@ -237,7 +237,7 @@ extension MemoryLadder
     }
 
 
-    // handles
+    // processes start session
     func startSession(for _: FlashcardSet)
     {
         resetGame()

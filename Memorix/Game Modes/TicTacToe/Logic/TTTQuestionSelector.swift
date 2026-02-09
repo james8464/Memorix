@@ -5,7 +5,7 @@ import SQLite
 // uses rasch model for adaptive question selection
 class TTTQuestionSelector
 {
-    // handles
+    // creates flashcard id mapping
     func createFlashcardIdMapping(userId: Int, setId: Int, flashcards: [Flashcard]) -> [String: Int]
     {
         var _mapping: [String: Int] = [:]

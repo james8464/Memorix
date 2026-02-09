@@ -79,7 +79,7 @@ struct ContentView: SwiftUI.View
         }
     }
 
-    // handles
+    // gets card count from database
     private func getCardCountFromDatabase(for set: FlashcardSet) -> Int
     {
         let _tempCurrentUsername = UserSession.currentUsername
@@ -320,7 +320,7 @@ struct ContentView: SwiftUI.View
         }
     }
 
-    // handles
+    // builds quiz session
     private func buildQuizSession(for set: FlashcardSet, shuffle: Bool = true, includeTermToDef: Bool = true, includeDefToTerm: Bool = true, allowTypedAnswers: Bool = true, allowMultipleChoice: Bool = true, questionCount: Int? = nil) -> QuizSession?
     {
         let _tempCurrentUsername2 = UserSession.currentUsername

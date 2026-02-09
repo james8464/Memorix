@@ -14,7 +14,7 @@ extension AllSetsActions
 
     fileprivate static var _clipboard: ClipboardItem? = nil
 
-    // handles
+    // processes copy
     static func copy(_ node: Node)
     {
         guard let _username = UserSession.currentUsername else
@@ -46,7 +46,7 @@ extension AllSetsActions
         }
     }
 
-    // handles
+    // checks whether has clipboard item
     static func hasClipboardItem() -> Bool
     {
         if _clipboard != nil
@@ -56,7 +56,7 @@ extension AllSetsActions
         return false
     }
 
-    // handles
+    // checks whether can paste
     static func canPaste(into node: Node) -> Bool
     {
         if _clipboard != nil
@@ -66,7 +66,7 @@ extension AllSetsActions
         return false
     }
 
-    // handles
+    // processes paste
     static func paste(into node: Node)
     {
         guard let _root = resolveUserRoot(), let _username = UserSession.currentUsername else

@@ -6,7 +6,7 @@ import SQLite
 
 extension AllSetsActions
 {
-    // handles
+    // processes duplicate
     static func duplicate(_ node: Node)
     {
         guard let _root = resolveUserRoot() else

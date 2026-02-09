@@ -8,7 +8,7 @@ final class PerfectScoreAchievements: AchievementEvaluator
     // constructor
     private init() {}
 
-    // handles
+    // checks perfect scores
     public func checkPerfectScores(database: Connection?, userId: Int, facts: AchievementFacts) -> [String]
     {
         var _keys: [String] = []
@@ -27,7 +27,7 @@ final class PerfectScoreAchievements: AchievementEvaluator
         return _keys
     }
 
-    // handles
+    // evaluates this rule
     func evaluate(database: Connection?, userId: Int, facts: AchievementFacts) -> [String]
     {
         return checkPerfectScores(database: database, userId: userId, facts: facts)

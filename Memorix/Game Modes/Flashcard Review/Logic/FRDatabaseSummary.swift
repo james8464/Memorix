@@ -1,7 +1,7 @@
 import Foundation
 import SQLite
 
-// handles
+// computes session summary from database
 func computeSessionSummaryFromDatabase(userId: Int, setId: Int, onComplete: @escaping (Int, Double, Double, Int) -> Void)
 {
     var _totalReviewed: Int = 0

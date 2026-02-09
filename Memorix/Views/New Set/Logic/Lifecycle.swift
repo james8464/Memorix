@@ -2,7 +2,7 @@ import Foundation
 
 extension NewSetViewModel
 {
-    // runs setup when the view appears
+    // processes setup when the view appears
     func onAppear()
     {
         prepareSession()

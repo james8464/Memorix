@@ -37,7 +37,7 @@ final class LoginPersistenceManager: ObservableObject
         loadPersistedLoginState()
     }
 
-    // handles
+    // saves login state
     func saveLoginState(username: String, shouldRemember: Bool)
     {
         // update in memory flags
@@ -66,7 +66,7 @@ final class LoginPersistenceManager: ObservableObject
         }
     }
 
-    // handles
+    // clears login state
     func clearLoginState()
     {
         clearLoginStateInternal()
@@ -82,7 +82,7 @@ final class LoginPersistenceManager: ObservableObject
         shouldRememberUser && !(rememberedUsername?.isEmpty ?? true)
     }
 
-    // handles
+    // loads persisted login state
     private func loadPersistedLoginState()
     {
         // skip if no saved file exists
@@ -111,7 +111,7 @@ final class LoginPersistenceManager: ObservableObject
         }
     }
 
-    // handles
+    // processes validate token
     private func validateToken(_ tokenData: SimpleTokenData) -> Bool
     {
         // check token age
@@ -132,7 +132,7 @@ final class LoginPersistenceManager: ObservableObject
         return true
     }
 
-    // handles
+    // processes generate device id
     private func generateDeviceId() -> String
     {
         // derive host identifier
@@ -143,7 +143,7 @@ final class LoginPersistenceManager: ObservableObject
     }
 
 
-    // handles
+    // clears login state internal
     private func clearLoginStateInternal()
     {
         shouldRememberUser = false

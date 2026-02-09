@@ -142,7 +142,7 @@ final class FlashcardReviewStatsViewModel: ObservableObject
 
         do
         {
-            try DatabaseManager.checkIfDatabaseExists()
+            _ = try DatabaseManager.checkIfDatabaseExists()
         }
         catch
         {

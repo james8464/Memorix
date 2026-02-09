@@ -6,7 +6,7 @@ import AppKit
 
 extension AllSetsActions
 {
-    // handles
+    // processes rename
     static func rename(_ node: Node)
     {
         if !Thread.isMainThread
@@ -42,7 +42,7 @@ extension AllSetsActions
         }
     }
     
-    // handles
+    // processes perform rename
     private static func performRename(node: Node, root: URL)
     {
         switch node
@@ -188,7 +188,7 @@ extension AllSetsActions
 // resolves the root folder for the current user
 extension AllSetsActions
 {
-    // handles
+    // processes rr resolve user root
     static func rr_resolveUserRoot() -> URL?
     {
         guard let _username = UserSession.currentUsername else

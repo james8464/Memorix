@@ -3,38 +3,38 @@ import Foundation
 // common file system helpers
 public enum FileOperations
 {
-    // handles
+    // processes copy item
     public static func copyItem(from source: URL, to destination: URL) throws
     {
         try FileManager.default.copyItem(at: source, to: destination)
     }
 
-    // handles
+    // processes move item
     public static func moveItem(from source: URL, to destination: URL) throws
     {
         try FileManager.default.moveItem(at: source, to: destination)
     }
 
-    // handles
+    // processes file exists
     public static func fileExists(atPath path: String) -> Bool
     {
         FileManager.default.fileExists(atPath: path)
     }
 
 
-    // handles
+    // processes file exists
     public static func fileExists(at url: URL) -> Bool
     {
         FileManager.default.fileExists(atPath: url.path)
     }
 
-    // handles
+    // creates directory if needed
     public static func createDirectoryIfNeeded(at url: URL) throws
     {
         try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true, attributes: nil)
     }
 
-    // handles
+    // processes safe remove item
     public static func safeRemoveItem(at url: URL) throws
     {
         if FileManager.default.fileExists(atPath: url.path)
@@ -43,13 +43,13 @@ public enum FileOperations
         }
     }
 
-    // handles
+    // processes contents of directory
     public static func contentsOfDirectory(at url: URL, includingPropertiesForKeys keys: [URLResourceKey]?, options mask: FileManager.DirectoryEnumerationOptions) throws -> [URL]
     {
         try FileManager.default.contentsOfDirectory(at: url, includingPropertiesForKeys: keys, options: mask)
     }
 
-    // handles
+    // processes documents directory
     public static func documentsDirectory() -> URL
     {
         guard let _url = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first
@@ -72,7 +72,7 @@ public enum FileOperations
         return _url
     }
 
-    // handles
+    // processes attributes of item
     public static func attributesOfItem(atPath path: String) throws -> [FileAttributeKey: Any]
     {
         try FileManager.default.attributesOfItem(atPath: path)

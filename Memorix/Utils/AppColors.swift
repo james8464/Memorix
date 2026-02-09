@@ -4,7 +4,7 @@ import AppKit
 
 public enum AppColors
 {
-    // handles
+    // processes rgb
     private static func rgb(_ r: Double, _ g: Double, _ b: Double) -> Color
     {
         // constructor
@@ -435,7 +435,7 @@ public enum AppColors
         return Color.blue.opacity(_opacity)
     }
 
-    // handles
+    // processes color from name
     public static func colorFromName(_ name: String) -> Color
     {
         let _cleanName = name.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()

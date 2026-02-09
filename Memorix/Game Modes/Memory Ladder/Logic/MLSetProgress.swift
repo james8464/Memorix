@@ -4,7 +4,7 @@ import SQLite
 
 extension MemoryLadder
 {
-    // handles
+    // updates set progress
     func updateSetProgress()
     {
         guard let _userId = sessionUserId

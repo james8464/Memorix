@@ -35,14 +35,14 @@ final class CreateAccountVM: ObservableObject
         return usernameValidation?.isValid ?? false
     }
 
-    // handles
+    // updates password validation
     func updatePasswordValidation()
     {
         // refreshes the validation result for the current password
         passwordValidation = passwordValidator.validate(password: password)
     }
 
-    // handles
+    // updates username validation
     func updateUsernameValidation()
     {
         // trims whitespace to avoid accidental invalid usernames
@@ -59,7 +59,7 @@ final class CreateAccountVM: ObservableObject
         usernameValidation = UsernameValidationResult(username: _trimmed)
     }
 
-    // handles
+    // creates account
     func createAccount()
     {
         // trims input to prevent whitespace-only entries
@@ -149,7 +149,7 @@ final class CreateAccountVM: ObservableObject
         do
         {
             // creates the user folder used for local storage
-            try DatabaseManager.checkIfUserFolderExists(username: _trimmedUser)
+            _ = try DatabaseManager.checkIfUserFolderExists(username: _trimmedUser)
         }
         catch let _error
         {
@@ -182,7 +182,7 @@ final class CreateAccountVM: ObservableObject
         passwordValidation = nil
     }
 
-    // handles
+    // processes insert user
     private func insertUser(username: String, password: String, recoveryCodeHash: String) throws
     {
         // hashes the password before storing it

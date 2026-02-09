@@ -47,7 +47,7 @@ final class HomeViewModel: ObservableObject
         }
     }
 
-    // handles
+    // loads sets with due cards
     func loadSetsWithDueCards()
     {
         // blocks loading when no user is signed in
@@ -99,7 +99,7 @@ final class HomeViewModel: ObservableObject
 
     
     
-    // handles
+    // processes navigate to set
     func navigateToSet(setName: String, onNavigate: @escaping (SearchHit) -> Void, onFallback: @escaping () -> Void)
     {
         // triggers fallback when no user is signed in
@@ -170,7 +170,7 @@ final class HomeViewModel: ObservableObject
         }
     }
 
-    // handles
+    // fetches dashboard stats
     private func fetchDashboardStats() -> DashboardStats?
     {
         // blocks querying when no user is signed in
@@ -474,7 +474,7 @@ final class HomeViewModel: ObservableObject
         return (dueToday: Int(_dueToday), setsWithDueCards: _sets)
     }
 
-    // handles
+    // gets user id
     private func getUserID(username: String) -> Int?
     {
         do
@@ -500,7 +500,7 @@ final class HomeViewModel: ObservableObject
         }
     }
 
-    // handles
+    // fetches sets
     private func fetchSets(option: HomeContentOption) -> [SetCardInfo]
     {
         // blocks querying when no user is signed in
@@ -714,7 +714,7 @@ final class HomeViewModel: ObservableObject
         }
     }
 
-    // handles
+    // fetches recent achievement
     private func fetchRecentAchievement() -> AchievementInfo?
     {
         // blocks querying when no user is signed in
@@ -838,7 +838,7 @@ final class HomeViewModel: ObservableObject
         }
     }
 
-    // handles
+    // processes capitalise first
     private func capitaliseFirst(_ s: String) -> String
     {
         // keeps the original string when it is empty
@@ -850,7 +850,7 @@ final class HomeViewModel: ObservableObject
         return String(_first).uppercased() + s.dropFirst()
     }
 
-    // handles
+    // processes sum int 64
     private func sumInt64(database _database: Connection, sql: String, args: [Binding?]) -> Int64
     {
         // returns a summed integer value or zero
@@ -863,7 +863,7 @@ final class HomeViewModel: ObservableObject
         return 0
     }
 
-    // handles
+    // processes sum double
     private func sumDouble(database _database: Connection, sql: String, args: [Binding?]) -> Double
     {
         // returns a summed double value or zero
@@ -877,7 +877,7 @@ final class HomeViewModel: ObservableObject
         return 0.0
     }
 
-    // handles
+    // processes sum count
     private func sumCount(database _database: Connection, sql: String, args: [Binding?]) -> Int64
     {
         // returns a count value or zero

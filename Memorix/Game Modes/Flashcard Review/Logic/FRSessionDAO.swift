@@ -10,7 +10,6 @@ final class FRSessionDAO
     }
 
 
-    @discardableResult
     func insertSessionWithConnection(database: Connection?, userId: Int, setId: Int, startedAtISO: String, endedAtISO: String?, durationSec: Int?, cardsReviewed: Int, correct: Int, incorrect: Int, avgDifficulty: Double, scheduledTomorrow: Int) -> Bool
     {
         guard let _database = database
@@ -44,7 +43,7 @@ final class FRSessionDAO
         }
     }
 
-    // handles
+    // processes insert session
     func insertSession(userId: Int, setId: Int, startedAtISO: String, endedAtISO: String?, durationSec: Int?, cardsReviewed: Int, correct: Int, incorrect: Int, avgDifficulty: Double, scheduledTomorrow: Int)
     {
         DatabaseManager.databaseQueue.async
@@ -76,7 +75,7 @@ final class FRSessionDAO
     }
 
 
-    // handles
+    // gets analytics data
     func getAnalyticsData(userId: Int, setId: Int) -> FRAnalyticsData?
     {
         // ensure the database exists
@@ -180,7 +179,7 @@ final class FRSessionDAO
     }
 
 
-    // handles
+    // gets all sessions
     func getAllSessions(userId: Int, setId: Int) -> [FRSessionSummary]
     {
         // ensure the database exists
@@ -306,7 +305,7 @@ final class FRSessionDAO
         return _sessions
     }
 
-    // handles
+    // gets session detail
     func getSessionDetail(sessionId: Int64) -> FRSessionDetail?
     {
         // ensure the database exists

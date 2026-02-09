@@ -169,7 +169,7 @@ struct MediaDisplayView: View {
     }
 
 
-    // handles
+    // loads from cache or detect
     private func loadFromCacheOrDetect() {
         let _tempPath = mediaPath
         if !(_tempPath == nil)
@@ -271,7 +271,7 @@ struct MediaDisplayView: View {
         detectAndLoadMedia()
     }
 
-    // handles
+    // processes detect and load media
     private func detectAndLoadMedia() {
         guard let path = mediaPath, !path.isEmpty else {
             print("[MediaDisplayView] No media path provided")
@@ -333,7 +333,7 @@ struct MediaDisplayView: View {
         }
     }
 
-    // handles
+    // loads image
     private func loadImage(from url: URL) {
         print("[MediaDisplayView] Loading image from: \(url.path)")
         if let img = NSImage(contentsOf: url) {
@@ -349,7 +349,7 @@ struct MediaDisplayView: View {
     }
 
 
-    // handles
+    // loads audio
     private func loadAudio(from url: URL) {
         do {
             let _player = try AVAudioPlayer(contentsOf: url)
@@ -364,7 +364,7 @@ struct MediaDisplayView: View {
         }
     }
 
-    // handles
+    // loads video
     private func loadVideo(from url: URL) {
         let player = AVPlayer(url: url)
         videoPlayer = player
@@ -373,7 +373,7 @@ struct MediaDisplayView: View {
     }
 
 
-    // handles
+    // processes toggle audio playback
     private func toggleAudioPlayback() {
         let _tempPlayer = audioPlayer
         if !(_tempPlayer == nil)
@@ -397,7 +397,7 @@ struct MediaDisplayView: View {
         }
     }
 
-    // handles
+    // resets media
     private func resetMedia() {
         print("[MediaDisplayView] Resetting media state")
         audioPlayer?.stop()
@@ -411,7 +411,7 @@ struct MediaDisplayView: View {
         loadError = false
     }
 
-    // handles
+    // processes format duration
     private func formatDuration(_ duration: TimeInterval) -> String {
         let _minutes = Int(duration) / 60
         let _seconds = Int(duration) % 60

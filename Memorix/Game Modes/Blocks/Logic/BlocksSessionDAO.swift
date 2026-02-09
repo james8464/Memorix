@@ -35,7 +35,7 @@ final class BlocksSessionDAO
 
 extension BlocksSessionDAO
 {
-    // handles
+    // processes start session
     func startSession(userId: Int, setId: Int) -> Int64?
     {
         // check database exists
@@ -855,7 +855,7 @@ extension BlocksSessionDAO
 
 extension BlocksSessionDAO
 {
-    // handles
+    // processes complete session with connection
     func completeSessionWithConnection(database: Connection, userId: Int, setId: Int, finalScore: Int, blocksPlaced: Int, linesCleared: Int, hintsUsed: Int, questionsCorrect: Int, questionsTotal: Int, placementData: String) -> Swift.Result<Int64, BlocksPersistenceError>
     {
         // use the provided database connection
@@ -1006,7 +1006,7 @@ extension BlocksSessionDAO
 
 extension BlocksSessionDAO
 {
-    // handles
+    // gets placement heat map data
     func getPlacementHeatMapData(userId: Int, setId: Int) -> [[Int]]
     {
         // prepare a default empty heat map

@@ -144,7 +144,7 @@ final class QuizStatsViewModel: ObservableObject
 
         do
         {
-            try DatabaseManager.checkIfDatabaseExists()
+            _ = try DatabaseManager.checkIfDatabaseExists()
         }
         catch
         {

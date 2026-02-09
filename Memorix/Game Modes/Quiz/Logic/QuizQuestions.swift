@@ -5,7 +5,7 @@ import SQLite
 // question flow
 extension QuizViewModel
 {
-    // handles
+    // processes prepare questions
     func prepareQuestions()
     {
         let _availableCards = session.cards

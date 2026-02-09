@@ -15,7 +15,7 @@ struct TextFormatting
 
 class MarkupParser
 {
-    // handles
+    // parses saved markup
     static func parseSavedMarkup(_ inputString: String, defaultFontSize: CGFloat = 18, defaultFontWeight: Font.Weight = .regular,
         defaultTextColor: Color = AppColors.primaryText) -> AttributedString
     {
@@ -201,7 +201,7 @@ class MarkupParser
     }
 
 
-    // handles
+    // processes strip markup
     static func stripMarkup(_ inputString: String) -> String
     {
         // starts with the raw text and restores escaped symbols
@@ -491,7 +491,7 @@ private func getColorFromName(_ colorName: String) -> Color?
     return AppColors.colorFromName(colorName)
 }
 
-// handles
+// adds formatted text
 private func addFormattedText(text: String, to result: inout AttributedString, using formatting: TextFormatting)
 {
     if text.isEmpty
@@ -552,7 +552,7 @@ private func addFormattedText(text: String, to result: inout AttributedString, u
 }
 
 
-// handles
+// checks whether is at string
 private func isAtString(position: Int, in characters: [Character], lookingFor: String) -> Bool
 {
     // ensures the range is valid
@@ -566,7 +566,7 @@ private func isAtString(position: Int, in characters: [Character], lookingFor: S
     return _slice == lookingFor
 }
 
-// handles
+// finds tag end
 private func findTagEnd(startPosition: Int, in characters: [Character]) -> Int?
 {
     // walks until the tag end
@@ -582,7 +582,7 @@ private func findTagEnd(startPosition: Int, in characters: [Character]) -> Int?
     return nil
 }
 
-// handles
+// extracts color from style
 private func extractColorFromStyle(tag: String, styleAttribute: String) -> Color?
 {
     // locate the style attribute
@@ -601,7 +601,7 @@ private func extractColorFromStyle(tag: String, styleAttribute: String) -> Color
     return getColorFromName(_colorName)
 }
 
-// handles
+// removes opening tag
 private func removeOpeningTag(from text: String, tagName: String) -> String
 {
     var _result = text
@@ -621,7 +621,7 @@ private func removeOpeningTag(from text: String, tagName: String) -> String
 }
 
 
-// handles
+// applies defaults
 private func applyDefaults(to attributedString: AttributedString, fontSize: CGFloat, fontWeight: Font.Weight, textColor: Color) -> AttributedString
 {
     var _result = attributedString

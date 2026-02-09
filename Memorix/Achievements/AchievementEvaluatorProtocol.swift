@@ -4,7 +4,7 @@ import SQLite
 
 protocol AchievementEvaluator
 {
-    // handles
+    // evaluates this rule
     func evaluate(database: Connection?, userId: Int, facts: AchievementFacts) -> [String]
 }
 

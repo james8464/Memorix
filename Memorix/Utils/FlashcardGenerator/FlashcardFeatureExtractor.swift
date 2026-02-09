@@ -2,7 +2,7 @@ import Foundation
 
 class FlashcardFeatureExtractor
 {
-    // handles
+    // extracts features
     static func extractFeatures(from flashcard: (term: String, definition: String)) -> [String: Double]
     {
         let _termText: String = flashcard.term

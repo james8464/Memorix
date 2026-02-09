@@ -7,7 +7,7 @@ final class VarietyAchievements: AchievementEvaluator
     // constructor
     private init() {}
 
-    // handles
+    // checks variety
     public func checkVariety(database: Connection?, userId: Int, facts: AchievementFacts) -> [String]
     {
         var _keys: [String] = []
@@ -21,7 +21,7 @@ final class VarietyAchievements: AchievementEvaluator
     }
 
 
-    // handles
+    // evaluates this rule
     func evaluate(database: Connection?, userId: Int, facts: AchievementFacts) -> [String]
     {
         return checkVariety(database: database, userId: userId, facts: facts)

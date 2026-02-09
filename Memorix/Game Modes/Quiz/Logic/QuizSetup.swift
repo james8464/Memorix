@@ -4,7 +4,7 @@ import SQLite
 
 extension QuizViewModel
 {
-    // handles
+    // processes start quiz
     func startQuiz()
     {
         setupDatabaseAndSession()
@@ -32,7 +32,7 @@ extension QuizViewModel
         }
     }
 
-    // handles
+    // processes setup database and session
     private func setupDatabaseAndSession()
     {
         let setName = session.setName
@@ -145,7 +145,7 @@ extension QuizViewModel
         }
     }
 
-    // handles
+    // processes ensure flashcard id
     func ensureFlashcardId(for question: Flashcard) -> Int64?
     {
         guard let database = database

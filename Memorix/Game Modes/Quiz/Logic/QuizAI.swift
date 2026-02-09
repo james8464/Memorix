@@ -6,7 +6,7 @@ import SQLite
 // ai verification
 extension QuizViewModel
 {
-    // handles
+    // processes verify with ai
     func verifyWithAI()
     {
 

@@ -119,7 +119,7 @@ extension NewSetViewModel
                 (_deleteTTTSessionsSQL, [_userId, _setId]), (_deleteBlocksSessionsSQL, [_userId, _setId])
             ]
 
-            // runs the delete statements
+            // processes the delete statements
             for _statement in _statements
             {
                 let _sql = _statement.0

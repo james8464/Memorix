@@ -7,7 +7,7 @@ public struct PasswordHash
 {
     private static let separator = ":"
 
-    // handles
+    // processes hash
     public static func hash(password: String) -> String
     {
         // generate random salt
@@ -39,7 +39,7 @@ public struct PasswordHash
         return _saltB64 + separator + _hashHex
     }
 
-    // handles
+    // processes verify
     public static func verify(password: String, stored: String) -> Bool
     {
         // split stored value

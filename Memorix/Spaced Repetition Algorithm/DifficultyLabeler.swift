@@ -3,7 +3,7 @@ import Foundation
 
 public enum DifficultyLabeler
 {
-    // handles
+    // labels this section
     public static func label(forAverage avg: Double) -> String
     {
         let _rounded = Int(round(avg))
@@ -11,7 +11,7 @@ public enum DifficultyLabeler
         return "\(_rounded) (\(_word))"
     }
 
-    // handles
+    // processes word
     public static func word(forAverage avg: Double) -> String
     {
         if avg >= 4.5

@@ -114,7 +114,7 @@ class FlashcardQualityAssessor
         return _duplicateIndices
     }
 
-    // handles
+    // processes are cards duplicate
     private func areCardsDuplicate(_ card1: (String, String), _ card2: (String, String)) -> Bool
     {
         let _termSimilarity: Double = similarity(card1.0, card2.0)

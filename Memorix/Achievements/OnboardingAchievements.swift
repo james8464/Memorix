@@ -8,7 +8,7 @@ final class OnboardingAchievements: AchievementEvaluator
     private init() {}
 
 
-    // handles
+    // checks first login
     public func checkFirstLogin(database: Connection?, userId: Int) -> [String]
     {
         var _keys: [String] = []
@@ -221,7 +221,7 @@ final class OnboardingAchievements: AchievementEvaluator
         return _keys
     }
 
-    // handles
+    // evaluates this rule
     func evaluate(database: Connection?, userId: Int, facts: AchievementFacts) -> [String]
     {
         // handled elsewhere

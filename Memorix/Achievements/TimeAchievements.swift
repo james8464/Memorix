@@ -7,7 +7,7 @@ final class TimeAchievements: AchievementEvaluator
     // constructor
     private init() {}
 
-    // handles
+    // checks time
     public func checkTime(database: Connection?, userId: Int, facts: AchievementFacts) -> [String]
     {
         var _keys: [String] = []
@@ -37,7 +37,7 @@ final class TimeAchievements: AchievementEvaluator
     }
 
 
-    // handles
+    // evaluates this rule
     func evaluate(database: Connection?, userId: Int, facts: AchievementFacts) -> [String]
     {
         return checkTime(database: database, userId: userId, facts: facts)

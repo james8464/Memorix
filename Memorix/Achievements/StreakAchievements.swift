@@ -7,7 +7,7 @@ final class StreakAchievements: AchievementEvaluator
     // constructor
     private init() {}
 
-    // handles
+    // checks streak
     public func checkStreak(database: Connection?, userId: Int, facts: AchievementFacts) -> [String]
     {
         var _keys: [String] = []
@@ -32,7 +32,7 @@ final class StreakAchievements: AchievementEvaluator
         return _keys
     }
 
-    // handles
+    // evaluates this rule
     func evaluate(database: Connection?, userId: Int, facts: AchievementFacts) -> [String]
     {
         return checkStreak(database: database, userId: userId, facts: facts)
