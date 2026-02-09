@@ -187,6 +187,7 @@ public enum DatabaseManager
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 username TEXT NOT NULL UNIQUE,
                 password TEXT NOT NULL,
+                recovery_code_hash TEXT,
                 created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
                 updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
             );
@@ -376,44 +377,6 @@ public enum DatabaseManager
 
         try runSQLQuery(database: _database, sql: _createLadderRoundsSQL)
 
-        var _hasLevel = false
-        var _hasRung = false
-        let _pragmaSQL =
-            """
-            PRAGMA table_info(ladder_rounds);
-
-            """
-
-        for _row in try _database.prepare(_pragmaSQL)
-        {
-            // reads ladder_rounds column names
-            if let _columnName = _row[1] as? String
-            {
-                if _columnName == "level"
-                {
-                    _hasLevel = true
-                }
-                if _columnName == "rung"
-                {
-                    _hasRung = true
-                }
-            }
-        }
-
-        if !_hasLevel
-        {
-            try runSQLQuery(database: _database, sql: "ALTER TABLE ladder_rounds ADD COLUMN level INTEGER;")
-            if _hasRung
-            {
-                try runSQLQuery(database: _database, sql: "UPDATE ladder_rounds SET level = rung WHERE level IS NULL;")
-            }
-            else
-            {
-                // fills missing level values
-                try runSQLQuery(database: _database, sql: "UPDATE ladder_rounds SET level = 1 WHERE level IS NULL;")
-            }
-        }
-
         // table: ladder_round_items
         let _createLadderRoundItemsSQL =
             """
@@ -509,58 +472,6 @@ public enum DatabaseManager
         try runSQLQuery(database: _database, sql: "CREATE INDEX IF NOT EXISTS idx_blocks_sessions_user ON blocks_sessions(user_id);")
         try runSQLQuery(database: _database, sql: "CREATE INDEX IF NOT EXISTS idx_blocks_sessions_set ON blocks_sessions(set_id);")
         try runSQLQuery(database: _database, sql: "CREATE INDEX IF NOT EXISTS idx_blocks_sessions_score ON blocks_sessions(user_id, set_id, score);")
-
-        var _hasHintsUsed = false
-        var _hasQuestionsCorrect = false
-        var _hasQuestionsTotal = false
-        var _hasPlacementData = false
-
-        // checks blocks_sessions columns
-        let _blocksPragmaSQL =
-            """
-            PRAGMA table_info(blocks_sessions);
-
-            """
-
-        for _row in try _database.prepare(_blocksPragmaSQL)
-        {
-            if let _columnName = _row[1] as? String
-            {
-                if _columnName == "hints_used"
-                {
-                    _hasHintsUsed = true
-                }
-                if _columnName == "questions_correct"
-                {
-                    _hasQuestionsCorrect = true
-                }
-                if _columnName == "questions_total"
-                {
-                    _hasQuestionsTotal = true
-                }
-                if _columnName == "placement_data"
-                {
-                    _hasPlacementData = true
-                }
-            }
-        }
-
-        if !_hasHintsUsed
-        {
-            try runSQLQuery(database: _database, sql: "ALTER TABLE blocks_sessions ADD COLUMN hints_used INTEGER DEFAULT 0;")
-        }
-        if !_hasQuestionsCorrect
-        {
-            try runSQLQuery(database: _database, sql: "ALTER TABLE blocks_sessions ADD COLUMN questions_correct INTEGER DEFAULT 0;")
-        }
-        if !_hasQuestionsTotal
-        {
-            try runSQLQuery(database: _database, sql: "ALTER TABLE blocks_sessions ADD COLUMN questions_total INTEGER DEFAULT 0;")
-        }
-        if !_hasPlacementData
-        {
-            try runSQLQuery(database: _database, sql: "ALTER TABLE blocks_sessions ADD COLUMN placement_data TEXT;")
-        }
 
         // table: quiz_sessions
         let _createQuizSessionsSQL =

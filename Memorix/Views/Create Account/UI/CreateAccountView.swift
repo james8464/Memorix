@@ -89,6 +89,27 @@ struct CreateAccountView: View
         return AppColors.cardBackgroundStrong
     }
 
+    private var recoveryCodeAlertMessage: String
+    {
+        let _baseMessage: String
+
+        if viewModel.successMessage.isEmpty
+        {
+            _baseMessage = "Your account has been created successfully"
+        }
+        else
+        {
+            _baseMessage = viewModel.successMessage
+        }
+
+        if viewModel.recoveryCode.isEmpty
+        {
+            return _baseMessage
+        }
+
+        return _baseMessage + "\n\nRecovery code: " + viewModel.recoveryCode + "\n\nStore this code safely. It is needed to reset your password."
+    }
+
     var body: some View
     {
         VStack(spacing: 0)
@@ -404,9 +425,9 @@ struct CreateAccountView: View
         {
             Text(viewModel.errorMessage)
         }
-        .alert("Account Created", isPresented: $viewModel.showSuccess)
+        .alert("Save Recovery Code", isPresented: $viewModel.showSuccess)
         {
-            Button("OK")
+            Button("I Saved It")
             {
                 withAnimation(.easeInOut)
                 {
@@ -416,14 +437,7 @@ struct CreateAccountView: View
         }
         message:
         {
-            if viewModel.successMessage.isEmpty
-            {
-                Text("Your account has been created successfully.")
-            }
-            else
-            {
-                Text(viewModel.successMessage)
-            }
+            Text(recoveryCodeAlertMessage)
         }
     }
 }

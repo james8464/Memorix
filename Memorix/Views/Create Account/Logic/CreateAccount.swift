@@ -11,6 +11,7 @@ final class CreateAccountVM: ObservableObject
     @Published var didCreate: Bool = false
     @Published var showSuccess: Bool = false
     @Published var successMessage: String = ""
+    @Published var recoveryCode: String = ""
     @Published var passwordValidation: PasswordValidationResult? = nil
     @Published var usernameValidation: UsernameValidationResult? = nil
 
@@ -119,10 +120,14 @@ final class CreateAccountVM: ObservableObject
             return
         }
 
+        let _recoveryCodeDigits: String = generateRecoveryCodeDigits()
+        let _recoveryCodeFormatted: String = formatRecoveryCode(codeDigits: _recoveryCodeDigits)
+        let _recoveryCodeHash: String = PasswordHash.hash(password: _recoveryCodeDigits)
+
         do
         {
             // inserts the new user into the database
-            try insertUser(username: _trimmedUser, password: _trimmedPass)
+            try insertUser(username: _trimmedUser, password: _trimmedPass, recoveryCodeHash: _recoveryCodeHash)
         }
         catch let _error
         {
@@ -158,6 +163,9 @@ final class CreateAccountVM: ObservableObject
         // updates ui state to indicate success
         didCreate = true
 
+        // stores the generated recovery code for the success alert
+        recoveryCode = _recoveryCodeFormatted
+
         // prepares a friendly confirmation message
         successMessage = "Your account for " + _trimmedUser + " has been created successfully"
 
@@ -175,13 +183,13 @@ final class CreateAccountVM: ObservableObject
     }
 
     // handles
-    private func insertUser(username: String, password: String) throws
+    private func insertUser(username: String, password: String, recoveryCodeHash: String) throws
     {
         // hashes the password before storing it
         let _saltedHash: String = PasswordHash.hash(password: password)
 
         // attempts to create the user record in the database
-        let _result = DatabaseOperations.createUser(username: username, passwordHash: _saltedHash)
+        let _result = DatabaseOperations.createUser(username: username, passwordHash: _saltedHash, recoveryCodeHash: recoveryCodeHash)
 
         if !_result.success
         {
@@ -189,5 +197,35 @@ final class CreateAccountVM: ObservableObject
             let _errorMessage: String = _result.error ?? "Unknown error occurred"
             throw NSError(domain: "CreateAccountVM", code: 100, userInfo: [NSLocalizedDescriptionKey: _errorMessage])
         }
+    }
+
+    // builds a 9-digit recovery code for password reset
+    private func generateRecoveryCodeDigits() -> String
+    {
+        var _digits: String = ""
+
+        for _ in 0..<9
+        {
+            let _digit: Int = Int.random(in: 0...9)
+            _digits = _digits + String(_digit)
+        }
+
+        return _digits
+    }
+
+    // formats the recovery code in 3-digit groups
+    private func formatRecoveryCode(codeDigits: String) -> String
+    {
+        if codeDigits.count != 9
+        {
+            return codeDigits
+        }
+
+        let _characters: [Character] = Array(codeDigits)
+        let _firstPart: String = String(_characters[0...2])
+        let _secondPart: String = String(_characters[3...5])
+        let _thirdPart: String = String(_characters[6...8])
+
+        return _firstPart + "-" + _secondPart + "-" + _thirdPart
     }
 }

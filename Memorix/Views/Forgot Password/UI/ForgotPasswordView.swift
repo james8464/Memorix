@@ -11,6 +11,7 @@ struct ForgotPasswordView: View
     private enum Field
     {
         case username
+        case recoveryCode
         case password
         case confirm
     }
@@ -192,7 +193,7 @@ struct ForgotPasswordView: View
     {
         VStack(spacing: 20)
         {
-            Text("Enter your username to reset your password")
+            Text("Enter your username and recovery code to reset your password")
                 .font(.subheadline)
                 .foregroundStyle(AppColors.textOpacity70)
                 .multilineTextAlignment(.center)
@@ -207,6 +208,19 @@ struct ForgotPasswordView: View
                 .overlay(usernameFieldBorder)
                 .foregroundStyle(AppColors.primaryText)
                 .focused($focusedField, equals: .username)
+                .submitLabel(.next)
+                .onSubmit { focusedField = .recoveryCode }
+
+            TextField("Recovery code (123-456-789)", text: $viewModel.recoveryCode)
+                .textFieldStyle(.plain)
+                .textContentType(.oneTimeCode)
+                .autocorrectionDisabled(true)
+                .padding(.horizontal, 16)
+                .padding(.vertical, 16)
+                .background(recoveryCodeFieldBackground)
+                .overlay(recoveryCodeFieldBorder)
+                .foregroundStyle(AppColors.primaryText)
+                .focused($focusedField, equals: .recoveryCode)
                 .submitLabel(.go)
                 .onSubmit { viewModel.verifyUsername() }
 
@@ -268,6 +282,14 @@ struct ForgotPasswordView: View
     {
         fieldBorder(color: passwordBorderColor, focused: focusedField == .password)
             .animation(.easeInOut(duration: 0.25), value: passwordBorderColor)
+    }
+
+    private var recoveryCodeFieldBackground: some View { fieldBackground() }
+
+    private var recoveryCodeFieldBorder: some View
+    {
+        fieldBorder(color: focusedField == .recoveryCode ? AppColors.accentColorSemi : AppColors.cardBackgroundStrong, focused: focusedField == .recoveryCode)
+            .animation(.easeInOut(duration: 0.2), value: focusedField)
     }
 
     private var confirmFieldBackground: some View { fieldBackground() }
@@ -341,7 +363,7 @@ struct ForgotPasswordView: View
 
     private var verifyUsernameButton: some View
     {
-        actionButton("Verify Username") { viewModel.verifyUsername() }
+        actionButton("Verify Account", disabled: !viewModel.canVerifyIdentity) { viewModel.verifyUsername() }
     }
 
     private var resetPasswordButton: some View

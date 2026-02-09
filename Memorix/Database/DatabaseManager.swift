@@ -8,7 +8,7 @@ public class DatabaseOperations
     // centralised Database Operations
 
     // create a new user account
-    public static func createUser(username: String, passwordHash: String) -> (success: Bool, error: String?)
+    public static func createUser(username: String, passwordHash: String, recoveryCodeHash: String) -> (success: Bool, error: String?)
     {
         do {
             _ = try DatabaseManager.checkIfDatabaseExists()
@@ -23,13 +23,13 @@ public class DatabaseOperations
 
             let _query =
                 """
-                INSERT INTO users (username, password)
-                VALUES (?, ?)
+                INSERT INTO users (username, password, recovery_code_hash)
+                VALUES (?, ?, ?)
                 """
 
             do
             {
-                try _database.run(_query, username, passwordHash)
+                try _database.run(_query, username, passwordHash, recoveryCodeHash)
                 return (success: true, error: nil)
             }
             catch let error as SQLite.Result
@@ -52,7 +52,7 @@ public class DatabaseOperations
     }
 
     // get user's ID from their username
-    public static func getUserByUsername(_ username: String) -> (id: Int, passwordHash: String)?
+    public static func getUserByUsername(_ username: String) -> (id: Int, passwordHash: String, recoveryCodeHash: String?)?
     {
         do {
             _ = try DatabaseManager.checkIfDatabaseExists()
@@ -67,7 +67,7 @@ public class DatabaseOperations
 
             let _query =
                 """
-                SELECT id, password
+                SELECT id, password, recovery_code_hash
                 FROM users
                 WHERE username = ?
                 """
@@ -78,7 +78,8 @@ public class DatabaseOperations
                 if let _id = _row[0] as? Int64,
                    let _passwordHash = _row[1] as? String
                 {
-                    return (id: Int(_id), passwordHash: _passwordHash)
+                    let _recoveryCodeHash = _row[2] as? String
+                    return (id: Int(_id), passwordHash: _passwordHash, recoveryCodeHash: _recoveryCodeHash)
                 }
             }
             return nil
