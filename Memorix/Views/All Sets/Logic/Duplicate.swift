@@ -115,7 +115,16 @@ extension AllSetsActions
             else if _suffix.allSatisfy({ $0.isNumber })
             {
                 _rootBase = String(base[..<_range.lowerBound])
-                let _n = Int(_suffix) ?? 1
+                let _parsedNumberOption = Int(_suffix)
+                let _n: Int
+                if let _parsedNumber = _parsedNumberOption
+                {
+                    _n = _parsedNumber
+                }
+                else
+                {
+                    _n = 1
+                }
                 _startIndex = _n + 1
             }
             else

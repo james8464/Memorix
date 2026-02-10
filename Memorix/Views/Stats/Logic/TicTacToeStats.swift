@@ -13,7 +13,7 @@ final class TicTacToeStatsViewModel: ObservableObject
     private var selectedSetId: Int?
     private var isPrimingSession = true
 
-    private let loginPersistence = LoginPersistenceManager.shared
+    private let loginPersistence = LoginPersistence.shared
     private let tttDAO = TTTSessionDAO.shared
 
     // constructor
@@ -119,7 +119,15 @@ final class TicTacToeStatsViewModel: ObservableObject
         }
 
         let _userId = _ids.userId
-        let _setId = selectedSetId ?? Int(_ids.setId)
+        let _setId: Int
+        if let _selectedSetId = selectedSetId
+        {
+            _setId = _selectedSetId
+        }
+        else
+        {
+            _setId = Int(_ids.setId)
+        }
 
         DispatchQueue.global(qos: .userInitiated).async
         {
@@ -188,7 +196,15 @@ final class TicTacToeStatsViewModel: ObservableObject
 
         let _setStatement = try? _database.prepare(_setSql, [_userIdValue])
         let _setRow = _setStatement?.makeIterator().next()
-        let _latestSetId: Int64 = (_setRow?.first as? Int64) ?? 0
+        let _latestSetId: Int64
+        if let _resolvedLatestSetId = _setRow?.first as? Int64
+        {
+            _latestSetId = _resolvedLatestSetId
+        }
+        else
+        {
+            _latestSetId = 0
+        }
 
         let _resolvedSetId: Int64
         if let _selectedSetId: Int = selectedSetId

@@ -193,7 +193,15 @@ class TTTQuestionSelector
         for _optional in candidates
         {
             // get difficulty from SM2 data, default to 2.5 if not found
-            let _difficulty = sm2Data[_optional.flashcardId]?.avgDifficulty ?? 2.5
+            let _difficulty: Double
+            if let _value = sm2Data[_optional.flashcardId]?.avgDifficulty
+            {
+                _difficulty = _value
+            }
+            else
+            {
+                _difficulty = 2.5
+            }
 
             // calculate predicted probability
             let _predictedP = predictedProbability(theta: userTheta, difficulty: _difficulty)
@@ -211,7 +219,15 @@ class TTTQuestionSelector
         var _tiedCandidates: [(flashcard: Flashcard, flashcardId: Int)] = []
         for _optional in candidates
         {
-            let _difficulty = sm2Data[_optional.flashcardId]?.avgDifficulty ?? 2.5
+            let _difficulty: Double
+            if let _value = sm2Data[_optional.flashcardId]?.avgDifficulty
+            {
+                _difficulty = _value
+            }
+            else
+            {
+                _difficulty = 2.5
+            }
             let _predictedP = predictedProbability(theta: userTheta, difficulty: _difficulty)
             let _delta = abs(_predictedP - targetP)
 

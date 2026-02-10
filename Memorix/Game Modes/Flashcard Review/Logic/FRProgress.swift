@@ -119,7 +119,16 @@ func updateFlashcardProgress(flashcard: (term: String, definition: String), qual
 
         if _flashcardId == 0
         {
-            let _nextFlashId = DatabaseManager.nextAvailableId(database: _database, table: "flashcards") ?? 1
+            let _nextFlashIdOption = DatabaseManager.nextAvailableId(database: _database, table: "flashcards")
+            let _nextFlashId: Int64
+            if let _value = _nextFlashIdOption
+            {
+                _nextFlashId = _value
+            }
+            else
+            {
+                _nextFlashId = 1
+            }
             let _insFlash =
                 """
                 INSERT INTO flashcards (id, set_id, term, definition)

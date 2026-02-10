@@ -30,14 +30,14 @@ public enum HomeSection: Hashable
 
 struct ContentView: SwiftUI.View
 {
-    @StateObject private var loginPersistence = LoginPersistenceManager.shared
+    @StateObject private var loginPersistence = LoginPersistence.shared
     @State private var currentScreen: AppScreen
     @ObservedObject private var settingsManager = UserSettingsManager.shared
     @State private var themeRefreshId: UUID = UUID()
 
     init()
     {
-        let _loginManager = LoginPersistenceManager.shared
+        let _loginManager = LoginPersistence.shared
         if _loginManager.hasValidRememberedLogin,
            let _savedUsername = _loginManager.rememberedUsername
         {

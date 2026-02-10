@@ -22,7 +22,7 @@ final class MemoryLadderStatsViewModel: ObservableObject
     // indicates if it is the initial loading session
     @Published var isPrimingSession: Bool = true
 
-    private let loginPersistence: LoginPersistenceManager = LoginPersistenceManager.shared
+    private let loginPersistence: LoginPersistence = LoginPersistence.shared
     private let mlDao: LadderSessionDao = LadderSessionDao.shared
 
     // ensures there is a current user session by checking persisted login
@@ -106,7 +106,15 @@ final class MemoryLadderStatsViewModel: ObservableObject
         }
 
         let _userId: Int64 = _ids.userId
-        let _setScope: Int = selectedSetId ?? 0
+        let _setScope: Int
+        if let _selectedSetId = selectedSetId
+        {
+            _setScope = _selectedSetId
+        }
+        else
+        {
+            _setScope = 0
+        }
 
         DispatchQueue.global(qos: .userInitiated).async
         {
@@ -220,7 +228,15 @@ final class MemoryLadderStatsViewModel: ObservableObject
         }
 
         // keeps set scope consistent with the caller
-        let _setScope: Int = selectedSetId ?? 0
+        let _setScope: Int
+        if let _selectedSetId = selectedSetId
+        {
+            _setScope = _selectedSetId
+        }
+        else
+        {
+            _setScope = 0
+        }
         return (_userId, Int64(_setScope))
     }
 }

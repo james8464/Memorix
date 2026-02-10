@@ -138,7 +138,15 @@ extension MemoryLadder
             _responseTime = Date().timeIntervalSince(_startTime)
         }
 
-        let _correct = isCorrect ?? false
+        let _correct: Bool
+        if let _value = isCorrect
+        {
+            _correct = _value
+        }
+        else
+        {
+            _correct = false
+        }
 
         let _budgetMs = Int(currentLevelData.timeLimit * 1000)
         let _elapsedMs = Int(_responseTime * 1000)

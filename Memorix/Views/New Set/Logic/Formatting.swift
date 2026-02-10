@@ -116,7 +116,15 @@ extension NewSetViewModel
             }
             if _isHighlight && (!_openHighlight || _openHighlightName != _highlightName)
             {
-                let _color = _highlightName ?? "yellow"
+                let _color: String
+                if let _resolvedHighlightName = _highlightName
+                {
+                    _color = _resolvedHighlightName
+                }
+                else
+                {
+                    _color = "yellow"
+                }
                 _result += "<mark style=\"background-color: \(_color)\">"
                 _openHighlight = true
                 _openHighlightName = _color

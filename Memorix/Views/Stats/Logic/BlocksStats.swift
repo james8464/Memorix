@@ -94,7 +94,15 @@ final class BlocksStatsViewModel: ObservableObject
         }
 
         let _userId: Int64 = _ids.userId
-        let _setScope: Int = selectedSetId ?? 0
+        let _setScope: Int
+        if let _selectedSetId = selectedSetId
+        {
+            _setScope = _selectedSetId
+        }
+        else
+        {
+            _setScope = 0
+        }
 
         DispatchQueue.global(qos: .userInitiated).async
         {
@@ -127,7 +135,7 @@ final class BlocksStatsViewModel: ObservableObject
     // ensures there is a current user session by checking persisted login
     private func ensureUserSession()
     {
-        let _loginPersistence = LoginPersistenceManager.shared
+        let _loginPersistence = LoginPersistence.shared
 
         if UserSession.currentUsername == nil
         {
@@ -192,7 +200,15 @@ final class BlocksStatsViewModel: ObservableObject
 
         let _setStatement = try? _database.prepare(_setSql, [_userId])
         let _setRow = _setStatement?.makeIterator().next()
-        let _setId: Int64 = (_setRow?.first as? Int64) ?? 0
+        let _setId: Int64
+        if let _resolvedSetId = _setRow?.first as? Int64
+        {
+            _setId = _resolvedSetId
+        }
+        else
+        {
+            _setId = 0
+        }
 
         return (_userId, _setId)
     }

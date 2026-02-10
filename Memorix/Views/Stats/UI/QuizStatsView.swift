@@ -7,7 +7,7 @@ struct QuizStatsView: View
 {
     let selectedSetId: Int?
     @StateObject private var viewModel: QuizStatsViewModel
-    @ObservedObject private var loginPersistence = LoginPersistenceManager.shared
+    @ObservedObject private var loginPersistence = LoginPersistence.shared
 
     init(selectedSetId: Int?)
     {

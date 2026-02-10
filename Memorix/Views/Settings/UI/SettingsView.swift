@@ -90,7 +90,7 @@ struct SettingsView: SwiftUI.View
             Button("Log Out", role: .destructive) {
                 // Clear user session and remembered login state
                 UserSession.setCurrentUsername(nil)
-                LoginPersistenceManager.shared.clearLoginState()
+                LoginPersistence.shared.clearLoginState()
                 withAnimation(.easeInOut(duration: 0.3)) {
                     currentScreen = .welcome
                 }
@@ -1216,7 +1216,7 @@ struct PasswordChangeSheet: SwiftUI.View
             dismiss()
             // logout user after successful password change
             UserSession.setCurrentUsername(nil)
-            LoginPersistenceManager.shared.clearLoginState()
+            LoginPersistence.shared.clearLoginState()
             // navigate to welcome screen
             withAnimation(.easeInOut(duration: 0.3)) {
                 currentScreen = .welcome

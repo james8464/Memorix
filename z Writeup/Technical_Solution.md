@@ -29,16 +29,16 @@ Below is a table of technical complexity and skills from an object-oriented prog
 • **Static Methods** | Utility functions that don't require instance state are implemented as static methods, allowing them to be called without creating an object. The `PasswordHash` struct provides static methods `hash()` and `verify()` (`Memorix/Utils/PasswordHash.swift`) for password operations. The `MarkupParser` class uses static methods like `parseSavedMarkup()` (`Memorix/Utils/MarkupParser.swift`) to parse markup text. Using static methods for utilities makes it clear that no instance state is required and prevents unnecessary object creation.
 
 
-• **Instantiation** | Objects are created through initialiser methods (`init`) that set up the initial state of instances. Every class and struct in the solution defines one or more initialisers to ensure objects are properly configured when created. For example, the `TTTAIEngine` class (`Memorix/Game Modes/TicTacToe/Logic/TTTAI.swift`, class `TTTAIEngine` at line 3) uses an initialiser to set up the transposition cache and other internal state. The `BlockCell` struct (`Memorix/Game Modes/Blocks/Logic/Block shapes.swift`, struct `BlockCell` at line 81) uses an initialiser to set row and column values. Initialisers ensure that objects are always in a valid state when created, preventing errors from uninitialised properties.
+• **Instantiation** | Objects are created through initialiser methods (`init`) that set up the initial state of instances. Every class and struct in the solution defines one or more initialisers to ensure objects are properly configured when created. For example, the `TTTAIEngine` class (`Memorix/Game Modes/TicTacToe/Logic/TTTAI.swift`, class `TTTAIEngine` at line 3) uses an initialiser to set up the transposition cache and other internal state. The `BlockCell` struct (`Memorix/Game Modes/Blocks/Logic/BlockShapes.swift`, struct `BlockCell` at line 85) uses an initialiser to set row and column values. Initialisers ensure that objects are always in a valid state when created, preventing errors from uninitialised properties.
 
-• **Inheritance** | Class inheritance is used to create specialised classes that extend base classes, inheriting their properties and methods while adding or modifying functionality. The `BaseEvaluator` class (`Memorix/Game Modes/Blocks/Logic/BlocksHintSystem.swift`, class `BaseEvaluator` at line 12) serves as a base class for evaluation strategies, and specialised evaluators such as `LineClearingEvaluator` (line 35), `SpaceEfficiencyEvaluator` (line 63), and `FutureMovesEvaluator` (line 89) inherit from it. Similarly, the `BaseBlockShape` class (`Memorix/Game Modes/Blocks/Logic/Block shapes.swift`, class `BaseBlockShape` at line 111) is inherited by specific block shape classes like `SingleBlock` (line 138), `TwoBlockShape` (line 153), and `ThreeBlockShape` (line 169). Inheritance enables code reuse by allowing child classes to inherit common functionality from parent classes while specialising behaviour for specific use cases.
+• **Inheritance** | Class inheritance is used to create specialised classes that extend base classes, inheriting their properties and methods while adding or modifying functionality. The `BaseEvaluator` class (`Memorix/Game Modes/Blocks/Logic/BlocksHintSystem.swift`, class `BaseEvaluator` at line 12) serves as a base class for evaluation strategies, and specialised evaluators such as `LineClearingEvaluator` (line 35), `SpaceEfficiencyEvaluator` (line 63), and `FutureMovesEvaluator` (line 89) inherit from it. Similarly, the `BaseBlockShape` class (`Memorix/Game Modes/Blocks/Logic/BlockShapes.swift`, class `BaseBlockShape` at line 115) is inherited by specific block shape classes like `SingleBlock` (line 142), `TwoBlockShape` (line 157), and `ThreeBlockShape` (line 173). Inheritance enables code reuse by allowing child classes to inherit common functionality from parent classes while specialising behaviour for specific use cases.
 
 
 • **Aggregation** | Aggregation is demonstrated through relationships where objects are stored in collections but can exist independently of their container. The `HintEngine` class (`Memorix/Game Modes/Blocks/Logic/BlocksHintSystem.swift`, class `HintEngine` at line 135) stores an array of `EvaluateMove` instances in its `evaluators` property (line 137). These evaluator objects can exist independently and are created separately before being added to the array. Aggregation allows objects to be shared and reused across different contexts, providing flexibility in how objects are organised and managed.
 
 • **Private Methods** | Private methods are used to encapsulate implementation details and helper functions that should not be part of the public interface. The `TTTAIEngine` class (`Memorix/Game Modes/TicTacToe/Logic/TTTAI.swift`, class `TTTAIEngine` at line 3) uses private methods such as `minimaxScore()` (line 137), `selectMoveWithTemperature()` (line 229), and `staticEvaluation()` (line 310) to hide the complexity of the AI algorithm from external code. The `SM2Scheduler` class (`Memorix/Spaced Repetition Algorithm/SM2Scheduler.swift`, class `SM2Scheduler` at line 4) uses private extension methods like `computeDueScore()` (line 509) and `parseISO()` (line 553) to encapsulate helper logic. Private methods improve code organisation by separating public interfaces from internal implementation details, making the codebase easier to understand and maintain.
 
-• **Overriding** | Method and property overriding is used extensively in inheritance hierarchies to provide specialised implementations in child classes. The `LineClearingEvaluator` class (`Memorix/Game Modes/Blocks/Logic/BlocksHintSystem.swift`, class `LineClearingEvaluator` at line 35) overrides both the `name` property (line 38) and the `evaluate()` method (line 44) from its parent `BaseEvaluator` class. Similarly, the `SingleBlock` class (`Memorix/Game Modes/Blocks/Logic/Block shapes.swift`, class `SingleBlock` at line 138) overrides the `cells` property (line 140) from `BaseBlockShape` to provide its specific cell configuration. Overriding allows child classes to customise inherited behaviour while maintaining the same interface, enabling polymorphism and code reuse.
+• **Overriding** | Method and property overriding is used extensively in inheritance hierarchies to provide specialised implementations in child classes. The `LineClearingEvaluator` class (`Memorix/Game Modes/Blocks/Logic/BlocksHintSystem.swift`, class `LineClearingEvaluator` at line 35) overrides both the `name` property (line 38) and the `evaluate()` method (line 44) from its parent `BaseEvaluator` class. Similarly, the `SingleBlock` class (`Memorix/Game Modes/Blocks/Logic/BlockShapes.swift`, class `SingleBlock` at line 142) overrides the `cells` property (line 144) from `BaseBlockShape` to provide its specific cell configuration. Overriding allows child classes to customise inherited behaviour while maintaining the same interface, enabling polymorphism and code reuse.
 
 • **Random Number Generation** | Random number generation is used throughout the solution for various purposes, including game mechanics, cryptographic operations, and probabilistic algorithms. The `BlocksRandomGeneration.swift` file (`Memorix/Game Modes/Blocks/Logic/BlocksRandomGeneration.swift`, function `generateRandomBlocks()` at line 6) uses `shuffled()` and `randomElement()` to generate random block shapes for gameplay. The `TTTAI.swift` file (`Memorix/Game Modes/TicTacToe/Logic/TTTAI.swift`, method `selectMoveWithTemperature()` at line 229) uses `Double.random(in: 0.0..<1.0)` (line 264) for temperature-based probabilistic move selection. The `PasswordHash` struct (`Memorix/Utils/PasswordHash.swift`, struct `PasswordHash` at line 6) uses `SecRandomCopyBytes()` (line 16) to generate cryptographically secure random salt values for password hashing. Random number generation enables non-deterministic behaviour, game variety, and security features.
 
@@ -105,6 +105,14 @@ Below is a table of complex user-defined algorithms within Memorix which carry o
 
 • **`rankSetsForUser()`** | This method ranks flashcard sets by aggregating urgency scores across all cards in each set. The method queries all progress records for the user, calculates an urgency score for each card based on its due date, and accumulates these scores by set using a dictionary. Cards without due dates receive maximum urgency to ensure they are reviewed, while future-due cards receive decreasing urgency based on days until due. The sets are then sorted by aggregated score using bubble sort, with set ID as a tie-breaker. This aggregation enables efficient set-level prioritisation, helping users identify which sets need the most attention. Implemented in `SM2Scheduler` class (`Memorix/Spaced Repetition Algorithm/SM2Scheduler.swift`, method `rankSetsForUser(userId:)` at line 393).
 
+• **`scoreAndSelectCardsWithFallback()`** | This method implements a constrained optimisation workflow for Memory Ladder batch selection. It first scores each flashcard using a weighted combination of urgency, difficulty gap to target probability, stability, and novelty, then sorts cards by total score. If not enough cards fit the initial criteria, it progressively widens tolerance thresholds to include more candidates. Finally, it applies a global time-budget cap so the selected batch remains playable within the round limits. This staged fallback strategy keeps card selection adaptive while guaranteeing a usable batch size. Implemented in `MemoryLadder` logic (`Memorix/Game Modes/Memory Ladder/Logic/MLBatchSelection.swift`, method `scoreAndSelectCardsWithFallback(requestedCount:)` at line 389).
+
+• **`extractKeywords()`** | This method builds a searchable keyword index for each flashcard set by tokenising the set name, terms, and definitions from JSON data, then deduplicating tokens before storing them as a normalised space-separated string. The approach improves search recall for partial queries and synonyms because the index includes vocabulary from card content, not only set titles. It also uses deterministic token cleaning rules (alphanumeric filtering and minimum token length) to reduce noise and improve ranking quality. Implemented in `SearchIndex` class (`Memorix/Search/SearchIndex.swift`, method `extractKeywords(fromSetAt:setName:)` at line 736, with tokenisation in `tokenize(_:)` at line 827).
+
+• **`getPlacementHeatMapData()`** | This method reconstructs and aggregates spatial gameplay analytics for Blocks mode. Each saved session stores placement counts as JSON; the method deserialises each JSON payload, reconstructs per-session 10x10 heat maps, and then performs cell-by-cell accumulation into a combined matrix. This provides a compact way to persist sparse placement data while still producing full-grid analytics for trend analysis. Implemented in `BlocksSessionDAO` class (`Memorix/Game Modes/Blocks/Logic/BlocksSessionDAO.swift`, method `getPlacementHeatMapData(userId:setId:)` at line 1010) using `RecordBlockPlacements.fromJSON(_:)` (`Memorix/Game Modes/Blocks/Logic/BlocksAnalytics.swift`, line 73) and `getHeatMapData()` (line 135).
+
+• **`verifyUsername()`** | This method implements secure identity verification in the password-reset flow without relying on email. User input recovery codes are normalised, format-validated, and then checked against a salted one-way hash stored in the database. Only after hash verification succeeds does the flow permit password reset. This prevents account takeover from username-only knowledge and keeps recovery credentials non-reversible at rest. Implemented in `ForgotPasswordViewModel` (`Memorix/Views/Forgot Password/Logic/ForgotPassword.swift`, method `verifyUsername()` at line 19), using `PasswordHash.verify(password:stored:)` (`Memorix/Utils/PasswordHash.swift`, line 43) and user lookup in `DatabaseOperations.getUserByUsername(_:)` (`Memorix/Database/DatabaseManager.swift`, line 52).
+
 ### 5.1.2 Data Structures Used
 
 Below is a table of data structures used within Memorix and their application.
@@ -135,6 +143,12 @@ Below is a table of data structures used within Memorix and their application.
 • **Tuples** | Value tuples are used to group related data without creating a formal struct or class. The TicTacToe AI uses tuples to pair positions with their scores (`(position: TicTacToePosition, score: Double)`: `Memorix/Game Modes/TicTacToe/Logic/TTTAI.swift`, line 63), enabling easy sorting and selection. The `terminalScore` helper returns a tuple containing both a boolean and a score (`(isTerminal: Bool, score: Double)`: `Memorix/Game Modes/TicTacToe/Logic/TTTAI.swift`, line 282), allowing the method to return multiple related values. The set ranking algorithm uses tuples to store aggregated set scores (`(setId: Int, score: Double)`: `Memorix/Spaced Repetition Algorithm/SM2Scheduler.swift`, line 393). Tuples provide a lightweight way to group related values without the overhead of creating a new type.
 
 • **Result Types** | Swift's `Result` type is used for type-safe error handling, enabling methods to return either a success value or an error without using exceptions or optional values. The TicTacToe game persistence method returns `Result<(sessionId: Int64, gameId: Int64), TTTPersistenceError>` (`Memorix/Game Modes/TicTacToe/Logic/TTTSessionDAO.swift`, method `persistGame()` return type at line 361), allowing callers to handle success and failure cases explicitly. The Blocks session completion method returns `Result<Int64, BlocksPersistenceError>` (`Memorix/Game Modes/Blocks/Logic/BlocksSessionDAO.swift`, method `completeSessionWithConnection()` return type at line 859), providing detailed error information when operations fail. This approach makes error handling explicit and prevents errors from being silently ignored, improving code reliability.
+
+• **Sparse Grid Map (Dictionary-backed)** | Blocks placement analytics use a sparse dictionary representation where each occupied coordinate is keyed as `"row,col"` and mapped to a `PlacementData` struct containing counts and per-shape frequencies (`[String: PlacementData]`: `Memorix/Game Modes/Blocks/Logic/BlocksAnalytics.swift`, line 8). This structure avoids storing a full matrix during gameplay, reducing memory use when only part of the board is active. It is later materialised into a 10x10 array only when heat-map output is needed.
+
+• **Thread-safe Session Map** | Live session timing is stored in a dictionary keyed by `(userId, setId, mode)` as a composed string, with access protected by `NSLock` (`_activeSessions: [String: Date]`: `Memorix/Game Modes/GameSessionTracker.swift`, line 12; `_lock`: line 13). This combines O(1) average lookup/update performance with explicit synchronisation so concurrent starts/ends do not corrupt state.
+
+• **Codable Token Structure** | Remembered-login state uses a dedicated `SimpleTokenData` struct (`Memorix/Utils/LoginPersistence.swift`, lines 256-260) serialised to JSON. The struct stores username, timestamp, and device fingerprint, enabling deterministic validation of token age and device binding before auto-login is accepted. This provides a clear, typed persistence model rather than loosely structured key-value storage.
 
 ## 5.2 Code Complexity
 
@@ -189,7 +203,7 @@ What it does (1 sentence): Implements the SM-2 spaced repetition algorithm to ca
 
 Why it is Type A (1 sentence referencing Group A skills): Features complex user-defined algorithms (recursive state machine logic), complex mathematical/statistical processes (ease factor calculations, interval scheduling), and complex data model with multiple related entities (progress tracking, set-level aggregation).
 
-Code location to paste from: Memorix/Spaced Repetition Algorithm/SpacedRepetition.swift (lines 116-201), Memorix/Spaced Repetition Algorithm/SM2Scheduler.swift (lines 129-560)
+Code location to paste from: Memorix/Spaced Repetition Algorithm/SpacedRepetition.swift (lines 116-200), Memorix/Spaced Repetition Algorithm/SM2Scheduler.swift (lines 129-560)
 This code defines the spaced repetition data model used by the scheduler.
 This code updates flashcard progress and schedules the next review date after a user response.
 
@@ -328,7 +342,6 @@ Code (paste below):
 
 ---
 
-
 ### Type B Evidence (Medium Complexity)
 
 **Type B — Adaptive Card Selection Algorithm**
@@ -369,7 +382,7 @@ What it does (1 sentence): Implements data access objects for each game mode to 
 
 Why it is Type B (1 sentence referencing Group B skills): Features simple data model with related entities (session tables) and simple file organisation and access (CRUD operations with parameterised queries).
 
-Code location to paste from: Memorix/Game Modes/Quiz/Logic/QuizSessionDAO.swift (lines 1-425), Memorix/Game Modes/Blocks/Logic/BlocksSessionDAO.swift (lines 1-1518), Memorix/Game Modes/Flashcard Review/Logic/FRSessionDAO.swift (lines 1-427)
+Code location to paste from: Memorix/Game Modes/Quiz/Logic/QuizSessionDAO.swift (lines 1-424), Memorix/Game Modes/Blocks/Logic/BlocksSessionDAO.swift (lines 1-1518), Memorix/Game Modes/Flashcard Review/Logic/FRSessionDAO.swift (lines 1-426)
 This code saves quiz sessions and per-session metrics into the database.
 This code saves blocks sessions and session metrics into the database, including placement heat maps.
 This code saves flashcard review sessions and per-card outcomes into the database.
@@ -424,7 +437,7 @@ What it does (1 sentence): Calculates consecutive days with completed sessions a
 Why it is Type B (1 sentence referencing Group B skills): Features simple data structures (Set for active days) and simple mathematical/statistical processes (date arithmetic, consecutive day counting).
 
 
-Code location to paste from: Memorix/Utils/StreakTracker.swift (lines 1-200)
+Code location to paste from: Memorix/Utils/StreakTracker.swift (lines 1-198)
 This code shows how session completion dates are aggregated to compute daily streaks across multiple game modes.
 
 
@@ -449,6 +462,40 @@ Code (paste below):
 
 [PASTE CODE SNIPPET HERE]
 
+
+---
+
+**Type B — Secure Password Recovery with Hashed Recovery Code**
+
+What it does (1 sentence): Implements password recovery by generating a one-time 9-digit recovery code at account creation, storing only its salted hash, and requiring hash-verified recovery-code input before allowing a password reset.
+
+Why it is Type B (1 sentence referencing Group B skills): Features simple validation (input normalisation and format checks), simple data model with related entities (users table recovery hash field), and simple file organisation and access (coordinated read/update database operations).
+
+Code location to paste from: Memorix/Views/Create Account/Logic/CreateAccount.swift (lines 123-130 and 186-230), Memorix/Views/Forgot Password/Logic/ForgotPassword.swift (lines 19-67 and 97-160), Memorix/Utils/PasswordHash.swift (lines 11-79), Memorix/Database/DatabaseManager.swift (lines 7-157)
+This code generates the 9-digit recovery code, formats it, hashes it, and passes it into account creation.
+This code verifies username plus recovery code hash and then writes the new password hash after validation.
+This code performs salted SHA-256 hash creation and verification used for passwords and recovery codes.
+This code performs the database insert, lookup, and password update queries used by the recovery flow.
+
+Code (paste below):
+
+[PASTE CODE SNIPPET HERE]
+
+---
+
+**Type B — Blocks Heat Map Serialisation and Aggregation**
+
+What it does (1 sentence): Stores sparse block placements as JSON, reconstructs per-session heat maps, and aggregates them into one combined 10x10 matrix for analytics.
+
+Why it is Type B (1 sentence referencing Group B skills): Features simple data structures (dictionary-backed sparse grid and 2D arrays), simple user-defined algorithms (cell-by-cell accumulation), and simple file organisation and access (JSON serialisation/deserialisation).
+
+Code location to paste from: Memorix/Game Modes/Blocks/Logic/BlocksAnalytics.swift (lines 5-185), Memorix/Game Modes/Blocks/Logic/BlocksSessionDAO.swift (lines 1010-1112)
+This code serialises and deserialises sparse placement data between memory and JSON.
+This code merges session heat maps into one aggregate grid for user-level analytics.
+
+Code (paste below):
+
+[PASTE CODE SNIPPET HERE]
 
 ---
 
@@ -499,11 +546,27 @@ What it does (1 sentence): Demonstrates create, read, update, delete operations 
 
 Why it is Type C (1 sentence referencing Group C skills): Features simple file handling (basic database operations) and simple calculations (CRUD operations).
 
-Code location to paste from: Memorix/Database/DatabaseManager.swift (lines 160-219 for createFlashcardSet, getFlashcardSets)
+Code location to paste from: Memorix/Database/DatabaseManager.swift (lines 187-274 for createFlashcardSet, getFlashcardSets)
 This code shows how flashcard sets are created and loaded from the database as part of normal app navigation and saving.
 
 Code (paste below):
 
+
+[PASTE CODE SNIPPET HERE]
+
+---
+
+**Type C — Remembered Login Token Validation**
+
+What it does (1 sentence): Persists a simple login token to JSON and validates both expiry time and device id before restoring remembered login state.
+
+Why it is Type C (1 sentence referencing Group C skills): Features simple file handling (JSON encode/decode to local storage) and basic validation (timestamp and device-id checks).
+
+Code location to paste from: Memorix/Utils/LoginPersistence.swift (lines 46-260)
+This code writes and reloads remembered-login token data from disk.
+This code validates token freshness and device match before allowing automatic remembered login.
+
+Code (paste below):
 
 [PASTE CODE SNIPPET HERE]
 
@@ -516,7 +579,7 @@ What it does (1 sentence): Implements input validation for usernames, passwords,
 
 Why it is Type C (1 sentence referencing Group C skills): Features basic validation (simple constraint checking) and simple calculations (validation rules).
 
-Code location to paste from: Memorix/Utils/PasswordValidator.swift (lines 444-520)
+Code location to paste from: Memorix/Utils/PasswordValidation.swift (lines 51-161)
 This code shows password strength checks that enforce minimum security rules when locking sets.
 
 

@@ -26,13 +26,21 @@ final class CreateAccountVM: ObservableObject
     // checks whether the password passes validation rules
     var isPasswordStrongEnough: Bool
     {
-        return passwordValidation?.passed ?? false
+        if let _passwordValidation = passwordValidation
+        {
+            return _passwordValidation.passed
+        }
+        return false
     }
 
     // checks whether the username passes basic validation
     var isUsernameValid: Bool
     {
-        return usernameValidation?.isValid ?? false
+        if let _usernameValidation = usernameValidation
+        {
+            return _usernameValidation.isValid
+        }
+        return false
     }
 
     // updates password validation
@@ -120,9 +128,9 @@ final class CreateAccountVM: ObservableObject
             return
         }
 
-        let _recoveryCodeDigits: String = generateRecoveryCodeDigits()
-        let _recoveryCodeFormatted: String = formatRecoveryCode(codeDigits: _recoveryCodeDigits)
-        let _recoveryCodeHash: String = PasswordHash.hash(password: _recoveryCodeDigits)
+        let _initialrecoveryCode: String = digitsForRecoveryCode() // just the digits, without the dashes
+        let _recoveryCodeFormatted: String = formatRecoveryCode(codeDigits: _initialrecoveryCode) // adds the dashes
+        let _recoveryCodeHash: String = PasswordHash.hash(password: _initialrecoveryCode) // note that the hash does not include the dashes
 
         do
         {
@@ -194,13 +202,21 @@ final class CreateAccountVM: ObservableObject
         if !_result.success
         {
             // converts database failures into a thrown error
-            let _errorMessage: String = _result.error ?? "Unknown error occurred"
+            let _errorMessage: String
+            if let _resolvedErrorMessage = _result.error
+            {
+                _errorMessage = _resolvedErrorMessage
+            }
+            else
+            {
+                _errorMessage = "Unknown error occurred"
+            }
             throw NSError(domain: "CreateAccountVM", code: 100, userInfo: [NSLocalizedDescriptionKey: _errorMessage])
         }
     }
 
     // builds a 9-digit recovery code for password reset
-    private func generateRecoveryCodeDigits() -> String
+    private func digitsForRecoveryCode() -> String
     {
         var _digits: String = ""
 

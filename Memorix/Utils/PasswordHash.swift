@@ -1,80 +1,79 @@
 import Foundation
 import CryptoKit
 
-
-// password hashing utilities
 public struct PasswordHash
 {
-    private static let separator = ":"
+    private static let separatorCharacter: Character = ":"
+    private static let saltByteCount: Int = 16
 
-    // processes hash
+    // makes salted hash text
     public static func hash(password: String) -> String
     {
-        // generate random salt
-        var _saltBytes: [UInt8] = [UInt8](repeating: 0, count: 16)
-        // fill salt with secure random bytes
-        let _result: Int32 = SecRandomCopyBytes(kSecRandomDefault, _saltBytes.count, &_saltBytes)
-        // abort if random generation fails
-        if _result != errSecSuccess
-        {
-            preconditionFailure("Failed to generate secure random bytes for salt")
-        }
-        // convert password to bytes
-        let _passwordBytes: [UInt8] = Array(password.utf8)
-        // combine salt and password
-        var _combined: [UInt8] = _saltBytes
-        _combined.append(contentsOf: _passwordBytes)
-        // hash combined data
-        let _digest: SHA256.Digest = SHA256.hash(data: Data(_combined))
-        // encode salt for storage
-        let _saltB64: String = Data(_saltBytes).base64EncodedString()
-        // convert hash to hex string
-        var _hashHex: String = ""
-        for _byte in _digest
-        {
-            let _hexByte: String = String(format: "%02x", _byte)
-            _hashHex = _hashHex + _hexByte
-        }
-        // return salt and hash
-        return _saltB64 + separator + _hashHex
+        // gets a new random salt
+        let _saltBytesData: Data = getSaltData()
+
+        // hashes password with that salt
+        let _saltedPasswordHashHex: String = hashHex(password: password, saltData: _saltBytesData)
+
+        // stores as base64Salt:hexHash
+        let _saltBase64Text: String = _saltBytesData.base64EncodedString()
+        return _saltBase64Text + String(separatorCharacter) + _saltedPasswordHashHex
     }
 
-    // processes verify
+    // checks if password matches salted hash thats stored
     public static func verify(password: String, stored: String) -> Bool
     {
-        // split stored value
-        let _separatorChar: Character = Character(separator)
-        let _parts: [Substring] = stored.split(separator: _separatorChar, maxSplits: 1, omittingEmptySubsequences: false)
-        // ensure correct format
-        if _parts.count != 2
+        // reads split parts from stored hash text
+        let _storedParts: [Substring] = stored.split(separator: separatorCharacter, maxSplits: 1, omittingEmptySubsequences: false)
+
+        // extracts stored salt and hash text
+        let _storedSaltBase64Text: String = _storedParts.isEmpty ? "" : String(_storedParts[0])
+        let _storedHashHex: String = _storedParts.count > 1 ? String(_storedParts[1]) : ""
+
+        // decodes salt before rehashing
+        let _storedSaltData: Data
+        if let _value = Data(base64Encoded: _storedSaltBase64Text)
         {
-            return false
+            _storedSaltData = _value
         }
-        // extract salt and expected hash
-        let _saltB64: String = String(_parts[0])
-        let _expectedHashHex: String = String(_parts[1])
-        // decode stored salt
-        guard let _saltData = Data(base64Encoded: _saltB64)
         else
         {
-            return false
+            _storedSaltData = Data()
         }
-        let _saltBytes: [UInt8] = [UInt8](_saltData)
-        // convert password to bytes
-        let _passwordBytes: [UInt8] = Array(password.utf8)
-        // rebuild salted password
-        var _combined: [UInt8] = _saltBytes
-        _combined.append(contentsOf: _passwordBytes)
-        // hash combined data
-        let _digest: SHA256.Digest = SHA256.hash(data: Data(_combined))
-        // convert hash to hex string
-        var _computedHashHex: String = ""
-        for _byte in _digest
+
+        // recalculates hash and compares to stored hash
+        let _recomputedHashHex: String = hashHex(password: password, saltData: _storedSaltData)
+        return _storedHashHex == _recomputedHashHex
+    }
+
+    // generates random bytes for salt
+    private static func getSaltData() -> Data
+    {
+        var _randomSaltBytes: [UInt8] = [UInt8](repeating: 0, count: saltByteCount)
+        let _ = SecRandomCopyBytes(kSecRandomDefault, _randomSaltBytes.count, &_randomSaltBytes)
+        return Data(_randomSaltBytes)
+    }
+
+    // makes lowercase hex hash from salt + password
+    private static func hashHex(password: String, saltData: Data) -> String
+    {
+        var _saltedPasswordData: Data = Data()
+        _saltedPasswordData.append(saltData)
+        _saltedPasswordData.append(contentsOf: Array(password.utf8))
+
+        let _hashDigest: SHA256.Digest = SHA256.hash(data: _saltedPasswordData)
+        return digestToHexString(_hashDigest)
+    }
+
+    // converts digest bytes into hex text
+    private static func digestToHexString(_ digest: SHA256.Digest) -> String
+    {
+        var _hexString: String = ""
+        for _byte in digest
         {
-            let _hexByte: String = String(format: "%02x", _byte)
-            _computedHashHex = _computedHashHex + _hexByte
+            let _hexPair: String = String(format: "%02x", _byte)
+            _hexString = _hexString + _hexPair
         }
-        // compare hashes
-        return _expectedHashHex == _computedHashHex
+        return _hexString
     }
 }

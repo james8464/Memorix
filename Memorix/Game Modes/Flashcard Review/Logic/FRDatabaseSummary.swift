@@ -111,7 +111,16 @@ func computeSessionSummaryFromDatabase(userId: Int, setId: Int, onComplete: @esc
     }
 
 // count cards due tomorrow
-    let _tomorrowDate = Calendar.current.date(byAdding: .day, value: 1, to: Date()) ?? Date()
+    let _tomorrowDateOption = Calendar.current.date(byAdding: .day, value: 1, to: Date())
+    let _tomorrowDate: Date
+    if let _resolvedTomorrowDate = _tomorrowDateOption
+    {
+        _tomorrowDate = _resolvedTomorrowDate
+    }
+    else
+    {
+        _tomorrowDate = Date()
+    }
     let _tomorrowStr = ISO8601DateFormatter().string(from: _tomorrowDate)
     let _tomorrowDateOnly = String(_tomorrowStr.prefix(10))
 

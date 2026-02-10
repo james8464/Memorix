@@ -61,7 +61,15 @@ struct NewSetActions
         else
         {
             // chooses the destination folder
-            let _destinationParentFolder: URL = destinationFolder ?? _userRootFolder
+            let _destinationParentFolder: URL
+            if let _selectedDestinationFolder = destinationFolder
+            {
+                _destinationParentFolder = _selectedDestinationFolder
+            }
+            else
+            {
+                _destinationParentFolder = _userRootFolder
+            }
 
             // picks an available filename
             let (_nextAvailableSetFileURL, _nextAvailableSetBaseName) = SetPersistence.nextAvailableSetURL(in: _destinationParentFolder, base: desiredName, ext: "json")

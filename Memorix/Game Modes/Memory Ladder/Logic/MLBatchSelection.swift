@@ -185,8 +185,25 @@ extension MemoryLadder
                     _id = _flashcardId
                 }
 
-                let _term = _row[1] as? String ?? ""
-                let _definition = _row[2] as? String ?? ""
+                let _term: String
+                if let _value = _row[1] as? String
+                {
+                    _term = _value
+                }
+                else
+                {
+                    _term = ""
+                }
+
+                let _definition: String
+                if let _value = _row[2] as? String
+                {
+                    _definition = _value
+                }
+                else
+                {
+                    _definition = ""
+                }
 
                 // sets defaults for cards with no progress row yet
                 var _nextDueAt: Date? = nil
@@ -250,8 +267,25 @@ extension MemoryLadder
                 flashcardIds[_cacheKey] = _id
 
                 // stores just the values needed for urgency and novelty
-                let _nextDueAtTime = _nextDueAt?.timeIntervalSince1970 ?? 0
-                let _lastReviewedTime = _lastReviewedAt?.timeIntervalSince1970 ?? 0
+                let _nextDueAtTime: Double
+                if let _value = _nextDueAt?.timeIntervalSince1970
+                {
+                    _nextDueAtTime = _value
+                }
+                else
+                {
+                    _nextDueAtTime = 0
+                }
+
+                let _lastReviewedTime: Double
+                if let _value = _lastReviewedAt?.timeIntervalSince1970
+                {
+                    _lastReviewedTime = _value
+                }
+                else
+                {
+                    _lastReviewedTime = 0
+                }
 
                 _flashcardSM2Progress[_id] = ["nextDueAt": _nextDueAtTime, "intervalDays": _intervalDays, "easeFactor": _easeFactor, "lastReviewed": _lastReviewedTime]
             }
@@ -285,7 +319,15 @@ extension MemoryLadder
             return predictedSuccessProbability(theta: userTheta, d: 0)
         }
 
-        let _difficulty = cardDifficulty[_flashcardId] ?? 0
+        let _difficulty: Double
+        if let _value = cardDifficulty[_flashcardId]
+        {
+            _difficulty = _value
+        }
+        else
+        {
+            _difficulty = 0
+        }
         return predictedSuccessProbability(theta: userTheta, d: _difficulty)
     }
 
@@ -483,8 +525,25 @@ extension MemoryLadder
 
         // reads basic due information from the snapshot
         let _now: Double = Date().timeIntervalSince1970
-        let _due: Double = (_progress as? [String: Any])?["nextDueAt"] as? Double ?? 0.0
-        let _interval: Double = (_progress as? [String: Any])?["intervalDays"] as? Double ?? 0.0
+        let _due: Double
+        if let _value = (_progress as? [String: Any])?["nextDueAt"] as? Double
+        {
+            _due = _value
+        }
+        else
+        {
+            _due = 0.0
+        }
+
+        let _interval: Double
+        if let _value = (_progress as? [String: Any])?["intervalDays"] as? Double
+        {
+            _interval = _value
+        }
+        else
+        {
+            _interval = 0.0
+        }
 
         if _due <= _now
         {
@@ -522,7 +581,15 @@ extension MemoryLadder
         }
 
         // normalises interval days into a 0 to 1 score
-        let _interval = (_progress as? [String: Any])?["intervalDays"] as? Double ?? 0.0
+        let _interval: Double
+        if let _value = (_progress as? [String: Any])?["intervalDays"] as? Double
+        {
+            _interval = _value
+        }
+        else
+        {
+            _interval = 0.0
+        }
         return min(1.0, _interval / 365.0)
     }
 
@@ -541,7 +608,15 @@ extension MemoryLadder
         }
 
         // scores higher when it has not been seen recently
-        let _last = (_progress as? [String: Any])?["lastReviewed"] as? Double ?? 0.0
+        let _last: Double
+        if let _value = (_progress as? [String: Any])?["lastReviewed"] as? Double
+        {
+            _last = _value
+        }
+        else
+        {
+            _last = 0.0
+        }
         let _now = Date().timeIntervalSince1970
         let _days = (_now - _last) / (24 * 3600)
         return min(1.0, _days / 7.0)

@@ -183,7 +183,7 @@ extension UsernameChangeManager {
             Sound.success()
             // clear user session and remembered login state
             UserSession.setCurrentUsername(nil)
-            LoginPersistenceManager.shared.clearLoginState()
+            LoginPersistence.shared.clearLoginState()
             withAnimation(.easeInOut(duration: 0.3)) {
                 currentScreen.wrappedValue = AppScreen.welcome
             }

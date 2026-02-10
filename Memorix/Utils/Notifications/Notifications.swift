@@ -265,7 +265,11 @@ final class NotificationScheduler {
     // gets today count
     private func getTodayCount() -> Int {
         let _today = todayString()
-        return notificationCounts[_today] ?? 0
+        if let _count = notificationCounts[_today]
+        {
+            return _count
+        }
+        return 0
     }
 
     // processes increment today count
@@ -343,13 +347,13 @@ final class NotificationScheduler {
 
     // processes schedule streak reminders
     private func scheduleStreakReminders(userId: Int) {
-        guard let rememberedUsername = LoginPersistenceManager.shared.rememberedUsername,
+        guard let rememberedUsername = LoginPersistence.shared.rememberedUsername,
               let currentUsername = UserSession.currentUsername
         else
         {
             return
         }
-        if !(LoginPersistenceManager.shared.hasValidRememberedLogin)
+        if !(LoginPersistence.shared.hasValidRememberedLogin)
         {
             return
         }
@@ -385,10 +389,6 @@ final class NotificationScheduler {
 
     // processes send streak reminder if needed
     func sendStreakReminderIfNeeded(userId: Int, currentStreak: Int) {
-
-        _ = StreakTracker.shared.getActiveDays(userId: userId)
-        _ = todayString()
-
         let content = UNMutableNotificationContent()
         content.title = "Don't Break Your Streak! 🔥"
 
@@ -458,8 +458,8 @@ class MemorixNotificationDelegate: NSObject, UNUserNotificationCenterDelegate {
         let _categoryIdentifier = notification.request.content.categoryIdentifier
 
         if let _type = _userInfo["type"] as? String, _type == "streak_reminder" {
-            let _hasRememberedLogin = LoginPersistenceManager.shared.hasValidRememberedLogin
-            let _rememberedUsername = LoginPersistenceManager.shared.rememberedUsername
+            let _hasRememberedLogin = LoginPersistence.shared.hasValidRememberedLogin
+            let _rememberedUsername = LoginPersistence.shared.rememberedUsername
             let _notificationUsername = _userInfo["username"] as? String
             let _userId = _userInfo["userId"] as? Int
 

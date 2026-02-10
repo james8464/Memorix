@@ -55,8 +55,15 @@ func ensureBlocksFlashcardId(question: Flashcard, database: Connection?, setId: 
     if _flashcardId == 0
     {
         let _nextIdOption = DatabaseManager.nextAvailableId(database: _database, table: "flashcards")
-
-        let _nextId = _nextIdOption ?? 1
+        let _nextId: Int64
+        if let _value = _nextIdOption
+        {
+            _nextId = _value
+        }
+        else
+        {
+            _nextId = 1
+        }
 
         let _insertSql =
             """

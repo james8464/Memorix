@@ -400,7 +400,15 @@ public final class SearchIndex
             _queueHead += 1
 
             // reads the already known depth for this node
-            let _currentDepth: Int = _visited[_currentNode] ?? 0
+            let _currentDepth: Int
+            if let _savedDepth: Int = _visited[_currentNode]
+            {
+                _currentDepth = _savedDepth
+            }
+            else
+            {
+                _currentDepth = 0
+            }
 
             // loads all children for this node id
             let _childrenSQL =
@@ -481,7 +489,15 @@ public final class SearchIndex
                         return nil
                     }
                 }()
-                let _isDirectory = _resourceValues?.isDirectory ?? false
+                let _isDirectory: Bool
+                if let _resolvedIsDirectory = _resourceValues?.isDirectory
+                {
+                    _isDirectory = _resolvedIsDirectory
+                }
+                else
+                {
+                    _isDirectory = false
+                }
                 if _isDirectory == true
                 {
                     if let _folderId = try indexFolder(at: _item, userId: userId, parentNodeId: parentNodeId)
@@ -880,6 +896,10 @@ public final class SearchIndex
     // reads a string value from a database row
     private func stringAt(_ row: DatabaseRow, _ idx: Int) -> String
     {
-        return (row[idx] as? String) ?? ""
+        if let _text = row[idx] as? String
+        {
+            return _text
+        }
+        return ""
     }
 }

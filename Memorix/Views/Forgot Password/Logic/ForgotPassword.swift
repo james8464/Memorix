@@ -15,7 +15,7 @@ final class ForgotPasswordViewModel: ObservableObject
 
     private let _passwordValidator: PasswordValidaton = PasswordValidaton()
 
-    // processes verify username
+    // verify username
     func verifyUsername()
     {
         // trims input to avoid accidental whitespace
@@ -82,7 +82,11 @@ final class ForgotPasswordViewModel: ObservableObject
     // checks whether the password passes validation rules
     var isPasswordStrongEnough: Bool
     {
-        return passwordValidation?.passed ?? false
+        if let _passwordValidation = passwordValidation
+        {
+            return _passwordValidation.passed
+        }
+        return false
     }
 
     // checks whether identity fields are filled in
@@ -96,7 +100,7 @@ final class ForgotPasswordViewModel: ObservableObject
     // resets password
     func resetPassword()
     {
-        // trims input to prevent whitespace-only entries
+        // trims input
         let _trimmedUser: String = username.trimmingCharacters(in: .whitespacesAndNewlines)
         let _trimmedPass: String = newPassword.trimmingCharacters(in: .whitespacesAndNewlines)
         let _trimmedConfirm: String = confirmPassword.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -175,7 +179,14 @@ final class ForgotPasswordViewModel: ObservableObject
         }
         else
         {
-            errorMessage = _result.error ?? "Failed to reset password. Please try again."
+            if let _resultError = _result.error
+            {
+                errorMessage = _resultError
+            }
+            else
+            {
+                errorMessage = "Failed to reset password. Please try again."
+            }
             Sound.error()
             showError = true
         }

@@ -306,18 +306,27 @@ class FlashcardQualityAssessor
     {
         let _features: [String: Double] = FlashcardFeatureExtractor.extractFeatures(from: flashcard)
 
-        let _termLength: Int64 = Int64(_features["term_length"] ?? 0)
-        let _termWordCount: Int64 = Int64(_features["term_word_count"] ?? 0)
-        let _definitionLength: Int64 = Int64(_features["definition_length"] ?? 0)
-        let _definitionWordCount: Int64 = Int64(_features["definition_word_count"] ?? 0)
-        let _ratio: Double = _features["term_definition_ratio"] ?? 0
-        let _hasQuestionMark: Int64 = Int64(_features["has_question_mark"] ?? 0)
-        let _hasVague: Int64 = Int64(_features["has_vague_words"] ?? 0)
-        let _averageTermWord: Double = _features["avg_word_length_term"] ?? 0
-        let _averageDefinitionWord: Double = _features["avg_word_length_definition"] ?? 0
-        let _hasSpecial: Int64 = Int64(_features["has_special_chars"] ?? 0)
-        let _sentenceCount: Int64 = Int64(_features["definition_sentence_count"] ?? 0)
-        let _capitalizationRatio: Double = _features["term_capitalization_ratio"] ?? 0
+        func featureValue(_ key: String) -> Double
+        {
+            if let _value = _features[key]
+            {
+                return _value
+            }
+            return 0.0
+        }
+
+        let _termLength: Int64 = Int64(featureValue("term_length"))
+        let _termWordCount: Int64 = Int64(featureValue("term_word_count"))
+        let _definitionLength: Int64 = Int64(featureValue("definition_length"))
+        let _definitionWordCount: Int64 = Int64(featureValue("definition_word_count"))
+        let _ratio: Double = featureValue("term_definition_ratio")
+        let _hasQuestionMark: Int64 = Int64(featureValue("has_question_mark"))
+        let _hasVague: Int64 = Int64(featureValue("has_vague_words"))
+        let _averageTermWord: Double = featureValue("avg_word_length_term")
+        let _averageDefinitionWord: Double = featureValue("avg_word_length_definition")
+        let _hasSpecial: Int64 = Int64(featureValue("has_special_chars"))
+        let _sentenceCount: Int64 = Int64(featureValue("definition_sentence_count"))
+        let _capitalizationRatio: Double = featureValue("term_capitalization_ratio")
 
         let _input: FlashcardStructuralModelInput = FlashcardStructuralModelInput(term_length: _termLength, term_word_count: _termWordCount, definition_length: _definitionLength, definition_word_count: _definitionWordCount, term_definition_ratio: _ratio, has_question_mark: _hasQuestionMark, has_vague_words: _hasVague,
             avg_word_length_term: _averageTermWord, avg_word_length_definition: _averageDefinitionWord, has_special_chars: _hasSpecial, definition_sentence_count: _sentenceCount, term_capitalization_ratio: _capitalizationRatio)
@@ -326,7 +335,15 @@ class FlashcardQualityAssessor
         {
             let _prediction: FlashcardStructuralModelOutput = try model.prediction(input: _input)
             let _issue: String = _prediction.quality_issue
-            let _confidence: Double = _prediction.quality_issueProbability[_issue] ?? 0.0
+            let _confidence: Double
+            if let _value = _prediction.quality_issueProbability[_issue]
+            {
+                _confidence = _value
+            }
+            else
+            {
+                _confidence = 0.0
+            }
 
             return (_issue, _confidence)
         }

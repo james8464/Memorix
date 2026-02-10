@@ -51,7 +51,11 @@ extension QuizViewModel
     {
 
         // resolve userId and setId
-        var _resolvedUserId: Int = userId ?? 0
+        var _resolvedUserId: Int = 0
+        if let _value = userId
+        {
+            _resolvedUserId = _value
+        }
         var _resolvedSetId: Int64 = setId
         if _resolvedUserId == 0 || _resolvedSetId == 0
         {
@@ -209,7 +213,22 @@ extension QuizViewModel
             // check for typed answer
             if _questionIndex < typedAnswers.count && !typedAnswers[_questionIndex].isEmpty
             {
-                let _isCorrect = (_questionIndex < answerCorrectness.count) ? (answerCorrectness[_questionIndex] ?? false) : false
+                let _isCorrect: Bool
+                if _questionIndex < answerCorrectness.count
+                {
+                    if let _value = answerCorrectness[_questionIndex]
+                    {
+                        _isCorrect = _value
+                    }
+                    else
+                    {
+                        _isCorrect = false
+                    }
+                }
+                else
+                {
+                    _isCorrect = false
+                }
                 let _score: Score = _isCorrect ? .good : .blackout
 
                 if let _flashcardId = ensureFlashcardId(for: _question)

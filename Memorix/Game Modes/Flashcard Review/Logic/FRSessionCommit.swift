@@ -147,7 +147,16 @@ func commitFlashcardReviewSession(cards: [(term: AttributedString, definition: A
 // if not found, create new flashcard
             if _flashcardId == 0
             {
-                let _nextFlashId = DatabaseManager.nextAvailableId(database: _database, table: "flashcards") ?? 1
+                let _nextFlashIdOption = DatabaseManager.nextAvailableId(database: _database, table: "flashcards")
+                let _nextFlashId: Int64
+                if let _resolvedNextFlashId = _nextFlashIdOption
+                {
+                    _nextFlashId = _resolvedNextFlashId
+                }
+                else
+                {
+                    _nextFlashId = 1
+                }
                 let _insFlash =
                     """
                     INSERT INTO flashcards (id, set_id, term, definition)
@@ -173,10 +182,15 @@ func commitFlashcardReviewSession(cards: [(term: AttributedString, definition: A
         }
 
         // save session summary
-        let _startedISO = sessionStartTime.map
+        let _startedISO: String
+        if let _sessionStartTime = sessionStartTime
         {
-            ISO8601DateFormatter().string(from: $0)
-        } ?? ISO8601DateFormatter().string(from: Date())
+            _startedISO = ISO8601DateFormatter().string(from: _sessionStartTime)
+        }
+        else
+        {
+            _startedISO = ISO8601DateFormatter().string(from: Date())
+        }
         let _endedISO = ISO8601DateFormatter().string(from: Date())
         let _durationSec = sessionStartTime.map
         {

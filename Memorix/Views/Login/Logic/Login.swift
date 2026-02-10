@@ -38,11 +38,11 @@ final class LoginViewModel: ObservableObject
                 // save login preference
                 if rememberMe
                 {
-                    LoginPersistenceManager.shared.saveLoginState(username: _trimmedUser, shouldRemember: true)
+                    LoginPersistence.shared.saveLoginState(username: _trimmedUser, shouldRemember: true)
                 }
                 else
                 {
-                    LoginPersistenceManager.shared.clearLoginState()
+                    LoginPersistence.shared.clearLoginState()
                 }
 
                 // check for first login achievement

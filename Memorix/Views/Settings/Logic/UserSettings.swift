@@ -9,7 +9,15 @@ struct UserSettings: Codable
     var notificationsEnabled: Bool = false
     var streakReminders: Bool = false
     var dailyStudyReminders: Bool = false
-    var reminderTime: Date = Calendar.current.date(from: DateComponents(hour: 9, minute: 0)) ?? Date()
+    var reminderTime: Date =
+    {
+        let _defaultReminderTimeOption = Calendar.current.date(from: DateComponents(hour: 9, minute: 0))
+        if let _defaultReminderTime = _defaultReminderTimeOption
+        {
+            return _defaultReminderTime
+        }
+        return Date()
+    }()
     var weekendReminders: Bool = false
     
     // sound settings

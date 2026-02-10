@@ -7,7 +7,7 @@ struct MemoryLadderStatsView: SwiftUI.View
     let selectedSetId: Int?
 
     @StateObject private var vm = MemoryLadderStatsViewModel()
-    @ObservedObject private var loginPersistence = LoginPersistenceManager.shared
+    @ObservedObject private var loginPersistence = LoginPersistence.shared
 
     init(selectedSetId: Int? = nil) { self.selectedSetId = selectedSetId }
 

@@ -453,7 +453,16 @@ fileprivate extension AllSetsActions
 	    static func md_dbFindOrCreateFolder(userId: Int, parentId: Int?, name: String, database _database: Connection?) -> Int?
 	    {
 	        guard let _database = _database else { return nil }
-	        let _nextFolderId: Int64 = DatabaseManager.nextAvailableId(database: _database, table: "folders") ?? 1
+	        let _nextFolderIdOption = DatabaseManager.nextAvailableId(database: _database, table: "folders")
+	        let _nextFolderId: Int64
+	        if let _resolvedNextFolderId = _nextFolderIdOption
+	        {
+	            _nextFolderId = _resolvedNextFolderId
+	        }
+	        else
+	        {
+	            _nextFolderId = 1
+	        }
 
 	        let _selectRootSql =
 	            """

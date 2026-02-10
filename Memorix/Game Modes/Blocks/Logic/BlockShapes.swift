@@ -5,7 +5,11 @@ import Foundation
 // picks a colour for random block generation
 private func getRandomBlockColor() -> SwiftUI.Color
 {
-    AppColors.blockColors.randomElement() ?? AppColors.defaultBlockColor
+    if let _color = AppColors.blockColors.randomElement()
+    {
+        return _color
+    }
+    return AppColors.defaultBlockColor
 }
 
 // shared block shape interface
@@ -533,5 +537,91 @@ class StepBlockShapeWithColor: BaseBlockShapeWithColor
     {
         // constructor
         super.init(shapeType: .step, color: color)
+    }
+}
+
+// creates a block shape
+func createBlock(ofType type: BlockShapeType) -> BlockShape
+{
+    switch type
+    {
+    case .single:
+        return SingleBlock()
+
+    case .twoHorizontal:
+        return TwoBlockShape()
+
+    case .threeHorizontal:
+        return ThreeBlockShape()
+
+    case .fourHorizontal:
+        return FourBlockShape()
+
+    case .fiveHorizontal:
+        return FiveBlockShape()
+
+    case .lShape:
+        return LBlockShape()
+
+    case .tShape:
+        return TBlockShape()
+
+    case .square:
+        return SquareBlockShape()
+
+    case .zShape:
+        return ZBlockShape()
+
+    case .plusShape:
+        return PlusBlockShape()
+
+    case .corner:
+        return CornerBlockShape()
+
+    case .step:
+        return StepBlockShape()
+    }
+}
+
+// creates a block shape with a supplied colour
+func createBlockWithColor(ofType type: BlockShapeType, color: Color) -> BlockShape
+{
+    switch type
+    {
+    case .single:
+        return SingleBlockWithColor(color: color)
+
+    case .twoHorizontal:
+        return TwoBlockShapeWithColor(color: color)
+
+    case .threeHorizontal:
+        return ThreeBlockShapeWithColor(color: color)
+
+    case .fourHorizontal:
+        return FourBlockShapeWithColor(color: color)
+
+    case .fiveHorizontal:
+        return FiveBlockShapeWithColor(color: color)
+
+    case .lShape:
+        return LBlockShapeWithColor(color: color)
+
+    case .tShape:
+        return TBlockShapeWithColor(color: color)
+
+    case .square:
+        return SquareBlockShapeWithColor(color: color)
+
+    case .zShape:
+        return ZBlockShapeWithColor(color: color)
+
+    case .plusShape:
+        return PlusBlockShapeWithColor(color: color)
+
+    case .corner:
+        return CornerBlockShapeWithColor(color: color)
+
+    case .step:
+        return StepBlockShapeWithColor(color: color)
     }
 }

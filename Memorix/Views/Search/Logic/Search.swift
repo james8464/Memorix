@@ -28,19 +28,31 @@ final class Search: ObservableObject
     // get all folder type results
     var folders: [SearchHit]
     {
-        groupedResults["folder"] ?? []
+        if let _folderResults = groupedResults["folder"]
+        {
+            return _folderResults
+        }
+        return []
     }
 
     // get all set type results
     var sets: [SearchHit]
     {
-        groupedResults["set"] ?? []
+        if let _setResults = groupedResults["set"]
+        {
+            return _setResults
+        }
+        return []
     }
 
     // get all achievement type results
     var achievements: [SearchHit]
     {
-        groupedResults["achievement"] ?? []
+        if let _achievementResults = groupedResults["achievement"]
+        {
+            return _achievementResults
+        }
+        return []
     }
 
     // check if there are any results

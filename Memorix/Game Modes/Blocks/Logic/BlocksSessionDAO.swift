@@ -1019,7 +1019,7 @@ extension BlocksSessionDAO
         }
         catch
         {
-            print("[Blocks][DAO ERROR] Database ensure failed: \(error)")
+            print("Database ensure failed: \(error)")
             return _emptyHeatMap
         }
 
@@ -1031,18 +1031,18 @@ extension BlocksSessionDAO
         }
         catch
         {
-            print("[Blocks][DAO ERROR] Failed to open database")
+            print("Failed to open database")
             return _emptyHeatMap
         }
 
-        // enable foreign keys
         do {
             try _database.run("PRAGMA foreign_keys = ON;")
         }
         catch {
             let _ = error
         }
-        // run select query and iterate results
+        // run select query
+        // also iterate results
         var _heatMap = _emptyHeatMap
 
         // build the placement query
@@ -1068,7 +1068,7 @@ extension BlocksSessionDAO
 
         }
 
-        // prepare statement
+        // prepares statement
         var _statement: Statement?
         do
         {

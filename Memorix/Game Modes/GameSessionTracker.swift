@@ -136,7 +136,16 @@ public final class GameSessionTracker
             // create a new record if this is the first time
             if _rowId == 0
             {
-                let _nextId = DatabaseManager.nextAvailableId(database: database, table: "set_progress") ?? 1
+                let _nextIdOption = DatabaseManager.nextAvailableId(database: database, table: "set_progress")
+                let _nextId: Int64
+                if let _value = _nextIdOption
+                {
+                    _nextId = _value
+                }
+                else
+                {
+                    _nextId = 1
+                }
                 let _insertSql =
                     """
                     INSERT INTO set_progress (id, user_id, set_id, last_reviewed_at, avg_time_taken_flashcardReview, sessions_count_flashcardReview, avg_time_taken_quiz, sessions_count_quiz,

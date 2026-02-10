@@ -82,7 +82,16 @@ final class LadderSessionDao
             }
 
             // insert a new session
-            let _nextId = DatabaseManager.nextAvailableId(database: _database, table: "ladder_sessions") ?? 1
+            let _nextIdOption = DatabaseManager.nextAvailableId(database: _database, table: "ladder_sessions")
+            let _nextId: Int64
+            if let _value = _nextIdOption
+            {
+                _nextId = _value
+            }
+            else
+            {
+                _nextId = 1
+            }
             let _sqlInsert =
                 """
                 INSERT INTO ladder_sessions (id, user_id, set_id, started_at, total_rounds, highest_level_reached, total_score)
@@ -273,7 +282,16 @@ final class LadderSessionDao
             }
 
             // insert the round
-            let _nextId = DatabaseManager.nextAvailableId(database: _database, table: "ladder_rounds") ?? 1
+            let _nextIdOption = DatabaseManager.nextAvailableId(database: _database, table: "ladder_rounds")
+            let _nextId: Int64
+            if let _value = _nextIdOption
+            {
+                _nextId = _value
+            }
+            else
+            {
+                _nextId = 1
+            }
             let _sqlInsert =
                 """
                 INSERT INTO ladder_rounds ( id, session_id, level, ended_at, accuracy, avg_response_time_seconds, cards_answered, cards_correct, result )
@@ -674,7 +692,16 @@ final class LadderSessionDao
 
         if _sessionId == 0
         {
-            let _resolvedNextId = DatabaseManager.nextAvailableId(database: _database, table: "ladder_sessions") ?? 1
+            let _resolvedNextIdOption = DatabaseManager.nextAvailableId(database: _database, table: "ladder_sessions")
+            let _resolvedNextId: Int64
+            if let _value = _resolvedNextIdOption
+            {
+                _resolvedNextId = _value
+            }
+            else
+            {
+                _resolvedNextId = 1
+            }
             let _sqlInsert =
                 """
                 INSERT INTO ladder_sessions (id, user_id, set_id, started_at, total_rounds, highest_level_reached, total_score)
@@ -710,7 +737,16 @@ final class LadderSessionDao
         }
 
         // insert the round
-        let _resolvedRoundId = DatabaseManager.nextAvailableId(database: _database, table: "ladder_rounds") ?? 1
+        let _resolvedRoundIdOption = DatabaseManager.nextAvailableId(database: _database, table: "ladder_rounds")
+        let _resolvedRoundId: Int64
+        if let _value = _resolvedRoundIdOption
+        {
+            _resolvedRoundId = _value
+        }
+        else
+        {
+            _resolvedRoundId = 1
+        }
         let _sqlRoundInsert =
             """
             INSERT INTO ladder_rounds ( id, session_id, level, ended_at, accuracy, avg_response_time_seconds, cards_answered, cards_correct, result )
@@ -800,7 +836,16 @@ final class LadderSessionDao
             {
                 continue
             }
-            let _resolvedItemId = DatabaseManager.nextAvailableId(database: _database, table: "ladder_round_items") ?? 1
+            let _resolvedItemIdOption = DatabaseManager.nextAvailableId(database: _database, table: "ladder_round_items")
+            let _resolvedItemId: Int64
+            if let _value = _resolvedItemIdOption
+            {
+                _resolvedItemId = _value
+            }
+            else
+            {
+                _resolvedItemId = 1
+            }
             var _isCorrectValue = 0
             if _isCorrect
             {
@@ -1251,7 +1296,16 @@ final class LadderSessionDao
 
         if _sessionId == 0
         {
-            let _nextId = DatabaseManager.nextAvailableId(database: _database, table: "ladder_sessions") ?? 1
+            let _nextIdOption = DatabaseManager.nextAvailableId(database: _database, table: "ladder_sessions")
+            let _nextId: Int64
+            if let _value = _nextIdOption
+            {
+                _nextId = _value
+            }
+            else
+            {
+                _nextId = 1
+            }
             let _sqlInsert =
                 """
                 INSERT INTO ladder_sessions (id, user_id, set_id, started_at, total_rounds, highest_level_reached, total_score)
@@ -1271,7 +1325,16 @@ final class LadderSessionDao
         }
 
 
-        let _nextRoundId = DatabaseManager.nextAvailableId(database: _database, table: "ladder_rounds") ?? 1
+        let _nextRoundIdOption = DatabaseManager.nextAvailableId(database: _database, table: "ladder_rounds")
+        let _nextRoundId: Int64
+        if let _value = _nextRoundIdOption
+        {
+            _nextRoundId = _value
+        }
+        else
+        {
+            _nextRoundId = 1
+        }
         let _sqlInsertRound =
             """
             INSERT INTO ladder_rounds ( id, session_id, level, ended_at, accuracy, avg_response_time_seconds, cards_answered, cards_correct, result )
@@ -1338,7 +1401,16 @@ final class LadderSessionDao
             {
                 continue
             }
-            let _nextItemId = DatabaseManager.nextAvailableId(database: _database, table: "ladder_round_items") ?? 1
+            let _nextItemIdOption = DatabaseManager.nextAvailableId(database: _database, table: "ladder_round_items")
+            let _nextItemId: Int64
+            if let _value = _nextItemIdOption
+            {
+                _nextItemId = _value
+            }
+            else
+            {
+                _nextItemId = 1
+            }
             var _isCorrectValue = 0
             if _isCorrect
             {

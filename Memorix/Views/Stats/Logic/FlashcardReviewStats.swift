@@ -20,7 +20,7 @@ final class FlashcardReviewStatsViewModel: ObservableObject
     @Published var isPrimingSession: Bool = true
 
     private let frDao: FRSessionDAO = FRSessionDAO.shared
-    private let loginPersistence: LoginPersistenceManager = LoginPersistenceManager.shared
+    private let loginPersistence: LoginPersistence = LoginPersistence.shared
 
     // retries loading analytics until a user session is available or max attempts reached
     func retryLoadAnalytics(selectedSetId: Int?) async
@@ -87,7 +87,15 @@ final class FlashcardReviewStatsViewModel: ObservableObject
             return
         }
 
-        let _setId: Int = selectedSetId ?? 0
+        let _setId: Int
+        if let _selectedSetId = selectedSetId
+        {
+            _setId = _selectedSetId
+        }
+        else
+        {
+            _setId = 0
+        }
 
         // fetches analytics data and session list
         self.analyticsData = frDao.getAnalyticsData(userId: Int(_ids.userId), setId: _setId)
@@ -181,7 +189,15 @@ final class FlashcardReviewStatsViewModel: ObservableObject
 
         let _setStatement = try? _database.prepare(_setSql, [_userIdValue])
         let _setRow = _setStatement?.makeIterator().next()
-        let _setId: Int64 = (_setRow?.first as? Int64) ?? 0
+        let _setId: Int64
+        if let _resolvedSetId = _setRow?.first as? Int64
+        {
+            _setId = _resolvedSetId
+        }
+        else
+        {
+            _setId = 0
+        }
 
         return (_userIdValue, _setId)
     }

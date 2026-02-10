@@ -30,7 +30,15 @@ final class AchievementsViewModel: ObservableObject
         """
         let _userStatement = try? _database.prepare(_userIdQuery, _username)
         let _userRow = _userStatement?.makeIterator().next()
-        let _userId = int64(_userRow?[0] ?? nil)
+        let _userId: Int64
+        if let _resolvedUserRow = _userRow
+        {
+            _userId = int64(_resolvedUserRow[0])
+        }
+        else
+        {
+            _userId = 0
+        }
         guard _userId != 0 else { return }
 
         var _earnedWithDates: [(row: AchievementRow, unlockedAt: String)] = []
@@ -47,7 +55,22 @@ final class AchievementsViewModel: ObservableObject
             for _row in _statement
             {
                 let _r = AchievementRow.from(_row)
-                let _unlockedAt = _row.count > 6 ? (_row[6] as? String ?? "") : ""
+                let _unlockedAt: String
+                if _row.count > 6
+                {
+                    if let _unlockedText = _row[6] as? String
+                    {
+                        _unlockedAt = _unlockedText
+                    }
+                    else
+                    {
+                        _unlockedAt = ""
+                    }
+                }
+                else
+                {
+                    _unlockedAt = ""
+                }
                 _earnedWithDates.append((row: _r, unlockedAt: _unlockedAt))
             }
         }
@@ -93,7 +116,17 @@ struct AchievementRow
         let _rawDesc = string(row, 2)
         let _desc = capitaliseFirst(_rawDesc)
         let _icon = string(row, 3)
-        let _points = Int(int64(row[safe: 4] ?? nil))
+        let _pointsValueOption = row[safe: 4]
+        let _pointsValue: SQLite.Binding?
+        if let _resolvedPointsValue = _pointsValueOption
+        {
+            _pointsValue = _resolvedPointsValue
+        }
+        else
+        {
+            _pointsValue = nil
+        }
+        let _points = Int(int64(_pointsValue))
         let _category = string(row, 5)
         return AchievementRow(key: _key, title: _title, description: _desc, icon: _icon, points: _points, category: _category)
     }
@@ -106,7 +139,14 @@ private func int64(_ v: SQLite.Binding?) -> Int64
     if let _x = v as? Int64 { return _x }
     if let _x = v as? Int { return Int64(_x) }
     if let _x = v as? Double { return Int64(_x) }
-    if let _x = v as? String { return Int64(_x) ?? 0 }
+    if let _x = v as? String
+    {
+        if let _number = Int64(_x)
+        {
+            return _number
+        }
+        return 0
+    }
     return 0
 }
 

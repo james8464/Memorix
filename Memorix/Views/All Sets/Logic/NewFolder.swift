@@ -334,7 +334,16 @@ extension AllSetsActions
             return _id
         }
 
-        let _nextFolderId: Int64 = DatabaseManager.nextAvailableId(database: _database, table: "folders") ?? 1
+        let _nextFolderIdOption = DatabaseManager.nextAvailableId(database: _database, table: "folders")
+        let _nextFolderId: Int64
+        if let _resolvedNextFolderId = _nextFolderIdOption
+        {
+            _nextFolderId = _resolvedNextFolderId
+        }
+        else
+        {
+            _nextFolderId = 1
+        }
 
         let _insertRootSQL =
             """

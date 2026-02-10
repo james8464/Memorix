@@ -16,7 +16,7 @@ final class QuizStatsViewModel: ObservableObject
     private var isPrimingSession = true
 
     // provides persisted login and data access
-    private let loginPersistence = LoginPersistenceManager.shared
+    private let loginPersistence = LoginPersistence.shared
     private let quizDao = QuizSessionDAO.shared
 
     // updates the set scope and reloads analytics
@@ -117,7 +117,15 @@ final class QuizStatsViewModel: ObservableObject
         }
 
         // uses all sets when no set is selected
-        let _setId: Int = selectedSetId ?? 0
+        let _setId: Int
+        if let _selectedSetId = selectedSetId
+        {
+            _setId = _selectedSetId
+        }
+        else
+        {
+            _setId = 0
+        }
 
         analyticsData = quizDao.getAnalyticsData(userId: Int(_ids.userId), setId: _setId)
         allSessions = quizDao.getAllSessions(userId: Int(_ids.userId), setId: _setId)
@@ -183,7 +191,15 @@ final class QuizStatsViewModel: ObservableObject
 
         let _setStatement = try? _database.prepare(_setSql, [_userIdValue])
         let _setRow = _setStatement?.makeIterator().next()
-        let _setId: Int64 = (_setRow?.first as? Int64) ?? 0
+        let _setId: Int64
+        if let _resolvedSetId = _setRow?.first as? Int64
+        {
+            _setId = _resolvedSetId
+        }
+        else
+        {
+            _setId = 0
+        }
 
         return (_userIdValue, _setId)
     }

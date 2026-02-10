@@ -112,7 +112,16 @@ struct SetPersistence
         }
 
         // get next available set id
-        let _nextSetId: Int64 = DatabaseManager.nextAvailableId(database: _database, table: "flashcard_sets") ?? 1
+        let _nextSetIdOption = DatabaseManager.nextAvailableId(database: _database, table: "flashcard_sets")
+        let _nextSetId: Int64
+        if let _value = _nextSetIdOption
+        {
+            _nextSetId = _value
+        }
+        else
+        {
+            _nextSetId = 1
+        }
 
         // insert set record
         let _insertSql: String =
@@ -358,7 +367,16 @@ struct SetPersistence
             return _foundId
         }
 
-        let _nextFolderId = DatabaseManager.nextAvailableId(database: _database, table: "folders") ?? 1
+        let _nextFolderIdOption = DatabaseManager.nextAvailableId(database: _database, table: "folders")
+        let _nextFolderId: Int64
+        if let _value = _nextFolderIdOption
+        {
+            _nextFolderId = _value
+        }
+        else
+        {
+            _nextFolderId = 1
+        }
 
         var _insertSql = ""
         if parentId == nil
@@ -513,7 +531,15 @@ struct SetPersistence
         let _resolvedSetName = (_jsonSetName?.isEmpty == false) ? _jsonSetName! : _fallbackSetName
 
         // extract cards in a tolerant way
-        let _cardsAny = (_dictionary["cards"] as? [Any]) ?? []
+        let _cardsAny: [Any]
+        if let _value = _dictionary["cards"] as? [Any]
+        {
+            _cardsAny = _value
+        }
+        else
+        {
+            _cardsAny = []
+        }
         if _cardsAny.isEmpty
         {
             return
@@ -562,19 +588,39 @@ struct SetPersistence
 
         // get (or create) the set ID from the file path
         var _setId: Int64 = 0
-        do {
-            _setId = try fetchSetId(forFilePath: fileURL.path, database: _database) ?? 0
+        do
+        {
+            let _fetchedSetId = try fetchSetId(forFilePath: fileURL.path, database: _database)
+            if let _value = _fetchedSetId
+            {
+                _setId = _value
+            }
+            else
+            {
+                _setId = 0
+            }
         }
-        catch {
+        catch
+        {
             _setId = 0
         }
         if _setId == 0
         {
             databaseInsertSetRecord(fileURL: fileURL, setName: _resolvedSetName, username: username)
-            do {
-                _setId = try fetchSetId(forFilePath: fileURL.path, database: _database) ?? 0
+            do
+            {
+                let _fetchedSetId = try fetchSetId(forFilePath: fileURL.path, database: _database)
+                if let _value = _fetchedSetId
+                {
+                    _setId = _value
+                }
+                else
+                {
+                    _setId = 0
+                }
             }
-            catch {
+            catch
+            {
                 _setId = 0
             }
         }
@@ -607,9 +653,25 @@ struct SetPersistence
                     _flashcardId = Int64(_id)
                 }
 
-                let _term = _row[1] as? String ?? ""
+                let _term: String
+                if let _value = _row[1] as? String
+                {
+                    _term = _value
+                }
+                else
+                {
+                    _term = ""
+                }
 
-                let _definition = _row[2] as? String ?? ""
+                let _definition: String
+                if let _value = _row[2] as? String
+                {
+                    _definition = _value
+                }
+                else
+                {
+                    _definition = ""
+                }
 
                 let _key = _term + "\u{1F}" + _definition
 
@@ -657,7 +719,16 @@ struct SetPersistence
             else
             {
                 // insert new flashcard
-                let _nextFlashcardId = DatabaseManager.nextAvailableId(database: _database, table: "flashcards") ?? 1
+                let _nextFlashcardIdOption = DatabaseManager.nextAvailableId(database: _database, table: "flashcards")
+                let _nextFlashcardId: Int64
+                if let _value = _nextFlashcardIdOption
+                {
+                    _nextFlashcardId = _value
+                }
+                else
+                {
+                    _nextFlashcardId = 1
+                }
 
                 do
                 {
@@ -786,8 +857,25 @@ struct SetPersistence
                     _flashcardId = Int64(_id)
                 }
 
-                let _term = _row[1] as? String ?? ""
-                let _definition = _row[2] as? String ?? ""
+                let _term: String
+                if let _value = _row[1] as? String
+                {
+                    _term = _value
+                }
+                else
+                {
+                    _term = ""
+                }
+
+                let _definition: String
+                if let _value = _row[2] as? String
+                {
+                    _definition = _value
+                }
+                else
+                {
+                    _definition = ""
+                }
 
                 let _key = _term + "\u{1F}" + _definition
                 _targetMap[_key] = _flashcardId
@@ -842,8 +930,25 @@ struct SetPersistence
                         _sourceFlashId = Int64(_id)
                     }
 
-                    let _term = _row[1] as? String ?? ""
-                    let _definition = _row[2] as? String ?? ""
+                    let _term: String
+                    if let _value = _row[1] as? String
+                    {
+                        _term = _value
+                    }
+                    else
+                    {
+                        _term = ""
+                    }
+
+                    let _definition: String
+                    if let _value = _row[2] as? String
+                    {
+                        _definition = _value
+                    }
+                    else
+                    {
+                        _definition = ""
+                    }
                     let _key = _term + "\u{1F}" + _definition
                     guard let _targetFlashId = _targetMap[_key]
                     else
@@ -1014,7 +1119,16 @@ struct SetPersistence
                             VALUES (?,?,?,?,?,?,?,?);
                             """
 
-                        let _nextId = DatabaseManager.nextAvailableId(database: _database, table: "flashcard_progress") ?? 1
+                        let _nextIdOption = DatabaseManager.nextAvailableId(database: _database, table: "flashcard_progress")
+                        let _nextId: Int64
+                        if let _value = _nextIdOption
+                        {
+                            _nextId = _value
+                        }
+                        else
+                        {
+                            _nextId = 1
+                        }
                         let _insertArgs: [SQLite.Binding?] = [_nextId, _userId, _targetFlashId, _sourceData.total, _sourceData.correct, _sourceData.streak, _sourceData.last, _sourceData.next]
                         do {
                             _ = try _database.run(_insertSql, _insertArgs)
@@ -1183,7 +1297,16 @@ struct SetPersistence
         }
         else
         {
-            let _nextId = DatabaseManager.nextAvailableId(database: _database, table: "set_progress") ?? 1
+            let _nextIdOption = DatabaseManager.nextAvailableId(database: _database, table: "set_progress")
+            let _nextId: Int64
+            if let _value = _nextIdOption
+            {
+                _nextId = _value
+            }
+            else
+            {
+                _nextId = 1
+            }
             let _insertSql: String =
                 """
                 INSERT INTO set_progress (id, user_id, set_id, total_attempts, correct_attempts, avg_difficulty, updated_at)

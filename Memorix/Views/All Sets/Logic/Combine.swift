@@ -82,7 +82,15 @@ fileprivate extension AllSetsActions
     static func cb_combineSets(into targetURL: URL, from sources: [URL]) throws
     {
         let _targetDict = try cb_readSetJSON(at: targetURL)
-        var _targetCards = (_targetDict["cards"] as? [[String: Any]]) ?? []
+        var _targetCards: [[String: Any]]
+        if let _existingTargetCards = _targetDict["cards"] as? [[String: Any]]
+        {
+            _targetCards = _existingTargetCards
+        }
+        else
+        {
+            _targetCards = []
+        }
 
         for _src in sources
         {

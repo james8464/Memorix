@@ -138,7 +138,7 @@ struct DeleteAccountSheet: SwiftUI.View
             UserSession.setCurrentUsername(nil)
             
             // clear login persistence file
-            LoginPersistenceManager.shared.clearLoginState()
+            LoginPersistence.shared.clearLoginState()
             
             // navigate to welcome screen
             withAnimation(.easeInOut(duration: 0.3))

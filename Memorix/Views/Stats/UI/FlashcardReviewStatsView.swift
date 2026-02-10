@@ -6,7 +6,7 @@ struct FlashcardReviewStatsView: SwiftUI.View
     let selectedSetId: Int?
 
     @StateObject private var vm = FlashcardReviewStatsViewModel()
-    @ObservedObject private var loginPersistence = LoginPersistenceManager.shared
+    @ObservedObject private var loginPersistence = LoginPersistence.shared
 
     init(selectedSetId: Int? = nil)
     {
