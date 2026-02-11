@@ -1,7 +1,7 @@
 import Foundation
 import SQLite
 
-final class OnboardingAchievements: AchievementEvaluator
+final class OnboardingAchievements: AchievementEvaluator //OBJECTIVE AC-5.1
 {
     static let shared = OnboardingAchievements()
     // constructor

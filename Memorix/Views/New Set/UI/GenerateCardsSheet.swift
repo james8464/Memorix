@@ -2,7 +2,7 @@ import SwiftUI
 import AppKit
 import UniformTypeIdentifiers
 
-struct GenerateCardsSheet: View
+struct GenerateCardsSheet: View //OBJECTIVE FC-3.1, FC-3.2
 {
     @Binding var isPresented: Bool
     var onGenerate: ([(String, String)]) -> Void
@@ -42,11 +42,11 @@ struct GenerateCardsSheet: View
                 {
                     Image(systemName: "sparkles")
                         .font(.system(size: 32, weight: .medium))
-                        .foregroundStyle(AppColors.primaryText)
+                        .foregroundStyle(AppColours.primaryText)
                     
                     Text("Generate Flashcards")
                         .font(.title2.weight(.semibold))
-                        .foregroundStyle(AppColors.primaryText)
+                        .foregroundStyle(AppColours.primaryText)
                 }
                 .padding(.top, 32)
                 
@@ -60,18 +60,18 @@ struct GenerateCardsSheet: View
                             {
                                 ProgressView(value: modelDownloadProgress)
                                     .progressViewStyle(.linear)
-                                    .tint(AppColors.accentColor)
+                                    .tint(AppColours.accentColor)
                                     .frame(width: 400)
                                 
                                 HStack
                                 {
                                     Text("Downloading AI model")
                                         .font(.subheadline)
-                                        .foregroundStyle(AppColors.secondaryText)
+                                        .foregroundStyle(AppColours.secondaryText)
                                     Spacer()
                                     Text("\(Int(modelDownloadProgress * 100))%")
                                         .font(.subheadline.monospacedDigit())
-                                        .foregroundStyle(AppColors.textOpacity80)
+                                        .foregroundStyle(AppColours.textOpacity80)
                                 }
                                 .frame(width: 400)
                             }
@@ -84,7 +84,7 @@ struct GenerateCardsSheet: View
                             
                             Text(progressMessage)
                                 .font(.subheadline)
-                                .foregroundStyle(AppColors.textOpacity80)
+                                .foregroundStyle(AppColours.textOpacity80)
                         }
                     }
                     .frame(maxWidth: .infinity, minHeight: 200)
@@ -109,7 +109,7 @@ struct GenerateCardsSheet: View
                 {
                     Text(_error)
                         .font(.caption)
-                        .foregroundStyle(AppColors.errorColor)
+                        .foregroundStyle(AppColours.errorColor)
                         .padding(.horizontal, 32)
                 }
                 
@@ -166,7 +166,7 @@ struct GenerateCardsSheet: View
             .frame(width: 600, height: 600)
             .background(
                 ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)
-                    .fill(AppColors.popupBackground)
+                    .fill(AppColours.popupBackground)
             )
             .overlay(
                 Group
@@ -190,7 +190,7 @@ struct GenerateCardsSheet: View
                     }
                     else
                     {
-                        ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true)                            .stroke(AppColors.borderColor, lineWidth: 1)
+                        ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true)                            .stroke(AppColours.borderColor, lineWidth: 1)
                     }
                 }
             )
@@ -235,7 +235,7 @@ struct GenerateCardsSheet: View
             {
                 Text("Upload Documents")
                     .font(.headline)
-                    .foregroundStyle(AppColors.primaryText)
+                    .foregroundStyle(AppColours.primaryText)
                 
                 Spacer()
                 
@@ -256,11 +256,11 @@ struct GenerateCardsSheet: View
                     .padding(.vertical, 6)
                     .background(
                         ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)
-                            .fill(AppColors.cardBackgroundLight)
+                            .fill(AppColours.cardBackgroundLight)
                     )
                     .overlay(
                         ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)
-                            .stroke(AppColors.borderColor, lineWidth: 1)
+                            .stroke(AppColours.borderColor, lineWidth: 1)
                     )
                 }
                 .buttonStyle(.plain)
@@ -281,7 +281,7 @@ struct GenerateCardsSheet: View
             {
                 Text("No documents uploaded")
                     .font(.caption)
-                    .foregroundStyle(AppColors.textOpacity80)
+                    .foregroundStyle(AppColours.textOpacity80)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.vertical, 8)
             }
@@ -307,7 +307,7 @@ struct GenerateCardsSheet: View
                         
                 case .failed:
                     Image(systemName: "xmark.circle.fill")
-                        .foregroundStyle(AppColors.errorColor)
+                        .foregroundStyle(AppColours.errorColor)
                 }
             }
             .frame(width: 20)
@@ -316,20 +316,20 @@ struct GenerateCardsSheet: View
             {
                 Text(document.fileName)
                     .font(.subheadline)
-                    .foregroundStyle(AppColors.primaryText)
+                    .foregroundStyle(AppColours.primaryText)
                     .lineLimit(1)
                 
                 if document.extractionStatus == .success, let text = document.extractedText
                 {
                     Text("\(text.count) characters extracted")
                         .font(.caption2)
-                        .foregroundStyle(AppColors.textOpacity80)
+                        .foregroundStyle(AppColours.textOpacity80)
                 }
                 else if document.extractionStatus == .failed
                 {
                     Text(document.errorMessage ?? getUserFriendlyErrorMessage(document.extractionError ?? DocumentExtractionError.extractionFailed))
                         .font(.caption2)
-                        .foregroundStyle(AppColors.errorColor)
+                        .foregroundStyle(AppColours.errorColor)
                 }
             }
             
@@ -342,7 +342,7 @@ struct GenerateCardsSheet: View
             label:
             {
                 Image(systemName: "xmark.circle.fill")
-                    .foregroundStyle(AppColors.textOpacity80)
+                    .foregroundStyle(AppColours.textOpacity80)
             }
             .buttonStyle(.plain)
             .disabled(isExtracting || isProcessing)
@@ -350,11 +350,11 @@ struct GenerateCardsSheet: View
         .padding(12)
         .background(
             ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true)
-                .fill(document.extractionStatus == .failed ? AppColors.errorColor.opacity(0.1) : AppColors.cardBackground)
+                .fill(document.extractionStatus == .failed ? AppColours.errorColor.opacity(0.1) : AppColours.cardBackground)
         )
         .overlay(
             ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true)
-                .stroke(document.extractionStatus == .failed ? AppColors.errorColor : AppColors.borderColor, lineWidth: document.extractionStatus == .failed ? 2 : 1)
+                .stroke(document.extractionStatus == .failed ? AppColours.errorColor : AppColours.borderColor, lineWidth: document.extractionStatus == .failed ? 2 : 1)
         )
     }
     
@@ -366,7 +366,7 @@ struct GenerateCardsSheet: View
             {
                 Text("Paste your notes")
                     .font(.headline)
-                    .foregroundStyle(AppColors.primaryText)
+                    .foregroundStyle(AppColours.primaryText)
                 
                 TextEditor(text: $pastedText)
                     .font(.system(size: 14))
@@ -375,10 +375,10 @@ struct GenerateCardsSheet: View
                     .padding(12)
                     .background(
                         ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)
-                            .fill(AppColors.cardBackground)
+                            .fill(AppColours.cardBackground)
                             .overlay(
                                 ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)
-                                    .stroke(AppColors.borderColor, lineWidth: 1)
+                                    .stroke(AppColours.borderColor, lineWidth: 1)
                             )
                     )
             }
@@ -567,7 +567,7 @@ struct GenerateCardsSheet: View
         {
             Text("Generated \(generatedFlashcards.count) flashcards")
                 .font(.headline)
-                .foregroundStyle(AppColors.primaryText)
+                .foregroundStyle(AppColours.primaryText)
             
             ScrollView
             {

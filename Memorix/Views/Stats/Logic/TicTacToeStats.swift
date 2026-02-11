@@ -3,7 +3,7 @@ import Foundation
 import Combine
 import SQLite
 
-final class TicTacToeStatsViewModel: ObservableObject
+final class TicTacToeStatsViewModel: ObservableObject //OBJECTIVE ST-1.1
 {
     @Published var analyticsData: TTTAnalyticsData?
     @Published var allSessions: [TTTSessionSummary] = []

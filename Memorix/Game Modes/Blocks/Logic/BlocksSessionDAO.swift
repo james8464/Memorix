@@ -856,7 +856,7 @@ extension BlocksSessionDAO
 extension BlocksSessionDAO
 {
     // processes complete session with connection
-    func completeSessionWithConnection(database: Connection, userId: Int, setId: Int, finalScore: Int, blocksPlaced: Int, linesCleared: Int, hintsUsed: Int, questionsCorrect: Int, questionsTotal: Int, placementData: String) -> Swift.Result<Int64, BlocksPersistenceError>
+    func completeSessionWithConnection(database: Connection, userId: Int, setId: Int, finalScore: Int, blocksPlaced: Int, linesCleared: Int, hintsUsed: Int, questionsCorrect: Int, questionsTotal: Int, placementData: String) -> Swift.Result<Int64, BlocksPersistenceError> //OBJECTIVE GM-3.9, ST-2.1
     {
         // use the provided database connection
         let _database = database
@@ -985,7 +985,7 @@ extension BlocksSessionDAO
             _ = try DatabaseManager.checkIfDatabaseExists()
         }
         catch {
-            return .failure(.databaseError("Database initialization failed: \(error.localizedDescription)"))
+            return .failure(.databaseError("Database initialisation failed: \(error.localizedDescription)"))
         }
         // open database
         let _database: Connection
@@ -1007,7 +1007,7 @@ extension BlocksSessionDAO
 extension BlocksSessionDAO
 {
     // gets placement heat map data
-    func getPlacementHeatMapData(userId: Int, setId: Int) -> [[Int]]
+    func getPlacementHeatMapData(userId: Int, setId: Int) -> [[Int]] //OBJECTIVE ST-3.3
     {
         // prepare a default empty heat map
         let _emptyHeatMap = Array(repeating: Array(repeating: 0, count: 10), count: 10)

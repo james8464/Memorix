@@ -2,7 +2,7 @@ import Foundation
 import SwiftUI
 import SQLite
 
-extension MemoryLadder
+extension MemoryLadder //OBJECTIVE GM-4.1
 {
     // updates set progress
     func updateSetProgress()

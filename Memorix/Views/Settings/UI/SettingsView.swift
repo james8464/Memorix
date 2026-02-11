@@ -47,7 +47,7 @@ struct SettingsView: SwiftUI.View
             .padding(.bottom, 24)
         }
         .scrollIndicators(.never)
-        .background(AppColors.background)
+        .background(AppColours.background)
         .onAppear
         {
             settingsManager.loadSettings()
@@ -74,7 +74,7 @@ struct SettingsView: SwiftUI.View
             updateNotifications()
         }
         .sheet(isPresented: $showingImagePicker) {
-            ImagePickerView(selectedImage: $profileImage)
+            ImagePickerView(selectedImage: $profileImage) //OBJECTIVE UA-3.6
         }
         .sheet(isPresented: $showingPasswordChangeSheet) {
             PasswordChangeSheet(currentPassword: $currentPassword, newPassword: $newPassword, confirmPassword: $confirmPassword, currentScreen: $currentScreen)
@@ -111,7 +111,7 @@ struct SettingsView: SwiftUI.View
             {
                 ZStack
                 {
-                    if let profileImage = profileImage
+                    if let profileImage = profileImage //OBJECTIVE UA-3.5
                     {
                         Image(nsImage: profileImage)
                             .resizable()
@@ -122,12 +122,12 @@ struct SettingsView: SwiftUI.View
                     else
                     {
                         Circle()
-                            .fill(AppColors.cardBackgroundLight)
+                            .fill(AppColours.cardBackgroundLight)
                             .frame(width: 100, height: 100)
                             .overlay(
                                 Image(systemName: "person.crop.circle.fill")
                                     .font(.system(size: 50))
-                                    .foregroundStyle(AppColors.textOpacity75)
+                                    .foregroundStyle(AppColours.textOpacity75)
                             )
                     }
                     
@@ -149,21 +149,21 @@ struct SettingsView: SwiftUI.View
             {
                 Text(username.isEmpty ? "Guest User" : username)
                     .font(.title2.weight(.semibold))
-                    .foregroundStyle(AppColors.primaryText)
+                    .foregroundStyle(AppColours.primaryText)
                 
                 Text("Tap to change profile picture")
                     .font(.subheadline)
-                    .foregroundStyle(AppColors.textOpacity70)
+                    .foregroundStyle(AppColours.textOpacity70)
             }
         }
         .padding(.vertical, 16)
         .frame(maxWidth: .infinity)
         .background(
             ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)                .fill(.ultraThinMaterial)
-                .shadow(color: AppColors.textShadowColor, radius: 12, x: 0, y: 6)
+                .shadow(color: AppColours.textShadowColor, radius: 12, x: 0, y: 6)
         )
         .overlay(
-            ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)                .stroke(AppColors.borderColor, lineWidth: 1)
+            ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)                .stroke(AppColours.borderColor, lineWidth: 1)
         )
     }
     
@@ -180,32 +180,32 @@ struct SettingsView: SwiftUI.View
                 accountInfoRow(title: "Username", value: username.isEmpty ? "Not set" : username, icon: "person", action: { showingUsernameChangeSheet = true })
                 
                 Divider()
-                    .overlay(AppColors.dividerColor)
+                    .overlay(AppColours.dividerColor)
                 
                 Button(action: { showingPasswordChangeSheet = true })
                 {
                     HStack(spacing: 12)
                     {
                         Image(systemName: "key")
-                            .foregroundStyle(AppColors.textOpacity90)
+                            .foregroundStyle(AppColours.textOpacity90)
                             .frame(width: 16)
                         
                         VStack(alignment: .leading, spacing: 2)
                         {
                             Text("Change Password")
                                 .font(.body.weight(.medium))
-                                .foregroundStyle(AppColors.primaryText)
+                                .foregroundStyle(AppColours.primaryText)
                             
                             Text("Update your account password")
                                 .font(.subheadline)
-                                .foregroundStyle(AppColors.textOpacity70)
+                                .foregroundStyle(AppColours.textOpacity70)
                         }
                         
                         Spacer()
                         
                         Image(systemName: "chevron.right")
                             .font(.caption)
-                            .foregroundStyle(AppColors.textOpacity60)
+                            .foregroundStyle(AppColours.textOpacity60)
                     }
                     .frame(minHeight: 44)
                     .padding(.vertical, 8)
@@ -216,10 +216,10 @@ struct SettingsView: SwiftUI.View
         .padding(16)
         .background(
             ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)                .fill(.ultraThinMaterial)
-                .shadow(color: AppColors.textShadowColor, radius: 12, x: 0, y: 6)
+                .shadow(color: AppColours.textShadowColor, radius: 12, x: 0, y: 6)
         )
         .overlay(
-            ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)                .stroke(AppColors.borderColor, lineWidth: 1)
+            ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)                .stroke(AppColours.borderColor, lineWidth: 1)
         )
     }
     
@@ -233,21 +233,21 @@ struct SettingsView: SwiftUI.View
             
             VStack(spacing: 12)
             {
-                notificationToggleRow(title: "Enable Notifications", subtitle: "Receive notifications about your study progress", isOn: SwiftUI.Binding( get: { settingsManager.settings.notificationsEnabled }, set: { settingsManager.settings.notificationsEnabled = $0; _ = settingsManager.saveSettings() }), icon: "bell"
+                notificationToggleRow(title: "Enable Notifications", subtitle: "Receive notifications about your study progress", isOn: SwiftUI.Binding( get: { settingsManager.settings.notificationsEnabled }, set: { settingsManager.settings.notificationsEnabled = $0; _ = settingsManager.saveSettings() }), icon: "bell" //OBJECTIVE SP-1.1
                 )
                 
                 if settingsManager.settings.notificationsEnabled
                 {
                     Divider()
-                        .overlay(AppColors.dividerColor)
+                        .overlay(AppColours.dividerColor)
                         .transition(.asymmetric(insertion: .opacity.combined(with: .scale(scale: 0.95)).animation(.easeOut(duration: 0.2).delay(0.1)), removal: .opacity.combined(with: .scale(scale: 0.95)).animation(.easeIn(duration: 0.15))))
                     
-                    notificationToggleRow(title: "Streak Reminders", subtitle: "Get reminded to maintain your study streak", isOn: SwiftUI.Binding( get: { settingsManager.settings.streakReminders }, set: { settingsManager.settings.streakReminders = $0; _ = settingsManager.saveSettings() }), icon: "flame"
+                    notificationToggleRow(title: "Streak Reminders", subtitle: "Get reminded to maintain your study streak", isOn: SwiftUI.Binding( get: { settingsManager.settings.streakReminders }, set: { settingsManager.settings.streakReminders = $0; _ = settingsManager.saveSettings() }), icon: "flame" //OBJECTIVE SP-3.1
                     )
                     .transition(.asymmetric(insertion: .opacity.combined(with: .scale(scale: 0.95)).animation(.easeOut(duration: 0.2).delay(0.1)), removal: .opacity.combined(with: .scale(scale: 0.95)).animation(.easeIn(duration: 0.15))))
                     
                     Divider()
-                        .overlay(AppColors.dividerColor)
+                        .overlay(AppColours.dividerColor)
                         .transition(.asymmetric(insertion: .opacity.combined(with: .scale(scale: 0.95)).animation(.easeOut(duration: 0.2).delay(0.1)), removal: .opacity.combined(with: .scale(scale: 0.95)).animation(.easeIn(duration: 0.15))))
                     
                     notificationToggleRow(title: "Daily Study Reminders", subtitle: "Reminders to study at your preferred time", isOn: SwiftUI.Binding( get: { settingsManager.settings.dailyStudyReminders }, set: { settingsManager.settings.dailyStudyReminders = $0; _ = settingsManager.saveSettings() }), icon: "clock"
@@ -257,24 +257,24 @@ struct SettingsView: SwiftUI.View
                     if settingsManager.settings.dailyStudyReminders
                     {
                         Divider()
-                            .overlay(AppColors.dividerColor)
+                            .overlay(AppColours.dividerColor)
                             .transition(.asymmetric(insertion: .opacity.combined(with: .scale(scale: 0.95)).animation(.easeOut(duration: 0.2).delay(0.1)), removal: .opacity.combined(with: .scale(scale: 0.95)).animation(.easeIn(duration: 0.15))))
                         
                         HStack(spacing: 12)
                         {
                             Image(systemName: "clock.fill")
-                                .foregroundStyle(AppColors.textOpacity90)
+                                .foregroundStyle(AppColours.textOpacity90)
                                 .frame(width: 16)
                             
                             VStack(alignment: .leading, spacing: 2)
                             {
                                 Text("Reminder Time")
                                     .font(.body.weight(.medium))
-                                    .foregroundStyle(AppColors.primaryText)
+                                    .foregroundStyle(AppColours.primaryText)
                                 
                                 Text("When to receive daily study reminders")
                                     .font(.subheadline)
-                                    .foregroundStyle(AppColors.textOpacity70)
+                                    .foregroundStyle(AppColours.textOpacity70)
                             }
                             
                             Spacer()
@@ -289,7 +289,7 @@ struct SettingsView: SwiftUI.View
                     }
                     
                     Divider()
-                        .overlay(AppColors.dividerColor)
+                        .overlay(AppColours.dividerColor)
                         .transition(.asymmetric(insertion: .opacity.combined(with: .scale(scale: 0.95)).animation(.easeOut(duration: 0.2).delay(0.1)), removal: .opacity.combined(with: .scale(scale: 0.95)).animation(.easeIn(duration: 0.15))))
                     
                     notificationToggleRow(title: "Weekend Reminders", subtitle: "Include weekends in study reminders", isOn: SwiftUI.Binding( get: { settingsManager.settings.weekendReminders }, set: { settingsManager.settings.weekendReminders = $0; _ = settingsManager.saveSettings() }), icon: "calendar"
@@ -302,10 +302,10 @@ struct SettingsView: SwiftUI.View
         .padding(16)
         .background(
             ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)                .fill(.ultraThinMaterial)
-                .shadow(color: AppColors.textShadowColor, radius: 12, x: 0, y: 6)
+                .shadow(color: AppColours.textShadowColor, radius: 12, x: 0, y: 6)
         )
         .overlay(
-            ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)                .stroke(AppColors.borderColor, lineWidth: 1)
+            ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)                .stroke(AppColours.borderColor, lineWidth: 1)
         )
         .animation(.easeInOut(duration: 0.3), value: settingsManager.settings.notificationsEnabled)
     }
@@ -320,7 +320,7 @@ struct SettingsView: SwiftUI.View
             
             VStack(spacing: 12)
             {
-                notificationToggleRow(title: "Enable Sound Effects", subtitle: "Play sounds for app interactions and game events", isOn: SwiftUI.Binding( get: { settingsManager.settings.soundEffectsEnabled }, set: { settingsManager.settings.soundEffectsEnabled = $0; _ = settingsManager.saveSettings() }), icon: "speaker.wave.2"
+                notificationToggleRow(title: "Enable Sound Effects", subtitle: "Play sounds for app interactions and game events", isOn: SwiftUI.Binding( get: { settingsManager.settings.soundEffectsEnabled }, set: { settingsManager.settings.soundEffectsEnabled = $0; _ = settingsManager.saveSettings() }), icon: "speaker.wave.2" //OBJECTIVE SP-2.1
                 )
                 
                 if settingsManager.settings.soundEffectsEnabled
@@ -329,14 +329,14 @@ struct SettingsView: SwiftUI.View
                     )
                     
                     Divider()
-                        .overlay(AppColors.dividerColor)
+                        .overlay(AppColours.dividerColor)
                         .transition(.asymmetric(insertion: .opacity.combined(with: .scale(scale: 0.95)).animation(.easeOut(duration: 0.2).delay(0.1)), removal: .opacity.combined(with: .scale(scale: 0.95)).animation(.easeIn(duration: 0.15))))
                     
                     VStack(spacing: 4)
                     {
                         Text("Game Mode Sounds")
                             .font(.subheadline.weight(.medium))
-                            .foregroundStyle(AppColors.primaryText)
+                            .foregroundStyle(AppColours.primaryText)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .padding(.bottom, 4)
                         
@@ -352,10 +352,10 @@ struct SettingsView: SwiftUI.View
         .padding(16)
         .background(
             ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)                .fill(.ultraThinMaterial)
-                .shadow(color: AppColors.textShadowColor, radius: 12, x: 0, y: 6)
+                .shadow(color: AppColours.textShadowColor, radius: 12, x: 0, y: 6)
         )
         .overlay(
-            ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)                .stroke(AppColors.borderColor, lineWidth: 1)
+            ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)                .stroke(AppColours.borderColor, lineWidth: 1)
         )
         .animation(.easeInOut(duration: 0.3), value: settingsManager.settings.soundEffectsEnabled)
     }
@@ -375,25 +375,25 @@ struct SettingsView: SwiftUI.View
                     HStack(spacing: 12)
                     {
                         Image(systemName: "rectangle.portrait.and.arrow.right")
-                            .foregroundStyle(AppColors.textOpacity90)
+                            .foregroundStyle(AppColours.textOpacity90)
                             .frame(width: 16)
                         
                         VStack(alignment: .leading, spacing: 2)
                         {
                             Text("Log Out")
                                 .font(.body.weight(.medium))
-                                .foregroundStyle(AppColors.primaryText)
+                                .foregroundStyle(AppColours.primaryText)
                             
                             Text("Sign out of your account")
                                 .font(.subheadline)
-                                .foregroundStyle(AppColors.textOpacity70)
+                                .foregroundStyle(AppColours.textOpacity70)
                         }
                         
                         Spacer()
                         
                         Image(systemName: "chevron.right")
                             .font(.caption)
-                            .foregroundStyle(AppColors.textOpacity60)
+                            .foregroundStyle(AppColours.textOpacity60)
                     }
                     .frame(minHeight: 44)
                     .padding(.vertical, 8)
@@ -401,32 +401,32 @@ struct SettingsView: SwiftUI.View
                 .buttonStyle(.plain)
                 
                 Divider()
-                    .overlay(AppColors.dividerColor)
+                    .overlay(AppColours.dividerColor)
                 
                 Button(action: { showingDeleteAccountSheet = true })
                 {
                     HStack(spacing: 12)
                     {
                         Image(systemName: "trash")
-                            .foregroundStyle(AppColors.errorColor)
+                            .foregroundStyle(AppColours.errorColor)
                             .frame(width: 16)
                         
                         VStack(alignment: .leading, spacing: 2)
                         {
                             Text("Delete Account")
                                 .font(.body.weight(.medium))
-                                .foregroundStyle(AppColors.errorColor)
+                                .foregroundStyle(AppColours.errorColor)
                             
                             Text("Permanently delete your account and all data")
                                 .font(.subheadline)
-                                .foregroundStyle(AppColors.textOpacity70)
+                                .foregroundStyle(AppColours.textOpacity70)
                         }
                         
                         Spacer()
                         
                         Image(systemName: "chevron.right")
                             .font(.caption)
-                            .foregroundStyle(AppColors.textOpacity60)
+                            .foregroundStyle(AppColours.textOpacity60)
                     }
                     .frame(minHeight: 44)
                     .padding(.vertical, 8)
@@ -438,10 +438,10 @@ struct SettingsView: SwiftUI.View
         .padding(16)
         .background(
             ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)                .fill(.ultraThinMaterial)
-                .shadow(color: AppColors.textShadowColor, radius: 12, x: 0, y: 6)
+                .shadow(color: AppColours.textShadowColor, radius: 12, x: 0, y: 6)
         )
         .overlay(
-            ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)                .stroke(AppColors.borderColor, lineWidth: 1)
+            ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)                .stroke(AppColours.borderColor, lineWidth: 1)
         )
     }
     
@@ -452,12 +452,12 @@ struct SettingsView: SwiftUI.View
         HStack(spacing: 8)
         {
             Image(systemName: icon)
-                .foregroundStyle(AppColors.textOpacity90)
+                .foregroundStyle(AppColours.textOpacity90)
                 .font(.system(size: 14, weight: .semibold))
             
             Text(title)
                 .font(.headline.weight(.semibold))
-                .foregroundStyle(AppColors.primaryText)
+                .foregroundStyle(AppColours.primaryText)
         }
     }
     
@@ -468,25 +468,25 @@ struct SettingsView: SwiftUI.View
             HStack(spacing: 12)
             {
                 Image(systemName: icon)
-                    .foregroundStyle(AppColors.textOpacity90)
+                    .foregroundStyle(AppColours.textOpacity90)
                     .frame(width: 16)
                 
                 VStack(alignment: .leading, spacing: 2)
                 {
                     Text(title)
                         .font(.body.weight(.medium))
-                        .foregroundStyle(AppColors.primaryText)
+                        .foregroundStyle(AppColours.primaryText)
                     
                     Text(value)
                         .font(.subheadline)
-                        .foregroundStyle(AppColors.textOpacity70)
+                        .foregroundStyle(AppColours.textOpacity70)
                 }
                 
                 Spacer()
                 
                 Image(systemName: "chevron.right")
                     .font(.caption)
-                    .foregroundStyle(AppColors.textOpacity60)
+                    .foregroundStyle(AppColours.textOpacity60)
             }
             .frame(minHeight: 44)
             .padding(.vertical, 8)
@@ -499,25 +499,25 @@ struct SettingsView: SwiftUI.View
         HStack(spacing: 12)
         {
             Image(systemName: icon)
-                .foregroundStyle(AppColors.textOpacity90)
+                .foregroundStyle(AppColours.textOpacity90)
                 .frame(width: 16)
             
             VStack(alignment: .leading, spacing: 2)
             {
                 Text(title)
                     .font(.body.weight(.medium))
-                    .foregroundStyle(AppColors.primaryText)
+                    .foregroundStyle(AppColours.primaryText)
                 
                 Text(subtitle)
                     .font(.subheadline)
-                    .foregroundStyle(AppColors.textOpacity70)
+                    .foregroundStyle(AppColours.textOpacity70)
             }
             
             Spacer()
             
             Toggle("", isOn: isOn)
                 .toggleStyle(.switch)
-                .tint(AppColors.accentColor)
+                .tint(AppColours.accentColor)
         }
         .frame(minHeight: 44)
         .padding(.vertical, 8)
@@ -528,18 +528,18 @@ struct SettingsView: SwiftUI.View
         HStack(spacing: 12)
         {
             Image(systemName: gameMode.icon)
-                .foregroundStyle(AppColors.textOpacity90)
+                .foregroundStyle(AppColours.textOpacity90)
                 .frame(width: 16)
             
             Text(gameMode.displayName)
                 .font(.body.weight(.medium))
-                .foregroundStyle(AppColors.primaryText)
+                .foregroundStyle(AppColours.primaryText)
             
             Spacer()
             
             Toggle("", isOn: bindingForGameMode(gameMode))
                 .toggleStyle(.switch)
-                .tint(AppColors.accentColor)
+                .tint(AppColours.accentColor)
         }
         .padding(.vertical, 4)
     }
@@ -660,11 +660,11 @@ struct ImagePickerView: SwiftUI.View
         {
             Text("Select Profile Picture")
                 .font(.headline)
-                .foregroundStyle(AppColors.primaryText)
+                .foregroundStyle(AppColours.primaryText)
             
             Text("Choose an image from your computer")
                 .font(.subheadline)
-                .foregroundStyle(AppColors.textOpacity75)
+                .foregroundStyle(AppColours.textOpacity75)
             
             Button("Choose File...")
             {
@@ -708,7 +708,7 @@ struct ImagePickerView: SwiftUI.View
             .buttonStyle(.bordered)
         }
         .padding(40)
-        .background(AppColors.background)
+        .background(AppColours.background)
     }
 }
 
@@ -743,17 +743,17 @@ struct PasswordChangeSheet: SwiftUI.View
                     {
                         Image(systemName: "key.fill")
                             .font(.system(size: 32, weight: .medium))
-                            .foregroundStyle(AppColors.tertiaryText)
+                            .foregroundStyle(AppColours.tertiaryText)
                         
                         Text("Change Password")
                             .font(.title2.weight(.semibold))
-                            .foregroundStyle(AppColors.primaryText)
+                            .foregroundStyle(AppColours.primaryText)
                     }
                     
                     // Description
                     Text("Enter your current password and choose a new one")
                         .font(.subheadline.weight(.medium))
-                        .foregroundStyle(AppColors.tertiaryText)
+                        .foregroundStyle(AppColours.tertiaryText)
                 }
                 .padding(.top, 24)
                 .padding(.horizontal, 24)
@@ -771,11 +771,11 @@ struct PasswordChangeSheet: SwiftUI.View
                             SecureField("Current Password", text: $currentPassword)
                                 .textFieldStyle(.plain)
                                 .font(.body)
-                                .foregroundStyle(AppColors.primaryText)
+                                .foregroundStyle(AppColours.primaryText)
                                 .padding(.horizontal, 16)
                                 .padding(.vertical, 14)
                                 .background(
-                                    ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true)                                        .fill(AppColors.inputBackground)
+                                    ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true)                                        .fill(AppColours.inputBackground)
                                         .overlay(
                                             ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true)                                                .stroke(currentPasswordBorderColor, lineWidth: 1.5)
                                                 .animation(.easeInOut(duration: 0.25), value: currentPasswordBorderColor)
@@ -793,11 +793,11 @@ struct PasswordChangeSheet: SwiftUI.View
                             SecureField("New Password", text: $newPassword)
                                 .textFieldStyle(.plain)
                                 .font(.body)
-                                .foregroundStyle(AppColors.primaryText)
+                                .foregroundStyle(AppColours.primaryText)
                                 .padding(.horizontal, 16)
                                 .padding(.vertical, 14)
                                 .background(
-                                    ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true)                                        .fill(AppColors.inputBackground)
+                                    ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true)                                        .fill(AppColours.inputBackground)
                                         .overlay(
                                             ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true)                                                .stroke(newPasswordBorderColor, lineWidth: 1.5)
                                                 .animation(.easeInOut(duration: 0.25), value: newPasswordBorderColor)
@@ -818,7 +818,7 @@ struct PasswordChangeSheet: SwiftUI.View
                                     {
                                         Text("Password Strength")
                                             .font(.caption.weight(.medium))
-                                            .foregroundStyle(AppColors.tertiaryText)
+                                            .foregroundStyle(AppColours.tertiaryText)
                                         
                                         Spacer()
                                         
@@ -833,7 +833,7 @@ struct PasswordChangeSheet: SwiftUI.View
                                         ZStack(alignment: .leading)
                                         {
                                             ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true)
-                                                .fill(AppColors.borderColor)
+                                                .fill(AppColours.borderColor)
                                                 .frame(height: 6)
                                             
                                             ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true)
@@ -855,11 +855,11 @@ struct PasswordChangeSheet: SwiftUI.View
                                                 HStack(alignment: .top, spacing: 6)
                                                 {
                                                     Image(systemName: "exclamationmark.circle")
-                                                        .foregroundStyle(AppColors.statusYellow)
+                                                        .foregroundStyle(AppColours.statusYellow)
                                                     
                                                     Text(_msg)
                                                         .font(.caption)
-                                                        .foregroundStyle(AppColors.textOpacity90)
+                                                        .foregroundStyle(AppColours.textOpacity90)
                                                 }
                                                 .transition(.opacity.combined(with: .move(edge: .top)))
                                                 .animation(.easeInOut(duration: 0.3) .delay(Double(_index) * 0.1), value: _result.failedMessages.count)
@@ -879,11 +879,11 @@ struct PasswordChangeSheet: SwiftUI.View
                             SecureField("Confirm New Password", text: $confirmPassword)
                                 .textFieldStyle(.plain)
                                 .font(.body)
-                                .foregroundStyle(AppColors.primaryText)
+                                .foregroundStyle(AppColours.primaryText)
                                 .padding(.horizontal, 16)
                                 .padding(.vertical, 14)
                                 .background(
-                                    ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true)                                        .fill(AppColors.inputBackground)
+                                    ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true)                                        .fill(AppColours.inputBackground)
                                         .overlay(
                                             ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true)                                                .stroke(confirmPasswordBorderColor, lineWidth: 1.5)
                                                 .animation(.easeInOut(duration: 0.25), value: confirmPasswordBorderColor)
@@ -900,11 +900,11 @@ struct PasswordChangeSheet: SwiftUI.View
                         {
                             Image(systemName: "exclamationmark.triangle.fill")
                                 .font(.caption.weight(.semibold))
-                                .foregroundStyle(AppColors.errorColor)
+                                .foregroundStyle(AppColours.errorColor)
                             
                             Text(errorMessage)
                                 .font(.caption.weight(.medium))
-                                .foregroundStyle(AppColors.errorColor)
+                                .foregroundStyle(AppColours.errorColor)
                         }
                         .transition(.opacity.combined(with: .scale(scale: 0.9)))
                     }
@@ -921,13 +921,13 @@ struct PasswordChangeSheet: SwiftUI.View
                         {
                             Text("Cancel")
                                 .font(.body.weight(.medium))
-                                .foregroundStyle(AppColors.primaryText)
+                                .foregroundStyle(AppColours.primaryText)
                                 .padding(.horizontal, 20)
                                 .padding(.vertical, 12)
                                 .background(
-                                    ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                                        .fill(AppColors.cardBackgroundLight)
+                                    ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                                        .fill(AppColours.cardBackgroundLight)
                                         .overlay(
-                                            ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                                                .stroke(AppColors.borderColor, lineWidth: 1)
+                                            ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                                                .stroke(AppColours.borderColor, lineWidth: 1)
                                         )
                                 )
                         }
@@ -950,8 +950,8 @@ struct PasswordChangeSheet: SwiftUI.View
                                 .background(
                                     ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true)                                        .fill(
                                             (!_canChangePassword || isChanging) ?
-                                            AppColors.accentColor.opacity(0.5) :
-                                            AppColors.accentColor
+                                            AppColours.accentColor.opacity(0.5) :
+                                            AppColours.accentColor
                                         )
                                 )
                         }
@@ -968,10 +968,10 @@ struct PasswordChangeSheet: SwiftUI.View
                 ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true)                    .fill(.ultraThinMaterial)
             )
             .overlay(
-                ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true)                    .stroke(AppColors.strongBorderColor, lineWidth: 1)
+                ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true)                    .stroke(AppColours.strongBorderColor, lineWidth: 1)
             )
             .frame(maxWidth: 420)
-            .shadow(color: AppColors.shadowColor, radius: 20, x: 0, y: 10)
+            .shadow(color: AppColours.shadowColor, radius: 20, x: 0, y: 10)
         }
         .alert("Confirm Password Change", isPresented: $showingLogoutWarning)
         {
@@ -992,27 +992,27 @@ struct PasswordChangeSheet: SwiftUI.View
     {
         if currentPassword.isEmpty
         {
-            return AppColors.borderColor
+            return AppColours.borderColor
         }
         
         if currentPasswordValid
         {
-            return AppColors.statusGreen
+            return AppColours.statusGreen
         }
         
         if currentPasswordChecked
         {
-            return AppColors.errorColor
+            return AppColours.errorColor
         }
         
-        return AppColors.borderColor
+        return AppColours.borderColor
     }
     
     private var newPasswordBorderColor: Color
     {
         if newPassword.isEmpty
         {
-            return AppColors.borderColor
+            return AppColours.borderColor
         }
         
         if let _result = passwordValidation
@@ -1021,42 +1021,42 @@ struct PasswordChangeSheet: SwiftUI.View
             
             if _result.passed
             {
-                return AppColors.successColor
+                return AppColours.successColor
             }
             
             if _ratio >= 0.6
             {
-                return AppColors.statusYellow
+                return AppColours.statusYellow
             }
             
-            return AppColors.errorColor
+            return AppColours.errorColor
         }
         
-        return AppColors.borderColor
+        return AppColours.borderColor
     }
     
     private var confirmPasswordBorderColor: Color
     {
         if confirmPassword.isEmpty
         {
-            return AppColors.borderColor
+            return AppColours.borderColor
         }
         
         if newPassword == confirmPassword && !newPassword.isEmpty
         {
-            return AppColors.statusGreen
+            return AppColours.statusGreen
         }
         
-        return AppColors.errorColor
+        return AppColours.errorColor
     }
     
     private var primaryButtonBackgroundColor: Color
     {
         if isChanging
         {
-            return AppColors.tertiaryText.opacity(0.3)
+            return AppColours.tertiaryText.opacity(0.3)
         }
-        return AppColors.accentColor
+        return AppColours.accentColor
     }
     
     private var passwordIssuesCount: Int
@@ -1165,7 +1165,7 @@ struct PasswordChangeSheet: SwiftUI.View
     }
     
     // changes the password in the database
-    private func _changePassword()
+    private func _changePassword() //OBJECTIVE UA-3.2
     {
         guard let _currentUsername = UserSession.currentUsername else
         {
@@ -1198,7 +1198,7 @@ struct PasswordChangeSheet: SwiftUI.View
         }
         
         // hash the new password
-        let _newPasswordHash = PasswordHash.hash(password: newPassword)
+        let _newPasswordHash = PasswordHash.hash(password: newPassword) //OBJECTIVE UA-3.4
         
         // update password in database
         let _updateResult = DatabaseOperations.updateUserPassword(username: _currentUsername, newPasswordHash: _newPasswordHash)
@@ -1257,17 +1257,17 @@ struct UsernameChangeSheet: SwiftUI.View
                     {
                         Image(systemName: "person.crop.circle.badge.checkmark")
                             .font(.system(size: 32, weight: .medium))
-                            .foregroundStyle(AppColors.tertiaryText)
+                            .foregroundStyle(AppColours.tertiaryText)
                         
                         Text("Change Username")
                             .font(.title2.weight(.semibold))
-                            .foregroundStyle(AppColors.primaryText)
+                            .foregroundStyle(AppColours.primaryText)
                     }
                     
                     // Description
                     Text("Enter your new username below")
                         .font(.subheadline.weight(.medium))
-                        .foregroundStyle(AppColors.tertiaryText)
+                        .foregroundStyle(AppColours.tertiaryText)
                 }
                 .padding(.top, 24)
                 .padding(.horizontal, 24)
@@ -1282,11 +1282,11 @@ struct UsernameChangeSheet: SwiftUI.View
                         TextField("Enter new username", text: $newUsername)
                             .textFieldStyle(.plain)
                             .font(.body)
-                            .foregroundStyle(AppColors.primaryText)
+                            .foregroundStyle(AppColours.primaryText)
                             .padding(.horizontal, 16)
                             .padding(.vertical, 14)
                             .background(
-                                ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true)                                    .fill(AppColors.inputBackground)
+                                ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true)                                    .fill(AppColours.inputBackground)
                                     .overlay(
                                         ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true)                                            .stroke(usernameBorderColor, lineWidth: 1.5)
                                             .animation(.easeInOut(duration: 0.25), value: usernameBorderColor)
@@ -1312,7 +1312,7 @@ struct UsernameChangeSheet: SwiftUI.View
                                 {
                                     Text("Username Status")
                                         .font(.caption.weight(.medium))
-                                        .foregroundStyle(AppColors.tertiaryText)
+                                        .foregroundStyle(AppColours.tertiaryText)
                                     
                                     Spacer()
                                     
@@ -1327,7 +1327,7 @@ struct UsernameChangeSheet: SwiftUI.View
                                     ZStack(alignment: .leading)
                                     {
                                         ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true)
-                                            .fill(AppColors.borderColor)
+                                            .fill(AppColours.borderColor)
                                             .frame(height: 6)
                                         
                                         ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true)
@@ -1349,11 +1349,11 @@ struct UsernameChangeSheet: SwiftUI.View
                                             HStack(alignment: .top, spacing: 6)
                                             {
                                                 Image(systemName: "exclamationmark.circle")
-                                                    .foregroundStyle(AppColors.statusYellow)
+                                                    .foregroundStyle(AppColours.statusYellow)
                                                 
                                                 Text(_errorMessage)
                                                     .font(.caption)
-                                                    .foregroundStyle(AppColors.textOpacity90)
+                                                    .foregroundStyle(AppColours.textOpacity90)
                                             }
                                             .transition(.opacity.combined(with: .move(edge: .top)))
                                             .animation(.easeInOut(duration: 0.3), value: _result.errorMessage)
@@ -1365,11 +1365,11 @@ struct UsernameChangeSheet: SwiftUI.View
                                     HStack(alignment: .top, spacing: 6)
                                     {
                                         Image(systemName: "checkmark.circle.fill")
-                                            .foregroundStyle(AppColors.successColor)
+                                            .foregroundStyle(AppColours.successColor)
                                         
                                         Text("Username is available")
                                             .font(.caption)
-                                            .foregroundStyle(AppColors.successColor)
+                                            .foregroundStyle(AppColours.successColor)
                                     }
                                     .transition(.opacity.combined(with: .move(edge: .top)))
                                     .animation(.easeInOut(duration: 0.3), value: _result.isValid)
@@ -1388,11 +1388,11 @@ struct UsernameChangeSheet: SwiftUI.View
                         {
                             Image(systemName: "exclamationmark.triangle.fill")
                                 .font(.caption.weight(.semibold))
-                                .foregroundStyle(AppColors.errorColor)
+                                .foregroundStyle(AppColours.errorColor)
                             
                             Text(errorMessage)
                                 .font(.caption.weight(.medium))
-                                .foregroundStyle(AppColors.errorColor)
+                                .foregroundStyle(AppColours.errorColor)
                         }
                         .transition(.opacity.combined(with: .scale(scale: 0.9)))
                     }
@@ -1407,13 +1407,13 @@ struct UsernameChangeSheet: SwiftUI.View
                         {
                             Text("Cancel")
                                 .font(.body.weight(.medium))
-                                .foregroundStyle(AppColors.primaryText)
+                                .foregroundStyle(AppColours.primaryText)
                                 .frame(maxWidth: .infinity)
                                 .padding(.vertical, 12)
                                 .background(
-                                    ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                                        .fill(AppColors.cardBackgroundLight)
+                                    ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                                        .fill(AppColours.cardBackgroundLight)
                                         .overlay(
-                                            ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                                                .stroke(AppColors.borderColor, lineWidth: 1)
+                                            ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                                                .stroke(AppColours.borderColor, lineWidth: 1)
                                         )
                                 )
                         }
@@ -1436,8 +1436,8 @@ struct UsernameChangeSheet: SwiftUI.View
                                 .background(
                                     ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true)                                        .fill(
                                             (!_canChangeUsername || isChanging) ?
-                                            AppColors.accentColor.opacity(0.5) :
-                                            AppColors.accentColor
+                                            AppColours.accentColor.opacity(0.5) :
+                                            AppColours.accentColor
                                         )
                                 )
                         }
@@ -1453,10 +1453,10 @@ struct UsernameChangeSheet: SwiftUI.View
                 ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true)                    .fill(.ultraThinMaterial)
             )
             .overlay(
-                ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true)                    .stroke(AppColors.strongBorderColor, lineWidth: 1)
+                ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true)                    .stroke(AppColours.strongBorderColor, lineWidth: 1)
             )
             .frame(maxWidth: 420)
-            .shadow(color: AppColors.shadowColor, radius: 20, x: 0, y: 10)
+            .shadow(color: AppColours.shadowColor, radius: 20, x: 0, y: 10)
         }
         .onAppear
         {
@@ -1481,31 +1481,31 @@ struct UsernameChangeSheet: SwiftUI.View
     {
         if newUsername.isEmpty
         {
-            return AppColors.borderColor
+            return AppColours.borderColor
         }
         
         if let _result = usernameValidation
         {
             if _result.isValid
             {
-                return AppColors.statusGreen
+                return AppColours.statusGreen
             }
             else
             {
-                return AppColors.errorColor
+                return AppColours.errorColor
             }
         }
         
-        return AppColors.borderColor
+        return AppColours.borderColor
     }
     
     private var primaryButtonBackgroundColor: Color
     {
         if isChanging
         {
-            return AppColors.tertiaryText.opacity(0.3)
+            return AppColours.tertiaryText.opacity(0.3)
         }
-        return AppColors.accentColor
+        return AppColours.accentColor
     }
     
     private var _canChangeUsername: Bool
@@ -1542,7 +1542,7 @@ struct UsernameChangeSheet: SwiftUI.View
         showingLogoutWarning = true
     }
     
-    private func changeUsername() {
+    private func changeUsername() { //OBJECTIVE UA-3.7
         guard let _currentUsername = UserSession.currentUsername else {
             errorMessage = "No current user found"
             showingError = true

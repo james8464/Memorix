@@ -3,7 +3,7 @@ import SQLite
 
 
 // card loading logic
-func loadTicTacToeCardsFromSet(setName: String) -> [Flashcard]
+func loadTicTacToeCardsFromSet(setName: String) -> [Flashcard] //OBJECTIVE GM-5.1
 {
     guard let _setURL = UserSession.getSetURL(for: setName)
     else

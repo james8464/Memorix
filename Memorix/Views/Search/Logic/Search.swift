@@ -78,7 +78,7 @@ final class Search: ObservableObject
     }
 
     // debounce the search input to limit search frequency
-    func debounceSearch(with raw: String)
+    func debounceSearch(with raw: String) //OBJECTIVE SR-1.2
     {
         debounceTimer?.invalidate()
 
@@ -104,7 +104,7 @@ final class Search: ObservableObject
     }
 
     // perform the actual search operation asynchronously
-    func performSearch(for raw: String)
+    func performSearch(for raw: String) //OBJECTIVE SR-1.1, SR-1.2
     {
         // trim the query string
         let _query = raw.trimmingCharacters(in: .whitespacesAndNewlines)

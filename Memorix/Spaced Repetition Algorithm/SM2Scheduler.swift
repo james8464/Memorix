@@ -127,7 +127,7 @@ public final class SM2Scheduler
 
     // updates flashcard and set progress
     // does it in one pass
-    public func updateProgress(database: Connection, for flashcardId: Int, userId: Int, evaluation: Evaluation, skipSetProgressUpdate: Bool = false, skipDifficultyUpdate: Bool = false)
+    public func updateProgress(database: Connection, for flashcardId: Int, userId: Int, evaluation: Evaluation, skipSetProgressUpdate: Bool = false, skipDifficultyUpdate: Bool = false) //OBJECTIVE SS-2.1, SS-2.2, SS-3.1, SS-3.2
     {
         // fetch existing progress or create new row
         let _selectQuery =
@@ -204,7 +204,7 @@ public final class SM2Scheduler
         }
 
         // compute lateness from the last due date
-        let _latenessDays = computeLatenessDays(nextDueAt: _lastNextDueAt)
+        let _latenessDays = computeLatenessDays(nextDueAt: _lastNextDueAt) //OBJECTIVE SS-2.3
 
         // keep score while adding lateness for scheduling
         let _evalForSchedule = Evaluation(score: evaluation.score, lateness: _latenessDays)

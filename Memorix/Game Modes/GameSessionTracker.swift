@@ -19,7 +19,7 @@ public final class GameSessionTracker
     }
 
     // processes start session
-    public func startSession(userId: Int, setId: Int, mode: GameMode)
+    public func startSession(userId: Int, setId: Int, mode: GameMode) //OBJECTIVE ST-1.1
     {
         let _k = key(userId: userId, setId: setId, mode: mode)
         _lock.lock()
@@ -47,7 +47,7 @@ public final class GameSessionTracker
 
 
     // processes end session with connection
-    public func endSessionWithConnection(database: Connection?, userId: Int, setId: Int, mode: GameMode)
+    public func endSessionWithConnection(database: Connection?, userId: Int, setId: Int, mode: GameMode) //OBJECTIVE ST-1.2
     {
         let _k = key(userId: userId, setId: setId, mode: mode)
         _lock.lock()
@@ -215,7 +215,7 @@ public final class GameSessionTracker
             }
 
             // check achievements after session tracking is persisted
-            AchievementsService.shared.checkAndUnlock(database: database, userId: userId, setId: setId, mode: mode.rawValue)
+            AchievementsService.shared.checkAndUnlock(database: database, userId: userId, setId: setId, mode: mode.rawValue) //OBJECTIVE AC-5.1
         }
         catch
         {

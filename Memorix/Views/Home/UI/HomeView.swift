@@ -2,7 +2,7 @@
 import Foundation
 import SwiftUI
 
-struct HomeView: View
+struct HomeView: View //OBJECTIVE ST-4.1
 {
     @Binding var currentScreen: AppScreen
     @Binding var selectedSection: HomeSection
@@ -64,7 +64,7 @@ struct HomeView: View
         } detail: {
         ZStack
         {
-            AppColors.background
+            AppColours.background
                 .ignoresSafeArea()
 
                 mainContent()
@@ -289,7 +289,7 @@ struct HomeView: View
                     Text("Dashboard")
                         .font(.largeTitle)
                         .fontWeight(.bold)
-                        .foregroundStyle(AppColors.primaryText)
+                        .foregroundStyle(AppColours.primaryText)
 
                     Spacer()
 
@@ -329,23 +329,23 @@ struct HomeView: View
                     .glassEffect(.regular.interactive(), in: .circle)
                     .overlay(
                         Circle()
-                            .stroke(AppColors.borderColor, lineWidth: 1)
+                            .stroke(AppColours.borderColor, lineWidth: 1)
                     )
 
                 Image(systemName: "sparkles")
                     .font(.system(size: 22, weight: .semibold))
-                    .foregroundStyle(AppColors.accentColor)
+                    .foregroundStyle(AppColours.accentColor)
             }
 
             VStack(alignment: .leading, spacing: 8)
             {
                 Text(greetingText)
                     .font(.system(size: 18, weight: .semibold))
-                    .foregroundStyle(AppColors.primaryText)
+                    .foregroundStyle(AppColours.primaryText)
 
                 Text("Let's keep your learning streak going")
                     .font(.subheadline)
-                    .foregroundStyle(AppColors.textOpacity70)
+                    .foregroundStyle(AppColours.textOpacity70)
             }
 
             Spacer()
@@ -371,7 +371,7 @@ struct HomeView: View
                 }
                 label:
                 {
-                    statPill(title: "Streak", value: stats.streak > 0 ? "\(stats.streak)d" : "0d", icon: "flame.fill", color: stats.streak > 0 ? .red : AppColors.textOpacity60)
+                    statPill(title: "Streak", value: stats.streak > 0 ? "\(stats.streak)d" : "0d", icon: "flame.fill", color: stats.streak > 0 ? .red : AppColours.textOpacity60)
                 }
                 .buttonStyle(.plain)
             }
@@ -380,9 +380,9 @@ struct HomeView: View
         .background(
             ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)                .fill(.ultraThinMaterial)
                 .overlay(
-                    ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)                        .stroke(AppColors.borderColor, lineWidth: 1)
+                    ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)                        .stroke(AppColours.borderColor, lineWidth: 1)
                 )
-                .shadow(color: AppColors.textShadowColor, radius: 20, x: 0, y: 12)
+                .shadow(color: AppColours.textShadowColor, radius: 20, x: 0, y: 12)
         )
     }
     
@@ -411,7 +411,7 @@ struct HomeView: View
             Text("Overview")
                 .font(.title2)
                 .fontWeight(.semibold)
-                .foregroundStyle(AppColors.primaryText)
+                .foregroundStyle(AppColours.primaryText)
 
             HStack(spacing: 16)
             {
@@ -479,22 +479,22 @@ struct HomeView: View
         {
             Image(systemName: "flame.fill")
                 .font(.system(size: 44, weight: .bold))
-                .foregroundStyle(days > 0 ? .red : AppColors.textOpacity60)
+                .foregroundStyle(days > 0 ? .red : AppColours.textOpacity60)
             
             VStack(spacing: 8)
             {
                 Text("\(days)")
                     .font(.title)
                     .fontWeight(.bold)
-                    .foregroundStyle(AppColors.primaryText)
+                    .foregroundStyle(AppColours.primaryText)
                 
                 Text(days == 1 ? "Day" : "Days")
                     .font(.body)
-                    .foregroundStyle(AppColors.textOpacity70)
+                    .foregroundStyle(AppColours.textOpacity70)
                 
                 Text("Streak")
                     .font(.caption)
-                    .foregroundStyle(AppColors.textOpacity60)
+                    .foregroundStyle(AppColours.textOpacity60)
             }
         }
         .frame(maxWidth: .infinity)
@@ -503,9 +503,9 @@ struct HomeView: View
         .background(
             ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)                .fill(.ultraThinMaterial)
                 .overlay(
-                    ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)                        .stroke(AppColors.borderColor, lineWidth: 1)
+                    ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)                        .stroke(AppColours.borderColor, lineWidth: 1)
                 )
-                .shadow(color: AppColors.textShadowColor, radius: 20, x: 0, y: 12)
+                .shadow(color: AppColours.textShadowColor, radius: 20, x: 0, y: 12)
         )
         .contentShape(Rectangle())
         .scaleEffect(hoveringStreak ? 1.02 : 1.0)
@@ -526,12 +526,12 @@ struct HomeView: View
                 Circle()
                     .fill(Color.clear)
                     .glassEffect(.regular, in: .circle)
-                    .overlay(Circle().stroke(AppColors.borderColor, lineWidth: 1))
+                    .overlay(Circle().stroke(AppColours.borderColor, lineWidth: 1))
                     .frame(width: 88, height: 88)
                 
                 Image(systemName: achievement.icon)
                     .font(.system(size: 36, weight: .semibold))
-                    .foregroundStyle(AppColors.accentColor)
+                    .foregroundStyle(AppColours.accentColor)
             }
             
             VStack(alignment: .center, spacing: 8)
@@ -539,13 +539,13 @@ struct HomeView: View
                 Text(achievement.title)
                     .font(.body)
                     .fontWeight(.semibold)
-                    .foregroundStyle(AppColors.primaryText)
+                    .foregroundStyle(AppColours.primaryText)
                     .multilineTextAlignment(.center)
                     .lineLimit(2)
                 
                 Text(achievement.description)
                     .font(.caption)
-                    .foregroundStyle(AppColors.textOpacity70)
+                    .foregroundStyle(AppColours.textOpacity70)
                     .multilineTextAlignment(.center)
                     .lineLimit(2)
             }
@@ -556,8 +556,8 @@ struct HomeView: View
                     .font(.caption)
                     .padding(.horizontal, 12)
                     .padding(.vertical, 6)
-                    .background(Capsule().fill(AppColors.accentColor.opacity(0.12)))
-                    .overlay(Capsule().stroke(AppColors.borderColor, lineWidth: 1))
+                    .background(Capsule().fill(AppColours.accentColor.opacity(0.12)))
+                    .overlay(Capsule().stroke(AppColours.borderColor, lineWidth: 1))
             }
         }
         .frame(maxWidth: .infinity)
@@ -566,9 +566,9 @@ struct HomeView: View
         .background(
             ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)                .fill(.ultraThinMaterial)
                 .overlay(
-                    ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)                        .stroke(AppColors.borderColor, lineWidth: 1)
+                    ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)                        .stroke(AppColours.borderColor, lineWidth: 1)
                 )
-                .shadow(color: AppColors.textShadowColor, radius: 20, x: 0, y: 12)
+                .shadow(color: AppColours.textShadowColor, radius: 20, x: 0, y: 12)
         )
         .contentShape(Rectangle())
         .scaleEffect(hoveringAchievement ? 1.02 : 1.0)
@@ -586,24 +586,24 @@ struct HomeView: View
         {
             Image(systemName: "number.circle.fill")
                 .font(.system(size: 44, weight: .bold))
-                .foregroundStyle(AppColors.accentColor)
+                .foregroundStyle(AppColours.accentColor)
             
             VStack(spacing: 8)
             {
                 Text(formatNumber(questions))
                     .font(.title)
                     .fontWeight(.bold)
-                    .foregroundStyle(AppColors.primaryText)
+                    .foregroundStyle(AppColours.primaryText)
                 
                 Text("Questions")
                     .font(.body)
-                    .foregroundStyle(AppColors.textOpacity70)
+                    .foregroundStyle(AppColours.textOpacity70)
                 
                 if minutes > 0
                 {
                     Text("\(formatTime(minutes)) played")
                         .font(.caption)
-                        .foregroundStyle(AppColors.textOpacity60)
+                        .foregroundStyle(AppColours.textOpacity60)
                 }
             }
         }
@@ -613,9 +613,9 @@ struct HomeView: View
         .background(
             ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)                .fill(.ultraThinMaterial)
                 .overlay(
-                    ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)                        .stroke(AppColors.borderColor, lineWidth: 1)
+                    ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)                        .stroke(AppColours.borderColor, lineWidth: 1)
                 )
-                .shadow(color: AppColors.textShadowColor, radius: 20, x: 0, y: 12)
+                .shadow(color: AppColours.textShadowColor, radius: 20, x: 0, y: 12)
         )
         .contentShape(Rectangle())
         .scaleEffect(hoveringQuestions ? 1.02 : 1.0)
@@ -673,7 +673,7 @@ struct HomeView: View
             Text("Quick Actions")
                 .font(.title2)
                 .fontWeight(.semibold)
-                .foregroundStyle(AppColors.primaryText)
+                .foregroundStyle(AppColours.primaryText)
             
             HStack(spacing: 16)
             {
@@ -739,12 +739,12 @@ struct HomeView: View
                     
                     Text(value)
                         .font(.system(size: 20, weight: .bold))
-                        .foregroundStyle(AppColors.primaryText)
+                        .foregroundStyle(AppColours.primaryText)
                 }
                 
                 Text(title)
                     .font(.caption)
-                    .foregroundStyle(AppColors.textOpacity70)
+                    .foregroundStyle(AppColours.textOpacity70)
             }
             .padding(.vertical, 12)
             .padding(.horizontal, 16)
@@ -752,7 +752,7 @@ struct HomeView: View
                 ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)                .fill(.ultraThinMaterial)
                     )
             .overlay(
-                ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)                .stroke(AppColors.borderColor, lineWidth: 1)
+                ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)                .stroke(AppColours.borderColor, lineWidth: 1)
             )
             .contentShape(Rectangle())
             .scaleEffect(isHovered ? 1.02 : 1.0)
@@ -783,7 +783,7 @@ struct HomeView: View
                     .font(.body)
                     .fontWeight(.semibold)
             }
-            .foregroundStyle(AppColors.primaryText)
+            .foregroundStyle(AppColours.primaryText)
             .padding(.vertical, 14)
             .padding(.horizontal, 24)
             .background(
@@ -836,7 +836,7 @@ struct HomeView: View
                                 if homeContentDisplay == option
                                 {
                                     Image(systemName: "checkmark")
-                                        .foregroundStyle(AppColors.accentColor)
+                                        .foregroundStyle(AppColours.accentColor)
                                 }
                             }
                             .frame(minWidth: 160, alignment: .leading)
@@ -850,12 +850,12 @@ struct HomeView: View
                         Text(sectionTitle)
                             .font(.title2)
                             .fontWeight(.semibold)
-                            .foregroundStyle(AppColors.primaryText)
+                            .foregroundStyle(AppColours.primaryText)
 
                         Image(systemName: "chevron.down")
                             .font(.caption)
                             .fontWeight(.semibold)
-                            .foregroundStyle(AppColors.textOpacity70)
+                            .foregroundStyle(AppColours.textOpacity70)
                     }
                 }
                 .buttonStyle(.plain)
@@ -873,7 +873,7 @@ struct HomeView: View
                 {
                     Text("View All")
                         .font(.body)
-                        .foregroundStyle(AppColors.accentColor)
+                        .foregroundStyle(AppColours.accentColor)
                 }
                 .buttonStyle(.plain)
             }
@@ -924,7 +924,7 @@ struct HomeView: View
                                 if homeContentDisplay == option
                                 {
                                     Image(systemName: "checkmark")
-                                        .foregroundStyle(AppColors.accentColor)
+                                        .foregroundStyle(AppColours.accentColor)
                                 }
                             }
                             .frame(minWidth: 160, alignment: .leading)
@@ -938,12 +938,12 @@ struct HomeView: View
                         Text(sectionTitle)
                             .font(.title2)
                             .fontWeight(.semibold)
-                            .foregroundStyle(AppColors.primaryText)
+                            .foregroundStyle(AppColours.primaryText)
 
                         Image(systemName: "chevron.down")
                             .font(.caption)
                             .fontWeight(.semibold)
-                            .foregroundStyle(AppColors.textOpacity70)
+                            .foregroundStyle(AppColours.textOpacity70)
                     }
                 }
                 .buttonStyle(.plain)
@@ -961,7 +961,7 @@ struct HomeView: View
                 {
                     Text("View All")
                         .font(.body)
-                        .foregroundStyle(AppColors.accentColor)
+                        .foregroundStyle(AppColours.accentColor)
                 }
                 .buttonStyle(.plain)
             }
@@ -1006,17 +1006,17 @@ struct HomeView: View
             {
                 Image(systemName: "plus.circle.fill")
                     .font(.system(size: 32, weight: .light))
-                    .foregroundStyle(AppColors.textOpacity60)
+                    .foregroundStyle(AppColours.textOpacity60)
                 
                 Text("Create Deck")
                     .font(.system(size: 15, weight: .semibold))
-                    .foregroundStyle(AppColors.textOpacity80)
+                    .foregroundStyle(AppColours.textOpacity80)
             }
             .frame(maxWidth: .infinity)
             .frame(height: 140)
             .background(ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                    .fill(Color.clear) .glassEffect( .regular, in: .rect(cornerRadius: 20))
                     .overlay(
-                        ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                            .stroke(AppColors.borderColor.opacity(0.5), style: StrokeStyle(lineWidth: 1, dash: [5, 5]))
+                        ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                            .stroke(AppColours.borderColor.opacity(0.5), style: StrokeStyle(lineWidth: 1, dash: [5, 5]))
                     )
             )
         }
@@ -1031,22 +1031,22 @@ struct HomeView: View
             Text("Recent Sets")
                 .font(.title2)
                 .fontWeight(.semibold)
-                .foregroundStyle(AppColors.primaryText)
+                .foregroundStyle(AppColours.primaryText)
             
             VStack(spacing: 16)
             {
                 Image(systemName: "tray")
                     .font(.system(size: 40, weight: .light))
-                    .foregroundStyle(AppColors.textOpacity60)
+                    .foregroundStyle(AppColours.textOpacity60)
                 
                 Text("No sets yet")
                     .font(.title2)
                     .fontWeight(.semibold)
-                    .foregroundStyle(AppColors.primaryText)
+                    .foregroundStyle(AppColours.primaryText)
                 
                 Text("Create your first deck to get started")
                     .font(.body)
-                    .foregroundStyle(AppColors.textOpacity70)
+                    .foregroundStyle(AppColours.textOpacity70)
                     .multilineTextAlignment(.center)
                     .padding(.horizontal, 32)
             }
@@ -1055,7 +1055,7 @@ struct HomeView: View
             .background(
                 ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)                    .fill(.ultraThinMaterial)
                     .overlay(
-                        ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)                            .stroke(AppColors.borderColor, lineWidth: 1)
+                        ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)                            .stroke(AppColours.borderColor, lineWidth: 1)
                     )
             )
         }
@@ -1090,14 +1090,14 @@ struct HomeView: View
                     Text(setInfo.name)
                             .font(.body)
                             .fontWeight(.semibold)
-                        .foregroundStyle(AppColors.primaryText)
+                        .foregroundStyle(AppColours.primaryText)
                         .lineLimit(1)
                     
                     Spacer()
                     
                     Image(systemName: "chevron.right")
                         .font(.system(size: 12, weight: .semibold))
-                        .foregroundStyle(AppColors.textOpacity60)
+                        .foregroundStyle(AppColours.textOpacity60)
                 }
                 
                 HStack(spacing: 12)
@@ -1120,27 +1120,27 @@ struct HomeView: View
                     {
                         Text("Up to date")
                             .font(.caption)
-                            .foregroundStyle(AppColors.textOpacity60)
+                            .foregroundStyle(AppColours.textOpacity60)
                     }
                 }
                 
                 VStack(alignment: .leading, spacing: 8)
                     {
                         ProgressView(value: setInfo.progress)
-                            .tint(AppColors.accentColor)
+                            .tint(AppColours.accentColor)
                             .progressViewStyle(.linear)
                         
                     if setInfo.progress > 0
                     {
                         Text("\(Int(setInfo.progress * 100))% mastered")
                             .font(.caption)
-                            .foregroundStyle(AppColors.textOpacity60)
+                            .foregroundStyle(AppColours.textOpacity60)
                 }
                 else
                 {
                         Text("0% mastered")
                         .font(.caption)
-                        .foregroundStyle(AppColors.textOpacity60)
+                        .foregroundStyle(AppColours.textOpacity60)
                     }
                 }
             }
@@ -1148,7 +1148,7 @@ struct HomeView: View
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .background(ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                    .fill(Color.clear) .glassEffect( .regular, in: .rect(cornerRadius: 20))
                     .overlay(
-                        ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                            .stroke(AppColors.borderColor.opacity(0.5), style: StrokeStyle(lineWidth: 1, dash: [5, 5]))
+                        ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                            .stroke(AppColours.borderColor.opacity(0.5), style: StrokeStyle(lineWidth: 1, dash: [5, 5]))
                     )
             )
                 .contentShape(Rectangle())
@@ -1171,11 +1171,11 @@ struct HomeView: View
         {
             Image(systemName: "exclamationmark.triangle")
                 .font(.system(size: 48, weight: .light))
-                .foregroundStyle(AppColors.textOpacity60)
+                .foregroundStyle(AppColours.textOpacity60)
             
             Text(message)
                 .font(.title2)
-                .foregroundStyle(AppColors.primaryText)
+                .foregroundStyle(AppColours.primaryText)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .padding()
@@ -1204,21 +1204,21 @@ struct HomeView: View
                 {
                     Image(systemName: "person.crop.circle.fill")
                         .font(.system(size: 20))
-                        .foregroundStyle(AppColors.accentColor)
+                        .foregroundStyle(AppColours.accentColor)
                 }
                 
                 Text(username)
                     .font(.system(size: 14, weight: .medium))
-                    .foregroundStyle(AppColors.textOpacity90)
+                    .foregroundStyle(AppColours.textOpacity90)
             }
             .padding(.vertical, 8)
             .padding(.horizontal, 14)
             .background(
-                ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true)                    .fill(AppColors.cardBackgroundLight)
+                ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true)                    .fill(AppColours.cardBackgroundLight)
                     .glassEffect(.regular, in: .rect(cornerRadius: 14))
             )
             .overlay(
-                ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true)                    .stroke(AppColors.borderColor, lineWidth: 1)
+                ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true)                    .stroke(AppColours.borderColor, lineWidth: 1)
             )
             .onAppear
             {

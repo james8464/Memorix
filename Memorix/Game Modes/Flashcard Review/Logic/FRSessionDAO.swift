@@ -1,7 +1,7 @@
 import Foundation
 import SQLite
 
-final class FRSessionDAO
+final class FRSessionDAO //OBJECTIVE GM-1.5, ST-2.4
 {
     static let shared = FRSessionDAO()
     // constructor

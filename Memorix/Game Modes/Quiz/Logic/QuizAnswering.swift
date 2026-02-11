@@ -40,7 +40,7 @@ extension QuizViewModel
     }
 
     // handle typed answer submission
-    func submitTypedAnswer()
+    func submitTypedAnswer() //OBJECTIVE GM-2.6, GM-2.8
     {
 
         // prevent multiple submissions
@@ -92,7 +92,7 @@ extension QuizViewModel
 
 
     // almost correct modal
-    func acceptAlmostAnswer()
+    func acceptAlmostAnswer() //OBJECTIVE GM-2.7
     {
 
         // treat as correct
@@ -116,7 +116,7 @@ extension QuizViewModel
     }
 
     // processes reject almost answer
-    func rejectAlmostAnswer()
+    func rejectAlmostAnswer() //OBJECTIVE GM-2.7
     {
 
         // treat as incorrect

@@ -1,7 +1,7 @@
 import SwiftUI
 import Foundation
 
-struct SearchView: SwiftUI.View
+struct SearchView: SwiftUI.View //OBJECTIVE SR-1.1
 {
     let username: String?
     let onSelect: (SearchHit) -> Void
@@ -27,22 +27,22 @@ struct SearchView: SwiftUI.View
                     Text("Search")
                         .font(.largeTitle)
                         .fontWeight(.bold)
-                        .foregroundStyle(AppColors.primaryText)
+                        .foregroundStyle(AppColours.primaryText)
 
                     Text("Find flashcards, sets, achievements, and study materials")
                         .font(.subheadline)
-                        .foregroundStyle(AppColors.textOpacity70)
+                        .foregroundStyle(AppColours.textOpacity70)
                 }
 
                 HStack(spacing: 12)
                 {
                     Image(systemName: "magnifyingglass")
-                        .foregroundStyle(AppColors.textOpacity70)
+                        .foregroundStyle(AppColours.textOpacity70)
                         .font(.system(size: 16, weight: .medium))
 
                     TextField("Search flashcards, notes, and study materials", text: $model.query)
                         .textFieldStyle(.plain)
-                        .foregroundStyle(AppColors.primaryText)
+                        .foregroundStyle(AppColours.primaryText)
                         .font(.body)
                         .submitLabel(.search)
                         .onSubmit
@@ -73,7 +73,7 @@ struct SearchView: SwiftUI.View
                         })
                         {
                             Image(systemName: "xmark.circle.fill")
-                                .foregroundStyle(AppColors.textOpacity60)
+                                .foregroundStyle(AppColours.textOpacity60)
                                 .font(.system(size: 16))
                         }
                         .buttonStyle(.plain)
@@ -87,13 +87,13 @@ struct SearchView: SwiftUI.View
                 )
                 .overlay(
                     ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)
-                        .stroke(AppColors.borderColor, lineWidth: 1)
+                        .stroke(AppColours.borderColor, lineWidth: 1)
                 )
             }
             .padding(.horizontal, 24)
             .padding(.top, 24)
             .padding(.bottom, 20)
-            .background(AppColors.background)
+            .background(AppColours.background)
 
             if model.isSearching
             {
@@ -117,7 +117,7 @@ struct SearchView: SwiftUI.View
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(AppColors.background)
+        .background(AppColours.background)
         .ignoresSafeArea(.container, edges: .top)
     }
 
@@ -127,11 +127,11 @@ struct SearchView: SwiftUI.View
         {
             ProgressView()
                 .controlSize(.large)
-                .tint(AppColors.accentColor)
+                .tint(AppColours.accentColor)
 
             Text("Searching…")
                 .font(.body)
-                .foregroundStyle(AppColors.textOpacity70)
+                .foregroundStyle(AppColours.textOpacity70)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
@@ -147,11 +147,11 @@ struct SearchView: SwiftUI.View
             Text("Search Error")
                 .font(.title2)
                 .fontWeight(.semibold)
-                .foregroundStyle(AppColors.primaryText)
+                .foregroundStyle(AppColours.primaryText)
 
             Text(message)
                 .font(.body)
-                .foregroundStyle(AppColors.textOpacity70)
+                .foregroundStyle(AppColours.textOpacity70)
                 .multilineTextAlignment(.center)
                 .padding(.horizontal, 32)
         }
@@ -164,16 +164,16 @@ struct SearchView: SwiftUI.View
         {
             Image(systemName: "magnifyingglass")
                 .font(.system(size: 48, weight: .light))
-                .foregroundStyle(AppColors.textOpacity60)
+                .foregroundStyle(AppColours.textOpacity60)
 
             Text("No Results")
                 .font(.title2)
                 .fontWeight(.semibold)
-                .foregroundStyle(AppColors.primaryText)
+                .foregroundStyle(AppColours.primaryText)
 
             Text("Try different search terms")
                 .font(.body)
-                .foregroundStyle(AppColors.textOpacity70)
+                .foregroundStyle(AppColours.textOpacity70)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
@@ -184,16 +184,16 @@ struct SearchView: SwiftUI.View
         {
             Image(systemName: "magnifyingglass")
                 .font(.system(size: 56, weight: .light))
-                .foregroundStyle(AppColors.textOpacity60)
+                .foregroundStyle(AppColours.textOpacity60)
 
             Text("Start Searching")
                 .font(.title2)
                 .fontWeight(.semibold)
-                .foregroundStyle(AppColors.primaryText)
+                .foregroundStyle(AppColours.primaryText)
 
             Text("Enter a search term to find flashcards, sets, achievements, and study materials")
                 .font(.body)
-                .foregroundStyle(AppColors.textOpacity70)
+                .foregroundStyle(AppColours.textOpacity70)
                 .multilineTextAlignment(.center)
                 .padding(.horizontal, 32)
         }
@@ -237,21 +237,21 @@ struct SearchView: SwiftUI.View
             {
                 Image(systemName: icon)
                     .font(.system(size: 16, weight: .semibold))
-                    .foregroundStyle(AppColors.accentColor)
+                    .foregroundStyle(AppColours.accentColor)
 
                 Text(title)
                     .font(.title3)
                     .fontWeight(.semibold)
-                    .foregroundStyle(AppColors.primaryText)
+                    .foregroundStyle(AppColours.primaryText)
 
                 Text("\(items.count)")
                     .font(.subheadline)
-                    .foregroundStyle(AppColors.textOpacity70)
+                    .foregroundStyle(AppColours.textOpacity70)
                     .padding(.horizontal, 8)
                     .padding(.vertical, 2)
                     .background(
                         Capsule()
-                            .fill(AppColors.primaryText.opacity(0.2))
+                            .fill(AppColours.primaryText.opacity(0.2))
                     )
             }
 
@@ -280,12 +280,12 @@ struct SearchView: SwiftUI.View
                 ZStack
                 {
                     ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true)
-                        .fill(AppColors.accentColor.opacity(0.15))
+                        .fill(AppColours.accentColor.opacity(0.15))
                         .frame(width: 48, height: 48)
 
                     Image(systemName: model.iconForType(hit.type))
                         .font(.system(size: 20, weight: .semibold))
-                        .foregroundStyle(AppColors.accentColor)
+                        .foregroundStyle(AppColours.accentColor)
                 }
 
                 VStack(alignment: .leading, spacing: 6)
@@ -293,7 +293,7 @@ struct SearchView: SwiftUI.View
                     Text(hit.name)
                         .font(.body)
                         .fontWeight(.semibold)
-                        .foregroundStyle(AppColors.primaryText)
+                        .foregroundStyle(AppColours.primaryText)
                         .lineLimit(2)
                         .multilineTextAlignment(.leading)
 
@@ -302,12 +302,12 @@ struct SearchView: SwiftUI.View
                         Text(hit.type.capitalized)
                             .font(.caption)
                             .fontWeight(.medium)
-                            .foregroundStyle(AppColors.textOpacity70)
+                            .foregroundStyle(AppColours.textOpacity70)
                             .padding(.horizontal, 8)
                             .padding(.vertical, 4)
                             .background(
                                 Capsule()
-                                    .fill(AppColors.primaryText.opacity(0.2))
+                                    .fill(AppColours.primaryText.opacity(0.2))
                             )
                     }
                 }
@@ -316,7 +316,7 @@ struct SearchView: SwiftUI.View
 
                 Image(systemName: "chevron.right")
                     .font(.system(size: 14, weight: .semibold))
-                    .foregroundStyle(AppColors.textOpacity60)
+                    .foregroundStyle(AppColours.textOpacity60)
             }
             .padding(16)
             .background(
@@ -325,7 +325,7 @@ struct SearchView: SwiftUI.View
             )
             .overlay(
                 ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)
-                    .stroke(AppColors.borderColor, lineWidth: 1)
+                    .stroke(AppColours.borderColor, lineWidth: 1)
             )
         }
         .buttonStyle(.plain)

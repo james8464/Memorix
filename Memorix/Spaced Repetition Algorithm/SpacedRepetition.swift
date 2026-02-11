@@ -1,7 +1,7 @@
 import Foundation
 
 //  how well a card was recalled
-public enum Score: Int, Comparable, Equatable
+public enum Score: Int, Comparable, Equatable //OBJECTIVE SS-1.3
 {
     case perfect = 5
     case good = 4
@@ -129,7 +129,7 @@ public final class SM2: SpacedRepetitionAlgorithm
 
 
     // increments/resets the correct streak
-    public func nextStreak(lastReview: Review = Review(), currentEvaluation: Evaluation) -> Int
+    public func nextStreak(lastReview: Review = Review(), currentEvaluation: Evaluation) -> Int //OBJECTIVE SS-1.2
     {
         if currentEvaluation.score.wasRecalled()
         {
@@ -142,7 +142,7 @@ public final class SM2: SpacedRepetitionAlgorithm
     }
 
     // updates the ease factor based on the quality score
-    public func nextEaseFactor(lastReview: Review = Review(), currentEvaluation: Evaluation) -> Double
+    public func nextEaseFactor(lastReview: Review = Review(), currentEvaluation: Evaluation) -> Double //OBJECTIVE SS-1.1, SS-1.4
     {
         // convert the score into a usable value
         let _q = currentEvaluation.scoreValue

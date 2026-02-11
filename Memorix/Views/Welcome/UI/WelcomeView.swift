@@ -1,13 +1,13 @@
 import SwiftUI
 
-struct WelcomeView: View {
+struct WelcomeView: View { //OBJECTIVE UA-1.1
     @Binding var currentScreen: AppScreen
     @StateObject private var viewModel = WelcomeViewModel()
     @State private var animationPhase: CGFloat = 0
 
     var body: some View {
         ZStack {
-            AppColors.background.ignoresSafeArea()
+            AppColours.background.ignoresSafeArea()
             VStack(spacing: 0) {
                 Spacer()
                 ZStack {
@@ -24,7 +24,7 @@ struct WelcomeView: View {
                 .padding(.bottom, 60)
                 Text("Memorix")
                     .font(.system(size: 64, weight: .bold, design: .default))
-                    .foregroundStyle(AppColors.primaryText)
+                    .foregroundStyle(AppColours.primaryText)
                     .multilineTextAlignment(.center)
                     .padding(.bottom, 40)
                 Button { viewModel.goToLogin() } label: {
@@ -33,14 +33,14 @@ struct WelcomeView: View {
                         .foregroundStyle(Color.white)
                         .padding(.horizontal, 40)
                         .padding(.vertical, 12)
-                        .background(AppColors.accentColor)
+                        .background(AppColours.accentColor)
                         .cornerRadius(100)
                 }
                 .buttonStyle(.plain)
                 .padding(.bottom, 20)
                 Text("The best place for all your flashcards, notes, and study progress")
                     .font(.system(size: 16, weight: .regular))
-                    .foregroundStyle(AppColors.textOpacity70)
+                    .foregroundStyle(AppColours.textOpacity70)
                     .multilineTextAlignment(.center)
                     .lineLimit(2)
                     .padding(.horizontal, 60)
@@ -65,11 +65,11 @@ struct WelcomeView: View {
 
         Image(systemName: iconNames[index])
             .font(.system(size: 28, weight: .medium))
-            .foregroundStyle(AppColors.accentColorMedium)
+            .foregroundStyle(AppColours.accentColorMedium)
             .frame(width: 60, height: 60)
             .background(
                 Circle()
-                    .fill(AppColors.cardBackgroundLight)
+                    .fill(AppColours.cardBackgroundLight)
                     .shadow(color: .black.opacity(0.1), radius: 12, x: 0, y: 6)
             )
             .offset(x: _x, y: _y)

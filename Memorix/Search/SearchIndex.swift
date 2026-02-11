@@ -56,7 +56,7 @@ public final class SearchIndex
     }
 
     // returns search hits for the given query
-    public func search(query: String) throws -> [(Int64, String, String, Double)]
+    public func search(query: String) throws -> [(Int64, String, String, Double)] //OBJECTIVE SR-1.1
     {
         // gets the user id for filtering
         let _userID: Int32 = try userId(for: username, database: database)

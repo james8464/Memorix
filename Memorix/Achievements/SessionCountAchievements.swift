@@ -2,7 +2,7 @@ import Foundation
 import SQLite
 
 
-final class SessionCountAchievements: AchievementEvaluator
+final class SessionCountAchievements: AchievementEvaluator //OBJECTIVE AC-5.1, AC-3.2, AC-4.3
 {
     static let shared = SessionCountAchievements()
     // constructor

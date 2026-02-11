@@ -1,7 +1,7 @@
 import SwiftUI
 import Foundation
 
-struct FlashcardReviewStatsView: SwiftUI.View
+struct FlashcardReviewStatsView: SwiftUI.View //OBJECTIVE ST-1.1
 {
     let selectedSetId: Int?
 
@@ -63,18 +63,18 @@ struct FlashcardReviewStatsView: SwiftUI.View
                                                     Text("\(_session.cardsReviewed) cards")
                                                         .font(.headline)
                                                         .fontWeight(.semibold)
-                                                        .foregroundColor(AppColors.primaryText)
+                                                        .foregroundColor(AppColours.primaryText)
 
                                                     Text(DateFormatter.shortDateTime.string(from: _session.sessionDate))
                                                         .font(.caption)
-                                                        .foregroundColor(AppColors.textOpacity70)
+                                                        .foregroundColor(AppColours.textOpacity70)
                                                 }
 
                                                 Spacer()
 
                                                 Text(sessionAccuracyText(_session))
                                                     .font(.caption)
-                                                    .foregroundColor(AppColors.textOpacity70)
+                                                    .foregroundColor(AppColours.textOpacity70)
                                             }
                                             .padding()
                                             .background(
@@ -84,7 +84,7 @@ struct FlashcardReviewStatsView: SwiftUI.View
                                             )
                                             .overlay(
                                                 ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)
-                                                    .stroke(AppColors.borderColor, lineWidth: 1)
+                                                    .stroke(AppColours.borderColor, lineWidth: 1)
                                             )
                                         }
                                         .buttonStyle(SessionRowButtonStyle())
@@ -218,7 +218,7 @@ struct FRSessionDetailView: SwiftUI.View
                 Text("Session Information")
                     .font(.title3)
                     .fontWeight(.semibold)
-                    .foregroundColor(AppColors.primaryText)
+                    .foregroundColor(AppColours.primaryText)
                     .padding(.horizontal)
 
                 VStack(alignment: .leading, spacing: 12)
@@ -247,7 +247,7 @@ struct FRSessionDetailView: SwiftUI.View
                 )
                 .overlay(
                     ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)
-                        .stroke(AppColors.borderColor, lineWidth: 1)
+                        .stroke(AppColours.borderColor, lineWidth: 1)
                 )
                 .padding(.horizontal)
             }
@@ -266,14 +266,14 @@ struct FRSessionDetailView: SwiftUI.View
                 Text(label)
                     .font(.subheadline)
                     .fontWeight(.medium)
-                    .foregroundColor(AppColors.textOpacity85)
+                    .foregroundColor(AppColours.textOpacity85)
                     .frame(width: 140, alignment: .leading)
 
                 Spacer()
 
                 Text(value)
                     .font(.subheadline)
-                    .foregroundColor(AppColors.primaryText)
+                    .foregroundColor(AppColours.primaryText)
             }
         }
     }

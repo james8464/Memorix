@@ -3,7 +3,7 @@ import SQLite
 
 
 // progress Update Logic
-func updateFlashcardProgress(flashcard: (term: String, definition: String), quality: Int, setName: String)
+func updateFlashcardProgress(flashcard: (term: String, definition: String), quality: Int, setName: String) //OBJECTIVE GM-1.4, SS-3.2
 {
     guard let _root = UserSession.getCurrentUserRoot()
     else

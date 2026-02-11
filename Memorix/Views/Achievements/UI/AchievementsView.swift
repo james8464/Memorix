@@ -2,7 +2,7 @@ import Foundation
 import SwiftUI
 import SQLite
 
-struct AchievementsView: SwiftUI.View {
+struct AchievementsView: SwiftUI.View { //OBJECTIVE AC-5.2
     @StateObject private var vm: AchievementsViewModel = AchievementsViewModel()
 
     private var totalAchievements: Int { vm.earned.count + vm.locked.count }
@@ -68,14 +68,14 @@ struct AchievementsView: SwiftUI.View {
         VStack(alignment: .leading, spacing: 8) {
             Text(title)
                 .font(.subheadline)
-                .foregroundStyle(AppColors.textOpacity70)
+                .foregroundStyle(AppColours.textOpacity70)
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Text(value)
                     .font(.title2.weight(.semibold))
-                    .foregroundStyle(AppColors.primaryText)
+                    .foregroundStyle(AppColours.primaryText)
                 Text(subtitle)
                     .font(.subheadline)
-                    .foregroundStyle(AppColors.textOpacity70)
+                    .foregroundStyle(AppColours.textOpacity70)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -83,11 +83,11 @@ struct AchievementsView: SwiftUI.View {
         .background(
             ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)
                 .fill(.ultraThinMaterial)
-                .shadow(color: AppColors.textShadowColor, radius: 16, x: 0, y: 8)
+                .shadow(color: AppColours.textShadowColor, radius: 16, x: 0, y: 8)
         )
         .overlay(
             ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)
-                .stroke(AppColors.borderColor, lineWidth: 1)
+                .stroke(AppColours.borderColor, lineWidth: 1)
         )
     }
 }
@@ -102,26 +102,26 @@ private struct AchievementCard: SwiftUI.View {
         VStack(spacing: 12) {
             ZStack {
                 Circle()
-                    .fill(isLocked ? AnyShapeStyle(Material.ultraThinMaterial) : AnyShapeStyle(AppColors.accentColor.opacity(0.12)))
+                    .fill(isLocked ? AnyShapeStyle(Material.ultraThinMaterial) : AnyShapeStyle(AppColours.accentColor.opacity(0.12)))
                     .overlay(
                         Circle()
-                            .stroke(isLocked ? AppColors.borderColor : AppColors.accentColor.opacity(0.4), lineWidth: isLocked ? 1 : 2)
+                            .stroke(isLocked ? AppColours.borderColor : AppColours.accentColor.opacity(0.4), lineWidth: isLocked ? 1 : 2)
                     )
                     .frame(width: 140, height: 140)
                 Image(systemName: row.icon)
                     .font(.system(size: 52, weight: .semibold))
-                    .foregroundColor(isLocked ? AppColors.textOpacity50 : AppColors.accentColor)
+                    .foregroundColor(isLocked ? AppColours.textOpacity50 : AppColours.accentColor)
             }
 
             VStack(alignment: .center, spacing: 6) {
                 Text(row.title)
                     .font(.title3)
                     .fontWeight(.semibold)
-                    .foregroundColor(AppColors.primaryText)
+                    .foregroundColor(AppColours.primaryText)
                     .multilineTextAlignment(.center)
                 Text(row.description)
                     .font(.subheadline)
-                    .foregroundStyle(AppColors.textOpacity70)
+                    .foregroundStyle(AppColours.textOpacity70)
                     .multilineTextAlignment(.center)
             }
 
@@ -130,8 +130,8 @@ private struct AchievementCard: SwiftUI.View {
                     .font(.footnote)
                     .padding(.horizontal, 10)
                     .padding(.vertical, 5)
-                    .background(Capsule().fill(AppColors.accentColor.opacity(0.12)))
-                    .overlay(Capsule().stroke(AppColors.borderColor, lineWidth: 1))
+                    .background(Capsule().fill(AppColours.accentColor.opacity(0.12)))
+                    .overlay(Capsule().stroke(AppColours.borderColor, lineWidth: 1))
             }
         }
         .padding(16)
@@ -141,9 +141,9 @@ private struct AchievementCard: SwiftUI.View {
         )
         .overlay(
             ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)
-                .stroke(AppColors.borderColor, lineWidth: 1)
+                .stroke(AppColours.borderColor, lineWidth: 1)
         )
-        .grayscale(isLocked ? 1.0 : 0.0)
+        .saturation(isLocked ? 0.0 : 1.0)
         .opacity(isLocked ? 0.55 : 1.0)
         .frame(minHeight: 280)
         .contentShape(Rectangle())

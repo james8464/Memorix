@@ -5,7 +5,7 @@ public enum AppSearchBarDefaults
     public static let placeholder: String = "Search flashcards, notes, and study materials"
 }
 
-public struct AppSearchBar: SwiftUI.View
+public struct AppSearchBar: SwiftUI.View //OBJECTIVE SR-1.2
 {
     private let username: String?
     private let placeholder: String

@@ -12,7 +12,7 @@ struct DeleteAccountSheet: SwiftUI.View
     @State private var _showError: Bool = false
     @State private var _errorMessage: String = ""
     
-    private let _requiredText = "delete"
+    private let _requiredText = "delete" //OBJECTIVE UA-4.2
     
     var body: some View
     {
@@ -22,54 +22,54 @@ struct DeleteAccountSheet: SwiftUI.View
             {
                 Image(systemName: "exclamationmark.triangle.fill")
                     .font(.system(size: 48))
-                    .foregroundStyle(AppColors.errorColor)
+                    .foregroundStyle(AppColours.errorColor)
                 
                 Text("Delete Account")
                     .font(.title.weight(.bold))
-                    .foregroundStyle(AppColors.primaryText)
+                    .foregroundStyle(AppColours.primaryText)
                 
                 Text("This action cannot be undone")
                     .font(.headline)
-                    .foregroundStyle(AppColors.errorColor)
+                    .foregroundStyle(AppColours.errorColor)
             }
             
             VStack(spacing: 16)
             {
                 Text("⚠️ WARNING ⚠️")
                     .font(.headline.weight(.bold))
-                    .foregroundStyle(AppColors.errorColor)
+                    .foregroundStyle(AppColours.errorColor)
                 
                 VStack(alignment: .leading, spacing: 8)
                 {
                     Text("Deleting your account will permanently remove:")
                         .font(.subheadline.weight(.medium))
-                        .foregroundStyle(AppColors.primaryText)
+                        .foregroundStyle(AppColours.primaryText)
                     
                     VStack(alignment: .leading, spacing: 4)
                     {
                         Text("• All your flashcard sets and cards")
                         Text("• Your study progress and statistics")
-                        Text("• Your folders and organization")
+                        Text("• Your folders and organisation")
                         Text("• Your search history and preferences")
                         Text("• All account data and settings")
                     }
                     .font(.subheadline)
-                    .foregroundStyle(AppColors.textOpacity80)
+                    .foregroundStyle(AppColours.textOpacity80)
                 }
             }
             .padding(20)
             .background(
-                ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                    .fill(AppColors.errorColor.opacity(0.1))
+                ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                    .fill(AppColours.errorColor.opacity(0.1))
             )
             .overlay(
-                ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true)                    .stroke(AppColors.errorColor.opacity(0.3), lineWidth: 1)
+                ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true)                    .stroke(AppColours.errorColor.opacity(0.3), lineWidth: 1)
             )
             
             VStack(spacing: 12)
             {
                 Text("To confirm deletion, type '\(_requiredText)' below:")
                     .font(.subheadline.weight(.medium))
-                    .foregroundStyle(AppColors.primaryText)
+                    .foregroundStyle(AppColours.primaryText)
                 
                 TextField("Type '\(_requiredText)' to confirm", text: $_confirmationText)
                     .textFieldStyle(.roundedBorder)
@@ -80,7 +80,7 @@ struct DeleteAccountSheet: SwiftUI.View
             {
                 Text(_errorMessage)
                     .font(.caption)
-                    .foregroundStyle(AppColors.errorColor)
+                    .foregroundStyle(AppColours.errorColor)
                     .padding(.horizontal)
             }
             
@@ -100,13 +100,13 @@ struct DeleteAccountSheet: SwiftUI.View
                     deleteAccount()
                 }
                 .buttonStyle(.borderedProminent)
-                .tint(AppColors.errorColor)
+                .tint(AppColours.errorColor)
                 .disabled(!canDelete || _isDeleting)
             }
             .frame(maxWidth: .infinity, alignment: .trailing)
         }
         .padding(32)
-        .background(AppColors.background)
+        .background(AppColours.background)
         .frame(maxWidth: 500)
     }
     
@@ -138,7 +138,7 @@ struct DeleteAccountSheet: SwiftUI.View
             UserSession.setCurrentUsername(nil)
             
             // clear login persistence file
-            LoginPersistence.shared.clearLoginState()
+            LoginPersistence.shared.clearLoginState() //OBJECTIVE UA-4.5
             
             // navigate to welcome screen
             withAnimation(.easeInOut(duration: 0.3))
@@ -156,4 +156,3 @@ struct DeleteAccountSheet: SwiftUI.View
         })
     }
 }
-

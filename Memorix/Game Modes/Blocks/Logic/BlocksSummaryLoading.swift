@@ -2,7 +2,7 @@ import SwiftUI
 import SQLite
 
 // loads blocks summary
-func loadBlocksSummary(userId: Int, setId: Int, blocksPlaced: Int, linesCleared: Int, finalScore: Int, onComplete: @escaping (BlocksSummary) -> Void)
+func loadBlocksSummary(userId: Int, setId: Int, blocksPlaced: Int, linesCleared: Int, finalScore: Int, onComplete: @escaping (BlocksSummary) -> Void) //OBJECTIVE GM-3.1
 {
     do
     {

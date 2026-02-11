@@ -132,7 +132,7 @@ class RecordBlockPlacements
     }
 
     // returns a 10x10 grid with placement counts
-    func getHeatMapData() -> [[Int]]
+    func getHeatMapData() -> [[Int]] //OBJECTIVE ST-3.3
     {
         var _heatMap = Array(repeating: Array(repeating: 0, count: 10), count: 10)
         for (_positionKey, _data) in placements

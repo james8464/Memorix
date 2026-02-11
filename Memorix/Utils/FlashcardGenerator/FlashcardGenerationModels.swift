@@ -1,6 +1,6 @@
 import Foundation
 
-struct FlashcardWithQuality
+struct FlashcardWithQuality //OBJECTIVE FC-3.1
 {
     let term: String
     let definition: String

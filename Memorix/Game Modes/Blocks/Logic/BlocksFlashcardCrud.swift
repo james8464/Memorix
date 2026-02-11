@@ -2,7 +2,7 @@ import SwiftUI
 import SQLite
 
 // resolves or inserts a flashcard row and returns its id
-func findBlocksFlashcard(term: String, definition: String, setId: Int, database: Connection) -> Int64?
+func findBlocksFlashcard(term: String, definition: String, setId: Int, database: Connection) -> Int64? //OBJECTIVE GM-3.1
 {
     // checks for an existing flashcard row
     let _sql =

@@ -48,7 +48,7 @@ public final class PasswordValidaton
     }
 
     // validate password
-    public func validate(password: String) -> PasswordValidationResult
+    public func validate(password: String) -> PasswordValidationResult //OBJECTIVE UA-1.3, UA-3.3
     {
         // cleans input
         let _trimmed: String = password.trimmingCharacters(in: .whitespacesAndNewlines)

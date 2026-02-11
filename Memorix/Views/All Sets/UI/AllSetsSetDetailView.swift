@@ -4,7 +4,7 @@ import Foundation
 import SQLite
 import Combine
 
-struct SetDetailView: SwiftUI.View
+struct SetDetailView: SwiftUI.View //OBJECTIVE FS-2.1
 {
     let set: FlashcardSet
     let selectionPath: [Node]
@@ -57,10 +57,10 @@ struct SetDetailView: SwiftUI.View
             {
                 Image(systemName: "rectangle.stack")
                     .font(.title2.weight(.semibold))
-                    .foregroundStyle(AppColors.primaryText)
+                    .foregroundStyle(AppColours.primaryText)
                 Text(set.name)
                     .font(.title3.weight(.semibold))
-                    .foregroundStyle(AppColors.primaryText)
+                    .foregroundStyle(AppColours.primaryText)
                     .lineLimit(2)
                     .multilineTextAlignment(.leading)
                     .fixedSize(horizontal: false, vertical: true)
@@ -72,7 +72,7 @@ struct SetDetailView: SwiftUI.View
                     {
                         Image(systemName: "lock.fill")
                             .font(.system(size: 14, weight: .semibold))
-                            .foregroundStyle(AppColors.secondaryText)
+                            .foregroundStyle(AppColours.secondaryText)
                     }
                 }
                 Spacer()
@@ -92,7 +92,7 @@ struct SetDetailView: SwiftUI.View
                     {
                         Label("Rename", systemImage: "pencil")
                             .font(.system(size: 15, weight: .semibold))
-                            .foregroundStyle(AppColors.primaryText)
+                            .foregroundStyle(AppColours.primaryText)
                             .padding(.vertical, 10)
                             .padding(.horizontal, 12)
                             .liquidGlassPill(cornerRadius: 12, fallbackMaterial: .ultraThinMaterial)
@@ -112,7 +112,7 @@ struct SetDetailView: SwiftUI.View
                     {
                         Label("Edit", systemImage: "square.and.pencil")
                             .font(.system(size: 15, weight: .semibold))
-                            .foregroundStyle(AppColors.primaryText)
+                            .foregroundStyle(AppColours.primaryText)
                             .padding(.vertical, 10)
                             .padding(.horizontal, 12)
                             .liquidGlassPill(cornerRadius: 12, fallbackMaterial: .ultraThinMaterial)
@@ -132,7 +132,7 @@ struct SetDetailView: SwiftUI.View
                     {
                         Image(systemName: "trash")
                             .font(.system(size: 15, weight: .semibold))
-                            .foregroundStyle(AppColors.primaryText)
+                            .foregroundStyle(AppColours.primaryText)
                             .padding(.vertical, 10)
                             .padding(.horizontal, 12)
                             .liquidGlassPill(cornerRadius: 12, fallbackMaterial: .ultraThinMaterial, tint: Color.red.opacity(0.45))
@@ -147,7 +147,7 @@ struct SetDetailView: SwiftUI.View
                     .fill(.ultraThinMaterial)
                     .overlay(
                         ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)
-                            .stroke(AppColors.borderColor, lineWidth: 1)
+                            .stroke(AppColours.borderColor, lineWidth: 1)
                     )
                 VStack(spacing: 10)
                 {
@@ -191,7 +191,7 @@ struct SetDetailView: SwiftUI.View
             {
                 Text("Flashcard Set: \(set.name)")
                     .font(.title2.weight(.semibold))
-                    .foregroundStyle(AppColors.primaryText)
+                    .foregroundStyle(AppColours.primaryText)
                 HStack(spacing: 18)
                 {
                     if let _created = model.createdAt
@@ -201,7 +201,7 @@ struct SetDetailView: SwiftUI.View
                             Image(systemName: "calendar")
                             Text("Created: \(_created)")
                         }
-                        .foregroundStyle(AppColors.secondaryText)
+                        .foregroundStyle(AppColours.secondaryText)
                     }
                     if let _count = model.cardsCount
                     {
@@ -210,7 +210,7 @@ struct SetDetailView: SwiftUI.View
                             Image(systemName: "square.grid.2x2")
                             Text("Cards: \(_count)")
                         }
-                        .foregroundStyle(AppColors.secondaryText)
+                        .foregroundStyle(AppColours.secondaryText)
                     }
                 }
                 .font(.subheadline)
@@ -268,7 +268,7 @@ struct SetDetailView: SwiftUI.View
                     {
                         Text(_title)
                             .font(.system(size: 15, weight: .semibold))
-                            .foregroundStyle(AppColors.primaryText)
+                            .foregroundStyle(AppColours.primaryText)
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 10)
                             .liquidGlassPill(cornerRadius: 14, fallbackMaterial: .ultraThinMaterial)
@@ -319,10 +319,10 @@ struct SetDetailView: SwiftUI.View
         HStack
         {
             Text(label)
-                .foregroundStyle(AppColors.primaryText)
+                .foregroundStyle(AppColours.primaryText)
             Spacer()
             Text(value)
-                .foregroundStyle(AppColors.secondaryText)
+                .foregroundStyle(AppColours.secondaryText)
                 .multilineTextAlignment(.trailing)
         }
     }

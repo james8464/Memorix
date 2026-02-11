@@ -16,7 +16,7 @@ final class ForgotPasswordViewModel: ObservableObject
     private let _passwordValidator: PasswordValidaton = PasswordValidaton()
 
     // verify username
-    func verifyUsername()
+    func verifyUsername() //OBJECTIVE UA-3.1
     {
         // trims input to avoid accidental whitespace
         let _trimmedUser: String = username.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -98,7 +98,7 @@ final class ForgotPasswordViewModel: ObservableObject
     }
 
     // resets password
-    func resetPassword()
+    func resetPassword() //OBJECTIVE UA-3.2
     {
         // trims input
         let _trimmedUser: String = username.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -132,7 +132,7 @@ final class ForgotPasswordViewModel: ObservableObject
         }
 
         // validates the new password strength
-        let _validation: PasswordValidationResult = _passwordValidator.validate(password: _trimmedPass)
+        let _validation: PasswordValidationResult = _passwordValidator.validate(password: _trimmedPass) //OBJECTIVE UA-3.3
         passwordValidation = _validation
 
         if !_validation.passed
@@ -157,7 +157,7 @@ final class ForgotPasswordViewModel: ObservableObject
         }
 
         // hashes the password before storing it
-        let _newPasswordHash: String = PasswordHash.hash(password: _trimmedPass)
+        let _newPasswordHash: String = PasswordHash.hash(password: _trimmedPass) //OBJECTIVE UA-3.4
 
         // updates the stored password for the user
         let _result = DatabaseOperations.updateUserPassword(username: _trimmedUser, newPasswordHash: _newPasswordHash)

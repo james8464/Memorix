@@ -130,14 +130,21 @@ func setupTicTacToeDatabaseAndSession(setName: String, onSetup: @escaping (Conne
 
 
 // finishes the game and persists results
-func finishTicTacToeGame(gameState: TicTacToeGameState, gameStats: TTTGameStats, gameMoves: [TTTMove], aiConfig: TTTAIConfig, userId: Int?, setId: Int?, sessionStarted: Bool, sessionEnded: Bool, onComplete: @escaping (String?, String?) -> Void)
+func finishTicTacToeGame(gameState: TicTacToeGameState, gameStats: TTTGameStats, gameMoves: [TTTMove], aiConfig: TTTAIConfig, userId: Int?, setId: Int?, sessionStarted: Bool, sessionEnded: Bool, onComplete: @escaping (String?, String?) -> Void) //OBJECTIVE GM-5.8
 {
     // determine result
     let result: String
     switch gameState
     {
     case .won(let player, _):
-        result = (player == .x) ? "win" : "loss"
+        if player == .x
+        {
+            result = "win"
+        }
+        else
+        {
+            result = "loss"
+        }
     case .draw:
         result = "draw"
     default:

@@ -2,7 +2,7 @@ import Foundation
 import SQLite
 
 // manages memory ladder statistics and analytics data for the view
-final class MemoryLadderStatsViewModel: ObservableObject
+final class MemoryLadderStatsViewModel: ObservableObject //OBJECTIVE ST-1.1
 {
     // stores the analytics data for memory ladder
     @Published var analyticsData: MLAnalyticsData? = nil

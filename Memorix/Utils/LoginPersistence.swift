@@ -43,7 +43,7 @@ final class LoginPersistence: ObservableObject
     }
 
     // saves login state
-    func saveLoginState(username: String, shouldRemember: Bool)
+    func saveLoginState(username: String, shouldRemember: Bool) //OBJECTIVE UA-2.3
     {
         // updates in memory remember flag
         shouldRememberUser = shouldRemember
@@ -117,7 +117,7 @@ final class LoginPersistence: ObservableObject
     }
 
     // clears login state
-    func clearLoginState()
+    func clearLoginState() //OBJECTIVE UA-2.5
     {
         // clears remembered login values in memory
         shouldRememberUser = false
@@ -137,7 +137,7 @@ final class LoginPersistence: ObservableObject
     }
 
     // checks if app currently has valid remembered login in memory
-    var hasValidRememberedLogin: Bool
+    var hasValidRememberedLogin: Bool //OBJECTIVE UA-2.4
     {
         // fails early if remember is off
         if shouldRememberUser == false
@@ -167,7 +167,7 @@ final class LoginPersistence: ObservableObject
     }
 
     // loads persisted login state
-    private func loadPersistedLoginState()
+    private func loadPersistedLoginState() //OBJECTIVE UA-2.4
     {
         do
         {

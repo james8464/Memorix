@@ -1,7 +1,7 @@
 import SwiftUI
 import Foundation
 
-struct FlashcardReview: SwiftUI.View
+struct FlashcardReview: SwiftUI.View //OBJECTIVE GM-1.1
 {
     let set: FlashcardSet
     var onBack: (() -> Void)? = nil
@@ -112,19 +112,19 @@ struct FlashcardReview: SwiftUI.View
             {
                 Image(systemName: "xmark")
                     .font(.system(size: 16, weight: .semibold))
-                    .foregroundStyle(AppColors.primaryText)
+                    .foregroundStyle(AppColours.primaryText)
                     .frame(width: 34, height: 34)
             }
             .buttonStyle(.plain)
             Text(set.name)
                 .font(.system(size: 24, weight: .semibold))
-                .foregroundStyle(AppColors.primaryText)
+                .foregroundStyle(AppColours.primaryText)
             Spacer()
             if hasCards
             {
                 Text("\(currentIndex + 1) / \(cards.count)")
                     .font(.system(size: 14, weight: .semibold))
-                    .foregroundStyle(AppColors.secondaryText)
+                    .foregroundStyle(AppColours.secondaryText)
                     .padding(.vertical, 6)
                     .padding(.horizontal, 10)
                     .background(
@@ -143,7 +143,7 @@ struct FlashcardReview: SwiftUI.View
         {
             ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)                .fill(.ultraThinMaterial)
                 .overlay(
-                    ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)                        .stroke(AppColors.borderColor, lineWidth: 1)
+                    ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)                        .stroke(AppColours.borderColor, lineWidth: 1)
                 )
             Group
             {
@@ -151,7 +151,7 @@ struct FlashcardReview: SwiftUI.View
                 {
                     ProgressView()
                         .progressViewStyle(.circular)
-                        .tint(AppColors.primaryText)
+                        .tint(AppColours.primaryText)
                         .transition(.opacity.combined(with: .scale(scale: 0.9)))
                 }
                 else if let _card = currentCard
@@ -159,7 +159,7 @@ struct FlashcardReview: SwiftUI.View
                     VStack(spacing: 12)
                     {
                         // Media display - show term media on front, definition media on back
-                        if let media = currentCardMedia
+                        if let media = currentCardMedia //OBJECTIVE GM-1.2
                         {
                             if showingFront, let termPath = media.termPath, !termPath.isEmpty
                             {
@@ -219,10 +219,10 @@ struct FlashcardReview: SwiftUI.View
                     {
                         Image(systemName: "rectangle.stack")
                             .font(.system(size: 28, weight: .bold))
-                            .foregroundStyle(AppColors.secondaryText)
+                            .foregroundStyle(AppColours.secondaryText)
                         Text("No cards in this set")
                             .font(.headline.weight(.semibold))
-                            .foregroundStyle(AppColors.tertiaryText)
+                            .foregroundStyle(AppColours.tertiaryText)
                     }
                 }
             }
@@ -233,15 +233,15 @@ struct FlashcardReview: SwiftUI.View
             {
                 Text(showingFront ? "Term" : "Definition")
                     .font(.caption2.weight(.semibold))
-                    .foregroundStyle(AppColors.tertiaryText)
+                    .foregroundStyle(AppColours.tertiaryText)
                     .padding(.vertical, 4)
                     .padding(.horizontal, 8)
                     .background(
-                        ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true)                            .fill(AppColors.inputBackground)
+                        ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true)                            .fill(AppColours.inputBackground)
                             .glassEffect(.regular, in: .rect(cornerRadius: 14))
                     )
                     .overlay(
-                        ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true)                            .stroke(AppColors.scoreBorder, lineWidth: 1)
+                        ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true)                            .stroke(AppColours.scoreBorder, lineWidth: 1)
                     )
                     .padding(12)
                     .accessibilityLabel(showingFront ? "Term side" : "Definition side")
@@ -249,7 +249,7 @@ struct FlashcardReview: SwiftUI.View
         }
         .frame(maxWidth: 820)
         .frame(height: 420)
-        .shadow(color: AppColors.textShadowColor, radius: 20, x: 0, y: 12)
+        .shadow(color: AppColours.textShadowColor, radius: 20, x: 0, y: 12)
         .scaleEffect(hoveringCard ? 1.02 : 1.0)
         .onHover
         { _inside in
@@ -295,7 +295,7 @@ struct FlashcardReview: SwiftUI.View
             {
                 Image(systemName: "chevron.left")
                     .font(.system(size: 18, weight: .semibold))
-                    .foregroundStyle(AppColors.primaryText)
+                    .foregroundStyle(AppColours.primaryText)
                     .frame(width: 44, height: 44)
             }
             .buttonStyle(.plain)
@@ -306,7 +306,7 @@ struct FlashcardReview: SwiftUI.View
             {
                 Image(systemName: "arrow.2.circlepath")
                     .font(.system(size: 18, weight: .semibold))
-                    .foregroundStyle(AppColors.primaryText)
+                    .foregroundStyle(AppColours.primaryText)
                     .frame(width: 44, height: 44)
             }
             .buttonStyle(.plain)
@@ -317,7 +317,7 @@ struct FlashcardReview: SwiftUI.View
             {
                 Image(systemName: "chevron.right")
                     .font(.system(size: 18, weight: .semibold))
-                    .foregroundStyle(AppColors.primaryText)
+                    .foregroundStyle(AppColours.primaryText)
                     .frame(width: 44, height: 44)
             }
             .buttonStyle(.plain)
@@ -353,7 +353,7 @@ struct FlashcardReview: SwiftUI.View
                     Text("Easy")
                 }
                 .font(.system(size: 15, weight: .semibold))
-                .foregroundStyle(AppColors.primaryText)
+                .foregroundStyle(AppColours.primaryText)
                 .padding(.vertical, 10)
                 .padding(.horizontal, 14)
             }
@@ -364,8 +364,8 @@ struct FlashcardReview: SwiftUI.View
                     .glassEffect(
                         .regular.tint(
                             (_selectedScore == .perfect)
-                                ? AppColors.perfectScoreColor
-                                : (_anySelected ? AppColors.successBackground : AppColors.successBorder)
+                                ? AppColours.perfectScoreColor
+                                : (_anySelected ? AppColours.successBackground : AppColours.successBorder)
                         ),
                         in: .rect(cornerRadius: 20)
                     )
@@ -383,7 +383,7 @@ struct FlashcardReview: SwiftUI.View
                     Text("Medium")
                 }
                 .font(.system(size: 15, weight: .semibold))
-                .foregroundStyle(AppColors.primaryText)
+                .foregroundStyle(AppColours.primaryText)
                 .padding(.vertical, 10)
                 .padding(.horizontal, 14)
             }
@@ -394,8 +394,8 @@ struct FlashcardReview: SwiftUI.View
                     .glassEffect(
                         .regular.tint(
                             (_selectedScore == .good)
-                                ? AppColors.goodScoreColor
-                                : (_anySelected ? AppColors.buttonBackground : AppColors.buttonBackground)
+                                ? AppColours.goodScoreColor
+                                : (_anySelected ? AppColours.buttonBackground : AppColours.buttonBackground)
                         ),
                         in: .rect(cornerRadius: 20)
                     )
@@ -413,7 +413,7 @@ struct FlashcardReview: SwiftUI.View
                     Text("Hard")
                 }
                 .font(.system(size: 15, weight: .semibold))
-                .foregroundStyle(AppColors.primaryText)
+                .foregroundStyle(AppColours.primaryText)
                 .padding(.vertical, 10)
                 .padding(.horizontal, 14)
             }
@@ -424,8 +424,8 @@ struct FlashcardReview: SwiftUI.View
                     .glassEffect(
                         .regular.tint(
                             (_selectedScore == .hard)
-                                ? AppColors.hardScoreColor
-                                : (_anySelected ? AppColors.hardScoreColor : AppColors.hardScoreColor)
+                                ? AppColours.hardScoreColor
+                                : (_anySelected ? AppColours.hardScoreColor : AppColours.hardScoreColor)
                         ),
                         in: .rect(cornerRadius: 20)
                     )
@@ -443,7 +443,7 @@ struct FlashcardReview: SwiftUI.View
                     Text("Forgot")
                 }
                 .font(.system(size: 15, weight: .semibold))
-                .foregroundStyle(AppColors.primaryText)
+                .foregroundStyle(AppColours.primaryText)
                 .padding(.vertical, 10)
                 .padding(.horizontal, 14)
             }
@@ -454,8 +454,8 @@ struct FlashcardReview: SwiftUI.View
                     .glassEffect(
                         .regular.tint(
                             (_selectedScore == .blackout)
-                                ? AppColors.blackoutScoreColor
-                                : (_anySelected ? AppColors.errorBackground : AppColors.errorBorder)
+                                ? AppColours.blackoutScoreColor
+                                : (_anySelected ? AppColours.errorBackground : AppColours.errorBorder)
                         ),
                         in: .rect(cornerRadius: 20)
                     )
@@ -463,7 +463,7 @@ struct FlashcardReview: SwiftUI.View
             .overlay(
                 ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                    .stroke(Color.white.opacity(0.10), lineWidth: 1)
             )
-            .opacity((_anySelected && _selectedScore != .blackout) ? AppColors.disabledButtonOpacity : 1.0)
+            .opacity((_anySelected && _selectedScore != .blackout) ? AppColours.disabledButtonOpacity : 1.0)
         }
         .padding(.top, 4)
     }
@@ -480,31 +480,31 @@ struct FlashcardReview: SwiftUI.View
         {
             Text("Review Summary")
                 .font(.title2.weight(.semibold))
-                .foregroundStyle(AppColors.primaryText)
+                .foregroundStyle(AppColours.primaryText)
             HStack
             {
-                Text("Total cards reviewed").foregroundStyle(AppColors.secondaryText)
+                Text("Total cards reviewed").foregroundStyle(AppColours.secondaryText)
                 Spacer()
-                Text("\(_total)").foregroundStyle(AppColors.primaryText)
+                Text("\(_total)").foregroundStyle(AppColours.primaryText)
             }
             HStack
             {
-                Text("% correct").foregroundStyle(AppColors.secondaryText)
+                Text("% correct").foregroundStyle(AppColours.secondaryText)
                 Spacer()
-                Text(String(format: "%.0f%%", _percent * 100)).foregroundStyle(AppColors.primaryText)
+                Text(String(format: "%.0f%%", _percent * 100)).foregroundStyle(AppColours.primaryText)
             }
             HStack
             {
-                Text("Average difficulty").foregroundStyle(AppColors.secondaryText)
+                Text("Average difficulty").foregroundStyle(AppColours.secondaryText)
                 Spacer()
                 Text(DifficultyLabeler.label(forAverage: _avg))
-                    .foregroundStyle(AppColors.primaryText)
+                    .foregroundStyle(AppColours.primaryText)
             }
             HStack
             {
-                Text("Scheduled for tomorrow").foregroundStyle(AppColors.secondaryText)
+                Text("Scheduled for tomorrow").foregroundStyle(AppColours.secondaryText)
                 Spacer()
-                Text("\(_tomorrow)").foregroundStyle(AppColors.primaryText)
+                Text("\(_tomorrow)").foregroundStyle(AppColours.primaryText)
             }
             Button("Done")
             {
@@ -520,7 +520,7 @@ struct FlashcardReview: SwiftUI.View
                 .glassEffect(.regular, in: .rect(cornerRadius: 20))
         )
         .overlay(
-            ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                .stroke(AppColors.borderColor, lineWidth: 1)
+            ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                .stroke(AppColours.borderColor, lineWidth: 1)
         )
     }
 
@@ -539,11 +539,11 @@ struct FlashcardReview: SwiftUI.View
             {
                 Text("Leave Review?")
                     .font(.title3.weight(.semibold))
-                    .foregroundStyle(AppColors.primaryText)
+                    .foregroundStyle(AppColours.primaryText)
 
                 Text("You'll lose all progress in this session.")
                     .font(.body)
-                    .foregroundStyle(AppColors.secondaryText)
+                    .foregroundStyle(AppColours.secondaryText)
                     .multilineTextAlignment(.center)
 
                 HStack(spacing: 12)
@@ -552,14 +552,14 @@ struct FlashcardReview: SwiftUI.View
                     {
                         Text("Cancel")
                             .font(.body.weight(.medium))
-                            .foregroundStyle(AppColors.primaryText)
+                            .foregroundStyle(AppColours.primaryText)
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 10)
                     }
                     .buttonStyle(.plain)
                     .background(
                         ConcentricRectangle(corners: .concentric(minimum: 10), isUniform: true)
-                            .fill(AppColors.buttonBackground)
+                            .fill(AppColours.buttonBackground)
                     )
 
                     Button(action: {
@@ -569,14 +569,14 @@ struct FlashcardReview: SwiftUI.View
                     {
                         Text("Leave")
                             .font(.body.weight(.medium))
-                            .foregroundStyle(AppColors.primaryText)
+                            .foregroundStyle(AppColours.primaryText)
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 10)
                     }
                     .buttonStyle(.plain)
                     .background(
                         ConcentricRectangle(corners: .concentric(minimum: 10), isUniform: true)
-                            .fill(AppColors.errorBackground)
+                            .fill(AppColours.errorBackground)
                     )
                 }
             }
@@ -584,11 +584,11 @@ struct FlashcardReview: SwiftUI.View
             .frame(width: 320)
             .background(
                 ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)
-                    .fill(AppColors.popupBackground)
+                    .fill(AppColours.popupBackground)
             )
             .overlay(
                 ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)
-                    .stroke(AppColors.borderColor, lineWidth: 1)
+                    .stroke(AppColours.borderColor, lineWidth: 1)
             )
         }
     }

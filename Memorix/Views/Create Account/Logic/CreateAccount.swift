@@ -1,7 +1,7 @@
 import Foundation
 import Combine
 
-final class CreateAccountVM: ObservableObject
+final class CreateAccountVM: ObservableObject //OBJECTIVE UA-1.1
 {
     @Published var username: String = ""
     @Published var password: String = ""
@@ -51,7 +51,7 @@ final class CreateAccountVM: ObservableObject
     }
 
     // updates username validation
-    func updateUsernameValidation()
+    func updateUsernameValidation() //OBJECTIVE UA-1.2
     {
         // trims whitespace to avoid accidental invalid usernames
         let _trimmed: String = username.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -103,7 +103,7 @@ final class CreateAccountVM: ObservableObject
         }
 
         // validates the password before attempting account creation
-        let _validation: PasswordValidationResult = passwordValidator.validate(password: _trimmedPass)
+        let _validation: PasswordValidationResult = passwordValidator.validate(password: _trimmedPass) //OBJECTIVE UA-1.3
         passwordValidation = _validation
 
         if !_validation.passed
@@ -194,10 +194,10 @@ final class CreateAccountVM: ObservableObject
     private func insertUser(username: String, password: String, recoveryCodeHash: String) throws
     {
         // hashes the password before storing it
-        let _saltedHash: String = PasswordHash.hash(password: password)
+        let _saltedHash: String = PasswordHash.hash(password: password) //OBJECTIVE UA-1.4
 
         // attempts to create the user record in the database
-        let _result = DatabaseOperations.createUser(username: username, passwordHash: _saltedHash, recoveryCodeHash: recoveryCodeHash)
+        let _result = DatabaseOperations.createUser(username: username, passwordHash: _saltedHash, recoveryCodeHash: recoveryCodeHash) //OBJECTIVE UA-1.5, UA-1.6
 
         if !_result.success
         {

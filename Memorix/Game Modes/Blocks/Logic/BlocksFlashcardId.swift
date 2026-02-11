@@ -2,7 +2,7 @@ import SwiftUI
 import SQLite
 
 // looks up a flashcard id using term and definition
-func ensureBlocksFlashcardId(question: Flashcard, database: Connection?, setId: Int?) -> Int64?
+func ensureBlocksFlashcardId(question: Flashcard, database: Connection?, setId: Int?) -> Int64? //OBJECTIVE GM-3.1
 {
     guard let _database = database
     else

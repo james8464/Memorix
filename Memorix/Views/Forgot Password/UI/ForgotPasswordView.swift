@@ -1,6 +1,6 @@
 import SwiftUI
 
-struct ForgotPasswordView: View
+struct ForgotPasswordView: View //OBJECTIVE UA-3.1
 {
     @Binding var currentScreen: AppScreen
     @StateObject private var viewModel: ForgotPasswordViewModel = ForgotPasswordViewModel()
@@ -19,7 +19,7 @@ struct ForgotPasswordView: View
     private func fieldBackground() -> some View
     {
         ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true)
-            .fill(AppColors.cardBackground)
+            .fill(AppColours.cardBackground)
             .background(.ultraThinMaterial.opacity(0.12))
     }
 
@@ -37,8 +37,8 @@ struct ForgotPasswordView: View
                 .font(.system(size: 18, weight: .semibold))
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 14)
-                .glassEffect(.regular.tint(AppColors.accentColor), in: .rect(cornerRadius: 14))
-                .foregroundStyle(AppColors.primaryText)
+                .glassEffect(.regular.tint(AppColours.accentColor), in: .rect(cornerRadius: 14))
+                .foregroundStyle(AppColours.primaryText)
         }
         .buttonStyle(.plain)
         .scaleEffect(isPressed ? 0.98 : 1.0)
@@ -56,42 +56,42 @@ struct ForgotPasswordView: View
     {
         if viewModel.newPassword.isEmpty
         {
-            return AppColors.cardBackgroundStrong
+            return AppColours.cardBackgroundStrong
         }
 
         guard let _result = viewModel.passwordValidation else
         {
-            return AppColors.cardBackgroundStrong
+            return AppColours.cardBackgroundStrong
         }
 
         let _ratio = Double(_result.score) / Double(_result.maxScore)
 
         if _result.passed
         {
-            return AppColors.successColor
+            return AppColours.successColor
         }
 
         if _ratio >= 0.6
         {
-            return AppColors.statusYellow
+            return AppColours.statusYellow
         }
 
-        return AppColors.errorColor
+        return AppColours.errorColor
     }
 
     private var confirmBorderColor: Color
     {
         if viewModel.passwordsMatch
         {
-            return AppColors.statusGreen
+            return AppColours.statusGreen
         }
 
         if focusedField == .confirm && !viewModel.confirmPassword.isEmpty
         {
-            return AppColors.statusRed
+            return AppColours.statusRed
         }
 
-        return AppColors.cardBackgroundStrong
+        return AppColours.cardBackgroundStrong
     }
 
     private var passwordIssuesCount: Int
@@ -125,13 +125,13 @@ struct ForgotPasswordView: View
                             .resizable()
                             .scaledToFit()
                             .frame(width: 52, height: 52)
-                            .foregroundStyle(AppColors.textOpacity90)
+                            .foregroundStyle(AppColours.textOpacity90)
                     }
                     .transition(.scale.combined(with: .opacity))
 
                     Text("Reset password")
                         .font(.system(size: 38, weight: .bold))
-                        .foregroundStyle(AppColors.primaryText)
+                        .foregroundStyle(AppColours.primaryText)
                 }
 
                 if !viewModel.usernameVerified
@@ -166,7 +166,7 @@ struct ForgotPasswordView: View
             Spacer(minLength: 48)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(AppColors.background)
+        .background(AppColours.background)
         .ignoresSafeArea()
         .alert("Unable to Reset Password", isPresented: $viewModel.showError)
         {
@@ -195,7 +195,7 @@ struct ForgotPasswordView: View
         {
             Text("Enter your username and recovery code to reset your password")
                 .font(.subheadline)
-                .foregroundStyle(AppColors.textOpacity70)
+                .foregroundStyle(AppColours.textOpacity70)
                 .multilineTextAlignment(.center)
 
             TextField("Username", text: $viewModel.username)
@@ -206,7 +206,7 @@ struct ForgotPasswordView: View
                 .padding(.vertical, 16)
                 .background(usernameFieldBackground)
                 .overlay(usernameFieldBorder)
-                .foregroundStyle(AppColors.primaryText)
+                .foregroundStyle(AppColours.primaryText)
                 .focused($focusedField, equals: .username)
                 .submitLabel(.next)
                 .onSubmit { focusedField = .recoveryCode }
@@ -219,7 +219,7 @@ struct ForgotPasswordView: View
                 .padding(.vertical, 16)
                 .background(recoveryCodeFieldBackground)
                 .overlay(recoveryCodeFieldBorder)
-                .foregroundStyle(AppColors.primaryText)
+                .foregroundStyle(AppColours.primaryText)
                 .focused($focusedField, equals: .recoveryCode)
                 .submitLabel(.go)
                 .onSubmit { viewModel.verifyUsername() }
@@ -240,7 +240,7 @@ struct ForgotPasswordView: View
                 .padding(.vertical, 16)
                 .background(passwordFieldBackground)
                 .overlay(passwordFieldBorder)
-                .foregroundStyle(AppColors.primaryText)
+                .foregroundStyle(AppColours.primaryText)
                 .focused($focusedField, equals: .password)
                 .submitLabel(.next)
                 .onSubmit { focusedField = .confirm }
@@ -259,7 +259,7 @@ struct ForgotPasswordView: View
                 .padding(.vertical, 16)
                 .background(confirmFieldBackground)
                 .overlay(confirmFieldBorder)
-                .foregroundStyle(AppColors.primaryText)
+                .foregroundStyle(AppColours.primaryText)
                 .focused($focusedField, equals: .confirm)
                 .submitLabel(.go)
                 .onSubmit { viewModel.resetPassword() }
@@ -272,7 +272,7 @@ struct ForgotPasswordView: View
 
     private var usernameFieldBorder: some View
     {
-        fieldBorder(color: focusedField == .username ? AppColors.accentColorSemi : AppColors.cardBackgroundStrong, focused: focusedField == .username)
+        fieldBorder(color: focusedField == .username ? AppColours.accentColorSemi : AppColours.cardBackgroundStrong, focused: focusedField == .username)
             .animation(.easeInOut(duration: 0.2), value: focusedField)
     }
 
@@ -288,7 +288,7 @@ struct ForgotPasswordView: View
 
     private var recoveryCodeFieldBorder: some View
     {
-        fieldBorder(color: focusedField == .recoveryCode ? AppColors.accentColorSemi : AppColors.cardBackgroundStrong, focused: focusedField == .recoveryCode)
+        fieldBorder(color: focusedField == .recoveryCode ? AppColours.accentColorSemi : AppColours.cardBackgroundStrong, focused: focusedField == .recoveryCode)
             .animation(.easeInOut(duration: 0.2), value: focusedField)
     }
 
@@ -308,7 +308,7 @@ struct ForgotPasswordView: View
             {
                 Text("Password Strength")
                     .font(.caption.weight(.medium))
-                    .foregroundStyle(AppColors.tertiaryText)
+                    .foregroundStyle(AppColours.tertiaryText)
 
                 Spacer()
 
@@ -323,7 +323,7 @@ struct ForgotPasswordView: View
                 ZStack(alignment: .leading)
                 {
                     ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true)
-                        .fill(AppColors.borderColor)
+                        .fill(AppColours.borderColor)
                         .frame(height: 6)
 
                     ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true)
@@ -344,11 +344,11 @@ struct ForgotPasswordView: View
                         HStack(alignment: .top, spacing: 6)
                         {
                             Image(systemName: "exclamationmark.circle")
-                                .foregroundStyle(AppColors.statusYellow)
+                                .foregroundStyle(AppColours.statusYellow)
 
                             Text(_msg)
                                 .font(.caption)
-                                .foregroundStyle(AppColors.textOpacity90)
+                                .foregroundStyle(AppColours.textOpacity90)
                         }
                         .transition(.opacity.combined(with: .move(edge: .top)))
                         .animation(.easeInOut(duration: 0.3).delay(Double(_index) * 0.1), value: result.failedMessages.count)
@@ -387,13 +387,13 @@ struct ForgotPasswordView: View
                 .padding(.vertical, 12)
                 .background(
                     ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)
-                        .fill(AppColors.cardBackgroundLight)
+                        .fill(AppColours.cardBackgroundLight)
                 )
                 .overlay(
                     ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)
-                        .stroke(AppColors.cardBackgroundStrong, lineWidth: 1)
+                        .stroke(AppColours.cardBackgroundStrong, lineWidth: 1)
                 )
-                .foregroundStyle(AppColors.textOpacity90)
+                .foregroundStyle(AppColours.textOpacity90)
         }
         .buttonStyle(.plain)
     }
@@ -402,6 +402,6 @@ struct ForgotPasswordView: View
     {
         ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)
             .fill(.ultraThinMaterial)
-            .shadow(color: AppColors.textShadowColor, radius: 30, x: 0, y: 18)
+            .shadow(color: AppColours.textShadowColor, radius: 30, x: 0, y: 18)
     }
 }

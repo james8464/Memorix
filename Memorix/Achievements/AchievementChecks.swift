@@ -2,7 +2,7 @@ import Foundation
 import SQLite
 
 // helper function to check if achievement is already unlocked
-private func isAlreadyUnlocked(database: Connection?, userId: Int, key: String) -> Bool
+private func isAlreadyUnlocked(database: Connection?, userId: Int, key: String) -> Bool //OBJECTIVE AC-5.1
 {
     guard let _database = database
     else
@@ -71,7 +71,7 @@ private func isAlreadyUnlocked(database: Connection?, userId: Int, key: String) 
 
 // onboarding Achievements
 
-func checkFirstLogin(database: Connection?, userId: Int, facts: AchievementFacts) -> String?
+func checkFirstLogin(database: Connection?, userId: Int, facts: AchievementFacts) -> String? //OBJECTIVE AC-1.1
 {
     if isAlreadyUnlocked(database: database, userId: userId, key: "onboarding.first_login")
     {

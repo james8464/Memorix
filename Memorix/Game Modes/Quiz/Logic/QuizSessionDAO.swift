@@ -97,7 +97,7 @@ final class QuizSessionDAO
     }
 
     // insert quiz session
-    func insertSessionWithConnection(database: Connection?, userId: Int, setId: Int, startedAtISO: String, endedAtISO: String?, durationSec: Int?, questionsTotal: Int, questionsCorrect: Int, mode: String, almostAccepted: Int, typedAnswers: Int) -> Bool
+    func insertSessionWithConnection(database: Connection?, userId: Int, setId: Int, startedAtISO: String, endedAtISO: String?, durationSec: Int?, questionsTotal: Int, questionsCorrect: Int, mode: String, almostAccepted: Int, typedAnswers: Int) -> Bool //OBJECTIVE GM-2.9, ST-1.2
     {
         guard let _database = database
         else
@@ -179,7 +179,7 @@ final class QuizSessionDAO
     }
 
     // get analytics totals
-    func getAnalyticsData(userId: Int, setId: Int) -> QuizAnalyticsData?
+    func getAnalyticsData(userId: Int, setId: Int) -> QuizAnalyticsData? //OBJECTIVE ST-2.2, ST-3.1
     {
         // ensure the database exists
         do {

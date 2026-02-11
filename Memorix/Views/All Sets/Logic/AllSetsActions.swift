@@ -112,7 +112,7 @@ public extension AllSetsActions
     }
     
     // shares a flashcard set using macOS sharing services
-    static func shareSet(_ setName: String, username: String?, from view: NSView? = nil)
+    static func shareSet(_ setName: String, username: String?, from view: NSView? = nil) //OBJECTIVE FS-4.3
     {
         guard let _fileURL = getSetFileURL(for: setName, username: username), FileManager.default.fileExists(atPath: _fileURL.path)
         else
@@ -136,7 +136,7 @@ public extension AllSetsActions
     }
     
     // exports a flashcard set to a location chosen by the user
-    static func exportSet(_ setName: String, username: String?)
+    static func exportSet(_ setName: String, username: String?) //OBJECTIVE FS-4.2
     {
         guard let _sourceURL = getSetFileURL(for: setName, username: username), FileManager.default.fileExists(atPath: _sourceURL.path)
         else
@@ -170,7 +170,7 @@ public extension AllSetsActions
     }
     
     // presents password prompt for locking/unlocking an item
-    static func promptLockUnlock(itemType: String, itemName: String, username: String?)
+    static func promptLockUnlock(itemType: String, itemName: String, username: String?) //OBJECTIVE FS-3.3
     {
         guard let _username = username else
         {
@@ -179,12 +179,50 @@ public extension AllSetsActions
 
         // determine if item is currently locked
         let _isLocked = ItemLockManager.isLocked(itemType: itemType, itemName: itemName, username: _username)
-        let _title = _isLocked ? "Unlock \(itemType == "set" ? "Set" : "Folder")" : "Lock \(itemType == "set" ? "Set" : "Folder")"
-        let _message = _isLocked
-            ? "Enter the password to unlock \"\(itemName)\""
-            : "Enter a password to lock \"\(itemName)\""
+        let _itemTypeName: String
+        if itemType == "set"
+        {
+            _itemTypeName = "Set"
+        }
+        else
+        {
+            _itemTypeName = "Folder"
+        }
 
-        // create window container for modal dialog
+        let _title: String
+        if _isLocked
+        {
+            _title = "Unlock \(_itemTypeName)"
+        }
+        else
+        {
+            _title = "Lock \(_itemTypeName)"
+        }
+
+        let _message: String
+        if _isLocked
+        {
+            _message = "Enter the password to unlock \"\(itemName)\""
+        }
+        else
+        {
+            _message = "Enter a password to lock \"\(itemName)\""
+        }
+
+        let _verifyPassword: ((String) -> Bool)?
+        if _isLocked
+        {
+            _verifyPassword =
+            { _password in
+                ItemLockManager.verifyPassword(itemType: itemType, itemName: itemName, password: _password, username: _username)
+            }
+        }
+        else
+        {
+            _verifyPassword = nil
+        }
+
+        // create window container for modal dialogue
         class WindowBox { var window: NSWindow? }
         let _box = WindowBox()
 
@@ -231,17 +269,23 @@ public extension AllSetsActions
                     _w.sheetParent?.endSheet(_w)
                     _w.close()
                 }
-            }, verifyPassword: _isLocked ?
-            { _password in
-                ItemLockManager.verifyPassword(itemType: itemType, itemName: itemName, password: _password, username: _username)
-            } : nil
+            }, verifyPassword: _verifyPassword
         )
 
         // create and configure modal window
         let _hosting = NSHostingController(rootView: _content)
         let _window = NSWindow(contentViewController: _hosting)
         _window.title = _title
-        _window.setContentSize(NSSize(width: 400, height: _isLocked ? 280 : 360))
+        let _windowHeight: CGFloat
+        if _isLocked
+        {
+            _windowHeight = 280
+        }
+        else
+        {
+            _windowHeight = 360
+        }
+        _window.setContentSize(NSSize(width: 400, height: _windowHeight))
         _window.styleMask = [NSWindow.StyleMask.titled, NSWindow.StyleMask.closable]
         _window.isReleasedWhenClosed = false
         _box.window = _window
@@ -265,7 +309,7 @@ public extension AllSetsActions
     }
     
     // checks if an item is locked and prompts for password if needed
-    static func requireUnlockIfLocked(itemType: String, itemName: String, username: String?, onUnlocked: @escaping () -> Void)
+    static func requireUnlockIfLocked(itemType: String, itemName: String, username: String?, onUnlocked: @escaping () -> Void) //OBJECTIVE FS-3.3
     {
         guard let _username = username else
         {
@@ -283,7 +327,15 @@ public extension AllSetsActions
         class WindowBox { var window: NSWindow? }
         let _box = WindowBox()
         
-        let _itemLabel = itemType == "set" ? "set" : "folder"
+        let _itemLabel: String
+        if itemType == "set"
+        {
+            _itemLabel = "set"
+        }
+        else
+        {
+            _itemLabel = "folder"
+        }
         let _message = "This \(_itemLabel) is locked. Enter the password to continue."
         let _content = PasswordPromptView(title: "Unlock Required", message: _message, isForUnlock: true, onConfirm:
         { _password in

@@ -10,7 +10,7 @@ final class NewSetViewModel: ObservableObject
     @Published var query: String = ""
 
     // stores editable drafts
-    @Published var drafts: [CardDraft] = Array(repeating: .init(term: AttributedString(""), definition: AttributedString("")), count: 3)
+    @Published var drafts: [CardDraft] = Array(repeating: .init(term: AttributedString(""), definition: AttributedString("")), count: 3) //OBJECTIVE FC-1.1, FC-1.2, FC-1.3
 
     // stores the current title
     @Published var setTitle: String = "Untitled Set"

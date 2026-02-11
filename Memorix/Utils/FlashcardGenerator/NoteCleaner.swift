@@ -2,7 +2,7 @@ import Foundation
 import NaturalLanguage
 
 // cleans notes for flashcard generation
-struct NoteCleaner
+struct NoteCleaner //OBJECTIVE FC-3.1
 {
     // clean text by removing unwanted content
     static func clean(_ text: String) -> String
@@ -11,7 +11,7 @@ struct NoteCleaner
 
         _cleaned = removePageNumbers(_cleaned)
         _cleaned = removeHeadersAndFooters(_cleaned)
-        _cleaned = normalizeWhitespace(_cleaned)
+        _cleaned = normaliseWhitespace(_cleaned)
         _cleaned = removeMetadata(_cleaned)
 
         return _cleaned
@@ -104,8 +104,8 @@ struct NoteCleaner
         return _result.joined(separator: "\n")
     }
 
-    // normalize spacing and line breaks
-    private static func normalizeWhitespace(_ text: String) -> String
+    // normalise spacing and line breaks
+    private static func normaliseWhitespace(_ text: String) -> String
     {
         var _normalised: String = text
 

@@ -4,7 +4,7 @@ import SQLite
 
 
 // ai verification
-extension QuizViewModel
+extension QuizViewModel //OBJECTIVE GM-2.1
 {
     // processes verify with ai
     func verifyWithAI()

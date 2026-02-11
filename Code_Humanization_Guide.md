@@ -6,14 +6,14 @@
 - **Over-commenting**: AI comments almost everything, even obvious code
 - **Perfect consistency**: Identical patterns and formatting throughout
 - **Verbose naming**: Very long, descriptive names like `ticTacToeBoardBackground`
-- **Rigid organization**: Everything perfectly categorized in MARK sections
+- **Rigid organisation**: Everything perfectly categorised in MARK sections
 - **Repetitive patterns**: Same code structures repeated identically
 - **Systematic precision**: Mathematical precision in all calculations
 
 ### Human Code Characteristics:
 - **Contextual comments**: Comments explain "why" and "what's tricky"
 - **Varied naming**: Mix of abbreviations, full names, and personal style
-- **Flexible organization**: Logical grouping with some creative choices
+- **Flexible organisation**: Logical grouping with some creative choices
 - **Idiomatic patterns**: Uses language-specific shortcuts and conventions
 - **Defensive programming**: Handles edge cases and potential failures
 - **Natural variation**: Slight inconsistencies in formatting and style
@@ -40,10 +40,10 @@
 - Example: Added guard for `NSApp?.effectiveAppearance` with explanatory comment
 
 ### 4. **Context-Aware Structure**
-- Group related colors by usage context with descriptive section comments
-- Organize logically rather than alphabetically
+- Group related colours by usage context with descriptive section comments
+- Organise logically rather than alphabetically
 - Add explanatory comments about design choices
-- Examples: "Base colors", "UI elements", "Interactive elements"
+- Examples: "Base colours", "UI elements", "Interactive elements"
 
 ### 5. **Human-like Formatting Variations**
 - Mix comment styles (`///` vs `//`). dont use /// too much, it should pretty much only be // if possible.
@@ -79,14 +79,14 @@ if let bestMatch = appearance.bestMatch(from:
 ### Array Declaration Expansion:
 ```swift
 // BEFORE: Compact array declaration
-public static let blockColors: [Color] = [
+public static let blockColors: [Colour] = [
     .blue,
     .green,
     // ...
 ]
 
 // AFTER: Expanded declaration
-public static let blockColors: [Color] =
+public static let blockColors: [Colour] =
     [
         .blue,
         .green,

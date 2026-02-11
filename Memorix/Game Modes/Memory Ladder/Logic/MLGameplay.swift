@@ -2,7 +2,7 @@ import Foundation
 import SwiftUI
 import SQLite
 
-extension MemoryLadder
+extension MemoryLadder //OBJECTIVE GM-4.1
 {
     // processes activate current card
     func activateCurrentCard()
@@ -14,7 +14,7 @@ extension MemoryLadder
     }
 
     // generates multiple choice options for the current card
-    private func generateAnswerOptions()
+    private func generateAnswerOptions() //OBJECTIVE GM-4.3
     {
         guard let _currentCard = currentCard
         else
@@ -60,7 +60,7 @@ extension MemoryLadder
     }
 
     // schedules the round timer for the current card
-    private func scheduleRoundTimer()
+    private func scheduleRoundTimer() //OBJECTIVE GM-4.4
     {
         timer?.invalidate()
         isTimerRunning = false
@@ -91,7 +91,7 @@ extension MemoryLadder
     }
 
     // processes handle background
-    func handleBackground()
+    func handleBackground() //OBJECTIVE GM-4.8
     {
         if isTimerRunning
         {
@@ -245,14 +245,19 @@ extension MemoryLadder
 
         let _totalCount = orderedBatch.count
 
-        roundScore = _totalCount > 0
-            ? Double(_correctCount) / Double(_totalCount)
-            : 0
+        if _totalCount > 0
+        {
+            roundScore = Double(_correctCount) / Double(_totalCount)
+        }
+        else
+        {
+            roundScore = 0
+        }
     }
 
 
     // ends the round then decides the result regarding the next level
-    func endRound() async
+    func endRound() async //OBJECTIVE GM-4.5
     {
         let _summary = calculateRoundSummary()
         roundSummary = _summary
@@ -390,8 +395,6 @@ extension MemoryLadder
     // processes handle rehabilitation
     private func handleRehabilitation(for card: LadderCard)
     {
-        _ = orderedBatch.count - currentCardIndex - 1
-
         var _rehabCard = card
         _rehabCard.responseTime = nil
         _rehabCard.isCorrect = nil
@@ -421,9 +424,15 @@ extension MemoryLadder
         }
         let _cardsAnswered = _answered.count
 
-        let _accuracy = _cardsAnswered > 0
-            ? Double(_cardsCorrect) / Double(_cardsAnswered)
-            : 0
+        let _accuracy: Double
+        if _cardsAnswered > 0
+        {
+            _accuracy = Double(_cardsCorrect) / Double(_cardsAnswered)
+        }
+        else
+        {
+            _accuracy = 0
+        }
 
         var _times: [Double] = []
         for _card in _answered
@@ -439,7 +448,15 @@ extension MemoryLadder
             _sumTimes += _time
         }
 
-        let _average = _times.isEmpty ? 0 : _sumTimes / Double(_times.count)
+        let _average: Double
+        if _times.isEmpty
+        {
+            _average = 0
+        }
+        else
+        {
+            _average = _sumTimes / Double(_times.count)
+        }
 
         let _std: Double
         if _times.count <= 1

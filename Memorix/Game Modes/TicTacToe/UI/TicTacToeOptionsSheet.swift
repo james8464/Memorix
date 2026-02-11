@@ -1,7 +1,7 @@
 import SwiftUI
 import Foundation
 
-struct TicTacToeOptionsSheet: SwiftUI.View
+struct TicTacToeOptionsSheet: SwiftUI.View //OBJECTIVE GM-5.1
 {
     let deckName: String
     @Binding var gameMode: TicTacToeGameMode
@@ -17,11 +17,11 @@ struct TicTacToeOptionsSheet: SwiftUI.View
             {
                 Text("Start Tic Tac Toe")
                     .font(.title2.weight(.semibold))
-                    .foregroundStyle(AppColors.primaryText)
+                    .foregroundStyle(AppColours.primaryText)
                 if !deckName.isEmpty
                 {
                     Text(deckName)
-                        .foregroundStyle(AppColors.secondaryText)
+                        .foregroundStyle(AppColours.secondaryText)
                         .font(.subheadline)
                 }
             }
@@ -34,7 +34,7 @@ struct TicTacToeOptionsSheet: SwiftUI.View
                 {
                     Text("Game Mode")
                         .font(.headline)
-                        .foregroundStyle(AppColors.primaryText)
+                        .foregroundStyle(AppColours.primaryText)
                         .padding(.horizontal, 12)
                         .padding(.top, 10)
 
@@ -43,32 +43,32 @@ struct TicTacToeOptionsSheet: SwiftUI.View
                         HStack
                         {
                             Image(systemName: "person.2.fill")
-                                .foregroundStyle(AppColors.primaryText)
+                                .foregroundStyle(AppColours.primaryText)
                             VStack(alignment: .leading, spacing: 2)
                             {
                                 Text("Player vs Player")
                                     .font(.system(size: 15, weight: .medium))
-                                    .foregroundStyle(AppColors.primaryText)
+                                    .foregroundStyle(AppColours.primaryText)
                                 Text("Two players take turns on the same device")
                                     .font(.caption)
-                                    .foregroundStyle(AppColors.secondaryText)
+                                    .foregroundStyle(AppColours.secondaryText)
                             }
                             Spacer()
                             if gameMode == .playerVsPlayer
                             {
                                 Image(systemName: "checkmark.circle.fill")
-                                    .foregroundStyle(AppColors.accentColor)
+                                    .foregroundStyle(AppColours.accentColor)
                             }
                             else
                             {
                                 Image(systemName: "circle")
-                                    .foregroundStyle(AppColors.borderColor)
+                                    .foregroundStyle(AppColours.borderColor)
                             }
                         }
                         .padding(.horizontal, 12)
                         .padding(.vertical, 10)
-                        .background(ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true) .fill(gameMode == .playerVsPlayer ? AppColors.selectionBackground : AppColors.clear))
-                        .overlay(ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true) .stroke(gameMode == .playerVsPlayer ? AppColors.selectionBorder : AppColors.borderColor, lineWidth: 1))
+                        .background(ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true) .fill(gameMode == .playerVsPlayer ? AppColours.selectionBackground : AppColours.clear))
+                        .overlay(ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true) .stroke(gameMode == .playerVsPlayer ? AppColours.selectionBorder : AppColours.borderColor, lineWidth: 1))
                     }
                     .buttonStyle(.plain)
 
@@ -78,32 +78,32 @@ struct TicTacToeOptionsSheet: SwiftUI.View
                         HStack
                         {
                             Image(systemName: "laptopcomputer")
-                                .foregroundStyle(AppColors.primaryText)
+                                .foregroundStyle(AppColours.primaryText)
                             VStack(alignment: .leading, spacing: 2)
                             {
                                 Text("Player vs Computer")
                                     .font(.system(size: 15, weight: .medium))
-                                    .foregroundStyle(AppColors.primaryText)
+                                    .foregroundStyle(AppColours.primaryText)
                                 Text("Play against an AI opponent")
                                     .font(.caption)
-                                    .foregroundStyle(AppColors.secondaryText)
+                                    .foregroundStyle(AppColours.secondaryText)
                             }
                             Spacer()
                             if gameMode == .playerVsComputer
                             {
                                 Image(systemName: "checkmark.circle.fill")
-                                    .foregroundStyle(AppColors.accentColor)
+                                    .foregroundStyle(AppColours.accentColor)
                             }
                             else
                             {
                                 Image(systemName: "circle")
-                                    .foregroundStyle(AppColors.borderColor)
+                                    .foregroundStyle(AppColours.borderColor)
                             }
                         }
                         .padding(.horizontal, 12)
                         .padding(.vertical, 10)
-                        .background(ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true) .fill(gameMode == .playerVsComputer ? AppColors.selectionBackground : AppColors.clear))
-                        .overlay(ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true) .stroke(gameMode == .playerVsComputer ? AppColors.selectionBorder : AppColors.borderColor, lineWidth: 1))
+                        .background(ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true) .fill(gameMode == .playerVsComputer ? AppColours.selectionBackground : AppColours.clear))
+                        .overlay(ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true) .stroke(gameMode == .playerVsComputer ? AppColours.selectionBorder : AppColours.borderColor, lineWidth: 1))
                     }
                     .buttonStyle(.plain)
                     .padding(.bottom, 10)
@@ -114,11 +114,11 @@ struct TicTacToeOptionsSheet: SwiftUI.View
                     HStack(spacing: 6)
                     {
                         Image(systemName: "exclamationmark.triangle.fill")
-                            .foregroundStyle(AppColors.statusYellow)
+                            .foregroundStyle(AppColours.statusYellow)
                         Text(_validationError)
                     }
                     .font(.caption)
-                    .foregroundStyle(AppColors.statusYellow)
+                    .foregroundStyle(AppColours.statusYellow)
                     .padding(.horizontal, 12)
                     .padding(.bottom, 10)
                 }
@@ -131,7 +131,7 @@ struct TicTacToeOptionsSheet: SwiftUI.View
             {
                 Button("Cancel", role: .cancel) { onCancel() }
                     .buttonStyle(.bordered)
-                    .foregroundStyle(AppColors.primaryText)
+                    .foregroundStyle(AppColours.primaryText)
 
                 Button(action:
                 {
@@ -144,10 +144,10 @@ struct TicTacToeOptionsSheet: SwiftUI.View
                         Text("Start Game")
                     }
                     .font(.system(size: 15, weight: .semibold))
-                    .foregroundStyle(AppColors.primaryText)
+                    .foregroundStyle(AppColours.primaryText)
                     .padding(.vertical, 10)
                     .padding(.horizontal, 14)
-                    .background(ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                            .fill(AppColors.buttonBackground))
+                    .background(ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                            .fill(AppColours.buttonBackground))
                 }
                 .buttonStyle(.plain)
             }
@@ -155,8 +155,8 @@ struct TicTacToeOptionsSheet: SwiftUI.View
         }
         .padding(20)
         .frame(maxWidth: 400)
-        .background(ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true) .fill(AppColors.popupBackground))
-        .overlay(ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)                .stroke(AppColors.strongBorderColor, lineWidth: 1))
+        .background(ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true) .fill(AppColours.popupBackground))
+        .overlay(ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)                .stroke(AppColours.strongBorderColor, lineWidth: 1))
     }
 }
 

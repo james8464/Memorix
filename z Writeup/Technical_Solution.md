@@ -293,7 +293,7 @@ Code (paste below):
 What it does (1 sentence): Implements hint system using Strategy pattern with multiple evaluators (line clearing, space efficiency, future moves) that simulate block placements and calculate composite scores using weighted composition.
 
 
-Why it is Type A (1 sentence referencing Group A skills): Features complex user-defined algorithms (move evaluation with simulation), complex data structures (board state representation), and optimisation algorithms (composite scoring with weighted factors).
+Why it is Type A (1 sentence referencing Group A skills): Features complex user-defined algorithms (move evaluation with simulation), complex data structures (board state representation), and optimisation algorithms (  ).
 
 
 Code location to paste from: Memorix/Game Modes/Blocks/Logic/BlocksHintSystem.swift (lines 35-59 for LineClearingEvaluator, lines 135-252 for HintEngine)

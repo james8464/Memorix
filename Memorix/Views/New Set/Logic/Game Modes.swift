@@ -1,6 +1,6 @@
 import Foundation
 
-extension NewSetViewModel
+extension NewSetViewModel //OBJECTIVE FC-1.1
 {
     // starts a game mode
     func startGameMode(_ mode: String)

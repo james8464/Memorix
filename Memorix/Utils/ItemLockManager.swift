@@ -6,7 +6,7 @@ public struct ItemLockManager
 {
 
     // checks whether is locked
-    public static func isLocked(itemType: String, itemName: String, username: String) -> Bool
+    public static func isLocked(itemType: String, itemName: String, username: String) -> Bool //OBJECTIVE FS-3.4
     {
         // check direct lock first
         if isDirectlyLocked(itemType: itemType, itemName: itemName, username: username)
@@ -177,7 +177,7 @@ public struct ItemLockManager
     }
 
     // locks item
-    public static func lockItem(itemType: String, itemName: String, password: String, username: String) -> Bool
+    public static func lockItem(itemType: String, itemName: String, password: String, username: String) -> Bool //OBJECTIVE FS-3.1
     {
         // get user id
         guard let _userId = getUserId(for: username)
@@ -217,7 +217,7 @@ public struct ItemLockManager
 
 
     // locks folder recursively
-    private static func lockFolderRecursively(folderName: String, password: String, username: String) -> Bool
+    private static func lockFolderRecursively(folderName: String, password: String, username: String) -> Bool //OBJECTIVE FS-3.2
     {
         // find folder location
         let _root = DatabaseManager.userFolderURL(username: username)
@@ -352,7 +352,7 @@ public struct ItemLockManager
     }
 
     // unlocks item
-    public static func unlockItem(itemType: String, itemName: String, password: String, username: String) -> Bool
+    public static func unlockItem(itemType: String, itemName: String, password: String, username: String) -> Bool //OBJECTIVE FS-3.4
     {
         // get user id
         guard let _userId = getUserId(for: username)
@@ -605,7 +605,7 @@ public struct ItemLockManager
 
 
     // processes verify password
-    public static func verifyPassword(itemType: String, itemName: String, password: String, username: String) -> Bool
+    public static func verifyPassword(itemType: String, itemName: String, password: String, username: String) -> Bool //OBJECTIVE FS-3.5
     {
         // get user id
         guard let _userId = getUserId(for: username)

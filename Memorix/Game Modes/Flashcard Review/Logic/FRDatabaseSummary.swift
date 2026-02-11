@@ -2,7 +2,7 @@ import Foundation
 import SQLite
 
 // computes session summary from database
-func computeSessionSummaryFromDatabase(userId: Int, setId: Int, onComplete: @escaping (Int, Double, Double, Int) -> Void)
+func computeSessionSummaryFromDatabase(userId: Int, setId: Int, onComplete: @escaping (Int, Double, Double, Int) -> Void) //OBJECTIVE GM-1.1
 {
     var _totalReviewed: Int = 0
     var _correctReviewed: Int = 0
@@ -156,9 +156,15 @@ func computeSessionSummaryFromDatabase(userId: Int, setId: Int, onComplete: @esc
         }
     }
 
-    let _percent = _totalReviewed > 0
-        ? (Double(_correctReviewed) / Double(_totalReviewed))
-        : 0.0
+    let _percent: Double
+    if _totalReviewed > 0
+    {
+        _percent = Double(_correctReviewed) / Double(_totalReviewed)
+    }
+    else
+    {
+        _percent = 0.0
+    }
 
     DispatchQueue.main.async
     {

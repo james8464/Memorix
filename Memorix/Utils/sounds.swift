@@ -2,7 +2,7 @@ import Foundation
 import AppKit
 
 
-public enum Sound {
+public enum Sound { //OBJECTIVE SP-2.1
     // processes duplicate
     public static func duplicate() {
         playMacSound(name: "Glass")

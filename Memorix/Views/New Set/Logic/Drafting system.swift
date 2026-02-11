@@ -53,7 +53,7 @@ extension NewSetViewModel
     }
 
     // adds a new draft
-    func addDraft()
+    func addDraft() //OBJECTIVE FC-1.1
     {
         // appends a blank draft
         drafts.append(.init(term: applyEditorDefaults(AttributedString("")), definition: applyEditorDefaults(AttributedString(""))))
@@ -88,7 +88,7 @@ extension NewSetViewModel
     }
 
     // removes a draft and any media
-    func deleteDraft(at index: Int)
+    func deleteDraft(at index: Int) //OBJECTIVE FC-1.4
     {
         guard drafts.indices.contains(index), drafts.count > 3 else
         {
@@ -145,12 +145,12 @@ extension NewSetViewModel
         showSaveError = false
         savedFileURL = nil
         draftFileURL = nil
-        initializeDraftIfNeeded()
+        initialiseDraftIfNeeded()
         isSaved = false
     }
 
     // handles drag and drop reorder
-    func handleDrop(providers: [NSItemProvider], targetIndex: Int) -> Bool
+    func handleDrop(providers: [NSItemProvider], targetIndex: Int) -> Bool //OBJECTIVE FC-1.5
     {
         let _typeId = UTType.plainText.identifier
 

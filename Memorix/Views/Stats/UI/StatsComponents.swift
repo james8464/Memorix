@@ -1,6 +1,6 @@
 import SwiftUI
 
-struct StatsSection<Content: View>: View
+struct StatsSection<Content: View>: View //OBJECTIVE ST-1.1
 {
     let title: String
     let subtitle: String?
@@ -21,9 +21,9 @@ struct StatsSection<Content: View>: View
         {
             VStack(alignment: .leading, spacing: 4)
             {
-                Text(title).font(.title2.weight(.semibold)).foregroundColor(AppColors.primaryText)
+                Text(title).font(.title2.weight(.semibold)).foregroundColor(AppColours.primaryText)
                 if let subtitleText = subtitle {
-                    Text(subtitleText).font(.subheadline).foregroundColor(AppColors.textOpacity70)
+                    Text(subtitleText).font(.subheadline).foregroundColor(AppColours.textOpacity70)
                 }
             }
             content
@@ -43,8 +43,8 @@ struct StatsHeader: View
     {
         VStack(alignment: .leading, spacing: 6)
         {
-            Text(title).font(.largeTitle.weight(.bold)).foregroundColor(AppColors.primaryText)
-            Text(subtitle).font(.title3).foregroundColor(AppColors.textOpacity70)
+            Text(title).font(.largeTitle.weight(.bold)).foregroundColor(AppColours.primaryText)
+            Text(subtitle).font(.title3).foregroundColor(AppColours.textOpacity70)
         }
     }
 }
@@ -61,7 +61,7 @@ struct StatsUnavailableView: View
 
 extension View
 {
-    func appleGlassBackground(cornerRadius: CGFloat, material: Material = .ultraThinMaterial, borderColor: Color = AppColors.borderColor, borderWidth: CGFloat = 1) -> some View
+    func appleGlassBackground(cornerRadius: CGFloat, material: Material = .ultraThinMaterial, borderColor: Color = AppColours.borderColor, borderWidth: CGFloat = 1) -> some View
     {
         self.background {
             RoundedRectangle(cornerRadius: cornerRadius, style: .continuous).fill(material)

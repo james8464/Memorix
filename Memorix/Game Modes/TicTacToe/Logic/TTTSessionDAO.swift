@@ -16,7 +16,7 @@ enum TTTPersistenceError: Error
     }
 }
 
-final class TTTSessionDAO
+final class TTTSessionDAO //OBJECTIVE GM-5.8, ST-2.3
 {
     static let shared = TTTSessionDAO()
 

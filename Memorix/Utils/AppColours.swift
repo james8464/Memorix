@@ -2,7 +2,7 @@ import SwiftUI
 import AppKit
 
 
-public enum AppColors
+public enum AppColours
 {
     // processes rgb
     private static func rgb(_ r: Double, _ g: Double, _ b: Double) -> Color
@@ -27,9 +27,9 @@ public enum AppColors
 
     private struct DarkColors
     {
-        static let background = AppColors.rgb(28, 28, 30)
+        static let background = AppColours.rgb(28, 28, 30)
         static let foreground = Color.white
-        static let darkText = AppColors.rgb(28, 28, 30)
+        static let darkText = AppColours.rgb(28, 28, 30)
 
         static let overlayBg = Color.black.opacity(0.95)
         static let lightBg = Color.white.opacity(0.06)
@@ -76,42 +76,42 @@ public enum AppColors
 
     private struct LightColors
     {
-        static let background = AppColors.rgb(249, 249, 249)
-        static let foreground = AppColors.rgb(28, 28, 30)
-        static let darkText = AppColors.rgb(28, 28, 30)
+        static let background = AppColours.rgb(249, 249, 249)
+        static let foreground = AppColours.rgb(28, 28, 30)
+        static let darkText = AppColours.rgb(28, 28, 30)
         static let overlayBg = Color.white.opacity(0.98)
-        static let lightBg = AppColors.rgb(242, 242, 247)
-        static let subtleBg = AppColors.rgb(247, 247, 250)
-        static let grayBase = AppColors.rgb(60, 60, 67)
-        static let border = grayBase.opacity(0.29)
-        static let strongBorder = grayBase.opacity(0.36)
-        static let primaryText = AppColors.rgb(28, 28, 30)
-        static let secondaryText = AppColors.rgb(60, 60, 67)
-        static let tertiaryText = AppColors.rgb(99, 99, 102)
-        static let subtleText = AppColors.rgb(142, 142, 147).opacity(0.6)
+        static let lightBg = AppColours.rgb(242, 242, 247)
+        static let subtleBg = AppColours.rgb(247, 247, 250)
+        static let greyBase = AppColours.rgb(60, 60, 67)
+        static let border = greyBase.opacity(0.29)
+        static let strongBorder = greyBase.opacity(0.36)
+        static let primaryText = AppColours.rgb(28, 28, 30)
+        static let secondaryText = AppColours.rgb(60, 60, 67)
+        static let tertiaryText = AppColours.rgb(99, 99, 102)
+        static let subtleText = AppColours.rgb(142, 142, 147).opacity(0.6)
         static let inputBg = Color.white
-        static let inputBorder = grayBase.opacity(0.29)
+        static let inputBorder = greyBase.opacity(0.29)
         static let cardBg = Color.white
         static let cardLight = Color.white
-        static let cardMedium = AppColors.rgb(247, 247, 250)
-        static let cardStrong = AppColors.rgb(242, 242, 247)
+        static let cardMedium = AppColours.rgb(247, 247, 250)
+        static let cardStrong = AppColours.rgb(242, 242, 247)
         static let systemBlue = Color(red: 0.0, green: 122.0 / 255.0, blue: 1.0)
         static let selectionBg = systemBlue.opacity(0.1)
         static let selectionBorder = systemBlue.opacity(0.3)
         static let highlightBg = systemBlue.opacity(0.15)
-        static let divider = grayBase.opacity(0.29)
-        static let strongDivider = grayBase.opacity(0.36)
-        static let subtleDivider = AppColors.rgb(142, 142, 147).opacity(0.5)
+        static let divider = greyBase.opacity(0.29)
+        static let strongDivider = greyBase.opacity(0.36)
+        static let subtleDivider = AppColours.rgb(142, 142, 147).opacity(0.5)
         static let textShadow = Color.black.opacity(0.1)
         static let shadow = Color.black.opacity(0.1)
         static let importBg = Color.white
-        static let importBorder = grayBase.opacity(0.36)
-        static let tttBoardBg = AppColors.rgb(242, 242, 247)
+        static let importBorder = greyBase.opacity(0.36)
+        static let tttBoardBg = AppColours.rgb(242, 242, 247)
         static let tttCellHover = systemBlue.opacity(0.1)
-        static let tttGrid = grayBase.opacity(0.3)
+        static let tttGrid = greyBase.opacity(0.3)
         static let selectedBg = systemBlue.opacity(0.1)
-        static let defaultBg = AppColors.rgb(242, 242, 247)
-        static let scoreBorder = grayBase.opacity(0.29)
+        static let defaultBg = AppColours.rgb(242, 242, 247)
+        static let scoreBorder = greyBase.opacity(0.29)
     }
 
     public static let blockColors: [Color] = [.blue, .green, .orange, .purple, .red, .pink, .cyan, .mint, .indigo, .teal]
@@ -435,7 +435,7 @@ public enum AppColors
         return Color.blue.opacity(_opacity)
     }
 
-    // processes color from name
+    // processes colour from name
     public static func colorFromName(_ name: String) -> Color
     {
         let _cleanName = name.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()

@@ -6,7 +6,7 @@ import SQLite
 extension QuizViewModel
 {
     // processes prepare questions
-    func prepareQuestions()
+    func prepareQuestions() //OBJECTIVE GM-2.1, GM-2.2, GM-2.5
     {
         let _availableCards = session.cards
 
@@ -43,7 +43,7 @@ extension QuizViewModel
     }
 
     // load the current question and create answer options
-    func loadCurrentQuestion()
+    func loadCurrentQuestion() //OBJECTIVE GM-2.3, GM-2.4
     {
         if questionOrder.isEmpty
         {

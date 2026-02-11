@@ -2,7 +2,7 @@ import SwiftUI
 import Foundation
 
 
-struct MemoryLadder: SwiftUI.View
+struct MemoryLadder: SwiftUI.View //OBJECTIVE GM-4.1
 {
     let set: FlashcardSet
     var onBack: (() -> Void)? = nil
@@ -109,7 +109,7 @@ struct MemoryLadder: SwiftUI.View
         case .hold:
             return .orange
         case .none:
-            return AppColors.secondaryText
+            return AppColours.secondaryText
         }
     }
 
@@ -132,14 +132,14 @@ struct MemoryLadder: SwiftUI.View
     {
         ZStack
         {
-            AppColors.background
+            AppColours.background
                 .ignoresSafeArea()
 
             if isLoading
             {
                 ProgressView("Loading Memory Ladder...")
                     .font(.title2)
-                    .foregroundColor(AppColors.primaryText)
+                    .foregroundColor(AppColours.primaryText)
             }
             else if !gameStarted
             {
@@ -215,15 +215,15 @@ struct MemoryLadder: SwiftUI.View
             Text("Memory Ladder Complete!")
                 .font(.largeTitle)
                 .fontWeight(.bold)
-                .foregroundColor(AppColors.primaryText)
+                .foregroundColor(AppColours.primaryText)
 
             Text("You reached round \(currentLevel)")
                 .font(.title2)
-                .foregroundColor(AppColors.secondaryText)
+                .foregroundColor(AppColours.secondaryText)
 
             Text("Total Score: \(Int(totalScore))")
                 .font(.title3)
-                .foregroundColor(AppColors.accentColor)
+                .foregroundColor(AppColours.accentColor)
 
             HStack(spacing: 20)
             {
@@ -243,7 +243,7 @@ struct MemoryLadder: SwiftUI.View
             }
         }
         .padding(40)
-        .background(AppColors.background)
+        .background(AppColours.background)
         .cornerRadius(16)
         .shadow(radius: 10)
     }
@@ -256,7 +256,7 @@ struct MemoryLadder: SwiftUI.View
             Text("Round Results")
                 .font(.title2)
                 .fontWeight(.bold)
-                .foregroundColor(AppColors.primaryText)
+                .foregroundColor(AppColours.primaryText)
 
             if showSaveError
             {
@@ -273,7 +273,7 @@ struct MemoryLadder: SwiftUI.View
                                 .foregroundColor(.red)
                             Text(saveErrorMessage.isEmpty ? "We couldn't save your round. You can retry now." : saveErrorMessage)
                             .font(.caption)
-                            .foregroundColor(AppColors.secondaryText)
+                            .foregroundColor(AppColours.secondaryText)
                             .fixedSize(horizontal: false, vertical: true)
                         }
                         Spacer()
@@ -300,50 +300,50 @@ struct MemoryLadder: SwiftUI.View
                 {
                     HStack
                     {
-                        Text("Cards Answered").foregroundStyle(AppColors.secondaryText)
+                        Text("Cards Answered").foregroundStyle(AppColours.secondaryText)
                         Spacer()
-                        Text("\(_summary.cardsAnswered)").foregroundStyle(AppColors.primaryText)
+                        Text("\(_summary.cardsAnswered)").foregroundStyle(AppColours.primaryText)
                     }
 
 
                     HStack
                     {
-                        Text("Cards Correct").foregroundStyle(AppColors.secondaryText)
+                        Text("Cards Correct").foregroundStyle(AppColours.secondaryText)
                         Spacer()
-                        Text("\(_summary.cardsCorrect)").foregroundStyle(AppColors.primaryText)
+                        Text("\(_summary.cardsCorrect)").foregroundStyle(AppColours.primaryText)
                     }
 
                     HStack
                     {
-                        Text("Accuracy").foregroundStyle(AppColors.secondaryText)
+                        Text("Accuracy").foregroundStyle(AppColours.secondaryText)
                         Spacer()
-                        Text("\(Int(_summary.accuracy * 100))%").foregroundStyle(AppColors.primaryText)
+                        Text("\(Int(_summary.accuracy * 100))%").foregroundStyle(AppColours.primaryText)
                     }
 
                     HStack
                     {
-                        Text("Avg Response Time").foregroundStyle(AppColors.secondaryText)
+                        Text("Avg Response Time").foregroundStyle(AppColours.secondaryText)
                         Spacer()
                         Text("\(String(format: "%.1f", _summary.averageResponseTime))s")
-                            .foregroundStyle(AppColors.primaryText)
+                            .foregroundStyle(AppColours.primaryText)
                     }
 
                     HStack
                     {
-                        Text("Composite Score").foregroundStyle(AppColors.secondaryText)
+                        Text("Composite Score").foregroundStyle(AppColours.secondaryText)
                         Spacer()
                         Text("\(String(format: "%.3f", _summary.compositeScore))")
-                            .foregroundStyle(AppColors.primaryText)
+                            .foregroundStyle(AppColours.primaryText)
                     }
                 }
                 .padding()
-                .background(AppColors.background.opacity(0.5))
+                .background(AppColours.background.opacity(0.5))
                 .cornerRadius(8)
             }
 
             HStack
             {
-                Text("Result").foregroundStyle(AppColors.secondaryText)
+                Text("Result").foregroundStyle(AppColours.secondaryText)
                 Spacer()
                 Text(roundResultText).foregroundStyle(roundResultColor)
             }
@@ -408,14 +408,14 @@ extension MemoryLadder
                 {
                     Image(systemName: "xmark")
                         .font(.system(size: 16, weight: .semibold))
-                        .foregroundStyle(AppColors.primaryText)
+                        .foregroundStyle(AppColours.primaryText)
                         .frame(width: 34, height: 34)
                 }
                 .buttonStyle(.plain)
 
                 Text(set.name)
                     .font(.system(size: 24, weight: .semibold))
-                    .foregroundStyle(AppColors.primaryText)
+                    .foregroundStyle(AppColours.primaryText)
 
                 Spacer()
             }
@@ -430,9 +430,9 @@ extension MemoryLadder
         .background(Color.clear)
     }
 
-    // MARK: - Ladder Visualization
+    // MARK: - Ladder Visualisation
 
-    func ladderVisualization(hoveredNodeId: Binding<Int?>) -> some View
+    func ladderVisualization(hoveredNodeId: Binding<Int?>) -> some View //OBJECTIVE GM-4.6
     {
         GeometryReader
         {
@@ -512,8 +512,8 @@ extension MemoryLadder
                 _path.addLine(to: _nodePositions[_i])
             }
         }
-        .stroke(AppColors.accentColor, lineWidth: 2)
-        .shadow(color: AppColors.accentColor.opacity(0.2), radius: 4, x: 0, y: 2)
+        .stroke(AppColours.accentColor, lineWidth: 2)
+        .shadow(color: AppColours.accentColor.opacity(0.2), radius: 4, x: 0, y: 2)
     }
 
 
@@ -541,13 +541,13 @@ extension MemoryLadder
             {
                 Circle()
                     .fill(_isUnlocked ?
-                        (_isCurrent ? AppColors.accentColor :
-                         (_isHovered ? AppColors.accentColor.opacity(0.9) : AppColors.accentColor.opacity(0.7))) :
+                        (_isCurrent ? AppColours.accentColor :
+                         (_isHovered ? AppColours.accentColor.opacity(0.9) : AppColours.accentColor.opacity(0.7))) :
                         Color.secondary.opacity(0.2))
                     .frame(width: 44, height: 44)
-                    .overlay(Circle() .stroke(_isCurrent ? Color.white : (_isHovered ? AppColors.accentColor : Color.secondary.opacity(0.3)), lineWidth: _isCurrent ? 2 : 1))
-                    .shadow(color: _isCurrent ? AppColors.accentColor.opacity(0.3) :
-                            (_isHovered ? AppColors.accentColor.opacity(0.2) : Color.black.opacity(0.1)),
+                    .overlay(Circle() .stroke(_isCurrent ? Color.white : (_isHovered ? AppColours.accentColor : Color.secondary.opacity(0.3)), lineWidth: _isCurrent ? 2 : 1))
+                    .shadow(color: _isCurrent ? AppColours.accentColor.opacity(0.3) :
+                            (_isHovered ? AppColours.accentColor.opacity(0.2) : Color.black.opacity(0.1)),
                             radius: _isCurrent ? 8 : (_isHovered ? 6 : 2),
                             x: 0, y: _isCurrent ? 4 : (_isHovered ? 3 : 1))
 
@@ -555,7 +555,7 @@ extension MemoryLadder
                 {
                     Text("\(level.id)")
                         .font(.system(size: 16, weight: .semibold, design: .rounded))
-                        .foregroundColor(_isCurrent ? .white : AppColors.primaryText)
+                        .foregroundColor(_isCurrent ? .white : AppColours.primaryText)
                 }
                 else
                 {
@@ -594,7 +594,7 @@ extension MemoryLadder
                 {
                     Image(systemName: "brain.head.profile")
                         .font(.system(size: 28, weight: .medium))
-                        .foregroundStyle(AppColors.accentColor)
+                        .foregroundStyle(AppColours.accentColor)
 
                     Text(level.name)
                         .font(.title2.weight(.semibold))
@@ -626,7 +626,7 @@ extension MemoryLadder
 
 
                     ProgressView(value: level.difficulty)
-                        .progressViewStyle(LinearProgressViewStyle(tint: AppColors.accentColor))
+                        .progressViewStyle(LinearProgressViewStyle(tint: AppColours.accentColor))
                         .scaleEffect(x: 1, y: 1.5, anchor: .center)
                 }
 
@@ -675,7 +675,7 @@ extension MemoryLadder
                     .foregroundStyle(.white)
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 12)
-                    .background(ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                            .fill(AppColors.accentColor))
+                    .background(ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                            .fill(AppColours.accentColor))
                 }
                 .buttonStyle(.plain)
 
@@ -691,9 +691,9 @@ extension MemoryLadder
             .padding(.bottom, 20)
         }
         .background(ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)                .fill(.ultraThinMaterial))
-        .overlay(ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)                .stroke(AppColors.strongBorderColor, lineWidth: 1))
+        .overlay(ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)                .stroke(AppColours.strongBorderColor, lineWidth: 1))
         .frame(maxWidth: 420)
-        .shadow(color: AppColors.shadowColor, radius: 20, x: 0, y: 10)
+        .shadow(color: AppColours.shadowColor, radius: 20, x: 0, y: 10)
     }
 
     func detailRow(title: String, value: String, icon: String? = nil) -> some View
@@ -743,7 +743,7 @@ extension MemoryLadder
         {
             Text("Memory Ladder")
                 .font(.headline)
-                .foregroundColor(AppColors.primaryText)
+                .foregroundColor(AppColours.primaryText)
 
             ForEach(LadderLevel.levels.reversed())
             {
@@ -752,7 +752,7 @@ extension MemoryLadder
             }
         }
         .padding()
-        .background(ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true) .fill(AppColors.cardBackground) .stroke(AppColors.borderColor, lineWidth: 1))
+        .background(ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true) .fill(AppColours.cardBackground) .stroke(AppColours.borderColor, lineWidth: 1))
     }
 
     func ladderLevelView(level: LadderLevel) -> some View
@@ -761,19 +761,19 @@ extension MemoryLadder
         {
             Text(level.name)
                 .font(.caption)
-                .foregroundColor(level.id == currentLevel ? AppColors.accentColor : AppColors.secondaryText)
+                .foregroundColor(level.id == currentLevel ? AppColours.accentColor : AppColours.secondaryText)
 
             Spacer()
 
             if level.id == currentLevel
             {
                 Image(systemName: "arrow.right.circle.fill")
-                    .foregroundColor(AppColors.accentColor)
+                    .foregroundColor(AppColours.accentColor)
             }
         }
         .padding(.horizontal, 8)
         .padding(.vertical, 4)
-        .background(ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true) .fill(level.id == currentLevel ? AppColors.accentColor.opacity(0.2) : Color.clear))
+        .background(ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true) .fill(level.id == currentLevel ? AppColours.accentColor.opacity(0.2) : Color.clear))
     }
 
     // MARK: - Top Bar (Matches FlashcardReview Design)
@@ -793,7 +793,7 @@ extension MemoryLadder
             {
                 Image(systemName: "xmark")
                     .font(.system(size: 16, weight: .semibold))
-                    .foregroundStyle((!gameStarted || gameEnded || hasPersistedThisRound) ? AppColors.primaryText : AppColors.primaryText.opacity(0.3))
+                    .foregroundStyle((!gameStarted || gameEnded || hasPersistedThisRound) ? AppColours.primaryText : AppColours.primaryText.opacity(0.3))
                     .frame(width: 34, height: 34)
             }
             .buttonStyle(.plain)
@@ -801,7 +801,7 @@ extension MemoryLadder
 
             Text(set.name)
                 .font(.system(size: 24, weight: .semibold))
-                .foregroundStyle(AppColors.primaryText)
+                .foregroundStyle(AppColours.primaryText)
 
             Spacer()
 
@@ -812,7 +812,7 @@ extension MemoryLadder
                     Text("\(Int(timeRemaining))s")
                         .monospacedDigit()
                         .font(.system(size: 14, weight: .semibold))
-                        .foregroundStyle(timeRemaining <= 5 ? .red : AppColors.accentColor)
+                        .foregroundStyle(timeRemaining <= 5 ? .red : AppColours.accentColor)
                     Text("Time")
                         .font(.caption)
                         .foregroundStyle(.secondary)
@@ -823,7 +823,7 @@ extension MemoryLadder
                     Text("\(Int(roundScore * 100))%")
                         .monospacedDigit()
                         .font(.system(size: 14, weight: .semibold))
-                        .foregroundStyle(AppColors.accentColor)
+                        .foregroundStyle(AppColours.accentColor)
                     Text("Score")
                         .font(.caption)
                         .foregroundStyle(.secondary)
@@ -834,7 +834,7 @@ extension MemoryLadder
                     Text("\(currentCardIndex + 1) / \(orderedBatch.count)")
                         .monospacedDigit()
                         .font(.system(size: 14, weight: .semibold))
-                        .foregroundStyle(AppColors.secondaryText)
+                        .foregroundStyle(AppColours.secondaryText)
                     Text("Progress")
                         .font(.caption)
                         .foregroundStyle(.secondary)
@@ -846,7 +846,7 @@ extension MemoryLadder
                     Text("\(currentLevel)")
                         .monospacedDigit()
                         .font(.system(size: 14, weight: .semibold))
-                        .foregroundStyle(AppColors.accentColor)
+                        .foregroundStyle(AppColours.accentColor)
                     Text("Round")
                         .font(.caption)
                         .foregroundStyle(.secondary)
@@ -867,7 +867,7 @@ extension MemoryLadder
         {
             ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                .fill(Color.clear)
                 .glassEffect(.regular.interactive(), in: .rect(cornerRadius: 22))
-                .overlay(ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                        .stroke(AppColors.borderColor, lineWidth: 1))
+                .overlay(ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                        .stroke(AppColours.borderColor, lineWidth: 1))
             Group
             {
                 if let _currentCard = orderedBatch.indices.contains(currentCardIndex) ? orderedBatch[currentCardIndex] : nil
@@ -901,17 +901,17 @@ extension MemoryLadder
                     {
                         Image(systemName: "rectangle.stack")
                             .font(.system(size: 28, weight: .bold))
-                            .foregroundStyle(AppColors.secondaryText)
+                            .foregroundStyle(AppColours.secondaryText)
                         Text("No cards in this set")
                             .font(.headline.weight(.semibold))
-                            .foregroundStyle(AppColors.tertiaryText)
+                            .foregroundStyle(AppColours.tertiaryText)
                     }
                 }
             }
         }
         .frame(maxWidth: 820)
         .frame(height: 420)
-        .shadow(color: AppColors.textShadowColor, radius: 20, x: 0, y: 12)
+        .shadow(color: AppColours.textShadowColor, radius: 20, x: 0, y: 12)
     }
 
     // MARK: - Answer Options (Quiz-style Multiple Choice)
@@ -941,7 +941,7 @@ extension MemoryLadder
                     ZStack(alignment: .leading)
                     {
                         ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                            .fill(optionBackgroundColor(index: _optionIndex))
-                            .overlay(ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                                    .stroke(AppColors.strongBorderColor, lineWidth: 1))
+                            .overlay(ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                                    .stroke(AppColours.strongBorderColor, lineWidth: 1))
                         HStack(alignment: .top, spacing: 8)
                         {
                             Text(parseSavedMarkupForOptions(_optionText))
@@ -974,11 +974,11 @@ extension MemoryLadder
             {
                 if isAnswerCorrect == true
                 {
-                    return AppColors.correctAnswerBackground
+                    return AppColours.correctAnswerBackground
                 }
                 else
                 {
-                    return AppColors.incorrectAnswerBackground
+                    return AppColours.incorrectAnswerBackground
                 }
             }
             else
@@ -990,13 +990,13 @@ extension MemoryLadder
                                         answerOptions[index] == _currentCard.flashcard.definition
                     if _isCorrectOption
                     {
-                        return AppColors.correctAnswerBackground
+                        return AppColours.correctAnswerBackground
                     }
                 }
-                return AppColors.defaultAnswerBackground
+                return AppColours.defaultAnswerBackground
             }
         }
-        return AppColors.selectedAnswerBackground
+        return AppColours.selectedAnswerBackground
     }
 
     func optionOpacity(index: Int) -> Double
@@ -1026,14 +1026,14 @@ extension MemoryLadder
     // parse saved lightweight markup into an attributed string for display
     private func parseSavedMarkup(_ s: String) -> AttributedString
     {
-        return MarkupParser.parseSavedMarkup(s, defaultFontSize: 28, defaultFontWeight: .regular, defaultTextColor: AppColors.primaryText)
+        return MarkupParser.parseSavedMarkup(s, defaultFontSize: 28, defaultFontWeight: .regular, defaultTextColor: AppColours.primaryText)
     }
 
     // MARK: - Markup parsing for answer options (smaller text)
     // parse saved lightweight markup into an attributed string for answer options
     private func parseSavedMarkupForOptions(_ s: String) -> AttributedString
     {
-        return MarkupParser.parseSavedMarkup(s, defaultFontSize: 16, defaultFontWeight: .regular, defaultTextColor: AppColors.primaryText)
+        return MarkupParser.parseSavedMarkup(s, defaultFontSize: 16, defaultFontWeight: .regular, defaultTextColor: AppColours.primaryText)
     }
 
     // MARK: - Button Styles (Apple Design)
@@ -1047,7 +1047,7 @@ extension MemoryLadder
                 .foregroundStyle(.white)
                 .padding(.vertical, 12)
                 .padding(.horizontal, 16)
-                .background(ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                        .fill(AppColors.accentColor))
+                .background(ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                        .fill(AppColours.accentColor))
                 .scaleEffect(configuration.isPressed ? 0.96 : 1.0)
                 .animation(.easeInOut(duration: 0.1), value: configuration.isPressed)
         }

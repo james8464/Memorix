@@ -79,7 +79,7 @@ final class AchievementsService
 
 
     // check rules after session ends
-    func checkAndUnlock(database: Connection?, userId: Int, setId: Int, mode: String)
+    func checkAndUnlock(database: Connection?, userId: Int, setId: Int, mode: String) //OBJECTIVE AC-5.1
     {
         guard let _database = database
         else
@@ -661,7 +661,7 @@ final class AchievementsService
 
 
     // unlocks achievements
-    func unlockAchievements(database: Connection?, userId: Int, keys: [String])
+    func unlockAchievements(database: Connection?, userId: Int, keys: [String]) //OBJECTIVE AC-5.1
     {
         unlock(database: database, userId: userId, keys: keys)
     }

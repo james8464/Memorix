@@ -5,7 +5,7 @@ import AppKit
 
 // column browser view
 
-struct AllSetsView: View
+struct AllSetsView: View //OBJECTIVE FS-2.1
 {
     @State private var roots: [Node] = []
 
@@ -407,17 +407,17 @@ fileprivate struct ColumnBrowser: View
             .padding(.top, 8)
             .padding(.horizontal, 8)
             .padding(.bottom, 64)
-            .background(ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)                    .fill(.ultraThinMaterial) .shadow( color: AppColors.textShadowColor, radius: 24, x: 0, y: 12)
+            .background(ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)                    .fill(.ultraThinMaterial) .shadow( color: AppColours.textShadowColor, radius: 24, x: 0, y: 12)
             )
             .overlay(
-                ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)                    .stroke(AppColors.borderColor, lineWidth: 1)
+                ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)                    .stroke(AppColours.borderColor, lineWidth: 1)
             )
             .overlay(alignment: .bottom)
             {
                 VStack(spacing: 0)
                 {
                     Rectangle()
-                        .fill(AppColors.dividerColor)
+                        .fill(AppColours.dividerColor)
                         .frame(height: 1)
                     PathBar(selectionPath: selectionPath, onPathItemTapped: { _index in
                         // navigate to the tapped path item by truncating selectionPath
@@ -598,14 +598,14 @@ fileprivate struct ColumnList: View
             {
                 Text(title)
                     .font(.title3.weight(.semibold))
-                    .foregroundStyle(AppColors.primaryText)
+                    .foregroundStyle(AppColours.primaryText)
                 Spacer()
             }
             .padding(.horizontal, 16)
             .padding(.vertical, 12)
             .overlay(
                 Rectangle()
-                    .fill(AppColors.dividerColor)
+                    .fill(AppColours.dividerColor)
                     .frame(height: 1)
                     .frame(maxHeight: .infinity, alignment: .bottom)
             )
@@ -623,7 +623,7 @@ fileprivate struct ColumnList: View
             .listStyle(.plain)
         }
         .padding(.vertical, 8)
-        .background(AppColors.cardBackground.opacity(0.3))
+        .background(AppColours.cardBackground.opacity(0.3))
     }
 }
 
@@ -642,11 +642,11 @@ fileprivate struct ColumnRow: View
         {
             Image(systemName: _isFolder ? "folder" : "rectangle.stack")
                 .font(.system(size: 14, weight: .medium))
-                .foregroundStyle(AppColors.primaryText.opacity(_isSelected ? 1.0 : 0.9))
+                .foregroundStyle(AppColours.primaryText.opacity(_isSelected ? 1.0 : 0.9))
                 .frame(width: 16)
             Text(node.name)
                 .font(.body)
-                .foregroundStyle(AppColors.primaryText.opacity(_isSelected ? 1.0 : 0.95))
+                .foregroundStyle(AppColours.primaryText.opacity(_isSelected ? 1.0 : 0.95))
                 .lineLimit(1)
             
             // show lock icon if item is locked
@@ -654,7 +654,7 @@ fileprivate struct ColumnRow: View
             {
                 Image(systemName: "lock.fill")
                     .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(AppColors.textOpacity70)
+                    .foregroundStyle(AppColours.textOpacity70)
             }
             
             Spacer()
@@ -662,7 +662,7 @@ fileprivate struct ColumnRow: View
             {
                 Image(systemName: "chevron.right")
                     .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(AppColors.textOpacity60)
+                    .foregroundStyle(AppColours.textOpacity60)
             }
         }
         .contentShape(Rectangle())
@@ -828,9 +828,9 @@ fileprivate struct DetailPane: View
                     {
                         Label(_folder.name, systemImage: "folder")
                             .font(.title3.weight(.semibold))
-                            .foregroundStyle(AppColors.primaryText)
+                            .foregroundStyle(AppColours.primaryText)
                         Text("This folder has \(_folder.children.count) item\(_folder.children.count == 1 ? "" : "s").")
-                            .foregroundStyle(AppColors.textOpacity70)
+                            .foregroundStyle(AppColours.textOpacity70)
                         Spacer()
                     }
                     .padding()
@@ -845,12 +845,12 @@ fileprivate struct DetailPane: View
                 {
                     Image(systemName: "rectangle.split.3x1")
                         .font(.system(size: 36))
-                        .foregroundStyle(AppColors.textOpacity75)
+                        .foregroundStyle(AppColours.textOpacity75)
                     Text("Browse your folders and sets")
                         .font(.headline)
-                        .foregroundStyle(AppColors.primaryText)
+                        .foregroundStyle(AppColours.primaryText)
                     Text("Select an item to see details here.")
-                        .foregroundStyle(AppColors.textOpacity75)
+                        .foregroundStyle(AppColours.textOpacity75)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
@@ -858,10 +858,10 @@ fileprivate struct DetailPane: View
         .padding(4)
         .background(
             ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)                .fill(.ultraThinMaterial)
-                .shadow(color: AppColors.textShadowColor, radius: 24, x: 0, y: 16)
+                .shadow(color: AppColours.textShadowColor, radius: 24, x: 0, y: 16)
         )
         .overlay(
-            ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)                .stroke(AppColors.borderColor, lineWidth: 1)
+            ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)                .stroke(AppColours.borderColor, lineWidth: 1)
         )
     }
 }
@@ -886,7 +886,7 @@ fileprivate struct PathBar: View
                 if selectionPath.isEmpty
                 {
                     Label("No selection", systemImage: "rectangle.split.3x1")
-                        .foregroundStyle(AppColors.textOpacity80)
+                        .foregroundStyle(AppColours.textOpacity80)
                 }
                 else
                 {
@@ -909,15 +909,15 @@ fileprivate struct PathBar: View
                         }
                             .foregroundStyle(
                                 _index == selectionPath.count - 1 ?
-                                AppColors.primaryText :
-                                AppColors.textOpacity80
+                                AppColours.primaryText :
+                                AppColours.textOpacity80
                             )
                             .padding(.horizontal, 8)
                             .padding(.vertical, 6)
                             .background(
                                 ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                                    .fill(
                                         _index == selectionPath.count - 1 ?
-                                        AppColors.selectionBackground.opacity(0.5) :
+                                        AppColours.selectionBackground.opacity(0.5) :
                                         Color.clear
                                     )
                             )
@@ -928,7 +928,7 @@ fileprivate struct PathBar: View
                         {
                             Image(systemName: "chevron.right")
                                 .font(.system(size: 10, weight: .semibold))
-                                .foregroundStyle(AppColors.textOpacity50)
+                                .foregroundStyle(AppColours.textOpacity50)
                         }
                     }
                 }
@@ -940,7 +940,7 @@ fileprivate struct PathBar: View
             ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)                .fill(.ultraThinMaterial)
         )
         .overlay(
-            ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true)                .stroke(AppColors.borderColor, lineWidth: 1)
+            ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true)                .stroke(AppColours.borderColor, lineWidth: 1)
         )
     }
 }
@@ -997,7 +997,7 @@ fileprivate struct BottomToolbar: View
                 
                 // divider before security action
                 Rectangle()
-                    .fill(AppColors.dividerColor)
+                    .fill(AppColours.dividerColor)
                     .frame(width: 0.5, height: 20)
                     .padding(.horizontal, 6)
                 
@@ -1013,12 +1013,12 @@ fileprivate struct BottomToolbar: View
             {
                 // Top divider line
                 Rectangle()
-                    .fill(AppColors.dividerColor)
+                    .fill(AppColours.dividerColor)
                     .frame(height: 0.5)
                 
                 // Subtle background
                 Rectangle()
-                    .fill(AppColors.background)
+                    .fill(AppColours.background)
             }
         )
     }
@@ -1178,11 +1178,11 @@ fileprivate struct BottomToolbar: View
                 Text(title)
                     .font(.system(size: 13, weight: .medium))
             }
-            .foregroundStyle(AppColors.primaryText)
+            .foregroundStyle(AppColours.primaryText)
             .padding(.horizontal, 12)
             .padding(.vertical, 6)
             .background(
-                ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                    .fill(_isHovered ? AppColors.cardBackgroundMedium : Color.clear)
+                ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                    .fill(_isHovered ? AppColours.cardBackgroundMedium : Color.clear)
             )
         }
         .buttonStyle(ToolbarTextButtonStyle())
@@ -1221,10 +1221,10 @@ fileprivate struct BottomToolbar: View
         {
             Image(systemName: symbol)
                 .font(.system(size: 15, weight: .medium))
-                .foregroundStyle(_isEnabled ? AppColors.primaryText : AppColors.textOpacity50)
+                .foregroundStyle(_isEnabled ? AppColours.primaryText : AppColours.textOpacity50)
                 .frame(width: 44, height: 44)
                 .background(
-                    ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                        .fill(_isHovered && _isEnabled ? AppColors.cardBackgroundMedium : Color.clear)
+                    ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                        .fill(_isHovered && _isEnabled ? AppColours.cardBackgroundMedium : Color.clear)
                 )
         }
         .buttonStyle(ToolbarIconButtonStyle(isEnabled: _isEnabled, isHovered: _isHovered))

@@ -36,11 +36,11 @@ Memorix is a comprehensive flashcard-based learning application designed to help
 ## 2. Flashcard Set Management
 
 ### 2.1 Set Creation
-    - Create new flashcard sets (name, organize in folders, create nested folder structures)
+    - Create new flashcard sets (name, organise in folders, create nested folder structures)
     - Store sets as JSON files and track set metadata in database
 
-### 2.2 Set Organization
-    - View all sets in a list (organize by folders, sort alphabetically, search by name)
+### 2.2 Set Organisation
+    - View all sets in a list (organise by folders, sort alphabetically, search by name)
     - Manage sets (rename, move between folders, delete, duplicate, copy/paste, combine multiple sets)
 
 ### 2.5 Password Protection
@@ -106,7 +106,7 @@ Memorix is a comprehensive flashcard-based learning application designed to help
     - Present questions from flashcard set (term-to-definition or definition-to-term)
     - Use adaptive card selection based on SM2 spaced repetition data (prioritizes due cards, considers difficulty)
     - Support typed answer input and multiple choice options
-    - Allow customization of quiz options (shuffle, question count, question types)
+    - Allow customisation of quiz options (shuffle, question count, question types)
     - Support media in questions and answers
     - Evaluate typed answers for similarity to correct answer
     - Allow users to accept or reject "almost correct" answers
@@ -132,7 +132,7 @@ Memorix is a comprehensive flashcard-based learning application designed to help
     - Provide multiple choice questions with time limits per level
     - Display timer countdown per card and track response time per question
     - Determine round results (promote, demote, or stay at current level)
-    - Show level progression visualization and level detail sheets
+    - Show level progression visualisation and level detail sheets
     - Track, calculate and display session summary details (highest level reached, session data)
     - Handle backgrounding/pausing
 
@@ -160,7 +160,7 @@ Memorix is a comprehensive flashcard-based learning application designed to help
     - Calculate interval multipliers and clamp ease factors to valid ranges
 
 ### 5.2 Review Scheduling
-    - Schedule cards for review based on intervals (prioritize overdue cards, consider card difficulty)
+    - Schedule cards for review based on intervals (prioritise overdue cards, consider card difficulty)
     - Track last review date and calculate next review date
     - Handle late reviews and adjust intervals for lateness
 
@@ -229,7 +229,7 @@ Memorix is a comprehensive flashcard-based learning application designed to help
     - Provide real-time search results (highlight matches, navigate to results, index searchable content)
 
 ### 8.2 Search Navigation
-    - Display search results in organized list (show context for matches, allow direct navigation to cards/sets)
+    - Display search results in organised list (show context for matches, allow direct navigation to cards/sets)
     - Support keyboard navigation, clear search results, and handle search result selection
 
 ---
@@ -245,19 +245,19 @@ Memorix is a comprehensive flashcard-based learning application designed to help
     - Support split view layout
 
 ### 9.2 Home Screen
-    - Display overview dashboard (recent sets, recommended sets prioritizing due cards, oldest sets)
+    - Display overview dashboard (recent sets, recommended sets prioritising due cards, oldest sets)
     - Display quick access to game modes
     - Show user progress information (streak information, active days, sets with due cards)
-    - Customize home content display
+    - Customise home content display
 
 ### 9.3 Visual Design
     - Support theme options (light, dark, system theme)
     - Use visual effects (glass morphism, liquid glass effects, smooth animations)
-    - Use consistent color scheme, provide visual feedback, and support system appearance changes
+    - Use consistent colour scheme, provide visual feedback, and support system appearance changes
 
 ### 9.4 Responsive Design
     - Adapt to window size (support resizable windows, maintain layout integrity, handle different screen sizes)
-    - Optimize for macOS interface
+    - Optimise for macOS interface
 
 ---
 
@@ -271,7 +271,7 @@ Memorix is a comprehensive flashcard-based learning application designed to help
     - Enable/disable sound effects globally and per game mode (system sounds, quiz, blocks, tic-tac-toe, memory ladder, flashcard review, testing)
 
 ### 10.3 Display Settings
-    - Select theme (light/dark/system) and customize appearance preferences
+    - Select theme (light/dark/system) and customise appearance preferences
     - Choose home content display option
     - Save settings persistently and load on app launch
 
@@ -288,10 +288,10 @@ Memorix is a comprehensive flashcard-based learning application designed to help
     - Enable foreign key constraints and handle database migrations
 
 ### 11.2 File System Management
-    - Store sets as JSON files (organize by user, store media in cache directories)
+    - Store sets as JSON files (organise by user, store media in cache directories)
     - Handle file operations safely (validate file paths, create directories as needed, handle read/write errors)
 
-### 11.3 Data Synchronization
+### 11.3 Data Synchronisation
     - Sync JSON files with database (update database when sets change, maintain data consistency, track file modification times)
     - Handle sync errors gracefully
 
@@ -326,7 +326,7 @@ Memorix is a comprehensive flashcard-based learning application designed to help
 
 ### 14.1 Media Storage
     - Cache media files locally (store in user-specific directories, reference by file path)
-    - Handle media file operations and optimize media loading
+    - Handle media file operations and optimise media loading
 
 ### 14.2 Media Display
     - Display media in flashcard views and game modes (handle missing media gracefully, load asynchronously, cache loaded media)

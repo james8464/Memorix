@@ -16,7 +16,7 @@ extension AllSetsActions
             {
                 return
             }
-            requireUnlockIfLocked(itemType: "set", itemName: _set.name, username: _username)
+            requireUnlockIfLocked(itemType: "set", itemName: _set.name, username: _username) //OBJECTIVE FS-3.3
             {
                 NotificationCenter.default.post(name: .navigateToNewSetRequested, object: _set)
             }

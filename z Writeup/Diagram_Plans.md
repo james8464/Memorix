@@ -26,22 +26,22 @@ Layout
 
 Vertical pipeline with rule evaluation grouped in grey container. Conditional branch at decision point.
 
-Color Coding & Blocks
+Colour Coding & Blocks
 
 Top Section:
 	•	"Study event" → **Green rounded rectangle** (external input)
 		- Contains: game mode icons (quiz, review, blocks, tictactoe) as small badges
-		- Arrow pointing down (gray)
+		- Arrow pointing down (grey)
 
 Middle Section:
 	•	**Grey container** (rounded rectangle with subtle shadow) labeled "Achievement Engine"
 		- Inside: **Large grey rounded rectangle** labeled "Evaluate rules"
 		- Small text: "First session, Perfect score, Session count, Accuracy, Score, Volume, Time, Streak, Variety"
-		- Arrow pointing down from container (gray)
+		- Arrow pointing down from container (grey)
 
 	•	"Gather facts" → **Blue rounded rectangle** (processing)
 		- Contains: SQL query icon
-		- Arrow pointing down (gray)
+		- Arrow pointing down (grey)
 
 Path Split Point:
 	•	"Conditions met?" → **Blue diamond shape** (decision point)
@@ -49,16 +49,16 @@ Path Split Point:
 		- **Two branches:**
 			•	"Yes" branch (left, curves down): continues to unlock
 			•	"No" branch (right, curves down): skips unlock, merges back
-		- Both branches merge below (gray)
+		- Both branches merge below (grey)
 
 Bottom Section:
 	•	"Unlock achievement" → **Purple rounded rectangle** (outcome)
 		- Contains: trophy or badge icon
-		- Arrow pointing down (gray)
+		- Arrow pointing down (grey)
 
 	•	"Update statistics" → **Blue rounded rectangle** (processing)
 		- Contains: chart/graph icon
-		- Arrow pointing down (gray)
+		- Arrow pointing down (grey)
 
 	•	"Display updated UI" → **Purple rounded rectangle** (outcome)
 		- Contains: screen with achievement badge icon
@@ -108,31 +108,31 @@ VISUAL DESIGN
 Layout
 
 
-Horizontal pipeline with SQLite database in center container. Flow left to right, then loops back.
+Horizontal pipeline with SQLite database in centre container. Flow left to right, then loops back.
 
-Color Coding & Blocks
+Colour Coding & Blocks
 
 Left Section:
 	•	"User action" → **Green rounded rectangle** (external input)
 		- Contains: hand tap or edit icon
-		- **Gray arrow** pointing right
+		- **Grey arrow** pointing right
 
 	•	"Format data" → **Blue rounded rectangle** (processing)
 		- Contains: document with gear icon
-		- **Gray arrow** pointing right
+		- **Grey arrow** pointing right
 
-Center Section (Container):
+Centre Section (Container):
 	•	**Grey container** (rounded rectangle with subtle shadow) labeled "SQLite Database"
 		- Inside: **Grey rounded rectangle** with database cylinder icon
 		- **Two arrows:**
-			•	"Write" arrow (gray) pointing into container from left
-			•	"Read" arrow (gray) pointing out of container to right
+			•	"Write" arrow (grey) pointing into container from left
+			•	"Read" arrow (grey) pointing out of container to right
 		- Small text: "Persistent storage"
 
 Right Section:
 	•	"Read updated data" → **Blue rounded rectangle** (processing)
 		- Contains: document with checkmark icon
-		- **Gray arrow** pointing right
+		- **Grey arrow** pointing right
 
 	•	"Return to UI" → **Purple rounded rectangle** (outcome)
 		- Contains: screen or document card icon

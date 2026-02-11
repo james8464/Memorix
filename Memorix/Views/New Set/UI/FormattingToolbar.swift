@@ -1,6 +1,6 @@
 import SwiftUI
 
-struct FormattingToolbar: View
+struct FormattingToolbar: View //OBJECTIVE FC-1.1
 {
     @Binding var boldActionTick: Int
     @Binding var italicActionTick: Int
@@ -24,7 +24,7 @@ struct FormattingToolbar: View
             formatButton("italic") { italicActionTick += 1 }
             formatButton("underline") { underlineActionTick += 1 }
             formatButton("strikethrough") { strikeActionTick += 1 }
-            Divider().overlay(AppColors.dividerColor)
+            Divider().overlay(AppColours.dividerColor)
             formatButton("paintbrush") { showHighlightMenu.toggle() }
                 .popover(isPresented: $showHighlightMenu) { highlightMenu }
             formatButton("paintpalette") { showTextColorMenu.toggle() }
@@ -36,7 +36,7 @@ struct FormattingToolbar: View
         .background(
             ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)
                 .fill(.ultraThinMaterial)
-                .shadow(color: AppColors.textShadowColor, radius: 16, x: 0, y: 8)
+                .shadow(color: AppColours.textShadowColor, radius: 16, x: 0, y: 8)
         )
         .clipShape(ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true))
     }
@@ -84,7 +84,7 @@ struct FormattingToolbar: View
     {
         VStack(alignment: .leading, spacing: 8)
         {
-            Text("Text color").font(.caption).foregroundStyle(.secondary)
+            Text("Text colour").font(.caption).foregroundStyle(.secondary)
             HStack(spacing: 10)
             {
                 ForEach(textColorOptions, id: \.1)
@@ -100,7 +100,7 @@ struct FormattingToolbar: View
                         colorSwatch(option.0)
                     }
                     .buttonStyle(.plain)
-                    .accessibilityLabel(Text("Text color \(option.1)"))
+                    .accessibilityLabel(Text("Text colour \(option.1)"))
                 }
             }
         }
@@ -113,18 +113,18 @@ struct FormattingToolbar: View
         {
             Image(systemName: systemName)
                 .font(.system(size: 16, weight: .semibold))
-                .foregroundStyle(AppColors.textOpacity90)
+                .foregroundStyle(AppColours.textOpacity90)
                 .frame(width: 36, height: 36)
                 .contentShape(ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true))
         }
         .buttonStyle(.plain)
         .background(
             ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)
-                .fill(AppColors.cardBackground)
+                .fill(AppColours.cardBackground)
         )
         .overlay(
             ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)
-                .stroke(AppColors.borderColor, lineWidth: 1)
+                .stroke(AppColours.borderColor, lineWidth: 1)
         )
         .accessibilityLabel(Text(systemName.replacingOccurrences(of: ".", with: " ")))
     }

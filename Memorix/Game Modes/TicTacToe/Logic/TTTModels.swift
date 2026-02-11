@@ -4,7 +4,7 @@ import SwiftUI
 
 // core Game Models
 
-enum TicTacToePlayer: String, CaseIterable
+enum TicTacToePlayer: String, CaseIterable //OBJECTIVE GM-5.1
 {
     case x = "X"
     case o = "O"
@@ -14,10 +14,10 @@ enum TicTacToePlayer: String, CaseIterable
         switch self
         {
         case .x:
-            return AppColors.tttXColor
+            return AppColours.tttXColor
 
         case .o:
-            return AppColors.tttOColor
+            return AppColours.tttOColor
         }
     }
 
@@ -26,10 +26,10 @@ enum TicTacToePlayer: String, CaseIterable
         switch self
         {
         case .x:
-            return AppColors.tttPlayerX
+            return AppColours.tttPlayerX
 
         case .o:
-            return AppColors.tttPlayerO
+            return AppColours.tttPlayerO
         }
     }
 }

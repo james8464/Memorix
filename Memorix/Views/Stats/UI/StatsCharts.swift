@@ -1,7 +1,7 @@
 import SwiftUI
 import Charts
 
-struct ScoreProgressionChart: View
+struct ScoreProgressionChart: View //OBJECTIVE ST-1.1, ST-3.2
 {
     let scores: [Int]
     
@@ -17,7 +17,7 @@ struct ScoreProgressionChart: View
             {
                 Text("Last \(scores.count) sessions")
                     .font(.caption)
-                    .foregroundStyle(AppColors.textOpacity70)
+                    .foregroundStyle(AppColours.textOpacity70)
                 
                 Spacer()
                 
@@ -25,19 +25,19 @@ struct ScoreProgressionChart: View
                 {
                     Text("Range: \(minValue) - \(maxValue)")
                         .font(.caption)
-                        .foregroundStyle(AppColors.textOpacity70)
+                        .foregroundStyle(AppColours.textOpacity70)
                 }
             }
             
             Chart(chartData)
             {
                 LineMark(x: .value("Session", $0.session), y: .value("Score", $0.score))
-                    .foregroundStyle(AppColors.accentColor)
+                    .foregroundStyle(AppColours.accentColor)
                     .lineStyle(StrokeStyle(lineWidth: 2.5, lineCap: .round, lineJoin: .round))
                     .interpolationMethod(.catmullRom)
                 
                 PointMark(x: .value("Session", $0.session), y: .value("Score", $0.score))
-                    .foregroundStyle(AppColors.accentColor)
+                    .foregroundStyle(AppColours.accentColor)
                     .symbolSize(60)
             }
             .chartXAxis
@@ -46,9 +46,9 @@ struct ScoreProgressionChart: View
                 AxisMarks(values: .automatic(desiredCount: desiredCount))
                 {
                     AxisGridLine(stroke: StrokeStyle(lineWidth: 0.5))
-                        .foregroundStyle(AppColors.borderColor.opacity(0.2))
+                        .foregroundStyle(AppColours.borderColor.opacity(0.2))
                     AxisValueLabel()
-                        .foregroundStyle(AppColors.textOpacity70)
+                        .foregroundStyle(AppColours.textOpacity70)
                         .font(.caption2)
                 }
             }
@@ -57,9 +57,9 @@ struct ScoreProgressionChart: View
                 AxisMarks(position: .leading, values: .automatic(desiredCount: 5))
                 {
                     AxisGridLine(stroke: StrokeStyle(lineWidth: 0.5))
-                        .foregroundStyle(AppColors.borderColor.opacity(0.2))
+                        .foregroundStyle(AppColours.borderColor.opacity(0.2))
                     AxisValueLabel()
-                        .foregroundStyle(AppColors.textOpacity70)
+                        .foregroundStyle(AppColours.textOpacity70)
                         .font(.caption2)
                 }
             }
@@ -68,7 +68,7 @@ struct ScoreProgressionChart: View
         .padding(16)
         .background(
             ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)
-                .fill(AppColors.cardBackground.opacity(0.12))
+                .fill(AppColours.cardBackground.opacity(0.12))
                 .glassEffect(.regular, in: .rect(cornerRadius: 20))
         )
     }
@@ -93,7 +93,7 @@ struct AccuracyProgressionChart: View
             {
                 Text("Last \(accuracies.count) sessions")
                     .font(.caption)
-                    .foregroundStyle(AppColors.textOpacity70)
+                    .foregroundStyle(AppColours.textOpacity70)
                 
                 Spacer()
                 
@@ -101,19 +101,19 @@ struct AccuracyProgressionChart: View
                 {
                     Text("Range: \(Int(minValue))% - \(Int(maxValue))%")
                         .font(.caption)
-                        .foregroundStyle(AppColors.textOpacity70)
+                        .foregroundStyle(AppColours.textOpacity70)
                 }
             }
             
             Chart(chartData)
             {
                 LineMark(x: .value("Session", $0.session), y: .value("Accuracy", $0.accuracy))
-                    .foregroundStyle(AppColors.accentColor)
+                    .foregroundStyle(AppColours.accentColor)
                     .lineStyle(StrokeStyle(lineWidth: 2.5, lineCap: .round, lineJoin: .round))
                     .interpolationMethod(.catmullRom)
                 
                 PointMark(x: .value("Session", $0.session), y: .value("Accuracy", $0.accuracy))
-                    .foregroundStyle(AppColors.accentColor)
+                    .foregroundStyle(AppColours.accentColor)
                     .symbolSize(60)
             }
             .chartXAxis
@@ -122,9 +122,9 @@ struct AccuracyProgressionChart: View
                 AxisMarks(values: .automatic(desiredCount: desiredCount))
                 {
                     AxisGridLine(stroke: StrokeStyle(lineWidth: 0.5))
-                        .foregroundStyle(AppColors.borderColor.opacity(0.2))
+                        .foregroundStyle(AppColours.borderColor.opacity(0.2))
                     AxisValueLabel()
-                        .foregroundStyle(AppColors.textOpacity70)
+                        .foregroundStyle(AppColours.textOpacity70)
                         .font(.caption2)
                 }
             }
@@ -133,17 +133,17 @@ struct AccuracyProgressionChart: View
                 AxisMarks(position: .leading, values: .automatic(desiredCount: 5))
                 {
                     AxisGridLine(stroke: StrokeStyle(lineWidth: 0.5))
-                        .foregroundStyle(AppColors.borderColor.opacity(0.2))
+                        .foregroundStyle(AppColours.borderColor.opacity(0.2))
                     if let doubleValue = $0.as(Double.self)
                     {
                         AxisValueLabel("\(Int(doubleValue))%")
-                            .foregroundStyle(AppColors.textOpacity70)
+                            .foregroundStyle(AppColours.textOpacity70)
                             .font(.caption2)
                     }
                     else
                     {
                         AxisValueLabel()
-                            .foregroundStyle(AppColors.textOpacity70)
+                            .foregroundStyle(AppColours.textOpacity70)
                             .font(.caption2)
                     }
                 }
@@ -154,7 +154,7 @@ struct AccuracyProgressionChart: View
         .padding(16)
         .background(
             ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)
-                .fill(AppColors.cardBackground.opacity(0.12))
+                .fill(AppColours.cardBackground.opacity(0.12))
                 .glassEffect(.regular, in: .rect(cornerRadius: 20))
         )
     }
@@ -179,21 +179,21 @@ struct AccuracyTrendChart: View
         {
             Text("Accuracy Over Time")
                 .font(.headline)
-                .foregroundStyle(AppColors.primaryText)
+                .foregroundStyle(AppColours.primaryText)
             
             Chart(chartData)
             {
                 AreaMark(x: .value("Date", $0.date, unit: .day), y: .value("Accuracy", $0.accuracy))
-                    .foregroundStyle(LinearGradient(colors: [AppColors.accentColor.opacity(0.3), AppColors.accentColor.opacity(0.05)], startPoint: .top, endPoint: .bottom))
+                    .foregroundStyle(LinearGradient(colors: [AppColours.accentColor.opacity(0.3), AppColours.accentColor.opacity(0.05)], startPoint: .top, endPoint: .bottom))
                     .interpolationMethod(.catmullRom)
                 
                 LineMark(x: .value("Date", $0.date, unit: .day), y: .value("Accuracy", $0.accuracy))
-                    .foregroundStyle(AppColors.accentColor)
+                    .foregroundStyle(AppColours.accentColor)
                     .lineStyle(StrokeStyle(lineWidth: 2.5, lineCap: .round, lineJoin: .round))
                     .interpolationMethod(.catmullRom)
                 
                 PointMark(x: .value("Date", $0.date, unit: .day), y: .value("Accuracy", $0.accuracy))
-                    .foregroundStyle(AppColors.accentColor)
+                    .foregroundStyle(AppColours.accentColor)
                     .symbolSize(50)
             }
             .chartXAxis
@@ -202,9 +202,9 @@ struct AccuracyTrendChart: View
                 AxisMarks(values: .stride(by: .day, count: strideCount))
                 {
                     AxisGridLine(stroke: StrokeStyle(lineWidth: 0.5))
-                        .foregroundStyle(AppColors.borderColor.opacity(0.2))
+                        .foregroundStyle(AppColours.borderColor.opacity(0.2))
                     AxisValueLabel(format: .dateTime.month().day())
-                        .foregroundStyle(AppColors.textOpacity70)
+                        .foregroundStyle(AppColours.textOpacity70)
                         .font(.caption2)
                 }
             }
@@ -213,10 +213,10 @@ struct AccuracyTrendChart: View
                 AxisMarks(position: .leading, values: .automatic(desiredCount: 5))
                 {
                     AxisGridLine(stroke: StrokeStyle(lineWidth: 0.5))
-                        .foregroundStyle(AppColors.borderColor.opacity(0.2))
+                        .foregroundStyle(AppColours.borderColor.opacity(0.2))
                     if let doubleValue = $0.as(Double.self) {
                         AxisValueLabel("\(Int(doubleValue * 100))%")
-                            .foregroundStyle(AppColors.textOpacity70)
+                            .foregroundStyle(AppColours.textOpacity70)
                             .font(.caption2)
                     }
                 }
@@ -226,7 +226,7 @@ struct AccuracyTrendChart: View
         .padding(16)
         .background(
             ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)
-                .fill(AppColors.cardBackground.opacity(0.12))
+                .fill(AppColours.cardBackground.opacity(0.12))
                 .glassEffect(.regular, in: .rect(cornerRadius: 20))
         )
     }
@@ -252,7 +252,7 @@ struct PerformanceComparisonChart: View
         {
             Text("Performance by Category")
                 .font(.headline)
-                .foregroundStyle(AppColors.primaryText)
+                .foregroundStyle(AppColours.primaryText)
             
             Chart(chartData)
             {
@@ -265,9 +265,9 @@ struct PerformanceComparisonChart: View
                 AxisMarks
                 {
                     AxisGridLine(stroke: StrokeStyle(lineWidth: 0.5))
-                        .foregroundStyle(AppColors.borderColor.opacity(0.2))
+                        .foregroundStyle(AppColours.borderColor.opacity(0.2))
                     AxisValueLabel()
-                        .foregroundStyle(AppColors.textOpacity70)
+                        .foregroundStyle(AppColours.textOpacity70)
                         .font(.caption2)
                 }
             }
@@ -276,9 +276,9 @@ struct PerformanceComparisonChart: View
                 AxisMarks(position: .leading, values: .automatic(desiredCount: 5))
                 {
                     AxisGridLine(stroke: StrokeStyle(lineWidth: 0.5))
-                        .foregroundStyle(AppColors.borderColor.opacity(0.2))
+                        .foregroundStyle(AppColours.borderColor.opacity(0.2))
                     AxisValueLabel()
-                        .foregroundStyle(AppColors.textOpacity70)
+                        .foregroundStyle(AppColours.textOpacity70)
                         .font(.caption2)
                 }
             }
@@ -287,7 +287,7 @@ struct PerformanceComparisonChart: View
         .padding(16)
         .background(
             ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)
-                .fill(AppColors.cardBackground.opacity(0.12))
+                .fill(AppColours.cardBackground.opacity(0.12))
                 .glassEffect(.regular, in: .rect(cornerRadius: 20))
         )
     }
@@ -313,12 +313,12 @@ struct QuestionsOverTimeChart: View
         {
             Text("Questions Over Time")
                 .font(.headline)
-                .foregroundStyle(AppColors.primaryText)
+                .foregroundStyle(AppColours.primaryText)
             
             Chart(chartData)
             {
                 BarMark(x: .value("Date", $0.date, unit: .day), y: .value("Questions", $0.count))
-                    .foregroundStyle(AppColors.accentColor)
+                    .foregroundStyle(AppColours.accentColor)
                     .cornerRadius(4)
             }
             .chartXAxis
@@ -327,9 +327,9 @@ struct QuestionsOverTimeChart: View
                 AxisMarks(values: .stride(by: .day, count: strideCount))
                 {
                     AxisGridLine(stroke: StrokeStyle(lineWidth: 0.5))
-                        .foregroundStyle(AppColors.borderColor.opacity(0.2))
+                        .foregroundStyle(AppColours.borderColor.opacity(0.2))
                     AxisValueLabel(format: .dateTime.month().day())
-                        .foregroundStyle(AppColors.textOpacity70)
+                        .foregroundStyle(AppColours.textOpacity70)
                         .font(.caption2)
                 }
             }
@@ -338,9 +338,9 @@ struct QuestionsOverTimeChart: View
                 AxisMarks(position: .leading, values: .automatic(desiredCount: 5))
                 {
                     AxisGridLine(stroke: StrokeStyle(lineWidth: 0.5))
-                        .foregroundStyle(AppColors.borderColor.opacity(0.2))
+                        .foregroundStyle(AppColours.borderColor.opacity(0.2))
                     AxisValueLabel()
-                        .foregroundStyle(AppColors.textOpacity70)
+                        .foregroundStyle(AppColours.textOpacity70)
                         .font(.caption2)
                 }
             }
@@ -349,7 +349,7 @@ struct QuestionsOverTimeChart: View
         .padding(16)
         .background(
             ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)
-                .fill(AppColors.cardBackground.opacity(0.12))
+                .fill(AppColours.cardBackground.opacity(0.12))
                 .glassEffect(.regular, in: .rect(cornerRadius: 20))
         )
     }

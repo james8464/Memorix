@@ -2,10 +2,10 @@ import SwiftUI
 
 import Foundation
 
-struct UnifiedStatsView: View
+struct UnifiedStatsView: View //OBJECTIVE ST-3.5, ST-4.1
 {
     @State private var selectedTab: GameModeTab = .flashcardReview
-    @State private var selectedSetId: Int? = nil
+    @State private var selectedSetId: Int? = nil //OBJECTIVE ST-3.4
     @State private var availableSets: [FlashcardSetInfo] = []
     @State private var isLoadingSets = true
     
@@ -102,7 +102,7 @@ private struct SetPickerPill: View
     {
         HStack(spacing: 8)
         {
-            Image(systemName: "square.stack.3d.up").font(.headline).foregroundColor(AppColors.textOpacity85)
+            Image(systemName: "square.stack.3d.up").font(.headline).foregroundColor(AppColours.textOpacity85)
             
             let animatedSelection = Binding<Int?>(get: { selectedSetId }, set: { newValue in withAnimation(.easeInOut(duration: 0.22)) { selectedSetId = newValue } })
             
@@ -119,7 +119,7 @@ private struct SetPickerPill: View
             
             if isLoading
             {
-                ProgressView().controlSize(.small).tint(AppColors.textOpacity85)
+                ProgressView().controlSize(.small).tint(AppColours.textOpacity85)
             }
         }
         .padding(.vertical, 8)
@@ -130,7 +130,7 @@ private struct SetPickerPill: View
         )
         .overlay(
             Capsule(style: .continuous)
-                .stroke(AppColors.borderColor, lineWidth: 1)
+                .stroke(AppColours.borderColor, lineWidth: 1)
         )
     }
 }
@@ -155,14 +155,14 @@ private struct LiquidGlassTabBar: View
                     .fill(.ultraThinMaterial)
                     .overlay(
                         Capsule(style: .continuous)
-                            .stroke(AppColors.borderColor, lineWidth: 1)
+                            .stroke(AppColours.borderColor, lineWidth: 1)
                     )
                 
                 Capsule(style: .continuous)
-                    .fill(AppColors.accentColorLight)
+                    .fill(AppColours.accentColorLight)
                     .frame(width: segment - 8, height: 32)
                     .offset(x: 6 + index * segment)
-                    .shadow(color: AppColors.accentColor.opacity(0.12), radius: 8, x: 0, y: 2)
+                    .shadow(color: AppColours.accentColor.opacity(0.12), radius: 8, x: 0, y: 2)
                     .animation(.interpolatingSpring(stiffness: 220, damping: 24), value: selection)
                 
                 HStack(spacing: 0)
@@ -178,7 +178,7 @@ private struct LiquidGlassTabBar: View
                             }
                             .frame(width: segment, height: 44)
                             .contentShape(Rectangle())
-                            .foregroundColor(selection == tab ? AppColors.accentColor : AppColors.textOpacity85)
+                            .foregroundColor(selection == tab ? AppColours.accentColor : AppColours.textOpacity85)
                         }
                         .buttonStyle(.plain)
                     }

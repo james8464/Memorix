@@ -3,7 +3,7 @@
 import SwiftUI
 import Foundation
 
-struct QuizStatsView: View
+struct QuizStatsView: View //OBJECTIVE ST-1.1
 {
     let selectedSetId: Int?
     @StateObject private var viewModel: QuizStatsViewModel
@@ -68,15 +68,15 @@ struct QuizStatsView: View
                                                     Text("\(_session.questionsTotal) questions")
                                                         .font(.headline)
                                                         .fontWeight(.semibold)
-                                                        .foregroundColor(AppColors.primaryText)
+                                                        .foregroundColor(AppColours.primaryText)
                                                     Text(DateFormatter.shortDateTime.string(from: _session.sessionDate))
                                                         .font(.caption)
-                                                        .foregroundColor(AppColors.textOpacity70)
+                                                        .foregroundColor(AppColours.textOpacity70)
                                                 }
                                                 Spacer()
                                                 Text(sessionAccuracyText(for: _session))
                                                     .font(.caption)
-                                                    .foregroundColor(AppColors.textOpacity70)
+                                                    .foregroundColor(AppColours.textOpacity70)
                                             }
                                             .padding()
                                             .background(
@@ -85,7 +85,7 @@ struct QuizStatsView: View
                                             )
                                             .overlay(
                                                 ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)
-                                                    .stroke(AppColors.borderColor, lineWidth: 1)
+                                                    .stroke(AppColours.borderColor, lineWidth: 1)
                                             )
                                         }
                                         .buttonStyle(SessionRowButtonStyle())
@@ -245,7 +245,7 @@ struct QuizSessionDetailView: View
                 Text("Session Information")
                     .font(.title3)
                     .fontWeight(.semibold)
-                    .foregroundColor(AppColors.primaryText)
+                    .foregroundColor(AppColours.primaryText)
                     .padding(.horizontal)
 
                 VStack(alignment: .leading, spacing: 12)
@@ -267,7 +267,7 @@ struct QuizSessionDetailView: View
                 )
                 .overlay(
                     ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)
-                        .stroke(AppColors.borderColor, lineWidth: 1)
+                        .stroke(AppColours.borderColor, lineWidth: 1)
                 )
                 .padding(.horizontal)
             }
@@ -286,14 +286,14 @@ struct QuizSessionDetailView: View
                 Text(label)
                     .font(.subheadline)
                     .fontWeight(.medium)
-                    .foregroundColor(AppColors.textOpacity85)
+                    .foregroundColor(AppColours.textOpacity85)
                     .frame(width: 140, alignment: .leading)
 
                 Spacer()
 
                 Text(value)
                     .font(.subheadline)
-                    .foregroundColor(AppColors.primaryText)
+                    .foregroundColor(AppColours.primaryText)
             }
         }
     }

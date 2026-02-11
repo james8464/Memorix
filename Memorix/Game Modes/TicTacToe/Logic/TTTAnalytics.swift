@@ -1,7 +1,7 @@
 import Foundation
 import SwiftUI
 
-struct TTTAnalyticsData
+struct TTTAnalyticsData //OBJECTIVE GM-5.1
 {
     let totalSessions: Int
     let totalGames: Int

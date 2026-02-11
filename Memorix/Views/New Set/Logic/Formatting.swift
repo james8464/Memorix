@@ -1,6 +1,6 @@
 import SwiftUI
 
-extension NewSetViewModel
+extension NewSetViewModel //OBJECTIVE FC-1.1
 {
     // applies default editor formatting
     func applyEditorDefaults(_ a: AttributedString) -> AttributedString
@@ -22,7 +22,7 @@ extension NewSetViewModel
         return _out
     }
 
-    // normalizes all drafts
+    // normalises all drafts
     func applyDefaultsToAllDrafts()
     {
         var _newDrafts: [CardDraft] = []

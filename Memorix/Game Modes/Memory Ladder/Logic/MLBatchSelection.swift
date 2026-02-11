@@ -3,7 +3,7 @@ import SwiftUI
 import SQLite
 
 
-extension MemoryLadder
+extension MemoryLadder //OBJECTIVE GM-4.1
 {
     // processes start game
     func startGame()
@@ -428,7 +428,7 @@ extension MemoryLadder
 
 
     // processes score and select cards with fallback
-    private func scoreAndSelectCardsWithFallback(requestedCount: Int) -> ([ScoredCard], Int)
+    private func scoreAndSelectCardsWithFallback(requestedCount: Int) -> ([ScoredCard], Int) //OBJECTIVE GM-4.2
     {
         // builds a scored list for every available card
         var _scoredCards: [ScoredCard] = []

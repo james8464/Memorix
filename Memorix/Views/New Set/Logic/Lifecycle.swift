@@ -1,6 +1,6 @@
 import Foundation
 
-extension NewSetViewModel
+extension NewSetViewModel //OBJECTIVE FC-1.1
 {
     // processes setup when the view appears
     func onAppear()
@@ -40,7 +40,7 @@ extension NewSetViewModel
         }
         else
         {
-            initializeDraftIfNeeded()
+            initialiseDraftIfNeeded()
         }
     }
 

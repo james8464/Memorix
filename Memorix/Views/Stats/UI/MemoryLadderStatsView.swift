@@ -2,7 +2,7 @@ import SwiftUI
 import Foundation
 import SQLite
 
-struct MemoryLadderStatsView: SwiftUI.View
+struct MemoryLadderStatsView: SwiftUI.View //OBJECTIVE ST-1.1
 {
     let selectedSetId: Int?
 
@@ -49,14 +49,14 @@ struct MemoryLadderStatsView: SwiftUI.View
                             {
                                 VStack(alignment: .leading, spacing: 6)
                                 {
-                                    Text("Highest Level").font(.headline).foregroundColor(AppColors.textOpacity70)
+                                    Text("Highest Level").font(.headline).foregroundColor(AppColours.textOpacity70)
                                     Text("Level \(_data.highestLevelReached)").font(.system(size: 32, weight: .bold)).foregroundColor(.yellow)
                                 }
                                 Spacer()
                                 VStack(alignment: .trailing, spacing: 6)
                                 {
-                                    Text("Average Level").font(.headline).foregroundColor(AppColors.textOpacity70)
-                                    Text(String(format: "%.1f", _data.averageLevel)).font(.title3.weight(.semibold)).foregroundColor(AppColors.primaryText)
+                                    Text("Average Level").font(.headline).foregroundColor(AppColours.textOpacity70)
+                                    Text(String(format: "%.1f", _data.averageLevel)).font(.title3.weight(.semibold)).foregroundColor(AppColours.primaryText)
                                 }
                             }
                         }
@@ -139,23 +139,23 @@ struct MLSessionRowView: SwiftUI.View
     {
         HStack {
             VStack(alignment: .leading, spacing: 4) {
-                Text("Level \(session.highestLevel)").font(.headline).fontWeight(.semibold).foregroundColor(AppColors.primaryText)
-                Text(dateFormatter.string(from: session.sessionDate)).font(.caption).foregroundColor(AppColors.textOpacity70)
+                Text("Level \(session.highestLevel)").font(.headline).fontWeight(.semibold).foregroundColor(AppColours.primaryText)
+                Text(dateFormatter.string(from: session.sessionDate)).font(.caption).foregroundColor(AppColours.textOpacity70)
             }
             Spacer()
             VStack(alignment: .trailing, spacing: 4) {
                 HStack(spacing: 12) {
-                    Label("\(session.totalRounds)", systemImage: "arrow.counterclockwise").font(.caption).foregroundColor(AppColors.textOpacity70)
-                    Label(String(format: "%.0f", session.totalScore), systemImage: "star").font(.caption).foregroundColor(AppColors.textOpacity70)
+                    Label("\(session.totalRounds)", systemImage: "arrow.counterclockwise").font(.caption).foregroundColor(AppColours.textOpacity70)
+                    Label(String(format: "%.0f", session.totalScore), systemImage: "star").font(.caption).foregroundColor(AppColours.textOpacity70)
                 }
                 if let duration = session.duration {
-                    Text(durationFormatter.string(from: duration) ?? "").font(.caption2).foregroundColor(AppColors.textOpacity70)
+                    Text(durationFormatter.string(from: duration) ?? "").font(.caption2).foregroundColor(AppColours.textOpacity70)
                 }
             }
         }
         .padding()
         .background(ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true).fill(.ultraThinMaterial))
-        .overlay(ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true).stroke(AppColors.borderColor, lineWidth: 1))
+        .overlay(ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true).stroke(AppColours.borderColor, lineWidth: 1))
     }
 }
 
@@ -169,11 +169,11 @@ struct MLSessionDetailView: SwiftUI.View
     {
         SessionDetailContainer(title: "Memory Ladder Session Details", isPresented: $isPresented) {
             HStack {
-                Text("Session ID: \(session.sessionId)").font(.subheadline).foregroundColor(AppColors.textOpacity70)
+                Text("Session ID: \(session.sessionId)").font(.subheadline).foregroundColor(AppColours.textOpacity70)
             }
             .padding(.horizontal).padding(.top, 8)
             VStack(alignment: .leading, spacing: 12) {
-                Text("Performance").font(.title3).fontWeight(.semibold).foregroundColor(AppColors.primaryText).padding(.horizontal)
+                Text("Performance").font(.title3).fontWeight(.semibold).foregroundColor(AppColours.primaryText).padding(.horizontal)
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: 2), spacing: 12) {
                     MetricCard(title: "Highest Level", value: "\(session.highestLevel)", color: .purple)
                     MetricCard(title: "Total Rounds", value: "\(session.totalRounds)", color: .blue)
@@ -183,7 +183,7 @@ struct MLSessionDetailView: SwiftUI.View
                 .padding(.horizontal)
             }
             VStack(alignment: .leading, spacing: 12) {
-                Text("Session Info").font(.title3).fontWeight(.semibold).foregroundColor(AppColors.primaryText).padding(.horizontal)
+                Text("Session Info").font(.title3).fontWeight(.semibold).foregroundColor(AppColours.primaryText).padding(.horizontal)
                 VStack(alignment: .leading, spacing: 12) {
                     InfoRow(label: "Started", value: dateFormatter.string(from: session.startDate))
                     InfoRow(label: "Ended", value: session.endDate.map(dateFormatter.string) ?? "In Progress")
@@ -194,19 +194,19 @@ struct MLSessionDetailView: SwiftUI.View
                 }
                 .padding()
                 .background(ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true).fill(.ultraThinMaterial))
-                .overlay(ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true).stroke(AppColors.borderColor, lineWidth: 1))
+                .overlay(ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true).stroke(AppColours.borderColor, lineWidth: 1))
                 .padding(.horizontal)
             }
             if !session.rounds.isEmpty {
                 VStack(alignment: .leading, spacing: 12) {
-                    Text("Rounds (\(session.rounds.count))").font(.title3).fontWeight(.semibold).foregroundColor(AppColors.primaryText).padding(.horizontal)
+                    Text("Rounds (\(session.rounds.count))").font(.title3).fontWeight(.semibold).foregroundColor(AppColours.primaryText).padding(.horizontal)
                     ForEach(session.rounds, id: \.roundId) { round in
                         RoundRowView(round: round).padding(.horizontal)
                     }
                 }
             }
         }
-        .background(AppColors.background)
+        .background(AppColours.background)
     }
 
     private let dateFormatter: DateFormatter = {
@@ -226,13 +226,13 @@ fileprivate struct MetricCard: SwiftUI.View
     var body: some SwiftUI.View
     {
         VStack(alignment: .leading, spacing: 4) {
-            Text(title).font(.caption).foregroundColor(AppColors.textOpacity70)
+            Text(title).font(.caption).foregroundColor(AppColours.textOpacity70)
             Text(value).font(.title2).fontWeight(.bold).foregroundColor(color)
         }
         .padding()
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true).fill(Color.clear).glassEffect(.regular, in: .rect(cornerRadius: 20)))
-        .overlay(ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true).stroke(AppColors.borderColor, lineWidth: 1))
+        .overlay(ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true).stroke(AppColours.borderColor, lineWidth: 1))
     }
 }
 
@@ -242,9 +242,9 @@ fileprivate struct InfoRow: SwiftUI.View {
     let value: String
     var body: some SwiftUI.View {
         HStack {
-            Text(label).font(.subheadline).fontWeight(.medium).foregroundColor(AppColors.textOpacity85).frame(width: 100, alignment: .leading)
+            Text(label).font(.subheadline).fontWeight(.medium).foregroundColor(AppColours.textOpacity85).frame(width: 100, alignment: .leading)
             Spacer()
-            Text(value).font(.subheadline).foregroundColor(AppColors.primaryText)
+            Text(value).font(.subheadline).foregroundColor(AppColours.primaryText)
         }
     }
 }
@@ -255,19 +255,19 @@ fileprivate struct RoundRowView: SwiftUI.View {
     var body: some SwiftUI.View {
         HStack {
             VStack(alignment: .leading, spacing: 4) {
-                Text("Round \(round.roundId)").font(.subheadline).fontWeight(.medium).foregroundColor(AppColors.primaryText)
+                Text("Round \(round.roundId)").font(.subheadline).fontWeight(.medium).foregroundColor(AppColours.primaryText)
                 Text("Level: \(round.level) • Accuracy: \(String(format: "%.1f%%", round.accuracy * 100))")
                     .font(.caption)
-                    .foregroundColor(round.accuracy >= 0.8 ? AppColors.successColor : round.accuracy >= 0.6 ? AppColors.warningColor : AppColors.errorColor)
+                    .foregroundColor(round.accuracy >= 0.8 ? AppColours.successColor : round.accuracy >= 0.6 ? AppColours.warningColor : AppColours.errorColor)
             }
             Spacer()
             if let duration = round.duration {
-                Text(durationFormatter.string(from: duration) ?? "").font(.caption).foregroundColor(AppColors.textOpacity70)
+                Text(durationFormatter.string(from: duration) ?? "").font(.caption).foregroundColor(AppColours.textOpacity70)
             }
         }
         .padding()
         .background(ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true).fill(.ultraThinMaterial))
-        .overlay(ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true).stroke(AppColors.borderColor, lineWidth: 1))
+        .overlay(ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true).stroke(AppColours.borderColor, lineWidth: 1))
     }
     private var durationFormatter: DateComponentsFormatter {
         let f = DateComponentsFormatter(); f.allowedUnits = [.minute, .second]; f.unitsStyle = .abbreviated; return f

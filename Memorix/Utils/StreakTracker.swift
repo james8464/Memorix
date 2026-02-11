@@ -12,7 +12,7 @@ public final class StreakTracker
     }
 
     // get current streak for user
-    public func getStreak(userId: Int) -> Int
+    public func getStreak(userId: Int) -> Int //OBJECTIVE SK-1.1
     {
         // open database
         guard let _database = openDatabase()
@@ -64,7 +64,7 @@ public final class StreakTracker
     }
 
     // get days with completed sessions
-    private func getActiveDays(userId: Int, database: Connection) -> Set<String>
+    private func getActiveDays(userId: Int, database: Connection) -> Set<String> //OBJECTIVE SK-1.2
     {
         var _activeDays = Set<String>()
 
@@ -114,7 +114,7 @@ public final class StreakTracker
     }
 
     // calculate consecutive day streak
-    private func calculateConsecutiveDays(from activeDays: Set<String>) -> Int
+    private func calculateConsecutiveDays(from activeDays: Set<String>) -> Int //OBJECTIVE SK-1.1
     {
         if activeDays.isEmpty
         {

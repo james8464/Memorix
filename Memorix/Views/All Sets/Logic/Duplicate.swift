@@ -7,7 +7,7 @@ import SQLite
 extension AllSetsActions
 {
     // processes duplicate
-    static func duplicate(_ node: Node)
+    static func duplicate(_ node: Node) //OBJECTIVE FS-2.6
     {
         guard let _root = resolveUserRoot() else
         {
@@ -138,9 +138,15 @@ extension AllSetsActions
         var _n = _startIndex
         while true
         {
-            let _candidateBase = (_n == 1)
-                ? "\(_rootBase) copy"
-                : "\(_rootBase) copy\(_n)"
+            let _candidateBase: String
+            if _n == 1
+            {
+                _candidateBase = "\(_rootBase) copy"
+            }
+            else
+            {
+                _candidateBase = "\(_rootBase) copy\(_n)"
+            }
             let _candidateUrl: URL
             if isDirectory
             {

@@ -3,7 +3,7 @@ import Combine
 import SQLite
 
 // manages quiz statistics and analytics state
-final class QuizStatsViewModel: ObservableObject
+final class QuizStatsViewModel: ObservableObject //OBJECTIVE ST-1.1
 {
     // stores analytics values shown in the ui
     @Published var analyticsData: QuizAnalyticsData?

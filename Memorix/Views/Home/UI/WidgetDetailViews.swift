@@ -20,7 +20,7 @@ struct AchievementInfo
 }
 
 
-struct StreakDetailView: SwiftUI.View
+struct StreakDetailView: SwiftUI.View //OBJECTIVE SK-1.3
 {
     let activeDays: Set<String>
     let streak: Int
@@ -31,14 +31,14 @@ struct StreakDetailView: SwiftUI.View
     {
         ZStack(alignment: .topTrailing)
         {
-            AppColors.background
+            AppColours.background
                 .ignoresSafeArea()
             
             ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)
                 .fill(.ultraThinMaterial)
                 .overlay(
                     ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)
-                        .stroke(AppColors.borderColor, lineWidth: 1)
+                        .stroke(AppColours.borderColor, lineWidth: 1)
                 )
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             
@@ -54,12 +54,12 @@ struct StreakDetailView: SwiftUI.View
                         {
                             Text("\(streak)")
                                 .font(.system(size: 64, weight: .bold, design: .rounded))
-                                .foregroundStyle(streak > 0 ? .red : AppColors.textOpacity60)
+                                .foregroundStyle(streak > 0 ? .red : AppColours.textOpacity60)
                             
                             Text(streak == 1 ? "Day Streak" : "Days Streak")
                                 .font(.title3)
                                 .fontWeight(.medium)
-                                .foregroundStyle(AppColors.textOpacity70)
+                                .foregroundStyle(AppColours.textOpacity70)
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                         
@@ -68,12 +68,12 @@ struct StreakDetailView: SwiftUI.View
                         {
                             Text("\(activeDays.count)")
                                 .font(.system(size: 64, weight: .bold, design: .rounded))
-                                .foregroundStyle(AppColors.accentColor)
+                                .foregroundStyle(AppColours.accentColor)
                             
                             Text("Total Active Days")
                                 .font(.title3)
                                 .fontWeight(.medium)
-                                .foregroundStyle(AppColors.textOpacity70)
+                                .foregroundStyle(AppColours.textOpacity70)
                         }
                         .frame(maxWidth: .infinity, alignment: .trailing)
                     }
@@ -87,7 +87,7 @@ struct StreakDetailView: SwiftUI.View
                         Text("Activity Calendar")
                             .font(.title2)
                             .fontWeight(.semibold)
-                            .foregroundStyle(AppColors.primaryText)
+                            .foregroundStyle(AppColours.primaryText)
                         
                         CalendarView(activeDays: activeDays)
                     }
@@ -100,17 +100,17 @@ struct StreakDetailView: SwiftUI.View
             Button(action: { dismiss() })
             {
                 Image(systemName: "xmark")
-                    .foregroundStyle(AppColors.textOpacity85)
+                    .foregroundStyle(AppColours.textOpacity85)
                     .font(.system(size: 16, weight: .semibold))
                     .frame(width: 28, height: 28)
                     .background(
                         Circle()
-                            .fill(AppColors.cardBackgroundLight)
+                            .fill(AppColours.cardBackgroundLight)
                             .glassEffect(.regular, in: .circle)
                     )
                     .overlay(
                         Circle()
-                            .stroke(AppColors.borderColor, lineWidth: 1)
+                            .stroke(AppColours.borderColor, lineWidth: 1)
                     )
             }
             .buttonStyle(.plain)
@@ -148,7 +148,7 @@ private struct CalendarView: SwiftUI.View
                 {
                     Text(formatMonthHeader(_monthKey))
                         .font(.system(size: 18, weight: .semibold))
-                        .foregroundStyle(AppColors.primaryText)
+                        .foregroundStyle(AppColours.primaryText)
                     
                     Spacer()
                 }
@@ -161,7 +161,7 @@ private struct CalendarView: SwiftUI.View
                     { index, day in
                             Text(day)
                             .font(.system(size: 12, weight: .semibold))
-                            .foregroundStyle(AppColors.textOpacity80)
+                            .foregroundStyle(AppColours.textOpacity80)
                                 .frame(maxWidth: .infinity)
                             .padding(.vertical, 2)
                     }
@@ -182,7 +182,7 @@ private struct CalendarView: SwiftUI.View
                 ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                .fill(Color.clear)
                     .glassEffect(.regular, in: .rect(cornerRadius: 20))
                 .overlay(
-                        ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                        .stroke(AppColors.borderColor, lineWidth: 1)
+                        ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                        .stroke(AppColours.borderColor, lineWidth: 1)
                 )
         )
         }
@@ -277,10 +277,10 @@ private struct CalendarDayView: SwiftUI.View
                 Circle()
                     .fill(
                         isToday
-                            ? AppColors.accentColor.opacity(0.25)
-                            : (isActive ? AppColors.accentColor.opacity(0.18) : Color.clear)
+                            ? AppColours.accentColor.opacity(0.25)
+                            : (isActive ? AppColours.accentColor.opacity(0.18) : Color.clear)
                     )
-                    .overlay(Circle() .stroke( isToday ? AppColors.accentColor : (isActive ? AppColors.accentColor.opacity(0.5) : Color.clear), lineWidth: isToday ? 2.5 : 1.5)
+                    .overlay(Circle() .stroke( isToday ? AppColours.accentColor : (isActive ? AppColours.accentColor.opacity(0.5) : Color.clear), lineWidth: isToday ? 2.5 : 1.5)
                     )
                     .brightness(isHovered && !isToday ? 0.05 : 0.0)
                 
@@ -289,8 +289,8 @@ private struct CalendarDayView: SwiftUI.View
                     .font(.system(size: 14, weight: isToday ? .semibold : (isActive ? .medium : .regular)))
                     .foregroundStyle(
                         isToday
-                        ? AppColors.accentColor
-                        : (isActive ? AppColors.primaryText : AppColors.textOpacity80)
+                        ? AppColours.accentColor
+                        : (isActive ? AppColours.primaryText : AppColours.textOpacity80)
                     )
             }
             .frame(width: 38, height: 38)
@@ -323,14 +323,14 @@ struct QuestionsDetailView: SwiftUI.View
     {
         ZStack(alignment: .topTrailing)
         {
-            AppColors.background
+            AppColours.background
                 .ignoresSafeArea()
             
             ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)
                 .fill(.ultraThinMaterial)
                 .overlay(
                     ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)
-                        .stroke(AppColors.borderColor, lineWidth: 1)
+                        .stroke(AppColours.borderColor, lineWidth: 1)
                 )
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             
@@ -345,12 +345,12 @@ struct QuestionsDetailView: SwiftUI.View
                         {
                             Text(formatNumber(totalQuestions))
                                 .font(.system(size: 64, weight: .bold, design: .rounded))
-                                .foregroundStyle(AppColors.primaryText)
+                                .foregroundStyle(AppColours.primaryText)
                             
                             Text("Total Questions")
                                 .font(.title3)
                                 .fontWeight(.medium)
-                                .foregroundStyle(AppColors.textOpacity70)
+                                .foregroundStyle(AppColours.textOpacity70)
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                         
@@ -360,12 +360,12 @@ struct QuestionsDetailView: SwiftUI.View
                         {
                             Text(formatTime(totalMinutes))
                                 .font(.system(size: 64, weight: .bold, design: .rounded))
-                                .foregroundStyle(AppColors.accentColor)
+                                .foregroundStyle(AppColours.accentColor)
                             
                             Text("Time Played")
                                 .font(.title3)
                                 .fontWeight(.medium)
-                                .foregroundStyle(AppColors.textOpacity70)
+                                .foregroundStyle(AppColours.textOpacity70)
                         }
                         .frame(maxWidth: .infinity, alignment: .trailing)
                     }
@@ -381,7 +381,7 @@ struct QuestionsDetailView: SwiftUI.View
                             Text("Breakdown by Mode")
                                 .font(.title2)
                                 .fontWeight(.semibold)
-                                .foregroundStyle(AppColors.primaryText)
+                                .foregroundStyle(AppColours.primaryText)
                             
                             VStack(spacing: 12)
                             {
@@ -412,17 +412,17 @@ struct QuestionsDetailView: SwiftUI.View
             Button(action: { dismiss() })
             {
                 Image(systemName: "xmark")
-                    .foregroundStyle(AppColors.textOpacity85)
+                    .foregroundStyle(AppColours.textOpacity85)
                     .font(.system(size: 16, weight: .semibold))
                     .frame(width: 28, height: 28)
                     .background(
                         Circle()
-                            .fill(AppColors.cardBackgroundLight)
+                            .fill(AppColours.cardBackgroundLight)
                             .glassEffect(.regular, in: .circle)
                     )
                     .overlay(
                         Circle()
-                            .stroke(AppColors.borderColor, lineWidth: 1)
+                            .stroke(AppColours.borderColor, lineWidth: 1)
                     )
             }
             .buttonStyle(.plain)
@@ -679,11 +679,11 @@ struct QuestionsDetailView: SwiftUI.View
             {
                 Text(title)
                     .font(.headline)
-                    .foregroundStyle(AppColors.primaryText)
+                    .foregroundStyle(AppColours.primaryText)
                 
                 Text("\(formatNumber(count)) questions")
                     .font(.subheadline)
-                    .foregroundStyle(AppColors.textOpacity70)
+                    .foregroundStyle(AppColours.textOpacity70)
             }
             
             Spacer()
@@ -699,7 +699,7 @@ struct QuestionsDetailView: SwiftUI.View
                 .fill(.ultraThinMaterial)
                 .overlay(
                     ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)
-                        .stroke(AppColors.borderColor, lineWidth: 1)
+                        .stroke(AppColours.borderColor, lineWidth: 1)
                 )
         )
     }
@@ -764,14 +764,14 @@ struct AchievementDetailView: SwiftUI.View
     {
         ZStack(alignment: .topTrailing)
         {
-            AppColors.background
+            AppColours.background
                 .ignoresSafeArea()
             
             ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)
                 .fill(.ultraThinMaterial)
                 .overlay(
                     ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)
-                        .stroke(AppColors.borderColor, lineWidth: 1)
+                        .stroke(AppColours.borderColor, lineWidth: 1)
                 )
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             
@@ -785,27 +785,27 @@ struct AchievementDetailView: SwiftUI.View
                     ZStack
                     {
                         Circle()
-                            .fill(LinearGradient( colors: [ AppColors.accentColor.opacity(0.2), AppColors.accentColor.opacity(0.1) ], startPoint: .topLeading, endPoint: .bottomTrailing)
+                            .fill(LinearGradient( colors: [ AppColours.accentColor.opacity(0.2), AppColours.accentColor.opacity(0.1) ], startPoint: .topLeading, endPoint: .bottomTrailing)
                             )
-                            .overlay(Circle() .stroke( AppColors.accentColor.opacity(0.3), lineWidth: 2)
+                            .overlay(Circle() .stroke( AppColours.accentColor.opacity(0.3), lineWidth: 2)
                             )
                             .frame(width: 160, height: 160)
                         
                         Image(systemName: achievement.icon)
                             .font(.system(size: 64, weight: .semibold))
-                            .foregroundStyle(AppColors.accentColor)
+                            .foregroundStyle(AppColours.accentColor)
                     }
                     
                     VStack(alignment: .center, spacing: 12)
                     {
                         Text(achievement.title)
                             .font(.system(size: 32, weight: .bold))
-                            .foregroundStyle(AppColors.primaryText)
+                            .foregroundStyle(AppColours.primaryText)
                             .multilineTextAlignment(.center)
                         
                         Text(achievement.description)
                             .font(.title3)
-                            .foregroundStyle(AppColors.textOpacity70)
+                            .foregroundStyle(AppColours.textOpacity70)
                             .multilineTextAlignment(.center)
                             .padding(.horizontal, 32)
                     }
@@ -826,10 +826,10 @@ struct AchievementDetailView: SwiftUI.View
                         .padding(.vertical, 12)
                         .background(
                             Capsule()
-                                .fill(AppColors.accentColor.opacity(0.15))
+                                .fill(AppColours.accentColor.opacity(0.15))
                                 .overlay(
                                     Capsule()
-                                        .stroke(AppColors.accentColor.opacity(0.3), lineWidth: 1)
+                                        .stroke(AppColours.accentColor.opacity(0.3), lineWidth: 1)
                                 )
                         )
                     }
@@ -841,9 +841,9 @@ struct AchievementDetailView: SwiftUI.View
                         .fill(.ultraThinMaterial)
                         .overlay(
                             ConcentricRectangle(corners: .concentric(minimum: 28), isUniform: true)
-                                .stroke(AppColors.borderColor, lineWidth: 1)
+                                .stroke(AppColours.borderColor, lineWidth: 1)
                         )
-                        .shadow(color: AppColors.textShadowColor, radius: 32, x: 0, y: 20)
+                        .shadow(color: AppColours.textShadowColor, radius: 32, x: 0, y: 20)
                 )
                 
                 Spacer()
@@ -853,17 +853,17 @@ struct AchievementDetailView: SwiftUI.View
             Button(action: { dismiss() })
             {
                 Image(systemName: "xmark")
-                    .foregroundStyle(AppColors.textOpacity85)
+                    .foregroundStyle(AppColours.textOpacity85)
                     .font(.system(size: 16, weight: .semibold))
                     .frame(width: 28, height: 28)
                     .background(
                         Circle()
-                            .fill(AppColors.cardBackgroundLight)
+                            .fill(AppColours.cardBackgroundLight)
                             .glassEffect(.regular, in: .circle)
                     )
                     .overlay(
                         Circle()
-                            .stroke(AppColors.borderColor, lineWidth: 1)
+                            .stroke(AppColours.borderColor, lineWidth: 1)
                     )
             }
             .buttonStyle(.plain)
@@ -888,14 +888,14 @@ struct DueCardsDetailView: SwiftUI.View
     {
         ZStack(alignment: .topTrailing)
         {
-            AppColors.background
+            AppColours.background
                 .ignoresSafeArea()
             
             ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)
                 .fill(.ultraThinMaterial)
                 .overlay(
                     ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)
-                        .stroke(AppColors.borderColor, lineWidth: 1)
+                        .stroke(AppColours.borderColor, lineWidth: 1)
                 )
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             
@@ -909,11 +909,11 @@ struct DueCardsDetailView: SwiftUI.View
                         Text("Cards Due Today")
                             .font(.largeTitle)
                             .fontWeight(.bold)
-                            .foregroundStyle(AppColors.primaryText)
+                            .foregroundStyle(AppColours.primaryText)
                         
                         Text("\(sets.map { $0.dueCount }.reduce(0, +)) cards across \(sets.count) set\(sets.count == 1 ? "" : "s")")
                             .font(.title3)
-                            .foregroundStyle(AppColors.textOpacity70)
+                            .foregroundStyle(AppColours.textOpacity70)
                     }
                     .padding(.horizontal, 32)
                     .padding(.top, 32)
@@ -926,18 +926,18 @@ struct DueCardsDetailView: SwiftUI.View
                         {
                             Image(systemName: "checkmark.circle.fill")
                                 .font(.system(size: 64, weight: .light))
-                                .foregroundStyle(AppColors.accentColor.opacity(0.6))
+                                .foregroundStyle(AppColours.accentColor.opacity(0.6))
                             
                             VStack(spacing: 8)
                             {
                                 Text("All caught up!")
                                     .font(.title2)
                                     .fontWeight(.semibold)
-                                    .foregroundStyle(AppColors.primaryText)
+                                    .foregroundStyle(AppColours.primaryText)
                                 
                                 Text("No cards due today")
                                     .font(.body)
-                                    .foregroundStyle(AppColors.textOpacity70)
+                                    .foregroundStyle(AppColours.textOpacity70)
                             }
                         }
                         .frame(maxWidth: .infinity)
@@ -950,7 +950,7 @@ struct DueCardsDetailView: SwiftUI.View
                             Text("Sets with Due Cards")
                                 .font(.title2)
                                 .fontWeight(.semibold)
-                                .foregroundStyle(AppColors.primaryText)
+                                .foregroundStyle(AppColours.primaryText)
                                 .padding(.horizontal, 32)
                             
                             VStack(spacing: 10)
@@ -967,18 +967,18 @@ struct DueCardsDetailView: SwiftUI.View
                                                 Text(setInfo.name)
                                                     .font(.headline)
                                                     .fontWeight(.semibold)
-                                                    .foregroundStyle(AppColors.primaryText)
+                                                    .foregroundStyle(AppColours.primaryText)
                                                 
                                                 Text("\(setInfo.dueCount) card\(setInfo.dueCount == 1 ? "" : "s") due")
                                                     .font(.subheadline)
-                                                    .foregroundStyle(AppColors.textOpacity70)
+                                                    .foregroundStyle(AppColours.textOpacity70)
                                             }
                                             
                                             Spacer()
                                             
                                             Image(systemName: "chevron.right")
                                                 .font(.system(size: 13, weight: .semibold))
-                                                .foregroundStyle(AppColors.textOpacity60)
+                                                .foregroundStyle(AppColours.textOpacity60)
                                         }
                                         .padding(20)
                                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -987,7 +987,7 @@ struct DueCardsDetailView: SwiftUI.View
                                                 .fill(.ultraThinMaterial)
                                                 .overlay(
                                                     ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)
-                                                        .stroke(AppColors.borderColor, lineWidth: 1)
+                                                        .stroke(AppColours.borderColor, lineWidth: 1)
                                                 )
                                         )
                                         .contentShape(Rectangle())
@@ -1007,17 +1007,17 @@ struct DueCardsDetailView: SwiftUI.View
             Button(action: { dismiss() })
             {
                 Image(systemName: "xmark")
-                    .foregroundStyle(AppColors.textOpacity85)
+                    .foregroundStyle(AppColours.textOpacity85)
                     .font(.system(size: 16, weight: .semibold))
                     .frame(width: 28, height: 28)
                     .background(
                         Circle()
-                            .fill(AppColors.cardBackgroundLight)
+                            .fill(AppColours.cardBackgroundLight)
                             .glassEffect(.regular, in: .circle)
                     )
                     .overlay(
                         Circle()
-                            .stroke(AppColors.borderColor, lineWidth: 1)
+                            .stroke(AppColours.borderColor, lineWidth: 1)
                     )
             }
             .buttonStyle(.plain)

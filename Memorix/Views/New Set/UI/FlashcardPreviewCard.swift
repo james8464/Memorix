@@ -1,6 +1,6 @@
 import SwiftUI
 
-struct FlashcardPreviewCard: View
+struct FlashcardPreviewCard: View //OBJECTIVE FC-1.6
 {
     let flashcard: FlashcardWithQuality
     var onTermChanged: (String) -> Void
@@ -22,11 +22,11 @@ struct FlashcardPreviewCard: View
                     TextField("Term", text: $editingTerm)
                         .textFieldStyle(.plain)
                         .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(AppColors.primaryText)
+                        .foregroundStyle(AppColours.primaryText)
                         .padding(8)
                         .background(
                             ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true)
-                                .fill(AppColors.cardBackgroundLight)
+                                .fill(AppColours.cardBackgroundLight)
                         )
                         .onSubmit
                         {
@@ -38,7 +38,7 @@ struct FlashcardPreviewCard: View
                 {
                     Text(flashcard.term)
                         .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(AppColors.primaryText)
+                        .foregroundStyle(AppColours.primaryText)
                         .onTapGesture
                         {
                             editingTerm = flashcard.term
@@ -51,12 +51,12 @@ struct FlashcardPreviewCard: View
                     TextField("Definition", text: $editingDefinition, axis: .vertical)
                         .textFieldStyle(.plain)
                         .font(.caption)
-                        .foregroundStyle(AppColors.textOpacity80)
+                        .foregroundStyle(AppColours.textOpacity80)
                         .lineLimit(3...6)
                         .padding(8)
                         .background(
                             ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true)
-                                .fill(AppColors.cardBackgroundLight)
+                                .fill(AppColours.cardBackgroundLight)
                         )
                         .onSubmit
                         {
@@ -68,7 +68,7 @@ struct FlashcardPreviewCard: View
                 {
                     Text(flashcard.definition)
                         .font(.caption)
-                        .foregroundStyle(AppColors.textOpacity80)
+                        .foregroundStyle(AppColours.textOpacity80)
                         .onTapGesture
                         {
                             editingDefinition = flashcard.definition
@@ -86,10 +86,10 @@ struct FlashcardPreviewCard: View
             .padding(12)
             .background(
                 ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)
-                    .fill(AppColors.cardBackground)
+                    .fill(AppColours.cardBackground)
                     .overlay(
                         ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)
-                            .stroke(AppColors.borderColor, lineWidth: 1)
+                            .stroke(AppColours.borderColor, lineWidth: 1)
                     )
             )
 

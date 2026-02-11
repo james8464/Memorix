@@ -1,7 +1,7 @@
 import Foundation
 import SQLite
 
-final class StreakAchievements: AchievementEvaluator
+final class StreakAchievements: AchievementEvaluator //OBJECTIVE AC-5.1, AC-4.1
 {
     static let shared = StreakAchievements()
     // constructor

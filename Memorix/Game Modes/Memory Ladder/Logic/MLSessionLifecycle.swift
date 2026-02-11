@@ -171,7 +171,7 @@ extension MemoryLadder
     }
 
     // processes end session
-    func endSession()
+    func endSession() //OBJECTIVE GM-4.7
     {
 
         guard let _userId = sessionUserId

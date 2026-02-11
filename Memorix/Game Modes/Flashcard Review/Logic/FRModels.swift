@@ -2,7 +2,7 @@ import Foundation
 
 // session Models
 
-struct FRSessionSummary {
+struct FRSessionSummary { //OBJECTIVE GM-1.1
     let sessionId: Int64
     let cardsReviewed: Int
     let correct: Int

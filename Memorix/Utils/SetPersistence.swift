@@ -3,7 +3,7 @@ import SQLite
 
 
 // functions for set persistence
-struct SetPersistence
+struct SetPersistence //OBJECTIVE FS-5.3
 {
     // copy file with overwrite
     static func copyFile(from src: URL, to dst: URL) throws
@@ -124,7 +124,7 @@ struct SetPersistence
         }
 
         // insert set record
-        let _insertSql: String =
+        let _insertSql: String = //OBJECTIVE FS-1.5, FS-5.4
             """
             INSERT OR IGNORE INTO flashcard_sets (id, user_id, folder_id, name, file_path)
             VALUES (?,?,?,?,?);
@@ -528,7 +528,15 @@ struct SetPersistence
         let _jsonSetName = (_dictionary["name"] as? String)?
             .trimmingCharacters(in: .whitespacesAndNewlines)
         let _fallbackSetName = fileURL.deletingPathExtension().lastPathComponent
-        let _resolvedSetName = (_jsonSetName?.isEmpty == false) ? _jsonSetName! : _fallbackSetName
+        let _resolvedSetName: String
+        if let _jsonSetName = _jsonSetName, !_jsonSetName.isEmpty
+        {
+            _resolvedSetName = _jsonSetName
+        }
+        else
+        {
+            _resolvedSetName = _fallbackSetName
+        }
 
         // extract cards in a tolerant way
         let _cardsAny: [Any]
@@ -1246,9 +1254,15 @@ struct SetPersistence
                 }
             }
         }
-        let _averageDifficulty: Double = (_totalAttempts > 0)
-            ? (Double(_correctAttempts) / Double(_totalAttempts))
-            : 0.0
+        let _averageDifficulty: Double
+        if _totalAttempts > 0
+        {
+            _averageDifficulty = Double(_correctAttempts) / Double(_totalAttempts)
+        }
+        else
+        {
+            _averageDifficulty = 0.0
+        }
 
         var _existingId: Int64 = 0
         let _checkSql: String =

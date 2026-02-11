@@ -83,7 +83,7 @@ extension NewSetViewModel
     }
 
     // saves the set with feedback
-    func saveSet()
+    func saveSet() //OBJECTIVE FS-5.1, FS-5.3
     {
         // blocks saving without a user
         guard let _username = UserSession.currentUsername else
@@ -99,7 +99,7 @@ extension NewSetViewModel
         do
         {
             // ensures a draft file exists
-            initializeDraftIfNeeded()
+            initialiseDraftIfNeeded() //OBJECTIVE FC-1.8
             guard let _draftURL = draftFileURL else
             {
                 throw NSError(domain: "NewSetView", code: 1)
@@ -174,7 +174,7 @@ extension NewSetViewModel
         do
         {
             // ensures a draft file exists
-            initializeDraftIfNeeded()
+            initialiseDraftIfNeeded()
             guard let _draftURL = draftFileURL else
             {
                 return false
@@ -230,7 +230,7 @@ extension NewSetViewModel
     }
 
     // creates a draft file on disk
-    func initializeDraftIfNeeded()
+    func initialiseDraftIfNeeded()
     {
         // avoids rewriting an existing file
         if draftFileURL != nil

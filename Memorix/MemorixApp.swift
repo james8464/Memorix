@@ -3,7 +3,7 @@ import AppKit
 import UserNotifications
 
 @main
-struct MemorixApp: App
+struct MemorixApp: App //OBJECTIVE UA-2.3
 {
     @ObservedObject private var settingsManager = UserSettingsManager.shared
 

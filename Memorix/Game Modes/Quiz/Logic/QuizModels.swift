@@ -1,9 +1,9 @@
 import Foundation
 import SwiftUI
 
-func quizParseSavedMarkup(_ inputString: String) -> AttributedString
+func quizParseSavedMarkup(_ inputString: String) -> AttributedString //OBJECTIVE GM-2.1
 {
-    return MarkupParser.parseSavedMarkup(inputString, defaultFontSize: 20, defaultFontWeight: .regular, defaultTextColor: AppColors.primaryText)
+    return MarkupParser.parseSavedMarkup(inputString, defaultFontSize: 20, defaultFontWeight: .regular, defaultTextColor: AppColours.primaryText)
 }
 
 func quizStripped(_ inputString: String) -> String

@@ -42,7 +42,7 @@ extension AllSetsActions
     }
 
     // creates folder
-    static func createFolder(named enteredName: String, in node: Node)
+    static func createFolder(named enteredName: String, in node: Node) //OBJECTIVE FS-1.3, FS-1.4
     {
         if !Thread.isMainThread
         {
@@ -100,7 +100,7 @@ extension AllSetsActions
         {
             return
         }
-        nf_dbInsertFolder(at: _newURL, underRoot: _root, username: _username)
+        nf_dbInsertFolder(at: _newURL, underRoot: _root, username: _username) //OBJECTIVE FS-1.7
         AllSetsActions.notifyDataChanged()
     }
 
@@ -229,9 +229,23 @@ extension AllSetsActions
         {
             return
         }
-        let _rootPath: String = root.path.hasSuffix("/") ? root.path : root.path + "/"
+        let _rootPath: String
+        if root.path.hasSuffix("/")
+        {
+            _rootPath = root.path
+        }
+        else
+        {
+            _rootPath = root.path + "/"
+        }
         let _rel = url.path.replacingOccurrences(of: _rootPath, with: "")
-        let _components = _rel.split(separator: "/").map { String($0) }
+        let _rawComponents = _rel.split(separator: "/")
+        var _components: [String] = []
+        _components.reserveCapacity(_rawComponents.count)
+        for _part in _rawComponents
+        {
+            _components.append(String(_part))
+        }
         if _components.isEmpty
         {
             return
@@ -297,7 +311,15 @@ extension AllSetsActions
             LIMIT 1;
             """
 
-        let _selectSQL = parentId == nil ? _selectRootSQL : _selectChildSQL
+        let _selectSQL: String
+        if parentId == nil
+        {
+            _selectSQL = _selectRootSQL
+        }
+        else
+        {
+            _selectSQL = _selectChildSQL
+        }
         
         var _foundId: Int? = nil
         if parentId == nil
@@ -357,7 +379,15 @@ extension AllSetsActions
             VALUES (?,?,?,?);
             """
 
-        let _insertSQL = parentId == nil ? _insertRootSQL : _insertChildSQL
+        let _insertSQL: String
+        if parentId == nil
+        {
+            _insertSQL = _insertRootSQL
+        }
+        else
+        {
+            _insertSQL = _insertChildSQL
+        }
         
         if parentId == nil
         {

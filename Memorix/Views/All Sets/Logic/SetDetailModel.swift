@@ -4,7 +4,7 @@ import SQLite
 import Combine
 
 // manages and loads set details
-final class SetDetailModel: ObservableObject
+final class SetDetailModel: ObservableObject //OBJECTIVE FS-2.1
 {
     @Published var cardsCount: Int?
     @Published var fileSize: String?
@@ -33,7 +33,15 @@ final class SetDetailModel: ObservableObject
             return
         }
         filePath = _setURL.path
-        let _relPrefix = _root.path.hasSuffix("/") ? _root.path : _root.path + "/"
+        let _relPrefix: String
+        if _root.path.hasSuffix("/")
+        {
+            _relPrefix = _root.path
+        }
+        else
+        {
+            _relPrefix = _root.path + "/"
+        }
         relativePath = _setURL.path.replacingOccurrences(of: _relPrefix, with: "")
         var _attrs: [FileAttributeKey: Any]? = nil
         do
@@ -70,18 +78,35 @@ final class SetDetailModel: ObservableObject
         if let _json = _json, let _cardsAny = _json["cards"] as? [Any]
         {
             cardsCount = _cardsAny.count
-            if let _first = _cardsAny.first as? [String: Any]
-            {
-                let _termKeys = ["term", "front", "question", "prompt"]
-                let _defKeys = ["definition", "back", "answer", "response"]
-                if let _termString = _termKeys.compactMap({ _key in
-                    _first[_key] as? String
-                }).first, let _defString = _defKeys.compactMap({ _key in
-                    _first[_key] as? String
-                }).first
+                if let _first = _cardsAny.first as? [String: Any]
                 {
-                    firstTerm = MarkupParser.parseSavedMarkup(_termString, defaultFontSize: 24, defaultFontWeight: .bold, defaultTextColor: Color(NSColor.labelColor))
-                    firstDefinition = MarkupParser.parseSavedMarkup(_defString, defaultFontSize: 18, defaultFontWeight: .regular, defaultTextColor: Color(NSColor.secondaryLabelColor))
+                    let _termKeys = ["term", "front", "question", "prompt"]
+                    let _defKeys = ["definition", "back", "answer", "response"]
+
+                    var _termString: String? = nil
+                    for _key in _termKeys
+                    {
+                        if let _value = _first[_key] as? String
+                        {
+                            _termString = _value
+                            break
+                        }
+                    }
+
+                    var _defString: String? = nil
+                    for _key in _defKeys
+                    {
+                        if let _value = _first[_key] as? String
+                        {
+                            _defString = _value
+                            break
+                        }
+                    }
+
+                    if let _termString = _termString, let _defString = _defString
+                    {
+                        firstTerm = MarkupParser.parseSavedMarkup(_termString, defaultFontSize: 24, defaultFontWeight: .bold, defaultTextColor: Color(NSColor.labelColor))
+                        firstDefinition = MarkupParser.parseSavedMarkup(_defString, defaultFontSize: 18, defaultFontWeight: .regular, defaultTextColor: Color(NSColor.secondaryLabelColor))
                 }
             }
         }
@@ -120,17 +145,19 @@ final class SetDetailModel: ObservableObject
 
         if let _row = (try? _database.prepare(_selectSetSQL, _userId, _setURL.path))?.makeIterator().next()
         {
-            let _folderIdValue: Int? = {
-                if let _id = _row[1] as? Int64
-                {
-                    return Int(_id)
-                }
-                else if let _id = _row[1] as? Int
-                {
-                    return _id
-                }
-                return nil
-            }()
+            let _folderIdValue: Int?
+            if let _id = _row[1] as? Int64
+            {
+                _folderIdValue = Int(_id)
+            }
+            else if let _id = _row[1] as? Int
+            {
+                _folderIdValue = _id
+            }
+            else
+            {
+                _folderIdValue = nil
+            }
             
             if let _cStr = _row[2] as? String
             {
@@ -192,7 +219,16 @@ final class SetDetailModel: ObservableObject
             _b /= 1024
             _i += 1
         }
-        return String(format: _i == 0 ? "%.0f %@" : "%.1f %@", _b, _units[_i])
+        let _format: String
+        if _i == 0
+        {
+            _format = "%.0f %@"
+        }
+        else
+        {
+            _format = "%.1f %@"
+        }
+        return String(format: _format, _b, _units[_i])
     }
 
     // parses an ISO8601 date string to a readable format

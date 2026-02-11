@@ -4,7 +4,7 @@ import SQLite
 
 
 @MainActor
-class QuizViewModel: ObservableObject
+class QuizViewModel: ObservableObject //OBJECTIVE GM-2.1
 {
     @Published var currentQuestionIndex: Int
     @Published var currentQuestion: Flashcard?

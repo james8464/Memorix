@@ -4,7 +4,7 @@ import SQLite
 public class DatabaseOperations
 {
     // creates a new user account
-    public static func createUser(username: String, passwordHash: String, recoveryCodeHash: String) -> (success: Bool, error: String?)
+    public static func createUser(username: String, passwordHash: String, recoveryCodeHash: String) -> (success: Bool, error: String?) //OBJECTIVE UA-1.5
     {
         // checks if database file is ready
         do
@@ -40,7 +40,7 @@ public class DatabaseOperations
         catch let _error as SQLite.Result
         {
             // maps sqlite unique constraint to a user friendly message
-            if case .error(_, let _code, _) = _error, _code == 19
+            if case .error(_, let _code, _) = _error, _code == 19 //OBJECTIVE UA-1.6
             {
                 return (success: false, error: "Username already exists")
             }
@@ -119,7 +119,7 @@ public class DatabaseOperations
         }
         catch
         {
-            return (success: false, error: "Database initialization failed")
+            return (success: false, error: "Database initialisation failed")
         }
 
         guard let _database = try? Connection(DatabaseManager.databaseURL.path)
@@ -197,7 +197,7 @@ public class DatabaseOperations
     }
 
     // creates a flashcard set
-    public static func createFlashcardSet(name: String, userId: Int, filePath: String) -> Bool
+    public static func createFlashcardSet(name: String, userId: Int, filePath: String) -> Bool //OBJECTIVE FS-1.7
     {
         // checks that the database file is ready
         do
@@ -329,7 +329,7 @@ public class DatabaseOperations
     }
 
     // updates progress after a flashcard answer
-    public static func updateFlashcardProgress(userId: Int64, flashcardId: Int64, quality: Int, useSM2Scheduler: Bool = false)
+    public static func updateFlashcardProgress(userId: Int64, flashcardId: Int64, quality: Int, useSM2Scheduler: Bool = false) //OBJECTIVE SS-3.2
     {
         // keeps the existing api shape while this flag is unused
         _ = useSM2Scheduler

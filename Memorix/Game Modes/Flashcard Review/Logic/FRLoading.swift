@@ -3,7 +3,7 @@ import SQLite
 
 
 // card Loading Logic
-func loadFlashcardReviewCards(setName: String, sessionUserId: Int?, sessionSetId: Int?, isReviewMode: Bool, onCardsLoaded: @escaping (_ cards: [(term: AttributedString, definition: AttributedString)], _ cardMedia: [(termPath: String?, defPath: String?)], _ sessionUserId: Int?, _ sessionSetId: Int?, _ sessionStarted: Bool) -> Void)
+func loadFlashcardReviewCards(setName: String, sessionUserId: Int?, sessionSetId: Int?, isReviewMode: Bool, onCardsLoaded: @escaping (_ cards: [(term: AttributedString, definition: AttributedString)], _ cardMedia: [(termPath: String?, defPath: String?)], _ sessionUserId: Int?, _ sessionSetId: Int?, _ sessionStarted: Bool) -> Void) //OBJECTIVE GM-1.1
 {
     // helper for empty return
     func finishEmpty()
@@ -130,16 +130,20 @@ func loadFlashcardReviewCards(setName: String, sessionUserId: Int?, sessionSetId
             }
 
             // convert selected cards back to tuples
-            _orderedCards = _selectedFlashcards.compactMap
+            var _convertedCards: [(term: AttributedString, definition: AttributedString, termMediaPath: String?, definitionMediaPath: String?)] = []
+            for _flashcard in _selectedFlashcards
             {
-                flashcard in
-                let _key = "\(flashcard.plainTerm)|\(flashcard.plainDefinition)"
+                let _key = "\(_flashcard.plainTerm)|\(_flashcard.plainDefinition)"
                 if let _original = _originalTuplesByContent[_key]
                 {
-                    return _original
+                    _convertedCards.append(_original)
                 }
-                return (term: AttributedString(flashcard.term), definition: AttributedString(flashcard.definition), termMediaPath: flashcard.termMediaPath, definitionMediaPath: flashcard.definitionMediaPath)
+                else
+                {
+                    _convertedCards.append((term: AttributedString(_flashcard.term), definition: AttributedString(_flashcard.definition), termMediaPath: _flashcard.termMediaPath, definitionMediaPath: _flashcard.definitionMediaPath))
+                }
             }
+            _orderedCards = _convertedCards
         }
 
 

@@ -7,7 +7,7 @@ public struct PasswordHash
     private static let saltByteCount: Int = 16
 
     // makes salted hash text
-    public static func hash(password: String) -> String
+    public static func hash(password: String) -> String //OBJECTIVE UA-1.4, UA-3.4, FS-3.6
     {
         // gets a new random salt
         let _saltBytesData: Data = getSaltData()
@@ -21,14 +21,31 @@ public struct PasswordHash
     }
 
     // checks if password matches salted hash thats stored
-    public static func verify(password: String, stored: String) -> Bool
+    public static func verify(password: String, stored: String) -> Bool //OBJECTIVE UA-2.1, FS-3.5
     {
         // reads split parts from stored hash text
         let _storedParts: [Substring] = stored.split(separator: separatorCharacter, maxSplits: 1, omittingEmptySubsequences: false)
 
         // extracts stored salt and hash text
-        let _storedSaltBase64Text: String = _storedParts.isEmpty ? "" : String(_storedParts[0])
-        let _storedHashHex: String = _storedParts.count > 1 ? String(_storedParts[1]) : ""
+        let _storedSaltBase64Text: String
+        if _storedParts.isEmpty
+        {
+            _storedSaltBase64Text = ""
+        }
+        else
+        {
+            _storedSaltBase64Text = String(_storedParts[0])
+        }
+
+        let _storedHashHex: String
+        if _storedParts.count > 1
+        {
+            _storedHashHex = String(_storedParts[1])
+        }
+        else
+        {
+            _storedHashHex = ""
+        }
 
         // decodes salt before rehashing
         let _storedSaltData: Data

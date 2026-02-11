@@ -3,7 +3,7 @@ import SQLite
 
 // answer evaluation logic
 
-func evaluateTicTacToeAnswer(userAnswer: String, question: Flashcard, position: TicTacToePosition, board: [[TicTacToeCellState]], currentPlayer: TicTacToePlayer, questionSelector: TTTQuestionSelector, flashcardIdMapping: [String: Int], flashcardSM2Progress: [Int: SM2Snapshot], userTheta: Double, wasRemediationRequired: Bool, responseTime: TimeInterval, gameMode: TicTacToeGameMode, onResult: @escaping (EvaluationResult, TTTMove?, Bool) -> Void)
+func evaluateTicTacToeAnswer(userAnswer: String, question: Flashcard, position: TicTacToePosition, board: [[TicTacToeCellState]], currentPlayer: TicTacToePlayer, questionSelector: TTTQuestionSelector, flashcardIdMapping: [String: Int], flashcardSM2Progress: [Int: SM2Snapshot], userTheta: Double, wasRemediationRequired: Bool, responseTime: TimeInterval, gameMode: TicTacToeGameMode, onResult: @escaping (EvaluationResult, TTTMove?, Bool) -> Void) //OBJECTIVE GM-5.5, GM-5.6
 {
     let _userAnswerTrimmed = userAnswer.trimmingCharacters(in: .whitespacesAndNewlines)
     let _correctAnswer = question.plainDefinition
@@ -26,7 +26,27 @@ func evaluateTicTacToeAnswer(userAnswer: String, question: Flashcard, position: 
     if _shouldTrackQuestion
     {
         let isCorrect = _result.decision == .correct
-        move = TTTMove(position: position, flashcardId: _flashcardId, isCorrect: isCorrect, responseTime: responseTime, tacticalScore: _tacticalScore, predictedP: _flashcardId.flatMap { flashcardSM2Progress[$0] }.map { questionSelector.predictedProbability(theta: userTheta, difficulty: $0.avgDifficulty) }, targetP: wasRemediationRequired ? 0.55 : questionSelector.tacticalScoreToTargetP(tacticalScore: _tacticalScore))
+        let _predictedP: Double?
+        if let _flashcardId = _flashcardId, let _progress = flashcardSM2Progress[_flashcardId]
+        {
+            _predictedP = questionSelector.predictedProbability(theta: userTheta, difficulty: _progress.avgDifficulty)
+        }
+        else
+        {
+            _predictedP = nil
+        }
+
+        let _targetP: Double
+        if wasRemediationRequired
+        {
+            _targetP = 0.55
+        }
+        else
+        {
+            _targetP = questionSelector.tacticalScoreToTargetP(tacticalScore: _tacticalScore)
+        }
+
+        move = TTTMove(position: position, flashcardId: _flashcardId, isCorrect: isCorrect, responseTime: responseTime, tacticalScore: _tacticalScore, predictedP: _predictedP, targetP: _targetP)
     }
 
 
@@ -42,7 +62,27 @@ func createTTTMoveForAlmostAnswer(question: Flashcard, position: TicTacToePositi
     // calculate tactical score for this position
     let _tacticalScore = questionSelector.calculateTacticalScore(board: board, position: position, player: currentPlayer)
 
-    let move = TTTMove(position: position, flashcardId: _flashcardId, isCorrect: isAccepted, responseTime: responseTime, tacticalScore: _tacticalScore, predictedP: _flashcardId.flatMap { flashcardSM2Progress[$0] }.map { questionSelector.predictedProbability(theta: userTheta, difficulty: $0.avgDifficulty) }, targetP: wasRemediationRequired ? 0.55 : questionSelector.tacticalScoreToTargetP(tacticalScore: _tacticalScore))
+    let _predictedP: Double?
+    if let _flashcardId = _flashcardId, let _progress = flashcardSM2Progress[_flashcardId]
+    {
+        _predictedP = questionSelector.predictedProbability(theta: userTheta, difficulty: _progress.avgDifficulty)
+    }
+    else
+    {
+        _predictedP = nil
+    }
+
+    let _targetP: Double
+    if wasRemediationRequired
+    {
+        _targetP = 0.55
+    }
+    else
+    {
+        _targetP = questionSelector.tacticalScoreToTargetP(tacticalScore: _tacticalScore)
+    }
+
+    let move = TTTMove(position: position, flashcardId: _flashcardId, isCorrect: isAccepted, responseTime: responseTime, tacticalScore: _tacticalScore, predictedP: _predictedP, targetP: _targetP)
 
     return (move, true)
 }

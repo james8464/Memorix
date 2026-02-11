@@ -3,7 +3,7 @@ import Foundation
 struct ImportCardsParser
 {
     // parses this section
-    static func parse(text: String, termSeparator: String, cardSeparator: String) -> [(String, String)]
+    static func parse(text: String, termSeparator: String, cardSeparator: String) -> [(String, String)] //OBJECTIVE FC-2.1, FC-2.2, FC-2.3, FC-2.4, FC-2.5, FC-2.6
     {
         // initialise array to hold pairs of terms and definitions
         var _pairs: [(String, String)] = []

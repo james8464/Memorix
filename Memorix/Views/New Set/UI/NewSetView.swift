@@ -3,7 +3,7 @@ import UniformTypeIdentifiers
 import AppKit
 import AVFoundation
 
-struct NewSetView: SwiftUI.View
+struct NewSetView: SwiftUI.View //OBJECTIVE FC-1.1
 {
     var onBack: (() -> Void)? = nil
     let editingSet: FlashcardSet?
@@ -24,7 +24,7 @@ struct NewSetView: SwiftUI.View
     {
         ZStack(alignment: .topLeading)
         {
-            AppColors.background.ignoresSafeArea()
+            AppColours.background.ignoresSafeArea()
 
             VStack(spacing: 0)
             {
@@ -178,7 +178,7 @@ struct NewSetView: SwiftUI.View
                 {
                     Image(systemName: "plus")
                         .font(.system(size: 18, weight: .semibold))
-                        .foregroundStyle(AppColors.primaryText)
+                        .foregroundStyle(AppColours.primaryText)
                         .frame(width: 44, height: 44)
                 }
                 .buttonStyle(.glass)
@@ -210,7 +210,7 @@ struct NewSetView: SwiftUI.View
             {
                 Image(systemName: "chevron.left")
                     .font(.system(size: 15, weight: .semibold))
-                    .foregroundStyle(AppColors.primaryText)
+                    .foregroundStyle(AppColours.primaryText)
                     .frame(width: 32, height: 32)
                     .contentShape(Rectangle())
                     .background(ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true).fill(Color.clear))
@@ -240,7 +240,7 @@ struct NewSetView: SwiftUI.View
                     TextField("Untitled Set", text: $vm.setTitle)
                         .textFieldStyle(.plain)
                         .font(.title.weight(.semibold))
-                        .foregroundStyle(AppColors.primaryText)
+                        .foregroundStyle(AppColours.primaryText)
                         .autocorrectionDisabled(true)
                         .onChange(of: vm.setTitle) { _, _ in vm.markDirty() }
 
@@ -255,7 +255,7 @@ struct NewSetView: SwiftUI.View
                     {
                         Text("Play Counts")
                             .font(.headline.weight(.semibold))
-                            .foregroundStyle(AppColors.primaryText)
+                            .foregroundStyle(AppColours.primaryText)
 
                         HStack(spacing: 12)
                         {
@@ -268,12 +268,12 @@ struct NewSetView: SwiftUI.View
                     }
                     .padding(16)
                     .background(ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true).fill(.ultraThinMaterial))
-                    .overlay(ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true).stroke(AppColors.borderColor, lineWidth: 1))
+                    .overlay(ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true).stroke(AppColours.borderColor, lineWidth: 1))
                 }
                 .padding(16)
                 .frame(width: (geometry.size.width - 24) / 2, alignment: .topLeading)
                 .background(ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true).fill(.ultraThinMaterial))
-                .overlay(ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true).stroke(AppColors.borderColor, lineWidth: 1))
+                .overlay(ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true).stroke(AppColours.borderColor, lineWidth: 1))
 
                 VStack(spacing: 16)
                 {
@@ -281,7 +281,7 @@ struct NewSetView: SwiftUI.View
                     {
                         Text("Game modes")
                             .font(.title3.weight(.semibold))
-                            .foregroundStyle(AppColors.primaryText)
+                            .foregroundStyle(AppColours.primaryText)
 
                         WrapHStack(spacing: 8, lineSpacing: 8)
                         {
@@ -294,7 +294,7 @@ struct NewSetView: SwiftUI.View
                     }
                     .padding(16)
                     .background(ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true).fill(.ultraThinMaterial))
-                    .overlay(ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true).stroke(AppColors.borderColor, lineWidth: 1))
+                    .overlay(ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true).stroke(AppColours.borderColor, lineWidth: 1))
 
                     VStack(alignment: .leading, spacing: 8)
                     {
@@ -302,7 +302,7 @@ struct NewSetView: SwiftUI.View
                         {
                             Text("Actions")
                                 .font(.title3.weight(.semibold))
-                                .foregroundStyle(AppColors.primaryText)
+                                .foregroundStyle(AppColours.primaryText)
                             Spacer()
                             Menu
                             {
@@ -314,10 +314,10 @@ struct NewSetView: SwiftUI.View
                             {
                                 Image(systemName: "line.3.horizontal")
                                     .font(.system(size: 14, weight: .semibold))
-                                    .foregroundStyle(AppColors.primaryText)
+                                    .foregroundStyle(AppColours.primaryText)
                                     .frame(width: 32, height: 32)
-                                    .background(ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true).fill(AppColors.cardBackgroundLight))
-                                    .overlay(ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true).stroke(AppColors.borderColor, lineWidth: 1))
+                                    .background(ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true).fill(AppColours.cardBackgroundLight))
+                                    .overlay(ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true).stroke(AppColours.borderColor, lineWidth: 1))
                                     .accessibilityLabel("More actions")
                             }
                             .menuStyle(.borderlessButton)
@@ -343,7 +343,7 @@ struct NewSetView: SwiftUI.View
                     }
                     .padding(16)
                     .background(ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true).fill(.ultraThinMaterial))
-                    .overlay(ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true).stroke(AppColors.borderColor, lineWidth: 1))
+                    .overlay(ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true).stroke(AppColours.borderColor, lineWidth: 1))
                 }
             }
         }
@@ -356,10 +356,10 @@ struct NewSetView: SwiftUI.View
         {
             Text("\(label):")
                 .font(.subheadline)
-                .foregroundStyle(AppColors.textOpacity80)
+                .foregroundStyle(AppColours.textOpacity80)
             Text(value)
                 .font(.body.weight(.medium))
-                .foregroundStyle(AppColors.primaryText)
+                .foregroundStyle(AppColours.primaryText)
         }
         .accessibilityElement(children: .combine)
     }
@@ -370,13 +370,13 @@ struct NewSetView: SwiftUI.View
         {
             Image(systemName: icon)
                 .font(.system(size: 16, weight: .medium))
-                .foregroundStyle(AppColors.primaryText)
+                .foregroundStyle(AppColours.primaryText)
             Text("\(count)")
                 .font(.system(size: 14, weight: .semibold))
-                .foregroundStyle(AppColors.primaryText)
+                .foregroundStyle(AppColours.primaryText)
             Text(mode)
                 .font(.system(size: 10))
-                .foregroundStyle(AppColors.textOpacity70)
+                .foregroundStyle(AppColours.textOpacity70)
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
         }
@@ -448,12 +448,12 @@ private struct CardDraftRow: SwiftUI.View
             {
                 Text("enter term here")
                     .font(.caption)
-                    .foregroundStyle(AppColors.textOpacity60)
+                    .foregroundStyle(AppColours.textOpacity60)
 
                 TextEditor(text: $term, selection: $termSelection)
                     .frame(minHeight: 28)
                     .font(.system(size: 18))
-                    .foregroundStyle(AppColors.primaryText)
+                    .foregroundStyle(AppColours.primaryText)
                     .focused($focused, equals: .term)
                     .onChange(of: term)
                     { _, newValue in
@@ -484,19 +484,19 @@ private struct CardDraftRow: SwiftUI.View
             .padding(.horizontal, 12)
 
             Divider()
-                .overlay(AppColors.dividerColor)
+                .overlay(AppColours.dividerColor)
                 .frame(height: 72)
 
             VStack(alignment: .leading, spacing: 8)
             {
                 Text("enter definition here")
                     .font(.caption)
-                    .foregroundStyle(AppColors.textOpacity60)
+                    .foregroundStyle(AppColours.textOpacity60)
 
                 TextEditor(text: $definition, selection: $defSelection)
                     .frame(minHeight: 28)
                     .font(.system(size: 18))
-                    .foregroundStyle(AppColors.primaryText)
+                    .foregroundStyle(AppColours.primaryText)
                     .focused($focused, equals: .def)
                     .onChange(of: definition)
                     { _, newValue in
@@ -607,7 +607,7 @@ private struct CardDraftRow: SwiftUI.View
                     {
                         Image(systemName: "trash")
                             .font(.system(size: 16, weight: .semibold))
-                            .foregroundStyle(AppColors.textOpacity85)
+                            .foregroundStyle(AppColours.textOpacity85)
                             .frame(width: 36, height: 36)
                     }
                     .buttonStyle(.plain)
@@ -632,7 +632,7 @@ private struct CardDraftRow: SwiftUI.View
                     {
                         Image(systemName: "arrow.left.arrow.right")
                             .font(.system(size: 16, weight: .semibold))
-                            .foregroundStyle(AppColors.textOpacity85)
+                            .foregroundStyle(AppColours.textOpacity85)
                             .frame(width: 36, height: 36)
                             .accessibilityLabel("Swap term and definition")
                     }
@@ -642,7 +642,7 @@ private struct CardDraftRow: SwiftUI.View
                     {
                         Image(systemName: "line.3.horizontal")
                             .font(.system(size: 16, weight: .semibold))
-                            .foregroundStyle(AppColors.textOpacity85)
+                            .foregroundStyle(AppColours.textOpacity85)
                             .frame(width: 36, height: 36)
                             .accessibilityLabel("Reorder")
                     }
@@ -654,7 +654,7 @@ private struct CardDraftRow: SwiftUI.View
         }
         .frame(maxWidth: .infinity, minHeight: 92, alignment: .leading)
         .background(ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true).fill(.ultraThinMaterial))
-        .overlay(ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true).stroke(AppColors.borderColor, lineWidth: 1))
+        .overlay(ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true).stroke(AppColours.borderColor, lineWidth: 1))
     }
 
     private func openMediaPicker(for whereToAttach: String)
@@ -666,7 +666,7 @@ private struct CardDraftRow: SwiftUI.View
 
         if #available(macOS 12.0, *)
         {
-            _box.allowedContentTypes = [UTType.image, UTType.audio, UTType.movie]
+            _box.allowedContentTypes = [UTType.image, UTType.audio, UTType.movie] //OBJECTIVE FC-4.2, FC-4.3
         }
         else
         {
@@ -770,14 +770,14 @@ private struct CardDraftRow: SwiftUI.View
         {
             Image(systemName: "trash")
                 .font(.system(size: 11, weight: .semibold))
-                .foregroundStyle(AppColors.primaryText)
+                .foregroundStyle(AppColours.primaryText)
                 .frame(width: 22, height: 22)
                 .background(
                     ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true)
-                        .fill(AppColors.cardBackgroundLight)
+                        .fill(AppColours.cardBackgroundLight)
                         .overlay(
                             ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true)
-                                .stroke(AppColors.borderColor, lineWidth: 1)
+                                .stroke(AppColours.borderColor, lineWidth: 1)
                         )
                 )
         }
@@ -871,7 +871,7 @@ private struct DashedAttachmentBox: SwiftUI.View
         {
             ProgressView()
                 .progressViewStyle(.circular)
-                .tint(AppColors.textOpacity60)
+                .tint(AppColours.textOpacity60)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         else if let img = loadedImage ?? videoThumbnail
@@ -890,13 +890,13 @@ private struct DashedAttachmentBox: SwiftUI.View
             ZStack
             {
                 Rectangle()
-                    .fill(AppColors.cardBackgroundLight)
+                    .fill(AppColours.cardBackgroundLight)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .clipShape(ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true))
 
                 Image(systemName: "play.rectangle")
                     .font(.system(size: 32, weight: .semibold))
-                    .foregroundStyle(AppColors.textOpacity60)
+                    .foregroundStyle(AppColours.textOpacity60)
             }
             .onAppear { loadVideoThumbnailIfNeeded() }
         }
@@ -907,13 +907,13 @@ private struct DashedAttachmentBox: SwiftUI.View
                 ZStack
                 {
                     Rectangle()
-                        .fill(AppColors.cardBackgroundLight)
+                        .fill(AppColours.cardBackgroundLight)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                         .clipShape(ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true))
 
                     Image(systemName: "plus")
                         .font(.system(size: 24, weight: .semibold))
-                        .foregroundStyle(AppColors.textOpacity60)
+                        .foregroundStyle(AppColours.textOpacity60)
                 }
             }
             .buttonStyle(.plain)
@@ -980,15 +980,15 @@ private struct GlassPillButton: SwiftUI.View
                 Text(title)
                     .font(.system(size: 14, weight: .semibold))
             }
-            .foregroundStyle(AppColors.primaryText)
+            .foregroundStyle(AppColours.primaryText)
             .padding(.vertical, 10)
             .padding(.horizontal, 16)
             .background(
                 ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)
-                    .fill(AppColors.cardBackgroundLight)
+                    .fill(AppColours.cardBackgroundLight)
                     .overlay(
                         ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)
-                            .stroke(AppColors.borderColor, lineWidth: 1)
+                            .stroke(AppColours.borderColor, lineWidth: 1)
                     )
             )
         }
@@ -1030,12 +1030,12 @@ private struct GlowingPillButton: SwiftUI.View
                 Text(title)
                     .font(.system(size: 14, weight: .semibold))
             }
-            .foregroundStyle(AppColors.primaryText)
+            .foregroundStyle(AppColours.primaryText)
             .padding(.vertical, 10)
             .padding(.horizontal, 16)
             .background(
                 ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)
-                    .fill(AppColors.cardBackgroundLight)
+                    .fill(AppColours.cardBackgroundLight)
                     .background(.ultraThinMaterial.opacity(0.08))
             )
             .overlay(ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true) .stroke( AngularGradient( gradient: Gradient(colors: [ Color.accentColor, Color.blue, Color.purple, Color.pink, Color.accentColor ]), center: .center, angle: .degrees(phase)), lineWidth: 2.5

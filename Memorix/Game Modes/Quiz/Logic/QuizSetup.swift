@@ -2,7 +2,7 @@ import Foundation
 import SwiftUI
 import SQLite
 
-extension QuizViewModel
+extension QuizViewModel //OBJECTIVE GM-2.1
 {
     // processes start quiz
     func startQuiz()

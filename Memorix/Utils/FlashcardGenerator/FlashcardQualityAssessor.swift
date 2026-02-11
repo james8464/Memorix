@@ -175,7 +175,15 @@ class FlashcardQualityAssessor
         {
             for j: Int in 1..._length2
             {
-                let _cost: Int = _characters1[i - 1] == _characters2[j - 1] ? 0 : 1
+                let _cost: Int
+                if _characters1[i - 1] == _characters2[j - 1]
+                {
+                    _cost = 0
+                }
+                else
+                {
+                    _cost = 1
+                }
                 _matrix[i][j] = min(_matrix[i - 1][j] + 1, _matrix[i][j - 1] + 1, _matrix[i - 1][j - 1] + _cost)
             }
         }
@@ -184,7 +192,7 @@ class FlashcardQualityAssessor
     }
 
     // assess a single flashcard and return a quality score
-    public func assessQuality(_ flashcard: (String, String)) -> QualityScore
+    public func assessQuality(_ flashcard: (String, String)) -> QualityScore //OBJECTIVE FC-3.6
     {
         var _issues: [String] = []
         var _overallScore: Double = 1.0
@@ -326,10 +334,10 @@ class FlashcardQualityAssessor
         let _averageDefinitionWord: Double = featureValue("avg_word_length_definition")
         let _hasSpecial: Int64 = Int64(featureValue("has_special_chars"))
         let _sentenceCount: Int64 = Int64(featureValue("definition_sentence_count"))
-        let _capitalizationRatio: Double = featureValue("term_capitalization_ratio")
+        let _capitalisationRatio: Double = featureValue("term_capitalization_ratio")
 
         let _input: FlashcardStructuralModelInput = FlashcardStructuralModelInput(term_length: _termLength, term_word_count: _termWordCount, definition_length: _definitionLength, definition_word_count: _definitionWordCount, term_definition_ratio: _ratio, has_question_mark: _hasQuestionMark, has_vague_words: _hasVague,
-            avg_word_length_term: _averageTermWord, avg_word_length_definition: _averageDefinitionWord, has_special_chars: _hasSpecial, definition_sentence_count: _sentenceCount, term_capitalization_ratio: _capitalizationRatio)
+            avg_word_length_term: _averageTermWord, avg_word_length_definition: _averageDefinitionWord, has_special_chars: _hasSpecial, definition_sentence_count: _sentenceCount, term_capitalization_ratio: _capitalisationRatio)
 
         do
         {

@@ -1,6 +1,6 @@
 import SwiftUI
 
-struct SessionDetailContainer<Content: View>: View
+struct SessionDetailContainer<Content: View>: View //OBJECTIVE ST-1.2
 {
     let title: String
     @Binding var isPresented: Bool
@@ -15,13 +15,13 @@ struct SessionDetailContainer<Content: View>: View
     {
         ZStack(alignment: .topTrailing)
         {
-            AppColors.background.edgesIgnoringSafeArea(.all)
+            AppColours.background.edgesIgnoringSafeArea(.all)
 
             ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)
-                .fill(AppColors.popupBackground)
+                .fill(AppColours.popupBackground)
                 .overlay(
                     ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)
-                        .stroke(AppColors.borderColor, lineWidth: 1)
+                        .stroke(AppColours.borderColor, lineWidth: 1)
                 )
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
 
@@ -38,7 +38,7 @@ struct SessionDetailContainer<Content: View>: View
             label:
             {
                 Image(systemName: "xmark")
-                    .foregroundColor(AppColors.textOpacity85)
+                    .foregroundColor(AppColours.textOpacity85)
                     .font(.title2)
                     .padding(12)
             }

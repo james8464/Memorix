@@ -17,7 +17,7 @@ class MarkupParser
 {
     // parses saved markup
     static func parseSavedMarkup(_ inputString: String, defaultFontSize: CGFloat = 18, defaultFontWeight: Font.Weight = .regular,
-        defaultTextColor: Color = AppColors.primaryText) -> AttributedString
+        defaultTextColor: Color = AppColours.primaryText) -> AttributedString //OBJECTIVE FC-5.2
     {
         // prepare output and formatting state
         var _result = AttributedString("")
@@ -267,7 +267,7 @@ class MarkupParser
     }
 
     // loads flashcards without parsing markup
-    static func loadFlashcardsFromJSON(fileURL: URL, parseMarkup: Bool = false) -> [Flashcard]
+    static func loadFlashcardsFromJSON(fileURL: URL, parseMarkup: Bool = false) -> [Flashcard] //OBJECTIVE FS-4.4
     {
         // loads the json dictionary
         guard let _json = loadJSONDict(from: fileURL)
@@ -332,7 +332,7 @@ class MarkupParser
 
 
     // loads flashcards and parses stored markup into attributed strings
-    static func loadFlashcardsWithMarkup(fileURL: URL) -> [(AttributedString, AttributedString)]
+    static func loadFlashcardsWithMarkup(fileURL: URL) -> [(AttributedString, AttributedString)] //OBJECTIVE FC-5.3
     {
         // loads the json dictionary
         guard let _json = loadJSONDict(from: fileURL)
@@ -488,7 +488,7 @@ class MarkupParser
 // finds an app colour from a stored name
 private func getColorFromName(_ colorName: String) -> Color?
 {
-    return AppColors.colorFromName(colorName)
+    return AppColours.colorFromName(colorName)
 }
 
 // adds formatted text
@@ -582,7 +582,7 @@ private func findTagEnd(startPosition: Int, in characters: [Character]) -> Int?
     return nil
 }
 
-// extracts color from style
+// extracts colour from style
 private func extractColorFromStyle(tag: String, styleAttribute: String) -> Color?
 {
     // locate the style attribute

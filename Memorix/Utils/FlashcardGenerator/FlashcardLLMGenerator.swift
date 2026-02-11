@@ -5,7 +5,7 @@ import MLXLMCommon
 
 // generates flashcards using ai model
 @MainActor
-class FlashcardLLMGenerator
+class FlashcardLLMGenerator //OBJECTIVE FC-3.5
 {
     private let modelConfiguration: ModelConfiguration = LLMRegistry.qwen2_5_7b
     private let generateParameters: GenerateParameters = GenerateParameters(maxTokens: 4000, temperature: 0.4)
@@ -27,7 +27,7 @@ class FlashcardLLMGenerator
     private init() {}
 
     // create flashcards from text input
-    public func generateFlashcards(from notes: String) async throws -> [(String, String)]
+    public func generateFlashcards(from notes: String) async throws -> [(String, String)] //OBJECTIVE FC-3.1, FC-3.5
     {
         let _cleanedNotes: String = notes.trimmingCharacters(in: .whitespacesAndNewlines)
 

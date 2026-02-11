@@ -1,6 +1,6 @@
 import Foundation
 
-enum Node: Identifiable, Hashable
+enum Node: Identifiable, Hashable //OBJECTIVE FS-2.1, FS-2.2
 {
     case folder(Folder)
     case set(FlashcardSet)

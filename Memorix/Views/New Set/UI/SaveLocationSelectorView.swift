@@ -68,11 +68,11 @@ public struct SaveLocationSelectorView: View
         }
         .padding(24)
         .frame(minWidth: 640, minHeight: 520, idealHeight: 580)
-        .background(ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true) .fill(AppColors.popupBackground) .shadow( color: AppColors.textShadowColor, radius: 20, x: 0, y: 10)
+        .background(ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true) .fill(AppColours.popupBackground) .shadow( color: AppColours.textShadowColor, radius: 20, x: 0, y: 10)
         )
         .overlay(
             ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)
-                .stroke(AppColors.borderColor, lineWidth: 1)
+                .stroke(AppColours.borderColor, lineWidth: 1)
         )
     }
 
@@ -84,11 +84,11 @@ public struct SaveLocationSelectorView: View
             {
                 Text("Choose Save Location")
                     .font(.title2.weight(.semibold))
-                    .foregroundStyle(AppColors.primaryText)
+                    .foregroundStyle(AppColours.primaryText)
                 
                 Text("Select a folder to save this set.")
                     .font(.subheadline)
-                    .foregroundStyle(AppColors.secondaryText)
+                    .foregroundStyle(AppColours.secondaryText)
             }
             
             Spacer()
@@ -103,22 +103,22 @@ public struct SaveLocationSelectorView: View
         {
             Image(systemName: "folder.fill")
                 .font(.system(size: 13, weight: .medium))
-                .foregroundStyle(AppColors.primaryText)
+                .foregroundStyle(AppColours.primaryText)
             
             Text(selectedFolderName)
                 .font(.subheadline.weight(.semibold))
-                .foregroundStyle(AppColors.primaryText)
+                .foregroundStyle(AppColours.primaryText)
                 .lineLimit(1)
         }
         .padding(.horizontal, 10)
         .padding(.vertical, 6)
         .background(
             ConcentricRectangle(corners: .concentric(minimum: 18), isUniform: true)
-                .fill(AppColors.selectionBackground.opacity(0.6))
+                .fill(AppColours.selectionBackground.opacity(0.6))
         )
         .overlay(
             ConcentricRectangle(corners: .concentric(minimum: 18), isUniform: true)
-                .stroke(AppColors.selectionBorder, lineWidth: 0.6)
+                .stroke(AppColours.selectionBorder, lineWidth: 0.6)
         )
         .frame(maxWidth: 220, alignment: .trailing)
     }
@@ -131,7 +131,7 @@ public struct SaveLocationSelectorView: View
                 .frame(maxHeight: .infinity)
             
             Rectangle()
-                .fill(AppColors.dividerColor)
+                .fill(AppColours.dividerColor)
                 .frame(height: 1)
             
             pathBar
@@ -202,8 +202,8 @@ public struct SaveLocationSelectorView: View
                         }
                         .foregroundStyle(
                             _index == displayPath.count - 1
-                                ? AppColors.primaryText
-                                : AppColors.textOpacity80
+                                ? AppColours.primaryText
+                                : AppColours.textOpacity80
                         )
                         .padding(.horizontal, 8)
                         .padding(.vertical, 6)
@@ -211,7 +211,7 @@ public struct SaveLocationSelectorView: View
                             ConcentricRectangle(corners: .concentric(minimum: 18), isUniform: true)
                                 .fill(
                                     _index == displayPath.count - 1
-                                        ? AppColors.selectionBackground.opacity(0.5)
+                                        ? AppColours.selectionBackground.opacity(0.5)
                                         : Color.clear
                                 )
                         )
@@ -222,7 +222,7 @@ public struct SaveLocationSelectorView: View
                     {
                         Image(systemName: "chevron.right")
                             .font(.system(size: 10, weight: .semibold))
-                            .foregroundStyle(AppColors.textOpacity50)
+                            .foregroundStyle(AppColours.textOpacity50)
                     }
                 }
             }
@@ -324,14 +324,14 @@ public struct SaveLocationSelectorView: View
                 {
                     Text(title)
                         .font(.system(size: 15, weight: .semibold))
-                        .foregroundStyle(AppColors.primaryText)
+                        .foregroundStyle(AppColours.primaryText)
                     Spacer()
                 }
                 .padding(.horizontal, 16)
                 .padding(.vertical, 12)
                 .overlay(
                     Rectangle()
-                        .fill(AppColors.dividerColor)
+                        .fill(AppColours.dividerColor)
                         .frame(height: 1)
                         .frame(maxHeight: .infinity, alignment: .bottom)
                 )
@@ -342,10 +342,10 @@ public struct SaveLocationSelectorView: View
                     {
                         Image(systemName: "folder.badge.questionmark")
                             .font(.system(size: 32, weight: .light))
-                            .foregroundStyle(AppColors.tertiaryText)
+                            .foregroundStyle(AppColours.tertiaryText)
                         Text("No folders")
                             .font(.system(size: 13))
-                            .foregroundStyle(AppColors.secondaryText)
+                            .foregroundStyle(AppColours.secondaryText)
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .padding(.vertical, 40)
@@ -374,7 +374,7 @@ public struct SaveLocationSelectorView: View
                 }
             }
             .frame(width: columnWidth)
-            .background(AppColors.cardBackground.opacity(0.25))
+            .background(AppColours.cardBackground.opacity(0.25))
             .clipShape(ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true))
         }
     }
@@ -393,8 +393,8 @@ public struct SaveLocationSelectorView: View
                     .font(.system(size: 14, weight: .medium))
                     .foregroundStyle(
                         isSelected 
-                            ? AppColors.primaryText 
-                            : AppColors.secondaryText
+                            ? AppColours.primaryText 
+                            : AppColours.secondaryText
                     )
                     .frame(width: 16)
                 
@@ -402,8 +402,8 @@ public struct SaveLocationSelectorView: View
                     .font(.system(size: 14, weight: isSelected ? .semibold : .regular))
                     .foregroundStyle(
                         isSelected 
-                            ? AppColors.primaryText 
-                            : AppColors.secondaryText
+                            ? AppColours.primaryText 
+                            : AppColours.secondaryText
                     )
                     .lineLimit(1)
                 
@@ -411,7 +411,7 @@ public struct SaveLocationSelectorView: View
                 
                 Image(systemName: "chevron.right")
                     .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(AppColors.tertiaryText)
+                    .foregroundStyle(AppColours.tertiaryText)
             }
             .padding(.horizontal, 12)
             .padding(.vertical, 8)
@@ -419,11 +419,11 @@ public struct SaveLocationSelectorView: View
                 ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)
                     .fill(
                         isSelected 
-                            ? AppColors.selectionBackground 
+                            ? AppColours.selectionBackground 
                             : Color.clear
                     )
             )
-            .overlay(ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true) .stroke( isSelected ? AppColors.selectionBorder : Color.clear, lineWidth: 0.5)
+            .overlay(ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true) .stroke( isSelected ? AppColours.selectionBorder : Color.clear, lineWidth: 0.5)
             )
         }
     }

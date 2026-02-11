@@ -1,7 +1,7 @@
 import Foundation
 
 // sound settings management
-public enum SoundSettings
+public enum SoundSettings //OBJECTIVE SP-2.1
 {
     // main toggle for all sound effects
     public static var soundEffectsEnabled: Bool

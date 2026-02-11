@@ -7,7 +7,7 @@ import SQLite
 
 
 // main tictactoe game view
-struct TicTacToeView: SwiftUI.View
+struct TicTacToeView: SwiftUI.View //OBJECTIVE GM-5.3
 {
     let set: FlashcardSet
     let gameMode: TicTacToeGameMode
@@ -177,14 +177,14 @@ struct TicTacToeView: SwiftUI.View
             {
                 Image(systemName: "xmark")
                     .font(.system(size: 16, weight: .semibold))
-                    .foregroundStyle(AppColors.primaryText)
+                    .foregroundStyle(AppColours.primaryText)
                     .frame(width: 34, height: 34)
             }
             .buttonStyle(.plain)
 
             Text("Tic Tac Toe")
                 .font(.system(size: 24, weight: .semibold))
-                .foregroundStyle(AppColors.primaryText)
+                .foregroundStyle(AppColours.primaryText)
 
             Spacer()
         }
@@ -211,10 +211,10 @@ struct TicTacToeView: SwiftUI.View
         .padding(20)
         .background(
             ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)
-                .fill(AppColors.ticTacToeBoardBackground)
+                .fill(AppColours.ticTacToeBoardBackground)
                 .overlay(
                     ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)
-                        .stroke(AppColors.borderColor, lineWidth: 1)
+                        .stroke(AppColours.borderColor, lineWidth: 1)
                 )
         )
     }
@@ -230,14 +230,14 @@ struct TicTacToeView: SwiftUI.View
 
                 Text("VS")
                     .font(.title2.weight(.semibold))
-                    .foregroundStyle(AppColors.tertiaryText)
+                    .foregroundStyle(AppColours.tertiaryText)
 
                 playerIndicatorView(player: .o, isActive: _gameEngine.currentPlayer == .o && !_gameEngine.isGameOver)
             }
 
             Text(gameStatusText)
                 .font(.headline)
-                .foregroundStyle(AppColors.primaryText)
+                .foregroundStyle(AppColours.primaryText)
                 .multilineTextAlignment(.center)
         }
     }
@@ -252,13 +252,13 @@ struct TicTacToeView: SwiftUI.View
                 .font(.title.weight(.bold))
                 .foregroundStyle(player.color)
                 .frame(width: 50, height: 50)
-                .background(Circle() .fill(isActive ? player.indicatorColor : AppColors.clear) .overlay( Circle() .stroke( isActive ? player.color : AppColors.borderColor, lineWidth: isActive ? 2 : 1)
+                .background(Circle() .fill(isActive ? player.indicatorColor : AppColours.clear) .overlay( Circle() .stroke( isActive ? player.color : AppColours.borderColor, lineWidth: isActive ? 2 : 1)
                         )
                 )
 
             Text("Player \(player.rawValue)")
                 .font(.caption)
-                .foregroundStyle(AppColors.secondaryText)
+                .foregroundStyle(AppColours.secondaryText)
         }
     }
 
@@ -557,7 +557,7 @@ struct TicTacToeView: SwiftUI.View
         }
     }
 
-    // MARK: - Almost Dialog Handlers
+    // MARK: - Almost Dialogue Handlers
 
 
     /// Proceed with correct answer animation and game logic
@@ -605,7 +605,7 @@ struct TicTacToeView: SwiftUI.View
     }
 
 
-    // MARK: - Almost Dialog Handlers
+    // MARK: - Almost Dialogue Handlers
 
     /// Handle user accepting "Almost" answer
     private func acceptAlmostAnswer() {
@@ -707,7 +707,7 @@ struct TicTacToeView: SwiftUI.View
                     {
                         Text("What is the definition of:")
                             .font(.subheadline.weight(.medium))
-                            .foregroundStyle(AppColors.tertiaryText)
+                            .foregroundStyle(AppColours.tertiaryText)
 
                         // Display media if available
                         if let termMediaPath = question.termMediaPath, !termMediaPath.isEmpty
@@ -742,7 +742,7 @@ struct TicTacToeView: SwiftUI.View
                             TextField("Type the term", text: $_userAnswer)
                                 .textFieldStyle(.plain)
                                 .font(.body)
-                                .foregroundStyle(AppColors.primaryText)
+                                .foregroundStyle(AppColours.primaryText)
                                 .padding(.horizontal, 16)
                                 .padding(.vertical, 14)
                                 .background(
@@ -772,8 +772,8 @@ struct TicTacToeView: SwiftUI.View
                                                 isCorrect && _isAnswerAlmost
                                                     ? Color.orange
                                                     : isCorrect
-                                                        ? AppColors.successColor
-                                                        : AppColors.errorColor
+                                                        ? AppColours.successColor
+                                                        : AppColours.errorColor
                                             )
 
                                         Text(
@@ -788,8 +788,8 @@ struct TicTacToeView: SwiftUI.View
                                                 isCorrect && _isAnswerAlmost
                                                     ? Color.orange
                                                     : isCorrect
-                                                        ? AppColors.successColor
-                                                        : AppColors.errorColor
+                                                        ? AppColours.successColor
+                                                        : AppColours.errorColor
                                             )
                                     }
                                     .transition(.opacity.combined(with: .scale(scale: 0.9)))
@@ -809,7 +809,7 @@ struct TicTacToeView: SwiftUI.View
                                                     {
                                                         ProgressView()
                                                             .scaleEffect(0.8)
-                                                            .progressViewStyle(CircularProgressViewStyle(tint: AppColors.accentColor))
+                                                            .progressViewStyle(CircularProgressViewStyle(tint: AppColours.accentColor))
                                                     }
                                                     else
                                                     {
@@ -818,7 +818,7 @@ struct TicTacToeView: SwiftUI.View
                                                     Text(_isVerifyingWithAI ? "Verifying..." : "Verify with AI")
                                                         .font(.system(size: 14, weight: .medium))
                                                 }
-                                                .foregroundStyle(AppColors.accentColor)
+                                                .foregroundStyle(AppColours.accentColor)
                                                 .padding(.horizontal, 16)
                                                 .padding(.vertical, 10)
                                                 .background(
@@ -826,7 +826,7 @@ struct TicTacToeView: SwiftUI.View
                                                         .glassEffect(.regular, in: .rect(cornerRadius: 20))
                                                 )
                                                 .overlay(
-                                                    ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                                                        .stroke(AppColors.accentColor.opacity(0.4), lineWidth: 1)
+                                                    ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                                                        .stroke(AppColours.accentColor.opacity(0.4), lineWidth: 1)
                                                 )
                                             }
                                             .buttonStyle(.plain)
@@ -839,17 +839,17 @@ struct TicTacToeView: SwiftUI.View
                                                 {
                                                     ProgressView(value: _aiDownloadProgress)
                                                         .progressViewStyle(.linear)
-                                                        .tint(AppColors.accentColor)
+                                                        .tint(AppColours.accentColor)
 
                                                     HStack
                                                     {
                                                         Text("Downloading AI model")
                                                             .font(.subheadline)
-                                                            .foregroundStyle(AppColors.secondaryText)
+                                                            .foregroundStyle(AppColours.secondaryText)
                                                         Spacer()
                                                         Text("\(Int(_aiDownloadProgress * 100))%")
                                                             .font(.subheadline.monospacedDigit())
-                                                            .foregroundStyle(AppColors.textOpacity80)
+                                                            .foregroundStyle(AppColours.textOpacity80)
                                                     }
                                                 }
                                                 .padding(.horizontal, 4)
@@ -863,22 +863,22 @@ struct TicTacToeView: SwiftUI.View
                                             HStack
                                             {
                                                 Image(systemName: aiResult.isCorrect ? "checkmark.circle.fill" : "xmark.circle.fill")
-                                                    .foregroundStyle(aiResult.isCorrect ? AppColors.successColor : AppColors.errorColor)
+                                                    .foregroundStyle(aiResult.isCorrect ? AppColours.successColor : AppColours.errorColor)
                                                 VStack(alignment: .leading, spacing: 4)
                                                 {
                                                     Text(aiResult.isCorrect ? "AI Verification: Correct" : "AI Verification: Incorrect")
                                                         .font(.system(size: 14, weight: .semibold))
-                                                        .foregroundStyle(aiResult.isCorrect ? AppColors.successColor : AppColors.errorColor)
+                                                        .foregroundStyle(aiResult.isCorrect ? AppColours.successColor : AppColours.errorColor)
                                                     Text(aiResult.explanation)
                                                         .font(.system(size: 12))
-                                                        .foregroundStyle(AppColors.secondaryText)
+                                                        .foregroundStyle(AppColours.secondaryText)
                                                 }
                                                 Spacer()
                                             }
                                             .padding(.horizontal, 12)
                                             .padding(.vertical, 8)
                                             .background(
-                                                ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                                                    .fill(aiResult.isCorrect ? AppColors.successColor.opacity(0.1) : AppColors.errorColor.opacity(0.1))
+                                                ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                                                    .fill(aiResult.isCorrect ? AppColours.successColor.opacity(0.1) : AppColours.errorColor.opacity(0.1))
                                             )
                                             .transition(.opacity.combined(with: .scale(scale: 0.9)))
                                         }
@@ -909,7 +909,7 @@ struct TicTacToeView: SwiftUI.View
                                     Text(submitButtonText)
                                         .font(.body.weight(.semibold))
                                 }
-                                .foregroundStyle(AppColors.primaryText)
+                                .foregroundStyle(AppColours.primaryText)
                                 .frame(maxWidth: .infinity)
                                 .padding(.vertical, 14)
                                 .background(
@@ -928,14 +928,14 @@ struct TicTacToeView: SwiftUI.View
             }
             .background(
                 ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)
-                    .fill(AppColors.popupBackground)
+                    .fill(AppColours.popupBackground)
             )
             .overlay(
                 ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)
-                    .stroke(AppColors.strongBorderColor, lineWidth: 1)
+                    .stroke(AppColours.strongBorderColor, lineWidth: 1)
             )
             .frame(maxWidth: 420)
-            .shadow(color: AppColors.shadowColor, radius: 20, x: 0, y: 10)
+            .shadow(color: AppColours.shadowColor, radius: 20, x: 0, y: 10)
         }
     }
 
@@ -949,9 +949,9 @@ struct TicTacToeView: SwiftUI.View
             {
                 return Color.orange.opacity(0.15)
             }
-            return isCorrect ? AppColors.successBackground : AppColors.errorBackground
+            return isCorrect ? AppColours.successBackground : AppColours.errorBackground
         }
-        return AppColors.inputBackground
+        return AppColours.inputBackground
     }
 
     private var answerFieldBorderColor: Color
@@ -962,9 +962,9 @@ struct TicTacToeView: SwiftUI.View
             {
                 return Color.orange
             }
-            return isCorrect ? AppColors.successColor : AppColors.errorColor
+            return isCorrect ? AppColours.successColor : AppColours.errorColor
         }
-        return AppColors.subtleText
+        return AppColours.subtleText
     }
 
     private var submitButtonBackgroundColor: Color
@@ -975,9 +975,9 @@ struct TicTacToeView: SwiftUI.View
             {
                 return Color.orange.opacity(0.8)
             }
-            return isCorrect ? AppColors.successBorder : AppColors.errorBorder
+            return isCorrect ? AppColours.successBorder : AppColours.errorBorder
         }
-        return AppColors.buttonBackground
+        return AppColours.buttonBackground
     }
 
     private var submitButtonText: String
@@ -1039,7 +1039,7 @@ struct TicTacToeView: SwiftUI.View
                             .foregroundStyle(Color.orange)
                         Text("Almost Correct")
                             .font(.title2.weight(.semibold))
-                            .foregroundStyle(AppColors.primaryText)
+                            .foregroundStyle(AppColours.primaryText)
                     }
 
                     // Explanation
@@ -1047,7 +1047,7 @@ struct TicTacToeView: SwiftUI.View
                     {
                         Text("Your answer is close to the expected answer.")
                             .font(.subheadline.weight(.medium))
-                            .foregroundStyle(AppColors.tertiaryText)
+                            .foregroundStyle(AppColours.tertiaryText)
                             .multilineTextAlignment(.center)
 
                         // Show user answer
@@ -1055,10 +1055,10 @@ struct TicTacToeView: SwiftUI.View
                         {
                             Text("Your answer:")
                                 .font(.caption.weight(.semibold))
-                                .foregroundStyle(AppColors.tertiaryText)
+                                .foregroundStyle(AppColours.tertiaryText)
                             Text(_userAnswer)
                                 .font(.body.weight(.medium))
-                                .foregroundStyle(AppColors.primaryText)
+                                .foregroundStyle(AppColours.primaryText)
                                 .padding(.horizontal, 12)
                                 .padding(.vertical, 8)
                                 .background(
@@ -1074,19 +1074,19 @@ struct TicTacToeView: SwiftUI.View
                         {
                             Text("Expected answer:")
                                 .font(.caption.weight(.semibold))
-                                .foregroundStyle(AppColors.tertiaryText)
+                                .foregroundStyle(AppColours.tertiaryText)
                             if let question = _currentQuestion
                             {
                                 Text(question.plainDefinition)
                                     .font(.body.weight(.medium))
-                                    .foregroundStyle(AppColors.primaryText)
+                                    .foregroundStyle(AppColours.primaryText)
                                     .padding(.horizontal, 12)
                                     .padding(.vertical, 8)
                                     .background(
-                                        ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                                            .fill(AppColors.successBackground)
+                                        ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                                            .fill(AppColours.successBackground)
                                     )
                                     .overlay(
-                                        ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                                            .stroke(AppColors.successColor.opacity(0.3), lineWidth: 1)
+                                        ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                                            .stroke(AppColours.successColor.opacity(0.3), lineWidth: 1)
                                     )
                             }
                         }
@@ -1100,7 +1100,7 @@ struct TicTacToeView: SwiftUI.View
                                 let thresholdCrossed = result.score >= 0.72 ? "Correct" : result.score >= 0.62 ? "Almost" : "Incorrect"
                                 Text("Similarity: \(similarityPercent)% (\(thresholdCrossed))")
                                     .font(.caption.weight(.medium))
-                                    .foregroundStyle(AppColors.tertiaryText)
+                                    .foregroundStyle(AppColours.tertiaryText)
 
                             }
                         }
@@ -1127,7 +1127,7 @@ struct TicTacToeView: SwiftUI.View
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 14)
                         .background(
-                            ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                                .fill(AppColors.successColor)
+                            ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                                .fill(AppColours.successColor)
                         )
                     }
                     .buttonStyle(.plain)
@@ -1146,7 +1146,7 @@ struct TicTacToeView: SwiftUI.View
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 14)
                         .background(
-                            ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                                .fill(AppColors.errorColor)
+                            ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                                .fill(AppColours.errorColor)
                         )
                     }
                     .buttonStyle(.plain)
@@ -1159,10 +1159,10 @@ struct TicTacToeView: SwiftUI.View
                     .glassEffect(.regular, in: .rect(cornerRadius: 24))
             )
             .overlay(
-                ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)                    .stroke(AppColors.strongBorderColor, lineWidth: 1)
+                ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)                    .stroke(AppColours.strongBorderColor, lineWidth: 1)
             )
             .frame(maxWidth: 440)
-            .shadow(color: AppColors.shadowColor, radius: 20, x: 0, y: 10)
+            .shadow(color: AppColours.shadowColor, radius: 20, x: 0, y: 10)
         }
     }
 }
@@ -1227,11 +1227,11 @@ struct TicTacToeCellView: SwiftUI.View
         }
         else if _isPressed
         {
-            return AppColors.ticTacToeCellHover
+            return AppColours.ticTacToeCellHover
         }
         else
         {
-            return AppColors.clear
+            return AppColours.clear
         }
     }
 
@@ -1243,7 +1243,7 @@ struct TicTacToeCellView: SwiftUI.View
         }
         else
         {
-            return AppColors.ticTacToeGridColor
+            return AppColours.ticTacToeGridColor
         }
     }
 }
@@ -1262,10 +1262,10 @@ struct TicTacToeButtonStyle: ButtonStyle
     {
         configuration.label
             .font(.headline.weight(.semibold))
-            .foregroundStyle(isSecondary ? AppColors.secondaryText : AppColors.primaryText)
+            .foregroundStyle(isSecondary ? AppColours.secondaryText : AppColours.primaryText)
             .padding(.horizontal, 24)
             .padding(.vertical, 12)
-            .background(ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true) .fill(isSecondary ? AppColors.clear : AppColors.buttonBackground) .overlay( ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true) .stroke( isSecondary ? AppColors.borderColor : AppColors.clear, lineWidth: 1)
+            .background(ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true) .fill(isSecondary ? AppColours.clear : AppColours.buttonBackground) .overlay( ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true) .stroke( isSecondary ? AppColours.borderColor : AppColours.clear, lineWidth: 1)
                     )
             )
             .scaleEffect(configuration.isPressed ? 0.95 : 1.0)

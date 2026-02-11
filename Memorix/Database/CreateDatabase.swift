@@ -33,7 +33,7 @@ public enum DatabaseManager
 
 
     // builds user folder url
-    public static func userFolderURL(username: String) -> URL
+    public static func userFolderURL(username: String) -> URL //OBJECTIVE FS-5.2
     {
         // path to a specific user's folder in AppData
         appDataURL.appendingPathComponent(username, isDirectory: true)
@@ -174,7 +174,7 @@ public enum DatabaseManager
         try runSQLQuery(database: _database, sql: "PRAGMA foreign_keys = ON;")
 
         // table: users
-        let _createUsersSQL =
+        let _createUsersSQL = //OBJECTIVE UA-1.5, UA-1.6
             """
             CREATE TABLE IF NOT EXISTS users (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -207,7 +207,7 @@ public enum DatabaseManager
         try runSQLQuery(database: _database, sql: _createFoldersSQL)
 
         // table: flashcard_sets
-        let _createFlashcardSetsSQL =
+        let _createFlashcardSetsSQL = //OBJECTIVE FS-1.7
             """
             CREATE TABLE IF NOT EXISTS flashcard_sets (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -258,7 +258,7 @@ public enum DatabaseManager
         try runSQLQuery(database: _database, sql: _createSearchEdgesSQL)
 
         // table: flashcards
-        let _createFlashcardsSQL =
+        let _createFlashcardsSQL = //OBJECTIVE FC-1.1
             """
             CREATE TABLE IF NOT EXISTS flashcards (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -274,7 +274,7 @@ public enum DatabaseManager
         try runSQLQuery(database: _database, sql: _createFlashcardsSQL)
 
         // table: flashcard_progress
-        let _createUserFlashcardProgressSQL =
+        let _createUserFlashcardProgressSQL = //OBJECTIVE SS-3.2
             """
             CREATE TABLE IF NOT EXISTS flashcard_progress (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -295,7 +295,7 @@ public enum DatabaseManager
         try runSQLQuery(database: _database, sql: _createUserFlashcardProgressSQL)
 
         // table: set_progress
-        let _createUserSetProgressSQL =
+        let _createUserSetProgressSQL = //OBJECTIVE ST-1.2
             """
             CREATE TABLE IF NOT EXISTS set_progress (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -333,7 +333,7 @@ public enum DatabaseManager
         try runSQLQuery(database: _database, sql: "CREATE INDEX IF NOT EXISTS idx_progress_user_flashcard ON flashcard_progress(user_id, flashcard_id);")
 
         // table: ladder_sessions
-        let _createLadderSessionsSQL =
+        let _createLadderSessionsSQL = //OBJECTIVE GM-4.7, ST-1.2
             """
             CREATE TABLE IF NOT EXISTS ladder_sessions (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -396,7 +396,7 @@ public enum DatabaseManager
         try runSQLQuery(database: _database, sql: "CREATE INDEX IF NOT EXISTS idx_ladder_round_items_flashcard ON ladder_round_items(flashcard_id);")
 
         // table: ttt_sessions
-        let _createTTTSessionsSQL =
+        let _createTTTSessionsSQL = //OBJECTIVE GM-5.8, ST-1.2
             """
             CREATE TABLE IF NOT EXISTS ttt_sessions (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -440,7 +440,7 @@ public enum DatabaseManager
         try runSQLQuery(database: _database, sql: "CREATE INDEX IF NOT EXISTS idx_ttt_games_session ON ttt_games(session_id);")
 
         // table: blocks_sessions
-        let _createBlocksSessionsSQL =
+        let _createBlocksSessionsSQL = //OBJECTIVE GM-3.9, ST-1.2
             """
             CREATE TABLE IF NOT EXISTS blocks_sessions (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -467,7 +467,7 @@ public enum DatabaseManager
         try runSQLQuery(database: _database, sql: "CREATE INDEX IF NOT EXISTS idx_blocks_sessions_score ON blocks_sessions(user_id, set_id, score);")
 
         // table: quiz_sessions
-        let _createQuizSessionsSQL =
+        let _createQuizSessionsSQL = //OBJECTIVE GM-2.9, ST-1.2
             """
             CREATE TABLE IF NOT EXISTS quiz_sessions (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -519,7 +519,7 @@ public enum DatabaseManager
         try runSQLQuery(database: _database, sql: "CREATE INDEX IF NOT EXISTS idx_fr_sessions_user_set_started ON flashcard_review_sessions(user_id, set_id, started_at);")
 
         // table: achievements
-        let _createAchievementsSQL =
+        let _createAchievementsSQL = //OBJECTIVE AC-5.2
             """
             CREATE TABLE IF NOT EXISTS achievements (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -539,7 +539,7 @@ public enum DatabaseManager
         try runSQLQuery(database: _database, sql: _createAchievementsSQL)
 
         // table: user_achievements
-        let _createUserAchievementsSQL =
+        let _createUserAchievementsSQL = //OBJECTIVE AC-5.1
             """
             CREATE TABLE IF NOT EXISTS user_achievements (
                 user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -556,7 +556,7 @@ public enum DatabaseManager
         try runSQLQuery(database: _database, sql: "CREATE INDEX IF NOT EXISTS idx_user_achievements_ach ON user_achievements(achievement_id);")
 
         // table: locked_items
-        let _createLockedItemsSQL =
+        let _createLockedItemsSQL = //OBJECTIVE FS-3.6
             """
             CREATE TABLE IF NOT EXISTS locked_items (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,

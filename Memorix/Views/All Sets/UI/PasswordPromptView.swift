@@ -1,6 +1,6 @@
 import SwiftUI
 
-struct PasswordPromptView: View
+struct PasswordPromptView: View //OBJECTIVE FS-2.1
 {
     let title: String
     let message: String
@@ -62,22 +62,22 @@ struct PasswordPromptView: View
 
         if result.passed
         {
-            return AppColors.successColor
+            return AppColours.successColor
         }
 
         if _ratio >= 0.6
         {
-            return AppColors.statusYellow
+            return AppColours.statusYellow
         }
 
-        return AppColors.errorColor
+        return AppColours.errorColor
     }
 
     private var passwordBorderColor: Color
     {
         if password.isEmpty
         {
-            return AppColors.cardBackgroundStrong
+            return AppColours.cardBackgroundStrong
         }
 
         if let _result = passwordValidation
@@ -85,32 +85,32 @@ struct PasswordPromptView: View
             return passwordStrengthColor(result: _result)
         }
 
-        return AppColors.cardBackgroundStrong
+        return AppColours.cardBackgroundStrong
     }
 
     private var confirmBorderColor: Color
     {
         if passwordsMatch && !confirmPassword.isEmpty
         {
-            return AppColors.statusGreen
+            return AppColours.statusGreen
         }
 
         if focusedField == .confirm
         {
-            return AppColors.statusRed
+            return AppColours.statusRed
         }
 
-        return AppColors.cardBackgroundStrong
+        return AppColours.cardBackgroundStrong
     }
 
     private var unlockBorderColor: Color
     {
         if focusedField == .password
         {
-            return AppColors.accentColor
+            return AppColours.accentColor
         }
 
-        return AppColors.cardBackgroundStrong
+        return AppColours.cardBackgroundStrong
     }
 
     var body: some View
@@ -121,7 +121,7 @@ struct PasswordPromptView: View
             {
                 Image(systemName: isUnlocked ? "lock.open" : "lock")
                     .font(.system(size: 40, weight: .semibold))
-                    .foregroundStyle(AppColors.accentColor)
+                    .foregroundStyle(AppColours.accentColor)
                     .symbolEffect(.bounce, value: isUnlocked)
                     .scaleEffect(isUnlocked ? 1.1 : 1.0)
                     .animation(.spring(response: 0.4, dampingFraction: 0.6), value: isUnlocked)
@@ -129,11 +129,11 @@ struct PasswordPromptView: View
                 Text(title)
                     .font(.title)
                     .fontWeight(.bold)
-                    .foregroundStyle(AppColors.primaryText)
+                    .foregroundStyle(AppColours.primaryText)
 
                 Text(message)
                     .font(.callout)
-                    .foregroundStyle(AppColors.textOpacity70)
+                    .foregroundStyle(AppColours.textOpacity70)
                     .multilineTextAlignment(.center)
                     .lineLimit(3)
             }
@@ -149,7 +149,7 @@ struct PasswordPromptView: View
                     .padding(.vertical, 16)
                     .background(
                         ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true)
-                            .fill(AppColors.cardBackground)
+                            .fill(AppColours.cardBackground)
                             .background(.ultraThinMaterial.opacity(0.12))
                     )
                     .overlay(
@@ -157,7 +157,7 @@ struct PasswordPromptView: View
                             .stroke(isForUnlock ? unlockBorderColor : passwordBorderColor, lineWidth: focusedField == .password ? 2 : 1)
                             .animation(.easeInOut(duration: 0.25), value: isForUnlock ? unlockBorderColor : passwordBorderColor)
                     )
-                    .foregroundStyle(AppColors.primaryText)
+                    .foregroundStyle(AppColours.primaryText)
                     .focused($focusedField, equals: .password)
                     .submitLabel(isForUnlock ? .go : .next)
                     .onSubmit
@@ -188,7 +188,7 @@ struct PasswordPromptView: View
                         {
                             Text("Password Strength")
                                 .font(.caption.weight(.medium))
-                                .foregroundStyle(AppColors.tertiaryText)
+                                .foregroundStyle(AppColours.tertiaryText)
 
                             Spacer()
 
@@ -203,7 +203,7 @@ struct PasswordPromptView: View
                             ZStack(alignment: .leading)
                             {
                                 ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true)
-                                    .fill(AppColors.borderColor)
+                                    .fill(AppColours.borderColor)
                                     .frame(height: 6)
 
                                 ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true)
@@ -231,7 +231,7 @@ struct PasswordPromptView: View
                         .padding(.vertical, 16)
                         .background(
                             ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true)
-                                .fill(AppColors.cardBackground)
+                                .fill(AppColours.cardBackground)
                                 .background(.ultraThinMaterial.opacity(0.12))
                         )
                         .overlay(
@@ -239,7 +239,7 @@ struct PasswordPromptView: View
                                 .stroke(confirmBorderColor, lineWidth: focusedField == .confirm ? 2 : 1)
                                 .animation(.easeInOut(duration: 0.25), value: confirmBorderColor)
                         )
-                        .foregroundStyle(AppColors.primaryText)
+                        .foregroundStyle(AppColours.primaryText)
                         .focused($focusedField, equals: .confirm)
                         .submitLabel(.go)
                         .onSubmit { handleConfirm() }
@@ -251,19 +251,19 @@ struct PasswordPromptView: View
                     {
                         Image(systemName: "exclamationmark.triangle.fill")
                             .font(.subheadline)
-                            .foregroundStyle(AppColors.errorColor)
+                            .foregroundStyle(AppColours.errorColor)
                         Text(errorMessage)
                             .font(.subheadline)
-                            .foregroundStyle(AppColors.errorColor)
+                            .foregroundStyle(AppColours.errorColor)
                     }
                     .padding(.horizontal, 8)
                     .padding(.vertical, 10)
                     .background(
                         ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)
-                            .fill(AppColors.errorBackground)
+                            .fill(AppColours.errorBackground)
                             .overlay(
                                 ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)
-                                    .stroke(AppColors.errorColor.opacity(0.3), lineWidth: 1)
+                                    .stroke(AppColours.errorColor.opacity(0.3), lineWidth: 1)
                             )
                     )
                     .transition(.opacity.combined(with: .scale(scale: 0.95)))
@@ -280,15 +280,15 @@ struct PasswordPromptView: View
                 {
                     Text("Cancel")
                         .font(.body.weight(.medium))
-                        .foregroundStyle(AppColors.primaryText)
+                        .foregroundStyle(AppColours.primaryText)
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 12)
                         .background(
                             ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)
-                                .fill(AppColors.cardBackgroundLight)
+                                .fill(AppColours.cardBackgroundLight)
                                 .overlay(
                                     ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)
-                                        .stroke(AppColors.borderColor, lineWidth: 1)
+                                        .stroke(AppColours.borderColor, lineWidth: 1)
                                 )
                         )
                 }
@@ -299,10 +299,10 @@ struct PasswordPromptView: View
                 {
                     Text(isForUnlock ? "Unlock" : "Lock")
                         .font(.body.weight(.semibold))
-                        .foregroundStyle(AppColors.primaryText)
+                        .foregroundStyle(AppColours.primaryText)
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 12)
-                        .glassEffect(.regular.tint(AppColors.accentColor), in: .rect(cornerRadius: 14))
+                        .glassEffect(.regular.tint(AppColours.accentColor), in: .rect(cornerRadius: 14))
                 }
                 .buttonStyle(.plain)
                 .disabled(isForUnlock ? password.isEmpty : !(passwordsMatch && isPasswordStrongEnough))
@@ -315,12 +315,12 @@ struct PasswordPromptView: View
         .frame(width: 420, height: isForUnlock ? 360 : 460)
         .background(
             ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)
-                .fill(AppColors.popupBackground)
-                .shadow(color: AppColors.textShadowColor, radius: 24, x: 0, y: 16)
+                .fill(AppColours.popupBackground)
+                .shadow(color: AppColours.textShadowColor, radius: 24, x: 0, y: 16)
         )
         .overlay(
             ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true)
-                .stroke(AppColors.borderColor, lineWidth: 1)
+                .stroke(AppColours.borderColor, lineWidth: 1)
         )
         .onAppear
         {

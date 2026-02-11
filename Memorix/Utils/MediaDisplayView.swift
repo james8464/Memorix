@@ -3,7 +3,7 @@ import AVFoundation
 import AVKit
 import AppKit
 
-struct MediaDisplayView: View {
+struct MediaDisplayView: View { //OBJECTIVE FC-4.5
     let mediaPath: String?
     let context: MediaContext
 
@@ -30,7 +30,7 @@ struct MediaDisplayView: View {
     init(mediaPath: String?, context: MediaContext) {
         self.mediaPath = mediaPath
         self.context = context
-        print("[MediaDisplayView] Initialized with path: \(mediaPath ?? "nil"), context: \(context)")
+        print("[MediaDisplayView] Initialised with path: \(mediaPath ?? "nil"), context: \(context)")
         if let path = mediaPath, !path.isEmpty {
             _isLoading = State(initialValue: true)
         }
@@ -42,18 +42,18 @@ struct MediaDisplayView: View {
                 if isLoading {
                     ProgressView()
                         .progressViewStyle(.circular)
-                        .tint(AppColors.primaryText)
+                        .tint(AppColours.primaryText)
                         .frame(maxWidth: .infinity)
                         .frame(height: 100)
                 } else if loadError {
                     Image(systemName: "photo")
                         .font(.system(size: 32))
-                        .foregroundStyle(AppColors.tertiaryText)
+                        .foregroundStyle(AppColours.tertiaryText)
                         .frame(maxWidth: .infinity)
                         .frame(height: 100)
                         .background(
                             ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true)
-                                .fill(AppColors.inputBackground)
+                                .fill(AppColours.inputBackground)
                         )
                         .accessibilityLabel("Media unavailable")
                 } else {
@@ -90,7 +90,7 @@ struct MediaDisplayView: View {
                     .scaledToFit()
                     .frame(maxWidth: 300, minHeight: 100, maxHeight: 200)
                     .clipShape(ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true))
-                    .shadow(color: AppColors.textShadowColor.opacity(0.3), radius: 8, x: 0, y: 4)
+                    .shadow(color: AppColours.textShadowColor.opacity(0.3), radius: 8, x: 0, y: 4)
                     .accessibilityLabel(context == .term ? "Term image" : "Definition image")
             } else {
                 Color.clear.frame(height: 100)
@@ -103,7 +103,7 @@ struct MediaDisplayView: View {
             Button(action: toggleAudioPlayback) {
                 Image(systemName: isPlaying ? "pause.circle.fill" : "play.circle.fill")
                     .font(.system(size: 44))
-                    .foregroundStyle(AppColors.primaryText)
+                    .foregroundStyle(AppColours.primaryText)
             }
             .buttonStyle(.plain)
             .frame(width: 44, height: 44)
@@ -113,11 +113,11 @@ struct MediaDisplayView: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text("Audio")
                     .font(.caption.weight(.medium))
-                    .foregroundStyle(AppColors.secondaryText)
+                    .foregroundStyle(AppColours.secondaryText)
                 if let player = audioPlayer {
                     Text(formatDuration(player.duration))
                         .font(.caption2)
-                        .foregroundStyle(AppColors.tertiaryText)
+                        .foregroundStyle(AppColours.tertiaryText)
                 }
             }
             Spacer()
@@ -125,11 +125,11 @@ struct MediaDisplayView: View {
         .padding(12)
         .background(
             ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true)
-                .fill(AppColors.inputBackground)
+                .fill(AppColours.inputBackground)
         )
         .overlay(
             ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true)
-                .stroke(AppColors.borderColor, lineWidth: 1)
+                .stroke(AppColours.borderColor, lineWidth: 1)
         )
         .frame(maxWidth: 300)
     }
@@ -147,17 +147,17 @@ struct MediaDisplayView: View {
             } else {
                 ZStack {
                     ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true)
-                        .fill(AppColors.inputBackground)
+                        .fill(AppColours.inputBackground)
                         .frame(maxWidth: 300)
                         .frame(height: 200)
 
                     VStack(spacing: 8) {
                         Image(systemName: "play.circle.fill")
                             .font(.system(size: 56))
-                            .foregroundStyle(AppColors.primaryText)
+                            .foregroundStyle(AppColours.primaryText)
                         Text("Video")
                             .font(.caption.weight(.medium))
-                            .foregroundStyle(AppColors.secondaryText)
+                            .foregroundStyle(AppColours.secondaryText)
                     }
                     .accessibilityElement(children: .combine)
                     .accessibilityLabel("Play video")
@@ -299,7 +299,7 @@ struct MediaDisplayView: View {
         isLoading = true
         loadError = false
 
-        let imageExtensions = ["png", "jpg", "jpeg", "gif", "heic"]
+        let imageExtensions = ["png", "jpg", "jpeg", "gif", "heic"] //OBJECTIVE FC-4.4
         let audioExtensions = ["mp3", "m4a", "wav", "aiff"]
         let videoExtensions = ["mp4", "mov", "m4v"]
 

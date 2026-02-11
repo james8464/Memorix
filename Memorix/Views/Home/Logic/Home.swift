@@ -9,7 +9,7 @@ final class HomeViewModel: ObservableObject
     @Published var activeDays: Set<String> = []
     @Published var setsWithDueCards: [DueCardSetInfo] = []
 
-    func loadDashboardData(option: HomeContentOption)
+    func loadDashboardData(option: HomeContentOption) //OBJECTIVE ST-4.1
     {
         // loads dashboard data on a background thread
         DispatchQueue.global(qos: .userInitiated).async
@@ -686,8 +686,25 @@ final class HomeViewModel: ObservableObject
                         return $0.dueToday > $1.dueToday
                     }
 
-                    let _p0 = $0.cardCount > 0 ? Double($0.reviewedCount) / Double($0.cardCount) : 0.0
-                    let _p1 = $1.cardCount > 0 ? Double($1.reviewedCount) / Double($1.cardCount) : 0.0
+                    let _p0: Double
+                    if $0.cardCount > 0
+                    {
+                        _p0 = Double($0.reviewedCount) / Double($0.cardCount)
+                    }
+                    else
+                    {
+                        _p0 = 0.0
+                    }
+
+                    let _p1: Double
+                    if $1.cardCount > 0
+                    {
+                        _p1 = Double($1.reviewedCount) / Double($1.cardCount)
+                    }
+                    else
+                    {
+                        _p1 = 0.0
+                    }
                     return _p0 < _p1
                 }
             }
@@ -699,8 +716,25 @@ final class HomeViewModel: ObservableObject
             for _i in 0..<_limit
             {
                 let _item = _setsWithStats[_i]
-                let _new = _item.cardCount > _item.reviewedCount ? _item.cardCount - _item.reviewedCount : 0
-                let _progress = _item.cardCount > 0 ? Double(_item.reviewedCount) / Double(_item.cardCount) : 0.0
+                let _new: Int64
+                if _item.cardCount > _item.reviewedCount
+                {
+                    _new = _item.cardCount - _item.reviewedCount
+                }
+                else
+                {
+                    _new = 0
+                }
+
+                let _progress: Double
+                if _item.cardCount > 0
+                {
+                    _progress = Double(_item.reviewedCount) / Double(_item.cardCount)
+                }
+                else
+                {
+                    _progress = 0.0
+                }
 
                 _sets.append(SetCardInfo( id: Int(_item.set.id), name: _item.set.name, due: Int(_item.dueToday), new: Int(_new), progress: _progress)
                 )

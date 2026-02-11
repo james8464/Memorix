@@ -7,7 +7,7 @@ import AppKit
 extension AllSetsActions
 {
     // processes rename
-    static func rename(_ node: Node)
+    static func rename(_ node: Node) //OBJECTIVE FS-2.3
     {
         if !Thread.isMainThread
         {
@@ -382,7 +382,15 @@ extension AllSetsActions
             {
                 continue
             }
-            let _sql = _parent == nil ? _sqlRootFolder : _sqlChildFolder
+            let _sql: String
+            if _parent == nil
+            {
+                _sql = _sqlRootFolder
+            }
+            else
+            {
+                _sql = _sqlChildFolder
+            }
 
             typealias DBRow = [SQLite.Binding?]
             var _row: DBRow? = nil
@@ -436,7 +444,15 @@ extension AllSetsActions
     static func rr_dbUpdateSetPaths(oldPrefix: String, newPrefix: String, database _database: Connection?)
     {
         guard let _database = _database else { return }
-        let _likePrefix = oldPrefix.hasSuffix("/") ? oldPrefix + "%" : oldPrefix + "/%"
+        let _likePrefix: String
+        if oldPrefix.hasSuffix("/")
+        {
+            _likePrefix = oldPrefix + "%"
+        }
+        else
+        {
+            _likePrefix = oldPrefix + "/%"
+        }
 
         let _sqlUpdatePaths =
             """

@@ -10,7 +10,7 @@ final class LoginViewModel: ObservableObject
     @Published var loginErrorMessage: String = ""
     @Published var rememberMe: Bool = false
 
-    func signIn()
+    func signIn() //OBJECTIVE UA-2.1
     {
         // clean input text
         let _trimmedUser: String = username.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -36,13 +36,13 @@ final class LoginViewModel: ObservableObject
                 isLoggedIn = true
 
                 // save login preference
-                if rememberMe
+                if rememberMe //OBJECTIVE UA-2.2
                 {
-                    LoginPersistence.shared.saveLoginState(username: _trimmedUser, shouldRemember: true)
+                    LoginPersistence.shared.saveLoginState(username: _trimmedUser, shouldRemember: true) //OBJECTIVE UA-2.3
                 }
                 else
                 {
-                    LoginPersistence.shared.clearLoginState()
+                    LoginPersistence.shared.clearLoginState() //OBJECTIVE UA-2.5
                 }
 
                 // check for first login achievement

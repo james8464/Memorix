@@ -4,7 +4,7 @@ import SQLite
 // summary Computation Logic
 
 // select score for card
-func selectScoreForCard(score: Score, at index: Int, selections: inout [Score?], cardCount: Int)
+func selectScoreForCard(score: Score, at index: Int, selections: inout [Score?], cardCount: Int) //OBJECTIVE GM-1.3
 {
     if selections.count != cardCount
     {
@@ -17,7 +17,7 @@ func selectScoreForCard(score: Score, at index: Int, selections: inout [Score?],
 // session Summary Logic
 
 // calculate session summary
-func calculateSessionSummary(scores: [Score]) -> (totalReviewed: Int, percentCorrect: Double, averageDifficulty: Double, scheduledTomorrow: Int)
+func calculateSessionSummary(scores: [Score]) -> (totalReviewed: Int, percentCorrect: Double, averageDifficulty: Double, scheduledTomorrow: Int) //OBJECTIVE GM-1.5
 {
     let _totalReviewed = scores.count
     var _correctCount = 0
@@ -28,7 +28,15 @@ func calculateSessionSummary(scores: [Score]) -> (totalReviewed: Int, percentCor
             _correctCount += 1
         }
     }
-    let _percentCorrect = _totalReviewed > 0 ? Double(_correctCount) / Double(_totalReviewed) : 0.0
+    let _percentCorrect: Double
+    if _totalReviewed > 0
+    {
+        _percentCorrect = Double(_correctCount) / Double(_totalReviewed)
+    }
+    else
+    {
+        _percentCorrect = 0.0
+    }
 
     // calculate average difficulty
     let _averageDiff: Double

@@ -30,7 +30,15 @@ struct MediaStore
     {
         let _ext: String = url.pathExtension
         let _uuid: String = UUID().uuidString
-        let _filename: String = _ext.isEmpty ? _uuid : "\(_uuid).\(_ext)"
+        let _filename: String
+        if _ext.isEmpty
+        {
+            _filename = _uuid
+        }
+        else
+        {
+            _filename = "\(_uuid).\(_ext)"
+        }
         let _destURL: URL = stagingFolderURL().appendingPathComponent(_filename, isDirectory: false)
 
         do
@@ -54,72 +62,65 @@ struct MediaStore
     // check if path is in temp staging folder
     static func isUnderStaging(_ path: String) -> Bool
     {
-        // normalize input path
-        let _standardized: URL = URL(fileURLWithPath: path).standardizedFileURL
-        // normalize base folder
+        // normalise input path
+        let _standardisedPathURL: URL = URL(fileURLWithPath: path).standardizedFileURL
+        // normalise base folder
         let _staging: URL = stagingFolderURL().standardizedFileURL
-        return _standardized.path.hasPrefix(_staging.path)
+        return _standardisedPathURL.path.hasPrefix(_staging.path)
     }
 
     // check if path is in permanent media folder
     static func isUnderAppMedia(_ path: String) -> Bool
     {
-        // normalize input path
-        let _standardized: URL = URL(fileURLWithPath: path).standardizedFileURL
-        // normalize base folder
+        // normalise input path
+        let _standardisedPathURL: URL = URL(fileURLWithPath: path).standardizedFileURL
+        // normalise base folder
         let _appMedia: URL = appMediaFolderURL().standardizedFileURL
-        return _standardized.path.hasPrefix(_appMedia.path)
+        return _standardisedPathURL.path.hasPrefix(_appMedia.path)
     }
 
     // ensure file is stored in app media folder
-    static func commitIfStaged(path: String) -> String
+    static func commitIfStaged(path: String) -> String //OBJECTIVE FC-4.1, FC-4.4
     {
         // parse incoming file url
         let _fileURL: URL = URL(fileURLWithPath: path)
+        let _isStaged: Bool = isUnderStaging(path)
 
-        if isUnderStaging(path)
-        {
-            // move staged file into app storage
-            let _ext: String = _fileURL.pathExtension
-            let _uuid: String = UUID().uuidString
-            let _filename: String = _ext.isEmpty ? _uuid : "\(_uuid).\(_ext)"
-            let _destURL: URL = appMediaFolderURL().appendingPathComponent(_filename, isDirectory: false)
-
-            do
-            {
-                try FileOperations.copyItem(from: _fileURL, to: _destURL)
-                deleteFileIfExists(atPath: path)
-                return _destURL.path
-            }
-            catch
-            {
-                // keep original path if copy fails
-                return path
-            }
-        }
-        else if isUnderAppMedia(path)
+        if !_isStaged && isUnderAppMedia(path)
         {
             // keep path if already stored
             return path
         }
+
+        let _ext: String = _fileURL.pathExtension
+        let _uuid: String = UUID().uuidString
+        let _fileName: String
+        if _ext.isEmpty
+        {
+            _fileName = _uuid
+        }
         else
         {
-            // copy external file into app storage
-            let _ext: String = _fileURL.pathExtension
-            let _uuid: String = UUID().uuidString
-            let _filename: String = _ext.isEmpty ? _uuid : "\(_uuid).\(_ext)"
-            let _destURL: URL = appMediaFolderURL().appendingPathComponent(_filename, isDirectory: false)
+            _fileName = "\(_uuid).\(_ext)"
+        }
+        let _destinationURL: URL = appMediaFolderURL().appendingPathComponent(_fileName, isDirectory: false)
 
-            do
+        do
+        {
+            try FileOperations.copyItem(from: _fileURL, to: _destinationURL)
+            if _isStaged
             {
-                try FileOperations.copyItem(from: _fileURL, to: _destURL)
-                return _destURL.path
+                // move staged file into app storage
+                deleteFileIfExists(atPath: path)
             }
-            catch
-            {
-                // keep original path if copy fails
-                return path
-            }
+
+            // copy external file into app storage
+            return _destinationURL.path
+        }
+        catch
+        {
+            // keep original path if copy fails
+            return path
         }
     }
 
@@ -131,10 +132,12 @@ struct MediaStore
         // remove file if present
         if FileOperations.fileExists(at: _fileURL)
         {
-            do {
+            do
+            {
                 try FileOperations.safeRemoveItem(at: _fileURL)
             }
-            catch {
+            catch
+            {
                 // ignore removal failure
             }
         }
@@ -175,14 +178,16 @@ struct MediaStore
             }
 
             // remove file if unused
-            let _standardized: String = _fileURL.standardizedFileURL.path
+            let _standardisedPath: String = _fileURL.standardizedFileURL.path
 
-            if !_usedPaths.contains(_standardized)
+            if !_usedPaths.contains(_standardisedPath)
             {
-                do {
+                do
+                {
                     try FileOperations.safeRemoveItem(at: _fileURL)
                 }
-                catch {
+                catch
+                {
                     // ignore removal failure
                 }
             }
@@ -194,10 +199,12 @@ struct MediaStore
     {
         if !FileOperations.fileExists(at: url)
         {
-            do {
+            do
+            {
                 try FileOperations.createDirectoryIfNeeded(at: url)
             }
-            catch {
+            catch
+            {
                 // ignore create failure
             }
         }
@@ -219,35 +226,36 @@ struct MediaStore
 
         for case let _fileURL as URL in _enumerator
         {
-            if _fileURL.pathExtension.lowercased() == "json"
+            if _fileURL.pathExtension.lowercased() != "json"
             {
-                // decode json file
-                var _data: Data? = nil
-                do {
-                    _data = try Data(contentsOf: _fileURL)
-                }
-                catch {
-                    // ignore read failure
-                }
-                // continue when data loaded
-                if let _data = _data
-                {
-                    var _jsonObject: Any? = nil
-                    do
-                    {
-                        // parse json object
-                        _jsonObject = try JSONSerialization.jsonObject(with: _data)
-                    }
-                    catch
-                    {
-                        // ignore parse failure
-                    }
-                    if let _jsonObject = _jsonObject
-                    {
-                        extractMediaPaths(from: _jsonObject, into: &_foundPaths)
-                    }
-                }
+                continue
             }
+
+            // decode json file
+            let _data: Data
+            do
+            {
+                _data = try Data(contentsOf: _fileURL)
+            }
+            catch
+            {
+                // ignore read failure
+                continue
+            }
+
+            // parse json object
+            let _jsonObject: Any
+            do
+            {
+                _jsonObject = try JSONSerialization.jsonObject(with: _data)
+            }
+            catch
+            {
+                // ignore parse failure
+                continue
+            }
+
+            extractMediaPaths(from: _jsonObject, into: &_foundPaths)
         }
 
         return _foundPaths
@@ -261,10 +269,14 @@ struct MediaStore
             for (_key, _value) in _dict
             {
                 // handle media path keys
-                if (_key == "termMediaPath" || _key == "definitionMediaPath"), let _pathStr: String = _value as? String
+                let _isMediaPathKey: Bool = _key == "termMediaPath" || _key == "definitionMediaPath"
+                if _isMediaPathKey
                 {
-                    let _path: String = URL(fileURLWithPath: _pathStr).standardizedFileURL.path
-                    set.insert(_path)
+                    if let _pathStr: String = _value as? String
+                    {
+                        let _path: String = URL(fileURLWithPath: _pathStr).standardizedFileURL.path
+                        set.insert(_path)
+                    }
                 }
                 else
                 {

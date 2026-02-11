@@ -3,7 +3,7 @@ import SQLite
 
 
 // represents information about a flashcard set
-struct FlashcardSetInfo: Identifiable, Hashable
+struct FlashcardSetInfo: Identifiable, Hashable //OBJECTIVE FS-2.1
 {
     let id: Int
     let name: String

@@ -2,7 +2,7 @@ import SwiftUI
 import Foundation
 import Charts
 
-struct BlocksStatsView: SwiftUI.View
+struct BlocksStatsView: SwiftUI.View //OBJECTIVE ST-1.1
 {
     let selectedSetId: Int?
 
@@ -130,7 +130,7 @@ struct BlocksStatsView: SwiftUI.View
                     {
                         Text("Accuracy")
                             .font(.headline)
-                            .foregroundColor(AppColors.textOpacity70)
+                            .foregroundColor(AppColours.textOpacity70)
                         Text("\(Int((Double(data.totalQuestionsCorrect) / Double(data.totalQuestionsAsked)) * 100))%")
                             .font(.system(size: 34, weight: .bold))
                             .foregroundColor(.green)
@@ -142,10 +142,10 @@ struct BlocksStatsView: SwiftUI.View
                     {
                         Text("Questions")
                             .font(.headline)
-                            .foregroundColor(AppColors.textOpacity70)
+                            .foregroundColor(AppColours.textOpacity70)
                         Text("\(data.totalQuestionsCorrect)/\(data.totalQuestionsAsked)")
                             .font(.title3.weight(.semibold))
-                            .foregroundColor(AppColors.primaryText)
+                            .foregroundColor(AppColours.primaryText)
                     }
                 }
             }
@@ -195,7 +195,7 @@ struct SessionRowButtonStyle: SwiftUI.ButtonStyle
         configuration.label
             .background(
                 ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)
-                    .fill(AppColors.selectionBackground)
+                    .fill(AppColours.selectionBackground)
                     .opacity(configuration.isPressed ? 0.08 : 0.0)
             )
     }
@@ -229,12 +229,12 @@ struct StatCard: SwiftUI.View
 
                 Text(title)
                     .font(.caption.weight(.semibold))
-                    .foregroundColor(AppColors.textOpacity70)
+                    .foregroundColor(AppColours.textOpacity70)
             }
 
             Text(value)
                 .font(.system(size: 30, weight: .semibold, design: .rounded))
-                .foregroundColor(AppColors.primaryText)
+                .foregroundColor(AppColours.primaryText)
                 .lineLimit(1)
 
             GeometryReader
@@ -284,7 +284,7 @@ struct HeatMapView: SwiftUI.View
                 { _col in
                     Text("\(_col)")
                         .font(.system(size: 11, weight: .medium, design: .rounded))
-                        .foregroundStyle(AppColors.tertiaryText)
+                        .foregroundStyle(AppColours.tertiaryText)
                         .frame(width: cellSize, height: cellSize)
                 }
             }
@@ -295,7 +295,7 @@ struct HeatMapView: SwiftUI.View
                 {
                     Text("\(_row)")
                         .font(.system(size: 11, weight: .medium, design: .rounded))
-                        .foregroundStyle(AppColors.tertiaryText)
+                        .foregroundStyle(AppColours.tertiaryText)
                         .frame(width: 24, height: cellSize)
 
                     ForEach(0..<gridSize, id: \.self)
@@ -328,13 +328,13 @@ struct HeatMapView: SwiftUI.View
         )
         .overlay(
             ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)
-                .stroke(AppColors.borderColor.opacity(0.5), lineWidth: 0.5)
+                .stroke(AppColours.borderColor.opacity(0.5), lineWidth: 0.5)
         )
     }
 
     private func heatMapColor(intensity: Double) -> Color
     {
-        if intensity == 0.0 { return AppColors.cardBackground }
+        if intensity == 0.0 { return AppColours.cardBackground }
 
         let _isLight = colorScheme == .light
 
@@ -365,7 +365,7 @@ struct HeatMapView: SwiftUI.View
     private func textColorForIntensity(_ intensity: Double) -> Color
     {
         if intensity > 0.5 { return Color(NSColor.labelColor) }
-        return AppColors.primaryText
+        return AppColours.primaryText
     }
 }
 
@@ -380,7 +380,7 @@ struct HeatMapLegendView: SwiftUI.View
         {
             Text("Less")
                 .font(.system(size: 11, weight: .medium, design: .rounded))
-                .foregroundStyle(AppColors.tertiaryText)
+                .foregroundStyle(AppColours.tertiaryText)
 
             GeometryReader
             { _ in
@@ -393,7 +393,7 @@ struct HeatMapLegendView: SwiftUI.View
 
             Text("More")
                 .font(.system(size: 11, weight: .medium, design: .rounded))
-                .foregroundStyle(AppColors.tertiaryText)
+                .foregroundStyle(AppColours.tertiaryText)
         }
         .padding(.horizontal, 4)
     }
@@ -420,11 +420,11 @@ struct SessionRowView: SwiftUI.View
                 Text("Score: \(session.score)")
                     .font(.headline)
                     .fontWeight(.semibold)
-                    .foregroundColor(AppColors.primaryText)
+                    .foregroundColor(AppColours.primaryText)
 
                 Text(dateFormatter.string(from: session.sessionDate))
                     .font(.caption)
-                    .foregroundColor(AppColors.textOpacity70)
+                    .foregroundColor(AppColours.textOpacity70)
             }
 
             Spacer()
@@ -435,17 +435,17 @@ struct SessionRowView: SwiftUI.View
                 {
                     Label("\(session.blocksPlaced)", systemImage: "square.grid.3x3")
                         .font(.caption)
-                        .foregroundColor(AppColors.textOpacity70)
+                        .foregroundColor(AppColours.textOpacity70)
 
                     Label("\(session.linesCleared)", systemImage: "minus.rectangle")
                         .font(.caption)
-                        .foregroundColor(AppColors.textOpacity70)
+                        .foregroundColor(AppColours.textOpacity70)
 
                     if session.hintsUsed > 0
                     {
                         Label("\(session.hintsUsed)", systemImage: "lightbulb")
                             .font(.caption)
-                            .foregroundColor(AppColors.textOpacity70)
+                            .foregroundColor(AppColours.textOpacity70)
                     }
                 }
 
@@ -458,7 +458,7 @@ struct SessionRowView: SwiftUI.View
         )
         .overlay(
             ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)
-                .stroke(AppColors.borderColor, lineWidth: 1)
+                .stroke(AppColours.borderColor, lineWidth: 1)
         )
     }
 }
@@ -492,7 +492,7 @@ struct BlocksSessionDetailView: SwiftUI.View
             {
                 Text("Session ID: \(sessionDetail.sessionId)")
                     .font(.subheadline)
-                    .foregroundColor(AppColors.textOpacity70)
+                    .foregroundColor(AppColours.textOpacity70)
             }
             .padding(.horizontal)
             .padding(.top, 8)
@@ -513,7 +513,7 @@ struct BlocksSessionDetailView: SwiftUI.View
                 Text("Session Information")
                     .font(.title3)
                     .fontWeight(.semibold)
-                    .foregroundColor(AppColors.primaryText)
+                    .foregroundColor(AppColours.primaryText)
                     .padding(.horizontal)
 
                 VStack(alignment: .leading, spacing: 12)
@@ -539,7 +539,7 @@ struct BlocksSessionDetailView: SwiftUI.View
                 )
                 .overlay(
                     ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)
-                        .stroke(AppColors.borderColor, lineWidth: 1)
+                        .stroke(AppColours.borderColor, lineWidth: 1)
                 )
                 .padding(.horizontal)
             }
@@ -558,7 +558,7 @@ struct BlocksSessionDetailView: SwiftUI.View
                             Text("Placement Heat Map")
                                 .font(.title3)
                                 .fontWeight(.semibold)
-                                .foregroundColor(AppColors.primaryText)
+                                .foregroundColor(AppColours.primaryText)
                                 .padding(.horizontal)
 
                             HeatMapView(heatMapData: _heatMapData)
@@ -568,7 +568,7 @@ struct BlocksSessionDetailView: SwiftUI.View
                             {
                                 Text("Low")
                                     .font(.caption)
-                                    .foregroundColor(AppColors.textOpacity70)
+                                    .foregroundColor(AppColours.textOpacity70)
 
                                 Rectangle()
                                     .fill(LinearGradient( colors: [Color.blue.opacity(0.3), Color.yellow.opacity(0.6), Color.red.opacity(0.8)], startPoint: .leading, endPoint: .trailing)
@@ -578,7 +578,7 @@ struct BlocksSessionDetailView: SwiftUI.View
 
                                 Text("High")
                                     .font(.caption)
-                                    .foregroundColor(AppColors.textOpacity70)
+                                    .foregroundColor(AppColours.textOpacity70)
                             }
                             .padding(.horizontal)
                             .padding(.bottom, 8)
@@ -591,7 +591,7 @@ struct BlocksSessionDetailView: SwiftUI.View
                         )
                         .overlay(
                             ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)
-                                .stroke(AppColors.borderColor, lineWidth: 1)
+                                .stroke(AppColours.borderColor, lineWidth: 1)
                         )
                         .padding(.horizontal)
                     }
@@ -599,7 +599,7 @@ struct BlocksSessionDetailView: SwiftUI.View
             }
         }
         .frame(maxWidth: .infinity)
-        .background(AppColors.background)
+        .background(AppColours.background)
     }
 
     private struct InfoRowView: SwiftUI.View
@@ -614,12 +614,12 @@ struct BlocksSessionDetailView: SwiftUI.View
                 Text(label)
                     .font(.subheadline)
                     .fontWeight(.medium)
-                    .foregroundColor(AppColors.textOpacity85)
+                    .foregroundColor(AppColours.textOpacity85)
                     .frame(width: 100, alignment: .leading)
                 Spacer()
                 Text(value)
                     .font(.subheadline)
-                    .foregroundColor(AppColors.primaryText)
+                    .foregroundColor(AppColours.primaryText)
             }
         }
     }

@@ -25,7 +25,7 @@ struct DocumentExtractor
     }
 
     // extract text from pdf
-    private static func extractTextFromPDF(from url: URL) async throws -> String
+    private static func extractTextFromPDF(from url: URL) async throws -> String //OBJECTIVE FC-3.3
     {
         return try await withCheckedThrowingContinuation
         { continuation in
@@ -77,7 +77,7 @@ struct DocumentExtractor
 
 
     // extract text from docx
-    private static func extractTextFromDOCX(from url: URL) async throws -> String
+    private static func extractTextFromDOCX(from url: URL) async throws -> String //OBJECTIVE FC-3.4
     {
         return try await withCheckedThrowingContinuation
         { continuation in

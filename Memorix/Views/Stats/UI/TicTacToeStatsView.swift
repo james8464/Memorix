@@ -2,7 +2,7 @@
 import SwiftUI
 import Foundation
 
-struct TicTacToeStatsView: View
+struct TicTacToeStatsView: View //OBJECTIVE ST-1.1
 {
     let selectedSetId: Int?
     @StateObject private var viewModel: TicTacToeStatsViewModel
@@ -36,7 +36,7 @@ struct TicTacToeStatsView: View
                             TTTStatCard(title: "Total Games", value: "\(_data.totalGames)", icon: "checkmark.circle.fill", color: .green)
                             TTTStatCard(title: "Wins", value: "\(_data.wins)", icon: "crown.fill", color: .yellow)
                             TTTStatCard(title: "Losses", value: "\(_data.losses)", icon: "xmark.circle.fill", color: .red)
-                            TTTStatCard(title: "Draws", value: "\(_data.draws)", icon: "equal.circle.fill", color: .gray)
+                            TTTStatCard(title: "Draws", value: "\(_data.draws)", icon: "equal.circle.fill", color: Color(red: 0.5, green: 0.5, blue: 0.5))
                             TTTStatCard(title: "Win Rate", value: winRateText(from: _data), icon: "percent", color: .purple)
                             TTTStatCard(title: "Avg Accuracy", value: String(format: "%.1f%%", _data.averageAccuracy * 100), icon: "target", color: .cyan)
                             TTTStatCard(title: "Avg Moves", value: String(format: "%.1f", _data.averageMoves), icon: "arrow.triangle.2.circlepath", color: .orange)
@@ -163,11 +163,11 @@ struct TTTSessionRowView: View
                 Text("\(session.totalGames) games")
                     .font(.headline)
                     .fontWeight(.semibold)
-                    .foregroundColor(AppColors.primaryText)
+                    .foregroundColor(AppColours.primaryText)
 
                 Text(DateFormatter.shortDateTime.string(from: session.sessionDate))
                     .font(.caption)
-                    .foregroundColor(AppColors.textOpacity70)
+                    .foregroundColor(AppColours.textOpacity70)
             }
 
             Spacer()
@@ -178,14 +178,14 @@ struct TTTSessionRowView: View
                 {
                     Label("Depth: \(_depth)", systemImage: "brain")
                         .font(.caption)
-                        .foregroundColor(AppColors.textOpacity70)
+                        .foregroundColor(AppColours.textOpacity70)
                 }
 
                 if let _duration = session.duration
                 {
                     Text(DateComponentsFormatter.abbrev.string(from: _duration) ?? "")
                         .font(.caption2)
-                        .foregroundColor(AppColors.textOpacity70)
+                        .foregroundColor(AppColours.textOpacity70)
                 }
             }
         }
@@ -196,7 +196,7 @@ struct TTTSessionRowView: View
         )
         .overlay(
             ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)
-                .stroke(AppColors.borderColor, lineWidth: 1)
+                .stroke(AppColours.borderColor, lineWidth: 1)
         )
     }
 }
@@ -230,12 +230,12 @@ fileprivate struct TTTStatCard: View
 
                 Text(title)
                     .font(.caption.weight(.semibold))
-                    .foregroundColor(AppColors.textOpacity70)
+                    .foregroundColor(AppColours.textOpacity70)
             }
 
             Text(value)
                 .font(.system(size: 30, weight: .semibold, design: .rounded))
-                .foregroundColor(AppColors.primaryText)
+                .foregroundColor(AppColours.primaryText)
                 .lineLimit(1)
 
             ProgressView(value: 1.0)
@@ -315,7 +315,7 @@ struct TTTSessionDetailView: View
                 TTTStatCard(title: "Games Played", value: "\(gamesPlayed)", icon: "gamecontroller.fill", color: .blue)
                 TTTStatCard(title: "Wins", value: "\(wins)", icon: "crown.fill", color: .yellow)
                 TTTStatCard(title: "Losses", value: "\(losses)", icon: "xmark.circle.fill", color: .red)
-                TTTStatCard(title: "Draws", value: "\(draws)", icon: "equal.circle.fill", color: .gray)
+                TTTStatCard(title: "Draws", value: "\(draws)", icon: "equal.circle.fill", color: Color(red: 0.5, green: 0.5, blue: 0.5))
                 TTTStatCard(title: "Win Rate", value: String(format: "%.1f%%", winRate), icon: "percent", color: .purple)
                 TTTStatCard(title: "Avg Accuracy", value: String(format: "%.1f%%", averageAccuracy * 100), icon: "target", color: .cyan)
                 TTTStatCard(title: "AI Depth", value: aiDepthString, icon: "brain", color: .mint)
@@ -327,7 +327,7 @@ struct TTTSessionDetailView: View
                 Text("Session Information")
                     .font(.title3)
                     .fontWeight(.semibold)
-                    .foregroundColor(AppColors.primaryText)
+                    .foregroundColor(AppColours.primaryText)
                     .padding(.horizontal)
 
                 VStack(spacing: 12)
@@ -349,7 +349,7 @@ struct TTTSessionDetailView: View
                 )
                 .overlay(
                     ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)
-                        .stroke(AppColors.borderColor, lineWidth: 1)
+                        .stroke(AppColours.borderColor, lineWidth: 1)
                 )
                 .padding(.horizontal)
             }
@@ -361,7 +361,7 @@ struct TTTSessionDetailView: View
                     Text("Games (\(session.games.count))")
                         .font(.title3)
                         .fontWeight(.semibold)
-                        .foregroundColor(AppColors.primaryText)
+                        .foregroundColor(AppColours.primaryText)
                         .padding(.horizontal)
 
                     ForEach(session.games, id: \.gameId)
@@ -387,14 +387,14 @@ struct TTTSessionDetailView: View
                 Text(label)
                     .font(.subheadline)
                     .fontWeight(.medium)
-                    .foregroundColor(AppColors.textOpacity85)
+                    .foregroundColor(AppColours.textOpacity85)
                     .frame(width: 140, alignment: .leading)
 
                 Spacer()
 
                 Text(value)
                     .font(.subheadline)
-                    .foregroundColor(AppColors.primaryText)
+                    .foregroundColor(AppColours.primaryText)
             }
         }
     }
@@ -412,11 +412,11 @@ struct TTTSessionDetailView: View
                     Text("Game \(game.gameId)")
                         .font(.subheadline)
                         .fontWeight(.medium)
-                        .foregroundColor(AppColors.primaryText)
+                        .foregroundColor(AppColours.primaryText)
 
                     Text("Result: \(game.result.capitalized)")
                         .font(.caption)
-                        .foregroundColor(AppColors.textOpacity70)
+                        .foregroundColor(AppColours.textOpacity70)
                 }
 
                 Spacer()
@@ -425,7 +425,7 @@ struct TTTSessionDetailView: View
                 {
                     Text(DateComponentsFormatter.abbrev.string(from: _duration) ?? "")
                         .font(.caption)
-                        .foregroundColor(AppColors.textOpacity70)
+                        .foregroundColor(AppColours.textOpacity70)
                 }
             }
             .padding()
@@ -435,7 +435,7 @@ struct TTTSessionDetailView: View
             )
             .overlay(
                 ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)
-                    .stroke(AppColors.borderColor, lineWidth: 1)
+                    .stroke(AppColours.borderColor, lineWidth: 1)
             )
         }
     }

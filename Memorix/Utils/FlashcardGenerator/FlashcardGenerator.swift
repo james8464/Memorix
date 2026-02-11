@@ -7,7 +7,7 @@ class FlashcardGenerator
     typealias ProgressCallback = (String) throws -> Void
 
     // generate flashcards from text notes
-    static func generate(from notes: String, onProgress: @escaping ProgressCallback) async throws -> [FlashcardWithQuality]
+    static func generate(from notes: String, onProgress: @escaping ProgressCallback) async throws -> [FlashcardWithQuality] //OBJECTIVE FC-3.1
     {
         try Task.checkCancellation()
 
@@ -51,7 +51,7 @@ class FlashcardGenerator
 
 
     // generate flashcards from document file
-    static func generate(from documentURL: URL, onProgress: @escaping ProgressCallback) async throws -> [FlashcardWithQuality]
+    static func generate(from documentURL: URL, onProgress: @escaping ProgressCallback) async throws -> [FlashcardWithQuality] //OBJECTIVE FC-3.2
     {
         try onProgress("Extracting text from document...")
 

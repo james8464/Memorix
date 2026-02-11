@@ -92,7 +92,7 @@ extension SwiftUI.View
     }
 }
 
-struct AppSidebar: SwiftUI.View
+struct AppSidebar: SwiftUI.View //OBJECTIVE FS-2.1
 {
     @Binding var selectedSection: HomeSection
     

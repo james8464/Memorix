@@ -42,7 +42,7 @@ class TTTQuestionSelector
         }
         catch
         {
-            print("[TTT][QuestionSelector] Database initialization failed: \(error)")
+            print("[TTT][QuestionSelector] Database initialisation failed: \(error)")
             return [:]
         }
 
@@ -165,7 +165,7 @@ class TTTQuestionSelector
         }
         catch
         {
-            print("[TTT][QuestionSelector] Database initialization failed: \(error)")
+            print("[TTT][QuestionSelector] Database initialisation failed: \(error)")
             return [:]
         }
         return _flashcardSM2Progress
@@ -184,7 +184,7 @@ class TTTQuestionSelector
 
 
     // select the best flashcard based on rasch model
-    func selectFlashcard(candidates: [(flashcard: Flashcard, flashcardId: Int)], sm2Data: [Int: SM2Snapshot], userTheta: Double, targetP: Double) -> (flashcard: Flashcard, flashcardId: Int)?
+    func selectFlashcard(candidates: [(flashcard: Flashcard, flashcardId: Int)], sm2Data: [Int: SM2Snapshot], userTheta: Double, targetP: Double) -> (flashcard: Flashcard, flashcardId: Int)? //OBJECTIVE GM-5.2
     {
 
         var _bestCandidate: (flashcard: Flashcard, flashcardId: Int)? = nil
@@ -317,7 +317,15 @@ class TTTQuestionSelector
     // check if move blocks opponent from winning
     private func blocksOpponentWin(board: [[TicTacToeCellState]], position: TicTacToePosition, player: TicTacToePlayer) -> Bool
     {
-        let _opponent = (player == .x) ? TicTacToePlayer.o : TicTacToePlayer.x
+        let _opponent: TicTacToePlayer
+        if player == .x
+        {
+            _opponent = .o
+        }
+        else
+        {
+            _opponent = .x
+        }
         return isWinningMove(board: board, position: position, player: _opponent)
     }
 
@@ -526,12 +534,15 @@ class TTTQuestionSelector
     // get cards that need remediation
     func getRemediationCards(allCards: [(flashcard: Flashcard, flashcardId: Int)], sm2Data: [Int: SM2Snapshot]) -> [(flashcard: Flashcard, flashcardId: Int)]
     {
-        return allCards.filter { _card in
+        var _remediationCards: [(flashcard: Flashcard, flashcardId: Int)] = []
+
+        for _card in allCards
+        {
             guard let _progress = sm2Data[_card.flashcardId]
             else
             {
                 // new cards (no progress) are not remediation candidates
-                return false
+                continue
             }
 
             // calculate correct rate
@@ -544,8 +555,13 @@ class TTTQuestionSelector
             let _lowEase = _progress.easeFactor < 2.0
 
             // card needs remediation if any condition is met
-            return _correctRate < 0.6 || _isDue || _lowEase
+            if _correctRate < 0.6 || _isDue || _lowEase
+            {
+                _remediationCards.append(_card)
+            }
         }
+
+        return _remediationCards
     }
 
     // helper Methods

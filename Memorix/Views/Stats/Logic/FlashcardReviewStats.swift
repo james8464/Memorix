@@ -2,7 +2,7 @@ import Foundation
 import SQLite
 
 // manages flashcard review statistics and analytics data for the view
-final class FlashcardReviewStatsViewModel: ObservableObject
+final class FlashcardReviewStatsViewModel: ObservableObject //OBJECTIVE ST-1.1
 {
     // stores the analytics data for flashcard review
     @Published var analyticsData: FRAnalyticsData? = nil

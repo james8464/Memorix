@@ -4,7 +4,7 @@ import SQLite
 
 // question selection logic
 
-func selectTicTacToeQuestion(position: TicTacToePosition, board: [[TicTacToeCellState]], currentPlayer: TicTacToePlayer, questionSelector: TTTQuestionSelector, flashcardIdMapping: [String: Int], flashcardSM2Progress: [Int: SM2Snapshot], userTheta: Double, allFlashcards: [Flashcard], onSelected: @escaping (Flashcard, Bool) -> Void)
+func selectTicTacToeQuestion(position: TicTacToePosition, board: [[TicTacToeCellState]], currentPlayer: TicTacToePlayer, questionSelector: TTTQuestionSelector, flashcardIdMapping: [String: Int], flashcardSM2Progress: [Int: SM2Snapshot], userTheta: Double, allFlashcards: [Flashcard], onSelected: @escaping (Flashcard, Bool) -> Void) //OBJECTIVE GM-5.1
 {
     // calculate tactical score for this position
     let _tacticalScore = questionSelector.calculateTacticalScore(board: board, position: position, player: currentPlayer)

@@ -2,7 +2,7 @@ import Foundation
 
 
 // user session management
-enum UserSession
+enum UserSession //OBJECTIVE UA-2.3, UA-2.5
 {
     private static let usernameKey = "UserSession.currentUsername"
 

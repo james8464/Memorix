@@ -4,7 +4,7 @@ import Foundation
 
 
 // main login view
-struct LoginView: SwiftUI.View
+struct LoginView: SwiftUI.View //OBJECTIVE UA-2.1
 {
     @Binding var currentScreen: AppScreen
     @StateObject private var viewModel: LoginViewModel = LoginViewModel()
@@ -37,7 +37,7 @@ struct LoginView: SwiftUI.View
                             .resizable()
                             .scaledToFit()
                             .frame(width: 52, height: 52)
-                            .foregroundStyle(AppColors.textOpacity90)
+                            .foregroundStyle(AppColours.textOpacity90)
                     }
                     .transition(
                         .scale
@@ -46,7 +46,7 @@ struct LoginView: SwiftUI.View
                     Text("Sign in")
                         .font(.system( size: 38, weight: .bold, design: .default)
                         )
-                        .foregroundStyle(AppColors.primaryText)
+                        .foregroundStyle(AppColours.primaryText)
                 }
                 VStack(spacing: 14)
                 {
@@ -58,15 +58,15 @@ struct LoginView: SwiftUI.View
                     .padding(.vertical, 16)
                     .background(
                         ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true)
-                        .fill(AppColors.cardBackground)
+                        .fill(AppColours.cardBackground)
                         .background(
                             .ultraThinMaterial.opacity(0.12)
                         )
                     )
-                    .overlay(ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true) .stroke( focusedField == .username ? AppColors.accentColorSemi : AppColors.borderColor, lineWidth: focusedField == .username ? 2 : 1)
+                    .overlay(ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true) .stroke( focusedField == .username ? AppColours.accentColorSemi : AppColours.borderColor, lineWidth: focusedField == .username ? 2 : 1)
                         .animation(.easeInOut(duration: 0.2), value: focusedField)
                     )
-                    .foregroundStyle(AppColors.primaryText)
+                    .foregroundStyle(AppColours.primaryText)
                     .focused($focusedField, equals: .username)
                     .submitLabel(.next)
                     .onSubmit
@@ -95,12 +95,12 @@ struct LoginView: SwiftUI.View
                     .padding(.vertical, 16)
                     .background(
                         ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true)
-                        .fill(AppColors.cardBackground)
+                        .fill(AppColours.cardBackground)
                         .background(
                             .ultraThinMaterial.opacity(0.12)
                         )
                     )
-                    .overlay(ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true) .stroke( focusedField == .password ? AppColors.accentColorSemi : AppColors.borderColor, lineWidth: focusedField == .password ? 2 : 1)
+                    .overlay(ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true) .stroke( focusedField == .password ? AppColours.accentColorSemi : AppColours.borderColor, lineWidth: focusedField == .password ? 2 : 1)
                         .animation(.easeInOut(duration: 0.2), value: focusedField)
                     )
                     .overlay(
@@ -114,14 +114,14 @@ struct LoginView: SwiftUI.View
                             {
                                 Image(systemName: isPasswordVisible ? "eye.slash.fill" : "eye.fill")
                                     .font(.system(size: 16))
-                                    .foregroundStyle(AppColors.textOpacity70)
+                                    .foregroundStyle(AppColours.textOpacity70)
                                     .frame(width: 24, height: 24)
                             }
                             .buttonStyle(.plain)
                             .padding(.trailing, 16)
                         }
                     )
-                    .foregroundStyle(AppColors.primaryText)
+                    .foregroundStyle(AppColours.primaryText)
                     .focused($focusedField, equals: .password)
                     .submitLabel(.go)
                     .onSubmit
@@ -136,12 +136,12 @@ struct LoginView: SwiftUI.View
                         }) {
                             HStack(spacing: 8) {
                                 Image(systemName: viewModel.rememberMe ? "checkmark.square.fill" : "square")
-                                    .foregroundStyle(viewModel.rememberMe ? AppColors.accentColor : AppColors.textOpacity60)
+                                    .foregroundStyle(viewModel.rememberMe ? AppColours.accentColor : AppColours.textOpacity60)
                                     .font(.system(size: 16))
                                 
                                 Text("Remember Me")
                                     .font(.system(size: 14, weight: .medium))
-                                    .foregroundStyle(AppColors.textOpacity90)
+                                    .foregroundStyle(AppColours.textOpacity90)
                             }
                         }
                         .buttonStyle(.plain)
@@ -156,7 +156,7 @@ struct LoginView: SwiftUI.View
                         }) {
                             Text("Forgot Password?")
                                 .font(.system(size: 14, weight: .medium))
-                                .foregroundStyle(AppColors.accentColor)
+                                .foregroundStyle(AppColours.accentColor)
                         }
                         .buttonStyle(.plain)
                     }
@@ -174,7 +174,7 @@ struct LoginView: SwiftUI.View
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 14)
                         .glassEffect(.regular.tint(Color.accentColor), in: .rect(cornerRadius: 14))
-                        .foregroundStyle(AppColors.primaryText)
+                        .foregroundStyle(AppColours.primaryText)
                 }
                 .buttonStyle(.plain)
                 .scaleEffect(isPressed ? 0.98 : 1.0)
@@ -197,11 +197,11 @@ struct LoginView: SwiftUI.View
                         .padding(.vertical, 12)
                         .background(
                             ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true)
-                            .fill(AppColors.cardBackgroundLight)
+                            .fill(AppColours.cardBackgroundLight)
                         )
-                        .overlay(ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true) .stroke( AppColors.borderColor, lineWidth: 1)
+                        .overlay(ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true) .stroke( AppColours.borderColor, lineWidth: 1)
                         )
-                        .foregroundStyle(AppColors.textOpacity90)
+                        .foregroundStyle(AppColours.textOpacity90)
                 }
                 .buttonStyle(.plain)
             }
@@ -232,7 +232,7 @@ struct LoginView: SwiftUI.View
             Spacer(minLength: 48)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(AppColors.background)
+        .background(AppColours.background)
         .ignoresSafeArea()
         .alert("Unable to Log In", isPresented: $viewModel.showLoginError)
         {

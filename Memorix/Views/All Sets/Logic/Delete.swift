@@ -6,7 +6,7 @@ import Foundation
 extension AllSetsActions
 {
     // deletes this section
-    static func delete(_ node: Node, selectionPath: [Node], skipPasswordCheck: Bool = false)
+    static func delete(_ node: Node, selectionPath: [Node], skipPasswordCheck: Bool = false) //OBJECTIVE FS-2.5
     {
         guard let _root = resolveUserRoot(), let _username = UserSession.currentUsername
         else
@@ -530,7 +530,13 @@ extension AllSetsActions
         }
         let _folderPath = folderURL.path
         let _relativePath = folderURL.path.replacingOccurrences(of: _root.path + "/", with: "")
-        let _components = _relativePath.split(separator: "/").map { String($0) }
+        let _rawComponents = _relativePath.split(separator: "/")
+        var _components: [String] = []
+        _components.reserveCapacity(_rawComponents.count)
+        for _part in _rawComponents
+        {
+            _components.append(String(_part))
+        }
 
         do
         {
@@ -679,7 +685,15 @@ extension AllSetsActions
 	            {
 	                continue
 	            }
-	            let _sql = _parent == nil ? _sqlRootFolder : _sqlChildFolder
+	            let _sql: String
+	            if _parent == nil
+	            {
+	                _sql = _sqlRootFolder
+	            }
+	            else
+	            {
+	                _sql = _sqlChildFolder
+	            }
 
 	            typealias DBRow = [SQLite.Binding?]
 	            var _row: DBRow? = nil
@@ -732,7 +746,15 @@ extension AllSetsActions
 	    fileprivate static func dbDeleteSetsUnderPath(prefixPath: String, database _database: Connection?)
 	    {
 	        guard let _database = _database else { return }
-	        let _likePrefix = prefixPath.hasSuffix("/") ? prefixPath + "%" : prefixPath + "/%"
+	        let _likePrefix: String
+	        if prefixPath.hasSuffix("/")
+	        {
+	            _likePrefix = prefixPath + "%"
+	        }
+	        else
+	        {
+	            _likePrefix = prefixPath + "/%"
+	        }
 
 	        let _sqlSelectSetIds =
 	            """
@@ -1082,7 +1104,15 @@ extension AllSetsActions
         _ = try? _database.run("PRAGMA foreign_keys = ON;")
         
         let _root = DatabaseManager.userFolderURL(username: _username)
-        let _rootPath = _root.path.hasSuffix("/") ? _root.path : _root.path + "/"
+        let _rootPath: String
+        if _root.path.hasSuffix("/")
+        {
+            _rootPath = _root.path
+        }
+        else
+        {
+            _rootPath = _root.path + "/"
+        }
         let _rel = fileURL.path.replacingOccurrences(of: _rootPath, with: "")
         let _rawParts = _rel.split(separator: "/")
         var _parts: [String] = []
@@ -1167,7 +1197,15 @@ extension AllSetsActions
 	            return
 	        }
         let _root = DatabaseManager.userFolderURL(username: _username)
-        let _rootPath = _root.path.hasSuffix("/") ? _root.path : _root.path + "/"
+        let _rootPath: String
+        if _root.path.hasSuffix("/")
+        {
+            _rootPath = _root.path
+        }
+        else
+        {
+            _rootPath = _root.path + "/"
+        }
         let _rel = folderURL.path.replacingOccurrences(of: _rootPath, with: "")
         let _rawParts = _rel.split(separator: "/")
         var _parts: [String] = []

@@ -83,7 +83,7 @@ final class AchievementNotificationManager {
     // processes show system notification
     private func showSystemNotification(achievements: [(title: String, description: String, icon: String)]) {
 
-        let center = UNUserNotificationCenter.current()
+        let centre = UNUserNotificationCenter.current()
         let content = UNMutableNotificationContent()
         content.sound = .default
 
@@ -107,15 +107,15 @@ final class AchievementNotificationManager {
         let identifier = "achievement_\(uuid)"
         let request = UNNotificationRequest(identifier: identifier, content: content, trigger: nil)
 
-        center.add(request) { [weak self] error in
+        centre.add(request) { [weak self] error in
             if error == nil { self?.incrementBadgeForNotification() }
         }
     }
 
     // processes increment badge for notification
     private func incrementBadgeForNotification() {
-        let center = UNUserNotificationCenter.current()
-        center.getDeliveredNotifications { notifications in
+        let centre = UNUserNotificationCenter.current()
+        centre.getDeliveredNotifications { notifications in
             let _badgeCount = notifications.count + 1
             DispatchQueue.main.async {
                 UNUserNotificationCenter.current().setBadgeCount(_badgeCount)
@@ -129,7 +129,7 @@ final class NotificationScheduler {
     static let shared = NotificationScheduler()
 
 
-    private let notificationCenter = UNUserNotificationCenter.current()
+    private let notificationCentre = UNUserNotificationCenter.current()
     private var notificationCounts: [String: Int] = [:]
     private let countsKey = "com.memorix.notificationCounts"
     private var messageCache: [String: [String]] = [:]
@@ -177,9 +177,16 @@ final class NotificationScheduler {
 
         do {
             let _content = try String(contentsOf: _fileUrl, encoding: .utf8)
-            let _messages = _content.components(separatedBy: .newlines)
-                .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
-                .filter { !$0.isEmpty }
+            let _lines = _content.components(separatedBy: .newlines)
+            var _messages: [String] = []
+            for _line in _lines
+            {
+                let _trimmedLine = _line.trimmingCharacters(in: .whitespacesAndNewlines)
+                if !_trimmedLine.isEmpty
+                {
+                    _messages.append(_trimmedLine)
+                }
+            }
             messageCache[filename] = _messages
             return _messages
         }
@@ -214,7 +221,7 @@ final class NotificationScheduler {
     // processes setup notification categories
     private func setupNotificationCategories() {
         let category = UNNotificationCategory(identifier: "STUDY_REMINDER", actions: [], intentIdentifiers: [], options: [])
-        notificationCenter.setNotificationCategories([category])
+        notificationCentre.setNotificationCategories([category])
     }
 
 
@@ -284,12 +291,12 @@ final class NotificationScheduler {
     private func canSendNotification() -> Bool { true }
 
     // processes request permission if needed
-    func requestPermissionIfNeeded(completion: ((Bool) -> Void)? = nil) {
-        notificationCenter.getNotificationSettings { settings in
+    func requestPermissionIfNeeded(completion: ((Bool) -> Void)? = nil) { //OBJECTIVE SP-1.2
+        notificationCentre.getNotificationSettings { settings in
             if settings.authorizationStatus == .notDetermined {
                 Task {
                     do {
-                        let _granted = try await self.notificationCenter.requestAuthorization(options: [.alert, .sound, .badge])
+                        let _granted = try await self.notificationCentre.requestAuthorization(options: [.alert, .sound, .badge])
                         completion?(_granted)
                     }
                     catch {
@@ -297,14 +304,14 @@ final class NotificationScheduler {
                     }
                 }
             } else {
-                let _isAuthorized = settings.authorizationStatus == .authorized
-                completion?(_isAuthorized)
+                let _isAuthorised = settings.authorizationStatus == .authorized
+                completion?(_isAuthorised)
             }
         }
     }
 
     // updates scheduled notifications
-    func updateScheduledNotifications(settings: UserSettings, userId: Int) {
+    func updateScheduledNotifications(settings: UserSettings, userId: Int) { //OBJECTIVE SP-1.1, SP-1.2
         cancelAllNotifications()
 
         requestPermissionIfNeeded()
@@ -319,10 +326,18 @@ final class NotificationScheduler {
     }
 
     // processes schedule daily study reminders
-    private func scheduleDailyStudyReminders(time: Date, includeWeekends: Bool) {
+    private func scheduleDailyStudyReminders(time: Date, includeWeekends: Bool) { //OBJECTIVE SP-1.2
         let calendar = Calendar.current
         let components = calendar.dateComponents([.hour, .minute], from: time)
-        let weekdayValues = includeWeekends ? [1, 2, 3, 4, 5, 6, 7] : [2, 3, 4, 5, 6]
+        let weekdayValues: [Int]
+        if includeWeekends
+        {
+            weekdayValues = [1, 2, 3, 4, 5, 6, 7]
+        }
+        else
+        {
+            weekdayValues = [2, 3, 4, 5, 6]
+        }
 
         for weekday in weekdayValues {
             var _dateComponents = DateComponents()
@@ -341,12 +356,12 @@ final class NotificationScheduler {
             let _identifier = "daily_reminder_\(weekday)"
             let _request = UNNotificationRequest(identifier: _identifier, content: _content, trigger: _trigger)
 
-            notificationCenter.add(_request) { _ in }
+            notificationCentre.add(_request) { _ in }
         }
     }
 
     // processes schedule streak reminders
-    private func scheduleStreakReminders(userId: Int) {
+    private func scheduleStreakReminders(userId: Int) { //OBJECTIVE SK-2.1, SK-2.2
         guard let rememberedUsername = LoginPersistence.shared.rememberedUsername,
               let currentUsername = UserSession.currentUsername
         else
@@ -382,13 +397,13 @@ final class NotificationScheduler {
         let identifier = "streak_reminder"
         let request = UNNotificationRequest(identifier: identifier, content: content, trigger: trigger)
 
-        notificationCenter.add(request) { [weak self] error in
+        notificationCentre.add(request) { [weak self] error in
             if error == nil { self?.incrementBadgeForNotification() }
         }
     }
 
     // processes send streak reminder if needed
-    func sendStreakReminderIfNeeded(userId: Int, currentStreak: Int) {
+    func sendStreakReminderIfNeeded(userId: Int, currentStreak: Int) { //OBJECTIVE SK-2.1
         let content = UNMutableNotificationContent()
         content.title = "Don't Break Your Streak! 🔥"
 
@@ -405,7 +420,7 @@ final class NotificationScheduler {
         let identifier = "streak_reminder_\(uuid)"
         let request = UNNotificationRequest(identifier: identifier, content: content, trigger: nil)
 
-        notificationCenter.add(request) { [weak self] error in
+        notificationCentre.add(request) { [weak self] error in
             if error == nil {
                 self?.incrementTodayCount()
                 self?.incrementBadgeForNotification()
@@ -415,25 +430,30 @@ final class NotificationScheduler {
 
     // processes cancel all notifications
     func cancelAllNotifications() {
-        notificationCenter.removeAllPendingNotificationRequests()
+        notificationCentre.removeAllPendingNotificationRequests()
     }
 
     // processes cancel notifications
     func cancelNotifications(identifiers: [String]) {
-        notificationCenter.removePendingNotificationRequests(withIdentifiers: identifiers)
+        notificationCentre.removePendingNotificationRequests(withIdentifiers: identifiers)
     }
 
     // processes list pending notifications
     func listPendingNotifications(completion: @escaping ([String]) -> Void) {
-        notificationCenter.getPendingNotificationRequests { requests in
-            let _identifiers = requests.map { "\($0.identifier) - \($0.content.title)" }
+        notificationCentre.getPendingNotificationRequests { requests in
+            var _identifiers: [String] = []
+            for _request in requests
+            {
+                let _summary = "\(_request.identifier) - \(_request.content.title)"
+                _identifiers.append(_summary)
+            }
             completion(_identifiers)
         }
     }
 
     // processes increment badge for notification
     private func incrementBadgeForNotification() {
-        notificationCenter.getDeliveredNotifications { notifications in
+        notificationCentre.getDeliveredNotifications { notifications in
             let _badgeCount = notifications.count + 1
             DispatchQueue.main.async {
                 UNUserNotificationCenter.current().setBadgeCount(_badgeCount)
@@ -451,8 +471,8 @@ class MemorixNotificationDelegate: NSObject, UNUserNotificationCenterDelegate {
     private override init() { super.init() }
 
 
-    // processes user notification center
-    func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification,
+    // processes user notification centre
+    func userNotificationCenter(_ centre: UNUserNotificationCenter, willPresent notification: UNNotification,
         withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void) {
         let _userInfo = notification.request.content.userInfo
         let _categoryIdentifier = notification.request.content.categoryIdentifier
@@ -505,8 +525,8 @@ class MemorixNotificationDelegate: NSObject, UNUserNotificationCenterDelegate {
 
     // processes increment badge
     private func incrementBadge() {
-        let center = UNUserNotificationCenter.current()
-        center.getDeliveredNotifications { notifications in
+        let centre = UNUserNotificationCenter.current()
+        centre.getDeliveredNotifications { notifications in
             let _badgeCount = notifications.count
             DispatchQueue.main.async {
                 UNUserNotificationCenter.current().setBadgeCount(_badgeCount + 1)
@@ -515,9 +535,9 @@ class MemorixNotificationDelegate: NSObject, UNUserNotificationCenterDelegate {
     }
 
 
-    // processes user notification center
-    func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse, withCompletionHandler completionHandler: @escaping () -> Void) {
-        center.getDeliveredNotifications { notifications in
+    // processes user notification centre
+    func userNotificationCenter(_ centre: UNUserNotificationCenter, didReceive response: UNNotificationResponse, withCompletionHandler completionHandler: @escaping () -> Void) {
+        centre.getDeliveredNotifications { notifications in
             let _remainingCount = max(0, notifications.count - 1)
             DispatchQueue.main.async {
                 UNUserNotificationCenter.current().setBadgeCount(_remainingCount)

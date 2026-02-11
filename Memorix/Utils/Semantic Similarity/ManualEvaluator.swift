@@ -205,7 +205,7 @@ public final class ManualEvaluator
     private static func loadPhraseMaps() -> [(pattern: String, replacement: String)]
     {
         // stores fallback phrase pairs
-        let _backupPhrases: [(String, String)] = [("\\bmore quickly\\b", "faster"), ("\\bmore rapid(ly)?\\b", "faster"), ("\\bless memory\\b", "lower memory"), ("\\bmore memory\\b", "higher memory"), ("\\bmore efficient\\b", "faster"), ("\\breduced execution time\\b", "faster"), ("\\bsmaller memory footprint\\b", "lower memory"), ("\\bno more memory\\b", "less memory"), ("\\bno longer faster\\b", "not faster"), ("\\boptimized\\b", "optimised"), ("\\boptimize\\b", "optimise"), ("\\boptimizing\\b", "optimising"), ("\\boptimizes\\b", "optimises"), ("\\boptimization\\b", "optimisation"), ("\\bbehavior\\b", "behaviour"), ("\\bthe actual\\b", ""), ("\\bthe specific\\b", ""), ("\\bthe particular\\b", ""), ("\\bthe exact\\b", ""), ("\\bthe precise\\b", ""), ("\\bthat the\\b", "that"), ("\\bwhich the\\b", "which"), ("\\bwhere the\\b", "where"), ("\\bwhen the\\b", "when"), ("\\bhow the\\b", "how"), ("\\bwhat the\\b", "what"), ("\\bwho the\\b", "who"), ("\\bwhy the\\b", "why"), ("\\bis the\\b", "is"), ("\\bare the\\b", "are"), ("\\bwas the\\b", "was"), ("\\bwere the\\b", "were"), ("\\bacts on\\b", "acts upon"), ("\\bacts upon\\b", "acts on")]
+        let _backupPhrases: [(String, String)] = [("\\bmore quickly\\b", "faster"), ("\\bmore rapid(ly)?\\b", "faster"), ("\\bless memory\\b", "lower memory"), ("\\bmore memory\\b", "higher memory"), ("\\bmore efficient\\b", "faster"), ("\\breduced execution time\\b", "faster"), ("\\bsmaller memory footprint\\b", "lower memory"), ("\\bno more memory\\b", "less memory"), ("\\bno longer faster\\b", "not faster"), ("\\boptimi[zs]ed\\b", "optimised"), ("\\boptimi[zs]e\\b", "optimise"), ("\\boptimi[zs]ing\\b", "optimising"), ("\\boptimi[zs]es\\b", "optimises"), ("\\boptimi[zs]ation\\b", "optimisation"), ("\\bbehavio[u]?r\\b", "behaviour"), ("\\bthe actual\\b", ""), ("\\bthe specific\\b", ""), ("\\bthe particular\\b", ""), ("\\bthe exact\\b", ""), ("\\bthe precise\\b", ""), ("\\bthat the\\b", "that"), ("\\bwhich the\\b", "which"), ("\\bwhere the\\b", "where"), ("\\bwhen the\\b", "when"), ("\\bhow the\\b", "how"), ("\\bwhat the\\b", "what"), ("\\bwho the\\b", "who"), ("\\bwhy the\\b", "why"), ("\\bis the\\b", "is"), ("\\bare the\\b", "are"), ("\\bwas the\\b", "was"), ("\\bwere the\\b", "were"), ("\\bacts on\\b", "acts upon"), ("\\bacts upon\\b", "acts on")]
 
         // builds fallback text lines
         var _fallbackLines: [String] = []
@@ -457,7 +457,7 @@ public final class ManualEvaluator
         }
 
         // calculates the edit similarity
-        let _editSimilarity = normalizedEditSimilarity(_firstText: _userNormalised, _secondText: _storedNormalised, config: config)
+        let _editSimilarity = normalisedEditSimilarity(_firstText: _userNormalised, _secondText: _storedNormalised, config: config)
 
         // calculates token similarity
         let _tokenSimilarityExact = tokenJaccardSimilarity(_firstSet: _userContent, _secondSet: _storedContent)
@@ -722,7 +722,7 @@ public final class ManualEvaluator
     }
 
     // calculates normalised edit similarity
-    private static func normalizedEditSimilarity(_firstText: String, _secondText: String, config: EvaluationConfig) -> Double
+    private static func normalisedEditSimilarity(_firstText: String, _secondText: String, config: EvaluationConfig) -> Double
     {
         // finds the longest length for scaling
         let _maxLength = max(_firstText.count, _secondText.count)
@@ -1055,7 +1055,7 @@ private struct StringMetric
 // checks polarity for selected heads
 private struct PolarityChecker
 {
-    enum Polarity
+    enum Polarity //OBJECTIVE GM-2.6
     {
         case up
         case down
@@ -1065,6 +1065,6 @@ private struct PolarityChecker
     static let timeHeads = ["time", "duration", "period", "interval"]
 }
 
-private let _keepTokens = Set(["algorithm", "data", "structure", "time", "space", "complexity", "efficiency", "performance", "optimization", "sorting", "searching"])
+private let _keepTokens = Set(["algorithm", "data", "structure", "time", "space", "complexity", "efficiency", "performance", "optimisation", "sorting", "searching"])
 
 private let _stopwordsToRemove = Set(["the", "a", "an", "and", "or", "but", "in", "on", "at", "to", "for", "of", "with", "by", "is", "are", "was", "were", "be", "been", "being"])

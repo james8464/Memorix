@@ -1,6 +1,6 @@
 import Foundation
 
-struct NewSetActions
+struct NewSetActions //OBJECTIVE FC-1.1
 {
     // saves a draft into a set file
     static func saveSet(draftURL: URL, desiredName: String, username: String, savedFileURL: inout URL?, setTitle: inout String, destinationFolder: URL?) throws -> String

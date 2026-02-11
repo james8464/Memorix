@@ -2,14 +2,21 @@ import Foundation
 import SQLite
 
 // session Commit Logic
-func commitFlashcardReviewSession(cards: [(term: AttributedString, definition: AttributedString)], selections: [Score?], sessionStartTime: Date?, setName: String, onComplete: @escaping ([Score]) -> Void)
+func commitFlashcardReviewSession(cards: [(term: AttributedString, definition: AttributedString)], selections: [Score?], sessionStartTime: Date?, setName: String, onComplete: @escaping ([Score]) -> Void) //OBJECTIVE GM-1.1
 {
     guard let _setURL = UserSession.getSetURL(for: setName)
     else
     {
         return
     }
-    let _chosenScores: [Score] = selections.compactMap { $0 }
+    var _chosenScores: [Score] = []
+    for _selection in selections
+    {
+        if let _score = _selection
+        {
+            _chosenScores.append(_score)
+        }
+    }
     DispatchQueue.global(qos: .userInitiated).async
     {
         do {
@@ -192,9 +199,14 @@ func commitFlashcardReviewSession(cards: [(term: AttributedString, definition: A
             _startedISO = ISO8601DateFormatter().string(from: Date())
         }
         let _endedISO = ISO8601DateFormatter().string(from: Date())
-        let _durationSec = sessionStartTime.map
+        let _durationSec: Int?
+        if let _sessionStart = sessionStartTime
         {
-            Int(Date().timeIntervalSince($0))
+            _durationSec = Int(Date().timeIntervalSince(_sessionStart))
+        }
+        else
+        {
+            _durationSec = nil
         }
         let _reviewed = _chosenScores.count
         var _correct = 0

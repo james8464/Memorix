@@ -1,6 +1,6 @@
 import SwiftUI
 
-struct StatsEmptyStateView: View {
+struct StatsEmptyStateView: View { //OBJECTIVE ST-1.1
     let title: String
     let message: String
     let icon: String
@@ -11,8 +11,8 @@ struct StatsEmptyStateView: View {
         ZStack { Color.clear
             VStack(spacing: 18) {
                 Image(systemName: icon).font(.system(size: 72, weight: .regular)).foregroundColor(.orange).symbolRenderingMode(.hierarchical).accessibilityHidden(true)
-                Text(title).font(.title).fontWeight(.bold).foregroundColor(AppColors.primaryText).multilineTextAlignment(.center)
-                Text(message).font(.callout).foregroundColor(AppColors.textOpacity70).multilineTextAlignment(.center).frame(maxWidth: 420)
+                Text(title).font(.title).fontWeight(.bold).foregroundColor(AppColours.primaryText).multilineTextAlignment(.center)
+                Text(message).font(.callout).foregroundColor(AppColours.textOpacity70).multilineTextAlignment(.center).frame(maxWidth: 420)
                 if let actionTitleText = actionTitle, let actionHandler = action {
                     Button(actionTitleText, action: actionHandler).buttonStyle(.borderedProminent).controlSize(.regular).padding(.top, 6)
                 }

@@ -91,7 +91,7 @@ private extension UnifiedSearchBar
 {
     // render the search field and clear button
     @ViewBuilder
-    func fieldView() -> some View
+    func fieldView() -> some View //OBJECTIVE SR-1.1
     {
         HStack(spacing: 8)
         {

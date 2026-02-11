@@ -5,15 +5,15 @@ import Foundation
 // picks a colour for random block generation
 private func getRandomBlockColor() -> SwiftUI.Color
 {
-    if let _color = AppColors.blockColors.randomElement()
+    if let _color = AppColours.blockColors.randomElement()
     {
         return _color
     }
-    return AppColors.defaultBlockColor
+    return AppColours.defaultBlockColor
 }
 
 // shared block shape interface
-protocol BlockShape
+protocol BlockShape //OBJECTIVE GM-3.1
 {
     var id: UUID { get }
     var cells: [BlockCell] { get }

@@ -1,7 +1,7 @@
 import Foundation
 import SwiftUI
 
-public struct Flashcard
+public struct Flashcard //OBJECTIVE FC-1.1, FC-4.1, FC-5.1
 {
     let term: String
     let definition: String
@@ -19,13 +19,13 @@ public struct Flashcard
 
     var formattedTerm: AttributedString
     {
-        return MarkupParser.parseSavedMarkup(term, defaultFontSize: 20, defaultFontWeight: .regular, defaultTextColor: AppColors.primaryText)
+        return MarkupParser.parseSavedMarkup(term, defaultFontSize: 20, defaultFontWeight: .regular, defaultTextColor: AppColours.primaryText)
     }
 
     // formatted definition for display
     var formattedDefinition: AttributedString
     {
-        return MarkupParser.parseSavedMarkup(definition, defaultFontSize: 20, defaultFontWeight: .regular, defaultTextColor: AppColors.primaryText)
+        return MarkupParser.parseSavedMarkup(definition, defaultFontSize: 20, defaultFontWeight: .regular, defaultTextColor: AppColours.primaryText)
     }
 
     // plain term for comparisons

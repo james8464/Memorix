@@ -2,7 +2,7 @@ import SwiftUI
 
 
 // single move for placing a block
-struct PlacementMove
+struct PlacementMove //OBJECTIVE GM-3.1
 {
     let block: BlockShape
     let blockIndex: Int

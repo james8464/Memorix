@@ -2,7 +2,7 @@ import SwiftUI
 import Foundation
 import SQLite
 
-struct BlocksView : SwiftUI.View
+struct BlocksView : SwiftUI.View //OBJECTIVE GM-3.1, GM-3.3, GM-3.4
 {
     // main state and flashcard/game objects
     let set: FlashcardSet
@@ -76,7 +76,7 @@ struct BlocksView : SwiftUI.View
     // returns board background colour
     private var backgroundColor : Color
     {
-        AppColors.background
+        AppColours.background
 }
 
 struct BoardView: SwiftUI.View
@@ -148,7 +148,7 @@ struct BoardView: SwiftUI.View
     var body: some SwiftUI.View
     {
         GeometryReader { geometry in
-            // Make the board square and centered
+            // make the board square and centred
             let side = min(geometry.size.width, geometry.size.height)
             let cellSpacing: CGFloat = 4
             let calculatedCellSize = (side - (CGFloat(10 + 1) * cellSpacing)) / CGFloat(10)
@@ -177,7 +177,7 @@ struct BoardView: SwiftUI.View
                                     .frame(width: cellSize, height: cellSize)
                                     .overlay(
                                         ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true)
-                                            .stroke(AppColors.inputBorder, lineWidth: 1)
+                                            .stroke(AppColours.inputBorder, lineWidth: 1)
                                     )
                                     .overlay(
                                         // Hint highlighting overlay
@@ -433,7 +433,7 @@ struct BlockHolder: SwiftUI.View {
         // Keep spacing symmetric under the board (520pt wide)
         let holderWidth: CGFloat = 520
         let holderHeight: CGFloat = 90
-        let slotSpacing: CGFloat = 120 // spacing between slot centers
+        let slotSpacing: CGFloat = 120 // spacing between slot centres
 
 	        HStack(spacing: slotSpacing) {
 	            // Left slot
@@ -446,7 +446,7 @@ struct BlockHolder: SwiftUI.View {
 	            }
             .frame(maxWidth: .infinity)
 
-	            // Middle slot (anchored to center of holder)
+	            // middle slot (anchored to centre of holder)
 	            Group {
 	                if let block = availableBlocks[1] {
 	                    BlockShapeView(block: block, cellCornerRadius: cellCornerRadius, isHintBlock: currentHint?.move.blockIndex == 1)
@@ -485,14 +485,14 @@ struct BlockHolder: SwiftUI.View {
     // returns inference for board
     private var boardColor : Color
     {
-        AppColors.lightBackground
+        AppColours.lightBackground
     }
 
 
     // returns empty cell colour
     private var cellEmptyColor : Color
     {
-        AppColors.subtleBackground
+        AppColours.subtleBackground
     }
 
 
@@ -550,7 +550,7 @@ struct BlockHolder: SwiftUI.View {
         }
         else
         {
-            // Some slots are empty, get colors from existing blocks
+            // some slots are empty, get colours from existing blocks
             var existingColors: [Color] = []
             for block in availableBlocks
             {
@@ -929,7 +929,7 @@ struct BlockHolder: SwiftUI.View {
     }
 
     // Handle user accepting "Almost" answer
-    private func acceptAlmostAnswer() {
+    private func acceptAlmostAnswer() { //OBJECTIVE GM-3.6
         let _tempQuestion4 = currentQuestion
         if !(_tempQuestion4 == nil)
         {
@@ -950,7 +950,7 @@ struct BlockHolder: SwiftUI.View {
     }
 
     // Handle user rejecting "Almost" answer
-    private func rejectAlmostAnswer() {
+    private func rejectAlmostAnswer() { //OBJECTIVE GM-3.6
         let _tempQuestion5 = currentQuestion
         if !(_tempQuestion5 == nil)
         {
@@ -1304,7 +1304,7 @@ struct BlockHolder: SwiftUI.View {
                                 .foregroundStyle({
                                     if highScore > 0
                                     {
-                                        return AppColors.successColor
+                                        return AppColours.successColor
                                     }
                                     else
                                     {
@@ -1337,11 +1337,11 @@ struct BlockHolder: SwiftUI.View {
                         ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)                            .fill({
                                 if hintsRemaining == 0
                                 {
-                                    return AppColors.subtleText.opacity(0.2)
+                                    return AppColours.subtleText.opacity(0.2)
                                 }
                                 else
                                 {
-                                    return AppColors.accentColor.opacity(0.2)
+                                    return AppColours.accentColor.opacity(0.2)
                                 }
                             }())
                     )
@@ -1349,11 +1349,11 @@ struct BlockHolder: SwiftUI.View {
                         ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)                            .stroke({
                                 if hintsRemaining == 0
                                 {
-                                    return AppColors.subtleText
+                                    return AppColours.subtleText
                                 }
                                 else
                                 {
-                                    return AppColors.accentColor
+                                    return AppColours.accentColor
                                 }
                             }(), lineWidth : 1 )
                     )
@@ -1381,10 +1381,10 @@ struct BlockHolder: SwiftUI.View {
                     .padding( .horizontal, 12 )
                     .padding( .vertical, 6 )
                     .background(
-                        ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                            .fill( AppColors.errorColor.opacity( 0.2 ) )
+                        ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                            .fill( AppColours.errorColor.opacity( 0.2 ) )
                     )
                     .overlay(
-                        ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                            .stroke( AppColors.errorColor, lineWidth : 1 )
+                        ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                            .stroke( AppColours.errorColor, lineWidth : 1 )
                     )
                 }
                 Spacer( minLength : 8 )
@@ -1494,19 +1494,19 @@ struct BlockHolder: SwiftUI.View {
         {
             Text( "Game Over" )
                 .font( .title2.weight( .semibold ) )
-                .foregroundStyle( AppColors.primaryText )
+                .foregroundStyle( AppColours.primaryText )
             HStack
             {
                 Text( "Final Score" )
-                    .foregroundStyle( AppColors.secondaryText )
+                    .foregroundStyle( AppColours.secondaryText )
                 Spacer( )
                 Text( "\(finalScore)" )
-                    .foregroundStyle( AppColors.primaryText )
+                    .foregroundStyle( AppColours.primaryText )
             }
             HStack
             {
                 Text( "High Score" )
-                    .foregroundStyle( AppColors.secondaryText )
+                    .foregroundStyle( AppColours.secondaryText )
                 Spacer( )
                 HStack( spacing : 4 )
                 {
@@ -1514,10 +1514,10 @@ struct BlockHolder: SwiftUI.View {
                     {
                         Image( systemName : "star.fill" )
                             .font( .system( size : 14, weight : .semibold ) )
-                            .foregroundStyle( AppColors.successColor )
+                            .foregroundStyle( AppColours.successColor )
                     }
                     Text( "\(highScore)" )
-                        .foregroundStyle( highScore > 0 ? AppColors.successColor : AppColors.primaryText )
+                        .foregroundStyle( highScore > 0 ? AppColours.successColor : AppColours.primaryText )
                 }
             }
             if isNewHighScore
@@ -1526,41 +1526,41 @@ struct BlockHolder: SwiftUI.View {
                 {
                     Image( systemName : "trophy.fill" )
                         .font( .system( size : 16, weight : .semibold ) )
-                        .foregroundStyle( AppColors.successColor )
+                        .foregroundStyle( AppColours.successColor )
                     Text( "New High Score!" )
                         .font( .system( size : 16, weight : .semibold ) )
-                        .foregroundStyle( AppColors.successColor )
+                        .foregroundStyle( AppColours.successColor )
                     Spacer( )
                 }
                 .padding( .vertical, 8 )
                 .padding( .horizontal, 12 )
                 .background(
-                    ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                        .fill( AppColors.successColor.opacity( 0.1 ) )
+                    ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                        .fill( AppColours.successColor.opacity( 0.1 ) )
                 )
                 .overlay(
-                    ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                        .stroke( AppColors.successColor.opacity( 0.3 ), lineWidth : 1 )
+                    ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                        .stroke( AppColours.successColor.opacity( 0.3 ), lineWidth : 1 )
                 )
             }
             HStack
             {
                 Text( "Blocks Placed" )
-                    .foregroundStyle( AppColors.secondaryText )
+                    .foregroundStyle( AppColours.secondaryText )
                 Spacer( )
                 Text( "\(totalBlocksPlaced)" )
-                    .foregroundStyle( AppColors.primaryText )
+                    .foregroundStyle( AppColours.primaryText )
             }
             HStack
             {
                 Text( "Lines Cleared" )
-                    .foregroundStyle( AppColors.secondaryText )
+                    .foregroundStyle( AppColours.secondaryText )
                 Spacer( )
                 Text( "\(totalLinesCleared)" )
-                    .foregroundStyle( AppColors.primaryText )
+                    .foregroundStyle( AppColours.primaryText )
             }
             HStack
             {
                 Text( "Blocks Remaining" )
-                    .foregroundStyle( AppColors.secondaryText )
+                    .foregroundStyle( AppColours.secondaryText )
                 Spacer( )
                 Text({
                     var count = 0
@@ -1573,15 +1573,15 @@ struct BlockHolder: SwiftUI.View {
                     }
                     return "\(count)"
                 }())
-                    .foregroundStyle( AppColors.primaryText )
+                    .foregroundStyle( AppColours.primaryText )
             }
             HStack
             {
                 Text( "Session Duration" )
-                    .foregroundStyle( AppColors.secondaryText )
+                    .foregroundStyle( AppColours.secondaryText )
                 Spacer( )
                 Text( formatSessionDuration() )
-                    .foregroundStyle( AppColors.primaryText )
+                    .foregroundStyle( AppColours.primaryText )
             }
             Button( "Done" )
             {
@@ -1599,7 +1599,7 @@ struct BlockHolder: SwiftUI.View {
             ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                .fill( .regularMaterial )
         )
         .overlay(
-            ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                .stroke( AppColors.borderColor, lineWidth : 1 )
+            ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                .stroke( AppColours.borderColor, lineWidth : 1 )
         )
     }
 
@@ -1619,16 +1619,16 @@ struct BlockHolder: SwiftUI.View {
                         {
                             Image( systemName : "brain.head.profile" )
                                 .font( .system( size : 32, weight : .medium ) )
-                                .foregroundStyle( AppColors.tertiaryText )
+                                .foregroundStyle( AppColours.tertiaryText )
                             Text( "Quick Quiz" )
                                 .font( .title2.weight( .semibold ) )
-                                .foregroundStyle( AppColors.primaryText )
+                                .foregroundStyle( AppColours.primaryText )
                         }
                         VStack( spacing : 12 )
                         {
                             Text( "What is the definition of:" )
                                 .font( .subheadline.weight( .medium ) )
-                                .foregroundStyle( AppColors.tertiaryText )
+                                .foregroundStyle( AppColours.tertiaryText )
 
                             // Display media if available
                             if let termMediaPath = question.termMediaPath, !termMediaPath.isEmpty
@@ -1660,7 +1660,7 @@ struct BlockHolder: SwiftUI.View {
                             TextField("Type the term", text: $userAnswer)
                                 .textFieldStyle( .plain )
                                 .font( .body )
-                                .foregroundStyle( AppColors.primaryText )
+                                .foregroundStyle( AppColours.primaryText )
                                 .padding( .horizontal, 16 )
                                 .padding( .vertical, 14 )
                                 .background(
@@ -1708,11 +1708,11 @@ struct BlockHolder: SwiftUI.View {
                                                 }
                                                 else if isCorrect
                                                 {
-                                                    return AppColors.successColor
+                                                    return AppColours.successColor
                                                 }
                                                 else
                                                 {
-                                                    return AppColors.errorColor
+                                                    return AppColours.errorColor
                                                 }
                                             }())
                                         Text({
@@ -1737,11 +1737,11 @@ struct BlockHolder: SwiftUI.View {
                                                 }
                                                 else if isCorrect
                                                 {
-                                                    return AppColors.successColor
+                                                    return AppColours.successColor
                                                 }
                                                 else
                                                 {
-                                                    return AppColors.errorColor
+                                                    return AppColours.errorColor
                                                 }
                                             }())
                                     }
@@ -1764,7 +1764,7 @@ struct BlockHolder: SwiftUI.View {
                                                     {
                                                         ProgressView( )
                                                             .scaleEffect( 0.8 )
-                                                            .progressViewStyle( CircularProgressViewStyle( tint : AppColors.accentColor ) )
+                                                            .progressViewStyle( CircularProgressViewStyle( tint : AppColours.accentColor ) )
                                                     }
                                                     else
                                                     {
@@ -1782,7 +1782,7 @@ struct BlockHolder: SwiftUI.View {
                                                     }())
                                                         .font( .system( size : 14, weight : .medium ) )
                                                 }
-                                                .foregroundStyle( AppColors.accentColor )
+                                                .foregroundStyle( AppColours.accentColor )
                                                 .padding( .horizontal, 16 )
                                                 .padding( .vertical, 10 )
                                                 .background(
@@ -1790,7 +1790,7 @@ struct BlockHolder: SwiftUI.View {
                                                         .glassEffect( .regular, in : .rect(cornerRadius: 20) )
                                                 )
                                                 .overlay(
-                                                    ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                                                        .stroke( AppColors.accentColor.opacity( 0.4 ), lineWidth : 1 )
+                                                    ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                                                        .stroke( AppColours.accentColor.opacity( 0.4 ), lineWidth : 1 )
                                                 )
                                             }
                                             .buttonStyle( .plain )
@@ -1803,17 +1803,17 @@ struct BlockHolder: SwiftUI.View {
                                                 {
                                                     ProgressView(value: aiDownloadProgress)
                                                         .progressViewStyle(.linear)
-                                                        .tint(AppColors.accentColor)
+                                                        .tint(AppColours.accentColor)
 
                                                     HStack
                                                     {
                                                         Text("Downloading AI model")
                                                             .font(.subheadline)
-                                                            .foregroundStyle(AppColors.secondaryText)
+                                                            .foregroundStyle(AppColours.secondaryText)
                                                         Spacer()
                                                         Text("\(Int(aiDownloadProgress * 100))%")
                                                             .font(.subheadline.monospacedDigit())
-                                                            .foregroundStyle(AppColors.textOpacity80)
+                                                            .foregroundStyle(AppColours.textOpacity80)
                                                     }
                                                 }
                                                 .padding(.horizontal, 4)
@@ -1839,11 +1839,11 @@ struct BlockHolder: SwiftUI.View {
                                                     .foregroundStyle({
                                                         if aiResult.isCorrect
                                                         {
-                                                            return AppColors.successColor
+                                                            return AppColours.successColor
                                                         }
                                                         else
                                                         {
-                                                            return AppColors.errorColor
+                                                            return AppColours.errorColor
                                                         }
                                                     }())
                                                 VStack( alignment : .leading, spacing : 4 )
@@ -1862,16 +1862,16 @@ struct BlockHolder: SwiftUI.View {
                                                         .foregroundStyle({
                                                             if aiResult.isCorrect
                                                             {
-                                                                return AppColors.successColor
+                                                                return AppColours.successColor
                                                             }
                                                             else
                                                             {
-                                                                return AppColors.errorColor
+                                                                return AppColours.errorColor
                                                             }
                                                         }())
                                                     Text( aiResult.explanation )
                                                         .font( .system( size : 12 ) )
-                                                        .foregroundStyle( AppColors.secondaryText )
+                                                        .foregroundStyle( AppColours.secondaryText )
                                                 }
                                                 Spacer( )
                                             }
@@ -1881,11 +1881,11 @@ struct BlockHolder: SwiftUI.View {
                                                 ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                                                    .fill({
                                                         if aiResult.isCorrect
                                                         {
-                                                            return AppColors.successColor.opacity(0.1)
+                                                            return AppColours.successColor.opacity(0.1)
                                                         }
                                                         else
                                                         {
-                                                            return AppColors.errorColor.opacity(0.1)
+                                                            return AppColours.errorColor.opacity(0.1)
                                                         }
                                                     }())
                                             )
@@ -1913,7 +1913,7 @@ struct BlockHolder: SwiftUI.View {
                                     Text( submitButtonText )
                                         .font( .body.weight( .semibold ) )
                                 }
-                                .foregroundStyle( AppColors.primaryText )
+                                .foregroundStyle( AppColours.primaryText )
                                 .frame( maxWidth : .infinity )
                                 .padding( .vertical, 14 )
                                 .background(
@@ -1942,12 +1942,12 @@ struct BlockHolder: SwiftUI.View {
                                         Image( systemName : "chevron.right" )
                                             .font( .system( size : 16, weight : .semibold ) )
                                     }
-                                    .foregroundStyle( AppColors.primaryText )
+                                    .foregroundStyle( AppColours.primaryText )
                                     .frame( maxWidth : .infinity )
                                     .padding( .vertical, 14 )
                                     .background(
                                         ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)
-                                            .fill( AppColors.buttonBackground )
+                                            .fill( AppColours.buttonBackground )
                                     )
                                 }
                                 .buttonStyle( .plain )
@@ -1977,10 +1977,10 @@ struct BlockHolder: SwiftUI.View {
             )
             .overlay(
                 ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)
-                    .stroke( AppColors.strongBorderColor, lineWidth : 1 )
+                    .stroke( AppColours.strongBorderColor, lineWidth : 1 )
             )
             .frame( maxWidth : 420 )
-	                            .shadow(color: AppColors.shadowColor, radius: 20, x: 0, y: 10)
+	                            .shadow(color: AppColours.shadowColor, radius: 20, x: 0, y: 10)
         }
     }
 
@@ -1992,7 +1992,7 @@ struct BlockHolder: SwiftUI.View {
         let _tempIsCorrect = isAnswerCorrect
         if !(_tempIsCorrect == nil)
         {
-            return AppColors.inputBackground
+            return AppColours.inputBackground
         }
         let isCorrect = _tempIsCorrect!
 
@@ -2002,11 +2002,11 @@ struct BlockHolder: SwiftUI.View {
 
         if isCorrect
         {
-            return AppColors.successBackground
+            return AppColours.successBackground
         }
         else
         {
-            return AppColors.errorBackground
+            return AppColours.errorBackground
         }
     }
 
@@ -2017,7 +2017,7 @@ struct BlockHolder: SwiftUI.View {
         let _tempIsCorrect2 = isAnswerCorrect
         if !(_tempIsCorrect2 == nil)
         {
-            return AppColors.subtleText
+            return AppColours.subtleText
         }
         let isCorrect = _tempIsCorrect2!
 
@@ -2028,11 +2028,11 @@ struct BlockHolder: SwiftUI.View {
 
         if isCorrect
         {
-            return AppColors.successColor
+            return AppColours.successColor
         }
         else
         {
-            return AppColors.errorColor
+            return AppColours.errorColor
         }
     }
 
@@ -2043,7 +2043,7 @@ struct BlockHolder: SwiftUI.View {
         let _tempIsCorrect3 = isAnswerCorrect
         if !(_tempIsCorrect3 == nil)
         {
-            return AppColors.buttonBackground
+            return AppColours.buttonBackground
         }
         let isCorrect = _tempIsCorrect3!
 
@@ -2053,11 +2053,11 @@ struct BlockHolder: SwiftUI.View {
 
         if isCorrect
         {
-            return AppColors.successBorder
+            return AppColours.successBorder
         }
         else
         {
-            return AppColors.errorBorder
+            return AppColours.errorBorder
         }
     }
 
@@ -2124,7 +2124,7 @@ struct BlockHolder: SwiftUI.View {
                             .foregroundStyle(Color.orange)
                         Text("Almost Correct")
                             .font(.title2.weight(.semibold))
-                            .foregroundStyle(AppColors.primaryText)
+                            .foregroundStyle(AppColours.primaryText)
                     }
 
                     // Explanation
@@ -2132,7 +2132,7 @@ struct BlockHolder: SwiftUI.View {
                     {
                         Text("Your answer is close to the expected answer.")
                             .font(.subheadline.weight(.medium))
-                            .foregroundStyle(AppColors.tertiaryText)
+                            .foregroundStyle(AppColours.tertiaryText)
                             .multilineTextAlignment(.center)
 
                         // Show user answer
@@ -2140,10 +2140,10 @@ struct BlockHolder: SwiftUI.View {
                         {
                             Text("Your answer:")
                                 .font(.caption.weight(.semibold))
-                                .foregroundStyle(AppColors.tertiaryText)
+                                .foregroundStyle(AppColours.tertiaryText)
                             Text(userAnswer)
                                 .font(.body.weight(.medium))
-                                .foregroundStyle(AppColors.primaryText)
+                                .foregroundStyle(AppColours.primaryText)
                                 .padding(.horizontal, 12)
                                 .padding(.vertical, 8)
                                 .background(
@@ -2159,19 +2159,19 @@ struct BlockHolder: SwiftUI.View {
                         {
                             Text("Expected answer:")
                                 .font(.caption.weight(.semibold))
-                                .foregroundStyle(AppColors.tertiaryText)
+                                .foregroundStyle(AppColours.tertiaryText)
                             if let question = currentQuestion
                             {
                                 Text(question.plainDefinition)
                                     .font(.body.weight(.medium))
-                                    .foregroundStyle(AppColors.primaryText)
+                                    .foregroundStyle(AppColours.primaryText)
                                     .padding(.horizontal, 12)
                                     .padding(.vertical, 8)
                                     .background(
-                                        ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                                            .fill(AppColors.successBackground)
+                                        ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                                            .fill(AppColours.successBackground)
                                     )
                                     .overlay(
-                                        ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                                            .stroke(AppColors.successColor.opacity(0.3), lineWidth: 1)
+                                        ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                                            .stroke(AppColours.successColor.opacity(0.3), lineWidth: 1)
                                     )
                             }
                         }
@@ -2188,7 +2188,7 @@ struct BlockHolder: SwiftUI.View {
 
                                 Text("Similarity: \(similarityPercent)% (\(thresholdCrossed))")
                                     .font(.caption.weight(.medium))
-                                    .foregroundStyle(AppColors.tertiaryText)
+                                    .foregroundStyle(AppColours.tertiaryText)
                             }
                         }
                     }
@@ -2214,7 +2214,7 @@ struct BlockHolder: SwiftUI.View {
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 14)
                         .background(
-                            ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                                .fill(AppColors.successColor)
+                            ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                                .fill(AppColours.successColor)
                         )
                     }
                     .buttonStyle(.plain)
@@ -2233,7 +2233,7 @@ struct BlockHolder: SwiftUI.View {
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 14)
                         .background(
-                            ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)                                .fill(AppColors.errorColor)
+                            ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)                                .fill(AppColours.errorColor)
                         )
                     }
                     .buttonStyle(.plain)
@@ -2245,10 +2245,10 @@ struct BlockHolder: SwiftUI.View {
                 ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)                    .fill(.ultraThinMaterial)
             )
             .overlay(
-                ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)                    .stroke(AppColors.strongBorderColor, lineWidth: 1)
+                ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)                    .stroke(AppColours.strongBorderColor, lineWidth: 1)
             )
             .frame(maxWidth: 440)
-            .shadow(color: AppColors.shadowColor, radius: 20, x: 0, y: 10)
+            .shadow(color: AppColours.shadowColor, radius: 20, x: 0, y: 10)
         }
     }
 

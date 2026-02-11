@@ -2,7 +2,7 @@
 import Foundation
 import SwiftUI
 
-struct UserSettings: Codable
+struct UserSettings: Codable //OBJECTIVE SP-3.1
 {
     var homeContentDisplay: HomeContentOption = .recent
     
@@ -70,8 +70,8 @@ enum ThemeOption: String, CaseIterable, Codable
         }
     }
     
-    // convert to SwiftUI ColorScheme, resolving .system to nil (which uses system preference)
-    var _colorScheme: ColorScheme?
+    // convert to a SwiftUI colour scheme value, resolving .system to nil (which uses system preference)
+    var _colourScheme: ColorScheme?
     {
         switch self
         {

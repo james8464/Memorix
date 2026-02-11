@@ -5,7 +5,7 @@ import AppKit
 extension AllSetsActions
 {
     // processes new flashcard set
-    static func newFlashcardSet(in node: Node)
+    static func newFlashcardSet(in node: Node) //OBJECTIVE FS-1.1, FS-1.2
     {
         if !Thread.isMainThread
         {
@@ -76,13 +76,13 @@ extension AllSetsActions
         do
         {
             let _data = try JSONSerialization.data(withJSONObject: _payload, options: [.prettyPrinted])
-            try _data.write(to: _destUrl, options: [.atomic])
+            try _data.write(to: _destUrl, options: [.atomic]) //OBJECTIVE FS-1.6
         }
         catch
         {
             return
         }
-        SetPersistence.databaseInsertSetRecord(fileURL: _destUrl, setName: _enteredName, username: _username)
+        SetPersistence.databaseInsertSetRecord(fileURL: _destUrl, setName: _enteredName, username: _username) //OBJECTIVE FS-1.7
         AllSetsActions.notifyDataChanged()
     }
 }

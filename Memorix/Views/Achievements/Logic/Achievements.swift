@@ -14,7 +14,7 @@ final class AchievementsViewModel: ObservableObject
     @Published var locked: [AchievementRow] = []
     @Published var filter: Filter = .all
 
-    func load()
+    func load() //OBJECTIVE AC-5.2
     {
         guard let _username = UserSession.currentUsername else { return }
         _ = try? DatabaseManager.checkIfDatabaseExists()
@@ -93,7 +93,13 @@ final class AchievementsViewModel: ObservableObject
             }
         }
 
-        self.earned = _earnedWithDates.map { $0.row }
+        var _earnedRows: [AchievementRow] = []
+        for _item in _earnedWithDates
+        {
+            _earnedRows.append(_item.row)
+        }
+
+        self.earned = _earnedRows
         self.locked = _lockedRows
     }
 }
@@ -173,7 +179,11 @@ private extension Array
 {
     subscript(safe index: Int) -> Element?
     {
-        (index >= 0 && index < count) ? self[index] : nil
+        if index >= 0 && index < count
+        {
+            return self[index]
+        }
+        return nil
     }
 }
 

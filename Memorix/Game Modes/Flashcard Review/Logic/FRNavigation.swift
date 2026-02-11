@@ -2,7 +2,7 @@ import Foundation
 import SQLite
 
 // check previous navigation
-func canNavigateToPrevious(currentIndex: Int, cardCount: Int) -> Bool
+func canNavigateToPrevious(currentIndex: Int, cardCount: Int) -> Bool //OBJECTIVE GM-1.1
 {
     return cardCount > 0 && currentIndex > 0
 }

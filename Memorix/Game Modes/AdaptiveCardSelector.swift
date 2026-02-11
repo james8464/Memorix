@@ -1,7 +1,7 @@
 import Foundation
 import SQLite
 
-struct AdaptiveCardSelector
+struct AdaptiveCardSelector //OBJECTIVE GM-2.2, GM-3.2, GM-5.2
 {
     struct SM2FlashcardData
     {

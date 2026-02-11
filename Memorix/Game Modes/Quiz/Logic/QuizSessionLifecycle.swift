@@ -4,7 +4,7 @@ import SQLite
 
 
 // navigation
-extension QuizViewModel
+extension QuizViewModel //OBJECTIVE GM-2.1
 {
     // processes go forward
     func goForward()
@@ -229,7 +229,15 @@ extension QuizViewModel
                 {
                     _isCorrect = false
                 }
-                let _score: Score = _isCorrect ? .good : .blackout
+                let _score: Score
+                if _isCorrect
+                {
+                    _score = .good
+                }
+                else
+                {
+                    _score = .blackout
+                }
 
                 if let _flashcardId = ensureFlashcardId(for: _question)
                 {
@@ -243,11 +251,45 @@ extension QuizViewModel
             if !_processed && _questionIndex < userSelections.count,
                let _selectedIndex = userSelections[_questionIndex]
             {
-                let _options = (_questionIndex < optionsForEachQuestion.count ? optionsForEachQuestion[_questionIndex] : nil)
-                let _selectedAnswer = (_options?.indices.contains(_selectedIndex) == true) ? _options![_selectedIndex] : nil
-                let _isCorrect = (_selectedAnswer != nil) ? (quizStripped(_selectedAnswer!).trimmingCharacters(in: .whitespacesAndNewlines) == _question.plainDefinition) : false
+                let _options: [String]?
+                if _questionIndex < optionsForEachQuestion.count
+                {
+                    _options = optionsForEachQuestion[_questionIndex]
+                }
+                else
+                {
+                    _options = nil
+                }
 
-                let _score: Score = _isCorrect ? .good : .blackout
+                let _selectedAnswer: String?
+                if let _options = _options, _options.indices.contains(_selectedIndex)
+                {
+                    _selectedAnswer = _options[_selectedIndex]
+                }
+                else
+                {
+                    _selectedAnswer = nil
+                }
+
+                let _isCorrect: Bool
+                if let _selectedAnswer = _selectedAnswer
+                {
+                    _isCorrect = quizStripped(_selectedAnswer).trimmingCharacters(in: .whitespacesAndNewlines) == _question.plainDefinition
+                }
+                else
+                {
+                    _isCorrect = false
+                }
+
+                let _score: Score
+                if _isCorrect
+                {
+                    _score = .good
+                }
+                else
+                {
+                    _score = .blackout
+                }
 
                 if let _flashcardId = ensureFlashcardId(for: _question)
                 {
@@ -290,7 +332,19 @@ extension QuizViewModel
                 }
             }
             let _usedTyped = _typedCount > 0
-            let _mode: String = (_usedMC && _usedTyped) ? "mixed" : (_usedTyped ? "typed" : "multiple_choice")
+            let _mode: String
+            if _usedMC && _usedTyped
+            {
+                _mode = "mixed"
+            }
+            else if _usedTyped
+            {
+                _mode = "typed"
+            }
+            else
+            {
+                _mode = "multiple_choice"
+            }
             let _almostAccepted = 0
 
 	            _ = QuizSessionDAO.shared.insertSessionWithConnection(database: _database, userId: _resolvedUserId, setId: Int(_resolvedSetId), startedAtISO: _startedISO, endedAtISO: _endedISO, durationSec: _durationSec, questionsTotal: _totalQuestions, questionsCorrect: _correctCount, mode: _mode, almostAccepted: _almostAccepted, typedAnswers: _typedCount)
@@ -424,7 +478,15 @@ extension QuizViewModel
             }
         }
 
-        let _percentCorrect = _totalAttempts > 0 ? (Double(_correctAttempts) / Double(_totalAttempts)) : 0.0
+        let _percentCorrect: Double
+        if _totalAttempts > 0
+        {
+            _percentCorrect = Double(_correctAttempts) / Double(_totalAttempts)
+        }
+        else
+        {
+            _percentCorrect = 0.0
+        }
 
         DispatchQueue.main.async
         {
@@ -439,10 +501,26 @@ extension QuizViewModel
         DispatchQueue.main.async
         {
             let _totalReviewed = min(self.session.totalQuestions, self.currentQuestionIndex)
-            let _percentCorrect = self.currentQuestionIndex > 0 ? Double(self.score) / Double(_totalReviewed) : 0.0
+            let _percentCorrect: Double
+            if self.currentQuestionIndex > 0
+            {
+                _percentCorrect = Double(self.score) / Double(_totalReviewed)
+            }
+            else
+            {
+                _percentCorrect = 0.0
+            }
 
             // estimate average difficulty from answers
-            let _averageDifficulty = _totalReviewed > 0 ? (Double(self.score) * 4.0 + Double(_totalReviewed - self.score) * 1.0) / Double(_totalReviewed) : 0.0
+            let _averageDifficulty: Double
+            if _totalReviewed > 0
+            {
+                _averageDifficulty = (Double(self.score) * 4.0 + Double(_totalReviewed - self.score) * 1.0) / Double(_totalReviewed)
+            }
+            else
+            {
+                _averageDifficulty = 0.0
+            }
 
             // count cards scheduled for tomorrow (all cards with correct answers get 1-day interval)
             let _scheduledTomorrow = self.score

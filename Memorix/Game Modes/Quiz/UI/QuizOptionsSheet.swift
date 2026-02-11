@@ -2,7 +2,7 @@ import SwiftUI
 import Foundation
 
 
-struct QuizOptionsSheet: SwiftUI.View
+struct QuizOptionsSheet: SwiftUI.View //OBJECTIVE GM-2.4
 {
     let deckName: String
     let flashcardSet: FlashcardSet?
@@ -200,8 +200,8 @@ struct QuizOptionsSheet: SwiftUI.View
         }
         .padding(20)
         .frame(maxWidth: 400)
-        .background(ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true) .fill(AppColors.popupBackground))
-        .overlay(ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)                .stroke(AppColors.strongBorderColor, lineWidth: 1))
+        .background(ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true) .fill(AppColours.popupBackground))
+        .overlay(ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)                .stroke(AppColours.strongBorderColor, lineWidth: 1))
         .alert("Validation Error", isPresented: $showValidationAlert)
         {
             Button("OK", role: .cancel) {}

@@ -1,7 +1,7 @@
 
 import SwiftUI
 
-public struct CombineSelectorView: View
+public struct CombineSelectorView: View //OBJECTIVE FS-2.9
 {
     let rootURL: URL
     let targetURL: URL
@@ -35,11 +35,11 @@ public struct CombineSelectorView: View
         }
         .padding(24)
         .frame(minWidth: 640, minHeight: 520)
-        .background(ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true) .fill(AppColors.popupBackground) .shadow( color: AppColors.textShadowColor, radius: 20, x: 0, y: 10)
+        .background(ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true) .fill(AppColours.popupBackground) .shadow( color: AppColours.textShadowColor, radius: 20, x: 0, y: 10)
         )
         .overlay(
             ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)
-                .stroke(AppColors.borderColor, lineWidth: 1)
+                .stroke(AppColours.borderColor, lineWidth: 1)
         )
     }
 
@@ -51,11 +51,11 @@ public struct CombineSelectorView: View
             {
                 Text("Combine into ‘\(targetName)’")
                     .font(.title2.weight(.semibold))
-                    .foregroundStyle(AppColors.primaryText)
+                    .foregroundStyle(AppColours.primaryText)
 
                 Text("Select a set to merge.")
                     .font(.subheadline)
-                    .foregroundStyle(AppColors.secondaryText)
+                    .foregroundStyle(AppColours.secondaryText)
             }
 
             Spacer()
@@ -70,22 +70,22 @@ public struct CombineSelectorView: View
         {
             Image(systemName: "folder.fill")
                 .font(.system(size: 13, weight: .medium))
-                .foregroundStyle(AppColors.primaryText)
+                .foregroundStyle(AppColours.primaryText)
 
             Text(currentFolder.lastPathComponent)
                 .font(.subheadline.weight(.semibold))
-                .foregroundStyle(AppColors.primaryText)
+                .foregroundStyle(AppColours.primaryText)
                 .lineLimit(1)
         }
         .padding(.horizontal, 10)
         .padding(.vertical, 6)
         .background(
             ConcentricRectangle(corners: .concentric(minimum: 18), isUniform: true)
-                .fill(AppColors.selectionBackground.opacity(0.6))
+                .fill(AppColours.selectionBackground.opacity(0.6))
         )
         .overlay(
             ConcentricRectangle(corners: .concentric(minimum: 18), isUniform: true)
-                .stroke(AppColors.selectionBorder, lineWidth: 0.6)
+                .stroke(AppColours.selectionBorder, lineWidth: 0.6)
         )
         .frame(maxWidth: 220, alignment: .trailing)
     }
@@ -313,14 +313,14 @@ public struct CombineSelectorView: View
                 {
                     Text(title)
                         .font(.system(size: 15, weight: .semibold))
-                        .foregroundStyle(AppColors.primaryText)
+                        .foregroundStyle(AppColours.primaryText)
                     Spacer()
                 }
                 .padding(.horizontal, 16)
                 .padding(.vertical, 12)
                 .overlay(
                     Rectangle()
-                        .fill(AppColors.dividerColor)
+                        .fill(AppColours.dividerColor)
                         .frame(height: 1)
                         .frame(maxHeight: .infinity, alignment: .bottom)
                 )
@@ -331,10 +331,10 @@ public struct CombineSelectorView: View
                     {
                         Image(systemName: "tray")
                             .font(.system(size: 32, weight: .light))
-                            .foregroundStyle(AppColors.tertiaryText)
+                            .foregroundStyle(AppColours.tertiaryText)
                         Text("No items")
                             .font(.system(size: 13))
-                            .foregroundStyle(AppColors.secondaryText)
+                            .foregroundStyle(AppColours.secondaryText)
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .padding(.vertical, 40)
@@ -377,7 +377,7 @@ public struct CombineSelectorView: View
                 }
             }
             .frame(width: columnWidth)
-            .background(AppColors.cardBackground.opacity(0.25))
+            .background(AppColours.cardBackground.opacity(0.25))
             .clipShape(ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true))
         }
     }
@@ -399,14 +399,14 @@ public struct CombineSelectorView: View
                     .font(.system(size: 14, weight: .medium))
                     .foregroundStyle(
                         isDisabled
-                            ? AppColors.textOpacity60
-                            : (_isSelected ? AppColors.primaryText : AppColors.secondaryText)
+                            ? AppColours.textOpacity60
+                            : (_isSelected ? AppColours.primaryText : AppColours.secondaryText)
                     )
                     .frame(width: 16)
 
                 Text(item.url.deletingPathExtension().lastPathComponent)
                     .font(.system(size: 14, weight: _isSelected ? .semibold : .regular))
-                    .foregroundStyle(isDisabled ? AppColors.textOpacity60 : AppColors.primaryText)
+                    .foregroundStyle(isDisabled ? AppColours.textOpacity60 : AppColours.primaryText)
                     .lineLimit(1)
 
                 Spacer()
@@ -415,7 +415,7 @@ public struct CombineSelectorView: View
                 {
                     Image(systemName: "chevron.right")
                         .font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(AppColors.tertiaryText)
+                        .foregroundStyle(AppColours.tertiaryText)
                 }
             }
             .padding(.horizontal, 12)
@@ -424,11 +424,11 @@ public struct CombineSelectorView: View
                 ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)
                     .fill(
                         _isSelected
-                            ? AppColors.selectionBackground
+                            ? AppColours.selectionBackground
                             : Color.clear
                     )
             )
-            .overlay(ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true) .stroke( _isSelected ? AppColors.selectionBorder : Color.clear, lineWidth: 0.5)
+            .overlay(ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true) .stroke( _isSelected ? AppColours.selectionBorder : Color.clear, lineWidth: 0.5)
             )
             .opacity(isDisabled ? 0.6 : 1.0)
         }

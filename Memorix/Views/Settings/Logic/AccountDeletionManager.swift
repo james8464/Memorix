@@ -5,7 +5,7 @@ import SQLite
 class AccountDeletionManager
 {
     // deletes account
-    static func deleteAccount(username: String, onSuccess: @escaping () -> Void, onError: @escaping (String) -> Void)
+    static func deleteAccount(username: String, onSuccess: @escaping () -> Void, onError: @escaping (String) -> Void) //OBJECTIVE UA-4.1
     {
         do
         {
@@ -27,9 +27,9 @@ class AccountDeletionManager
             
             _ = try? _database.run("PRAGMA foreign_keys = ON;")
 
-            try deleteUserData(from: _database, userId: _userId)
+            try deleteUserData(from: _database, userId: _userId) //OBJECTIVE UA-4.3
             
-            try deleteUserFolder(username: username)
+            try deleteUserFolder(username: username) //OBJECTIVE UA-4.4
             
             Sound.success()
             

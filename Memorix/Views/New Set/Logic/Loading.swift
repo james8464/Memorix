@@ -16,18 +16,18 @@ extension NewSetViewModel
     }
 
     // loads a set from url
-    func loadFromSetURL(_ setURL: URL, fallbackName: String)
+    func loadFromSetURL(_ setURL: URL, fallbackName: String) //OBJECTIVE FC-1.7
     {
         // reads the file data
         guard let _data = try? Data(contentsOf: setURL) else
         {
-            initializeDraftIfNeeded()
+            initialiseDraftIfNeeded()
             return
         }
         // parses the json payload
         guard let _json = try? JSONSerialization.jsonObject(with: _data) as? [String: Any] else
         {
-            initializeDraftIfNeeded()
+            initialiseDraftIfNeeded()
             return
         }
 

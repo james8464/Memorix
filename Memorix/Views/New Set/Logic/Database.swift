@@ -1,7 +1,7 @@
 import Foundation
 import SQLite
 
-extension NewSetViewModel
+extension NewSetViewModel //OBJECTIVE FC-1.1
 {
     // clears stored game data
     func clearGameData()

@@ -2,7 +2,7 @@ import SwiftUI
 import Foundation
 
 
-struct QuizView: SwiftUI.View
+struct QuizView: SwiftUI.View //OBJECTIVE GM-2.1, GM-2.8
 {
     let session: QuizSession
     var onBack: (() -> Void)?
@@ -83,11 +83,11 @@ struct QuizView: SwiftUI.View
             {
                 Text("Leave Quiz?")
                     .font(.title3.weight(.semibold))
-                    .foregroundStyle(AppColors.primaryText)
+                    .foregroundStyle(AppColours.primaryText)
 
                 Text("You'll lose all progress in this session.")
                     .font(.body)
-                    .foregroundStyle(AppColors.secondaryText)
+                    .foregroundStyle(AppColours.secondaryText)
                     .multilineTextAlignment(.center)
 
                 HStack(spacing: 12)
@@ -96,12 +96,12 @@ struct QuizView: SwiftUI.View
                     {
                         Text("Cancel")
                             .font(.body.weight(.medium))
-                            .foregroundStyle(AppColors.primaryText)
+                            .foregroundStyle(AppColours.primaryText)
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 10)
                     }
                     .buttonStyle(.plain)
-                    .background(ConcentricRectangle(corners: .concentric(minimum: 10), isUniform: true) .fill(AppColors.buttonBackground))
+                    .background(ConcentricRectangle(corners: .concentric(minimum: 10), isUniform: true) .fill(AppColours.buttonBackground))
 
                     Button(action: {
                         showQuitConfirmation = false
@@ -110,18 +110,18 @@ struct QuizView: SwiftUI.View
                     {
                         Text("Leave")
                             .font(.body.weight(.medium))
-                            .foregroundStyle(AppColors.primaryText)
+                            .foregroundStyle(AppColours.primaryText)
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 10)
                     }
                     .buttonStyle(.plain)
-                    .background(ConcentricRectangle(corners: .concentric(minimum: 10), isUniform: true) .fill(AppColors.errorBackground))
+                    .background(ConcentricRectangle(corners: .concentric(minimum: 10), isUniform: true) .fill(AppColours.errorBackground))
                 }
             }
             .padding(20)
             .frame(width: 320)
-            .background(ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true) .fill(AppColors.popupBackground))
-            .overlay(ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true) .stroke(AppColors.borderColor, lineWidth: 1))
+            .background(ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true) .fill(AppColours.popupBackground))
+            .overlay(ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true) .stroke(AppColours.borderColor, lineWidth: 1))
         }
     }
 
@@ -138,31 +138,31 @@ struct QuizView: SwiftUI.View
         {
             Text("Review Summary")
                 .font(.title2.weight(.semibold))
-                .foregroundStyle(AppColors.primaryText)
+                .foregroundStyle(AppColours.primaryText)
 
             HStack
             {
-                Text("Total cards reviewed").foregroundStyle(AppColors.secondaryText)
+                Text("Total cards reviewed").foregroundStyle(AppColours.secondaryText)
                 Spacer()
-                Text("\(_total)").foregroundStyle(AppColors.primaryText)
+                Text("\(_total)").foregroundStyle(AppColours.primaryText)
             }
             HStack
             {
-                Text("% correct").foregroundStyle(AppColors.secondaryText)
+                Text("% correct").foregroundStyle(AppColours.secondaryText)
                 Spacer()
-                Text(String(format: "%.0f%%", _percent * 100)).foregroundStyle(AppColors.primaryText)
+                Text(String(format: "%.0f%%", _percent * 100)).foregroundStyle(AppColours.primaryText)
             }
             HStack
             {
-                Text("Average difficulty").foregroundStyle(AppColors.secondaryText)
+                Text("Average difficulty").foregroundStyle(AppColours.secondaryText)
                 Spacer()
-                Text(DifficultyLabeler.label(forAverage: _average)).foregroundStyle(AppColors.primaryText)
+                Text(DifficultyLabeler.label(forAverage: _average)).foregroundStyle(AppColours.primaryText)
             }
             HStack
             {
-                Text("Scheduled for tomorrow").foregroundStyle(AppColors.secondaryText)
+                Text("Scheduled for tomorrow").foregroundStyle(AppColours.secondaryText)
                 Spacer()
-                Text("\(_tomorrow)").foregroundStyle(AppColors.primaryText)
+                Text("\(_tomorrow)").foregroundStyle(AppColours.primaryText)
             }
 
             Button("Done")
@@ -187,7 +187,7 @@ struct QuizView: SwiftUI.View
             {
                 Image(systemName: "xmark")
                     .font(.system(size: 16, weight: .semibold))
-                    .foregroundStyle(AppColors.primaryText)
+                    .foregroundStyle(AppColours.primaryText)
                     .frame(width: 34, height: 34)
             }
             .buttonStyle(.plain)
@@ -197,7 +197,7 @@ struct QuizView: SwiftUI.View
                 Text(session.deckName)
                     .font(.title)
                     .bold()
-                    .foregroundStyle(AppColors.primaryText)
+                    .foregroundStyle(AppColours.primaryText)
                     .accessibilityLabel("Deck: \(session.deckName)")
                 Text(viewModel.isTypedAnswerMode ? "Typed Answer" : "Multiple Choice")
                     .font(.subheadline)
@@ -217,7 +217,7 @@ struct QuizView: SwiftUI.View
             ZStack
             {
                 ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)                .fill(.ultraThinMaterial)
-                    .overlay(ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)                            .stroke(AppColors.borderColor, lineWidth: 1))
+                    .overlay(ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)                            .stroke(AppColours.borderColor, lineWidth: 1))
                 VStack(spacing: 12)
                 {
                     Spacer()
@@ -247,7 +247,7 @@ struct QuizView: SwiftUI.View
             }
             .frame(maxWidth: 820)
             .frame(height: 420)
-            .shadow(color: AppColors.textShadowColor, radius: 20, x: 0, y: 12)
+            .shadow(color: AppColours.textShadowColor, radius: 20, x: 0, y: 12)
             .scaleEffect(hoveringCard ? 1.02 : 1.0)
             .onHover { inside in
                 withAnimation(.easeInOut(duration: 0.2))
@@ -288,14 +288,14 @@ struct QuizView: SwiftUI.View
                 {
                     Text("Expected Answer (for testing):")
                         .font(.caption)
-                        .foregroundStyle(AppColors.secondaryText)
+                        .foregroundStyle(AppColours.secondaryText)
                     Text(_question.plainDefinition)
                         .font(.system(size: 14, weight: .medium))
-                        .foregroundStyle(AppColors.accentColor)
+                        .foregroundStyle(AppColours.accentColor)
                         .padding(.horizontal, 12)
                         .padding(.vertical, 8)
-                        .background(ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true)                                .fill(AppColors.accentColor.opacity(0.1)))
-                        .overlay(ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true)                                .stroke(AppColors.accentColor.opacity(0.3), lineWidth: 1))
+                        .background(ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true)                                .fill(AppColours.accentColor.opacity(0.1)))
+                        .overlay(ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true)                                .stroke(AppColours.accentColor.opacity(0.3), lineWidth: 1))
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
@@ -303,7 +303,7 @@ struct QuizView: SwiftUI.View
             TextField("Type the definition", text: $viewModel.typedAnswer)
                 .textFieldStyle(.plain)
                 .font(.system(size: 18, weight: .medium))
-                .foregroundStyle(AppColors.primaryText)
+                .foregroundStyle(AppColours.primaryText)
                 .padding(.horizontal, 20)
                 .padding(.vertical, 16)
                 .background(ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true)                        .fill(typedAnswerBackgroundColor))
@@ -329,10 +329,10 @@ struct QuizView: SwiftUI.View
                     HStack
                     {
                         Image(systemName: _isCorrect ? "checkmark.circle.fill" : "xmark.circle.fill")
-                            .foregroundStyle(_isCorrect ? AppColors.successColor : AppColors.errorColor)
+                            .foregroundStyle(_isCorrect ? AppColours.successColor : AppColours.errorColor)
                         Text(_isCorrect ? "Correct!" : "Incorrect")
                             .font(.system(size: 16, weight: .semibold))
-                            .foregroundStyle(_isCorrect ? AppColors.successColor : AppColors.errorColor)
+                            .foregroundStyle(_isCorrect ? AppColours.successColor : AppColours.errorColor)
                         Spacer()
                     }
                     .transition(.asymmetric(insertion: .scale(scale: 0.8).combined(with: .opacity), removal: .opacity))
@@ -354,7 +354,7 @@ struct QuizView: SwiftUI.View
                                     {
                                         ProgressView()
                                             .scaleEffect(0.8)
-                                            .progressViewStyle(CircularProgressViewStyle(tint: AppColors.accentColor))
+                                            .progressViewStyle(CircularProgressViewStyle(tint: AppColours.accentColor))
                                     }
                                     else
                                     {
@@ -363,11 +363,11 @@ struct QuizView: SwiftUI.View
                                     Text(viewModel.isVerifyingWithAI ? "Verifying..." : "Verify with AI")
                                         .font(.system(size: 14, weight: .medium))
                                 }
-                                .foregroundStyle(AppColors.accentColor)
+                                .foregroundStyle(AppColours.accentColor)
                                 .padding(.horizontal, 16)
                                 .padding(.vertical, 10)
                                 .background(ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                                        .fill(Color.clear) .glassEffect(.regular, in: .rect(cornerRadius: 20)))
-                                .overlay(ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                                        .stroke(AppColors.accentColor.opacity(0.4), lineWidth: 1))
+                                .overlay(ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                                        .stroke(AppColours.accentColor.opacity(0.4), lineWidth: 1))
                             }
                             .buttonStyle(.plain)
                             .disabled(viewModel.isVerifyingWithAI)
@@ -379,17 +379,17 @@ struct QuizView: SwiftUI.View
                                 {
                                     ProgressView(value: viewModel.aiDownloadProgress)
                                         .progressViewStyle(.linear)
-                                        .tint(AppColors.accentColor)
+                                        .tint(AppColours.accentColor)
 
                                     HStack
                                     {
                                         Text("Downloading AI model")
                                             .font(.subheadline)
-                                            .foregroundStyle(AppColors.secondaryText)
+                                            .foregroundStyle(AppColours.secondaryText)
                                         Spacer()
                                         Text("\(Int(viewModel.aiDownloadProgress * 100))%")
                                             .font(.subheadline.monospacedDigit())
-                                            .foregroundStyle(AppColors.textOpacity80)
+                                            .foregroundStyle(AppColours.textOpacity80)
                                     }
                                 }
                                 .padding(.horizontal, 4)
@@ -403,21 +403,21 @@ struct QuizView: SwiftUI.View
                             HStack
                             {
                                 Image(systemName: _aiResult.isCorrect ? "checkmark.circle.fill" : "xmark.circle.fill")
-                                    .foregroundStyle(_aiResult.isCorrect ? AppColors.successColor : AppColors.errorColor)
+                                    .foregroundStyle(_aiResult.isCorrect ? AppColours.successColor : AppColours.errorColor)
                                 VStack(alignment: .leading, spacing: 4)
                                 {
                                     Text(_aiResult.isCorrect ? "AI Verification: Correct" : "AI Verification: Incorrect")
                                         .font(.system(size: 14, weight: .semibold))
-                                        .foregroundStyle(_aiResult.isCorrect ? AppColors.successColor : AppColors.errorColor)
+                                        .foregroundStyle(_aiResult.isCorrect ? AppColours.successColor : AppColours.errorColor)
                                     Text(_aiResult.explanation)
                                         .font(.system(size: 12))
-                                        .foregroundStyle(AppColors.secondaryText)
+                                        .foregroundStyle(AppColours.secondaryText)
                                 }
                                 Spacer()
                             }
                             .padding(.horizontal, 12)
                             .padding(.vertical, 8)
-                            .background(ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                                    .fill(_aiResult.isCorrect ? AppColors.successColor.opacity(0.1) : AppColors.errorColor.opacity(0.1)))
+                            .background(ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                                    .fill(_aiResult.isCorrect ? AppColours.successColor.opacity(0.1) : AppColours.errorColor.opacity(0.1)))
                             .transition(.opacity.combined(with: .scale(scale: 0.9)))
                         }
                     }
@@ -449,12 +449,12 @@ struct QuizView: SwiftUI.View
                     ZStack(alignment: .leading)
                     {
                         ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                            .fill(optionBackgroundColor(index: _idx))
-                            .overlay(ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                                    .stroke(AppColors.strongBorderColor, lineWidth: 1))
+                            .overlay(ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                                    .stroke(AppColours.strongBorderColor, lineWidth: 1))
                         HStack(alignment: .top, spacing: 8)
                         {
                             Text(quizParseSavedMarkup(_text))
                                 .font(.body.weight(.semibold))
-                                .foregroundStyle(AppColors.primaryText)
+                                .foregroundStyle(AppColours.primaryText)
                                 .multilineTextAlignment(.leading)
                                 .fixedSize(horizontal: false, vertical: true)
                             Spacer()
@@ -485,7 +485,7 @@ struct QuizView: SwiftUI.View
             {
                 Image(systemName: "chevron.left")
                     .font(.system(size: 18, weight: .semibold))
-                    .foregroundStyle(AppColors.primaryText)
+                    .foregroundStyle(AppColours.primaryText)
                     .frame(width: 44, height: 44)
             }
             .buttonStyle(.plain)
@@ -497,7 +497,7 @@ struct QuizView: SwiftUI.View
             {
                 Image(systemName: "chevron.right")
                     .font(.system(size: 18, weight: .semibold))
-                    .foregroundStyle(AppColors.primaryText)
+                    .foregroundStyle(AppColours.primaryText)
                     .frame(width: 44, height: 44)
             }
             .buttonStyle(.plain)
@@ -528,9 +528,9 @@ struct QuizView: SwiftUI.View
             {
                 ConcentricRectangle(corners: .concentric(minimum: 6), isUniform: true)                    .fill(Color.clear)
                     .glassEffect(.regular, in: .rect(cornerRadius: 6))
-                    .overlay(ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true)                            .stroke(AppColors.borderColor, lineWidth: 1))
+                    .overlay(ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true)                            .stroke(AppColours.borderColor, lineWidth: 1))
 
-                ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true)                    .fill(AppColors.accentColor)
+                ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true)                    .fill(AppColours.accentColor)
                     .frame(width: _geo.size.width * _prog)
             }
         }
@@ -590,13 +590,13 @@ struct QuizView: SwiftUI.View
         let _tempSelected = viewModel.selectedAnswerIndex
         if !(_tempSelected == nil)
         {
-            return AppColors.selectedAnswerBackground
+            return AppColours.selectedAnswerBackground
         }
         let _selected = _tempSelected!
 
         if _selected == index
         {
-            return (viewModel.isAnswerCorrect == true) ? AppColors.correctAnswerBackground : AppColors.incorrectAnswerBackground
+            return (viewModel.isAnswerCorrect == true) ? AppColours.correctAnswerBackground : AppColours.incorrectAnswerBackground
         }
 
         if viewModel.isAnswerCorrect == false, let _question = viewModel.currentQuestion
@@ -604,11 +604,11 @@ struct QuizView: SwiftUI.View
             let _isCorrect = viewModel.answerOptions.indices.contains(index) && quizStripped(viewModel.answerOptions[index]).trimmingCharacters(in: .whitespacesAndNewlines) == _question.plainDefinition
             if _isCorrect
             {
-                return AppColors.correctAnswerBackground
+                return AppColours.correctAnswerBackground
             }
         }
 
-        return AppColors.defaultAnswerBackground
+        return AppColours.defaultAnswerBackground
     }
 
 
@@ -628,9 +628,9 @@ struct QuizView: SwiftUI.View
         switch viewModel.isAnswerCorrect
         {
         case .some(true):
-            return AppColors.successBackground
+            return AppColours.successBackground
         case .some(false):
-            return AppColors.errorBackground
+            return AppColours.errorBackground
         case .none:
             return Color.clear
         }
@@ -641,11 +641,11 @@ struct QuizView: SwiftUI.View
         switch viewModel.isAnswerCorrect
         {
         case .some(true):
-            return AppColors.successColor
+            return AppColours.successColor
         case .some(false):
-            return AppColors.errorColor
+            return AppColours.errorColor
         case .none:
-            return AppColors.strongBorderColor
+            return AppColours.strongBorderColor
         }
     }
 
@@ -673,24 +673,24 @@ struct QuizView: SwiftUI.View
                             .foregroundStyle(Color.orange)
                         Text("Almost Correct")
                             .font(.title2.weight(.semibold))
-                            .foregroundStyle(AppColors.primaryText)
+                            .foregroundStyle(AppColours.primaryText)
                     }
 
                     VStack(spacing: 12)
                     {
                         Text("Your answer is close to the expected answer.")
                             .font(.subheadline.weight(.medium))
-                            .foregroundStyle(AppColors.tertiaryText)
+                            .foregroundStyle(AppColours.tertiaryText)
                             .multilineTextAlignment(.center)
 
                         VStack(spacing: 8)
                         {
                             Text("Your answer:")
                                 .font(.caption.weight(.semibold))
-                                .foregroundStyle(AppColors.tertiaryText)
+                                .foregroundStyle(AppColours.tertiaryText)
                             Text(viewModel.userAnswer)
                                 .font(.body.weight(.medium))
-                                .foregroundStyle(AppColors.primaryText)
+                                .foregroundStyle(AppColours.primaryText)
                                 .padding(.horizontal, 12)
                                 .padding(.vertical, 8)
                                 .background(ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                                        .fill(Color.orange.opacity(0.15)))
@@ -701,14 +701,14 @@ struct QuizView: SwiftUI.View
                         {
                             Text("Expected answer:")
                                 .font(.caption.weight(.semibold))
-                                .foregroundStyle(AppColors.tertiaryText)
+                                .foregroundStyle(AppColours.tertiaryText)
                             Text(viewModel.correctAnswer)
                                 .font(.body.weight(.medium))
-                                .foregroundStyle(AppColors.primaryText)
+                                .foregroundStyle(AppColours.primaryText)
                                 .padding(.horizontal, 12)
                                 .padding(.vertical, 8)
-                                .background(ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                                        .fill(AppColors.successBackground))
-                                .overlay(ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                                        .stroke(AppColors.successColor.opacity(0.3), lineWidth: 1))
+                                .background(ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                                        .fill(AppColours.successBackground))
+                                .overlay(ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                                        .stroke(AppColours.successColor.opacity(0.3), lineWidth: 1))
                         }
 
                         if let _result = viewModel.matchResult
@@ -717,7 +717,7 @@ struct QuizView: SwiftUI.View
                             let _threshold = (_result.score >= 0.72) ? "Correct" : (_result.score >= 0.62 ? "Almost" : "Incorrect")
                             Text("Similarity: \(_pct)% (\(_threshold))")
                                 .font(.caption.weight(.medium))
-                                .foregroundStyle(AppColors.tertiaryText)
+                                .foregroundStyle(AppColours.tertiaryText)
                         }
                     }
                 }
@@ -739,11 +739,11 @@ struct QuizView: SwiftUI.View
                             Text("Accept as Correct")
                                 .font(.body.weight(.semibold))
                         }
-                        .foregroundStyle(AppColors.successColor)
+                        .foregroundStyle(AppColours.successColor)
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 14)
                         .background(ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                                .fill(Color.clear) .glassEffect(.regular, in: .rect(cornerRadius: 20)))
-                        .overlay(ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                                .stroke(AppColors.successColor.opacity(0.4), lineWidth: 1))
+                        .overlay(ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                                .stroke(AppColours.successColor.opacity(0.4), lineWidth: 1))
                     }
                     .buttonStyle(.plain)
 
@@ -759,11 +759,11 @@ struct QuizView: SwiftUI.View
                             Text("This is Wrong")
                                 .font(.body.weight(.semibold))
                         }
-                        .foregroundStyle(AppColors.errorColor)
+                        .foregroundStyle(AppColours.errorColor)
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 14)
                         .background(ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                                .fill(Color.clear) .glassEffect(.regular, in: .rect(cornerRadius: 20)))
-                        .overlay(ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                                .stroke(AppColors.errorColor.opacity(0.4), lineWidth: 1))
+                        .overlay(ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                                .stroke(AppColours.errorColor.opacity(0.4), lineWidth: 1))
                     }
                     .buttonStyle(.plain)
                 }
@@ -771,9 +771,9 @@ struct QuizView: SwiftUI.View
                 .padding(.bottom, 24)
             }
             .background(ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)                    .fill(.ultraThinMaterial))
-            .overlay(ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)                    .stroke(AppColors.strongBorderColor, lineWidth: 1))
+            .overlay(ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)                    .stroke(AppColours.strongBorderColor, lineWidth: 1))
             .frame(maxWidth: 440)
-            .shadow(color: AppColors.shadowColor, radius: 20, x: 0, y: 10)
+            .shadow(color: AppColours.shadowColor, radius: 20, x: 0, y: 10)
         }
     }
 }

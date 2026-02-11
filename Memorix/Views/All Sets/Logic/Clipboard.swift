@@ -15,7 +15,7 @@ extension AllSetsActions
     fileprivate static var _clipboard: ClipboardItem? = nil
 
     // processes copy
-    static func copy(_ node: Node)
+    static func copy(_ node: Node) //OBJECTIVE FS-2.7
     {
         guard let _username = UserSession.currentUsername else
         {
@@ -67,7 +67,7 @@ extension AllSetsActions
     }
 
     // processes paste
-    static func paste(into node: Node)
+    static func paste(into node: Node) //OBJECTIVE FS-2.8
     {
         guard let _root = resolveUserRoot(), let _username = UserSession.currentUsername else
         {

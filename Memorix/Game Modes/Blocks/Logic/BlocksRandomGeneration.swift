@@ -3,7 +3,7 @@ import SQLite
 
 
 // builds a random selection of block shapes
-func generateRandomBlocks(count: Int = 3) -> [BlockShape]
+func generateRandomBlocks(count: Int = 3) -> [BlockShape] //OBJECTIVE GM-3.4
 {
     let _allTypes = BlockShapeType.allCases
     let _shuffledTypes = _allTypes.shuffled()
@@ -28,7 +28,7 @@ func generateRandomBlocksWithUniqueColors(count: Int = 3) -> [BlockShape]
     let _allTypes = BlockShapeType.allCases
     let _selectedTypes = Array(_allTypes.shuffled().prefix(count))
 
-    let _availableColors = AppColors.blockColors.shuffled()
+    let _availableColors = AppColours.blockColors.shuffled()
 
     var _selectedColors: [Color] = []
     let _maxCount = min(count, _availableColors.count)
@@ -78,7 +78,7 @@ func generateBlockWithUniqueColor(excluding excludedColors: [Color]) -> BlockSha
     }
 
 
-    let _allColors = AppColors.blockColors
+    let _allColors = AppColours.blockColors
 
     var _selectedColor: Color
     if let _color = _allColors.randomElement()
@@ -87,7 +87,7 @@ func generateBlockWithUniqueColor(excluding excludedColors: [Color]) -> BlockSha
     }
     else
     {
-        _selectedColor = AppColors.defaultBlockColor
+        _selectedColor = AppColours.defaultBlockColor
     }
 
     // retries colour selection until an unused colour is found
@@ -100,7 +100,7 @@ func generateBlockWithUniqueColor(excluding excludedColors: [Color]) -> BlockSha
         }
         else
         {
-            _selectedColor = AppColors.defaultBlockColor
+            _selectedColor = AppColours.defaultBlockColor
         }
         _attempts += 1
     }

@@ -1,6 +1,6 @@
 import AppKit
 
-extension NewSetViewModel
+extension NewSetViewModel //OBJECTIVE FC-1.1
 {
     // shows a basic alert
     func showBasicAlert(_ _message: String)

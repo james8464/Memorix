@@ -2,7 +2,7 @@ import Foundation
 import SQLite
 
 // manages blocks statistics and analytics data for the view
-final class BlocksStatsViewModel: ObservableObject
+final class BlocksStatsViewModel: ObservableObject //OBJECTIVE ST-1.1
 {
     // stores the analytics data for blocks
     @Published var analyticsData: BlocksAnalyticsData? = nil

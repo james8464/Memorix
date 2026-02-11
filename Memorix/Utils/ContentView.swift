@@ -38,7 +38,7 @@ struct ContentView: SwiftUI.View
     init()
     {
         let _loginManager = LoginPersistence.shared
-        if _loginManager.hasValidRememberedLogin,
+        if _loginManager.hasValidRememberedLogin, //OBJECTIVE UA-2.4
            let _savedUsername = _loginManager.rememberedUsername
         {
             UserSession.setCurrentUsername(_savedUsername)

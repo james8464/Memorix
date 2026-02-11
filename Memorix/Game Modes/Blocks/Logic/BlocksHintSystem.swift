@@ -148,7 +148,7 @@ class HintEngine
     }
 
     // finds the highest scoring legal placement
-    func findBestPlacement(board: BoardState, availableBlocks: [BlockShape?]) -> HintSuggestion?
+    func findBestPlacement(board: BoardState, availableBlocks: [BlockShape?]) -> HintSuggestion? //OBJECTIVE GM-3.7
     {
         // brute force search for best placement
 

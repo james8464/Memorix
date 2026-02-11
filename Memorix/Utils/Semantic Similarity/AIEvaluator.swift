@@ -30,7 +30,7 @@ public final class AIEvaluator
     private let modelConfiguration = LLMRegistry.qwen2_5_7b
     private let generateParameters = GenerateParameters(maxTokens: 10, temperature: 0.0)
 
-    enum LoadState
+    enum LoadState //OBJECTIVE GM-2.6
     {
         case idle
         case loaded(ModelContainer)
@@ -59,10 +59,25 @@ public final class AIEvaluator
         {
             let _isCorrect = try await performVerification(userAnswer: _userTrimmed, storedAnswer: _storedAnswer)
 
-            let _confidence = _isCorrect ? 0.9 : 0.1
-            let _explanation = _isCorrect ?
-                "AI verification: Answers have the same meaning" :
-                "AI verification: Answers do not have the same meaning"
+            let _confidence: Double
+            if _isCorrect
+            {
+                _confidence = 0.9
+            }
+            else
+            {
+                _confidence = 0.1
+            }
+
+            let _explanation: String
+            if _isCorrect
+            {
+                _explanation = "AI verification: Answers have the same meaning"
+            }
+            else
+            {
+                _explanation = "AI verification: Answers do not have the same meaning"
+            }
 
             return AIVerificationResult(isCorrect: _isCorrect, confidence: _confidence, explanation: _explanation)
         }

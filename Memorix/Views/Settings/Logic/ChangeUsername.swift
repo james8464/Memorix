@@ -5,7 +5,7 @@ import SwiftUI
 
 public enum UsernameChangeManager {
     // processes change username
-    public static func changeUsername(from oldUsername: String, to newUsername: String, onSuccess: @escaping () -> Void, onError: @escaping (String) -> Void) {
+    public static func changeUsername(from oldUsername: String, to newUsername: String, onSuccess: @escaping () -> Void, onError: @escaping (String) -> Void) { //OBJECTIVE UA-3.7
         guard !oldUsername.isEmpty, !newUsername.isEmpty else {
             onError("Username cannot be empty")
             return
@@ -43,7 +43,7 @@ public enum UsernameChangeManager {
     }
     
     // checks if a username exists
-    private static func checkUsernameExists(_ username: String) throws -> Bool {
+    private static func checkUsernameExists(_ username: String) throws -> Bool { //OBJECTIVE UA-3.7
         return DatabaseOperations.getUserByUsername(username) != nil
     }
     
@@ -177,7 +177,7 @@ public enum UsernameChangeManager {
 
 extension UsernameChangeManager {
     // changes username and signs out
-    public static func changeUsernameAndLogout(from oldUsername: String, to newUsername: String, currentScreen: SwiftUI.Binding<AppScreen>, onError: @escaping (String) -> Void) {
+    public static func changeUsernameAndLogout(from oldUsername: String, to newUsername: String, currentScreen: SwiftUI.Binding<AppScreen>, onError: @escaping (String) -> Void) { //OBJECTIVE UA-2.5
         changeUsername(from: oldUsername, to: newUsername, onSuccess: {
             // play success sound
             Sound.success()

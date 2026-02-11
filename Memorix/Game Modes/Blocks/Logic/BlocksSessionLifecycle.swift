@@ -93,7 +93,7 @@ func setupBlocksDatabaseAndSession(setName: String, blocksDAO: BlocksSessionDAO,
 }
 
 // finalises the session and persists game results
-func finishBlocksGame(answeredQuestions: [(question: Flashcard, isCorrect: Bool)], database: Connection?, userId: Int?, setId: Int?, sessionStarted: Bool, sessionEnded: Bool, finalScore: Int, blocksPlaced: Int, linesCleared: Int, hintsRemaining: Int, placementJSON: String, blocksDAO: BlocksSessionDAO, scheduler: SM2Scheduler, onComplete: @escaping (Bool, Int) -> Void)
+func finishBlocksGame(answeredQuestions: [(question: Flashcard, isCorrect: Bool)], database: Connection?, userId: Int?, setId: Int?, sessionStarted: Bool, sessionEnded: Bool, finalScore: Int, blocksPlaced: Int, linesCleared: Int, hintsRemaining: Int, placementJSON: String, blocksDAO: BlocksSessionDAO, scheduler: SM2Scheduler, onComplete: @escaping (Bool, Int) -> Void) //OBJECTIVE GM-3.8, GM-3.9
 {
     guard let userId = userId, let setId = setId
     else

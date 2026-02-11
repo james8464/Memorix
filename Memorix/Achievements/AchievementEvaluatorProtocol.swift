@@ -2,7 +2,7 @@ import Foundation
 import SQLite
 
 
-protocol AchievementEvaluator
+protocol AchievementEvaluator //OBJECTIVE AC-5.1
 {
     // evaluates this rule
     func evaluate(database: Connection?, userId: Int, facts: AchievementFacts) -> [String]

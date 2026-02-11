@@ -2,7 +2,7 @@ import SwiftUI
 import SQLite
 
 // records answered questions and updates spaced repetition data
-func commitBlocksAnsweredQuestions(answeredQuestions: [(question: Flashcard, isCorrect: Bool)], database: Connection?, userId: Int?, setId: Int?, scheduler: SM2Scheduler, onComplete: @escaping () -> Void)
+func commitBlocksAnsweredQuestions(answeredQuestions: [(question: Flashcard, isCorrect: Bool)], database: Connection?, userId: Int?, setId: Int?, scheduler: SM2Scheduler, onComplete: @escaping () -> Void) //OBJECTIVE GM-3.5, GM-3.9
 {
     guard let _userId = userId, let _setId = setId
     else

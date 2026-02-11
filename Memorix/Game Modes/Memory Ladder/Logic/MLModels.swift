@@ -1,7 +1,7 @@
 import Foundation
 
 
-struct LadderLevel: Identifiable
+struct LadderLevel: Identifiable //OBJECTIVE GM-4.1
 {
     let id: Int
     let name: String

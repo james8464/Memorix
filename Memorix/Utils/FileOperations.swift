@@ -1,7 +1,7 @@
 import Foundation
 
 // common file system helpers
-public enum FileOperations
+public enum FileOperations //OBJECTIVE FS-5.5
 {
     // processes copy item
     public static func copyItem(from source: URL, to destination: URL) throws

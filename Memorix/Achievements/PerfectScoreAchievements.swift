@@ -2,7 +2,7 @@ import Foundation
 import SQLite
 
 
-final class PerfectScoreAchievements: AchievementEvaluator
+final class PerfectScoreAchievements: AchievementEvaluator //OBJECTIVE AC-5.1, AC-2.1
 {
     static let shared = PerfectScoreAchievements()
     // constructor

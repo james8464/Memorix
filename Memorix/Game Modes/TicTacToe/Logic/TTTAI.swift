@@ -19,7 +19,7 @@ class TTTAIEngine
     private var _maxDepth: Int = 0
 
     // picks the best move for the ai player
-    func getBestMove(board: [[TicTacToeCellState]], depth: Int, tau: Double, player: TicTacToePlayer = .o) -> TicTacToePosition
+    func getBestMove(board: [[TicTacToeCellState]], depth: Int, tau: Double, player: TicTacToePlayer = .o) -> TicTacToePosition //OBJECTIVE GM-5.7
     {
         // resets counters for this search
         lastPrunedCount = 0

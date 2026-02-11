@@ -1,7 +1,7 @@
 import SwiftUI
 import Foundation
 
-struct CreateAccountView: View
+struct CreateAccountView: View //OBJECTIVE UA-1.1
 {
     @Binding var currentScreen: AppScreen
 
@@ -22,15 +22,15 @@ struct CreateAccountView: View
     {
         if viewModel.passwordsMatch
         {
-            return AppColors.statusGreen
+            return AppColours.statusGreen
         }
 
         if focusedField == .confirm
         {
-            return AppColors.statusRed
+            return AppColours.statusRed
         }
 
-        return AppColors.cardBackgroundStrong
+        return AppColours.cardBackgroundStrong
     }
 
     private func passwordStrengthColor(result: PasswordValidationResult) -> Color
@@ -39,15 +39,15 @@ struct CreateAccountView: View
 
         if result.passed
         {
-            return AppColors.successColor
+            return AppColours.successColor
         }
 
         if _ratio >= 0.6
         {
-            return AppColors.statusYellow
+            return AppColours.statusYellow
         }
 
-        return AppColors.errorColor
+        return AppColours.errorColor
     }
 
     private var passwordIssuesCount: Int
@@ -63,7 +63,7 @@ struct CreateAccountView: View
     {
         if viewModel.password.isEmpty
         {
-            return AppColors.cardBackgroundStrong
+            return AppColours.cardBackgroundStrong
         }
 
         if let _result = viewModel.passwordValidation
@@ -71,22 +71,22 @@ struct CreateAccountView: View
             return passwordStrengthColor(result: _result)
         }
 
-        return AppColors.cardBackgroundStrong
+        return AppColours.cardBackgroundStrong
     }
 
     private var usernameBorderColor: Color
     {
         if viewModel.username.isEmpty
         {
-            return AppColors.cardBackgroundStrong
+            return AppColours.cardBackgroundStrong
         }
 
         if let _result = viewModel.usernameValidation
         {
-            return _result.isValid ? AppColors.successColor : AppColors.errorColor
+            return _result.isValid ? AppColours.successColor : AppColours.errorColor
         }
 
-        return AppColors.cardBackgroundStrong
+        return AppColours.cardBackgroundStrong
     }
 
     private var recoveryCodeAlertMessage: String
@@ -130,13 +130,13 @@ struct CreateAccountView: View
                             .resizable()
                             .scaledToFit()
                             .frame(width: 52, height: 52)
-                            .foregroundStyle(AppColors.textOpacity90)
+                            .foregroundStyle(AppColours.textOpacity90)
                     }
                     .transition(.scale.combined(with: .opacity))
 
                     Text("Create account")
                         .font(.system(size: 38, weight: .bold, design: .default))
-                        .foregroundStyle(AppColors.primaryText)
+                        .foregroundStyle(AppColours.primaryText)
                 }
 
                 VStack(spacing: 14)
@@ -149,16 +149,16 @@ struct CreateAccountView: View
                         .padding(.vertical, 16)
                         .background(
                             ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true)
-                                .fill(AppColors.cardBackground)
+                                .fill(AppColours.cardBackground)
                                 .background(.ultraThinMaterial.opacity(0.12))
                         )
                         .overlay(
                             ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true)
-                                .stroke(focusedField == .username ? AppColors.accentColorSemi : usernameBorderColor, lineWidth: focusedField == .username ? 2 : 1)
+                                .stroke(focusedField == .username ? AppColours.accentColorSemi : usernameBorderColor, lineWidth: focusedField == .username ? 2 : 1)
                                 .animation(.easeInOut(duration: 0.25), value: usernameBorderColor)
                                 .animation(.easeInOut(duration: 0.2), value: focusedField)
                         )
-                        .foregroundStyle(AppColors.primaryText)
+                        .foregroundStyle(AppColours.primaryText)
                         .focused($focusedField, equals: .username)
                         .submitLabel(.next)
                         .onSubmit { focusedField = .password }
@@ -172,7 +172,7 @@ struct CreateAccountView: View
                             {
                                 Text("Username Status")
                                     .font(.caption.weight(.medium))
-                                    .foregroundStyle(AppColors.tertiaryText)
+                                    .foregroundStyle(AppColours.tertiaryText)
 
                                 Spacer()
 
@@ -187,7 +187,7 @@ struct CreateAccountView: View
                                 ZStack(alignment: .leading)
                                 {
                                     ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true)
-                                        .fill(AppColors.borderColor)
+                                        .fill(AppColours.borderColor)
                                         .frame(height: 6)
 
                                     ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true)
@@ -208,11 +208,11 @@ struct CreateAccountView: View
                                         HStack(alignment: .top, spacing: 6)
                                         {
                                             Image(systemName: "exclamationmark.circle")
-                                                .foregroundStyle(AppColors.statusYellow)
+                                                .foregroundStyle(AppColours.statusYellow)
 
                                             Text(_errorMessage)
                                                 .font(.caption)
-                                                .foregroundStyle(AppColors.textOpacity90)
+                                                .foregroundStyle(AppColours.textOpacity90)
                                         }
                                         .transition(.opacity.combined(with: .move(edge: .top)))
                                         .animation(.easeInOut(duration: 0.3), value: _result.errorMessage)
@@ -224,11 +224,11 @@ struct CreateAccountView: View
                                 HStack(alignment: .top, spacing: 6)
                                 {
                                     Image(systemName: "checkmark.circle.fill")
-                                        .foregroundStyle(AppColors.successColor)
+                                        .foregroundStyle(AppColours.successColor)
 
                                     Text("Username is available")
                                         .font(.caption)
-                                        .foregroundStyle(AppColors.successColor)
+                                        .foregroundStyle(AppColours.successColor)
                                 }
                                 .transition(.opacity.combined(with: .move(edge: .top)))
                                 .animation(.easeInOut(duration: 0.3), value: _result.isValid)
@@ -247,7 +247,7 @@ struct CreateAccountView: View
                         .padding(.vertical, 16)
                         .background(
                             ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true)
-                                .fill(AppColors.cardBackground)
+                                .fill(AppColours.cardBackground)
                                 .background(.ultraThinMaterial.opacity(0.12))
                         )
                         .overlay(
@@ -255,7 +255,7 @@ struct CreateAccountView: View
                                 .stroke(passwordBorderColor, lineWidth: focusedField == .password ? 2 : 1)
                                 .animation(.easeInOut(duration: 0.25), value: passwordBorderColor)
                         )
-                        .foregroundStyle(AppColors.primaryText)
+                        .foregroundStyle(AppColours.primaryText)
                         .focused($focusedField, equals: .password)
                         .submitLabel(.next)
                         .onSubmit { focusedField = .confirm }
@@ -269,7 +269,7 @@ struct CreateAccountView: View
                             {
                                 Text("Password Strength")
                                     .font(.caption.weight(.medium))
-                                    .foregroundStyle(AppColors.tertiaryText)
+                                    .foregroundStyle(AppColours.tertiaryText)
 
                                 Spacer()
 
@@ -284,7 +284,7 @@ struct CreateAccountView: View
                                 ZStack(alignment: .leading)
                                 {
                                     ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true)
-                                        .fill(AppColors.borderColor)
+                                        .fill(AppColours.borderColor)
                                         .frame(height: 6)
 
                                     ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true)
@@ -305,11 +305,11 @@ struct CreateAccountView: View
                                         HStack(alignment: .top, spacing: 6)
                                         {
                                             Image(systemName: "exclamationmark.circle")
-                                                .foregroundStyle(AppColors.statusYellow)
+                                                .foregroundStyle(AppColours.statusYellow)
 
                                             Text(_msg)
                                                 .font(.caption)
-                                                .foregroundStyle(AppColors.textOpacity90)
+                                                .foregroundStyle(AppColours.textOpacity90)
                                         }
                                         .transition(.opacity.combined(with: .move(edge: .top)))
                                         .animation(.easeInOut(duration: 0.3).delay(Double(_index) * 0.1), value: _result.failedMessages.count)
@@ -330,7 +330,7 @@ struct CreateAccountView: View
                         .padding(.vertical, 16)
                         .background(
                             ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true)
-                                .fill(AppColors.cardBackground)
+                                .fill(AppColours.cardBackground)
                                 .background(.ultraThinMaterial.opacity(0.12))
                         )
                         .overlay(
@@ -338,7 +338,7 @@ struct CreateAccountView: View
                                 .stroke(confirmBorderColor, lineWidth: focusedField == .confirm ? 2 : 1)
                                 .animation(.easeInOut(duration: 0.25), value: confirmBorderColor)
                         )
-                        .foregroundStyle(AppColors.primaryText)
+                        .foregroundStyle(AppColours.primaryText)
                         .focused($focusedField, equals: .confirm)
                         .submitLabel(.go)
                         .onSubmit { viewModel.createAccount() }
@@ -350,8 +350,8 @@ struct CreateAccountView: View
                         .font(.system(size: 18, weight: .semibold))
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 14)
-                        .glassEffect(.regular.tint(AppColors.accentColor), in: .rect(cornerRadius: 14))
-                        .foregroundStyle(AppColors.primaryText)
+                        .glassEffect(.regular.tint(AppColours.accentColor), in: .rect(cornerRadius: 14))
+                        .foregroundStyle(AppColours.primaryText)
                 }
                 .buttonStyle(.plain)
                 .scaleEffect(isPressed ? 0.98 : 1.0)
@@ -378,13 +378,13 @@ struct CreateAccountView: View
                         .padding(.vertical, 12)
                         .background(
                             ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)
-                                .fill(AppColors.cardBackgroundLight)
+                                .fill(AppColours.cardBackgroundLight)
                         )
                         .overlay(
                             ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)
-                                .stroke(AppColors.cardBackgroundStrong, lineWidth: 1)
+                                .stroke(AppColours.cardBackgroundStrong, lineWidth: 1)
                         )
-                        .foregroundStyle(AppColors.textOpacity90)
+                        .foregroundStyle(AppColours.textOpacity90)
                 }
                 .buttonStyle(.plain)
             }
@@ -393,7 +393,7 @@ struct CreateAccountView: View
             .background(
                 ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)
                     .fill(.ultraThinMaterial)
-                    .shadow(color: AppColors.textShadowColor, radius: 30, x: 0, y: 18)
+                    .shadow(color: AppColours.textShadowColor, radius: 30, x: 0, y: 18)
             )
             .padding(.horizontal, 28)
             .opacity(cardAppear ? 1 : 0)
@@ -415,7 +415,7 @@ struct CreateAccountView: View
             Spacer(minLength: 48)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(AppColors.background)
+        .background(AppColours.background)
         .ignoresSafeArea()
         .alert("Unable to Create Account", isPresented: $viewModel.showError)
         {

@@ -1350,7 +1350,15 @@ final class LadderSessionDao
                 _correctCount += 1
             }
         }
-        let _accuracy = cardsAnswered > 0 ? Double(_correctCount) / Double(cardsAnswered) : 0.0
+        let _accuracy: Double
+        if cardsAnswered > 0
+        {
+            _accuracy = Double(_correctCount) / Double(cardsAnswered)
+        }
+        else
+        {
+            _accuracy = 0.0
+        }
         var _totalTime = 0.0
         var _timeCount = 0
         for _card in answeredCards
@@ -1361,7 +1369,15 @@ final class LadderSessionDao
                 _timeCount += 1
             }
         }
-        let _averageResponseTime = _timeCount == 0 ? 0.0 : _totalTime / Double(_timeCount)
+        let _averageResponseTime: Double
+        if _timeCount == 0
+        {
+            _averageResponseTime = 0.0
+        }
+        else
+        {
+            _averageResponseTime = _totalTime / Double(_timeCount)
+        }
         let _now = ISO8601DateFormatter().string(from: Date())
         _roundId = Int64(_nextRoundId)
 
@@ -2319,7 +2335,15 @@ final class LadderSessionDao
                     }
                 }
 
-                let _accuracy = _cardsAnswered > 0 ? Double(_correctAnswers) / Double(_cardsAnswered) : 0.0
+                let _accuracy: Double
+                if _cardsAnswered > 0
+                {
+                    _accuracy = Double(_correctAnswers) / Double(_cardsAnswered)
+                }
+                else
+                {
+                    _accuracy = 0.0
+                }
 
                 _rounds.append(MLRoundSummary(roundId: _roundId, level: _level, score: _score, startDate: _roundStartDate, endDate: _roundEndDate, duration: _roundDuration, cardsAnswered: _cardsAnswered, correctAnswers: _correctAnswers, accuracy: _accuracy))
             }

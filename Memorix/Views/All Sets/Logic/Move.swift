@@ -122,7 +122,7 @@ enum DragDropSupport
 extension AllSetsActions
 {
     // processes move
-    static func move(_ dragged: Node, intoFolderNamed destFolderName: String)
+    static func move(_ dragged: Node, intoFolderNamed destFolderName: String) //OBJECTIVE FS-2.4
     {
         guard let _root = resolveUserRoot() else
         {
@@ -336,7 +336,15 @@ extension AllSetsActions
             
             // update search_nodes parent relationship
             let _setName = _srcUrl.deletingPathExtension().lastPathComponent
-            let _newParentId: Int64? = _parentId != nil ? Int64(_parentId!) : nil
+            let _newParentId: Int64?
+            if let _parentId = _parentId
+            {
+                _newParentId = Int64(_parentId)
+            }
+            else
+            {
+                _newParentId = nil
+            }
             si_updateSetNodeParent(userId: _userId, setName: _setName, newParentId: _newParentId, database: _database)
             
             Sound.move()
@@ -414,7 +422,15 @@ fileprivate extension AllSetsActions
         var _parent: Int? = nil
         for _name in components where !_name.isEmpty
         {
-            let _sql = _parent == nil ? _sqlRootFolder : _sqlChildFolder
+            let _sql: String
+            if _parent == nil
+            {
+                _sql = _sqlRootFolder
+            }
+            else
+            {
+                _sql = _sqlChildFolder
+            }
 
             var _row: DBRow? = nil
             if _parent == nil
@@ -480,7 +496,15 @@ fileprivate extension AllSetsActions
 	            LIMIT 1;
 	            """
 
-	        let _selectSql = parentId == nil ? _selectRootSql : _selectChildSql
+	        let _selectSql: String
+	        if parentId == nil
+	        {
+	            _selectSql = _selectRootSql
+	        }
+	        else
+	        {
+	            _selectSql = _selectChildSql
+	        }
 
 	        var _foundId: Int? = nil
 	        if parentId == nil
@@ -529,7 +553,15 @@ fileprivate extension AllSetsActions
 	            VALUES (?,?,?,?);
 	            """
 
-	        let _insertSql = parentId == nil ? _insertRootSql : _insertChildSql
+	        let _insertSql: String
+	        if parentId == nil
+	        {
+	            _insertSql = _insertRootSql
+	        }
+	        else
+	        {
+	            _insertSql = _insertChildSql
+	        }
 
 	        if parentId == nil
 	        {
@@ -547,7 +579,15 @@ fileprivate extension AllSetsActions
     static func md_dbUpdateSetPaths(oldPrefix: String, newPrefix: String, database _database: Connection?)
     {
         guard let _database = _database else { return }
-        let _likePrefix = oldPrefix.hasSuffix("/") ? oldPrefix + "%" : oldPrefix + "/%"
+        let _likePrefix: String
+        if oldPrefix.hasSuffix("/")
+        {
+            _likePrefix = oldPrefix + "%"
+        }
+        else
+        {
+            _likePrefix = oldPrefix + "/%"
+        }
 
         let _sqlUpdatePaths =
             """

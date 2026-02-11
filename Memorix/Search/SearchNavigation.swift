@@ -35,7 +35,7 @@ final class SearchNavigationCoordinator
     private init() {}
 
     // processes handle selected
-    func handleSelected(_ hit: SearchHit)
+    func handleSelected(_ hit: SearchHit) //OBJECTIVE SR-2.1
     {
         pendingHit = hit
         if hit.type == "achievement"

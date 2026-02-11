@@ -6,7 +6,7 @@ import AppKit
 extension AllSetsActions
 {
     // processes combine
-    static func combine(_ node: Node)
+    static func combine(_ node: Node) //OBJECTIVE FS-2.9
     {
         if !Thread.isMainThread
         {
@@ -133,7 +133,7 @@ fileprivate extension AllSetsActions
         return _dict
     }
 
-    // serialize and write a set JSON file with given name and cards
+    // serialise and write a set JSON file with given name and cards
     static func cb_writeSetJSON(name: String, cards: [[String: Any]], to url: URL) throws
     {
         let _dict: [String: Any] = ["name": name, "cards": cards]

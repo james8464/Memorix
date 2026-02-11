@@ -1,6 +1,6 @@
 import Foundation
 
-class FlashcardFeatureExtractor
+class FlashcardFeatureExtractor //OBJECTIVE FC-3.1
 {
     // extracts features
     static func extractFeatures(from flashcard: (term: String, definition: String)) -> [String: Double]
@@ -10,11 +10,27 @@ class FlashcardFeatureExtractor
 
         // calculate basic text measurements
         let _termLength: Double = Double(_termText.count)
-        let _termWords: [String] = _termText.components(separatedBy: .whitespaces).filter { !$0.isEmpty }
+        let _termParts: [String] = _termText.components(separatedBy: .whitespaces)
+        var _termWords: [String] = []
+        for _part in _termParts
+        {
+            if !_part.isEmpty
+            {
+                _termWords.append(_part)
+            }
+        }
         let _termWordCount: Double = Double(_termWords.count)
 
         let _definitionLength: Double = Double(_definitionText.count)
-        let _definitionWords: [String] = _definitionText.components(separatedBy: .whitespaces).filter { !$0.isEmpty }
+        let _definitionParts: [String] = _definitionText.components(separatedBy: .whitespaces)
+        var _definitionWords: [String] = []
+        for _part in _definitionParts
+        {
+            if !_part.isEmpty
+            {
+                _definitionWords.append(_part)
+            }
+        }
         let _definitionWordCount: Double = Double(_definitionWords.count)
 
         // calculate ratio of term to definition length
@@ -29,7 +45,11 @@ class FlashcardFeatureExtractor
         }
 
         // check if term is a question
-        let _hasQuestionMark: Double = _termText.contains("?") ? 1.0 : 0.0
+        var _hasQuestionMark: Double = 0.0
+        if _termText.contains("?")
+        {
+            _hasQuestionMark = 1.0
+        }
 
         // check for vague words in definition
         let _vagueWords: [String] = ["thing", "stuff", "something", "various", "many", "some"]
@@ -83,20 +103,40 @@ class FlashcardFeatureExtractor
         var _sentenceCount: Int = 0
         for _character in _sentenceEnders
         {
-            _sentenceCount += _definitionText.filter { $0 == _character }.count
+            for _definitionCharacter in _definitionText
+            {
+                if _definitionCharacter == _character
+                {
+                    _sentenceCount += 1
+                }
+            }
         }
         if _sentenceCount == 0 && _definitionLength > 0
         {
             _sentenceCount = 1
         }
 
-        // calculate capitalization ratio in term
-        var _capitalizationRatio: Double = 0.0
-        let _letters: [Character] = _termText.filter { $0.isLetter }
+        // calculate capitalisation ratio in term
+        var _capitalisationRatio: Double = 0.0
+        var _letters: [Character] = []
+        for _character in _termText
+        {
+            if _character.isLetter
+            {
+                _letters.append(_character)
+            }
+        }
         if !_letters.isEmpty
         {
-            let _uppercaseCount: Int = _letters.filter { $0.isUppercase }.count
-            _capitalizationRatio = Double(_uppercaseCount) / Double(_letters.count)
+            var _uppercaseCount: Int = 0
+            for _character in _letters
+            {
+                if _character.isUppercase
+                {
+                    _uppercaseCount += 1
+                }
+            }
+            _capitalisationRatio = Double(_uppercaseCount) / Double(_letters.count)
         }
 
         var _features: [String: Double] = [:]
@@ -111,7 +151,7 @@ class FlashcardFeatureExtractor
         _features["avg_word_length_definition"] = _averageDefinitionWordLength
         _features["has_special_chars"] = _hasSpecialCharacters
         _features["definition_sentence_count"] = Double(_sentenceCount)
-        _features["term_capitalization_ratio"] = _capitalizationRatio
+        _features["term_capitalization_ratio"] = _capitalisationRatio
         return _features
     }
 }
