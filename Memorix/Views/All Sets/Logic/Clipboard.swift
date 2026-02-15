@@ -49,20 +49,14 @@ extension AllSetsActions
     // checks whether has clipboard item
     static func hasClipboardItem() -> Bool
     {
-        if _clipboard != nil
-        {
-            return true
-        }
+        if _clipboard != nil {return true}
         return false
     }
 
     // checks whether can paste
     static func canPaste(into node: Node) -> Bool
     {
-        if _clipboard != nil
-        {
-            return true
-        }
+        if _clipboard != nil {return true}
         return false
     }
 
@@ -262,10 +256,7 @@ fileprivate extension AllSetsActions
         {
             _components.append(String(_part))
         }
-        if _components.isEmpty
-        {
-            return
-        }
+        if _components.isEmpty {return}
 
         var _parentId: Int? = nil
         for _name in _components where !_name.isEmpty

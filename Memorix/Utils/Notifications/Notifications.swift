@@ -19,12 +19,19 @@ final class AchievementNotificationManager {
 
 
     // processes notify achievements unlocked
-    func notifyAchievementsUnlocked(achievementKeys: [String], completion: (() -> Void)? = nil) {
+    func notifyAchievementsUnlocked(achievementKeys: [String], completion: (() -> Void)? = nil)
+    {
 
         DispatchQueue.global(qos: .userInitiated).async {
             let _achievements = self.loadAchievementDetails(keys: achievementKeys)
 
-            DispatchQueue.main.async {
+            DispatchQueue.main.async
+            {
+                if _achievements.isEmpty
+                {
+                    completion?()
+                    return
+                }
                 self.showSystemNotification(achievements: _achievements)
                 Sound.success()
                 completion?()
@@ -43,10 +50,7 @@ final class AchievementNotificationManager {
             return results
         }
         var database: OpaquePointer? = nil
-        if sqlite3_open(DatabaseManager.databaseURL.path, &database) != SQLITE_OK
-        {
-            return results
-        }
+        if sqlite3_open(DatabaseManager.databaseURL.path, &database) != SQLITE_OK {return results}
         defer { sqlite3_close(database) }
 
         _ = sqlite3_exec(database, "PRAGMA foreign_keys = ON;", nil, nil, nil)
@@ -81,23 +85,34 @@ final class AchievementNotificationManager {
     }
 
     // processes show system notification
-    private func showSystemNotification(achievements: [(title: String, description: String, icon: String)]) {
+    private func showSystemNotification(achievements: [(title: String, description: String, icon: String)])
+    {
+        if achievements.isEmpty
+        {
+            return
+        }
 
         let centre = UNUserNotificationCenter.current()
         let content = UNMutableNotificationContent()
         content.sound = .default
 
-        if achievements.count == 1 {
+        if achievements.count == 1
+        {
             content.title = "Achievement Unlocked!"
             content.body = achievements[0].title
-        } else {
+        }
+        else
+        {
             let _first = achievements[0]
             let _remaining = achievements.count - 1
             content.title = "\(achievements.count) Achievements Unlocked!"
 
-            if _remaining == 1 {
+            if _remaining == 1
+            {
                 content.body = "\(_first.title) and 1 more achievement"
-            } else {
+            }
+            else
+            {
                 content.body = "\(_first.title) and \(_remaining) more achievements"
             }
         }
@@ -272,10 +287,7 @@ final class NotificationScheduler {
     // gets today count
     private func getTodayCount() -> Int {
         let _today = todayString()
-        if let _count = notificationCounts[_today]
-        {
-            return _count
-        }
+        if let _count = notificationCounts[_today] {return _count}
         return 0
     }
 
@@ -368,18 +380,9 @@ final class NotificationScheduler {
         {
             return
         }
-        if !(LoginPersistence.shared.hasValidRememberedLogin)
-        {
-            return
-        }
-        if !(currentUsername == rememberedUsername)
-        {
-            return
-        }
-        if !(StreakTracker.shared.getStreak(userId: userId) > 0)
-        {
-            return
-        }
+        if !(LoginPersistence.shared.hasValidRememberedLogin) {return}
+        if !(currentUsername == rememberedUsername) {return}
+        if !(StreakTracker.shared.getStreak(userId: userId) > 0) {return}
 
         var dateComponents = DateComponents()
         dateComponents.hour = 20

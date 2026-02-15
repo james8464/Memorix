@@ -9,6 +9,7 @@ private func getRandomBlockColor() -> SwiftUI.Color
     {
         return _color
     }
+
     return AppColours.defaultBlockColor
 }
 

@@ -30,7 +30,7 @@ struct WelcomeView: View { //OBJECTIVE UA-1.1
                 Button { viewModel.goToLogin() } label: {
                     Text("Sign in")
                         .fontWeight(.semibold)
-                        .foregroundStyle(Color.white)
+                        .foregroundStyle(AppColours.actionText)
                         .padding(.horizontal, 40)
                         .padding(.vertical, 12)
                         .background(AppColours.accentColor)

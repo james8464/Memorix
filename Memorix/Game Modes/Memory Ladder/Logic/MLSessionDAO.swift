@@ -76,10 +76,7 @@ final class LadderSessionDao
                     _existingId = Int64(_id)
                 }
             }
-            if _existingId != 0
-            {
-                return
-            }
+            if _existingId != 0 {return}
 
             // insert a new session
             let _nextIdOption = DatabaseManager.nextAvailableId(database: _database, table: "ladder_sessions")
@@ -197,10 +194,7 @@ final class LadderSessionDao
                     _totalScore = Double(_score)
                 }
             }
-            if _rowId == 0
-            {
-                return
-            }
+            if _rowId == 0 {return}
             let _newRounds = _totalRounds + 1
             let _newHighest = max(_highestLevel, currentLevel)
             let _newScore = _totalScore + roundScore
@@ -276,10 +270,7 @@ final class LadderSessionDao
                     _sessionId = Int64(_id)
                 }
             }
-            if _sessionId == 0
-            {
-                return
-            }
+            if _sessionId == 0 {return}
 
             // insert the round
             let _nextIdOption = DatabaseManager.nextAvailableId(database: _database, table: "ladder_rounds")
@@ -356,10 +347,7 @@ final class LadderSessionDao
         {
             return nil
         }
-        if _rowId == 0
-        {
-            return nil
-        }
+        if _rowId == 0 {return nil}
 
         // mark session as ended
         let _sqlUpdate =
@@ -438,10 +426,7 @@ final class LadderSessionDao
         }
 
         // check empty session
-        if _rowId == 0 || _totalRounds > 0
-        {
-            return false
-        }
+        if _rowId == 0 || _totalRounds > 0 {return false}
 
         // delete the empty session
         let _sqlDelete =
@@ -518,10 +503,7 @@ final class LadderSessionDao
         {
             return nil
         }
-        if _rowId == 0
-        {
-            return nil
-        }
+        if _rowId == 0 {return nil}
 
         // mark session as ended
         let _sqlUpdate =
@@ -598,10 +580,7 @@ final class LadderSessionDao
                     _rowId = Int64(_id)
                 }
             }
-            if _rowId == 0
-            {
-                return
-            }
+            if _rowId == 0 {return}
 
             // mark session as ended
             let _sqlUpdate =
@@ -1120,10 +1099,7 @@ final class LadderSessionDao
             }
         }
 
-        if !updateUserTheta(database: _database, userId: userId, setId: setId, cards: _answeredCards, currentTheta: _currentTheta)
-        {
-            return rollback(_message: "failed to update user_theta")
-        }
+        if !updateUserTheta(database: _database, userId: userId, setId: setId, cards: _answeredCards, currentTheta: _currentTheta) {return rollback(_message: "failed to update user_theta")}
 
         return .success((sessionId: _sessionId, roundId: _roundId))
     }
@@ -1171,10 +1147,7 @@ final class LadderSessionDao
         }
 
         // keeps theta unchanged if no cards are answered
-        if _errorCount == 0
-        {
-            return true
-        }
+        if _errorCount == 0 {return true}
 
         //  mean error for the round
         let _meanError = _errorSum / Double(_errorCount)

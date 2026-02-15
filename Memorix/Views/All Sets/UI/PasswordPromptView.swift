@@ -49,10 +49,7 @@ struct PasswordPromptView: View //OBJECTIVE FS-2.1
 
     private var passwordIssuesCount: Int
     {
-        if let _result = passwordValidation, !password.isEmpty
-        {
-            return _result.passed ? 0 : _result.failedMessages.count
-        }
+        if let _result = passwordValidation, !password.isEmpty {return _result.passed ? 0 : _result.failedMessages.count}
         return 0
     }
 
@@ -60,55 +57,34 @@ struct PasswordPromptView: View //OBJECTIVE FS-2.1
     {
         let _ratio: Double = Double(result.score) / Double(result.maxScore)
 
-        if result.passed
-        {
-            return AppColours.successColor
-        }
+        if result.passed {return AppColours.successColor}
 
-        if _ratio >= 0.6
-        {
-            return AppColours.statusYellow
-        }
+        if _ratio >= 0.6 {return AppColours.statusYellow}
 
         return AppColours.errorColor
     }
 
     private var passwordBorderColor: Color
     {
-        if password.isEmpty
-        {
-            return AppColours.cardBackgroundStrong
-        }
+        if password.isEmpty {return AppColours.cardBackgroundStrong}
 
-        if let _result = passwordValidation
-        {
-            return passwordStrengthColor(result: _result)
-        }
+        if let _result = passwordValidation {return passwordStrengthColor(result: _result)}
 
         return AppColours.cardBackgroundStrong
     }
 
     private var confirmBorderColor: Color
     {
-        if passwordsMatch && !confirmPassword.isEmpty
-        {
-            return AppColours.statusGreen
-        }
+        if passwordsMatch && !confirmPassword.isEmpty {return AppColours.statusGreen}
 
-        if focusedField == .confirm
-        {
-            return AppColours.statusRed
-        }
+        if focusedField == .confirm {return AppColours.statusRed}
 
         return AppColours.cardBackgroundStrong
     }
 
     private var unlockBorderColor: Color
     {
-        if focusedField == .password
-        {
-            return AppColours.accentColor
-        }
+        if focusedField == .password {return AppColours.accentColor}
 
         return AppColours.cardBackgroundStrong
     }

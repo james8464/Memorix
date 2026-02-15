@@ -16,7 +16,7 @@
             endingColumnNumber = "9223372036854775807"
             startingLineNumber = "857"
             endingLineNumber = "857"
-            landmarkName = "trigramCosineSimilarity(_firstText:_secondText:)"
+            landmarkName = "buildTrigramFrequency(_text:)"
             landmarkType = "7">
          </BreakpointContent>
       </BreakpointProxy>
@@ -32,8 +32,8 @@
             endingColumnNumber = "9223372036854775807"
             startingLineNumber = "445"
             endingLineNumber = "445"
-            landmarkName = "ManualEvaluator"
-            landmarkType = "3">
+            landmarkName = "evaluateSingleLegacy(_userNormalised:_userTokens:_userContent:stored:config:)"
+            landmarkType = "7">
          </BreakpointContent>
       </BreakpointProxy>
    </Breakpoints>

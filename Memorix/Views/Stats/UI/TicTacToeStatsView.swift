@@ -119,10 +119,7 @@ struct TicTacToeStatsView: View //OBJECTIVE ST-1.1
     // builds the win rate label for the stat card
     private func winRateText(from data: TTTAnalyticsData) -> String
     {
-        if data.totalGames <= 0
-        {
-            return "0%"
-        }
+        if data.totalGames <= 0 {return "0%"}
 
         let _wins = Double(data.wins)
         let _total = Double(data.totalGames)
@@ -132,10 +129,7 @@ struct TicTacToeStatsView: View //OBJECTIVE ST-1.1
 
     private func accuracyProgressionValues() -> [Double]
     {
-        if viewModel.allSessions.isEmpty
-        {
-            return []
-        }
+        if viewModel.allSessions.isEmpty {return []}
 
         let _limit = min(20, viewModel.allSessions.count)
         let _recent = Array(viewModel.allSessions.prefix(_limit)).reversed()
@@ -276,19 +270,13 @@ struct TTTSessionDetailView: View
 
     private var winRate: Double
     {
-        if gamesPlayed == 0
-        {
-            return 0.0
-        }
+        if gamesPlayed == 0 {return 0.0}
         return Double(wins) / Double(gamesPlayed) * 100.0
     }
 
     private var averageAccuracy: Double
     {
-        if session.games.isEmpty
-        {
-            return 0.0
-        }
+        if session.games.isEmpty {return 0.0}
 
         let _total = session.games.map { $0.humanAccuracy }.reduce(0, +)
         return _total / Double(session.games.count)

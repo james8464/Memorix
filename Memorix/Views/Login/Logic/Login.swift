@@ -72,10 +72,7 @@ final class LoginViewModel: ObservableObject
     private func checkCredentials(username: String, password: String) throws -> Bool
     {
         // verify user exists and password matches
-        if let _userData = DatabaseOperations.getUserByUsername(username)
-        {
-            return PasswordHash.verify(password: password, stored: _userData.passwordHash)
-        }
+        if let _userData = DatabaseOperations.getUserByUsername(username) {return PasswordHash.verify(password: password, stored: _userData.passwordHash)}
 
         return false
     }

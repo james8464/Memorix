@@ -52,14 +52,8 @@ final class QuizSessionDAO
     // convert a row value to int
     private func intFrom(_ row: Statement.Element, _ index: Int) -> Int
     {
-        if let _v = row[index] as? Int
-        {
-            return _v
-        }
-        if let _v = row[index] as? Int64
-        {
-            return Int(_v)
-        }
+        if let _v = row[index] as? Int {return _v}
+        if let _v = row[index] as? Int64 {return Int(_v)}
         return 0
     }
 
@@ -67,14 +61,8 @@ final class QuizSessionDAO
     // convert a row value to int64
     private func int64From(_ row: Statement.Element, _ index: Int) -> Int64
     {
-        if let _v = row[index] as? Int64
-        {
-            return _v
-        }
-        if let _v = row[index] as? Int
-        {
-            return Int64(_v)
-        }
+        if let _v = row[index] as? Int64 {return _v}
+        if let _v = row[index] as? Int {return Int64(_v)}
         return 0
     }
 

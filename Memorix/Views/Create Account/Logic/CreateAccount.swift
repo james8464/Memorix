@@ -26,20 +26,14 @@ final class CreateAccountVM: ObservableObject //OBJECTIVE UA-1.1
     // checks whether the password passes validation rules
     var isPasswordStrongEnough: Bool
     {
-        if let _passwordValidation = passwordValidation
-        {
-            return _passwordValidation.passed
-        }
+        if let _passwordValidation = passwordValidation {return _passwordValidation.passed}
         return false
     }
 
     // checks whether the username passes basic validation
     var isUsernameValid: Bool
     {
-        if let _usernameValidation = usernameValidation
-        {
-            return _usernameValidation.isValid
-        }
+        if let _usernameValidation = usernameValidation {return _usernameValidation.isValid}
         return false
     }
 
@@ -232,10 +226,7 @@ final class CreateAccountVM: ObservableObject //OBJECTIVE UA-1.1
     // formats the recovery code in 3-digit groups
     private func formatRecoveryCode(codeDigits: String) -> String
     {
-        if codeDigits.count != 9
-        {
-            return codeDigits
-        }
+        if codeDigits.count != 9 {return codeDigits}
 
         let _characters: [Character] = Array(codeDigits)
         let _firstPart: String = String(_characters[0...2])

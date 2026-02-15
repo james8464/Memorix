@@ -252,14 +252,8 @@ final class AchievementsService
             }()
             if let _row = _statement?.makeIterator().next()
             {
-                if let _value = _row[0] as? Int64
-                {
-                    return _value
-                }
-                if let _value = _row[0] as? Int
-                {
-                    return Int64(_value)
-                }
+                if let _value = _row[0] as? Int64 {return _value}
+                if let _value = _row[0] as? Int {return Int64(_value)}
             }
             return 0
         }
@@ -282,18 +276,9 @@ final class AchievementsService
             }()
             if let _row = _statement?.makeIterator().next()
             {
-                if let _value = _row[0] as? Double
-                {
-                    return _value
-                }
-                if let _value = _row[0] as? Int64
-                {
-                    return Double(_value)
-                }
-                if let _value = _row[0] as? Int
-                {
-                    return Double(_value)
-                }
+                if let _value = _row[0] as? Double {return _value}
+                if let _value = _row[0] as? Int64 {return Double(_value)}
+                if let _value = _row[0] as? Int {return Double(_value)}
             }
             return 0.0
         }
@@ -636,7 +621,8 @@ final class AchievementsService
         }
 
         let _cursor = Date()
-        for _row in _statement
+        var _shouldCount = true
+        for _row in _statement where _shouldCount
         {
             if let _txt = _row[0] as? String
             {
@@ -652,7 +638,7 @@ final class AchievementsService
                         _days += 1
                         continue
                     }
-                    break
+                    _shouldCount = false
                 }
             }
         }

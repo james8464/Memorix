@@ -82,10 +82,7 @@ struct SetPersistence //OBJECTIVE FS-5.3
                 return nil
             }
         }()
-        if _optionalDatabase == nil
-        {
-            return
-        }
+        if _optionalDatabase == nil {return}
         guard let _database = _optionalDatabase
         else
         {
@@ -216,10 +213,7 @@ struct SetPersistence //OBJECTIVE FS-5.3
                 return nil
             }
         }()
-        if _optionalDatabase2 == nil
-        {
-            return
-        }
+        if _optionalDatabase2 == nil {return}
         guard let _database = _optionalDatabase2
         else
         {
@@ -268,10 +262,7 @@ struct SetPersistence //OBJECTIVE FS-5.3
         }()
         if let _row = _statement?.makeIterator().next()
         {
-            if let _id = _row[0] as? Int64
-            {
-                return Int(_id)
-            }
+            if let _id = _row[0] as? Int64 {return Int(_id)}
             else if let _id = _row[0] as? Int
             {
                 return _id
@@ -362,10 +353,7 @@ struct SetPersistence //OBJECTIVE FS-5.3
         }
 
 
-        if _foundId != nil
-        {
-            return _foundId
-        }
+        if _foundId != nil {return _foundId}
 
         let _nextFolderIdOption = DatabaseManager.nextAvailableId(database: _database, table: "folders")
         let _nextFolderId: Int64
@@ -451,17 +439,10 @@ struct SetPersistence //OBJECTIVE FS-5.3
         var _result = s
 
         // keep removing opening tags until none are left
-        while let _range = _result.range(of: "<\(tag)")
+        while let _range = _result.range(of: "<\(tag)"),
+              let _endIndex = _result[_range.lowerBound...].firstIndex(of: ">")
         {
-            if let _endIndex = _result[_range.lowerBound...].firstIndex(of: ">")
-            {
-                _result.removeSubrange(_range.lowerBound..._endIndex)
-            }
-            else
-            {
-                // no closing bracket found, stop to avoid infinite loop
-                break
-            }
+            _result.removeSubrange(_range.lowerBound..._endIndex)
         }
 
         return _result
@@ -485,10 +466,7 @@ struct SetPersistence //OBJECTIVE FS-5.3
                 return nil
             }
         }()
-        if _optionalDatabase5 == nil
-        {
-            return
-        }
+        if _optionalDatabase5 == nil {return}
         guard let _database = _optionalDatabase5
         else
         {
@@ -548,10 +526,7 @@ struct SetPersistence //OBJECTIVE FS-5.3
         {
             _cardsAny = []
         }
-        if _cardsAny.isEmpty
-        {
-            return
-        }
+        if _cardsAny.isEmpty {return}
 
         // extract term-definition pairs from the JSON
         var _newPairs: [(String, String)] = []
@@ -589,10 +564,7 @@ struct SetPersistence //OBJECTIVE FS-5.3
             }
         }
 
-        if _newPairs.isEmpty
-        {
-            return
-        }
+        if _newPairs.isEmpty {return}
 
         // get (or create) the set ID from the file path
         var _setId: Int64 = 0
@@ -633,10 +605,7 @@ struct SetPersistence //OBJECTIVE FS-5.3
             }
         }
 
-        if _setId == 0
-        {
-            return
-        }
+        if _setId == 0 {return}
 
         var _existingMap: [String: [Int64]] = [:]
 
@@ -800,10 +769,7 @@ struct SetPersistence //OBJECTIVE FS-5.3
                 return nil
             }
         }()
-        if _optionalDatabase6 == nil
-        {
-            return
-        }
+        if _optionalDatabase6 == nil {return}
         guard let _database = _optionalDatabase6
         else
         {
@@ -836,10 +802,7 @@ struct SetPersistence //OBJECTIVE FS-5.3
         {
             return
         }
-        if !(_targetSetId != 0)
-        {
-            return
-        }
+        if !(_targetSetId != 0) {return}
 
         // build map of flashcards in target set
         var _targetMap: [String: Int64] = [:]
@@ -912,10 +875,7 @@ struct SetPersistence //OBJECTIVE FS-5.3
             {
                 continue
             }
-            if !(_sourceSetId != 0)
-            {
-                continue
-            }
+            if !(_sourceSetId != 0) {continue}
 
             let _fcSql: String =
                 """
@@ -1340,31 +1300,19 @@ struct SetPersistence //OBJECTIVE FS-5.3
     private static func maxISO8601(_ a: String?, _ b: String?) -> String?
     {
         // if both are nil, return nil
-        if a == nil && b == nil
-        {
-            return nil
-        }
+        if a == nil && b == nil {return nil}
 
         // if only a exists, return a
-        if a != nil && b == nil
-        {
-            return a
-        }
+        if a != nil && b == nil {return a}
 
 
         // if only b exists, return b
-        if a == nil && b != nil
-        {
-            return b
-        }
+        if a == nil && b != nil {return b}
 
         // if both exist, return the larger one
         if a != nil && b != nil
         {
-            if a! >= b!
-            {
-                return a
-            }
+            if a! >= b! {return a}
             else
             {
                 return b
@@ -1378,31 +1326,19 @@ struct SetPersistence //OBJECTIVE FS-5.3
     private static func minISO8601(_ a: String?, _ b: String?) -> String?
     {
         // if both are nil, return nil
-        if a == nil && b == nil
-        {
-            return nil
-        }
+        if a == nil && b == nil {return nil}
 
 
         // if only a exists, return a
-        if a != nil && b == nil
-        {
-            return a
-        }
+        if a != nil && b == nil {return a}
 
         // if only b exists, return b
-        if a == nil && b != nil
-        {
-            return b
-        }
+        if a == nil && b != nil {return b}
 
         // if both exist, return the smaller one
         if a != nil && b != nil
         {
-            if a! <= b!
-            {
-                return a
-            }
+            if a! <= b! {return a}
             else
             {
                 return b
@@ -1434,10 +1370,7 @@ struct SetPersistence //OBJECTIVE FS-5.3
             let _statement = try _database.prepare(_sql, path)
             if let _row = _statement.makeIterator().next()
             {
-                if let _id = _row[0] as? Int64
-                {
-                    return _id
-                }
+                if let _id = _row[0] as? Int64 {return _id}
                 else if let _id = _row[0] as? Int
                 {
                     return Int64(_id)

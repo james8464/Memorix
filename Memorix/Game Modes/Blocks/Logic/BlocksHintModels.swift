@@ -59,22 +59,13 @@ class BoardState
             let _targetCol = move.targetCol + _colOffset
 
             // bounds check
-            if _targetRow < 0 || _targetRow >= gridSize
-            {
-                return false
-            }
+            if _targetRow < 0 || _targetRow >= gridSize {return false}
 
-            if _targetCol < 0 || _targetCol >= gridSize
-            {
-                return false
-            }
+            if _targetCol < 0 || _targetCol >= gridSize {return false}
 
 
             // must be empty
-            if grid[_targetRow][_targetCol] != nil
-            {
-                return false
-            }
+            if grid[_targetRow][_targetCol] != nil {return false}
         }
         return true
     }
@@ -114,12 +105,11 @@ class BoardState
         for _rowIndex in 0..<gridSize
         {
             var _rowFull = true
-            for _colIndex in 0..<gridSize
+            for _colIndex in 0..<gridSize where _rowFull
             {
                 if grid[_rowIndex][_colIndex] == nil
                 {
                     _rowFull = false
-                    break
                 }
             }
             if _rowFull
@@ -132,12 +122,11 @@ class BoardState
         for _colIndex in 0..<gridSize
         {
             var _colFull = true
-            for _rowIndex in 0..<gridSize
+            for _rowIndex in 0..<gridSize where _colFull
             {
                 if grid[_rowIndex][_colIndex] == nil
                 {
                     _colFull = false
-                    break
                 }
             }
             if _colFull
@@ -172,19 +161,14 @@ class BoardState
     {
         var _count = 0
 
-        // removes nil blocks for simpler loops
-        var _availableBlocks: [BlockShape] = []
-        for _block in blocks
+        for _optionalBlock in blocks
         {
-            if let _validBlock = _block
+            guard let _block = _optionalBlock
+            else
             {
-                _availableBlocks.append(_validBlock)
+                continue
             }
-        }
 
-
-        for _block in _availableBlocks
-        {
             // counts each block at most once
             var _hasPlacement = false
             var _row = 0
@@ -220,13 +204,6 @@ class BoardState
         return _count
     }
 
-
-    // debug helper for inspecting the grid
-    func getGrid() -> [[Color?]]
-    {
-        return grid
-    }
-
     // scores how fragmented the empty space is
     func getSpaceEfficiencyScore() -> Double
     {
@@ -259,10 +236,7 @@ class BoardState
         }
 
         // no empty space
-        if _areas.isEmpty
-        {
-            return 0
-        }
+        if _areas.isEmpty {return 0}
 
         // total empty cells
         var _totalEmpty = 0
@@ -271,10 +245,7 @@ class BoardState
             _totalEmpty += _area
         }
 
-        if _totalEmpty <= 0
-        {
-            return 0
-        }
+        if _totalEmpty <= 0 {return 0}
 
         // prefers fewer larger areas
         let _areaCount = Double(_areas.count)
@@ -288,10 +259,7 @@ class BoardState
         let _score = _bonus - _penalty
 
         // avoids negative scores
-        if _score < 0
-        {
-            return 0
-        }
+        if _score < 0 {return 0}
 
         return _score
     }
@@ -300,24 +268,12 @@ class BoardState
     private func dfsEmptyArea(row: Int, col: Int, visited: inout [[Bool]]) -> Int
     {
         // bounds check
-        if row < 0 || row >= gridSize
-        {
-            return 0
-        }
-        if col < 0 || col >= gridSize
-        {
-            return 0
-        }
+        if row < 0 || row >= gridSize {return 0}
+        if col < 0 || col >= gridSize {return 0}
 
         // already visited or not empty
-        if visited[row][col]
-        {
-            return 0
-        }
-        if grid[row][col] != nil
-        {
-            return 0
-        }
+        if visited[row][col] {return 0}
+        if grid[row][col] != nil {return 0}
 
         // marks visited
         visited[row][col] = true

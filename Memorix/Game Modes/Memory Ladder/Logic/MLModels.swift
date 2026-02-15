@@ -91,10 +91,7 @@ extension RoundSummary
     // works out promote/hold/demote
     func determineResult(promotionThreshold: Double = 0.7, demotionThreshold: Double = 0.3) -> RoundResult
     {
-        if compositeScore >= promotionThreshold
-        {
-            return .promote
-        }
+        if compositeScore >= promotionThreshold {return .promote}
         else if compositeScore <= demotionThreshold
         {
             return .demote

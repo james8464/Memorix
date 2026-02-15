@@ -40,10 +40,7 @@ public class DatabaseOperations
         catch let _error as SQLite.Result
         {
             // maps sqlite unique constraint to a user friendly message
-            if case .error(_, let _code, _) = _error, _code == 19 //OBJECTIVE UA-1.6
-            {
-                return (success: false, error: "Username already exists")
-            }
+            if case .error(_, let _code, _) = _error, _code == 19 {return (success: false, error: "Username already exists")} //OBJECTIVE UA-1.6
             return (success: false, error: "Failed to create user account")
         }
         catch
@@ -149,10 +146,7 @@ public class DatabaseOperations
         }
 
         // checks whether any row was actually updated
-        if _database.changes > 0
-        {
-            return (success: true, error: nil)
-        }
+        if _database.changes > 0 {return (success: true, error: nil)}
         return (success: false, error: "Username not found")
     }
 

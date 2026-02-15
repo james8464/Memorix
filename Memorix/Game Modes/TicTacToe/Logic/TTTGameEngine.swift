@@ -89,32 +89,20 @@ class TicTacToeGameEngine: ObservableObject //OBJECTIVE GM-5.3, GM-5.4
     private func getBestMove() -> TicTacToePosition
     {
         // first, try to win
-        if let _winningMove = findWinningMove(for: .o)
-        {
-            return _winningMove
-        }
+        if let _winningMove = findWinningMove(for: .o) {return _winningMove}
 
         // then, try to block the player from winning
-        if let _blockingMove = findWinningMove(for: .x)
-        {
-            return _blockingMove
-        }
+        if let _blockingMove = findWinningMove(for: .x) {return _blockingMove}
 
         // if centre is available, take it
-        if _board[1][1] == .empty
-        {
-            return TicTacToePosition(1, 1)
-        }
+        if _board[1][1] == .empty {return TicTacToePosition(1, 1)}
 
         // take any available corner
         let _corners = [TicTacToePosition(0, 0), TicTacToePosition(0, 2), TicTacToePosition(2, 0), TicTacToePosition(2, 2)]
 
         for _corner in _corners
         {
-            if _board[_corner.row][_corner.column] == .empty
-            {
-                return _corner
-            }
+            if _board[_corner.row][_corner.column] == .empty {return _corner}
         }
 
         // take any available edge
@@ -122,10 +110,7 @@ class TicTacToeGameEngine: ObservableObject //OBJECTIVE GM-5.3, GM-5.4
 
         for _edge in _edges
         {
-            if _board[_edge.row][_edge.column] == .empty
-            {
-                return _edge
-            }
+            if _board[_edge.row][_edge.column] == .empty {return _edge}
         }
 
         // fallback (should never reach here in a valid game)
@@ -162,10 +147,7 @@ class TicTacToeGameEngine: ObservableObject //OBJECTIVE GM-5.3, GM-5.4
             {
                 for _position in _line
                 {
-                    if _board[_position.row][_position.column] == .empty
-                    {
-                        return _position
-                    }
+                    if _board[_position.row][_position.column] == .empty {return _position}
                 }
             }
         }
@@ -219,10 +201,7 @@ class TicTacToeGameEngine: ObservableObject //OBJECTIVE GM-5.3, GM-5.4
             {
                 _positions.append(TicTacToePosition(_row, _column))
             }
-            if let _winner = checkLine(positions: _positions)
-            {
-                return _winner
-            }
+            if let _winner = checkLine(positions: _positions) {return _winner}
         }
 
         // check columns
@@ -233,10 +212,7 @@ class TicTacToeGameEngine: ObservableObject //OBJECTIVE GM-5.3, GM-5.4
             {
                 _positions.append(TicTacToePosition(_row, _column))
             }
-            if let _winner = checkLine(positions: _positions)
-            {
-                return _winner
-            }
+            if let _winner = checkLine(positions: _positions) {return _winner}
         }
 
 
@@ -246,20 +222,14 @@ class TicTacToeGameEngine: ObservableObject //OBJECTIVE GM-5.3, GM-5.4
         {
             _diagonal1.append(TicTacToePosition(_index, _index))
         }
-        if let _winner = checkLine(positions: _diagonal1)
-        {
-            return _winner
-        }
+        if let _winner = checkLine(positions: _diagonal1) {return _winner}
 
         var _diagonal2: [TicTacToePosition] = []
         for _index in 0..<_boardSize
         {
             _diagonal2.append(TicTacToePosition(_index, _boardSize - 1 - _index))
         }
-        if let _winner = checkLine(positions: _diagonal2)
-        {
-            return _winner
-        }
+        if let _winner = checkLine(positions: _diagonal2) {return _winner}
 
 
         return nil
@@ -279,10 +249,7 @@ class TicTacToeGameEngine: ObservableObject //OBJECTIVE GM-5.3, GM-5.4
 
         for position in positions
         {
-            if _board[position.row][position.column] != .occupied(player)
-            {
-                return nil
-            }
+            if _board[position.row][position.column] != .occupied(player) {return nil}
         }
 
         return (player: player, positions: positions)
@@ -322,20 +289,14 @@ func ticTacToeGameStatusText(gameState: TicTacToeGameState, gameMode: TicTacToeG
     case .playing:
         if gameMode == .playerVsComputer
         {
-            if currentPlayer == .x
-            {
-                return "Your turn"
-            }
+            if currentPlayer == .x {return "Your turn"}
             return "Computer's turn"
         }
         return "Player \(currentPlayer.rawValue)'s turn"
     case .won(let player, _):
         if gameMode == .playerVsComputer
         {
-            if player == .x
-            {
-                return "You win!"
-            }
+            if player == .x {return "You win!"}
             return "Computer wins!"
         }
         return "Player \(player.rawValue) wins!"
@@ -353,10 +314,7 @@ func ticTacToeGameOverMessage(gameState: TicTacToeGameState, gameMode: TicTacToe
     case .won(let player, _):
         if gameMode == .playerVsComputer
         {
-            if player == .x
-            {
-                return "Congratulations! You win!"
-            }
+            if player == .x {return "Congratulations! You win!"}
             return "Computer wins"
         }
         return "Congratulations! Player \(player.rawValue) wins!"

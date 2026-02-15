@@ -106,10 +106,7 @@ struct MemoryLadderStatsView: SwiftUI.View //OBJECTIVE ST-1.1
 
     private func scoreProgressionValues() -> [Int]
     {
-        if vm.allSessions.isEmpty
-        {
-            return []
-        }
+        if vm.allSessions.isEmpty {return []}
 
         let _limit = min(20, vm.allSessions.count)
         let _recent = Array(vm.allSessions.prefix(_limit)).reversed()

@@ -43,23 +43,14 @@ public struct UnifiedSearchBar: View
         {
             if let _message = errorMessage
             {
-                if !_message.isEmpty
-                {
-                    return true
-                }
+                if !_message.isEmpty {return true}
             }
         }
-        if isSearching
-        {
-            return true
-        }
+        if isSearching {return true}
         let _trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
         if !_trimmed.isEmpty
         {
-            if !results.isEmpty
-            {
-                return true
-            }
+            if !results.isEmpty {return true}
         }
         return false
     }
@@ -96,10 +87,10 @@ private extension UnifiedSearchBar
         HStack(spacing: 8)
         {
             Image(systemName: "magnifyingglass")
-                .foregroundStyle(Color.white.opacity(0.85))
+                .foregroundStyle(AppColours.textOpacity85)
             TextField(placeholder, text: $query)
                 .textFieldStyle(.plain)
-                .foregroundStyle(.white)
+                .foregroundStyle(AppColours.primaryText)
                 .submitLabel(.search)
                 .onSubmit
                 {
@@ -126,7 +117,7 @@ private extension UnifiedSearchBar
                 })
                 {
                     Image(systemName: "xmark.circle.fill")
-                        .foregroundStyle(Color.white.opacity(0.7))
+                        .foregroundStyle(AppColours.textOpacity70)
                 }
                 .buttonStyle(.plain)
             }
@@ -174,7 +165,7 @@ private extension UnifiedSearchBar
                         Image(systemName: "exclamationmark.triangle.fill")
                             .foregroundStyle(.yellow)
                         Text(_error)
-                            .foregroundStyle(.white)
+                            .foregroundStyle(AppColours.primaryText)
                     }
                     .padding(10)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -186,7 +177,7 @@ private extension UnifiedSearchBar
                         ProgressView()
                             .controlSize(.small)
                         Text("Searching…")
-                            .foregroundStyle(.white.opacity(0.9))
+                            .foregroundStyle(AppColours.textOpacity90)
                     }
                     .padding(10)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -198,9 +189,9 @@ private extension UnifiedSearchBar
                         HStack(spacing: 8)
                         {
                             Image(systemName: "magnifyingglass")
-                                .foregroundStyle(Color.white.opacity(0.75))
+                                .foregroundStyle(AppColours.textOpacity75)
                             Text("No results")
-                                .foregroundStyle(.white)
+                                .foregroundStyle(AppColours.primaryText)
                         }
                         .padding(10)
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -390,7 +381,7 @@ private struct UnifiedSearchRow: View
                     .glassEffect(.regular.interactive(), in: .rect(cornerRadius: 8))
                 Image(systemName: hit.type == "folder" ? "folder.fill" : "rectangle.stack.fill")
                 .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(Color.white)
+                .foregroundStyle(AppColours.primaryText)
             }
 
 
@@ -398,13 +389,13 @@ private struct UnifiedSearchRow: View
             {
                 Text(hit.name)
                     .font(.system(size: 15, weight: .semibold))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(AppColours.primaryText)
                     .lineLimit(1)
                 HStack(spacing: 6)
                 {
                     Text(hit.type.capitalized)
                         .font(.caption2.weight(.semibold))
-                        .foregroundStyle(Color.white.opacity(0.9))
+                        .foregroundStyle(AppColours.textOpacity90)
                         .padding(.vertical, 2)
                         .padding(.horizontal, 6)
                         .background(
@@ -415,7 +406,7 @@ private struct UnifiedSearchRow: View
                     Text(String(format: "Score %.2f", hit.score))
                         .monospacedDigit()
                         .font(.caption2)
-                        .foregroundStyle(Color.white.opacity(0.65))
+                        .foregroundStyle(AppColours.textOpacity60)
                     #endif
                 }
             }
@@ -424,7 +415,7 @@ private struct UnifiedSearchRow: View
             {
                 Image(systemName: "arrow.turn.down.right")
                     .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(Color.white.opacity(0.6))
+                    .foregroundStyle(AppColours.textOpacity60)
             }
         }
         .padding(.horizontal, 12)

@@ -97,7 +97,7 @@ struct NewSetView: SwiftUI.View //OBJECTIVE FC-1.1
             {
                 Text("Sign in to choose a save location")
                     .padding()
-                    .foregroundStyle(Color.white)
+                    .foregroundStyle(AppColours.primaryText)
             }
         }
         .sheet(isPresented: $vm.showGenerateSheet)
@@ -847,10 +847,7 @@ private struct DashedAttachmentBox: SwiftUI.View
         let fileExtension = fileURL.pathExtension.lowercased()
         let imageExtensions = ["png", "jpg", "jpeg", "gif", "heic"]
 
-        if imageExtensions.contains(fileExtension)
-        {
-            return NSImage(contentsOfFile: path)
-        }
+        if imageExtensions.contains(fileExtension) {return NSImage(contentsOfFile: path)}
 
         return nil
     }

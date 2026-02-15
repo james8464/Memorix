@@ -235,15 +235,9 @@ public struct SaveLocationSelectorView: View
     {
         Binding<URL?>(get:
         {
-                if index == 0
-                {
-                    return selectionPath.first
-                }
+                if index == 0 {return selectionPath.first}
                 let _pathIndex = index
-                if _pathIndex >= 0 && _pathIndex < selectionPath.count
-                {
-                    return selectionPath[_pathIndex]
-                }
+                if _pathIndex >= 0 && _pathIndex < selectionPath.count {return selectionPath[_pathIndex]}
                 return nil
         }, set:
         { _newValue in

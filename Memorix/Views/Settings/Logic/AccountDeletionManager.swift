@@ -53,10 +53,7 @@ class AccountDeletionManager
 
         if let _row = (try? _database.prepare(_sqlSelectUserId, [username]))?.makeIterator().next()
         {
-            if let _id = _row[0] as? Int64
-            {
-                return _id
-            }
+            if let _id = _row[0] as? Int64 {return _id}
             else if let _id = _row[0] as? Int
             {
                 return Int64(_id)

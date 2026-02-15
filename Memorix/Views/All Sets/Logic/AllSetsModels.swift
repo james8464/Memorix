@@ -40,10 +40,7 @@ enum Node: Identifiable, Hashable //OBJECTIVE FS-2.1, FS-2.2
 
     var isFolder: Bool
     {
-        if case .folder = self
-        {
-            return true
-        }
+        if case .folder = self {return true}
         else
         {
             return false

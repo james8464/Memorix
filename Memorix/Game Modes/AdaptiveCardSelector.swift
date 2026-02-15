@@ -23,16 +23,10 @@ struct AdaptiveCardSelector //OBJECTIVE GM-2.2, GM-3.2, GM-5.2
     private static func doubleValue(_ value: Binding?) -> Double
     {
         // stored double
-        if let _double = value as? Double
-        {
-            return _double
-        }
+        if let _double = value as? Double {return _double}
 
         // stored int64
-        if let _int64 = value as? Int64
-        {
-            return Double(_int64)
-        }
+        if let _int64 = value as? Int64 {return Double(_int64)}
 
         return 0.0
     }
@@ -41,10 +35,7 @@ struct AdaptiveCardSelector //OBJECTIVE GM-2.2, GM-3.2, GM-5.2
     private static func intValue(_ value: Binding?) -> Int
     {
         // stored int64
-        if let _int64 = value as? Int64
-        {
-            return Int(_int64)
-        }
+        if let _int64 = value as? Int64 {return Int(_int64)}
 
         return 0
     }
@@ -87,10 +78,7 @@ struct AdaptiveCardSelector //OBJECTIVE GM-2.2, GM-3.2, GM-5.2
                 return nil
             }
         }()
-        if _optionalFlashcardIdStatement == nil
-        {
-            return _flashcardSM2Progress
-        }
+        if _optionalFlashcardIdStatement == nil {return _flashcardSM2Progress}
         guard let _flashcardIdStatement = _optionalFlashcardIdStatement
         else
         {
@@ -167,10 +155,7 @@ struct AdaptiveCardSelector //OBJECTIVE GM-2.2, GM-3.2, GM-5.2
                 return nil
             }
         }()
-        if _optionalDatabase2 == nil
-        {
-            return _mapping
-        }
+        if _optionalDatabase2 == nil {return _mapping}
         guard let _database = _optionalDatabase2
         else
         {

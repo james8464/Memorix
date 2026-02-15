@@ -10,6 +10,12 @@ func commitBlocksAnsweredQuestions(answeredQuestions: [(question: Flashcard, isC
         onComplete()
         return
     }
+    guard let _database = database
+    else
+    {
+        onComplete()
+        return
+    }
 
     // processes each answered question
     for _answeredQuestion in answeredQuestions
@@ -29,8 +35,7 @@ func commitBlocksAnsweredQuestions(answeredQuestions: [(question: Flashcard, isC
 
         let _evaluation = Evaluation(score: _score)
 
-        if let _flashcardId = ensureBlocksFlashcardId(question: _question, database: database, setId: _setId),
-        let _database = database
+        if let _flashcardId = ensureBlocksFlashcardId(question: _question, database: _database, setId: _setId)
         {
             scheduler.updateProgress(database: _database, for: Int(_flashcardId), userId: _userId, evaluation: _evaluation)
         }

@@ -101,10 +101,7 @@ public enum SoundSettings //OBJECTIVE SP-2.1
     // check if sound should play for game mode
     public static func shouldPlaySound(for gameMode: SoundGameMode) -> Bool
     {
-        if !soundEffectsEnabled
-        {
-            return false
-        }
+        if !soundEffectsEnabled {return false}
 
 
         switch gameMode

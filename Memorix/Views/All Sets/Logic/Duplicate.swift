@@ -167,10 +167,7 @@ extension AllSetsActions
                     )
                 }
             }
-            if !_fm.fileExists(atPath: _candidateUrl.path)
-            {
-                return _candidateBase
-            }
+            if !_fm.fileExists(atPath: _candidateUrl.path) {return _candidateBase}
             _n += 1
         }
     }

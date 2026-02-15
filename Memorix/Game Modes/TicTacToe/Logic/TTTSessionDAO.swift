@@ -39,14 +39,8 @@ final class TTTSessionDAO //OBJECTIVE GM-5.8, ST-2.3
     // reads an integer id from a sqlite binding
     func int64Value(_ binding: Binding?) -> Int64
     {
-        if let _value = binding as? Int64
-        {
-            return _value
-        }
-        if let _value = binding as? Int
-        {
-            return Int64(_value)
-        }
+        if let _value = binding as? Int64 {return _value}
+        if let _value = binding as? Int {return Int64(_value)}
         return 0
     }
 
@@ -54,32 +48,17 @@ final class TTTSessionDAO //OBJECTIVE GM-5.8, ST-2.3
     // reads a normal int from a sqlite binding
     func intValue(_ binding: Binding?) -> Int
     {
-        if let _value = binding as? Int
-        {
-            return _value
-        }
-        if let _value = binding as? Int64
-        {
-            return Int(_value)
-        }
+        if let _value = binding as? Int {return _value}
+        if let _value = binding as? Int64 {return Int(_value)}
         return 0
     }
 
     // reads a double from a sqlite binding
     func doubleValue(_ binding: Binding?) -> Double
     {
-        if let _value = binding as? Double
-        {
-            return _value
-        }
-        if let _value = binding as? Int64
-        {
-            return Double(_value)
-        }
-        if let _value = binding as? Int
-        {
-            return Double(_value)
-        }
+        if let _value = binding as? Double {return _value}
+        if let _value = binding as? Int64 {return Double(_value)}
+        if let _value = binding as? Int {return Double(_value)}
         return 0
     }
 
@@ -157,10 +136,7 @@ extension TTTSessionDAO
         }
 
 
-        if let _value = _existingId
-        {
-            return _value
-        }
+        if let _value = _existingId {return _value}
 
         // creates a new session row if needed
         var _nextId: Int64 = 1
@@ -324,10 +300,7 @@ extension TTTSessionDAO
         {
             _rowId = 0
         }
-        if _rowId == 0
-        {
-            return nil
-        }
+        if _rowId == 0 {return nil}
         let _sqlUpdate =
             """
             UPDATE ttt_sessions
@@ -723,10 +696,7 @@ extension TTTSessionDAO
             _signedErrors.append(_signedError)
         }
 
-        if _signedErrors.isEmpty
-        {
-            return true
-        }
+        if _signedErrors.isEmpty {return true}
 
 
         //  the mean signed error
@@ -741,7 +711,7 @@ extension TTTSessionDAO
         let _learningRate: Double = 0.5
         var _newTheta: Double = (_currentTheta * (1.0 - _learningRate)) + (_meanError * _learningRate)
 
-        // clamps theta to a sensible range
+        // adjusts theta to a sensible range
         if _newTheta < -3.0
         {
             _newTheta = -3.0
@@ -1028,10 +998,7 @@ extension TTTSessionDAO
         {
             return nil
         }
-        if _totalSessions <= 0
-        {
-            return nil
-        }
+        if _totalSessions <= 0 {return nil}
 
         // loads session ids for game aggregation
         let _sessionsSQL: String =

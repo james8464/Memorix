@@ -84,22 +84,20 @@ final class SetDetailModel: ObservableObject //OBJECTIVE FS-2.1
                     let _defKeys = ["definition", "back", "answer", "response"]
 
                     var _termString: String? = nil
-                    for _key in _termKeys
+                    for _key in _termKeys where _termString == nil
                     {
                         if let _value = _first[_key] as? String
                         {
                             _termString = _value
-                            break
                         }
                     }
 
                     var _defString: String? = nil
-                    for _key in _defKeys
+                    for _key in _defKeys where _defString == nil
                     {
                         if let _value = _first[_key] as? String
                         {
                             _defString = _value
-                            break
                         }
                     }
 
@@ -196,10 +194,7 @@ final class SetDetailModel: ObservableObject //OBJECTIVE FS-2.1
 
         if let _row = (try? _database.prepare(_sql, username))?.makeIterator().next()
         {
-            if let _id = _row[0] as? Int64
-            {
-                return Int(_id)
-            }
+            if let _id = _row[0] as? Int64 {return Int(_id)}
             else if let _id = _row[0] as? Int
             {
                 return _id

@@ -58,10 +58,7 @@ enum DragDropSupport
         {
             return false
         }
-        if !_provider.hasItemConformingToTypeIdentifier(UTType.plainText.identifier)
-        {
-            return false
-        }
+        if !_provider.hasItemConformingToTypeIdentifier(UTType.plainText.identifier) {return false}
         _provider.loadItem(forTypeIdentifier: UTType.plainText.identifier, options: nil)
         { _item, _ in
             let _text: String?
@@ -153,16 +150,10 @@ extension AllSetsActions
         switch dragged
         {
         case .folder:
-            if _srcUrl.standardizedFileURL == _root.standardizedFileURL
-            {
-                return
-            }
+            if _srcUrl.standardizedFileURL == _root.standardizedFileURL {return}
             let _srcPath = _srcUrl.standardizedFileURL.path
             let _dstPath = _destFolderUrl.standardizedFileURL.path
-            if _dstPath == _srcPath || _dstPath.hasPrefix(_srcPath + "/")
-            {
-                return
-            }
+            if _dstPath == _srcPath || _dstPath.hasPrefix(_srcPath + "/") {return}
             let _finalUrl = _destFolderUrl.appendingPathComponent(_srcUrl.lastPathComponent, isDirectory: true)
             var _isDir: ObjCBool = false
             if _fm.fileExists(atPath: _finalUrl.path, isDirectory: &_isDir)
@@ -229,12 +220,13 @@ extension AllSetsActions
             }
             let _parentComponents = md_relativeComponents(of: _destFolderUrl, under: _root)
             var _parentId: Int? = nil
-            for _name in _parentComponents where !_name.isEmpty
+            var _canBuildParent = true
+            for _name in _parentComponents where !_name.isEmpty && _canBuildParent
             {
                 _parentId = md_dbFindOrCreateFolder(userId: _userId, parentId: _parentId, name: _name, database: _database)
                 if _parentId == nil
                 {
-                    break
+                    _canBuildParent = false
                 }
             }
             
@@ -254,10 +246,7 @@ extension AllSetsActions
             let _baseName = _srcUrl.deletingPathExtension().lastPathComponent
             let _ext = _srcUrl.pathExtension
             let _finalUrl = _destFolderUrl.appendingPathComponent(_baseName).appendingPathExtension(_ext)
-            if _finalUrl.standardizedFileURL == _srcUrl.standardizedFileURL
-            {
-                return
-            }
+            if _finalUrl.standardizedFileURL == _srcUrl.standardizedFileURL {return}
             var _isDir: ObjCBool = false
             if _fm.fileExists(atPath: _finalUrl.path, isDirectory: &_isDir)
             {
@@ -302,12 +291,13 @@ extension AllSetsActions
             }
             let _parentComponents = md_relativeComponents(of: _destFolderUrl, under: _root)
             var _parentId: Int? = nil
-            for _name in _parentComponents where !_name.isEmpty
+            var _canBuildParent = true
+            for _name in _parentComponents where !_name.isEmpty && _canBuildParent
             {
                 _parentId = md_dbFindOrCreateFolder(userId: _userId, parentId: _parentId, name: _name, database: _database)
                 if _parentId == nil
                 {
-                    break
+                    _canBuildParent = false
                 }
             }
             
@@ -374,10 +364,7 @@ fileprivate extension AllSetsActions
 
         if let _row = (try? _database.prepare(_sql, username))?.makeIterator().next()
         {
-            if let _id = _row[0] as? Int64
-            {
-                return Int(_id)
-            }
+            if let _id = _row[0] as? Int64 {return Int(_id)}
             else if let _id = _row[0] as? Int
             {
                 return _id
@@ -536,10 +523,7 @@ fileprivate extension AllSetsActions
             }
         }
 
-        if let _id = _foundId
-        {
-            return _id
-	        }
+        if let _id = _foundId {return _id}
 
 	        let _insertRootSql =
 	            """

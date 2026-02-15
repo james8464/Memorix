@@ -15,10 +15,7 @@ public enum AppColours
         let _tempCurrentAppearance = NSApp?.effectiveAppearance
         let _currentAppearance = _tempCurrentAppearance!
         let _supportedAppearances: [NSAppearance.Name] = [.aqua, .darkAqua]
-        if let _bestMatch = _currentAppearance.bestMatch(from: _supportedAppearances)
-        {
-            return _bestMatch == .aqua
-        }
+        if let _bestMatch = _currentAppearance.bestMatch(from: _supportedAppearances) {return _bestMatch == .aqua}
         let _appearanceName = _currentAppearance.name.rawValue
         if _appearanceName == NSAppearance.Name.aqua.rawValue { return true }
         if _appearanceName == NSAppearance.Name.darkAqua.rawValue { return false }
@@ -139,6 +136,7 @@ public enum AppColours
     public static var primaryText: Color { Color(NSColor.labelColor) }
     public static var secondaryText: Color { Color(NSColor.secondaryLabelColor) }
     public static var tertiaryText: Color { Color(NSColor.tertiaryLabelColor) }
+    public static var actionText: Color { Color(NSColor.alternateSelectedControlTextColor) }
 
     public static var subtleText: Color
     {

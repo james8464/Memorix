@@ -157,7 +157,7 @@ Memorix is a comprehensive flashcard-based learning application designed to help
     - Track correct streaks (reset on incorrect answers)
     - Schedule cards based on difficulty
     - Use five-point scoring system (perfect: 5, good: 4, hard: 3, near miss: 2, blackout: 1)
-    - Calculate interval multipliers and clamp ease factors to valid ranges
+    - Calculate interval multipliers and adjust ease factors to valid ranges
 
 ### 5.2 Review Scheduling
     - Schedule cards for review based on intervals (prioritise overdue cards, consider card difficulty)

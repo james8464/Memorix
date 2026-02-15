@@ -147,10 +147,7 @@ private func int64(_ v: SQLite.Binding?) -> Int64
     if let _x = v as? Double { return Int64(_x) }
     if let _x = v as? String
     {
-        if let _number = Int64(_x)
-        {
-            return _number
-        }
+        if let _number = Int64(_x) {return _number}
         return 0
     }
     return 0
@@ -179,10 +176,7 @@ private extension Array
 {
     subscript(safe index: Int) -> Element?
     {
-        if index >= 0 && index < count
-        {
-            return self[index]
-        }
+        if index >= 0 && index < count {return self[index]}
         return nil
     }
 }

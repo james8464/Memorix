@@ -82,10 +82,7 @@ final class ForgotPasswordViewModel: ObservableObject
     // checks whether the password passes validation rules
     var isPasswordStrongEnough: Bool
     {
-        if let _passwordValidation = passwordValidation
-        {
-            return _passwordValidation.passed
-        }
+        if let _passwordValidation = passwordValidation {return _passwordValidation.passed}
         return false
     }
 
@@ -211,17 +208,11 @@ final class ForgotPasswordViewModel: ObservableObject
     // checks whether the recovery code is exactly 9 digits
     private func isRecoveryCodeFormatValid(_ recoveryCodeDigits: String) -> Bool
     {
-        if recoveryCodeDigits.count != 9
-        {
-            return false
-        }
+        if recoveryCodeDigits.count != 9 {return false}
 
         for _character in recoveryCodeDigits
         {
-            if !_character.isWholeNumber
-            {
-                return false
-            }
+            if !_character.isWholeNumber {return false}
         }
 
         return true
@@ -230,10 +221,7 @@ final class ForgotPasswordViewModel: ObservableObject
     // formats the recovery code in 3-digit groups
     private func formatRecoveryCode(codeDigits: String) -> String
     {
-        if codeDigits.count != 9
-        {
-            return codeDigits
-        }
+        if codeDigits.count != 9 {return codeDigits}
 
         let _characters: [Character] = Array(codeDigits)
         let _firstPart: String = String(_characters[0...2])

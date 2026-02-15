@@ -79,10 +79,7 @@ extension MemoryLadder //OBJECTIVE GM-4.1
                 {
                     return
                 }
-                if !(_currentCard.isCorrect == nil)
-                {
-                    return
-                }
+                if !(_currentCard.isCorrect == nil) {return}
                 self.submitAnswer(isCorrect: false)
             }
         }
@@ -381,10 +378,7 @@ extension MemoryLadder //OBJECTIVE GM-4.1
         {
             return
         }
-        if !(_cardsAnswered > 0)
-        {
-            return
-        }
+        if !(_cardsAnswered > 0) {return}
 
         DatabaseManager.databaseQueue.async
         {
@@ -503,10 +497,7 @@ extension MemoryLadder //OBJECTIVE GM-4.1
     {
         if correct
         {
-            if elapsedMs <= budgetMs / 2
-            {
-                return 5
-            }
+            if elapsedMs <= budgetMs / 2 {return 5}
             else if elapsedMs <= budgetMs
             {
                 return 4

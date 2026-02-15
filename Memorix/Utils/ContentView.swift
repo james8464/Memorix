@@ -83,16 +83,10 @@ struct ContentView: SwiftUI.View
     private func getCardCountFromDatabase(for set: FlashcardSet) -> Int
     {
         let _tempCurrentUsername = UserSession.currentUsername
-        if !(_tempCurrentUsername == nil)
-        {
-            return 0
-        }
+        if !(_tempCurrentUsername == nil) {return 0}
         let _currentUsername = _tempCurrentUsername!
         let _tempSetFilePath = UserSession.getSetURL(for: set.name)
-        if !(_tempSetFilePath == nil)
-        {
-            return 0
-        }
+        if !(_tempSetFilePath == nil) {return 0}
         let _setFilePath = _tempSetFilePath!
 
         do {
@@ -108,46 +102,25 @@ struct ContentView: SwiftUI.View
 
             let _userStatement = try _database.prepare("SELECT id FROM users WHERE username=? LIMIT 1;", _currentUsername)
             let _tempUserRow = _userStatement.makeIterator().next()
-            if !(_tempUserRow == nil)
-            {
-                return 0
-            }
+            if !(_tempUserRow == nil) {return 0}
             let _userRow = _tempUserRow!
             let _tempUserId = _userRow[0] as? Int64
-            if !(_tempUserId == nil)
-            {
-                return 0
-            }
+            if !(_tempUserId == nil) {return 0}
             let _userId = _tempUserId!
-            if !(_userId != 0)
-            {
-                return 0
-            }
+            if !(_userId != 0) {return 0}
 
             let _setStatement = try _database.prepare("SELECT id FROM flashcard_sets WHERE user_id=? AND file_path=? LIMIT 1;", _userId, _setFilePath.path)
             let _tempSetRow = _setStatement.makeIterator().next()
-            if !(_tempSetRow == nil)
-            {
-                return 0
-            }
+            if !(_tempSetRow == nil) {return 0}
             let _setRow = _tempSetRow!
             let _tempSetId = _setRow[0] as? Int64
-            if !(_tempSetId == nil)
-            {
-                return 0
-            }
+            if !(_tempSetId == nil) {return 0}
             let _setId = _tempSetId!
-            if !(_setId != 0)
-            {
-                return 0
-            }
+            if !(_setId != 0) {return 0}
 
             let _countStatement = try _database.prepare("SELECT COUNT(*) FROM flashcards WHERE set_id=?;", _setId)
             let _tempCountRow = _countStatement.makeIterator().next()
-            if !(_tempCountRow == nil)
-            {
-                return 0
-            }
+            if !(_tempCountRow == nil) {return 0}
             let _countRow = _tempCountRow!
 
             if let _count = _countRow[0] as? Int64 { return Int(_count) }
@@ -234,10 +207,7 @@ struct ContentView: SwiftUI.View
             {
                 let _cardCount = getCardCountFromDatabase(for: _set)
 
-                if _cardCount == 0
-                {
-                    return
-                }
+                if _cardCount == 0 {return}
 
                 pendingQuizSet = _set
                 quizShuffle = true
@@ -324,10 +294,7 @@ struct ContentView: SwiftUI.View
     private func buildQuizSession(for set: FlashcardSet, shuffle: Bool = true, includeTermToDef: Bool = true, includeDefToTerm: Bool = true, allowTypedAnswers: Bool = true, allowMultipleChoice: Bool = true, questionCount: Int? = nil) -> QuizSession?
     {
         let _tempCurrentUsername2 = UserSession.currentUsername
-        if !(_tempCurrentUsername2 == nil)
-        {
-            return nil
-        }
+        if !(_tempCurrentUsername2 == nil) {return nil}
         let _currentUsername = _tempCurrentUsername2!
         var _userId: Int? = nil
         do {
@@ -359,10 +326,7 @@ struct ContentView: SwiftUI.View
             _userId = nil
         }
         let _tempSetFileURL = UserSession.getSetURL(for: set.name)
-        if !(_tempSetFileURL == nil)
-        {
-            return nil
-        }
+        if !(_tempSetFileURL == nil) {return nil}
         let _setFileURL = _tempSetFileURL!
         let _loadedCards = MarkupParser.loadFlashcardsFromJSON(fileURL: _setFileURL)
         var _setId: Int? = nil

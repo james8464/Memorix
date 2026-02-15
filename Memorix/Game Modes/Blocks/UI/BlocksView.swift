@@ -101,16 +101,13 @@ struct BoardView: SwiftUI.View
     private func isHintCell(row: Int, col: Int) -> Bool
     {
         let _tempHint = currentHint
-        if !(_tempHint == nil)
+        if _tempHint == nil {return false}
+        let _hint = _tempHint!
+        return _hint.move.block.cells.contains
         {
-            return false
-        }
-        let hint = _tempHint!
-        return hint.move.block.cells.contains
-        {
-            let targetRow = hint.move.targetRow + ($0.row - hint.move.anchorRow)
-            let targetCol = hint.move.targetCol + ($0.col - hint.move.anchorCol)
-            return targetRow == row && targetCol == col
+            let _targetRow = _hint.move.targetRow + ($0.row - _hint.move.anchorRow)
+            let _targetCol = _hint.move.targetCol + ($0.col - _hint.move.anchorCol)
+            return _targetRow == row && _targetCol == col
         }
     }
 
@@ -220,76 +217,61 @@ struct BoardView: SwiftUI.View
     private func handleBlockDrop(providers: [NSItemProvider], targetRow: Int, targetCol: Int) -> Bool
     {
         let _tempProvider = providers.first
-        if !(_tempProvider == nil)
-        {
-            return false
-        }
-        let provider = _tempProvider!
+        if _tempProvider == nil {return false}
+        let _provider = _tempProvider!
 
-        _ = provider.loadObject(ofClass: String.self)
+        _ = _provider.loadObject(ofClass: String.self)
         {
             str, _ in
-            let _tempPayload = str
-            if !(_tempPayload == nil)
-            {
-                return
-            }
-            let payload = _tempPayload!
-            let parts = payload.split(separator: ":")
-            let _tempDraggedBlockId = UUID(uuidString: String(parts[1]))
-            if !(_tempDraggedBlockId == nil)
-            {
-                return
-            }
-            let draggedBlockId = _tempDraggedBlockId!
-            let _tempDraggedSubRow = Int(parts[3])
-            if !(_tempDraggedSubRow == nil)
-            {
-                return
-            }
-            let draggedSubRow = _tempDraggedSubRow!
-            let _tempDraggedSubCol = Int(parts[4])
-            if !(_tempDraggedSubCol == nil)
-            {
-                return
-            }
-            let draggedSubCol = _tempDraggedSubCol!
-            let _tempBlockIndex = availableBlocks.firstIndex(where: { $0?.id == draggedBlockId })
-            if !(_tempBlockIndex == nil)
-            {
-                return
-            }
-            let blockIndex = _tempBlockIndex!
-            let _tempBlock = availableBlocks[blockIndex]
-            if !(_tempBlock == nil)
-            {
-                return
-            }
-            let block = _tempBlock!
-            if !(parts.count == 5)
-            {
-                return
-            }
-            if !(parts[0] == "block")
+            guard let _payload = str
+            else
             {
                 return
             }
 
-            if canPlaceBlock(block: block, targetRow: targetRow, targetCol: targetCol, draggedSubRow: draggedSubRow, draggedSubCol: draggedSubCol)
+            let _parts = _payload.split(separator: ":")
+            if _parts.count != 5 {return}
+            if _parts[0] != "block" {return}
+
+            guard let _draggedBlockId = UUID(uuidString: String(_parts[1]))
+            else
+            {
+                return
+            }
+
+            guard let _draggedSubRow = Int(_parts[3]), let _draggedSubCol = Int(_parts[4])
+            else
+            {
+                return
+            }
+
+            guard let _blockIndex = availableBlocks.firstIndex(where: { $0?.id == _draggedBlockId })
+            else
+            {
+                return
+            }
+
+            guard let _block = availableBlocks[_blockIndex]
+            else
+            {
+                return
+            }
+
+            if canPlaceBlock(block: _block, targetRow: targetRow, targetCol: targetCol, draggedSubRow: _draggedSubRow, draggedSubCol: _draggedSubCol)
             {
                 DispatchQueue.main.async
                 {
-                    placeBlock(block: block, targetRow: targetRow, targetCol: targetCol, draggedSubRow: draggedSubRow, draggedSubCol: draggedSubCol)
-                    block.cells.forEach
+                    placeBlock(block: _block, targetRow: targetRow, targetCol: targetCol, draggedSubRow: _draggedSubRow, draggedSubCol: _draggedSubCol)
+                    _block.cells.forEach
                     {
-                        let finalRow = targetRow + ($0.row - draggedSubRow)
-                        let finalCol = targetCol + ($0.col - draggedSubCol)
-                        placementTracker.recordPlacement(row: finalRow, col: finalCol, blockType: block.shapeType)
+                        let finalRow = targetRow + ($0.row - _draggedSubRow)
+                        let finalCol = targetCol + ($0.col - _draggedSubCol)
+                        placementTracker.recordPlacement(row: finalRow, col: finalCol, blockType: _block.shapeType)
                     }
-                    GameStateManager.shared.placePiece(block)
+                    GameStateManager.shared.placePiece(_block)
                     Sound.blockPlaced()
                     clearCompletedLines()
-                    availableBlocks[blockIndex] = nil
+                    availableBlocks[_blockIndex] = nil
                     onBlockPlaced()
                 }
             }
@@ -599,12 +581,9 @@ struct BlockHolder: SwiftUI.View {
     private func loadCardsFromSet( ) -> [ Flashcard ]
     {
         let _tempSetUrl = UserSession.getSetURL( for : set.name )
-        if !(_tempSetUrl == nil)
-        {
-            return [ ]
-        }
-        let setUrl = _tempSetUrl!
-        let _cards = MarkupParser.loadFlashcardsFromJSON( fileURL : setUrl )
+        if _tempSetUrl == nil {return [ ]}
+        let _setUrl = _tempSetUrl!
+        let _cards = MarkupParser.loadFlashcardsFromJSON( fileURL : _setUrl )
 
         // preload all media for cards
         var _allMediaPaths: [String] = []
@@ -650,12 +629,9 @@ struct BlockHolder: SwiftUI.View {
     private func displayQuestionPopup( )
     {
         let _tempQuestion = getRandomFlashcard( )
-        if !(_tempQuestion == nil)
-        {
-            return
-        }
-        let question = _tempQuestion!
-        currentQuestion = question
+        if _tempQuestion == nil {return}
+        let _question = _tempQuestion!
+        currentQuestion = _question
         userAnswer = ""
         isAnswerCorrect = nil
         isAnswerAlmost = false
@@ -674,24 +650,21 @@ struct BlockHolder: SwiftUI.View {
     private func checkAnswer( )
     {
         let _tempQuestion2 = currentQuestion
-        if !(_tempQuestion2 == nil)
-        {
-            return
-        }
-        let question = _tempQuestion2!
-        let given = userAnswer.trimmingCharacters( in : .whitespacesAndNewlines )
-	        let correct = question.plainDefinition
+        if _tempQuestion2 == nil {return}
+        let _question = _tempQuestion2!
+        let _given = userAnswer.trimmingCharacters( in : .whitespacesAndNewlines )
+	        let _correct = _question.plainDefinition
 
 	        // Use semantic similarity for answer evaluation
-	        let result = ManualEvaluator.evaluate(userAnswer: given, storedAnswers: [correct])
-	        matchResult = result
+	        let _result = ManualEvaluator.evaluate(userAnswer: _given, storedAnswers: [_correct])
+	        matchResult = _result
 
         // Handle different evaluation results
-        switch result.decision
+        switch _result.decision
         {
         case .correct:
             isAnswerCorrect = true
-            let _entry = ( question : question, isCorrect : true )
+            let _entry = ( question : _question, isCorrect : true )
             answeredQuestions.append( _entry )
             answeredQuestionsHistory.append( _entry )
             proceedWithCorrectAnswer()
@@ -707,7 +680,7 @@ struct BlockHolder: SwiftUI.View {
             isAnswerCorrect = false
             // Reset AI verification when answer is marked incorrect
             aiVerificationResult = nil
-            let _entry = ( question : question, isCorrect : false )
+            let _entry = ( question : _question, isCorrect : false )
             answeredQuestions.append( _entry )
             answeredQuestionsHistory.append( _entry )
             proceedWithIncorrectAnswer()
@@ -764,15 +737,9 @@ struct BlockHolder: SwiftUI.View {
         print( "[Blocks] Verify with AI: Starting verification" )
 
         let _tempQuestion3 = currentQuestion
-        if !(_tempQuestion3 == nil)
-        {
-            return
-        }
-        let question = _tempQuestion3!
-        if !(isAnswerCorrect == false)
-        {
-            return
-        }
+        if _tempQuestion3 == nil {return}
+        let _question = _tempQuestion3!
+        if !(isAnswerCorrect == false) {return}
 
         isVerifyingWithAI = true
 
@@ -783,37 +750,37 @@ struct BlockHolder: SwiftUI.View {
         Task
         {
             // use the correct answer
-	            let storedAnswer = question.plainDefinition
+	            let _storedAnswer = _question.plainDefinition
 
 	            // use MLX Swift for verification
-	            let result = await AIEvaluator.shared.verify(userAnswer: userAnswer, storedAnswers: [storedAnswer])
+	            let _result = await AIEvaluator.shared.verify(userAnswer: userAnswer, storedAnswers: [_storedAnswer])
 
             // Print the result
-            let resultText = result.isCorrect ? "Correct" : "Incorrect"
-            let confidenceText = String(format: "%.2f", result.confidence)
-            print( "[Blocks] Verify with AI: Result - \(resultText) (confidence: \(confidenceText))" )
+            let _resultText = _result.isCorrect ? "Correct" : "Incorrect"
+            let _confidenceText = String(format: "%.2f", _result.confidence)
+            print( "[Blocks] Verify with AI: Result - \(_resultText) (confidence: \(_confidenceText))" )
 
             await MainActor.run
             {
-                self.aiVerificationResult = result
+                self.aiVerificationResult = _result
                 self.isVerifyingWithAI = false
                 self.isDownloadingAI = false
                 self.aiDownloadProgress = 1.0
 
                 // if AI says it's correct, update the answer correctness
-                if result.isCorrect
+                if _result.isCorrect
                 {
                     self.isAnswerCorrect = true
                     // update the answered questions list
-                    if let question = self.currentQuestion
+                    if let _currentQuestion = self.currentQuestion
                     {
                         // remove the incorrect entry if it exists (compare by term and definition)
                         var index = 0
                         while index < self.answeredQuestions.count
                         {
                             let answeredQuestion = self.answeredQuestions[index]
-                            let sameTerm = answeredQuestion.question.plainTerm == question.plainTerm
-                            let sameDefinition = answeredQuestion.question.plainDefinition == question.plainDefinition
+                            let sameTerm = answeredQuestion.question.plainTerm == _currentQuestion.plainTerm
+                            let sameDefinition = answeredQuestion.question.plainDefinition == _currentQuestion.plainDefinition
                             let isIncorrect = answeredQuestion.isCorrect == false
 
                             // Check if this is the same question marked as incorrect
@@ -832,8 +799,8 @@ struct BlockHolder: SwiftUI.View {
                         while historyIndex < self.answeredQuestionsHistory.count
                         {
                             let answeredQuestion = self.answeredQuestionsHistory[historyIndex]
-                            let sameTerm = answeredQuestion.question.plainTerm == question.plainTerm
-                            let sameDefinition = answeredQuestion.question.plainDefinition == question.plainDefinition
+                            let sameTerm = answeredQuestion.question.plainTerm == _currentQuestion.plainTerm
+                            let sameDefinition = answeredQuestion.question.plainDefinition == _currentQuestion.plainDefinition
                             let isIncorrect = answeredQuestion.isCorrect == false
 
                             if sameTerm && sameDefinition && isIncorrect
@@ -846,7 +813,7 @@ struct BlockHolder: SwiftUI.View {
                             }
                         }
                         // Add the question as correct
-                        let correctAnswer = (question: question, isCorrect: true)
+                        let correctAnswer = (question: _currentQuestion, isCorrect: true)
                         self.answeredQuestions.append(correctAnswer)
                         self.answeredQuestionsHistory.append(correctAnswer)
                     }
@@ -871,10 +838,7 @@ struct BlockHolder: SwiftUI.View {
             self.isDownloadingAI = evaluator.isDownloading
 
             // only observe if actually downloading
-            if !evaluator.isDownloading && evaluator.downloadProgress >= 1.0
-            {
-                return
-            }
+            if !evaluator.isDownloading && evaluator.downloadProgress >= 1.0 {return}
 
             while isVerifyingWithAI
             {
@@ -931,17 +895,14 @@ struct BlockHolder: SwiftUI.View {
     // Handle user accepting "Almost" answer
     private func acceptAlmostAnswer() { //OBJECTIVE GM-3.6
         let _tempQuestion4 = currentQuestion
-        if !(_tempQuestion4 == nil)
-        {
-            return
-        }
-        let question = _tempQuestion4!
+        if _tempQuestion4 == nil {return}
+        let _question = _tempQuestion4!
 
         isAnswerCorrect = true
         isAnswerAlmost = true
         almostModalProcessed = true
         showAlmostModal = false
-        let _entry = (question: question, isCorrect: true)
+        let _entry = (question: _question, isCorrect: true)
         answeredQuestions.append(_entry)
         answeredQuestionsHistory.append(_entry)
 
@@ -951,18 +912,17 @@ struct BlockHolder: SwiftUI.View {
 
     // Handle user rejecting "Almost" answer
     private func rejectAlmostAnswer() { //OBJECTIVE GM-3.6
-        let _tempQuestion5 = currentQuestion
-        if !(_tempQuestion5 == nil)
+        guard let _question = currentQuestion
+        else
         {
             return
         }
-        let question = _tempQuestion5!
 
         isAnswerCorrect = false
         isAnswerAlmost = false
         almostModalProcessed = true
         showAlmostModal = false
-        let _entry = (question: question, isCorrect: false)
+        let _entry = (question: _question, isCorrect: false)
         answeredQuestions.append(_entry)
         answeredQuestionsHistory.append(_entry)
 
@@ -975,15 +935,18 @@ struct BlockHolder: SwiftUI.View {
     private func computeQuestionStats() -> (questionsCorrect: Int, questionsTotal: Int)
     {
         let _questionsTotal = answeredQuestionsHistory.count
-        let _questionsCorrect = answeredQuestionsHistory.filter { $0.isCorrect }.count
+
+        var _questionsCorrect = 0
+        for _entry in answeredQuestionsHistory
+        {
+            if _entry.isCorrect
+            {
+                _questionsCorrect += 1
+            }
+        }
+
         return (_questionsCorrect, _questionsTotal)
     }
-
-    // ensures flashcard is present in Database and returns its id
-	    private func ensureFlashcardId( for question : Flashcard ) -> Int64?
-	    {
-	        return ensureBlocksFlashcardId(question: question, database: database, setId: sessionSetId)
-	    }
 
     // commits flashcard progress to Database
 	    private func commitAnsweredQuestions( )
@@ -1007,10 +970,7 @@ struct BlockHolder: SwiftUI.View {
 	                        for cell in block.cells
 	                        {
 	                            let canPlace = canPlaceBlockAtPosition(block: block, targetRow: row, targetCol: col, anchorRow: cell.row, anchorCol: cell.col)
-	                            if canPlace
-	                            {
-	                                return true
-	                            }
+	                            if canPlace {return true}
                         }
                     }
                 }
@@ -1026,14 +986,8 @@ struct BlockHolder: SwiftUI.View {
         {
             let finalRow = targetRow + (cell.row - anchorRow)
             let finalCol = targetCol + (cell.col - anchorCol)
-            if finalRow >= 10 || finalCol >= 10 || finalRow < 0 || finalCol < 0
-            {
-                return false
-            }
-            if grid[ finalRow ][ finalCol ] != nil
-            {
-                return false
-            }
+            if finalRow >= 10 || finalCol >= 10 || finalRow < 0 || finalCol < 0 {return false}
+            if grid[ finalRow ][ finalCol ] != nil {return false}
         }
         return true
     }
@@ -1154,37 +1108,30 @@ struct BlockHolder: SwiftUI.View {
 
     private func endSession( )
     {
-        let _tempUserId = sessionUserId
-        if !(_tempUserId == nil)
+        guard let _userId = sessionUserId, let _setId = sessionSetId
+        else
         {
             return
         }
-        let userId = _tempUserId!
-        let _tempSetId = sessionSetId
-        if !(_tempSetId == nil)
-        {
-            return
-        }
-        let setId = _tempSetId!
 
         // Complete the Blocks session with current stats
-	        let currentScore = gameState.getScore()
-	        let placementJSON = placementTracker.PlacementDatatoJSON()
-	        let questionStats = computeQuestionStats()
-	        let result = blocksDAO.completeSession(userId: userId, setId: setId, finalScore: currentScore, blocksPlaced: blocksPlaced, linesCleared: linesCleared,
-	                                              hintsUsed: 3 - hintsRemaining, questionsCorrect: questionStats.questionsCorrect, questionsTotal: questionStats.questionsTotal,
-	                                              placementData: placementJSON)
+	        let _currentScore = gameState.getScore()
+	        let _placementJSON = placementTracker.PlacementDatatoJSON()
+	        let _questionStats = computeQuestionStats()
+	        let _result = blocksDAO.completeSession(userId: _userId, setId: _setId, finalScore: _currentScore, blocksPlaced: blocksPlaced, linesCleared: linesCleared,
+	                                               hintsUsed: 3 - hintsRemaining, questionsCorrect: _questionStats.questionsCorrect, questionsTotal: _questionStats.questionsTotal,
+	                                               placementData: _placementJSON)
 
-        switch result {
-        case .success(let sessionId):
-            print("[Blocks] Session ended successfully: \(sessionId)")
+        switch _result {
+        case .success(let _sessionId):
+            print("[Blocks] Session ended successfully: \(_sessionId)")
             // Update high score if this is a new record
-            if currentScore > highScore {
-                highScore = currentScore
+            if _currentScore > highScore {
+                highScore = _currentScore
                 isNewHighScore = true
             }
-        case .failure(let error):
-            print("[Blocks] Failed to end session: \(error.message)")
+        case .failure(let _error):
+            print("[Blocks] Failed to end session: \(_error.message)")
         }
 
         // Mark session as ended immediately to prevent onDisappear from duplicating work
@@ -1200,56 +1147,29 @@ struct BlockHolder: SwiftUI.View {
 
     // Helper method to commit questions in background
     private func commitAnsweredQuestionsInBackground() async {
-        guard let database = database else
+        guard let _database = database, let _userId = sessionUserId, let _setId = sessionSetId
+        else
         {
             return
         }
 
-        for (question, isCorrect) in answeredQuestions {
-            let score: Score = isCorrect ? .good : .blackout
-            let evaluation = Evaluation(score: score)
-
-	            if let flashcardId = findOrCreateFlashcard(question: question, database: database),
-	               let userId = sessionUserId
-	            {
-	                scheduler.updateProgress(database: database, for: Int(flashcardId), userId: userId, evaluation: evaluation)
-	            }
-	        }
-	    }
+        commitBlocksAnsweredQuestions(answeredQuestions: answeredQuestions, database: _database, userId: _userId, setId: _setId, scheduler: scheduler, onComplete: {})
+    }
 
     // Helper method to end session in background
 	    private func endSessionInBackground() async {
-	        let _tempUserId2 = sessionUserId
-	        if !(_tempUserId2 == nil)
+	        guard let _userId = sessionUserId, let _setId = sessionSetId, let _database = database
+	        else
 	        {
 	            return
 	        }
-	        let userId = _tempUserId2!
-	        let _tempSetId2 = sessionSetId
-	        if !(_tempSetId2 == nil)
-	        {
-	            return
-	        }
-	        let setId = _tempSetId2!
-	        let _tempDatabase = database
-	        if !(_tempDatabase == nil)
-	        {
-	            return
-	        }
-	        let database = _tempDatabase!
 
-	        GameSessionTracker.shared.endSessionWithConnection(database: database, userId: userId, setId: setId, mode: .blocks)
+	        GameSessionTracker.shared.endSessionWithConnection(database: _database, userId: _userId, setId: _setId, mode: .blocks)
 
         await MainActor.run {
             sessionEnded = true
         }
     }
-
-    // finds or creates flashcard in database
-	    private func findOrCreateFlashcard(question: Flashcard, database: Connection) -> Int64?
-	    {
-	        return findOrCreateBlocksFlashcard(question: question, setId: sessionSetId, database: database)
-	    }
 
     // MARK: - UI Components
 
@@ -1267,13 +1187,13 @@ struct BlockHolder: SwiftUI.View {
 	                    }) {
 	                        Image( systemName : "xmark" )
 	                            .font( .system( size : 16, weight : .semibold ) )
-	                            .foregroundStyle( .white )
+	                            .foregroundStyle( AppColours.primaryText )
 	                            .frame( width : 34, height : 34 )
 	                    }
                     .buttonStyle( .plain )
                     Text( set.name )
                         .font( .system( size : 24, weight : .semibold ) )
-                        .foregroundStyle( .white )
+                        .foregroundStyle( AppColours.primaryText )
                     Spacer( )
                     HStack( spacing : 12 )
                     {
@@ -1281,10 +1201,10 @@ struct BlockHolder: SwiftUI.View {
                         {
                             Text( "Score" )
                                 .font( .system( size : 12, weight : .medium ) )
-                                .foregroundStyle( .white.opacity( 0.7 ) )
+                                .foregroundStyle( AppColours.textOpacity70 )
                             Text( "\( gameState.getScore( ) )" )
                                 .font( .system( size : 18, weight : .semibold ) )
-                                .foregroundStyle( .white )
+                                .foregroundStyle( AppColours.primaryText )
                         }
                         .padding( .vertical, 6 )
                         .padding( .horizontal, 10 )
@@ -1298,17 +1218,14 @@ struct BlockHolder: SwiftUI.View {
                         {
                             Text( "High Score" )
                                 .font( .system( size : 12, weight : .medium ) )
-                                .foregroundStyle( .white.opacity( 0.7 ) )
+                                .foregroundStyle( AppColours.textOpacity70 )
                             Text( "\( highScore )" )
                                 .font( .system( size : 18, weight : .semibold ) )
                                 .foregroundStyle({
-                                    if highScore > 0
-                                    {
-                                        return AppColours.successColor
-                                    }
+                                    if highScore > 0 {return AppColours.successColor}
                                     else
                                     {
-                                        return .white.opacity(0.6)
+                                        return AppColours.textOpacity60
                                     }
                                 }())
                         }
@@ -1335,10 +1252,7 @@ struct BlockHolder: SwiftUI.View {
                     .padding( .vertical, 6 )
                     .background(
                         ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)                            .fill({
-                                if hintsRemaining == 0
-                                {
-                                    return AppColours.subtleText.opacity(0.2)
-                                }
+                                if hintsRemaining == 0 {return AppColours.subtleText.opacity(0.2)}
                                 else
                                 {
                                     return AppColours.accentColor.opacity(0.2)
@@ -1347,10 +1261,7 @@ struct BlockHolder: SwiftUI.View {
                     )
                     .overlay(
                         ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)                            .stroke({
-                                if hintsRemaining == 0
-                                {
-                                    return AppColours.subtleText
-                                }
+                                if hintsRemaining == 0 {return AppColours.subtleText}
                                 else
                                 {
                                     return AppColours.accentColor
@@ -1359,10 +1270,7 @@ struct BlockHolder: SwiftUI.View {
                     )
                     .disabled( hintsRemaining == 0 || currentHint != nil )
                     .opacity({
-                        if hintsRemaining == 0
-                        {
-                            return 0.4
-                        }
+                        if hintsRemaining == 0 {return 0.4}
                         else
                         {
                             return 1.0
@@ -1691,10 +1599,7 @@ struct BlockHolder: SwiftUI.View {
                                     HStack( spacing : 6 )
                                     {
 	                                        Image(systemName: {
-	                                                if isCorrect
-	                                                {
-	                                                    return "checkmark.circle.fill"
-                                                }
+	                                                if isCorrect {return "checkmark.circle.fill"}
                                                 else
                                                 {
                                                     return "xmark.circle.fill"
@@ -1702,10 +1607,7 @@ struct BlockHolder: SwiftUI.View {
 	                                            }())
                                             .font( .caption.weight( .semibold ) )
                                             .foregroundStyle({
-                                                if isCorrect && isAnswerAlmost
-                                                {
-                                                    return Color.orange
-                                                }
+                                                if isCorrect && isAnswerAlmost {return Color.orange}
                                                 else if isCorrect
                                                 {
                                                     return AppColours.successColor
@@ -1716,10 +1618,7 @@ struct BlockHolder: SwiftUI.View {
                                                 }
                                             }())
                                         Text({
-                                            if isCorrect && isAnswerAlmost
-                                            {
-                                                return "Close enough"
-                                            }
+                                            if isCorrect && isAnswerAlmost {return "Close enough"}
                                             else if isCorrect
                                             {
                                                 return "Correct!"
@@ -1731,10 +1630,7 @@ struct BlockHolder: SwiftUI.View {
                                         }())
                                             .font( .caption.weight( .medium ) )
                                             .foregroundStyle({
-                                                if isCorrect && isAnswerAlmost
-                                                {
-                                                    return Color.orange
-                                                }
+                                                if isCorrect && isAnswerAlmost {return Color.orange}
                                                 else if isCorrect
                                                 {
                                                     return AppColours.successColor
@@ -1771,10 +1667,7 @@ struct BlockHolder: SwiftUI.View {
                                                         Image( systemName : "sparkles" )
                                                     }
                                                     Text({
-                                                        if isVerifyingWithAI
-                                                        {
-                                                            return "Verifying..."
-                                                        }
+                                                        if isVerifyingWithAI {return "Verifying..."}
                                                         else
                                                         {
                                                             return "Verify with AI"
@@ -1827,20 +1720,14 @@ struct BlockHolder: SwiftUI.View {
                                             HStack
                                             {
                                                 Image( systemName: {
-                                                    if aiResult.isCorrect
-                                                    {
-                                                        return "checkmark.circle.fill"
-                                                    }
+                                                    if aiResult.isCorrect {return "checkmark.circle.fill"}
                                                     else
                                                     {
                                                         return "xmark.circle.fill"
                                                     }
                                                 }() )
                                                     .foregroundStyle({
-                                                        if aiResult.isCorrect
-                                                        {
-                                                            return AppColours.successColor
-                                                        }
+                                                        if aiResult.isCorrect {return AppColours.successColor}
                                                         else
                                                         {
                                                             return AppColours.errorColor
@@ -1849,10 +1736,7 @@ struct BlockHolder: SwiftUI.View {
                                                 VStack( alignment : .leading, spacing : 4 )
                                                 {
                                                     Text({
-                                                        if aiResult.isCorrect
-                                                        {
-                                                            return "AI Verification: Correct"
-                                                        }
+                                                        if aiResult.isCorrect {return "AI Verification: Correct"}
                                                         else
                                                         {
                                                             return "AI Verification: Incorrect"
@@ -1860,10 +1744,7 @@ struct BlockHolder: SwiftUI.View {
                                                     }())
                                                         .font( .system( size : 14, weight : .semibold ) )
                                                         .foregroundStyle({
-                                                            if aiResult.isCorrect
-                                                            {
-                                                                return AppColours.successColor
-                                                            }
+                                                            if aiResult.isCorrect {return AppColours.successColor}
                                                             else
                                                             {
                                                                 return AppColours.errorColor
@@ -1879,10 +1760,7 @@ struct BlockHolder: SwiftUI.View {
                                             .padding( .vertical, 8 )
                                             .background(
                                                 ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                                                    .fill({
-                                                        if aiResult.isCorrect
-                                                        {
-                                                            return AppColours.successColor.opacity(0.1)
-                                                        }
+                                                        if aiResult.isCorrect {return AppColours.successColor.opacity(0.1)}
                                                         else
                                                         {
                                                             return AppColours.errorColor.opacity(0.1)
@@ -1953,10 +1831,7 @@ struct BlockHolder: SwiftUI.View {
                                 .buttonStyle( .plain )
                                 .disabled( isWaitingForDelay )
                                 .opacity({
-                                    if isWaitingForDelay
-                                    {
-                                        return 0.6
-                                    }
+                                    if isWaitingForDelay {return 0.6}
                                     else
                                     {
                                         return 1.0
@@ -1990,20 +1865,14 @@ struct BlockHolder: SwiftUI.View {
     private var answerFieldBackgroundColor : Color
     {
         let _tempIsCorrect = isAnswerCorrect
-        if !(_tempIsCorrect == nil)
-        {
-            return AppColours.inputBackground
-        }
+        if _tempIsCorrect == nil {return AppColours.inputBackground}
         let isCorrect = _tempIsCorrect!
 
         if isCorrect && isAnswerAlmost {
             return Color.orange.opacity(0.15)
         }
 
-        if isCorrect
-        {
-            return AppColours.successBackground
-        }
+        if isCorrect {return AppColours.successBackground}
         else
         {
             return AppColours.errorBackground
@@ -2015,10 +1884,7 @@ struct BlockHolder: SwiftUI.View {
     private var answerFieldBorderColor : Color
     {
         let _tempIsCorrect2 = isAnswerCorrect
-        if !(_tempIsCorrect2 == nil)
-        {
-            return AppColours.subtleText
-        }
+        if _tempIsCorrect2 == nil {return AppColours.subtleText}
         let isCorrect = _tempIsCorrect2!
 
         if isCorrect && isAnswerAlmost {
@@ -2026,10 +1892,7 @@ struct BlockHolder: SwiftUI.View {
         }
 
 
-        if isCorrect
-        {
-            return AppColours.successColor
-        }
+        if isCorrect {return AppColours.successColor}
         else
         {
             return AppColours.errorColor
@@ -2041,20 +1904,14 @@ struct BlockHolder: SwiftUI.View {
     private var submitButtonBackgroundColor : Color
     {
         let _tempIsCorrect3 = isAnswerCorrect
-        if !(_tempIsCorrect3 == nil)
-        {
-            return AppColours.buttonBackground
-        }
+        if _tempIsCorrect3 == nil {return AppColours.buttonBackground}
         let isCorrect = _tempIsCorrect3!
 
         if isCorrect && isAnswerAlmost {
             return Color.orange.opacity(0.8)
         }
 
-        if isCorrect
-        {
-            return AppColours.successBorder
-        }
+        if isCorrect {return AppColours.successBorder}
         else
         {
             return AppColours.errorBorder
@@ -2072,10 +1929,7 @@ struct BlockHolder: SwiftUI.View {
     {
         if isWaitingForDelay
         {
-            if isAnswerCorrect == true
-            {
-                return "checkmark.circle.fill"
-            }
+            if isAnswerCorrect == true {return "checkmark.circle.fill"}
             else
             {
                 return "paperplane.fill"
@@ -2083,16 +1937,10 @@ struct BlockHolder: SwiftUI.View {
         }
 
         let _tempIsCorrect4 = isAnswerCorrect
-        if !(_tempIsCorrect4 == nil)
-        {
-            return "paperplane.fill"
-        }
+        if _tempIsCorrect4 == nil {return "paperplane.fill"}
         let isCorrect = _tempIsCorrect4!
 
-        if isCorrect
-        {
-            return "checkmark.circle.fill"
-        }
+        if isCorrect {return "checkmark.circle.fill"}
         else
         {
             return "paperplane.fill"
@@ -2203,14 +2051,14 @@ struct BlockHolder: SwiftUI.View {
                     // Accept button
                     Button(action: { acceptAlmostAnswer() })
                     {
-                        HStack(spacing: 8)
-                        {
-                            Image(systemName: "checkmark.circle.fill")
-                                .font(.system(size: 16, weight: .semibold))
-                            Text("Accept as Correct")
-                                .font(.body.weight(.semibold))
-                        }
-                        .foregroundStyle(.white)
+                    HStack(spacing: 8)
+                    {
+                        Image(systemName: "checkmark.circle.fill")
+                            .font(.system(size: 16, weight: .semibold))
+                        Text("Accept as Correct")
+                            .font(.body.weight(.semibold))
+                    }
+                    .foregroundStyle(AppColours.actionText)
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 14)
                         .background(
@@ -2222,14 +2070,14 @@ struct BlockHolder: SwiftUI.View {
                     // Reject button
                     Button(action: { rejectAlmostAnswer() })
                     {
-                        HStack(spacing: 8)
-                        {
-                            Image(systemName: "xmark.circle.fill")
-                                .font(.system(size: 16, weight: .semibold))
-                            Text("This is Wrong")
-                                .font(.body.weight(.semibold))
-                        }
-                        .foregroundStyle(.white)
+                    HStack(spacing: 8)
+                    {
+                        Image(systemName: "xmark.circle.fill")
+                            .font(.system(size: 16, weight: .semibold))
+                        Text("This is Wrong")
+                            .font(.body.weight(.semibold))
+                    }
+                    .foregroundStyle(AppColours.actionText)
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 14)
                         .background(

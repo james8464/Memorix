@@ -138,7 +138,7 @@ struct SettingsView: SwiftUI.View
                         .overlay(
                             Image(systemName: "camera.fill")
                                 .font(.system(size: 20))
-                                .foregroundStyle(.white)
+                                .foregroundStyle(AppColours.actionText)
                         )
                         .opacity(0.8)
                 }
@@ -944,7 +944,7 @@ struct PasswordChangeSheet: SwiftUI.View
                         {
                             Text("Change")
                                 .font(.body.weight(.semibold))
-                                .foregroundStyle(.white)
+                                .foregroundStyle(AppColours.actionText)
                                 .padding(.horizontal, 20)
                                 .padding(.vertical, 12)
                                 .background(
@@ -990,44 +990,26 @@ struct PasswordChangeSheet: SwiftUI.View
     
     private var currentPasswordBorderColor: Color
     {
-        if currentPassword.isEmpty
-        {
-            return AppColours.borderColor
-        }
+        if currentPassword.isEmpty {return AppColours.borderColor}
         
-        if currentPasswordValid
-        {
-            return AppColours.statusGreen
-        }
+        if currentPasswordValid {return AppColours.statusGreen}
         
-        if currentPasswordChecked
-        {
-            return AppColours.errorColor
-        }
+        if currentPasswordChecked {return AppColours.errorColor}
         
         return AppColours.borderColor
     }
     
     private var newPasswordBorderColor: Color
     {
-        if newPassword.isEmpty
-        {
-            return AppColours.borderColor
-        }
+        if newPassword.isEmpty {return AppColours.borderColor}
         
         if let _result = passwordValidation
         {
             let _ratio = Double(_result.score) / Double(_result.maxScore)
             
-            if _result.passed
-            {
-                return AppColours.successColor
-            }
+            if _result.passed {return AppColours.successColor}
             
-            if _ratio >= 0.6
-            {
-                return AppColours.statusYellow
-            }
+            if _ratio >= 0.6 {return AppColours.statusYellow}
             
             return AppColours.errorColor
         }
@@ -1037,34 +1019,22 @@ struct PasswordChangeSheet: SwiftUI.View
     
     private var confirmPasswordBorderColor: Color
     {
-        if confirmPassword.isEmpty
-        {
-            return AppColours.borderColor
-        }
+        if confirmPassword.isEmpty {return AppColours.borderColor}
         
-        if newPassword == confirmPassword && !newPassword.isEmpty
-        {
-            return AppColours.statusGreen
-        }
+        if newPassword == confirmPassword && !newPassword.isEmpty {return AppColours.statusGreen}
         
         return AppColours.errorColor
     }
     
     private var primaryButtonBackgroundColor: Color
     {
-        if isChanging
-        {
-            return AppColours.tertiaryText.opacity(0.3)
-        }
+        if isChanging {return AppColours.tertiaryText.opacity(0.3)}
         return AppColours.accentColor
     }
     
     private var passwordIssuesCount: Int
     {
-        if let _result = passwordValidation, !newPassword.isEmpty
-        {
-            return _result.passed ? 0 : _result.failedMessages.count
-        }
+        if let _result = passwordValidation, !newPassword.isEmpty {return _result.passed ? 0 : _result.failedMessages.count}
         return 0
     }
     
@@ -1430,7 +1400,7 @@ struct UsernameChangeSheet: SwiftUI.View
                         {
                             Text("Change")
                                 .font(.body.weight(.semibold))
-                                .foregroundStyle(.white)
+                                .foregroundStyle(AppColours.actionText)
                                 .frame(maxWidth: .infinity)
                                 .padding(.vertical, 12)
                                 .background(
@@ -1479,17 +1449,11 @@ struct UsernameChangeSheet: SwiftUI.View
     
     private var usernameBorderColor: Color
     {
-        if newUsername.isEmpty
-        {
-            return AppColours.borderColor
-        }
+        if newUsername.isEmpty {return AppColours.borderColor}
         
         if let _result = usernameValidation
         {
-            if _result.isValid
-            {
-                return AppColours.statusGreen
-            }
+            if _result.isValid {return AppColours.statusGreen}
             else
             {
                 return AppColours.errorColor
@@ -1501,10 +1465,7 @@ struct UsernameChangeSheet: SwiftUI.View
     
     private var primaryButtonBackgroundColor: Color
     {
-        if isChanging
-        {
-            return AppColours.tertiaryText.opacity(0.3)
-        }
+        if isChanging {return AppColours.tertiaryText.opacity(0.3)}
         return AppColours.accentColor
     }
     

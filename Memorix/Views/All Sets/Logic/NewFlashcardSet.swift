@@ -36,10 +36,7 @@ extension AllSetsActions
         default:
             _parentUrl = nil
         }
-        if _parentUrl == nil
-        {
-            return
-        }
+        if _parentUrl == nil {return}
         let _alert = NSAlert()
         _alert.alertStyle = NSAlert.Style.informational
         _alert.messageText = "New Flashcard Set"
@@ -51,10 +48,7 @@ extension AllSetsActions
         _alert.accessoryView = _textField
         NSApp.activate(ignoringOtherApps: true)
         let _response = _alert.runModal()
-        if _response != NSApplication.ModalResponse.alertFirstButtonReturn
-        {
-            return
-        }
+        if _response != NSApplication.ModalResponse.alertFirstButtonReturn {return}
         let _enteredName = _textField.stringValue.trimmingCharacters(in: CharacterSet.whitespacesAndNewlines)
         if AllSetsActions.nsf_isValidSetName(_enteredName) == false
         {
@@ -93,18 +87,12 @@ fileprivate extension AllSetsActions
     // builds nsf find folder url
     static func nsf_findFolderURL(named name: String, under root: URL) -> URL?
     {
-        if root.lastPathComponent == name
-        {
-            return root
-        }
+        if root.lastPathComponent == name {return root}
         let _fm = FileManager.default
         let _keys: Set<URLResourceKey> = [.isDirectoryKey]
         let _keyArray = Array(_keys)
         let _enumerator = _fm.enumerator(at: root, includingPropertiesForKeys: _keyArray, options: [.skipsHiddenFiles, .skipsPackageDescendants])
-        if _enumerator == nil
-        {
-            return nil
-        }
+        if _enumerator == nil {return nil}
         for _item in _enumerator!
         {
             if let _url = _item as? URL
@@ -152,26 +140,11 @@ fileprivate extension AllSetsActions
     {
         let _trimmed = name
             .trimmingCharacters(in: CharacterSet.whitespacesAndNewlines)
-        if _trimmed.isEmpty
-        {
-            return false
-        }
-        if _trimmed.contains("/")
-        {
-            return false
-        }
-        if _trimmed.contains(":")
-        {
-            return false
-        }
-        if _trimmed == "."
-        {
-            return false
-        }
-        if _trimmed == ".."
-        {
-            return false
-        }
+        if _trimmed.isEmpty {return false}
+        if _trimmed.contains("/") {return false}
+        if _trimmed.contains(":") {return false}
+        if _trimmed == "." {return false}
+        if _trimmed == ".." {return false}
         return true
     }
 
@@ -196,18 +169,14 @@ fileprivate extension AllSetsActions
         {
             let _prefix = _uComps.prefix(_rComps.count)
             var _isEqual = true
-            for (_a, _b) in zip(_prefix, _rComps)
+            for (_a, _b) in zip(_prefix, _rComps) where _isEqual
             {
                 if _a != _b
                 {
                     _isEqual = false
-                    break
                 }
             }
-            if _isEqual
-            {
-                return Array(_uComps.dropFirst(_rComps.count))
-            }
+            if _isEqual {return Array(_uComps.dropFirst(_rComps.count))}
         }
         return []
     }

@@ -338,10 +338,7 @@ struct HeatMapView: SwiftUI.View
 
         let _isLight = colorScheme == .light
 
-        if intensity < 0.15
-        {
-            return _isLight ? Color(red: 0.0, green: 0.48, blue: 1.0).opacity(0.15) : Color(red: 0.0, green: 0.48, blue: 1.0).opacity(0.25)
-        }
+        if intensity < 0.15 {return _isLight ? Color(red: 0.0, green: 0.48, blue: 1.0).opacity(0.15) : Color(red: 0.0, green: 0.48, blue: 1.0).opacity(0.25)}
         else if intensity < 0.3
         {
             return _isLight ? Color(red: 0.0, green: 0.65, blue: 0.9).opacity(0.25) : Color(red: 0.0, green: 0.65, blue: 0.9).opacity(0.35)

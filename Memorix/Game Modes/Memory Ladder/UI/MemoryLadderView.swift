@@ -555,7 +555,7 @@ extension MemoryLadder
                 {
                     Text("\(level.id)")
                         .font(.system(size: 16, weight: .semibold, design: .rounded))
-                        .foregroundColor(_isCurrent ? .white : AppColours.primaryText)
+                        .foregroundColor(_isCurrent ? AppColours.actionText : AppColours.primaryText)
                 }
                 else
                 {
@@ -672,7 +672,7 @@ extension MemoryLadder
                         Text("Start Round")
                             .font(.body.weight(.semibold))
                     }
-                    .foregroundStyle(.white)
+                    .foregroundStyle(AppColours.actionText)
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 12)
                     .background(ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                            .fill(AppColours.accentColor))
@@ -972,10 +972,7 @@ extension MemoryLadder
         {
             if _selectedIndex == index
             {
-                if isAnswerCorrect == true
-                {
-                    return AppColours.correctAnswerBackground
-                }
+                if isAnswerCorrect == true {return AppColours.correctAnswerBackground}
                 else
                 {
                     return AppColours.incorrectAnswerBackground
@@ -988,10 +985,7 @@ extension MemoryLadder
                 {
                     let _isCorrectOption = answerOptions.indices.contains(index) &&
                                         answerOptions[index] == _currentCard.flashcard.definition
-                    if _isCorrectOption
-                    {
-                        return AppColours.correctAnswerBackground
-                    }
+                    if _isCorrectOption {return AppColours.correctAnswerBackground}
                 }
                 return AppColours.defaultAnswerBackground
             }
@@ -1003,10 +997,7 @@ extension MemoryLadder
     {
         if let _selectedIndex = selectedAnswerIndex
         {
-            if _selectedIndex == index
-            {
-                return 1.0
-            }
+            if _selectedIndex == index {return 1.0}
             else
             {
                 return 0.55
@@ -1044,7 +1035,7 @@ extension MemoryLadder
         func makeBody(configuration: Configuration) -> some View
         {
             configuration.label
-                .foregroundStyle(.white)
+                .foregroundStyle(AppColours.actionText)
                 .padding(.vertical, 12)
                 .padding(.horizontal, 16)
                 .background(ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                        .fill(AppColours.accentColor))

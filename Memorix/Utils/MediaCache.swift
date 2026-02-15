@@ -41,10 +41,7 @@ class MediaCache
         {
             for _path in _limitedPaths
             {
-                if _path.isEmpty
-                {
-                    continue
-                }
+                if _path.isEmpty {continue}
                 self.loadingPaths.insert(_path)
             }
         }

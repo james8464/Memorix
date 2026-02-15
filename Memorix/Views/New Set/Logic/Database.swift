@@ -167,16 +167,10 @@ extension NewSetViewModel //OBJECTIVE FC-1.1
             }
 
             let _userId = self.resolveUserId(_database, username: _username)
-            if _userId == 0
-            {
-                return
-            }
+            if _userId == 0 {return}
 
             let _setId = self.resolveSetId(_database, userId: _userId, filePath: _setURL.path)
-	            if _setId == 0
-	            {
-	                return
-	            }
+	            if _setId == 0 {return}
 
 	            // queries for the average difficulty
 	            let _sql =
@@ -252,16 +246,10 @@ extension NewSetViewModel //OBJECTIVE FC-1.1
             }
 
             let _userId = self.resolveUserId(_database, username: _username)
-            if _userId == 0
-            {
-                return
-            }
+            if _userId == 0 {return}
 
             let _setId = self.resolveSetId(_database, userId: _userId, filePath: _setURL.path)
-            if _setId == 0
-            {
-                return
-            }
+            if _setId == 0 {return}
 
             // collects totals per mode
             var _counts: [String: Int] = [:]
@@ -315,10 +303,7 @@ extension NewSetViewModel //OBJECTIVE FC-1.1
     {
         // ensures the database exists
         let _dbReady = try? DatabaseManager.checkIfDatabaseExists()
-        if _dbReady == nil
-        {
-            return nil
-        }
+        if _dbReady == nil {return nil}
 
         // opens the connection
         guard let _database = try? Connection(DatabaseManager.databaseURL.path) else

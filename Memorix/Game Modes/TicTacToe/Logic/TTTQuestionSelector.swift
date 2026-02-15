@@ -431,99 +431,79 @@ class TTTQuestionSelector
         for _row in 0..<_size
         {
             var _rowComplete = true
-            for _col in 0..<_size
+            for _col in 0..<_size where _rowComplete
             {
                 if case .occupied(let _p) = board[_row][_col]
                 {
                     if _p != player
                     {
                         _rowComplete = false
-                        break
                     }
                 }
                 else
                 {
                     _rowComplete = false
-                    break
                 }
             }
-            if _rowComplete
-            {
-                return true
-            }
+            if _rowComplete {return true}
         }
 
         // check columns
         for _col in 0..<_size
         {
             var _colComplete = true
-            for _row in 0..<_size
+            for _row in 0..<_size where _colComplete
             {
                 if case .occupied(let _p) = board[_row][_col]
                 {
                     if _p != player
                     {
                         _colComplete = false
-                        break
                     }
                 }
                 else
                 {
                     _colComplete = false
-                    break
                 }
             }
-            if _colComplete
-            {
-                return true
-            }
+            if _colComplete {return true}
         }
 
         // check main diagonal
         var _diagComplete = true
-        for _i in 0..<_size
+        for _i in 0..<_size where _diagComplete
         {
             if case .occupied(let _p) = board[_i][_i]
             {
                 if _p != player
                 {
                     _diagComplete = false
-                    break
                 }
             }
             else
             {
                 _diagComplete = false
-                break
             }
         }
-        if _diagComplete
-        {
-            return true
-        }
+        if _diagComplete {return true}
 
         // check anti-diagonal
         var _antiDiagComplete = true
-        for _i in 0..<_size
+        for _i in 0..<_size where _antiDiagComplete
         {
             if case .occupied(let _p) = board[_i][_size - 1 - _i]
             {
                 if _p != player
                 {
                     _antiDiagComplete = false
-                    break
                 }
             }
             else
             {
                 _antiDiagComplete = false
-                break
             }
         }
-        if _antiDiagComplete
-        {
-            return true
-        }
+        if _antiDiagComplete {return true}
 
         return false
     }

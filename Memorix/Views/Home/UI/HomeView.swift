@@ -629,10 +629,7 @@ struct HomeView: View //OBJECTIVE ST-4.1
     
     private func formatNumber(_ number: Int) -> String
     {
-        if number >= 1000000
-        {
-            return String(format: "%.1fM", Double(number) / 1000000.0)
-        }
+        if number >= 1000000 {return String(format: "%.1fM", Double(number) / 1000000.0)}
         else if number >= 1000
         {
             return String(format: "%.1fK", Double(number) / 1000.0)
@@ -649,10 +646,7 @@ struct HomeView: View //OBJECTIVE ST-4.1
         {
             let _hours = minutes / 60
             let _mins = minutes % 60
-            if _mins == 0
-            {
-                return "\(_hours)h"
-            }
+            if _mins == 0 {return "\(_hours)h"}
             else
             {
                 return "\(_hours)h \(_mins)m"

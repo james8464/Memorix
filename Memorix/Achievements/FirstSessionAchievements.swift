@@ -90,10 +90,7 @@ final class FirstSessionAchievements: AchievementEvaluator //OBJECTIVE AC-5.1
             }
         }
 
-        if _achievementId == 0
-        {
-            return false
-        }
+        if _achievementId == 0 {return false}
 
         let _checkUserSQL =
             """

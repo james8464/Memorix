@@ -116,10 +116,7 @@ public final class StreakTracker
     // calculate consecutive day streak
     private func calculateConsecutiveDays(from activeDays: Set<String>) -> Int //OBJECTIVE SK-1.1
     {
-        if activeDays.isEmpty
-        {
-            return 0
-        }
+        if activeDays.isEmpty {return 0}
 
         // prepares date parsing and calendar tools
         let _formatter = DateFormatter()
@@ -169,13 +166,8 @@ public final class StreakTracker
             }
         }
 
-        for _sessionDate in _dates
+        for _sessionDate in _dates where _isConsecutive
         {
-            if !_isConsecutive
-            {
-                break
-            }
-
             let _isSameDay = _calendar.isDate(_sessionDate, inSameDayAs: _expectedDate)
             if _isSameDay
             {

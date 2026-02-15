@@ -4,13 +4,15 @@ import SQLite
 // loads blocks summary
 func loadBlocksSummary(userId: Int, setId: Int, blocksPlaced: Int, linesCleared: Int, finalScore: Int, onComplete: @escaping (BlocksSummary) -> Void) //OBJECTIVE GM-3.1
 {
+    let _fallbackSummary = BlocksSummary(totalBlocksPlaced: blocksPlaced, totalLinesCleared: linesCleared, finalScore: finalScore, sessionsCountBlocks: 0, avgTimeTakenBlocks: 0.0)
+
     do
     {
         _ = try DatabaseManager.checkIfDatabaseExists()
     }
     catch
     {
-        onComplete(BlocksSummary(totalBlocksPlaced: blocksPlaced, totalLinesCleared: linesCleared, finalScore: finalScore, sessionsCountBlocks: 0, avgTimeTakenBlocks: 0.0))
+        onComplete(_fallbackSummary)
         return
     }
 
@@ -19,16 +21,18 @@ func loadBlocksSummary(userId: Int, setId: Int, blocksPlaced: Int, linesCleared:
     guard let _database = try? Connection(DatabaseManager.databaseURL.path)
     else
     {
-        onComplete(BlocksSummary(totalBlocksPlaced: blocksPlaced, totalLinesCleared: linesCleared, finalScore: finalScore, sessionsCountBlocks: 0, avgTimeTakenBlocks: 0.0))
+        onComplete(_fallbackSummary)
         return
     }
 
-    do {
+    do
+    {
         _ = try _database.run("PRAGMA foreign_keys = ON;")
     }
-    catch {
-        _ = error
+    catch
+    {
     }
+
     var _sessionsCountBlocks: Int = 0
     var _averageTimeTakenBlocks: Double = 0.0
 
@@ -41,15 +45,18 @@ func loadBlocksSummary(userId: Int, setId: Int, blocksPlaced: Int, linesCleared:
         LIMIT 1;
         """
 
-    let _statement = {
-        do {
-            return Optional(try _database.prepare(_sql, userId, setId))
-        }
-        catch {
-            return nil
-        }
-    }()
-    if let _row = _statement?.makeIterator().next()
+    let _statement: Statement
+    do
+    {
+        _statement = try _database.prepare(_sql, userId, setId)
+    }
+    catch
+    {
+        onComplete(_fallbackSummary)
+        return
+    }
+
+    if let _row = _statement.makeIterator().next()
     {
         // sessions count
         if let _count = _row[0] as? Int64
@@ -75,5 +82,6 @@ func loadBlocksSummary(userId: Int, setId: Int, blocksPlaced: Int, linesCleared:
             _averageTimeTakenBlocks = Double(_average)
         }
     }
+
     onComplete(BlocksSummary(totalBlocksPlaced: blocksPlaced, totalLinesCleared: linesCleared, finalScore: finalScore, sessionsCountBlocks: _sessionsCountBlocks, avgTimeTakenBlocks: _averageTimeTakenBlocks))
 }

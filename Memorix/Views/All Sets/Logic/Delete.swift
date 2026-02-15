@@ -417,10 +417,7 @@ extension AllSetsActions
         // verify the path exists and is a directory
         let _fileManager = FileManager.default
         var _isDirectory: ObjCBool = false
-        if _fileManager.fileExists(atPath: _currentURL.path, isDirectory: &_isDirectory) && _isDirectory.boolValue
-        {
-            return _currentURL
-        }
+        if _fileManager.fileExists(atPath: _currentURL.path, isDirectory: &_isDirectory) && _isDirectory.boolValue {return _currentURL}
         
         return nil
     }
@@ -458,10 +455,7 @@ extension AllSetsActions
         
         // verify the file exists
         let _fileManager = FileManager.default
-        if _fileManager.fileExists(atPath: _setURL.path)
-        {
-            return _setURL
-        }
+        if _fileManager.fileExists(atPath: _setURL.path) {return _setURL}
         else
         {
             return nil
@@ -476,10 +470,7 @@ extension AllSetsActions
         // first check if it's a direct child of root
         let _directPath = root.appendingPathComponent(folderName, isDirectory: true)
         var _isDirectory: ObjCBool = false
-        if _fileManager.fileExists(atPath: _directPath.path, isDirectory: &_isDirectory) && _isDirectory.boolValue
-        {
-            return _directPath
-        }
+        if _fileManager.fileExists(atPath: _directPath.path, isDirectory: &_isDirectory) && _isDirectory.boolValue {return _directPath}
         
         // if not found as direct child, search recursively
         return findFolderRecursively(named: folderName, in: root)
@@ -506,10 +497,7 @@ extension AllSetsActions
                     }
                     
                     // recursively search in subdirectories
-                    if let _found = findFolderRecursively(named: folderName, in: _item)
-                    {
-                        return _found
-                    }
+                    if let _found = findFolderRecursively(named: folderName, in: _item) {return _found}
                 }
             }
         }
@@ -590,10 +578,7 @@ extension AllSetsActions
             {
                 // skip userSettings
                 let _itemName = _url.lastPathComponent
-                if _itemName.lowercased() == "usersettings" || _itemName.lowercased() == "usersettings.json"
-                {
-                    continue
-                }
+                if _itemName.lowercased() == "usersettings" || _itemName.lowercased() == "usersettings.json" {continue}
                 
                 var _isDir = false
                 do
@@ -646,10 +631,7 @@ extension AllSetsActions
 
 	        if let _row = (try? _database.prepare(_sql, username))?.makeIterator().next()
 	        {
-	            if let _id = _row[0] as? Int64
-	            {
-                return Int(_id)
-            }
+	            if let _id = _row[0] as? Int64 {return Int(_id)}
             else if let _id = _row[0] as? Int
             {
                 return _id
@@ -681,10 +663,7 @@ extension AllSetsActions
 	        var _parent: Int? = nil
 	        for _name in components
 	        {
-	            if _name.isEmpty
-	            {
-	                continue
-	            }
+	            if _name.isEmpty {continue}
 	            let _sql: String
 	            if _parent == nil
 	            {
@@ -1351,10 +1330,7 @@ extension AllSetsActions
 	        // find the one matching user_id, type, and name
 	        for _childId in _childIds
 	        {
-	            if (try? _database.prepare(_sqlSelectMatchingNode, _childId, userId, type, name))?.makeIterator().next() != nil
-	            {
-	                return _childId
-	            }
+	            if (try? _database.prepare(_sqlSelectMatchingNode, _childId, userId, type, name))?.makeIterator().next() != nil {return _childId}
 	        }
         
         return nil

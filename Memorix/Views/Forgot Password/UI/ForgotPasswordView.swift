@@ -54,10 +54,7 @@ struct ForgotPasswordView: View //OBJECTIVE UA-3.1
 
     private var passwordBorderColor: Color
     {
-        if viewModel.newPassword.isEmpty
-        {
-            return AppColours.cardBackgroundStrong
-        }
+        if viewModel.newPassword.isEmpty {return AppColours.cardBackgroundStrong}
 
         guard let _result = viewModel.passwordValidation else
         {
@@ -66,30 +63,18 @@ struct ForgotPasswordView: View //OBJECTIVE UA-3.1
 
         let _ratio = Double(_result.score) / Double(_result.maxScore)
 
-        if _result.passed
-        {
-            return AppColours.successColor
-        }
+        if _result.passed {return AppColours.successColor}
 
-        if _ratio >= 0.6
-        {
-            return AppColours.statusYellow
-        }
+        if _ratio >= 0.6 {return AppColours.statusYellow}
 
         return AppColours.errorColor
     }
 
     private var confirmBorderColor: Color
     {
-        if viewModel.passwordsMatch
-        {
-            return AppColours.statusGreen
-        }
+        if viewModel.passwordsMatch {return AppColours.statusGreen}
 
-        if focusedField == .confirm && !viewModel.confirmPassword.isEmpty
-        {
-            return AppColours.statusRed
-        }
+        if focusedField == .confirm && !viewModel.confirmPassword.isEmpty {return AppColours.statusRed}
 
         return AppColours.cardBackgroundStrong
     }

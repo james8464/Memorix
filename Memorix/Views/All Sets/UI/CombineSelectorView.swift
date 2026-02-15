@@ -175,15 +175,9 @@ public struct CombineSelectorView: View //OBJECTIVE FS-2.9
     {
         Binding<URL?>(get:
         {
-                if index == 0
-                {
-                    return selectionPath.first
-                }
+                if index == 0 {return selectionPath.first}
                 let _pathIndex = index
-                if _pathIndex >= 0 && _pathIndex < selectionPath.count
-                {
-                    return selectionPath[_pathIndex]
-                }
+                if _pathIndex >= 0 && _pathIndex < selectionPath.count {return selectionPath[_pathIndex]}
                 return nil
         }, set:
         { _newValue in
@@ -240,15 +234,9 @@ public struct CombineSelectorView: View //OBJECTIVE FS-2.9
             {
                 let _standardizedItem = _item.standardizedFileURL
                 let _standardizedRoot = rootURL.standardizedFileURL
-                if !_standardizedItem.path.hasPrefix(_standardizedRoot.path)
-                {
-                    continue
-                }
+                if !_standardizedItem.path.hasPrefix(_standardizedRoot.path) {continue}
 
-                if shouldHideItem(_item)
-                {
-                    continue
-                }
+                if shouldHideItem(_item) {continue}
 
                 var _isDir = false
                 do
@@ -358,10 +346,7 @@ public struct CombineSelectorView: View //OBJECTIVE FS-2.9
                                 }
                                 else
                                 {
-                                    if _item.url.standardizedFileURL == targetURL.standardizedFileURL
-                                    {
-                                        return
-                                    }
+                                    if _item.url.standardizedFileURL == targetURL.standardizedFileURL {return}
                                     selectedSet = _item.url
                                 }
                             }

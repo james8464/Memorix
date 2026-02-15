@@ -69,19 +69,13 @@ extension NewSetViewModel
         }
 
         let _now = Date()
-        if _now.timeIntervalSince(lastAutoAddTime) < 1.0
-        {
-            return false
-        }
+        if _now.timeIntervalSince(lastAutoAddTime) < 1.0 {return false}
 
         // checks that earlier cards are filled
         for _i in 0..<(drafts.count - 1)
         {
             let _draft = drafts[_i]
-            if isBlank(_draft.term) && isBlank(_draft.definition)
-            {
-                return false
-            }
+            if isBlank(_draft.term) && isBlank(_draft.definition) {return false}
         }
 
         return true
@@ -201,10 +195,7 @@ extension NewSetViewModel
             return
         }
 
-        if _fromIndex == targetIndex
-        {
-            return
-        }
+        if _fromIndex == targetIndex {return}
 
         var _to = targetIndex
         let _item = drafts.remove(at: _fromIndex)

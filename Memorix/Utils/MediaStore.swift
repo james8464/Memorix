@@ -226,10 +226,7 @@ struct MediaStore
 
         for case let _fileURL as URL in _enumerator
         {
-            if _fileURL.pathExtension.lowercased() != "json"
-            {
-                continue
-            }
+            if _fileURL.pathExtension.lowercased() != "json" {continue}
 
             // decode json file
             let _data: Data

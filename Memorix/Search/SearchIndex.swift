@@ -63,10 +63,7 @@ public final class SearchIndex
 
         // tokenises the search text
         let _tokens: [String] = tokenize(query)
-        if _tokens.isEmpty
-        {
-            return []
-        }
+        if _tokens.isEmpty {return []}
 
 
         // calculate node depths for scoring
@@ -452,10 +449,7 @@ public final class SearchIndex
     private func indexFolder(at url: URL, userId: Int32, parentNodeId: Int64?) throws -> Int64?
     {
         let _name = url.lastPathComponent
-        if _name.lowercased() == "usersettings"
-        {
-            return nil
-        }
+        if _name.lowercased() == "usersettings" {return nil}
         return try findOrCreateNodeInParent(userId: userId, type: "folder", name: _name, keywords: nil, parentId: parentNodeId)
     }
 
@@ -477,10 +471,7 @@ public final class SearchIndex
             for _item in _items
             {
                 let _itemName = _item.lastPathComponent
-                if _itemName.lowercased() == "usersettings" || _itemName.lowercased() == "usersettings.json"
-                {
-                    continue
-                }
+                if _itemName.lowercased() == "usersettings" || _itemName.lowercased() == "usersettings.json" {continue}
                 let _resourceValues = {
                     do {
                         return Optional(try _item.resourceValues(forKeys: Set(_resourceKeys)))
@@ -543,7 +534,7 @@ public final class SearchIndex
                 }
             }
             var _found: Int64? = nil
-            for _childId in _childIds
+            for _childId in _childIds where _found == nil
             {
                 let _checkNodeSQL =
                     """
@@ -565,7 +556,6 @@ public final class SearchIndex
                         {
                             _found = Int64(_id)
                         }
-                        break
                     }
                 }
             }
@@ -603,7 +593,7 @@ public final class SearchIndex
                 }
             }
             var _found: Int64? = nil
-            for _nodeId in _nodeIds
+            for _nodeId in _nodeIds where _found == nil
             {
                 let _checkChildSQL =
                     """
@@ -618,7 +608,6 @@ public final class SearchIndex
                     if _statement.makeIterator().next() == nil
                     {
                         _found = _nodeId
-                        break
                     }
                 }
             }
@@ -692,10 +681,7 @@ public final class SearchIndex
                     _current = _keywordsValue
                 }
             }
-            if _current == keywords
-            {
-                return
-            }
+            if _current == keywords {return}
         }
         let _update =
             """
@@ -735,14 +721,8 @@ public final class SearchIndex
         }
         if let _row = _statement.makeIterator().next()
         {
-            if let _id64 = _row[0] as? Int64
-            {
-                return Int32(_id64)
-            }
-            if let _id = _row[0] as? Int
-            {
-                return Int32(_id)
-            }
+            if let _id64 = _row[0] as? Int64 {return Int32(_id64)}
+            if let _id = _row[0] as? Int {return Int32(_id)}
         }
         throw NSError(domain: "SearchIndex", code: 10, userInfo: [NSLocalizedDescriptionKey: "No such user: \(username)"])
     }
@@ -808,19 +788,8 @@ public final class SearchIndex
         var _deduped: [String] = []
         for _token in _tokens
         {
-            if _token.isEmpty
-            {
-                continue
-            }
-            var _found = false
-            for _existing in _deduped
-            {
-                if _existing == _token
-                {
-                    _found = true
-                    break
-                }
-            }
+            if _token.isEmpty {continue}
+            let _found = _deduped.contains(_token)
             if !_found
             {
                 _deduped.append(_token)
@@ -859,10 +828,7 @@ public final class SearchIndex
         var _result: [String] = []
         for _word in _words
         {
-            if _word.isEmpty
-            {
-                continue
-            }
+            if _word.isEmpty {continue}
             if _word.count >= 2
             {
                 _result.append(_word)
@@ -882,24 +848,15 @@ public final class SearchIndex
     // reads an int64 value from a database row
     private func int64At(_ row: DatabaseRow, _ idx: Int) -> Int64
     {
-        if let _value = row[idx] as? Int64
-        {
-            return _value
-        }
-        if let _value = row[idx] as? Int
-        {
-            return Int64(_value)
-        }
+        if let _value = row[idx] as? Int64 {return _value}
+        if let _value = row[idx] as? Int {return Int64(_value)}
         return 0
     }
 
     // reads a string value from a database row
     private func stringAt(_ row: DatabaseRow, _ idx: Int) -> String
     {
-        if let _text = row[idx] as? String
-        {
-            return _text
-        }
+        if let _text = row[idx] as? String {return _text}
         return ""
     }
 }

@@ -105,10 +105,7 @@ final class QuizStatsViewModel: ObservableObject //OBJECTIVE ST-1.1
 
         guard let _ids = getUserIdAndSetId() else
         {
-            if isPrimingSession
-            {
-                return
-            }
+            if isPrimingSession {return}
 
             errorMessage = "No user logged in"
             analyticsData = nil

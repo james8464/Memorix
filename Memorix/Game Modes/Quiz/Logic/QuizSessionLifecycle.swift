@@ -75,10 +75,7 @@ extension QuizViewModel //OBJECTIVE GM-2.1
                         return nil
                     }
                 }()
-                if _optionalDatabase == nil
-                {
-                    return
-                }
+                if _optionalDatabase == nil {return}
                 guard let _database = _optionalDatabase
                 else
                 {
@@ -191,10 +188,7 @@ extension QuizViewModel //OBJECTIVE GM-2.1
                 return nil
             }
         }()
-        if _optionalDatabase2 == nil
-        {
-            return
-        }
+        if _optionalDatabase2 == nil {return}
         guard let _database = _optionalDatabase2
         else
         {

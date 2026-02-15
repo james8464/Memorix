@@ -13,15 +13,17 @@ func findBlocksFlashcard(term: String, definition: String, setId: Int, database:
         LIMIT 1;
         """
 
-    let _statement = {
-        do {
-            return Optional(try database.prepare(_sql, setId, term, definition))
-        }
-        catch {
-            return nil
-        }
-    }()
-    if let _row = _statement?.makeIterator().next()
+    let _statement: Statement
+    do
+    {
+        _statement = try database.prepare(_sql, setId, term, definition)
+    }
+    catch
+    {
+        return nil
+    }
+
+    if let _row = _statement.makeIterator().next()
     {
         if let _id = _row[0] as? Int64
         {

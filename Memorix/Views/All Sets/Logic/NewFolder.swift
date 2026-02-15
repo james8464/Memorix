@@ -107,10 +107,7 @@ extension AllSetsActions
     // finds a folder URL by name under a root
     private static func nf_findFolderURL(named name: String, under root: URL) -> URL?
     {
-        if root.lastPathComponent == name
-        {
-            return root
-        }
+        if root.lastPathComponent == name {return root}
         let _fm = FileManager.default
         let _keys: Set<URLResourceKey> = [.isDirectoryKey]
         guard let _enumerator = _fm.enumerator(at: root, includingPropertiesForKeys: Array(_keys), options: [.skipsHiddenFiles, .skipsPackageDescendants]) else
@@ -129,10 +126,7 @@ extension AllSetsActions
             }
             if let _values = _values
             {
-                if _values.isDirectory == true && _url.lastPathComponent == name
-                {
-                    return _url
-                }
+                if _values.isDirectory == true && _url.lastPathComponent == name {return _url}
             }
         }
         return nil
@@ -161,10 +155,7 @@ extension AllSetsActions
             {
                 if _values.isRegularFile == true
                 {
-                    if _url.deletingPathExtension().lastPathComponent == name
-                    {
-                        return _url
-                    }
+                    if _url.deletingPathExtension().lastPathComponent == name {return _url}
                 }
             }
         }
@@ -175,26 +166,11 @@ extension AllSetsActions
     private static func nf_isValidFolderName(_ name: String) -> Bool
     {
         let _trimmed = name.trimmingCharacters(in: CharacterSet.whitespacesAndNewlines)
-        if _trimmed.isEmpty
-        {
-            return false
-        }
-        if _trimmed.contains("/")
-        {
-            return false
-        }
-        if _trimmed.contains(":")
-        {
-            return false
-        }
-        if _trimmed == "."
-        {
-            return false
-        }
-        if _trimmed == ".."
-        {
-            return false
-        }
+        if _trimmed.isEmpty {return false}
+        if _trimmed.contains("/") {return false}
+        if _trimmed.contains(":") {return false}
+        if _trimmed == "." {return false}
+        if _trimmed == ".." {return false}
         return true
     }
 
@@ -246,17 +222,11 @@ extension AllSetsActions
         {
             _components.append(String(_part))
         }
-        if _components.isEmpty
-        {
-            return
-        }
+        if _components.isEmpty {return}
         var _parentId: Int? = nil
         for _name in _components
         {
-            if _name.isEmpty
-            {
-                continue
-            }
+            if _name.isEmpty {continue}
             guard let _id = nf_dbFindOrCreateFolder(userId: _userId, parentId: _parentId, name: _name, database: _database) else
             {
                 return
@@ -279,10 +249,7 @@ extension AllSetsActions
 
         if let _row = (try? _database.prepare(_sql, username))?.makeIterator().next()
         {
-            if let _id = _row[0] as? Int64
-            {
-                return Int(_id)
-            }
+            if let _id = _row[0] as? Int64 {return Int(_id)}
             else if let _id = _row[0] as? Int
             {
                 return _id
@@ -351,10 +318,7 @@ extension AllSetsActions
             }
         }
         
-        if let _id = _foundId
-        {
-            return _id
-        }
+        if let _id = _foundId {return _id}
 
         let _nextFolderIdOption = DatabaseManager.nextAvailableId(database: _database, table: "folders")
         let _nextFolderId: Int64

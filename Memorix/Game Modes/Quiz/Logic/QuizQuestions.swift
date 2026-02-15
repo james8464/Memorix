@@ -45,10 +45,7 @@ extension QuizViewModel
     // load the current question and create answer options
     func loadCurrentQuestion() //OBJECTIVE GM-2.3, GM-2.4
     {
-        if questionOrder.isEmpty
-        {
-            return
-        }
+        if questionOrder.isEmpty {return}
 
         guard currentQuestionIndex < questionOrder.count else
         {

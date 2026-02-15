@@ -131,10 +131,7 @@ public final class SM2: SpacedRepetitionAlgorithm
     // increments/resets the correct streak
     public func nextStreak(lastReview: Review = Review(), currentEvaluation: Evaluation) -> Int //OBJECTIVE SS-1.2
     {
-        if currentEvaluation.score.wasRecalled()
-        {
-            return lastReview.correctStreak + 1
-        }
+        if currentEvaluation.score.wasRecalled() {return lastReview.correctStreak + 1}
         else
         {
             return 0
@@ -152,19 +149,16 @@ public final class SM2: SpacedRepetitionAlgorithm
         let _delta = 0.1 - (_fiveMinusQ * _innerPart)
         // apply the delta to the current ease factor
         let _updated = lastReview.easeFactor + _delta
-        // clamp to the minimum ease factor
-        let _clamped = max(EaseFactors.veryDifficult, _updated)
-        return _clamped
+        // adjust to the minimum ease factor
+        let _adjusted = max(EaseFactors.veryDifficult, _updated)
+        return _adjusted
     }
 
     //  the next interval in days
     public func nextInterval(lastReview: Review = Review(), currentEvaluation: Evaluation, easeFactor: Double) -> Double
     {
         // reset interval if the card was not recalled
-        if !currentEvaluation.score.wasRecalled()
-        {
-            return 1
-        }
+        if !currentEvaluation.score.wasRecalled() {return 1}
 
         // use a base interval from the current streak
         var _interval: Double = 1.0
@@ -186,10 +180,7 @@ public final class SM2: SpacedRepetitionAlgorithm
 
         // reduce the interval when the review was late
         let _lateness = max(0.0, currentEvaluation.lateness)
-        if _lateness <= 0
-        {
-            return _interval
-        }
+        if _lateness <= 0 {return _interval}
 
         // apply a penalty based on lateness
         let _maxPenalty = _interval * 0.5

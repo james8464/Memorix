@@ -57,10 +57,7 @@ class RecordBlockPlacements
         do
         {
             let _jsonData = try JSONSerialization.data(withJSONObject: _jsonDictionary, options: [])
-            if let _jsonString = String(data: _jsonData, encoding: .utf8)
-            {
-                return _jsonString
-            }
+            if let _jsonString = String(data: _jsonData, encoding: .utf8) {return _jsonString}
             return "{}"
         }
         catch
@@ -126,7 +123,6 @@ class RecordBlockPlacements
         }
         catch
         {
-            print("Error parsing JSON: \(error)")
             return nil
         }
     }
@@ -138,10 +134,7 @@ class RecordBlockPlacements
         for (_positionKey, _data) in placements
         {
             let _components = _positionKey.split(separator: ",")
-            if _components.count != 2
-            {
-                continue
-            }
+            if _components.count != 2 {continue}
 
             guard let _row = Int(_components[0])
             else
@@ -155,10 +148,7 @@ class RecordBlockPlacements
                 continue
             }
 
-            if !(_row >= 0 && _row < 10 && _col >= 0 && _col < 10)
-            {
-                continue
-            }
+            if !(_row >= 0 && _row < 10 && _col >= 0 && _col < 10) {continue}
 
             _heatMap[_row][_col] = _data.count
         }
@@ -182,10 +172,7 @@ class RecordBlockPlacements
     func getPlacementCount(row: Int, col: Int) -> Int
     {
         let _positionKey = "\(row),\(col)"
-        if let _count = placements[_positionKey]?.count
-        {
-            return _count
-        }
+        if let _count = placements[_positionKey]?.count {return _count}
         return 0
     }
 
@@ -193,10 +180,7 @@ class RecordBlockPlacements
     func getBlockTypes(row: Int, col: Int) -> [BlockShapeType: Int]
     {
         let _positionKey = "\(row),\(col)"
-        if let _types = placements[_positionKey]?.blockTypes
-        {
-            return _types
-        }
+        if let _types = placements[_positionKey]?.blockTypes {return _types}
         return [:]
     }
 
@@ -297,10 +281,7 @@ struct HeatMapVisualization
     func getColor(row: Int, col: Int, heatMapData: [[Int]]) -> Color
     {
         let _intensity = getIntensity(row: row, col: col, heatMapData: heatMapData)
-        if _intensity == 0.0
-        {
-            return Color.clear
-        }
+        if _intensity == 0.0 {return Color.clear}
         else if _intensity < 0.3
         {
             return Color.blue.opacity(0.3)

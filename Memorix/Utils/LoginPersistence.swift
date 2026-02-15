@@ -140,10 +140,7 @@ final class LoginPersistence: ObservableObject
     var hasValidRememberedLogin: Bool //OBJECTIVE UA-2.4
     {
         // fails early if remember is off
-        if shouldRememberUser == false
-        {
-            return false
-        }
+        if shouldRememberUser == false {return false}
 
         // fails early if no saved username exists
         let _savedUsername: String
@@ -157,10 +154,7 @@ final class LoginPersistence: ObservableObject
         }
 
         // fails early if saved username is empty
-        if _savedUsername.isEmpty
-        {
-            return false
-        }
+        if _savedUsername.isEmpty {return false}
 
         // passes when all remember checks pass
         return true

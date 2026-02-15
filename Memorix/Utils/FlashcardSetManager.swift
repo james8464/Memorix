@@ -65,10 +65,7 @@ class FlashcardSetManager
             {
                 return []
             }
-            if !(_userId != 0)
-            {
-                return []
-            }
+            if !(_userId != 0) {return []}
 
             var _flashcardSets: [FlashcardSetInfo] = []
             let _getSetsQuery: String =

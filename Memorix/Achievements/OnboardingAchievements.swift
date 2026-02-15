@@ -45,10 +45,7 @@ final class OnboardingAchievements: AchievementEvaluator //OBJECTIVE AC-5.1
         }
 
 
-        if _achievementId == 0
-        {
-            return _keys
-        }
+        if _achievementId == 0 {return _keys}
 
         let _checkUserSQL =
             """
@@ -75,10 +72,7 @@ final class OnboardingAchievements: AchievementEvaluator //OBJECTIVE AC-5.1
             }
         }
 
-        if _alreadyUnlocked
-        {
-            return _keys
-        }
+        if _alreadyUnlocked {return _keys}
 
 
         // check if user has done anything yet
@@ -158,10 +152,7 @@ final class OnboardingAchievements: AchievementEvaluator //OBJECTIVE AC-5.1
             }
         }
 
-        if _achievementId == 0
-        {
-            return _keys
-        }
+        if _achievementId == 0 {return _keys}
 
         let _checkUserSQL =
             """
@@ -189,10 +180,7 @@ final class OnboardingAchievements: AchievementEvaluator //OBJECTIVE AC-5.1
         }
 
         // already unlocked
-        if _alreadyUnlocked
-        {
-            return _keys
-        }
+        if _alreadyUnlocked {return _keys}
 
 
         let _sql =

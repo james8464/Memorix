@@ -291,10 +291,7 @@ struct TicTacToeView: SwiftUI.View //OBJECTIVE GM-5.3
         // Only allow moves if game is still playing and cell is empty
 
         // In AI mode, only allow player (X) to make moves
-        if gameMode == .playerVsComputer && _gameEngine.currentPlayer == .o
-        {
-            return
-        }
+        if gameMode == .playerVsComputer && _gameEngine.currentPlayer == .o {return}
 
         // Store the pending move and show question popup
         _pendingMove = position
@@ -305,10 +302,7 @@ struct TicTacToeView: SwiftUI.View //OBJECTIVE GM-5.3
     private func displayQuestionPopup()
     {
         let _tempPosition = _pendingMove
-        if !(_tempPosition == nil)
-        {
-            return
-        }
+        if !(_tempPosition == nil) {return}
         let position = _tempPosition!
 
         // Load all flashcards
@@ -337,16 +331,10 @@ struct TicTacToeView: SwiftUI.View //OBJECTIVE GM-5.3
     private func checkAnswer()
     {
         let _tempQuestion = _currentQuestion
-        if !(_tempQuestion == nil)
-        {
-            return
-        }
+        if !(_tempQuestion == nil) {return}
         let _question = _tempQuestion!
         let _tempPosition2 = _pendingMove
-        if !(_tempPosition2 == nil)
-        {
-            return
-        }
+        if !(_tempPosition2 == nil) {return}
         let _position = _tempPosition2!
 
         // Calculate response time
@@ -402,15 +390,9 @@ struct TicTacToeView: SwiftUI.View //OBJECTIVE GM-5.3
         print("[TicTacToe] Verify with AI: Starting verification")
 
         let _tempQuestion2 = _currentQuestion
-        if !(_tempQuestion2 == nil)
-        {
-            return
-        }
+        if !(_tempQuestion2 == nil) {return}
         let _question = _tempQuestion2!
-        if !(_isAnswerCorrect == false)
-        {
-            return
-        }
+        if !(_isAnswerCorrect == false) {return}
 
         _isVerifyingWithAI = true
 
@@ -460,10 +442,7 @@ struct TicTacToeView: SwiftUI.View //OBJECTIVE GM-5.3
             self._isDownloadingAI = _evaluator.isDownloading
 
             // only observe if actually downloading
-            if !_evaluator.isDownloading && _evaluator.downloadProgress >= 1.0
-            {
-                return
-            }
+            if !_evaluator.isDownloading && _evaluator.downloadProgress >= 1.0 {return}
 
             while _isVerifyingWithAI
             {
@@ -610,21 +589,12 @@ struct TicTacToeView: SwiftUI.View //OBJECTIVE GM-5.3
     /// Handle user accepting "Almost" answer
     private func acceptAlmostAnswer() {
         let _tempQuestion3 = _currentQuestion
-        if !(_tempQuestion3 == nil)
-        {
-            return
-        }
+        if !(_tempQuestion3 == nil) {return}
         let _question = _tempQuestion3!
         let _tempPosition3 = _pendingMove
-        if !(_tempPosition3 == nil)
-        {
-            return
-        }
+        if !(_tempPosition3 == nil) {return}
         let _position = _tempPosition3!
-        if !(_almostModalProcessed == false)
-        {
-            return
-        }
+        if !(_almostModalProcessed == false) {return}
 
         _isAnswerCorrect = true
         _isAnswerAlmost = true
@@ -652,21 +622,12 @@ struct TicTacToeView: SwiftUI.View //OBJECTIVE GM-5.3
     private func rejectAlmostAnswer()
     {
         let _tempQuestion4 = _currentQuestion
-        if !(_tempQuestion4 == nil)
-        {
-            return
-        }
+        if !(_tempQuestion4 == nil) {return}
         let _question = _tempQuestion4!
         let _tempPosition4 = _pendingMove
-        if !(_tempPosition4 == nil)
-        {
-            return
-        }
+        if !(_tempPosition4 == nil) {return}
         let _position = _tempPosition4!
-        if !(_almostModalProcessed == false)
-        {
-            return
-        }
+        if !(_almostModalProcessed == false) {return}
 
         _isAnswerCorrect = false
         _isAnswerAlmost = false
@@ -945,10 +906,7 @@ struct TicTacToeView: SwiftUI.View //OBJECTIVE GM-5.3
     {
         if let isCorrect = _isAnswerCorrect
         {
-            if isCorrect && _isAnswerAlmost
-            {
-                return Color.orange.opacity(0.15)
-            }
+            if isCorrect && _isAnswerAlmost {return Color.orange.opacity(0.15)}
             return isCorrect ? AppColours.successBackground : AppColours.errorBackground
         }
         return AppColours.inputBackground
@@ -958,10 +916,7 @@ struct TicTacToeView: SwiftUI.View //OBJECTIVE GM-5.3
     {
         if let isCorrect = _isAnswerCorrect
         {
-            if isCorrect && _isAnswerAlmost
-            {
-                return Color.orange
-            }
+            if isCorrect && _isAnswerAlmost {return Color.orange}
             return isCorrect ? AppColours.successColor : AppColours.errorColor
         }
         return AppColours.subtleText
@@ -971,10 +926,7 @@ struct TicTacToeView: SwiftUI.View //OBJECTIVE GM-5.3
     {
         if let isCorrect = _isAnswerCorrect
         {
-            if isCorrect && _isAnswerAlmost
-            {
-                return Color.orange.opacity(0.8)
-            }
+            if isCorrect && _isAnswerAlmost {return Color.orange.opacity(0.8)}
             return isCorrect ? AppColours.successBorder : AppColours.errorBorder
         }
         return AppColours.buttonBackground
@@ -982,16 +934,10 @@ struct TicTacToeView: SwiftUI.View //OBJECTIVE GM-5.3
 
     private var submitButtonText: String
     {
-        if _isWaitingForDelay
-        {
-            return "Submit Answer"
-        }
+        if _isWaitingForDelay {return "Submit Answer"}
         else if let isCorrect = _isAnswerCorrect
         {
-            if isCorrect && _isAnswerAlmost
-            {
-                return "Close enough!"
-            }
+            if isCorrect && _isAnswerAlmost {return "Close enough!"}
             return isCorrect ? "Correct!" : "Next question"
         }
         return "Submit Answer"
@@ -1123,7 +1069,7 @@ struct TicTacToeView: SwiftUI.View //OBJECTIVE GM-5.3
                             Text("Accept as Correct")
                                 .font(.body.weight(.semibold))
                         }
-                        .foregroundStyle(.white)
+                        .foregroundStyle(AppColours.actionText)
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 14)
                         .background(
@@ -1142,7 +1088,7 @@ struct TicTacToeView: SwiftUI.View //OBJECTIVE GM-5.3
                             Text("This is Wrong")
                                 .font(.body.weight(.semibold))
                         }
-                        .foregroundStyle(.white)
+                        .foregroundStyle(AppColours.actionText)
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 14)
                         .background(
@@ -1221,10 +1167,7 @@ struct TicTacToeCellView: SwiftUI.View
 
     private var cellBackgroundColor: Color
     {
-        if isWinningCell, let player = winningPlayer
-        {
-            return player.color.opacity(0.3)
-        }
+        if isWinningCell, let player = winningPlayer {return player.color.opacity(0.3)}
         else if _isPressed
         {
             return AppColours.ticTacToeCellHover
@@ -1237,10 +1180,7 @@ struct TicTacToeCellView: SwiftUI.View
 
     private var cellBorderColor: Color
     {
-        if isWinningCell, let player = winningPlayer
-        {
-            return player.color
-        }
+        if isWinningCell, let player = winningPlayer {return player.color}
         else
         {
             return AppColours.ticTacToeGridColor

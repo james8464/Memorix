@@ -142,10 +142,7 @@ struct QuizStatsView: View //OBJECTIVE ST-1.1
     // builds the accuracy label for a session row
     private func sessionAccuracyText(for session: QuizSessionSummary) -> String
     {
-        if session.questionsTotal <= 0
-        {
-            return "0%"
-        }
+        if session.questionsTotal <= 0 {return "0%"}
 
         let _correct = Double(session.questionsCorrect)
         let _total = Double(session.questionsTotal)
@@ -155,10 +152,7 @@ struct QuizStatsView: View //OBJECTIVE ST-1.1
 
     private func accuracyProgressionValues() -> [Double]
     {
-        if viewModel.allSessions.isEmpty
-        {
-            return []
-        }
+        if viewModel.allSessions.isEmpty {return []}
 
         let _limit = min(20, viewModel.allSessions.count)
         let _recent = Array(viewModel.allSessions.prefix(_limit)).reversed()
@@ -205,18 +199,9 @@ private extension DateFormatter
 private func formatQuizModeText(_ mode: String) -> String
 {
     let _normalized = mode.lowercased()
-    if _normalized == "multiple_choice"
-    {
-        return "Multiple choice"
-    }
-    if _normalized == "typed"
-    {
-        return "Typed"
-    }
-    if _normalized == "mixed"
-    {
-        return "Mixed"
-    }
+    if _normalized == "multiple_choice" {return "Multiple choice"}
+    if _normalized == "typed" {return "Typed"}
+    if _normalized == "mixed" {return "Mixed"}
     let _withSpaces = _normalized.replacingOccurrences(of: "_", with: " ")
     return _withSpaces.capitalized
 }

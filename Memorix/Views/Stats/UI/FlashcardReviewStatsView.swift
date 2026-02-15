@@ -146,10 +146,7 @@ struct FlashcardReviewStatsView: SwiftUI.View //OBJECTIVE ST-1.1
 
     private func accuracyProgressionValues() -> [Double]
     {
-        if vm.allSessions.isEmpty
-        {
-            return []
-        }
+        if vm.allSessions.isEmpty {return []}
 
         let _limit = min(20, vm.allSessions.count)
         let _recent = Array(vm.allSessions.prefix(_limit)).reversed()
@@ -226,10 +223,7 @@ struct FRSessionDetailView: SwiftUI.View
                     InfoRow(label: "Started", value: DateFormatter.shortDateTime.string(from: session.startedAt))
 
                     InfoRow(label: "Ended", value: {
-                        if let endedAt = session.endedAt
-                        {
-                            return DateFormatter.shortDateTime.string(from: endedAt)
-                        }
+                        if let endedAt = session.endedAt {return DateFormatter.shortDateTime.string(from: endedAt)}
                         return "In Progress"
                     }())
 

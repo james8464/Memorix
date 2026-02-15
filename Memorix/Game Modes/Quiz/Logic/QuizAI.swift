@@ -15,10 +15,7 @@ extension QuizViewModel //OBJECTIVE GM-2.1
         {
             return
         }
-        if !(isAnswerCorrect == false)
-        {
-            return
-        }
+        if !(isAnswerCorrect == false) {return}
 
 
         isVerifyingWithAI = true
@@ -72,12 +69,9 @@ extension QuizViewModel //OBJECTIVE GM-2.1
             self.isDownloadingAI = _evaluator.isDownloading
 
             // only observe if actually downloading
-            if !_evaluator.isDownloading && _evaluator.downloadProgress >= 1.0
-            {
-                return
-            }
+            if !_evaluator.isDownloading && _evaluator.downloadProgress >= 1.0 {return}
 
-            while isVerifyingWithAI
+            while isVerifyingWithAI && (_evaluator.isDownloading || _evaluator.downloadProgress < 1.0)
             {
                 // update progress from evaluator
                 self.aiDownloadProgress = _evaluator.downloadProgress
@@ -90,15 +84,10 @@ extension QuizViewModel //OBJECTIVE GM-2.1
                 catch {
                     // if sleep fails, just continue
                 }
-                // stop observing if verification is complete or download is done
-                if !isVerifyingWithAI || (!_evaluator.isDownloading && _evaluator.downloadProgress >= 1.0)
-                {
-                    // final update
-                    self.aiDownloadProgress = _evaluator.downloadProgress
-                    self.isDownloadingAI = _evaluator.isDownloading
-                    break
-                }
             }
+            // final update
+            self.aiDownloadProgress = _evaluator.downloadProgress
+            self.isDownloadingAI = _evaluator.isDownloading
         }
     }
 }

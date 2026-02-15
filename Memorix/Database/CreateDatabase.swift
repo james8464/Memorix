@@ -697,15 +697,16 @@ public enum DatabaseManager
         do
         {
             var _expected: Int64 = 1
-            for _row in try _database.prepare(_sql)
+            var _searchingGaps = true
+            for _row in try _database.prepare(_sql) where _searchingGaps
             {
                 if let _current = _row[0] as? Int64
                 {
                     if _current > _expected
                     {
-                        break
+                        _searchingGaps = false
                     }
-                    if _current == _expected
+                    else if _current == _expected
                     {
                         _expected += 1
                     }

@@ -44,10 +44,7 @@ public extension AllSetsActions
     // finds a folder url by name under the given root directory
     static func findFolderURL(named name: String, under root: URL) -> URL?
     {
-        if root.lastPathComponent == name
-        {
-            return root
-        }
+        if root.lastPathComponent == name {return root}
         let _fm = FileManager.default
         let _keys: [URLResourceKey] = [.isDirectoryKey]
         guard let _enumerator = _fm.enumerator(at: root, includingPropertiesForKeys: _keys, options: [.skipsHiddenFiles, .skipsPackageDescendants]) else
@@ -65,10 +62,7 @@ public extension AllSetsActions
             {
                 // do nothing
             }
-            if let _values = _values, _values.isDirectory == true, _url.lastPathComponent == name
-            {
-                return _url
-            }
+            if let _values = _values, _values.isDirectory == true, _url.lastPathComponent == name {return _url}
         }
         return nil
     }
@@ -92,10 +86,7 @@ public extension AllSetsActions
             catch
             {
             }
-            if let _values = _values, _values.isRegularFile == true, _url.deletingPathExtension().lastPathComponent == name
-            {
-                return _url
-            }
+            if let _values = _values, _values.isRegularFile == true, _url.deletingPathExtension().lastPathComponent == name {return _url}
         }
         return nil
     }

@@ -9,16 +9,10 @@ public struct ItemLockManager
     public static func isLocked(itemType: String, itemName: String, username: String) -> Bool //OBJECTIVE FS-3.4
     {
         // check direct lock first
-        if isDirectlyLocked(itemType: itemType, itemName: itemName, username: username)
-        {
-            return true
-        }
+        if isDirectlyLocked(itemType: itemType, itemName: itemName, username: username) {return true}
 
         // check parent folder lock
-        if itemType == "set"
-        {
-            return isLockedByParentFolder(setName: itemName, username: username)
-        }
+        if itemType == "set" {return isLockedByParentFolder(setName: itemName, username: username)}
 
         // check parent folder lock for folders
         return isLockedByParentFolder(folderName: itemName, username: username)
@@ -85,10 +79,7 @@ public struct ItemLockManager
             let _folderName = _pathComponents[_i]
 
             // check this parent folder
-            if isDirectlyLocked(itemType: "folder", itemName: _folderName, username: username)
-            {
-                return true
-            }
+            if isDirectlyLocked(itemType: "folder", itemName: _folderName, username: username) {return true}
         }
 
         return false
@@ -118,10 +109,7 @@ public struct ItemLockManager
             let _folderName = _pathComponents[_i]
 
             // check this parent folder
-            if isDirectlyLocked(itemType: "folder", itemName: _folderName, username: username)
-            {
-                return true
-            }
+            if isDirectlyLocked(itemType: "folder", itemName: _folderName, username: username) {return true}
         }
 
         return false
@@ -158,10 +146,7 @@ public struct ItemLockManager
                 {
                     if _url.pathExtension.lowercased() == "json"
                     {
-                        if _url.deletingPathExtension().lastPathComponent == name
-                        {
-                            return _url
-                        }
+                        if _url.deletingPathExtension().lastPathComponent == name {return _url}
                     }
                 }
             }
@@ -187,10 +172,7 @@ public struct ItemLockManager
         }
 
         // folders lock all children
-        if itemType == "folder"
-        {
-            return lockFolderRecursively(folderName: itemName, password: password, username: username)
-        }
+        if itemType == "folder" {return lockFolderRecursively(folderName: itemName, password: password, username: username)}
 
         // sets get locked directly
         let _passwordHash = PasswordHash.hash(password: password)
@@ -251,10 +233,7 @@ public struct ItemLockManager
             {
                 // skip usersettings files
                 let _lowerName = _url.lastPathComponent.lowercased()
-                if _lowerName == "usersettings" || _lowerName == "usersettings.json"
-                {
-                    continue
-                }
+                if _lowerName == "usersettings" || _lowerName == "usersettings.json" {continue}
 
                 // check if folder or json file
                 var _isDir = false
@@ -341,10 +320,7 @@ public struct ItemLockManager
                     // assume not directory if check fails
                 }
 
-                if _isDir && _url.lastPathComponent == name
-                {
-                    return _url
-                }
+                if _isDir && _url.lastPathComponent == name {return _url}
             }
         }
 
@@ -362,10 +338,7 @@ public struct ItemLockManager
         }
 
         // folders unlock all children
-        if itemType == "folder"
-        {
-            return unlockFolderRecursively(folderName: itemName, password: password, username: username)
-        }
+        if itemType == "folder" {return unlockFolderRecursively(folderName: itemName, password: password, username: username)}
 
         do
         {
@@ -409,10 +382,7 @@ public struct ItemLockManager
             }
 
             // check parent folder if not directly locked
-            if itemType == "set"
-            {
-                return verifyParentFolderPassword(setName: itemName, password: password, username: username)
-            }
+            if itemType == "set" {return verifyParentFolderPassword(setName: itemName, password: password, username: username)}
 
             return false
         }
@@ -467,10 +437,7 @@ public struct ItemLockManager
                 return false
             }
 
-            if !PasswordHash.verify(password: password, stored: _hash)
-            {
-                return false
-            }
+            if !PasswordHash.verify(password: password, stored: _hash) {return false}
 
             let _fileManager = FileManager.default
             var _allItems: [(type: String, name: String)] = []
@@ -481,10 +448,7 @@ public struct ItemLockManager
                 for case let _url as URL in _enumerator
                 {
                     // skip usersettings
-                    if _url.lastPathComponent.lowercased() == "usersettings" || _url.lastPathComponent.lowercased() == "usersettings.json"
-                    {
-                        continue
-                    }
+                    if _url.lastPathComponent.lowercased() == "usersettings" || _url.lastPathComponent.lowercased() == "usersettings.json" {continue}
 
                     var _isDir = false
                     do
@@ -588,10 +552,7 @@ public struct ItemLockManager
 
                 if let _row = _statement.makeIterator().next(), let _storedHash = _row[0] as? String
                 {
-                    if PasswordHash.verify(password: password, stored: _storedHash)
-                    {
-                        return true
-                    }
+                    if PasswordHash.verify(password: password, stored: _storedHash) {return true}
                 }
             }
 
@@ -631,16 +592,10 @@ public struct ItemLockManager
 
             let _statement = try _database.prepare(_sql, Int64(_userId), itemType, itemName)
 
-            if let _row = _statement.makeIterator().next(), let _storedHash = _row[0] as? String
-            {
-                return PasswordHash.verify(password: password, stored: _storedHash)
-            }
+            if let _row = _statement.makeIterator().next(), let _storedHash = _row[0] as? String {return PasswordHash.verify(password: password, stored: _storedHash)}
 
             // fall back to parent folder check
-            if itemType == "set"
-            {
-                return verifyParentFolderPassword(setName: itemName, password: password, username: username)
-            }
+            if itemType == "set" {return verifyParentFolderPassword(setName: itemName, password: password, username: username)}
 
             // folders can also be locked by parent
             return verifyParentFolderPassword(folderName: itemName, password: password, username: username)
@@ -648,10 +603,7 @@ public struct ItemLockManager
         catch
         {
             // fallback to parent checks if database fails
-            if itemType == "set"
-            {
-                return verifyParentFolderPassword(setName: itemName, password: password, username: username)
-            }
+            if itemType == "set" {return verifyParentFolderPassword(setName: itemName, password: password, username: username)}
             return verifyParentFolderPassword(folderName: itemName, password: password, username: username)
         }
     }
@@ -698,10 +650,7 @@ public struct ItemLockManager
 
                 if let _row = _statement.makeIterator().next(), let _storedHash = _row[0] as? String
                 {
-                    if PasswordHash.verify(password: password, stored: _storedHash)
-                    {
-                        return true
-                    }
+                    if PasswordHash.verify(password: password, stored: _storedHash) {return true}
                 }
             }
 
@@ -735,14 +684,8 @@ public struct ItemLockManager
             // decode id from row
             if let _row = _statement.makeIterator().next()
             {
-                if let _v = _row[0] as? Int64
-                {
-                    return Int(_v)
-                }
-                if let _v = _row[0] as? Int
-                {
-                    return _v
-                }
+                if let _v = _row[0] as? Int64 {return Int(_v)}
+                if let _v = _row[0] as? Int {return _v}
             }
             return nil
         }

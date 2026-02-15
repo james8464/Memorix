@@ -188,7 +188,7 @@ struct QuizOptionsSheet: SwiftUI.View //OBJECTIVE GM-2.4
                         Text("Start Quiz")
                     }
                     .font(.system(size: 15, weight: .semibold))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(AppColours.actionText)
                     .padding(.vertical, 10)
                     .padding(.horizontal, 14)
                     .background(ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                            .fill(Color.blue))

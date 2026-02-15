@@ -12,10 +12,7 @@ struct UserSettings: Codable //OBJECTIVE SP-3.1
     var reminderTime: Date =
     {
         let _defaultReminderTimeOption = Calendar.current.date(from: DateComponents(hour: 9, minute: 0))
-        if let _defaultReminderTime = _defaultReminderTimeOption
-        {
-            return _defaultReminderTime
-        }
+        if let _defaultReminderTime = _defaultReminderTimeOption {return _defaultReminderTime}
         return Date()
     }()
     var weekendReminders: Bool = false

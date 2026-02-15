@@ -124,10 +124,7 @@ public final class ManualEvaluator
     // evaluates a user answer against stored answers
     public static func evaluate(userAnswer: String, storedAnswers: [String], config: EvaluationConfig = EvaluationConfig()) -> EvaluationResult
     {
-        if storedAnswers.isEmpty
-        {
-            return EvaluationResult(decision: .incorrect, score: 0.0, reasons: ["error:noValidStored"])
-        }
+        if storedAnswers.isEmpty {return EvaluationResult(decision: .incorrect, score: 0.0, reasons: ["error:noValidStored"])}
 
         // normalises the user answer
         let _userAnswerNormalised: String = cleanText(_text: userAnswer)
@@ -432,10 +429,7 @@ public final class ManualEvaluator
             // tries the advanced evaluation
             let _advancedResult = evaluateWithDice(_userNormalised: _userNormalised, _userTokens: _userTokens, _userContent: _userContent, stored: stored, config: config)
 
-            if _advancedResult.decision != EvaluationResult.Decision.incorrect
-            {
-                return _advancedResult
-            }
+            if _advancedResult.decision != EvaluationResult.Decision.incorrect {return _advancedResult}
         }
 
         // falls back to the legacy evaluation
@@ -451,10 +445,7 @@ public final class ManualEvaluator
         let (_storedTokens, _storedContent) = tokensAndContentSet(_text: _storedNormalised)
 
         // checks for antonym swaps
-        if hasAntonymSwapScoped(_canonTokens: _storedTokens, _userTokens: _userTokens)
-        {
-            return EvaluationResult(decision: .incorrect, score: 0.0, reasons: ["antonym:yes", "failedSafety"])
-        }
+        if hasAntonymSwapScoped(_canonTokens: _storedTokens, _userTokens: _userTokens) {return EvaluationResult(decision: .incorrect, score: 0.0, reasons: ["antonym:yes", "failedSafety"])}
 
         // calculates the edit similarity
         let _editSimilarity = normalisedEditSimilarity(_firstText: _userNormalised, _secondText: _storedNormalised, config: config)
@@ -676,10 +667,7 @@ public final class ManualEvaluator
             _allWords.insert(_word)
         }
 
-        if _allWords.isEmpty
-        {
-            return 0.0
-        }
+        if _allWords.isEmpty {return 0.0}
 
         // counts the intersection size
         var _intersectionCount = 0
@@ -702,20 +690,18 @@ public final class ManualEvaluator
 
         for _tokenA in _firstSet
         {
-            for _tokenB in _secondSet
+            var _hasMatch = false
+            for _tokenB in _secondSet where !_hasMatch
             {
                 if _tokenA == _tokenB || _tokenA.contains(_tokenB) || _tokenB.contains(_tokenA)
                 {
                     _matches += 1
-                    break
+                    _hasMatch = true
                 }
             }
         }
 
-        if _total == 0
-        {
-            return 0.0
-        }
+        if _total == 0 {return 0.0}
 
 
         return Double(_matches) / Double(_total)
@@ -726,10 +712,7 @@ public final class ManualEvaluator
     {
         // finds the longest length for scaling
         let _maxLength = max(_firstText.count, _secondText.count)
-        if _maxLength == 0
-        {
-            return 1.0
-        }
+        if _maxLength == 0 {return 1.0}
 
         // converts edit distance into a 0 to 1 score
         let _editDistance = levenshteinDistance(_firstText: _firstText, _secondText: _secondText)
@@ -855,10 +838,7 @@ public final class ManualEvaluator
 
         // normalises by vector magnitude
         let _magnitude = sqrt(_normA) * sqrt(_normB)
-        if _magnitude == 0.0
-        {
-            return 0.0
-        }
+        if _magnitude == 0.0 {return 0.0}
 
         return _dotProduct / _magnitude
     }
@@ -869,10 +849,7 @@ public final class ManualEvaluator
         var _frequencies: [String: Int] = [:]
         let _chars = Array(_text.lowercased())
 
-        if _chars.count < 3
-        {
-            return _frequencies
-        }
+        if _chars.count < 3 {return _frequencies}
 
         var _index = 0
         while _index < _chars.count - 2
@@ -897,10 +874,7 @@ public final class ManualEvaluator
     // calculates key phrase coverage
     private static func keyPhraseCoverage(_userSet: Set<String>, _storedSet: Set<String>) -> Double
     {
-        if _storedSet.isEmpty
-        {
-            return 1.0
-        }
+        if _storedSet.isEmpty {return 1.0}
 
         var _count = 0
         for _word in _userSet
@@ -921,30 +895,25 @@ public final class ManualEvaluator
         let _negationWords = loadTextFile(_filename: "negation-words", fallback: ["not", "no", "never", "none", "nothing", "nowhere", "nobody"])
 
         var _userHasNegation = false
-        for _word in _negationWords
+        for _word in _negationWords where !_userHasNegation
         {
             if _userText.contains(_word)
             {
                 _userHasNegation = true
-                break
             }
         }
 
         var _storedHasNegation = false
-        for _word in _negationWords
+        for _word in _negationWords where !_storedHasNegation
         {
             if _storedText.contains(_word)
             {
                 _storedHasNegation = true
-                break
             }
         }
 
 
-        if _userHasNegation != _storedHasNegation
-        {
-            return true
-        }
+        if _userHasNegation != _storedHasNegation {return true}
 
         return false
     }
@@ -957,10 +926,7 @@ public final class ManualEvaluator
         for _antonymPair in _antonyms
         {
             let _parts = _antonymPair.components(separatedBy: ":")
-            if _parts.count != 2
-            {
-                continue
-            }
+            if _parts.count != 2 {continue}
 
 
             let _word1 = _parts[0]
@@ -971,10 +937,7 @@ public final class ManualEvaluator
             let _userHas1 = _userTokens.contains(_word1)
             let _userHas2 = _userTokens.contains(_word2)
 
-            if (_canonHas1 && _userHas2) || (_canonHas2 && _userHas1)
-            {
-                return true
-            }
+            if (_canonHas1 && _userHas2) || (_canonHas2 && _userHas1) {return true}
         }
 
         return false
@@ -1042,10 +1005,7 @@ private struct StringMetric
             _totalCount += _value
         }
 
-        if _totalCount == 0
-        {
-            return 0.0
-        }
+        if _totalCount == 0 {return 0.0}
 
         return (2.0 * Double(_intersectionCount)) / Double(_totalCount)
     }

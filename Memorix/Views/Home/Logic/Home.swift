@@ -125,12 +125,11 @@ final class HomeViewModel: ObservableObject
                 var _matched: (Int64, String, String, Double)? = nil
 
                 // scans search results for an exact set name match
-                for _result in _results
+                for _result in _results where _matched == nil
                 {
                     if _result.1 == "set" && _result.2.lowercased() == setName.lowercased()
                     {
                         _matched = _result
-                        break
                     }
                 }
 
@@ -366,14 +365,8 @@ final class HomeViewModel: ObservableObject
 
         let _rawId = _row[0]
 
-        if let _id = _rawId as? Int64
-        {
-            return _id
-        }
-        if let _id = _rawId as? Int
-        {
-            return Int64(_id)
-        }
+        if let _id = _rawId as? Int64 {return _id}
+        if let _id = _rawId as? Int {return Int64(_id)}
 
         return nil
     }
@@ -463,10 +456,7 @@ final class HomeViewModel: ObservableObject
         // keep the same ordering used previously in the detail sheet
         _sets.sort
         {
-            if $0.dueCount != $1.dueCount
-            {
-                return $0.dueCount > $1.dueCount
-            }
+            if $0.dueCount != $1.dueCount {return $0.dueCount > $1.dueCount}
 
             return $0.name.lowercased() < $1.name.lowercased()
         }
@@ -488,10 +478,7 @@ final class HomeViewModel: ObservableObject
             }
 
             _ = try? _database.run("PRAGMA foreign_keys = ON;")
-            if let _userId = resolveUserId(database: _database, username: username)
-            {
-                return Int(_userId)
-            }
+            if let _userId = resolveUserId(database: _database, username: username) {return Int(_userId)}
             return nil
         }
         catch
@@ -681,10 +668,7 @@ final class HomeViewModel: ObservableObject
             case .recommended:
                 _setsWithStats.sort
                 {
-                    if $0.dueToday != $1.dueToday
-                    {
-                        return $0.dueToday > $1.dueToday
-                    }
+                    if $0.dueToday != $1.dueToday {return $0.dueToday > $1.dueToday}
 
                     let _p0: Double
                     if $0.cardCount > 0

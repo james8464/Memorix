@@ -156,10 +156,7 @@ struct TTTAIConfig
     // map user theta to ai search depth
     private static func selectDepth(for theta: Double) -> Int
     {
-        if theta < -1.5
-        {
-            return 2
-        }
+        if theta < -1.5 {return 2}
         else if theta < -0.5
         {
             return 3
@@ -185,10 +182,7 @@ struct TTTAIConfig
     // map user theta to temperature
     private static func selectTau(for theta: Double) -> Double
     {
-        if theta < -1.5
-        {
-            return 0.8
-        }
+        if theta < -1.5 {return 0.8}
         else if theta < -0.5
         {
             return 0.7

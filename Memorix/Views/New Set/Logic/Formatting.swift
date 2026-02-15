@@ -16,7 +16,7 @@ extension NewSetViewModel //OBJECTIVE FC-1.1
             }
             if _run.attributes.foregroundColor == nil
             {
-                _out[_range].foregroundColor = .white
+                _out[_range].foregroundColor = AppColours.primaryText
             }
         }
         return _out
@@ -211,15 +211,9 @@ extension NewSetViewModel //OBJECTIVE FC-1.1
         if let _font = run.attributes.font
         {
             let _resolved = _font.resolve(in: EnvironmentValues().fontResolutionContext)
-            if _resolved.isBold
-            {
-                return true
-            }
+            if _resolved.isBold {return true}
         }
-        if let _intent = run.attributes.inlinePresentationIntent, _intent.contains(.stronglyEmphasized)
-        {
-            return true
-        }
+        if let _intent = run.attributes.inlinePresentationIntent, _intent.contains(.stronglyEmphasized) {return true}
         return false
     }
 
@@ -229,15 +223,9 @@ extension NewSetViewModel //OBJECTIVE FC-1.1
         if let _font = run.attributes.font
         {
             let _resolved = _font.resolve(in: EnvironmentValues().fontResolutionContext)
-            if _resolved.isItalic
-            {
-                return true
-            }
+            if _resolved.isItalic {return true}
         }
-        if let _intent = run.attributes.inlinePresentationIntent, _intent.contains(.emphasized)
-        {
-            return true
-        }
+        if let _intent = run.attributes.inlinePresentationIntent, _intent.contains(.emphasized) {return true}
         return false
     }
 
@@ -262,40 +250,28 @@ extension NewSetViewModel //OBJECTIVE FC-1.1
     // detects subscript
     private func isSubscriptAttributes(_ run: AttributedString.Runs.Run) -> Bool
     {
-        if let _offset = run.attributes.baselineOffset
-        {
-            return _offset < 0
-        }
+        if let _offset = run.attributes.baselineOffset {return _offset < 0}
         return false
     }
 
     // detects superscript
     private func isSuperscriptAttributes(_ run: AttributedString.Runs.Run) -> Bool
     {
-        if let _offset = run.attributes.baselineOffset
-        {
-            return _offset > 0
-        }
+        if let _offset = run.attributes.baselineOffset {return _offset > 0}
         return false
     }
 
     // maps text colours
     private func textColorName(_ run: AttributedString.Runs.Run) -> String?
     {
-        if let _color = run.attributes.foregroundColor
-        {
-            return cssColorName(for: _color)
-        }
+        if let _color = run.attributes.foregroundColor {return cssColorName(for: _color)}
         return nil
     }
 
     // maps background colours
     private func backgroundColorName(_ run: AttributedString.Runs.Run) -> String?
     {
-        if let _color = run.attributes.backgroundColor
-        {
-            return cssColorName(for: _color)
-        }
+        if let _color = run.attributes.backgroundColor {return cssColorName(for: _color)}
         return nil
     }
 

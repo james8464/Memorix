@@ -49,10 +49,7 @@ struct NoteCleaner //OBJECTIVE FC-3.1
     {
         let _lines: [String] = text.components(separatedBy: .newlines)
 
-        if _lines.count < 6
-        {
-            return text
-        }
+        if _lines.count < 6 {return text}
 
         let _firstFew: [String] = Array(_lines.prefix(3))
         let _lastFew: [String] = Array(_lines.suffix(3))
@@ -86,10 +83,7 @@ struct NoteCleaner //OBJECTIVE FC-3.1
             _wordIndex += 1
         }
 
-        if !_hasHeader && !_hasFooter
-        {
-            return text
-        }
+        if !_hasHeader && !_hasFooter {return text}
 
         if _hasHeader
         {

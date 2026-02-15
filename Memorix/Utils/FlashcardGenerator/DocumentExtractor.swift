@@ -10,10 +10,7 @@ struct DocumentExtractor
     {
         let _fileExtension: String = url.pathExtension.lowercased()
 
-        if _fileExtension == "pdf"
-        {
-            return try await extractTextFromPDF(from: url)
-        }
+        if _fileExtension == "pdf" {return try await extractTextFromPDF(from: url)}
         else if _fileExtension == "docx"
         {
             return try await extractTextFromDOCX(from: url)

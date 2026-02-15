@@ -321,10 +321,7 @@ struct AllSetsView: View //OBJECTIVE FS-2.1
             {
                 if let _next = _children.first(where:
                 { _node in
-                    if case .folder(let _f) = _node
-                    {
-                        return _f.name == _seg.name
-                    }
+                    if case .folder(let _f) = _node {return _f.name == _seg.name}
                     else
                     {
                         return false
@@ -343,10 +340,7 @@ struct AllSetsView: View //OBJECTIVE FS-2.1
             {
                 if let _next = _children.first(where:
                 { _node in
-                    if case .set(let _s) = _node
-                    {
-                        return _s.name == _seg.name
-                    }
+                    if case .set(let _s) = _node {return _s.name == _seg.name}
                     else
                     {
                         return false
@@ -465,16 +459,10 @@ fileprivate struct ColumnBrowser: View
         Binding<Node?>(get:
         {
                 // column 0 reflects the first selected item (if any)
-                if index == 0
-                {
-                    return selectionPath.first
-                }
+                if index == 0 {return selectionPath.first}
                 // for columns beyond 0, ensure the index exists in the path
                 let _pathIndex = index
-                if _pathIndex >= 0 && _pathIndex < selectionPath.count
-                {
-                    return selectionPath[_pathIndex]
-                }
+                if _pathIndex >= 0 && _pathIndex < selectionPath.count {return selectionPath[_pathIndex]}
                 return nil
         }, set:
         { _newValue in
@@ -676,10 +664,7 @@ fileprivate struct ColumnRow: View
         }
         .onDrop(of: [UTType.plainText], isTargeted: nil)
         { _providers in
-            if case .folder(let _f) = node
-            {
-                return DragDropSupport.handleDrop(providers: _providers, destinationFolderName: _f.name)
-            }
+            if case .folder(let _f) = node {return DragDropSupport.handleDrop(providers: _providers, destinationFolderName: _f.name)}
             return false
         }
         .contextMenu
@@ -1030,10 +1015,7 @@ fileprivate struct BottomToolbar: View
         {
             return nil
         }
-        if case .set(let _set) = _lastNode
-        {
-            return _set
-        }
+        if case .set(let _set) = _lastNode {return _set}
         return nil
     }
     
@@ -1140,18 +1122,12 @@ fileprivate struct BottomToolbar: View
             case .set:
                 if let _parent = selectionPath.dropLast().last
                 {
-                    if case .folder = _parent
-                    {
-                        return _parent
-                    }
+                    if case .folder = _parent {return _parent}
                 }
             }
         }
         // fall back to the user's root folder if available
-        if let _username = sessionUsername
-        {
-            return .folder(Folder(name: _username))
-        }
+        if let _username = sessionUsername {return .folder(Folder(name: _username))}
         return nil
     }
 

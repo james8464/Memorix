@@ -201,10 +201,7 @@ extension AllSetsActions
     // finds a folder URL by name under a root
     static func rr_findFolderURL(named name: String, under root: URL) -> URL?
     {
-        if root.lastPathComponent == name
-        {
-            return root
-        }
+        if root.lastPathComponent == name {return root}
         let _fm = FileManager.default
         let _keys: Set<URLResourceKey> = [.isDirectoryKey]
         let _keyArray = Array(_keys)
@@ -222,10 +219,7 @@ extension AllSetsActions
             catch
             {
             }
-            if let _values = _values, _values.isDirectory == true, _url.lastPathComponent == name
-            {
-                return _url
-            }
+            if let _values = _values, _values.isDirectory == true, _url.lastPathComponent == name {return _url}
         }
         return nil
     }
@@ -252,10 +246,7 @@ extension AllSetsActions
             }
             if let _values = _values, _values.isRegularFile == true
             {
-                if _url.deletingPathExtension().lastPathComponent == name
-                {
-                    return _url
-                }
+                if _url.deletingPathExtension().lastPathComponent == name {return _url}
             }
         }
         return nil
@@ -265,18 +256,9 @@ extension AllSetsActions
     static func rr_isValidFolderName(_ name: String) -> Bool
     {
         let _trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        if _trimmed.isEmpty
-        {
-            return false
-        }
-        if _trimmed.contains("/") || _trimmed.contains(":")
-        {
-            return false
-        }
-        if _trimmed == "." || _trimmed == ".."
-        {
-            return false
-        }
+        if _trimmed.isEmpty {return false}
+        if _trimmed.contains("/") || _trimmed.contains(":") {return false}
+        if _trimmed == "." || _trimmed == ".." {return false}
         return true
     }
 
@@ -313,10 +295,7 @@ extension AllSetsActions
         _alert.accessoryView = _textField
         NSApp.activate(ignoringOtherApps: true)
         let _response = _alert.runModal()
-        if _response == .alertFirstButtonReturn
-        {
-            return _textField.stringValue
-        }
+        if _response == .alertFirstButtonReturn {return _textField.stringValue}
         else
         {
             return nil
@@ -337,10 +316,7 @@ extension AllSetsActions
 
         if let _row = (try? _database.prepare(_sql, username))?.makeIterator().next()
         {
-            if let _id = _row[0] as? Int64
-            {
-                return Int(_id)
-            }
+            if let _id = _row[0] as? Int64 {return Int(_id)}
             else if let _id = _row[0] as? Int
             {
                 return _id
@@ -378,10 +354,7 @@ extension AllSetsActions
         var _parent: Int? = nil
         for _name in components
         {
-            if _name.isEmpty
-            {
-                continue
-            }
+            if _name.isEmpty {continue}
             let _sql: String
             if _parent == nil
             {

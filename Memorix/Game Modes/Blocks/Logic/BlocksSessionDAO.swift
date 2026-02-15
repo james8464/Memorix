@@ -63,12 +63,14 @@ extension BlocksSessionDAO
 
 
         // enable foreign keys
-        do {
+        do
+        {
             try _database.run("PRAGMA foreign_keys = ON;")
         }
-        catch {
-            let _ = error
+        catch
+        {
         }
+
         // check for open session
         let _selectSQL =
             """
@@ -80,14 +82,8 @@ extension BlocksSessionDAO
 
         var _existingId: Int64 = 0
 
-        var _selectStatement: Statement?
-        do {
-            _selectStatement = try _database.prepare(_selectSQL, userId, setId)
-        }
-        catch {
-            _selectStatement = nil
-        }
-        if let _selectStatement = _selectStatement, let _row = _selectStatement.makeIterator().next()
+        if let _selectStatement = try? _database.prepare(_selectSQL, userId, setId),
+        let _row = _selectStatement.makeIterator().next()
         {
             // read session id
             if let _id = _row[0] as? Int64
@@ -101,26 +97,15 @@ extension BlocksSessionDAO
         }
 
 
-        if _existingId != 0
-        {
-            return _existingId
-        }
+        if _existingId != 0 {return _existingId}
 
         // create session if none open
-        var _nextId: Int64? = DatabaseManager.nextAvailableId(database: _database, table: "blocks_sessions")
-        if _nextId == nil
+        var _resolvedNextId: Int64 = 1
+        if let _nextId = DatabaseManager.nextAvailableId(database: _database, table: "blocks_sessions")
         {
-            _nextId = 1
+            _resolvedNextId = _nextId
         }
-        let _resolvedNextId: Int64
-        if let _value = _nextId
-        {
-            _resolvedNextId = _value
-        }
-        else
-        {
-            _resolvedNextId = 1
-        }
+
         let _insertSQL =
             """
             INSERT INTO blocks_sessions (id, user_id, set_id, started_at, score, blocks_placed, lines_cleared)
@@ -169,12 +154,14 @@ extension BlocksSessionDAO
             }
 
             // enable foreign keys
-            do {
+            do
+            {
                 try _database.run("PRAGMA foreign_keys = ON;")
             }
-            catch {
-                let _ = error
+            catch
+            {
             }
+
             // find open session
             let _selectSQL =
                 """
@@ -186,14 +173,8 @@ extension BlocksSessionDAO
 
             var _sessionId: Int64 = 0
 
-            var _selectStatement: Statement?
-            do {
-                _selectStatement = try _database.prepare(_selectSQL, userId, setId)
-            }
-            catch {
-                _selectStatement = nil
-            }
-            if let _selectStatement = _selectStatement, let _row = _selectStatement.makeIterator().next()
+            if let _selectStatement = try? _database.prepare(_selectSQL, userId, setId),
+            let _row = _selectStatement.makeIterator().next()
             {
                 // read session id
                 if let _id = _row[0] as? Int64
@@ -206,6 +187,11 @@ extension BlocksSessionDAO
                 }
             }
 
+            if _sessionId == 0
+            {
+                return
+            }
+
 
             // update session end time
             let _updateSQL =
@@ -216,11 +202,12 @@ extension BlocksSessionDAO
                 """
 
             let _now = ISO8601DateFormatter().string(from: Date())
-            do {
+            do
+            {
                 try _database.run(_updateSQL, _now, _sessionId)
             }
-            catch {
-                let _ = error
+            catch
+            {
             }
         }
     }
@@ -254,12 +241,14 @@ extension BlocksSessionDAO
             }
 
             // enable foreign keys
-            do {
+            do
+            {
                 try _database.run("PRAGMA foreign_keys = ON;")
             }
-            catch {
-                let _ = error
+            catch
+            {
             }
+
             // find open session
             let _selectSQL =
                 """
@@ -271,14 +260,8 @@ extension BlocksSessionDAO
 
             var _sessionId: Int64 = 0
 
-            var _selectStatement: Statement?
-            do {
-                _selectStatement = try _database.prepare(_selectSQL, userId, setId)
-            }
-            catch {
-                _selectStatement = nil
-            }
-            if let _selectStatement = _selectStatement, let _row = _selectStatement.makeIterator().next()
+            if let _selectStatement = try? _database.prepare(_selectSQL, userId, setId),
+            let _row = _selectStatement.makeIterator().next()
             {
                 // read session id
                 if let _id = _row[0] as? Int64
@@ -291,6 +274,11 @@ extension BlocksSessionDAO
                 }
             }
 
+            if _sessionId == 0
+            {
+                return
+            }
+
             // update stats
             let _updateSQL =
                 """
@@ -299,11 +287,12 @@ extension BlocksSessionDAO
                 WHERE id=?
                 """
 
-            do {
+            do
+            {
                 try _database.run(_updateSQL, score, blocksPlaced, linesCleared, _sessionId)
             }
-            catch {
-                let _ = error
+            catch
+            {
             }
         }
     }
@@ -548,12 +537,7 @@ extension BlocksSessionDAO
         do
         {
             let _statement: Statement = try _database.prepare(_detailSQL, sessionId)
-            var _firstRow: [Binding?]? = nil
-            for _row in _statement
-            {
-                _firstRow = _row
-                break
-            }
+            let _firstRow = _statement.makeIterator().next()
 
             guard let _row = _firstRow
             else
@@ -717,12 +701,14 @@ extension BlocksSessionDAO
         }
 
         // enable foreign keys
-        do {
+        do
+        {
             try _database.run("PRAGMA foreign_keys = ON;")
         }
-        catch {
-            let _ = error
+        catch
+        {
         }
+
         // run select query
         let _selectSQL =
             """
@@ -732,14 +718,8 @@ extension BlocksSessionDAO
             """
 
         var _highScore: Int = 0
-        var _statement: Statement?
-        do {
-            _statement = try _database.prepare(_selectSQL, userId, setId)
-        }
-        catch {
-            _statement = nil
-        }
-        if let _statement = _statement, let _row = _statement.makeIterator().next()
+        if let _statement = try? _database.prepare(_selectSQL, userId, setId),
+        let _row = _statement.makeIterator().next()
         {
             // read score value
             if let _score = _row[0] as? Int64
@@ -784,12 +764,14 @@ extension BlocksSessionDAO
 
 
         // enable foreign keys
-        do {
+        do
+        {
             try _database.run("PRAGMA foreign_keys = ON;")
         }
-        catch {
-            let _ = error
+        catch
+        {
         }
+
         // run select query
         var _totalSessions: Int = 0
         var _averageScore: Double = 0.0
@@ -802,14 +784,8 @@ extension BlocksSessionDAO
             WHERE user_id=? AND set_id=? AND ended_at IS NOT NULL;
             """
 
-        var _statement: Statement?
-        do {
-            _statement = try _database.prepare(_selectSQL, userId, setId)
-        }
-        catch {
-            _statement = nil
-        }
-        if let _statement = _statement, let _row = _statement.makeIterator().next()
+        if let _statement = try? _database.prepare(_selectSQL, userId, setId),
+        let _row = _statement.makeIterator().next()
         {
             // read row values
             if let _total = _row[0] as? Int64
@@ -893,20 +869,12 @@ extension BlocksSessionDAO
                 // create session if none open with empty values
                 if _sessionId == 0
                 {
-                    var _nextId: Int64? = DatabaseManager.nextAvailableId(database: _database, table: "blocks_sessions")
-                    if _nextId == nil
+                    var _resolvedNextId: Int64 = 1
+                    if let _nextId = DatabaseManager.nextAvailableId(database: _database, table: "blocks_sessions")
                     {
-                        _nextId = 1
+                        _resolvedNextId = _nextId
                     }
-                    let _resolvedNextId: Int64
-                    if let _value = _nextId
-                    {
-                        _resolvedNextId = _value
-                    }
-                    else
-                    {
-                        _resolvedNextId = 1
-                    }
+
                     let _insertSessionSQL =
                         """
                         INSERT INTO blocks_sessions (id, user_id, set_id, started_at, score, blocks_placed, lines_cleared, hints_used, questions_correct, questions_total, placement_data)
@@ -1035,12 +1003,14 @@ extension BlocksSessionDAO
             return _emptyHeatMap
         }
 
-        do {
+        do
+        {
             try _database.run("PRAGMA foreign_keys = ON;")
         }
-        catch {
-            let _ = error
+        catch
+        {
         }
+
         // run select query
         // also iterate results
         var _heatMap = _emptyHeatMap
@@ -1068,8 +1038,7 @@ extension BlocksSessionDAO
 
         }
 
-        // prepares statement
-        var _statement: Statement?
+        let _statement: Statement
         do
         {
             if setId == 0
@@ -1083,25 +1052,22 @@ extension BlocksSessionDAO
         }
         catch
         {
-            _statement = nil
+            return _heatMap
         }
 
         // merge each session heat map into the total
-        if let _statement = _statement
+        for _row in _statement
         {
-            for _row in _statement
+            if let _jsonString = _row[0] as? String
             {
-                if let _jsonString = _row[0] as? String
+                if let _tracker = RecordBlockPlacements.fromJSON(_jsonString)
                 {
-                    if let _tracker = RecordBlockPlacements.fromJSON(_jsonString)
+                    let _sessionHeatMap = _tracker.getHeatMapData()
+                    for _rowIndex in 0..<10
                     {
-                        let _sessionHeatMap = _tracker.getHeatMapData()
-                        for _rowIndex in 0..<10
+                        for _col in 0..<10
                         {
-                            for _col in 0..<10
-                            {
-                                _heatMap[_rowIndex][_col] += _sessionHeatMap[_rowIndex][_col]
-                            }
+                            _heatMap[_rowIndex][_col] += _sessionHeatMap[_rowIndex][_col]
                         }
                     }
                 }
@@ -1189,12 +1155,7 @@ extension BlocksSessionDAO
                 _statement = try _database.prepare(_statsSQL, userId, setId)
             }
 
-            var _firstRow: [Binding?]? = nil
-            for _row in _statement
-            {
-                _firstRow = _row
-                break
-            }
+            let _firstRow = _statement.makeIterator().next()
 
             if let _row = _firstRow
             {

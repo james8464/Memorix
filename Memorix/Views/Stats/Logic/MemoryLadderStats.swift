@@ -96,10 +96,7 @@ final class MemoryLadderStatsViewModel: ObservableObject //OBJECTIVE ST-1.1
 
         guard let _ids = self.getUserIdAndSetId(selectedSetId: selectedSetId) else
         {
-            if self.isPrimingSession
-            {
-                return
-            }
+            if self.isPrimingSession {return}
 
             self.errorMessage = "No user logged in"
             return

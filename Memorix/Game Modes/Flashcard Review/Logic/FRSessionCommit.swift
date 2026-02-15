@@ -107,18 +107,12 @@ func commitFlashcardReviewSession(cards: [(term: AttributedString, definition: A
             {
                 continue
             }
-            if !(_index < selections.count)
-            {
-                continue
-            }
+            if !(_index < selections.count) {continue}
             let _rawTerm = String(_pair.term.characters)
             let _rawDef = String(_pair.definition.characters)
             let _plainTerm = MarkupParser.stripMarkup(_rawTerm).trimmingCharacters(in: .whitespacesAndNewlines)
             let _plainDef = MarkupParser.stripMarkup(_rawDef).trimmingCharacters(in: .whitespacesAndNewlines)
-            if _plainTerm.isEmpty || _plainDef.isEmpty
-            {
-                continue
-            }
+            if _plainTerm.isEmpty || _plainDef.isEmpty {continue}
 
             var _flashcardId: Int64 = 0
 

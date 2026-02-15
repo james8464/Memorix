@@ -88,19 +88,13 @@ class FlashcardQualityAssessor
 
         for i: Int in 0..<flashcards.count
         {
-            if _duplicateIndices.contains(i)
-            {
-                continue
-            }
+            if _duplicateIndices.contains(i) {continue}
 
             let _current: (String, String) = flashcards[i]
 
             for j: Int in (i + 1)..<flashcards.count
             {
-                if _duplicateIndices.contains(j)
-                {
-                    continue
-                }
+                if _duplicateIndices.contains(j) {continue}
 
                 let _other: (String, String) = flashcards[j]
 
@@ -120,10 +114,7 @@ class FlashcardQualityAssessor
         let _termSimilarity: Double = similarity(card1.0, card2.0)
         let _definitionSimilarity: Double = similarity(card1.1, card2.1)
 
-        if _termSimilarity > 0.85 && _definitionSimilarity > 0.85
-        {
-            return true
-        }
+        if _termSimilarity > 0.85 && _definitionSimilarity > 0.85 {return true}
 
         return false
     }
@@ -135,18 +126,12 @@ class FlashcardQualityAssessor
         let _string1: String = str1.lowercased().trimmingCharacters(in: .whitespacesAndNewlines)
         let _string2: String = str2.lowercased().trimmingCharacters(in: .whitespacesAndNewlines)
 
-        if _string1 == _string2
-        {
-            return 1.0
-        }
+        if _string1 == _string2 {return 1.0}
 
         let _editDistance: Int = levenshteinDistance(_string1, _string2)
         let _maxLength: Int = max(_string1.count, _string2.count)
 
-        if _maxLength == 0
-        {
-            return 1.0
-        }
+        if _maxLength == 0 {return 1.0}
 
         return 1.0 - (Double(_editDistance) / Double(_maxLength))
     }
@@ -277,15 +262,9 @@ class FlashcardQualityAssessor
     {
         let _definitionLower: String = definition.lowercased()
 
-        if _definitionLower.contains(" thing") || _definitionLower.contains(" stuff") || _definitionLower.contains(" something")
-        {
-            return true
-        }
+        if _definitionLower.contains(" thing") || _definitionLower.contains(" stuff") || _definitionLower.contains(" something") {return true}
 
-        if definition.count < 10
-        {
-            return true
-        }
+        if definition.count < 10 {return true}
 
         return false
     }
@@ -296,15 +275,9 @@ class FlashcardQualityAssessor
         let _termWords: Int = term.components(separatedBy: .whitespaces).count
         let _definitionWords: Int = definition.components(separatedBy: .whitespaces).count
 
-        if _termWords < 1 || _termWords > 10
-        {
-            return false
-        }
+        if _termWords < 1 || _termWords > 10 {return false}
 
-        if _definitionWords < 5 || _definitionWords > 50
-        {
-            return false
-        }
+        if _definitionWords < 5 || _definitionWords > 50 {return false}
 
         return true
     }
@@ -316,10 +289,7 @@ class FlashcardQualityAssessor
 
         func featureValue(_ key: String) -> Double
         {
-            if let _value = _features[key]
-            {
-                return _value
-            }
+            if let _value = _features[key] {return _value}
             return 0.0
         }
 
@@ -401,10 +371,7 @@ class FlashcardQualityAssessor
 
         for (index, flashcard) in flashcards.enumerated()
         {
-            if _duplicateIndices.contains(index)
-            {
-                continue
-            }
+            if _duplicateIndices.contains(index) {continue}
 
 
             let _quality: QualityScore = assessQuality(flashcard)

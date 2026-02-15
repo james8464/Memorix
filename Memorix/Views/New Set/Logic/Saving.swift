@@ -233,17 +233,11 @@ extension NewSetViewModel
     func initialiseDraftIfNeeded()
     {
         // avoids rewriting an existing file
-        if draftFileURL != nil
-        {
-            return
-        }
+        if draftFileURL != nil {return}
 
         // ensures the base folder exists
         let _baseFolder = try? DatabaseManager.checkIfBaseFolderExists()
-        if _baseFolder == nil
-        {
-            return
-        }
+        if _baseFolder == nil {return}
 
         // ensures the drafts folder exists
         let _draftsFolder = DatabaseManager.baseAppSupportURL.appendingPathComponent("Drafts", isDirectory: true)

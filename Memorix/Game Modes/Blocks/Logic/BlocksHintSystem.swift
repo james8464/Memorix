@@ -44,10 +44,7 @@ class LineClearingEvaluator: BaseEvaluator
     override func evaluate(move: PlacementMove, board: BoardState) -> Double
     {
         // rejects moves that cannot be placed
-        if !isValidMove(move, board: board)
-        {
-            return 0
-        }
+        if !isValidMove(move, board: board) {return 0}
 
         // simulates the board after the move
         let _simulatedBoard = board.simulatePlace(move)
@@ -72,10 +69,7 @@ class SpaceEfficiencyEvaluator: BaseEvaluator
     override func evaluate(move: PlacementMove, board: BoardState) -> Double
     {
         // rejects moves that cannot be placed
-        if !isValidMove(move, board: board)
-        {
-            return 0
-        }
+        if !isValidMove(move, board: board) {return 0}
 
         // simulates board then scores remaining space
         let _simulatedBoard = board.simulatePlace(move)
@@ -107,10 +101,7 @@ class FutureMovesEvaluator: BaseEvaluator
     override func evaluate(move: PlacementMove, board: BoardState) -> Double
     {
         // rejects moves that cannot be placed
-        if !isValidMove(move, board: board)
-        {
-            return 0
-        }
+        if !isValidMove(move, board: board) {return 0}
 
         // simulates the board
         let _simulatedBoard = board.simulatePlace(move)
@@ -181,14 +172,40 @@ class HintEngine
                         let _move = PlacementMove(block: _block, blockIndex: _blockIndex, targetRow: _row, targetCol: _col, anchorRow: _cell.row, anchorCol: _cell.col)
 
                         // skips placements that do not fit the board
-                        if !board.canPlace(_move)
-                        {
-                            continue
-                        }
+                        if !board.canPlace(_move) {continue}
 
 
                         // evaluates the move using all scoring rules
-                        let _score = evaluateMove(_move, board: board, evaluators: _allEvaluators)
+                        var _totalScore: Double = 0
+                        var _weightSum: Double = 0
+                        for _evaluator in _allEvaluators
+                        {
+                            let _rawScore = _evaluator.evaluate(move: _move, board: board)
+                            var _weight: Double = 1.0
+
+                            // sets the weight based on evaluator type
+                            if _evaluator is LineClearingEvaluator
+                            {
+                                _weight = lineClearingWeight
+                            }
+                            else if _evaluator is SpaceEfficiencyEvaluator
+                            {
+                                _weight = spaceEfficiencyWeight
+                            }
+                            else if _evaluator is FutureMovesEvaluator
+                            {
+                                _weight = futureMovesWeight
+                            }
+
+                            _totalScore += _rawScore * _weight
+                            _weightSum += _weight
+                        }
+
+                        var _score: Double = 0
+                        if _weightSum > 0
+                        {
+                            _score = _totalScore / _weightSum
+                        }
 
                         // keeps move with the highest score
                         if _score > _bestScore
@@ -208,45 +225,4 @@ class HintEngine
         }
         return nil
     }
-
-    // combines evaluator scores into one final score
-    private func evaluateMove(_ move: PlacementMove, board: BoardState, evaluators: [EvaluateMove]) -> Double
-    {
-        // totals weighted scores of all evaluators
-        var _totalScore: Double = 0
-        var _weightSum: Double = 0
-
-        for _evaluator in evaluators
-        {
-            // raw score before weighting
-            let _rawScore = _evaluator.evaluate(move: move, board: board)
-            var _weight: Double = 1.0
-
-            // sets the weight based on evaluator type
-            if _evaluator is LineClearingEvaluator
-            {
-                _weight = lineClearingWeight
-            }
-            else if _evaluator is SpaceEfficiencyEvaluator
-            {
-                _weight = spaceEfficiencyWeight
-            }
-            else if _evaluator is FutureMovesEvaluator
-            {
-                _weight = futureMovesWeight
-            }
-
-            let _weightedScore = _rawScore * _weight
-            _totalScore += _weightedScore
-            _weightSum += _weight
-        }
-
-        // avoids divide by zero
-        if _weightSum == 0
-        {
-            return 0
-        }
-        return _totalScore / _weightSum
-    }
-
 }

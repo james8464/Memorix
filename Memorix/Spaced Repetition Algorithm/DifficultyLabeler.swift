@@ -14,14 +14,8 @@ public enum DifficultyLabeler //OBJECTIVE ST-3.1
     // processes word
     public static func word(forAverage avg: Double) -> String
     {
-        if avg >= 4.5
-        {
-            return "Easy"
-        }
-        if avg >= 3.5
-        {
-            return "Medium"
-        }
+        if avg >= 4.5 {return "Easy"}
+        if avg >= 3.5 {return "Medium"}
         return "Hard"
     }
 }

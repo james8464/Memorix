@@ -388,10 +388,7 @@ struct GenerateCardsSheet: View //OBJECTIVE FC-3.1, FC-3.2
     
     private var isGenerateButtonDisabled: Bool
     {
-        if isExtracting
-        {
-            return true
-        }
+        if isExtracting {return true}
         
         let hasManualText = !pastedText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         
@@ -462,10 +459,7 @@ struct GenerateCardsSheet: View //OBJECTIVE FC-3.1, FC-3.2
     private func getUserFriendlyErrorMessage(_ error: Error) -> String
     {
         // handles DocumentExtractionError directly
-        if let _docError = error as? DocumentExtractionError
-        {
-            return _docError.localizedDescription
-        }
+        if let _docError = error as? DocumentExtractionError {return _docError.localizedDescription}
         
         // checks if it's an NSError wrapping our error
         let _nsError = error as NSError
@@ -793,10 +787,7 @@ struct GenerateCardsSheet: View //OBJECTIVE FC-3.1, FC-3.2
             modelDownloadProgress = _generator.downloadProgress
             isDownloadingModel = _generator.isDownloading
             
-            if !_generator.isDownloading && _generator.downloadProgress >= 1.0
-            {
-                return
-            }
+            if !_generator.isDownloading && _generator.downloadProgress >= 1.0 {return}
             
             while isProcessing
             {

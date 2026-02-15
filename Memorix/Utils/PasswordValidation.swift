@@ -56,10 +56,7 @@ public final class PasswordValidaton
         let _maxScore: Int = getMaxScore()
 
         // if its empty
-        if _trimmed.isEmpty
-        {
-            return PasswordValidationResult(score: 0, maxScore: _maxScore, passed: false, failedMessages: [])
-        }
+        if _trimmed.isEmpty {return PasswordValidationResult(score: 0, maxScore: _maxScore, passed: false, failedMessages: [])}
 
         //  score and feedback
         var _score: Int = 0
@@ -144,7 +141,7 @@ public final class PasswordValidaton
         }
         else
         {
-            _failed.append("Avoid repeated characters or sequences (eg aaa, abcabc).")
+            _failed.append("Avoid repeated characters or sequences (eg aaa, abcabc)")
         }
 
         let _passed: Bool
@@ -184,10 +181,7 @@ public final class PasswordValidaton
     // calculates the shannon entropy
     private func shannonEntropyBits(_ text: String) -> Double
     {
-        if text.isEmpty
-        {
-            return 0
-        }
+        if text.isEmpty {return 0}
 
         var _counts: [Character: Int] = [:]
         for _ch in text
@@ -222,10 +216,7 @@ public final class PasswordValidaton
             if _ch == _last
             {
                 _sameCount += 1
-                if _sameCount >= 2
-                {
-                    return true
-                }
+                if _sameCount >= 2 {return true}
             }
             else
             {
@@ -235,35 +226,25 @@ public final class PasswordValidaton
         }
 
         // repeated chunks
-        if _chars.count < 4
-        {
-            return false
-        }
+        if _chars.count < 4 {return false}
 
         for _len in 2...4
         {
             let _maxStart = _chars.count - (2 * _len)
-            if _maxStart < 0
-            {
-                continue
-            }
+            if _maxStart < 0 {continue}
 
             for _start in 0..._maxStart
             {
                 // compares chunk with following chunk
                 var _same: Bool = true
-                for _offset in 0..<_len
+                for _offset in 0..<_len where _same
                 {
-                    if _chars[_start + _offset] != _chars[_start + _len + _offset]
+                    if _chars[_start + _offset] != _chars[_start + _len + _offset] // if the chunks are not the same
                     {
                         _same = false
-                        break
                     }
                 }
-                if _same
-                {
-                    return true
-                }
+                if _same {return true}
             }
         }
 

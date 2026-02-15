@@ -12,13 +12,8 @@ extension QuizViewModel //OBJECTIVE GM-2.1
         {
             @MainActor in
             var _attempts = 0
-            while _attempts < 20
+            while _attempts < 20 && self.session.cards.isEmpty
             {
-                let _hasCards = !self.session.cards.isEmpty
-                if _hasCards
-                {
-                    break
-                }
                 _attempts += 1
                 do {
                     try await Task.sleep(nanoseconds: 50_000_000)
@@ -175,10 +170,7 @@ extension QuizViewModel //OBJECTIVE GM-2.1
         }()
         if let row = stmt?.makeIterator().next()
         {
-            if let id = row[0] as? Int64
-            {
-                return id
-            }
+            if let id = row[0] as? Int64 {return id}
             else if let id = row[0] as? Int
             {
                 return Int64(id)

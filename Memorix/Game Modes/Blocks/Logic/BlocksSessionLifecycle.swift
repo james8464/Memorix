@@ -41,16 +41,20 @@ func setupBlocksDatabaseAndSession(setName: String, blocksDAO: BlocksSessionDAO,
         LIMIT 1;
         """
 
-    let _statement = {
-        do {
-            return Optional(try _database.prepare(_sql, setName))
-        }
-        catch {
-            return nil
-        }
-    }()
+    var _highScore = 0
 
-    if let _row = _statement?.makeIterator().next()
+    let _statement: Statement
+    do
+    {
+        _statement = try _database.prepare(_sql, setName)
+    }
+    catch
+    {
+        onSetup(_database, _userId, _setId, _highScore, [:], [:])
+        return
+    }
+
+    if let _row = _statement.makeIterator().next()
     {
         if let _id = _row[0] as? Int64
         {
@@ -62,8 +66,6 @@ func setupBlocksDatabaseAndSession(setName: String, blocksDAO: BlocksSessionDAO,
         }
     }
 
-
-    var _highScore = 0
 
     // starts a session when both user and set are available
     if let _userId = _userId, let _setId = _setId
@@ -95,7 +97,7 @@ func setupBlocksDatabaseAndSession(setName: String, blocksDAO: BlocksSessionDAO,
 // finalises the session and persists game results
 func finishBlocksGame(answeredQuestions: [(question: Flashcard, isCorrect: Bool)], database: Connection?, userId: Int?, setId: Int?, sessionStarted: Bool, sessionEnded: Bool, finalScore: Int, blocksPlaced: Int, linesCleared: Int, hintsRemaining: Int, placementJSON: String, blocksDAO: BlocksSessionDAO, scheduler: SM2Scheduler, onComplete: @escaping (Bool, Int) -> Void) //OBJECTIVE GM-3.8, GM-3.9
 {
-    guard let userId = userId, let setId = setId
+    guard let _userId = userId, let _setId = setId
     else
     {
         onComplete(false, 0)
@@ -103,29 +105,7 @@ func finishBlocksGame(answeredQuestions: [(question: Flashcard, isCorrect: Bool)
     }
 
     // updates flashcard progress based on answers
-    for _answeredQuestion in answeredQuestions
-    {
-        let _question = _answeredQuestion.question
-        let _isCorrect = _answeredQuestion.isCorrect
-
-        let _score: Score
-        if _isCorrect
-        {
-            _score = .good
-        }
-        else
-        {
-            _score = .blackout
-        }
-
-        let _evaluation = Evaluation(score: _score)
-
-        if let _flashcardId = ensureBlocksFlashcardId(question: _question, database: database, setId: setId),
-        let _database = database
-        {
-            scheduler.updateProgress(database: _database, for: Int(_flashcardId), userId: userId, evaluation: _evaluation)
-        }
-    }
+    commitBlocksAnsweredQuestions(answeredQuestions: answeredQuestions, database: database, userId: _userId, setId: _setId, scheduler: scheduler, onComplete: {})
 
     // ensures the session is valid before saving results
     guard sessionStarted, !sessionEnded
@@ -154,12 +134,14 @@ func finishBlocksGame(answeredQuestions: [(question: Flashcard, isCorrect: Bool)
     }
 
 
-    do {
+    do
+    {
         _ = try _database.run("PRAGMA foreign_keys = ON;")
     }
-    catch {
-        _ = error
+    catch
+    {
     }
+
     // counts correct answers for session stats
     var _questionsCorrect = 0
     for _item in answeredQuestions
@@ -171,11 +153,11 @@ func finishBlocksGame(answeredQuestions: [(question: Flashcard, isCorrect: Bool)
     }
 
     // persists all results in one write
-    let _result = blocksDAO.completeSessionWithConnection(database: _database, userId: userId, setId: setId, finalScore: finalScore, blocksPlaced: blocksPlaced, linesCleared: linesCleared, hintsUsed: 3 - hintsRemaining, questionsCorrect: _questionsCorrect, questionsTotal: answeredQuestions.count, placementData: placementJSON)
+    let _result = blocksDAO.completeSessionWithConnection(database: _database, userId: _userId, setId: _setId, finalScore: finalScore, blocksPlaced: blocksPlaced, linesCleared: linesCleared, hintsUsed: 3 - hintsRemaining, questionsCorrect: _questionsCorrect, questionsTotal: answeredQuestions.count, placementData: placementJSON)
     switch _result
     {
         case .success(_):
-            GameSessionTracker.shared.endSessionWithConnection(database: _database, userId: userId, setId: setId, mode: .blocks)
+            GameSessionTracker.shared.endSessionWithConnection(database: _database, userId: _userId, setId: _setId, mode: .blocks)
             onComplete(true, finalScore)
         case .failure(_):
             onComplete(false, 0)

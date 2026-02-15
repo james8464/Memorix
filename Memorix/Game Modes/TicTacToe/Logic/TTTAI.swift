@@ -31,20 +31,14 @@ class TTTAIEngine
 
         // gathers all empty squares
         let _emptyPositions = getEmptyPositions(board: board)
-        if _emptyPositions.isEmpty
-        {
-            return TicTacToePosition(0, 0)
-        }
+        if _emptyPositions.isEmpty {return TicTacToePosition(0, 0)}
 
         // checks for an immediate winning move
         for _position in _emptyPositions
         {
             var _testBoard = board
             _testBoard[_position.row][_position.column] = .occupied(player)
-            if hasWon(board: _testBoard, player: player)
-            {
-                return _position
-            }
+            if hasWon(board: _testBoard, player: player) {return _position}
         }
 
         // checks for an immediate block
@@ -53,10 +47,7 @@ class TTTAIEngine
         {
             var _testBoard = board
             _testBoard[_position.row][_position.column] = .occupied(_opponent)
-            if hasWon(board: _testBoard, player: _opponent)
-            {
-                return _position
-            }
+            if hasWon(board: _testBoard, player: _opponent) {return _position}
         }
 
         // evaluates each possible move
@@ -126,10 +117,7 @@ class TTTAIEngine
     // returns the opponent for a player
     private func opponent(for player: TicTacToePlayer) -> TicTacToePlayer
     {
-        if player == .x
-        {
-            return .o
-        }
+        if player == .x {return .o}
         return .x
     }
 
@@ -154,10 +142,7 @@ class TTTAIEngine
 
         // checks terminal states
         let _terminalCheck = terminalScore(board: board, player: player, depth: depth)
-        if _terminalCheck.isTerminal
-        {
-            return _terminalCheck.score
-        }
+        if _terminalCheck.isTerminal {return _terminalCheck.score}
 
         // uses a static evaluation at the depth limit
         if depth == 0
@@ -168,10 +153,7 @@ class TTTAIEngine
 
         // checks for draw with no moves
         let _emptyPositions = getEmptyPositions(board: board)
-        if _emptyPositions.isEmpty
-        {
-            return 0.0
-        }
+        if _emptyPositions.isEmpty {return 0.0}
 
         //  initial alpha and beta values
         var _alpha = alpha
@@ -181,7 +163,8 @@ class TTTAIEngine
         {
             // searches for highest score
             var _bestScore = -Double.infinity
-            for _position in _emptyPositions
+            var _shouldPrune = false
+            for _position in _emptyPositions where !_shouldPrune
             {
                 var _testBoard = board
                 _testBoard[_position.row][_position.column] = .occupied(player)
@@ -194,7 +177,7 @@ class TTTAIEngine
                 if _beta <= _alpha
                 {
                     lastPrunedCount += 1
-                    break
+                    _shouldPrune = true
                 }
             }
             // stores result in cache
@@ -205,7 +188,8 @@ class TTTAIEngine
         // searches for lowest score
         var _bestScore = Double.infinity
         let _opponent = opponent(for: player)
-        for _position in _emptyPositions
+        var _shouldPrune = false
+        for _position in _emptyPositions where !_shouldPrune
         {
             var _testBoard = board
             _testBoard[_position.row][_position.column] = .occupied(_opponent)
@@ -218,7 +202,7 @@ class TTTAIEngine
             if _beta <= _alpha
             {
                 lastPrunedCount += 1
-                break
+                _shouldPrune = true
             }
         }
         // stores result in cache
@@ -229,18 +213,9 @@ class TTTAIEngine
     // selects a move using softmax temperature
     private func selectMoveWithTemperature(moves: [(position: TicTacToePosition, score: Double)], tau: Double) -> TicTacToePosition
     {
-        if moves.isEmpty
-        {
-            return TicTacToePosition(0, 0)
-        }
-        if moves.count == 1
-        {
-            return moves[0].position
-        }
-        if tau <= 0.0
-        {
-            return moves[0].position
-        }
+        if moves.isEmpty {return TicTacToePosition(0, 0)}
+        if moves.count == 1 {return moves[0].position}
+        if tau <= 0.0 {return moves[0].position}
 
         // converts scores into exponentials
         var _expScores: [Double] = []
@@ -268,10 +243,7 @@ class TTTAIEngine
         while _index < _probabilities.count
         {
             _cumulative += _probabilities[_index]
-            if _randomValue < _cumulative
-            {
-                return moves[_index].position
-            }
+            if _randomValue < _cumulative {return moves[_index].position}
             _index += 1
         }
 
@@ -299,10 +271,7 @@ class TTTAIEngine
         }
 
         // checks for a draw
-        if isBoardFull(board: board)
-        {
-            return (isTerminal: true, score: 0.0)
-        }
+        if isBoardFull(board: board) {return (isTerminal: true, score: 0.0)}
 
         return (isTerminal: false, score: 0.0)
     }
@@ -395,16 +364,10 @@ class TTTAIEngine
         }
 
         // rewards a two in a row for the ai
-        if _playerCount == 2 && _emptyCount == 1 && _opponentCount == 0
-        {
-            return 1.0
-        }
+        if _playerCount == 2 && _emptyCount == 1 && _opponentCount == 0 {return 1.0}
 
         // penalises a two in a row for the opponent
-        if _opponentCount == 2 && _emptyCount == 1 && _playerCount == 0
-        {
-            return -1.0
-        }
+        if _opponentCount == 2 && _emptyCount == 1 && _playerCount == 0 {return -1.0}
 
 
         return 0.0
@@ -421,7 +384,7 @@ class TTTAIEngine
         {
             var _rowMatch = true
             var _col = 0
-            while _col < _size
+            while _col < _size && _rowMatch
             {
                 let _cell = board[_row][_col]
                 if case .occupied(let _piece) = _cell
@@ -435,16 +398,9 @@ class TTTAIEngine
                 {
                     _rowMatch = false
                 }
-                if _rowMatch == false
-                {
-                    break
-                }
                 _col += 1
             }
-            if _rowMatch
-            {
-                return true
-            }
+            if _rowMatch {return true}
             _row += 1
         }
 
@@ -454,7 +410,7 @@ class TTTAIEngine
         {
             var _columnMatch = true
             var _rowIndex = 0
-            while _rowIndex < _size
+            while _rowIndex < _size && _columnMatch
             {
                 let _cell = board[_rowIndex][_column]
                 if case .occupied(let _piece) = _cell
@@ -468,23 +424,16 @@ class TTTAIEngine
                 {
                     _columnMatch = false
                 }
-                if _columnMatch == false
-                {
-                    break
-                }
                 _rowIndex += 1
             }
-            if _columnMatch
-            {
-                return true
-            }
+            if _columnMatch {return true}
             _column += 1
         }
 
         // checks the main diagonal
         var _mainDiagonalMatch = true
         var _diagIndex = 0
-        while _diagIndex < _size
+        while _diagIndex < _size && _mainDiagonalMatch
         {
             let _cell = board[_diagIndex][_diagIndex]
             if case .occupied(let _piece) = _cell
@@ -498,21 +447,14 @@ class TTTAIEngine
             {
                 _mainDiagonalMatch = false
             }
-            if _mainDiagonalMatch == false
-            {
-                break
-            }
             _diagIndex += 1
         }
-        if _mainDiagonalMatch
-        {
-            return true
-        }
+        if _mainDiagonalMatch {return true}
 
         // checks the anti diagonal
         var _antiDiagonalMatch = true
         var _antiIndex = 0
-        while _antiIndex < _size
+        while _antiIndex < _size && _antiDiagonalMatch
         {
             let _colIndex = _size - 1 - _antiIndex
             let _cell = board[_antiIndex][_colIndex]
@@ -527,16 +469,9 @@ class TTTAIEngine
             {
                 _antiDiagonalMatch = false
             }
-            if _antiDiagonalMatch == false
-            {
-                break
-            }
             _antiIndex += 1
         }
-        if _antiDiagonalMatch
-        {
-            return true
-        }
+        if _antiDiagonalMatch {return true}
 
         return false
     }
@@ -549,10 +484,7 @@ class TTTAIEngine
         {
             for _cell in _row
             {
-                if _cell == .empty
-                {
-                    return false
-                }
+                if _cell == .empty {return false}
             }
         }
         return true

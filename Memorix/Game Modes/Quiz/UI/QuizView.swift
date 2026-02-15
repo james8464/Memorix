@@ -575,10 +575,7 @@ struct QuizView: SwiftUI.View //OBJECTIVE GM-2.1, GM-2.8
 
     private var isForwardDisabled: Bool
     {
-        if viewModel.isTypedAnswerMode
-        {
-            return viewModel.typedAnswer.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || viewModel.isAnswerCorrect == nil
-        }
+        if viewModel.isTypedAnswerMode {return viewModel.typedAnswer.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || viewModel.isAnswerCorrect == nil}
         else
         {
             return viewModel.selectedAnswerIndex == nil
@@ -588,24 +585,15 @@ struct QuizView: SwiftUI.View //OBJECTIVE GM-2.1, GM-2.8
     private func optionBackgroundColor(index: Int) -> Color
     {
         let _tempSelected = viewModel.selectedAnswerIndex
-        if !(_tempSelected == nil)
-        {
-            return AppColours.selectedAnswerBackground
-        }
+        if !(_tempSelected == nil) {return AppColours.selectedAnswerBackground}
         let _selected = _tempSelected!
 
-        if _selected == index
-        {
-            return (viewModel.isAnswerCorrect == true) ? AppColours.correctAnswerBackground : AppColours.incorrectAnswerBackground
-        }
+        if _selected == index {return (viewModel.isAnswerCorrect == true) ? AppColours.correctAnswerBackground : AppColours.incorrectAnswerBackground}
 
         if viewModel.isAnswerCorrect == false, let _question = viewModel.currentQuestion
         {
             let _isCorrect = viewModel.answerOptions.indices.contains(index) && quizStripped(viewModel.answerOptions[index]).trimmingCharacters(in: .whitespacesAndNewlines) == _question.plainDefinition
-            if _isCorrect
-            {
-                return AppColours.correctAnswerBackground
-            }
+            if _isCorrect {return AppColours.correctAnswerBackground}
         }
 
         return AppColours.defaultAnswerBackground
@@ -615,10 +603,7 @@ struct QuizView: SwiftUI.View //OBJECTIVE GM-2.1, GM-2.8
     private func optionOpacity(index: Int) -> Double
     {
         let _tempSelected2 = viewModel.selectedAnswerIndex
-        if !(_tempSelected2 == nil)
-        {
-            return 1.0
-        }
+        if !(_tempSelected2 == nil) {return 1.0}
         let _selected = _tempSelected2!
         return _selected == index ? 1.0 : 0.55
     }

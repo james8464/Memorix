@@ -113,10 +113,7 @@ extension MemoryLadder //OBJECTIVE GM-4.1
                 return nil
             }
         }()
-        if _optionalDatabase == nil
-        {
-            return _flashcardSM2Progress
-        }
+        if _optionalDatabase == nil {return _flashcardSM2Progress}
         guard let _database = _optionalDatabase
         else
         {
@@ -366,10 +363,7 @@ extension MemoryLadder //OBJECTIVE GM-4.1
                 return nil
             }
         }()
-        if _optionalDatabase2 == nil
-        {
-            return nil
-        }
+        if _optionalDatabase2 == nil {return nil}
         guard let _database = _optionalDatabase2
         else
         {

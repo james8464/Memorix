@@ -20,15 +20,9 @@ struct CreateAccountView: View //OBJECTIVE UA-1.1
 
     private var confirmBorderColor: Color
     {
-        if viewModel.passwordsMatch
-        {
-            return AppColours.statusGreen
-        }
+        if viewModel.passwordsMatch {return AppColours.statusGreen}
 
-        if focusedField == .confirm
-        {
-            return AppColours.statusRed
-        }
+        if focusedField == .confirm {return AppColours.statusRed}
 
         return AppColours.cardBackgroundStrong
     }
@@ -37,54 +31,33 @@ struct CreateAccountView: View //OBJECTIVE UA-1.1
     {
         let _ratio: Double = Double(result.score) / Double(result.maxScore)
 
-        if result.passed
-        {
-            return AppColours.successColor
-        }
+        if result.passed {return AppColours.successColor}
 
-        if _ratio >= 0.6
-        {
-            return AppColours.statusYellow
-        }
+        if _ratio >= 0.6 {return AppColours.statusYellow}
 
         return AppColours.errorColor
     }
 
     private var passwordIssuesCount: Int
     {
-        if let _result = viewModel.passwordValidation, !viewModel.password.isEmpty
-        {
-            return _result.passed ? 0 : _result.failedMessages.count
-        }
+        if let _result = viewModel.passwordValidation, !viewModel.password.isEmpty {return _result.passed ? 0 : _result.failedMessages.count}
         return 0
     }
 
     private var passwordBorderColor: Color
     {
-        if viewModel.password.isEmpty
-        {
-            return AppColours.cardBackgroundStrong
-        }
+        if viewModel.password.isEmpty {return AppColours.cardBackgroundStrong}
 
-        if let _result = viewModel.passwordValidation
-        {
-            return passwordStrengthColor(result: _result)
-        }
+        if let _result = viewModel.passwordValidation {return passwordStrengthColor(result: _result)}
 
         return AppColours.cardBackgroundStrong
     }
 
     private var usernameBorderColor: Color
     {
-        if viewModel.username.isEmpty
-        {
-            return AppColours.cardBackgroundStrong
-        }
+        if viewModel.username.isEmpty {return AppColours.cardBackgroundStrong}
 
-        if let _result = viewModel.usernameValidation
-        {
-            return _result.isValid ? AppColours.successColor : AppColours.errorColor
-        }
+        if let _result = viewModel.usernameValidation {return _result.isValid ? AppColours.successColor : AppColours.errorColor}
 
         return AppColours.cardBackgroundStrong
     }
@@ -102,10 +75,7 @@ struct CreateAccountView: View //OBJECTIVE UA-1.1
             _baseMessage = viewModel.successMessage
         }
 
-        if viewModel.recoveryCode.isEmpty
-        {
-            return _baseMessage
-        }
+        if viewModel.recoveryCode.isEmpty {return _baseMessage}
 
         return _baseMessage + "\n\nRecovery code: " + viewModel.recoveryCode + "\n\nStore this code safely. It is needed to reset your password."
     }

@@ -250,7 +250,7 @@ class FlashcardLLMGenerator //OBJECTIVE FC-3.5
         var _inString: Bool = false
         var _escapeNext: Bool = false
 
-        for index: String.Index in _cleaned.indices
+        for index: String.Index in _cleaned.indices where _endIndex == nil
         {
             let _character: Character = _cleaned[index]
 
@@ -272,10 +272,7 @@ class FlashcardLLMGenerator //OBJECTIVE FC-3.5
                 continue
             }
 
-            if _inString
-            {
-                continue
-            }
+            if _inString {continue}
 
             if _character == "["
             {
@@ -287,7 +284,6 @@ class FlashcardLLMGenerator //OBJECTIVE FC-3.5
                 if _bracketCount == 0 && _braceCount == 0
                 {
                     _endIndex = _cleaned.index(after: index)
-                    break
                 }
             }
             else if _character == "{"

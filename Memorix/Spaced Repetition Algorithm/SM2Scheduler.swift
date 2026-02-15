@@ -43,46 +43,25 @@ public final class SM2Scheduler
     // basic helpers for reading row values
     private func int64(_ v: Binding?) -> Int64
     {
-        if let _v = v as? Int64
-        {
-            return _v
-        }
-        if let _v = v as? Int
-        {
-            return Int64(_v)
-        }
+        if let _v = v as? Int64 {return _v}
+        if let _v = v as? Int {return Int64(_v)}
         return 0
     }
 
     // converts value to int
     private func int(_ v: Binding?) -> Int
     {
-        if let _v = v as? Int
-        {
-            return _v
-        }
-        if let _v = v as? Int64
-        {
-            return Int(_v)
-        }
+        if let _v = v as? Int {return _v}
+        if let _v = v as? Int64 {return Int(_v)}
         return 0
     }
 
     // converts value to double
     private func double(_ v: Binding?) -> Double
     {
-        if let _v = v as? Double
-        {
-            return _v
-        }
-        if let _v = v as? Int64
-        {
-            return Double(_v)
-        }
-        if let _v = v as? Int
-        {
-            return Double(_v)
-        }
+        if let _v = v as? Double {return _v}
+        if let _v = v as? Int64 {return Double(_v)}
+        if let _v = v as? Int {return Double(_v)}
         return 0.0
     }
 
@@ -515,10 +494,7 @@ private extension SM2Scheduler
             return 1.0
         }
         let _now = Date()
-        if _due <= _now
-        {
-            return 1.0
-        }
+        if _due <= _now {return 1.0}
         let _seconds = _due.timeIntervalSince(_now)
         let _secondsPerDay = 86400.0
         let _days = max(0.0, ceil(_seconds / _secondsPerDay))
@@ -541,10 +517,7 @@ private extension SM2Scheduler
         }
         let _now = Date()
         let _secondsOverdue = _now.timeIntervalSince(_due)
-        if _secondsOverdue <= 0
-        {
-            return 0.0
-        }
+        if _secondsOverdue <= 0 {return 0.0}
         let _days = _secondsOverdue / 86400.0
         return _days
     }

@@ -244,10 +244,7 @@ class MarkupParser
         do
         {
             let _jsonObject = try JSONSerialization.jsonObject(with: _data, options: [])
-            if let _json = _jsonObject as? [String: Any]
-            {
-                return _json
-            }
+            if let _json = _jsonObject as? [String: Any] {return _json}
         }
         catch
         {
@@ -259,10 +256,7 @@ class MarkupParser
     // reads the cards array from the json dictionary
     private static func loadCardsArray(from json: [String: Any]) -> [[String: Any]]
     {
-        if let _cards = json["cards"] as? [[String: Any]]
-        {
-            return _cards
-        }
+        if let _cards = json["cards"] as? [[String: Any]] {return _cards}
         return []
     }
 
@@ -298,23 +292,21 @@ class MarkupParser
 
             // finds the term value
             var _termValue: String?
-            for _key in _termKeys
+            for _key in _termKeys where _termValue == nil
             {
                 if let _value = _dict[_key] as? String
                 {
                     _termValue = _value
-                    break
                 }
             }
 
             // finds the definition value
             var _definitionValue: String?
-            for _key in _defKeys
+            for _key in _defKeys where _definitionValue == nil
             {
                 if let _value = _dict[_key] as? String
                 {
                     _definitionValue = _value
-                    break
                 }
             }
 
@@ -477,10 +469,7 @@ class MarkupParser
             return 0
         }
 
-        if let _cards = _json["cards"] as? [Any]
-        {
-            return _cards.count
-        }
+        if let _cards = _json["cards"] as? [Any] {return _cards.count}
         return 0
     }
 }
@@ -494,10 +483,7 @@ private func getColorFromName(_ colorName: String) -> Color?
 // adds formatted text
 private func addFormattedText(text: String, to result: inout AttributedString, using formatting: TextFormatting)
 {
-    if text.isEmpty
-    {
-        return
-    }
+    if text.isEmpty {return}
     // create the attributed string for this chunk
     var _formattedText = AttributedString(text)
     let _textRange = _formattedText.startIndex..<_formattedText.endIndex
@@ -557,10 +543,7 @@ private func isAtString(position: Int, in characters: [Character], lookingFor: S
 {
     // ensures the range is valid
     let _lookingForCount = lookingFor.count
-    if position + _lookingForCount > characters.count
-    {
-        return false
-    }
+    if position + _lookingForCount > characters.count {return false}
     // compares the substring directly
     let _slice = String(characters[position..<(position + _lookingForCount)])
     return _slice == lookingFor
@@ -573,10 +556,7 @@ private func findTagEnd(startPosition: Int, in characters: [Character]) -> Int?
     var _position = startPosition
     while _position < characters.count
     {
-        if characters[_position] == ">"
-        {
-            return _position
-        }
+        if characters[_position] == ">" {return _position}
         _position += 1
     }
     return nil
@@ -606,16 +586,10 @@ private func removeOpeningTag(from text: String, tagName: String) -> String
 {
     var _result = text
     let _openingTag = "<\(tagName)"
-    while let _tagStart = _result.range(of: _openingTag)
+    while let _tagStart = _result.range(of: _openingTag),
+          let _tagEnd = _result[_tagStart.lowerBound...].firstIndex(of: ">")
     {
-        if let _tagEnd = _result[_tagStart.lowerBound...].firstIndex(of: ">")
-        {
-            _result.removeSubrange(_tagStart.lowerBound..._tagEnd)
-        }
-        else
-        {
-            break
-        }
+        _result.removeSubrange(_tagStart.lowerBound..._tagEnd)
     }
     return _result
 }
