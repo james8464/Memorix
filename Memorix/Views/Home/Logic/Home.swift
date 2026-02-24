@@ -8,9 +8,14 @@ final class HomeViewModel: ObservableObject
     @Published var recentAchievement: AchievementInfo? = nil
     @Published var activeDays: Set<String> = []
     @Published var setsWithDueCards: [DueCardSetInfo] = []
+    private var _dashboardLoadRequestId: Int = 0
 
     func loadDashboardData(option: HomeContentOption) //OBJECTIVE ST-4.1
     {
+        // tracks most recent request so stale async results are ignored
+        _dashboardLoadRequestId += 1
+        let _requestId = _dashboardLoadRequestId
+
         // loads dashboard data on a background thread
         DispatchQueue.global(qos: .userInitiated).async
         {
@@ -26,6 +31,12 @@ final class HomeViewModel: ObservableObject
             // updates published ui state on the main thread
             DispatchQueue.main.async
             {
+                // ignores stale results from older overlapping requests
+                if _requestId != self._dashboardLoadRequestId
+                {
+                    return
+                }
+
                 self.dashboardStats = _stats
                 self.recentSets = _sets
                 self.recentAchievement = _achievement

@@ -88,7 +88,7 @@ struct HomeView: View //OBJECTIVE ST-4.1
         .onAppear
         {
             homeContentDisplay = settingsManager.settings.homeContentDisplay
-            vm.loadDashboardData(option: homeContentDisplay)
+            refreshOverviewData()
             // mark that we've appeared, so future animations work normally
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.1)
             {
@@ -96,12 +96,9 @@ struct HomeView: View //OBJECTIVE ST-4.1
             }
         }
         .onChange(of: selectedSection)
-        { _, newSection in
+        { _, _ in
             // refresh data whenever user navigates to overview/home section
-            if newSection == .overview
-            {
-                vm.loadDashboardData(option: homeContentDisplay)
-            }
+            refreshOverviewData()
         }
         .onReceive(NotificationCenter.default.publisher(for: .navigateToAchievementsRequested))
         { _ in
@@ -109,6 +106,15 @@ struct HomeView: View //OBJECTIVE ST-4.1
             {
                 selectedSection = .achievements
             }
+        }
+    }
+
+    // refreshes overview data only when overview section is active
+    private func refreshOverviewData()
+    {
+        if selectedSection == .overview
+        {
+            vm.loadDashboardData(option: homeContentDisplay)
         }
     }
     

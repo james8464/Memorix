@@ -1,0 +1,71 @@
+Welcome to the Memorix testing walkthrough.
+
+This video demonstrates that the application meets its requirements across accounts, content creation, gameplay, scheduling, analytics, achievements, search, settings, and streak tracking. Each workflow is shown end to end, and where persistence matters, the visible outcome is cross-checked against stored state in SQLite and on disk. Where algorithmic behaviour matters, controlled inputs are used so results can be reproduced.
+
+The walkthrough begins with the account system, because identity and session continuity underpin everything else.
+
+Account creation is exercised first. Invalid usernames are rejected immediately, including short inputs and names containing spaces. Weak passwords are also blocked until strength rules are satisfied. In each of those failure cases, the database remains unchanged, confirming that validation prevents unintended writes. A valid registration is then completed, producing a single, controlled insert in the users table. Stored credentials are verified as hashed data, not plaintext. Duplicate sign-ups are then attempted using an existing username, and the attempt is rejected without a second row being created.
+
+Authentication is then validated with both invalid and valid sign-in attempts. Session continuity is tested using the Remember Me flow: when enabled, the application restores the authenticated session after relaunch; when disabled, it returns to the login screen as expected. Logout is verified by clearing session state and returning the interface to an unauthenticated view, with storage reflecting the same transition.
+
+Account recovery and management are then demonstrated through the password reset workflow. A controlled reset updates the stored credential hash, confirming that the change is persisted correctly without exposing sensitive data. Finally, account deletion is executed. The user record is removed, associated storage is cleared, and the app returns to a clean unauthenticated state.
+
+With identity and session handling confirmed, the walkthrough moves to flashcard structure: sets, folders, organisation, protection, and portability.
+
+New flashcard sets are created using deterministic names so they can be tracked reliably throughout the test. Creation is verified both in the UI and in storage, confirming that the correct metadata and files appear after each save. Folder organisation is then exercised, including nested folder hierarchies. Sets are renamed, and then moved between folders. In each case, interface updates are matched against stored paths and metadata, confirming that organisation changes are applied consistently across UI and persistence.
+
+Protection is then tested. A set is locked with a password, and access is blocked until the correct password is supplied. The locked state is shown to persist after navigating away and returning, confirming that the protection is not purely visual. Folder-level protection is then applied to verify inheritance: locking a folder protects its contents as expected, and access prompts occur without generating unnecessary writes.
+
+Import and export workflows follow. Structured notes are imported to generate a set with a predictable card count. Export produces a JSON file which is opened and checked for the expected schema and fields. Sharing is then demonstrated via the macOS share sheet, confirming that exported content integrates cleanly with standard system services.
+
+With structure verified, the walkthrough focuses on card content: authoring, parsing, generation, and media.
+
+Manual flashcard creation is exercised by adding multiple cards, editing terms and definitions, saving, and reopening to confirm persistence. Structured parsing is then tested using controlled input formats, including mixed delimiters and tab-separated values. Generated term-definition pairs are checked for correct splitting and correct counts, confirming that parsing logic handles variations without corrupting content.
+
+Generation from unstructured notes is then demonstrated using the on-device language model. Generation is shown from plain text input, from a PDF, and from a DOCX document. The generation pipeline is verified through visible results and by confirming that cards can be saved and reloaded without loss of integrity. Where relevant, runtime logging is used to confirm that the local model path is executing as intended.
+
+Media support is then validated. Images are attached to both sides of cards and verified in the editor and during study. Audio attachments are added and playback is demonstrated. Video attachments are added and inline playback is confirmed. Multiple file formats are exercised to validate compatibility. Media usage is then confirmed across game modes to ensure that attachments remain available wherever the flashcards are surfaced.
+
+With content verified, the walkthrough moves into game modes, focusing on real play behaviour, adaptive selection, deterministic proof, and persistence.
+
+Flashcard Review is demonstrated by stepping through cards one at a time, flipping between term and definition, and confirming that attached media renders correctly. A session is completed, and the resulting summary and updated progress values are verified in storage.
+
+Quiz mode is then exercised with both typed answers and multiple-choice questions. Customisation settings are toggled, including shuffle, question count, and question types, and the live effect of those options is shown during play. Adaptive selection is validated with a controlled setup: one card is configured as overdue while another is not due, and the overdue card appears first, demonstrating prioritisation. The same controlled conditions are repeated to confirm reproducibility. Session completion is then verified by matching the summary shown in the UI to the stored session record.
+
+Blocks mode is tested next. The 10 by 10 grid is shown, pieces are placed, and question popups occur during active gameplay. Both correct and incorrect answers are submitted to demonstrate scoring and state changes. Adaptive selection is validated using a seeded progress setup with a known easy card and a known hard card; when the target difficulty changes, the selected card changes predictably, confirming that selection logic is responding to stored progress. Session results and mode-specific metrics are then verified in storage.
+
+Memory Ladder is then demonstrated from early levels upward, including progression and adaptation to performance. A fixed answer pattern is used so behaviour can be repeated: correct answers drive progression, an incorrect answer triggers adjustment, and the resulting state remains stable and consistent across equivalent runs. Stored round and session records are checked to confirm persistence of outcomes and level transitions.
+
+TicTacToe is then tested in both player-versus-player and player-versus-AI modes. Deterministic AI behaviour is validated with a prepared board state where a winning or blocking move is available. Under that known configuration, the AI selects the expected move consistently. The final result is shown in the interface and verified in stored session data.
+
+With game modes confirmed, scheduling logic is validated next, focusing on SM-2 stability and due-date behaviour.
+
+Scheduling is tested using a card in a known initial state, with a fixed interval and ease factor. A controlled sequence of quality inputs is applied, and after each step the updated interval, ease factor, and next due date are checked against the database. Due ordering is validated by configuring two cards with known review timestamps: one due and one not due. The due card appears first, and after review the next due date is recalculated correctly. Lateness handling is then demonstrated by backdating the last review to simulate an overdue review; the resulting interval differs from the on-time path, confirming that lateness adjustment is applied.
+
+With scheduling confirmed, statistics and analytics are validated by reconciling UI metrics with stored session data and with fixed datasets.
+
+Session statistics are verified immediately after completing sessions, checking totals per game mode, durations, accuracy, questions answered, and correct-incorrect counts. These values are cross-checked against session rows and aggregates in SQLite. Mode-specific statistics are then validated: Blocks metrics such as high score, lines cleared, and blocks placed; Quiz metrics such as perfect scores and average accuracy; Memory Ladder metrics such as games played and win-loss ratio; and Flashcard Review metrics such as reviewed count and review accuracy. Each is confirmed to match stored values.
+
+Performance metrics are then validated with a controlled dataset so calculations can be verified precisely. A fixed sequence is used to confirm overall accuracy, and trend behaviour is demonstrated using multiple sessions with increasing performance so the chart reflects a clear progression. Charts and visualisations are shown, and the data points are traced back to stored values to confirm that visuals are driven by actual session records rather than display-only logic. Cumulative totals are then verified with aggregate queries, including total questions answered, sessions completed, and total time spent studying.
+
+With analytics verified, achievements are validated next, focusing on threshold accuracy, integrity, and duplicate prevention.
+
+Onboarding achievements are triggered from a clean state to confirm first-time unlock behaviour and single-write insertion. Performance achievements are then tested by completing sessions at specific accuracy thresholds, including perfect performance and high-accuracy bands, to confirm that each threshold maps to the correct unlock. Score-based achievements are validated in Blocks by crossing a known point threshold. Level-based achievements are validated in Memory Ladder by reaching a target level. Volume achievements are validated by setting progress just below a threshold and then crossing it with one additional action, ensuring the unlock occurs exactly once.
+
+Duplicate prevention is then verified by repeating qualifying actions. The first qualifying run inserts the unlock record; subsequent runs do not create duplicate rows, confirming that the achievement system protects integrity. Achievement display is then checked to confirm that progress, descriptions, icons, points, and categories match stored data.
+
+With achievements confirmed, search is validated with ranking, breadth, live updates, and a narrated depth-penalty example.
+
+Search is tested against a known folder and set hierarchy containing deliberate naming collisions across depths. When a keyword exists in both a shallow location and a deeper nested location, the shallower result ranks above the deeper one, demonstrating depth penalty behaviour. Search breadth is validated by querying terms that exist across multiple entity types: flashcard sets, individual card content, folder names, and achievements. Results are displayed in a unified list, confirming cross-domain indexing. Real-time behaviour is verified by typing progressively and observing results update immediately, with stable ordering under repeated identical queries.
+
+Next, settings are validated to confirm that preferences apply immediately and persist across relaunch.
+
+Notification settings are toggled, reminder configurations are adjusted, and permission state is checked through system settings where relevant. Scheduled behaviour is updated when preferences change, confirming that settings drive actual system scheduling. Sound settings are then tested globally and per game mode, confirming that audio behaviour matches the configured preference and that the preference persists after relaunch.
+
+Finally, streak tracking is validated, focusing on day-boundary behaviour and persistence.
+
+Consecutive-day activity is demonstrated by completing sessions on successive days so the streak increments correctly. The displayed streak is cross-checked against stored streak data, confirming that UI values are backed by persistence. After relaunch, the streak remains consistent, confirming that the streak system is not dependent on in-memory state.
+
+That completes the walkthrough.
+
+Across accounts, sets and folders, card creation and generation, media handling, game modes, scheduling, analytics, achievements, search, settings, and streak tracking, the application behaviour shown in the interface is traced to persisted state and to deterministic algorithm outcomes. The result is a fully evidenced demonstration where each requirement is addressed through visible behaviour, stored data, and repeatable validation.

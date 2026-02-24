@@ -55,18 +55,15 @@ public final class SearchIndex
         }
     }
 
-    // returns search hits for the given query
+    // main function
     public func search(query: String) throws -> [(Int64, String, String, Double)] //OBJECTIVE SR-1.1
     {
-        // gets the user id for filtering
-        let _userID: Int32 = try userId(for: username, database: database)
-
-        // tokenises the search text
-        let _tokens: [String] = tokenize(query)
+        let _userID: Int32 = try userId(for: username, database: database) // gets the user id for filtering
+        let _tokens: [String] = tokenize(query) // tokenises the search text
         if _tokens.isEmpty {return []}
 
 
-        // calculate node depths for scoring
+        // calculate node depths
         let _depths: [Int64: Int] = try getDepths(userId: _userID)
 
         // builds like patterns for the query
@@ -123,13 +120,14 @@ public final class SearchIndex
             )
         }
 
-        // initialises scoring weights used for ranking
+        // initialises scoring weights
         let _exactNameWeight: Double = 100.0
         let _partialNameWeight: Double = 50.0
         let _keywordWeight: Double = 20.0
         let _depthPenalty: Double = 5.0
         var _results: [(Int64, String, String, Double)] = []
 
+        // SEARCHING SEARCH NODES
         // scores search nodes against the query
         for _record in _statement
         {
@@ -157,7 +155,7 @@ public final class SearchIndex
                 }
             }
 
-            // applies depth penalty then stores result
+            // applies depth penalty
             var _depthValue = 0
             if let _savedDepth = _depths[_nodeId]
             {
@@ -169,6 +167,7 @@ public final class SearchIndex
         }
 
 
+        // SEARCHING ACHIEVEMENTS
         // scores achievements against the query
         var _achievementOrClauseParts: [String] = []
         for _ in 0..<_likeTokens.count
@@ -373,17 +372,16 @@ public final class SearchIndex
         // prepares the query. means that invalid SQL is caught early
         let _statement: Statement = try database.prepare(_rootsSQL, [Int(userId)])
 
-        // stores pending nodes for a breadth first traversal
         var _queue: [Int64] = []
 
-        // stores the index of next node to look at
+        // stores index of next node to look at
         var _queueHead: Int = 0
 
-        // stores the depth for each visited node id
+        // stores depth for each visited node id
         var _visited: [Int64: Int] = [:]
         for _row in _statement
         {
-            // initialises each root folder at depth zero
+            // initialises each root folder at depth = 0
             let _source: Int64 = int64At(_row, 0)
             _queue.append(_source)
             _visited[_source] = 0

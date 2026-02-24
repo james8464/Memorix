@@ -36,14 +36,14 @@ public struct Evaluation
     public let score: Score
     public let lateness: Double
 
-    // sets the score and lateness for this evaluation
+    // setter
     public init(score: Score, lateness: Double = 0)
     {
         self.score = score
         self.lateness = lateness
     }
 
-    // exposes the score as a double
+    // getter
     public var scoreValue: Double
     {
         return Double(score.rawValue)
@@ -59,14 +59,13 @@ public struct EaseFactors
 }
 
 
-// stores the current review state for a card
+// stores current review state for a flashcard
 public struct Review
 {
     public let intervalDays: Double
     public let correctStreak: Int
     public let easeFactor: Double
 
-    // builds a review state from explicit values
     public init(intervalDays: Double, correctStreak: Int, easeFactor: Double)
     {
         self.intervalDays = intervalDays
@@ -75,44 +74,44 @@ public struct Review
     }
 
 
-    // creates a default review state
+    // default review state
     public init()
     {
         // constructor
         self.init(intervalDays: 0.0, correctStreak: 0, easeFactor: EaseFactors.default)
     }
 
-    // checks if the card is still learning
+    // checks if card is still learning
     public var isLearning: Bool
     {
         return correctStreak <= 2
     }
 
-    // checks if the card is in review mode
+    // checks if card in review mode
     public var isReviewing: Bool
     {
         return !isLearning
     }
 }
 
-// defines the interface for scheduling
+// interface for scheduling
 public protocol SpacedRepetitionAlgorithm
 {
-    // returns the next review state
+    // returns next review state
     func nextReview(lastReview: Review, currentEvaluation: Evaluation) -> Review
 
-    // calculates the next ease factor
+    // calculates next ease factor
     func nextEaseFactor(lastReview: Review, currentEvaluation: Evaluation) -> Double
 
-    // calculates the next review interval
+    // calculates next review interval
     func nextInterval(lastReview: Review, currentEvaluation: Evaluation, easeFactor: Double) -> Double
 
-    // calculates the next correct streak
+    // calculates next correct streak
     func nextStreak(lastReview: Review, currentEvaluation: Evaluation) -> Int
 }
 
 
-// sm2 algorithm implementation
+// sm2 algorithm
 public final class SM2: SpacedRepetitionAlgorithm
 {
     // constructor
@@ -129,8 +128,8 @@ public final class SM2: SpacedRepetitionAlgorithm
 
 
     // increments/resets the correct streak
-    public func nextStreak(lastReview: Review = Review(), currentEvaluation: Evaluation) -> Int //OBJECTIVE SS-1.2
-    {
+    public func nextStreak(lastReview: Review = Review(), currentEvaluation: Evaluation) -> Int
+    {//OBJECTIVE SS-1.2
         if currentEvaluation.score.wasRecalled() {return lastReview.correctStreak + 1}
         else
         {

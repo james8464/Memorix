@@ -128,14 +128,15 @@ class TTTAIEngine
         // increment checked num of nodes
         _nodesEvaluated += 1
 
-        // checks cache first so it doesnt re-check already checked positions
+        // checks cache first
         let _boardHash = hashBoard(board: board)
         if let _cached = _transpositionCache[_boardHash]
         {
             if _cached.depth >= depth
             {
                 lastCacheHits += 1
-                return _cached.score
+                return _cached.score // stops it from checking already checked positions
+
             }
         }
 

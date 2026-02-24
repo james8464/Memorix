@@ -11,31 +11,36 @@ public final class SM2Scheduler
     // opens the database and turns on foreign keys
     private func openDatabase() -> Connection?
     {
-        do {
+        do
+        {
             _ = try DatabaseManager.checkIfDatabaseExists()
         }
         catch
-         {
+        {
             // if database does not exist, return nil
             return nil
         }
-        let _database = {
-            do
-            {
-                return Optional(try Connection(DatabaseManager.databaseURL.path))
-            }
-            catch
-            {
-                return nil
-            }
-        }()
-        _database?.busyTimeout = 5.0
-        do {
-            _ = try _database?.run("PRAGMA foreign_keys = ON;")
+
+        let _database: Connection
+        do
+        {
+            _database = try Connection(DatabaseManager.databaseURL.path)
         }
-        catch {
+        catch
+        {
+            return nil
+        }
+
+        _database.busyTimeout = 5.0
+        do
+        {
+            _ = try _database.run("PRAGMA foreign_keys = ON;")
+        }
+        catch
+        {
             _ = error
         }
+
         return _database
     }
 
@@ -43,25 +48,46 @@ public final class SM2Scheduler
     // basic helpers for reading row values
     private func int64(_ v: Binding?) -> Int64
     {
-        if let _v = v as? Int64 {return _v}
-        if let _v = v as? Int {return Int64(_v)}
+        if let _v = v as? Int64
+        {
+            return _v
+        }
+        if let _v = v as? Int
+        {
+            return Int64(_v)
+        }
         return 0
     }
 
     // converts value to int
     private func int(_ v: Binding?) -> Int
     {
-        if let _v = v as? Int {return _v}
-        if let _v = v as? Int64 {return Int(_v)}
+        if let _v = v as? Int
+        {
+            return _v
+        }
+        if let _v = v as? Int64
+        {
+            return Int(_v)
+        }
         return 0
     }
 
     // converts value to double
     private func double(_ v: Binding?) -> Double
     {
-        if let _v = v as? Double {return _v}
-        if let _v = v as? Int64 {return Double(_v)}
-        if let _v = v as? Int {return Double(_v)}
+        if let _v = v as? Double
+        {
+            return _v
+        }
+        if let _v = v as? Int64
+        {
+            return Double(_v)
+        }
+        if let _v = v as? Int
+        {
+            return Double(_v)
+        }
         return 0.0
     }
 
@@ -85,8 +111,7 @@ public final class SM2Scheduler
     {
         DatabaseManager.databaseQueue.async
         {
-            let _skipSetUpdate = skipSetProgressUpdate
-            self.updateProgressSync(for: flashcardId, userId: userId, evaluation: evaluation, skipSetProgressUpdate: _skipSetUpdate)
+            self.updateProgressSync(for: flashcardId, userId: userId, evaluation: evaluation, skipSetProgressUpdate: skipSetProgressUpdate)
         }
     }
 
@@ -99,8 +124,7 @@ public final class SM2Scheduler
         {
             return
         }
-        let _skipSetUpdate = skipSetProgressUpdate
-        updateProgress(database: _database, for: flashcardId, userId: userId, evaluation: evaluation, skipSetProgressUpdate: _skipSetUpdate)
+        updateProgress(database: _database, for: flashcardId, userId: userId, evaluation: evaluation, skipSetProgressUpdate: skipSetProgressUpdate)
     }
 
 
@@ -127,22 +151,14 @@ public final class SM2Scheduler
         var _oldAvgDifficulty: Double = 0.0
         var _lastNextDueAt: String? = nil
 
-        if let _row = (try? database.prepare(_selectQuery, userId, flashcardId))?.makeIterator().next()
+        var _existingRow = (try? database.prepare(_selectQuery, userId, flashcardId))?.makeIterator().next()
+        if let _row = _existingRow
         {
-            // taking existing values from the row in the database
             _rowId = int64(_row[0])
-            _lastInterval = int(_row[1])
-            _lastEF = double(_row[2])
-            _lastStreak = int(_row[3])
-            _totalAttemptsBefore = int64(_row[4])
-            _correctAttemptsBefore = int64(_row[5])
-            _oldAvgDifficulty = double(_row[6])
-            _lastNextDueAt = string(_row[7])
         }
 
-
-        // create new progress record if missing
-        if _rowId == 0
+        // creates new progress record if missing
+        if _existingRow == nil || _rowId == 0
         {
             // insert a new progress row when missing
             var _nextProgId: Int64 = 1
@@ -159,36 +175,37 @@ public final class SM2Scheduler
             do {
                 _ = try database.run(_insertSQL, _nextProgId, userId, flashcardId, 0, 2.5, 0)
             }
-            catch {
+            catch { // error handling for the database actions
                 _ = error
             }
 
-            // re-fetch the new record
-            if let _row = (try? database.prepare(_selectQuery, userId, flashcardId))?.makeIterator().next()
-            {
-                // reload the new row values
-                _rowId = int64(_row[0])
-                _lastInterval = int(_row[1])
-                _lastEF = double(_row[2])
-                _lastStreak = int(_row[3])
-                _totalAttemptsBefore = int64(_row[4])
-                _correctAttemptsBefore = int64(_row[5])
-                _oldAvgDifficulty = double(_row[6])
-                _lastNextDueAt = string(_row[7])
-            }
-            else
-            {
-                return
-            }
+            // refetch the new record
+            _existingRow = (try? database.prepare(_selectQuery, userId, flashcardId))?.makeIterator().next()
         }
 
-        // compute lateness from the last due date
+        guard let _row = _existingRow
+        else
+        {
+            return
+        }
+
+        // taking existing values from the row in the database
+        _rowId = int64(_row[0])
+        _lastInterval = int(_row[1])
+        _lastEF = double(_row[2])
+        _lastStreak = int(_row[3])
+        _totalAttemptsBefore = int64(_row[4])
+        _correctAttemptsBefore = int64(_row[5])
+        _oldAvgDifficulty = double(_row[6])
+        _lastNextDueAt = string(_row[7])
+
+        // calculate lateness from the last due date
         let _latenessDays = computeLatenessDays(nextDueAt: _lastNextDueAt) //OBJECTIVE SS-2.3
 
         // keep score while adding lateness for scheduling
         let _evalForSchedule = Evaluation(score: evaluation.score, lateness: _latenessDays)
 
-        // build last review and compute next
+        // builds last review then calculate the next
         let _last = Review(intervalDays: Double(_lastInterval), correctStreak: _lastStreak, easeFactor: _lastEF)
         let _next = nextReview(lastReview: _last, evaluation: _evalForSchedule)
         let _nextIntervalDaysInt = max(1, Int(ceil(_next.intervalDays)))
@@ -211,7 +228,6 @@ public final class SM2Scheduler
         let _newAvgDifficulty: Double
         if skipDifficultyUpdate
         {
-            // keep existing avg_difficulty unchanged (will be updated by caller with time-adjusted value)
             _newAvgDifficulty = _oldAvgDifficulty
         }
         else
@@ -255,7 +271,7 @@ public final class SM2Scheduler
         }
         let _setIdForFlashcard = int64(_setIdRow[0])
 
-        // use SQL aggregates instead of loops
+        // use SQL aggregates 
         let _now = isoNow()
 
         // total attempts and correct attempts

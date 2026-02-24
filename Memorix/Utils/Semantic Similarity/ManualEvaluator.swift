@@ -426,10 +426,8 @@ public final class ManualEvaluator
     {
         if config.enableFallback
         {
-            // tries the advanced evaluation
-            let _advancedResult = evaluateWithDice(_userNormalised: _userNormalised, _userTokens: _userTokens, _userContent: _userContent, stored: stored, config: config)
-
-            if _advancedResult.decision != EvaluationResult.Decision.incorrect {return _advancedResult}
+            // uses the primary dice-based evaluation path
+            return evaluateWithDice(_userNormalised: _userNormalised, _userTokens: _userTokens, _userContent: _userContent, stored: stored, config: config)
         }
 
         // falls back to the legacy evaluation
