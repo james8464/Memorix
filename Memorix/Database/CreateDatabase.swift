@@ -11,6 +11,8 @@ public enum DatabaseManager
 
     // file name for the database itself
     private static let databaseFileName = "memorix.sqlite"
+    private static var schemaSetupCompleted: Bool = false
+    private static let busyTimeoutSeconds: Double = 5.0
 
     public static var databaseURL: URL
     {
@@ -42,26 +44,43 @@ public enum DatabaseManager
 
     public static func checkIfDatabaseExists() throws -> URL
     {
-        // base folders on disk
-        _ = try checkIfBaseFolderExists()
-        _ = try checkIfAppDataFolderExists()
-
-        // checks database folder path
-        let _dirURL = URL(fileURLWithPath: requiredDirectoryPath, isDirectory: true)
-        try createDirectoryIfNeeded(at: _dirURL)
-
-        // file location of the database
-        let _URLOfDatabase = databaseURL
-        if !FileOperations.fileExists(at: _URLOfDatabase)
+        return try databaseQueue.sync
         {
-            // creates empty sqlite file for the database
-            try createDatabase(at: _URLOfDatabase)
+            // base folders on disk
+            _ = try checkIfBaseFolderExists()
+            _ = try checkIfAppDataFolderExists()
+
+            // checks database folder path
+            let _dirURL = URL(fileURLWithPath: requiredDirectoryPath, isDirectory: true)
+            try createDirectoryIfNeeded(at: _dirURL)
+
+            // file location of the database
+            let _urlOfDatabase = databaseURL
+            if !FileOperations.fileExists(at: _urlOfDatabase)
+            {
+                // creates empty sqlite file for the database
+                try createDatabase(at: _urlOfDatabase)
+                schemaSetupCompleted = false
+            }
+
+            // runs schema setup one time for this app launch
+            if schemaSetupCompleted == false
+            {
+                try initialiseSchema(at: _urlOfDatabase)
+                schemaSetupCompleted = true
+            }
+
+            return _urlOfDatabase
         }
+    }
 
-
-        try initialiseSchema(at: _URLOfDatabase)
-
-        return _URLOfDatabase
+    // opens configured sqlite connection
+    public static func openConnection() throws -> Connection
+    {
+        _ = try checkIfDatabaseExists()
+        let _database = try Connection(databaseURL.path)
+        try configureConnection(database: _database)
+        return _database
     }
 
     public static func checkIfBaseFolderExists() throws -> URL
@@ -166,11 +185,20 @@ public enum DatabaseManager
         }
     }
 
+    // applies connection settings used across app
+    private static func configureConnection(database: Connection) throws
+    {
+        database.busyTimeout = busyTimeoutSeconds
+        try runSQLQuery(database: database, sql: "PRAGMA foreign_keys = ON;")
+    }
+
     // fills in the database with the tables+fields
     private static func initialiseSchema(at url: URL) throws
     {
         let _database = try Connection(url.path)
+        _database.busyTimeout = busyTimeoutSeconds
 
+        try runSQLQuery(database: _database, sql: "PRAGMA journal_mode = DELETE;")
         try runSQLQuery(database: _database, sql: "PRAGMA foreign_keys = ON;")
 
         // table: users

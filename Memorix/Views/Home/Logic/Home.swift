@@ -20,13 +20,32 @@ final class HomeViewModel: ObservableObject
         DispatchQueue.global(qos: .userInitiated).async
         {
             // loads the summary stats for the dashboard
-            let _stats = self.fetchDashboardStats()
+            var _stats = self.fetchDashboardStats()
 
             // loads the set cards for the selected option
-            let _sets = self.fetchSets(option: option)
+            var _sets = self.fetchSets(option: option)
 
             // loads the most recent unlocked achievement
-            let _achievement = self.fetchRecentAchievement()
+            var _achievement = self.fetchRecentAchievement()
+
+            // checks if first read returned no usable dashboard data
+            var _shouldRetry: Bool = false
+            if _stats == nil && _sets.isEmpty && _achievement == nil
+            {
+                if UserSession.currentUsername != nil
+                {
+                    _shouldRetry = true
+                }
+            }
+
+            // retries once when login and dashboard queries overlap
+            if _shouldRetry
+            {
+                Thread.sleep(forTimeInterval: 0.08)
+                _stats = self.fetchDashboardStats()
+                _sets = self.fetchSets(option: option)
+                _achievement = self.fetchRecentAchievement()
+            }
 
             // updates published ui state on the main thread
             DispatchQueue.main.async
@@ -72,15 +91,8 @@ final class HomeViewModel: ObservableObject
         {
             do
             {
-                _ = try DatabaseManager.checkIfDatabaseExists()
-
                 // opens a connection to the local database
-                guard let _database = try? Connection(DatabaseManager.databaseURL.path) else
-                {
-                    return
-                }
-
-                _ = try? _database.run("PRAGMA foreign_keys = ON;")
+                let _database = try DatabaseManager.openConnection()
 
                 // resolve the user id once
                 guard let _userId = self.resolveUserId(database: _database, username: _username) else
@@ -191,15 +203,8 @@ final class HomeViewModel: ObservableObject
 
         do
         {
-            _ = try DatabaseManager.checkIfDatabaseExists()
-
             // opens a connection to the local database
-            guard let _database = try? Connection(DatabaseManager.databaseURL.path) else
-            {
-                return nil
-            }
-
-            _ = try? _database.run("PRAGMA foreign_keys = ON;")
+            let _database = try DatabaseManager.openConnection()
 
             // resolve the user id once
             guard let _userId = resolveUserId(database: _database, username: _username) else
@@ -480,15 +485,8 @@ final class HomeViewModel: ObservableObject
     {
         do
         {
-            _ = try DatabaseManager.checkIfDatabaseExists()
-
             // opens a connection to the local database
-            guard let _database = try? Connection(DatabaseManager.databaseURL.path) else
-            {
-                return nil
-            }
-
-            _ = try? _database.run("PRAGMA foreign_keys = ON;")
+            let _database = try DatabaseManager.openConnection()
             if let _userId = resolveUserId(database: _database, username: username) {return Int(_userId)}
             return nil
         }
@@ -509,15 +507,8 @@ final class HomeViewModel: ObservableObject
 
         do
         {
-            _ = try DatabaseManager.checkIfDatabaseExists()
-
             // opens a connection to the local database
-            guard let _database = try? Connection(DatabaseManager.databaseURL.path) else
-            {
-                return []
-            }
-
-            _ = try? _database.run("PRAGMA foreign_keys = ON;")
+            let _database = try DatabaseManager.openConnection()
 
             // finds the user id for the current username
             let _userIdSQL: String =
@@ -754,15 +745,8 @@ final class HomeViewModel: ObservableObject
 
         do
         {
-            _ = try DatabaseManager.checkIfDatabaseExists()
-
             // opens a connection to the local database
-            guard let _database = try? Connection(DatabaseManager.databaseURL.path) else
-            {
-                return nil
-            }
-
-            _ = try? _database.run("PRAGMA foreign_keys = ON;")
+            let _database = try DatabaseManager.openConnection()
 
             // finds the user id for the current username
             let _userIdSQL: String =

@@ -11,31 +11,16 @@ final class AchievementsService
     // checks first login
     func checkFirstLogin(userId: Int)
     {
-        do {
-            _ = try DatabaseManager.checkIfDatabaseExists()
+        let _database: Connection
+        do
+        {
+            _database = try DatabaseManager.openConnection()
         }
-        catch {
-            return
-        }
-        let _optionalDatabase = {
-            do {
-                return Optional(try Connection(DatabaseManager.databaseURL.path))
-            }
-            catch {
-                return nil
-            }
-        }()
-        guard let _database = _optionalDatabase
-        else
+        catch
         {
             return
         }
-        do {
-            _ = try _database.run("PRAGMA foreign_keys = ON;")
-        }
-        catch {
-            _ = error
-        }
+
         if let _key = checkFirstLoginDirect(database: _database, userId: userId)
         {
             unlock(database: _database, userId: userId, keys: [_key])
@@ -46,31 +31,16 @@ final class AchievementsService
     // checks first set created
     func checkFirstSetCreated(userId: Int)
     {
-        do {
-            _ = try DatabaseManager.checkIfDatabaseExists()
+        let _database: Connection
+        do
+        {
+            _database = try DatabaseManager.openConnection()
         }
-        catch {
-            return
-        }
-        let _optionalDatabase2 = {
-            do {
-                return Optional(try Connection(DatabaseManager.databaseURL.path))
-            }
-            catch {
-                return nil
-            }
-        }()
-        guard let _database = _optionalDatabase2
-        else
+        catch
         {
             return
         }
-        do {
-            _ = try _database.run("PRAGMA foreign_keys = ON;")
-        }
-        catch {
-            _ = error
-        }
+
         if let _key = checkFirstSetCreatedDirect(database: _database, userId: userId)
         {
             unlock(database: _database, userId: userId, keys: [_key])
