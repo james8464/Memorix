@@ -171,10 +171,14 @@ struct MediaDisplayView: View { //OBJECTIVE FC-4.5
 
     // loads from cache or detect
     private func loadFromCacheOrDetect() {
-        let _tempPath = mediaPath
-        if !(_tempPath == nil) {return}
-        let path = _tempPath!
-        if !(!path.isEmpty) {return}
+        guard let _path = mediaPath, !_path.isEmpty
+        else
+        {
+            isLoading = false
+            loadError = false
+            return
+        }
+        let path = _path
 
         if let cachedImage = MediaCache.shared.getImage(for: path) {
             DispatchQueue.main.async {
@@ -369,9 +373,11 @@ struct MediaDisplayView: View { //OBJECTIVE FC-4.5
 
     // processes toggle audio playback
     private func toggleAudioPlayback() {
-        let _tempPlayer = audioPlayer
-        if !(_tempPlayer == nil) {return}
-        let _player = _tempPlayer!
+        guard let _player = audioPlayer
+        else
+        {
+            return
+        }
 
         if isPlaying {
             _player.pause()

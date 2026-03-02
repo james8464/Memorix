@@ -51,14 +51,14 @@ extension AllSetsActions
             guard let _url = _folderURL else
             {
                 Sound.error()
-                rr_showInfo(title: "Delete Failed", message: "Could not locate the folder to delete.")
+                showInfo(title: "Delete Failed", message: "Could not locate the folder to delete.")
                 return
             }
 
             if _url.standardizedFileURL == root.standardizedFileURL
             {
                 Sound.error()
-                rr_showInfo(title: "Not Allowed", message: "You can't delete your main user folder.")
+                showInfo(title: "Not Allowed", message: "You can't delete your main user folder.")
                 return
             }
 
@@ -102,7 +102,7 @@ extension AllSetsActions
                 
                 try _fileManager.removeItem(at: _url)
                 dbDeleteFolderHierarchy(at: _url)
-                si_deleteFolderSubtree(folderURL: _url)
+                deleteFolderSearchSubtree(folderURL: _url)
                 
                 AllSetsActions.notifyDataChanged()
                 Sound.delete()
@@ -110,7 +110,7 @@ extension AllSetsActions
             catch
             {
                 Sound.error()
-                rr_showInfo(title: "Delete Failed", message: "Failed to delete folder: \(error.localizedDescription)")
+                showInfo(title: "Delete Failed", message: "Failed to delete folder: \(error.localizedDescription)")
             }
 
         case .set(let _set):
@@ -123,7 +123,7 @@ extension AllSetsActions
                 if !_fileManager.fileExists(atPath: _url.path)
                 {
                     Sound.error()
-                    rr_showInfo(title: "Delete Failed", message: "Set file not found at expected location.")
+                    showInfo(title: "Delete Failed", message: "Set file not found at expected location.")
                 return
             }
 
@@ -166,7 +166,7 @@ extension AllSetsActions
                     
                 try _fileManager.removeItem(at: _url)
                 deleteFlashcardSetRecord(filePath: _url.path)
-                si_deleteSetNode(fileURL: _url)
+                deleteSetSearchNode(fileURL: _url)
                     
                 AllSetsActions.notifyDataChanged()
                 Sound.delete()
@@ -174,7 +174,7 @@ extension AllSetsActions
             catch
             {
                     Sound.error()
-                    rr_showInfo(title: "Delete Failed", message: "Failed to delete set: \(error.localizedDescription)")
+                    showInfo(title: "Delete Failed", message: "Failed to delete set: \(error.localizedDescription)")
                 }
             }
             else
@@ -183,7 +183,7 @@ extension AllSetsActions
                 guard let _fallbackUrl = findSetFileURL(named: _set.name, under: root) else
             {
                 Sound.error()
-                    rr_showInfo(title: "Delete Failed", message: "Could not locate the set file to delete.")
+                    showInfo(title: "Delete Failed", message: "Could not locate the set file to delete.")
                 return
             }
                 
@@ -226,7 +226,7 @@ extension AllSetsActions
                     
                     try _fileManager.removeItem(at: _fallbackUrl)
                     deleteFlashcardSetRecord(filePath: _fallbackUrl.path)
-                    si_deleteSetNode(fileURL: _fallbackUrl)
+                    deleteSetSearchNode(fileURL: _fallbackUrl)
                     
                 AllSetsActions.notifyDataChanged()
                 Sound.delete()
@@ -234,7 +234,7 @@ extension AllSetsActions
             catch
             {
                     Sound.error()
-                    rr_showInfo(title: "Delete Failed", message: "Failed to delete set: \(error.localizedDescription)")
+                    showInfo(title: "Delete Failed", message: "Failed to delete set: \(error.localizedDescription)")
                 }
             }
             }
@@ -1062,7 +1062,7 @@ extension AllSetsActions
 extension AllSetsActions
 {
     // delete a specific set node from the search index
-    fileprivate static func si_deleteSetNode(fileURL: URL)
+    fileprivate static func deleteSetSearchNode(fileURL: URL)
     {
         guard let _username = UserSession.currentUsername else
         {
@@ -1110,35 +1110,35 @@ extension AllSetsActions
         {
             return
         }
-        guard let _rid = si_findRootNodeId(userId: _userId, rootName: _root.lastPathComponent, database: _database) else
+        guard let _rid = findSearchRootNodeId(userId: _userId, rootName: _root.lastPathComponent, database: _database) else
         {
             return
         }
         var _parentId: Int64 = _rid
         for _comp in _parts where !_comp.isEmpty
         {
-            if let _nextId = si_findChildNodeId(parentId: _parentId, userId: _userId, type: "folder", name: _comp, database: _database)
+            if let _nextId = findSearchChildNodeId(parentId: _parentId, userId: _userId, type: "folder", name: _comp, database: _database)
             {
                 _parentId = _nextId
             }
             else
             {
-                si_deleteNodesBy(userId: _userId, type: "set", name: _setName, database: _database)
+                deleteSearchNodes(userId: _userId, type: "set", name: _setName, database: _database)
                 return
             }
         }
-        if let _setNodeId = si_findChildNodeId(parentId: _parentId, userId: _userId, type: "set", name: _setName, database: _database)
+        if let _setNodeId = findSearchChildNodeId(parentId: _parentId, userId: _userId, type: "set", name: _setName, database: _database)
         {
-            si_deleteNodeById(_setNodeId, database: _database)
+            deleteSearchNodeById(_setNodeId, database: _database)
         }
         else
         {
-            si_deleteNodesBy(userId: _userId, type: "set", name: _setName, database: _database)
+            deleteSearchNodes(userId: _userId, type: "set", name: _setName, database: _database)
         }
     }
 
     // delete a folder subtree from the search index
-	    fileprivate static func si_deleteFolderSubtree(folderURL: URL)
+	    fileprivate static func deleteFolderSearchSubtree(folderURL: URL)
 	    {
         guard let _username = UserSession.currentUsername else
         {
@@ -1193,14 +1193,14 @@ extension AllSetsActions
         {
             _parts.append(String(_part))
         }
-        guard let _rid = si_findRootNodeId(userId: _userId, rootName: _root.lastPathComponent, database: _database) else
+        guard let _rid = findSearchRootNodeId(userId: _userId, rootName: _root.lastPathComponent, database: _database) else
         {
             return
         }
         var _currentId: Int64 = _rid
         for _comp in _parts where !_comp.isEmpty
         {
-            if let _nextId = si_findChildNodeId(parentId: _currentId, userId: _userId, type: "folder", name: _comp, database: _database)
+            if let _nextId = findSearchChildNodeId(parentId: _currentId, userId: _userId, type: "folder", name: _comp, database: _database)
             {
                 _currentId = _nextId
             }
@@ -1243,7 +1243,7 @@ extension AllSetsActions
 	    }
 
     // find the root node id for a user by name
-	    static func si_findRootNodeId(userId: Int, rootName: String, database _database: Connection?) -> Int64?
+	    static func findSearchRootNodeId(userId: Int, rootName: String, database _database: Connection?) -> Int64?
 	    {
 	        guard let _database = _database else { return nil }
 	        let _sqlSelectFolderNodes =
@@ -1292,7 +1292,7 @@ extension AllSetsActions
     }
 
     // find a child node id by parent, type, and name
-	    static func si_findChildNodeId(parentId: Int64, userId: Int, type: String, name: String, database _database: Connection?) -> Int64?
+	    static func findSearchChildNodeId(parentId: Int64, userId: Int, type: String, name: String, database _database: Connection?) -> Int64?
 	    {
 	        guard let _database = _database else { return nil }
 	        let _sqlSelectChildIds =
@@ -1337,7 +1337,7 @@ extension AllSetsActions
     }
 
     // delete a search node by id
-	    static func si_deleteNodeById(_ nodeId: Int64, database _database: Connection?)
+	    static func deleteSearchNodeById(_ nodeId: Int64, database _database: Connection?)
 	    {
 	        guard let _database = _database else { return }
 	        let _sqlDeleteNode =
@@ -1350,7 +1350,7 @@ extension AllSetsActions
 	    }
 
     // delete search nodes
-	    static func si_deleteNodesBy(userId: Int, type: String, name: String, database _database: Connection?)
+	    static func deleteSearchNodes(userId: Int, type: String, name: String, database _database: Connection?)
 	    {
 	        guard let _database = _database else { return }
 	        let _sqlDeleteNodes =
@@ -1363,7 +1363,7 @@ extension AllSetsActions
 	    }
     
     // update search node name when a set is renamed
-	    static func si_updateSetNodeName(userId: Int, oldName: String, newName: String, database _database: Connection?)
+	    static func renameSetSearchNode(userId: Int, oldName: String, newName: String, database _database: Connection?)
 	    {
 	        guard let _database = _database else { return }
 	        let _sqlUpdateName =
@@ -1377,7 +1377,7 @@ extension AllSetsActions
 	    }
     
     // update search node parent when a set is moved
-	    static func si_updateSetNodeParent(userId: Int, setName: String, newParentId: Int64?, database _database: Connection?)
+	    static func moveSetSearchNode(userId: Int, setName: String, newParentId: Int64?, database _database: Connection?)
 	    {
 	        guard let _database = _database else { return }
 	        let _sqlSelectSetNode =

@@ -237,7 +237,7 @@ public extension AllSetsActions
                     else
                     {
                         Sound.error()
-                        rr_showInfo(title: "Unlock Failed", message: "Failed to unlock the item. Please try again.")
+                        showInfo(title: "Unlock Failed", message: "Failed to unlock the item. Please try again.")
                     }
                 }
                 else
@@ -250,7 +250,7 @@ public extension AllSetsActions
                     else
                     {
                         Sound.error()
-                        rr_showInfo(title: "Lock Failed", message: "Failed to lock the item. Please try again.")
+                        showInfo(title: "Lock Failed", message: "Failed to lock the item. Please try again.")
                     }
                 }
             }, onCancel:

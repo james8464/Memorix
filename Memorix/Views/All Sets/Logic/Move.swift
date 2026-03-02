@@ -207,23 +207,23 @@ extension AllSetsActions
                 WHERE id=?;
                 """
             
-            guard let _userId = md_dbUserId(for: _username, database: _database) else
+            guard let _userId = findUserIdForMove(for: _username, database: _database) else
             {
                 notifyDataChanged()
                 return
             }
-            let _oldComponents = md_relativeComponents(of: _srcUrl, under: _root)
-            guard let _movedFolderId = md_dbFindFolderId(userId: _userId, components: _oldComponents, database: _database) else
+            let _oldComponents = relativePathComponentsForMove(of: _srcUrl, under: _root)
+            guard let _movedFolderId = findFolderIdForMove(userId: _userId, components: _oldComponents, database: _database) else
             {
                 notifyDataChanged()
                 return
             }
-            let _parentComponents = md_relativeComponents(of: _destFolderUrl, under: _root)
+            let _parentComponents = relativePathComponentsForMove(of: _destFolderUrl, under: _root)
             var _parentId: Int? = nil
             var _canBuildParent = true
             for _name in _parentComponents where !_name.isEmpty && _canBuildParent
             {
-                _parentId = md_dbFindOrCreateFolder(userId: _userId, parentId: _parentId, name: _name, database: _database)
+                _parentId = findOrCreateFolderForMove(userId: _userId, parentId: _parentId, name: _name, database: _database)
                 if _parentId == nil
                 {
                     _canBuildParent = false
@@ -239,7 +239,7 @@ extension AllSetsActions
                 _ = try? _database.run(_sqlUpdateFolderParentToRoot, _movedFolderId)
             }
             
-            md_dbUpdateSetPaths(oldPrefix: _srcUrl.path, newPrefix: _finalUrl.path, database: _database)
+            updateSetPathsForMove(oldPrefix: _srcUrl.path, newPrefix: _finalUrl.path, database: _database)
             Sound.move()
             notifyDataChanged()
         case .set:
@@ -284,17 +284,17 @@ extension AllSetsActions
                 return
             }
             
-            guard let _userId = md_dbUserId(for: _username, database: _database) else
+            guard let _userId = findUserIdForMove(for: _username, database: _database) else
             {
                 notifyDataChanged()
                 return
             }
-            let _parentComponents = md_relativeComponents(of: _destFolderUrl, under: _root)
+            let _parentComponents = relativePathComponentsForMove(of: _destFolderUrl, under: _root)
             var _parentId: Int? = nil
             var _canBuildParent = true
             for _name in _parentComponents where !_name.isEmpty && _canBuildParent
             {
-                _parentId = md_dbFindOrCreateFolder(userId: _userId, parentId: _parentId, name: _name, database: _database)
+                _parentId = findOrCreateFolderForMove(userId: _userId, parentId: _parentId, name: _name, database: _database)
                 if _parentId == nil
                 {
                     _canBuildParent = false
@@ -335,7 +335,7 @@ extension AllSetsActions
             {
                 _newParentId = nil
             }
-            si_updateSetNodeParent(userId: _userId, setName: _setName, newParentId: _newParentId, database: _database)
+            moveSetSearchNode(userId: _userId, setName: _setName, newParentId: _newParentId, database: _database)
             
             Sound.move()
             notifyDataChanged()
@@ -351,7 +351,7 @@ fileprivate extension AllSetsActions
 {
     typealias DBRow = [SQLite.Binding?]
     // processes md db user id
-    static func md_dbUserId(for username: String, database _database: Connection?) -> Int?
+    static func findUserIdForMove(for username: String, database _database: Connection?) -> Int?
     {
         guard let _database = _database else { return nil }
         let _sql =
@@ -374,7 +374,7 @@ fileprivate extension AllSetsActions
     }
 
     // gets relative path components of a url under a root
-    static func md_relativeComponents(of url: URL, under root: URL) -> [String]
+    static func relativePathComponentsForMove(of url: URL, under root: URL) -> [String]
     {
         let _uComps = url.standardizedFileURL.pathComponents
         let _rComps = root.standardizedFileURL.pathComponents
@@ -387,7 +387,7 @@ fileprivate extension AllSetsActions
     }
 
     // finds a folder id in the database
-    static func md_dbFindFolderId(userId: Int, components: [String], database _database: Connection?) -> Int?
+    static func findFolderIdForMove(userId: Int, components: [String], database _database: Connection?) -> Int?
     {
         guard let _database = _database else { return nil }
         let _sqlRootFolder =
@@ -453,7 +453,7 @@ fileprivate extension AllSetsActions
     }
 
     // finds or creates a folder row in the database
-	    static func md_dbFindOrCreateFolder(userId: Int, parentId: Int?, name: String, database _database: Connection?) -> Int?
+	    static func findOrCreateFolderForMove(userId: Int, parentId: Int?, name: String, database _database: Connection?) -> Int?
 	    {
 	        guard let _database = _database else { return nil }
 	        let _nextFolderIdOption = DatabaseManager.nextAvailableId(database: _database, table: "folders")
@@ -560,7 +560,7 @@ fileprivate extension AllSetsActions
     }
 
     // updates set file paths in the database after a folder move
-    static func md_dbUpdateSetPaths(oldPrefix: String, newPrefix: String, database _database: Connection?)
+    static func updateSetPathsForMove(oldPrefix: String, newPrefix: String, database _database: Connection?)
     {
         guard let _database = _database else { return }
         let _likePrefix: String

@@ -26,7 +26,7 @@ extension AllSetsActions
             }
             if _sourceUrl.standardizedFileURL == _root.standardizedFileURL
             {
-                rr_showInfo(title: "Not Allowed", message: "You can't duplicate your main user folder")
+                showInfo(title: "Not Allowed", message: "You can't duplicate your main user folder")
                 return
             }
             let _parentUrl = _sourceUrl.deletingLastPathComponent()

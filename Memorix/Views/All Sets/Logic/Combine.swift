@@ -29,21 +29,21 @@ extension AllSetsActions
         guard let _targetURL = findSetFileURL(named: targetSet.name, under: _root) else
         {
             Sound.error()
-            rr_showInfo(title: "Set Not Found", message: "Could not locate the target set to combine into.")
+            showInfo(title: "Set Not Found", message: "Could not locate the target set to combine into.")
             return
         }
 
-        cb_presentCombinePicker(root: _root, targetURL: _targetURL, targetName: targetSet.name)
+        presentSetCombinePicker(root: _root, targetURL: _targetURL, targetName: targetSet.name)
         { sourceURLs in
             if sourceURLs.isEmpty
             {
                 Sound.error()
-                rr_showInfo(title: "No Sets Selected", message: "Choose one or more sets to combine.")
+                showInfo(title: "No Sets Selected", message: "Choose one or more sets to combine.")
                 return
             }
             do
             {
-                try cb_combineSets(into: _targetURL, from: sourceURLs)
+                try combineSelectedSets(into: _targetURL, from: sourceURLs)
                 if let _username = UserSession.currentUsername
                 {
                     SetPersistence.databaseInsertSetRecord(fileURL: _targetURL, setName: targetSet.name, username: _username)
@@ -64,12 +64,12 @@ extension AllSetsActions
                 {
                     _message = "Merged \(sourceURLs.count) sets into '\(targetSet.name)'"
                 }
-                rr_showInfo(title: "Combined", message: _message)
+                showInfo(title: "Combined", message: _message)
             }
             catch
             {
                 Sound.error()
-                rr_showInfo(title: "Combine Failed", message: error.localizedDescription)
+                showInfo(title: "Combine Failed", message: error.localizedDescription)
             }
             notifyDataChanged()
         }
@@ -79,9 +79,9 @@ extension AllSetsActions
 fileprivate extension AllSetsActions
 {
     // processes cb combine sets
-    static func cb_combineSets(into targetURL: URL, from sources: [URL]) throws
+    static func combineSelectedSets(into targetURL: URL, from sources: [URL]) throws
     {
-        let _targetDict = try cb_readSetJSON(at: targetURL)
+        let _targetDict = try readSetJson(at: targetURL)
         var _targetCards: [[String: Any]]
         if let _existingTargetCards = _targetDict["cards"] as? [[String: Any]]
         {
@@ -94,7 +94,7 @@ fileprivate extension AllSetsActions
 
         for _src in sources
         {
-            let _srcDict = try cb_readSetJSON(at: _src)
+            let _srcDict = try readSetJson(at: _src)
             if let _srcCards = _srcDict["cards"] as? [[String: Any]]
             {
                 _targetCards.append(contentsOf: _srcCards)
@@ -118,11 +118,11 @@ fileprivate extension AllSetsActions
             _finalName = targetURL.deletingPathExtension().lastPathComponent
         }
 
-        try cb_writeSetJSON(name: _finalName, cards: _targetCards, to: targetURL)
+        try writeSetJson(name: _finalName, cards: _targetCards, to: targetURL)
     }
 
     // read a set JSON file into a dictionary
-    static func cb_readSetJSON(at url: URL) throws -> [String: Any]
+    static func readSetJson(at url: URL) throws -> [String: Any]
     {
         let _data = try Data(contentsOf: url)
         let _obj = try JSONSerialization.jsonObject(with: _data, options: [])
@@ -134,7 +134,7 @@ fileprivate extension AllSetsActions
     }
 
     // serialise and write a set JSON file with given name and cards
-    static func cb_writeSetJSON(name: String, cards: [[String: Any]], to url: URL) throws
+    static func writeSetJson(name: String, cards: [[String: Any]], to url: URL) throws
     {
         let _dict: [String: Any] = ["name": name, "cards": cards]
         let _data = try JSONSerialization.data(withJSONObject: _dict, options: [.prettyPrinted])
@@ -142,7 +142,7 @@ fileprivate extension AllSetsActions
     }
 
     // present a picker to select sets to combine
-    static func cb_presentCombinePicker(root: URL, targetURL: URL, targetName: String, onComplete: @escaping ([URL]) -> Void)
+    static func presentSetCombinePicker(root: URL, targetURL: URL, targetName: String, onComplete: @escaping ([URL]) -> Void)
     {
         class WindowBox { var window: NSWindow? }
         let _box = WindowBox()

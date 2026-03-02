@@ -104,12 +104,12 @@ struct AppSidebar: SwiftUI.View //OBJECTIVE FS-2.1
             {
                 NavigationLink(value: HomeSection.search) { Label("Search", systemImage: "magnifyingglass") }
             }
-            
+
             Section
             {
                 NavigationLink(value: HomeSection.overview) { Label("Home", systemImage: "house") }
             }
-            
+
             Section
             {
                 NavigationLink(value: HomeSection.allSets) { Label("All Sets", systemImage: "tray.full") }
@@ -122,5 +122,11 @@ struct AppSidebar: SwiftUI.View //OBJECTIVE FS-2.1
         .listStyle(.sidebar)
         .navigationTitle("Memorix")
         .frame(minWidth: 220, maxWidth: 300)
+        .safeAreaInset(edge: .bottom)
+        {
+            TemporaryDataSeederFooterView()
+                .padding(.horizontal, 10)
+                .padding(.bottom, 10)
+        }
     }
 }

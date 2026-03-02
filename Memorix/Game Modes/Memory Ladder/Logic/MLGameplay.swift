@@ -79,7 +79,7 @@ extension MemoryLadder //OBJECTIVE GM-4.1
                 {
                     return
                 }
-                if !(_currentCard.isCorrect == nil) {return}
+                if _currentCard.isCorrect != nil {return}
                 self.submitAnswer(isCorrect: false)
             }
         }

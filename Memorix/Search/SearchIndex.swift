@@ -457,36 +457,37 @@ public final class SearchIndex
         let _fileManager = FileManager.default
         let _resourceKeys: [URLResourceKey] = [.isDirectoryKey, .isRegularFileKey]
         let _items = {
-            do {
+            do
+            {
                 return Optional(try _fileManager.contentsOfDirectory(at: folderURL, includingPropertiesForKeys: _resourceKeys, options: [.skipsHiddenFiles]))
             }
-            catch {
-                return nil
-            }
+            catch {return nil}
         }()
+        
         if let _items = _items
         {
             for _item in _items
             {
                 let _itemName = _item.lastPathComponent
+                
                 if _itemName.lowercased() == "usersettings" || _itemName.lowercased() == "usersettings.json" {continue}
+                
                 let _resourceValues = {
-                    do {
+                    do
+                    {
                         return Optional(try _item.resourceValues(forKeys: Set(_resourceKeys)))
                     }
-                    catch {
-                        return nil
-                    }
+                    catch {return nil}
                 }()
+                
                 let _isDirectory: Bool
-                if let _resolvedIsDirectory = _resourceValues?.isDirectory
-                {
+                if let _resolvedIsDirectory = _resourceValues?.isDirectory {
                     _isDirectory = _resolvedIsDirectory
                 }
-                else
-                {
+                else {
                     _isDirectory = false
                 }
+
                 if _isDirectory == true
                 {
                     if let _folderId = try indexFolder(at: _item, userId: userId, parentNodeId: parentNodeId)

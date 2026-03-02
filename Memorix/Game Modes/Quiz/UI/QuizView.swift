@@ -584,9 +584,11 @@ struct QuizView: SwiftUI.View //OBJECTIVE GM-2.1, GM-2.8
 
     private func optionBackgroundColor(index: Int) -> Color
     {
-        let _tempSelected = viewModel.selectedAnswerIndex
-        if !(_tempSelected == nil) {return AppColours.selectedAnswerBackground}
-        let _selected = _tempSelected!
+        guard let _selected = viewModel.selectedAnswerIndex
+        else
+        {
+            return AppColours.defaultAnswerBackground
+        }
 
         if _selected == index {return (viewModel.isAnswerCorrect == true) ? AppColours.correctAnswerBackground : AppColours.incorrectAnswerBackground}
 
@@ -602,9 +604,11 @@ struct QuizView: SwiftUI.View //OBJECTIVE GM-2.1, GM-2.8
 
     private func optionOpacity(index: Int) -> Double
     {
-        let _tempSelected2 = viewModel.selectedAnswerIndex
-        if !(_tempSelected2 == nil) {return 1.0}
-        let _selected = _tempSelected2!
+        guard let _selected = viewModel.selectedAnswerIndex
+        else
+        {
+            return 1.0
+        }
         return _selected == index ? 1.0 : 0.55
     }
 

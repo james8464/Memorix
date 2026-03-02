@@ -60,23 +60,23 @@ extension AllSetsActions
         switch node
         {
         case .folder(let folder):
-            guard let _url = nf_findFolderURL(named: folder.name, under: _root) else
+            guard let _url = newFolderFindFolderURL(named: folder.name, under: _root) else
             {
                 return
             }
             _parentURL = _url
         case .set(let set):
-            guard let _setURL = nf_findSetFileURL(named: set.name, under: _root) else
+            guard let _setURL = newFolderFindSetFileURL(named: set.name, under: _root) else
             {
                 return
             }
             _parentURL = _setURL.deletingLastPathComponent()
         }
         let _name = enteredName.trimmingCharacters(in: CharacterSet.whitespacesAndNewlines)
-        if !nf_isValidFolderName(_name)
+        if !newFolderIsValidName(_name)
         {
             Sound.error()
-            _ = nf_showInfo(title: "Invalid Name", message: "Please enter a valid folder name Names cannot be empty, '.', '..', or contain '/' or ':'")
+            _ = newFolderShowInfo(title: "Invalid Name", message: "Please enter a valid folder name Names cannot be empty, '.', '..', or contain '/' or ':'")
             return
         }
         let _newURL = _parentURL.appendingPathComponent(_name, isDirectory: true)
@@ -85,7 +85,7 @@ extension AllSetsActions
         if _fm.fileExists(atPath: _newURL.path, isDirectory: &_isDir)
         {
             Sound.error()
-            _ = nf_showInfo(title: "Name Taken", message: "A folder named '\(_name)' already exists in this location")
+            _ = newFolderShowInfo(title: "Name Taken", message: "A folder named '\(_name)' already exists in this location")
             return
         }
         do
@@ -100,12 +100,12 @@ extension AllSetsActions
         {
             return
         }
-        nf_dbInsertFolder(at: _newURL, underRoot: _root, username: _username) //OBJECTIVE FS-1.7
+        insertNewFolderInDatabase(at: _newURL, underRoot: _root, username: _username) //OBJECTIVE FS-1.7
         AllSetsActions.notifyDataChanged()
     }
 
     // finds a folder URL by name under a root
-    private static func nf_findFolderURL(named name: String, under root: URL) -> URL?
+    private static func newFolderFindFolderURL(named name: String, under root: URL) -> URL?
     {
         if root.lastPathComponent == name {return root}
         let _fm = FileManager.default
@@ -133,7 +133,7 @@ extension AllSetsActions
     }
 
     // finds a set file URL by name under a root
-    private static func nf_findSetFileURL(named name: String, under root: URL) -> URL?
+    private static func newFolderFindSetFileURL(named name: String, under root: URL) -> URL?
     {
         let _fm = FileManager.default
         let _keys: Set<URLResourceKey> = [.isRegularFileKey]
@@ -163,7 +163,7 @@ extension AllSetsActions
     }
 
     // checks if a folder name is valid
-    private static func nf_isValidFolderName(_ name: String) -> Bool
+    private static func newFolderIsValidName(_ name: String) -> Bool
     {
         let _trimmed = name.trimmingCharacters(in: CharacterSet.whitespacesAndNewlines)
         if _trimmed.isEmpty {return false}
@@ -175,7 +175,7 @@ extension AllSetsActions
     }
 
     // shows an info alert to the user
-    private static func nf_showInfo(title: String, message: String) -> NSApplication.ModalResponse
+    private static func newFolderShowInfo(title: String, message: String) -> NSApplication.ModalResponse
     {
         let _alert = NSAlert()
         _alert.alertStyle = .informational
@@ -187,7 +187,7 @@ extension AllSetsActions
     }
 
     // inserts a folder into the database
-    private static func nf_dbInsertFolder(at url: URL, underRoot root: URL, username: String)
+    private static func insertNewFolderInDatabase(at url: URL, underRoot root: URL, username: String)
     {
         do
         {
@@ -201,7 +201,7 @@ extension AllSetsActions
         {
             return
         }
-        guard let _userId = nf_dbUserId(for: username, database: _database) else
+        guard let _userId = findUserIdForNewFolder(for: username, database: _database) else
         {
             return
         }
@@ -227,7 +227,7 @@ extension AllSetsActions
         for _name in _components
         {
             if _name.isEmpty {continue}
-            guard let _id = nf_dbFindOrCreateFolder(userId: _userId, parentId: _parentId, name: _name, database: _database) else
+            guard let _id = findOrCreateFolderForNewFolder(userId: _userId, parentId: _parentId, name: _name, database: _database) else
             {
                 return
             }
@@ -236,7 +236,7 @@ extension AllSetsActions
     }
 
     // gets the user id from the database
-    private static func nf_dbUserId(for username: String, database _database: Connection?) -> Int?
+    private static func findUserIdForNewFolder(for username: String, database _database: Connection?) -> Int?
     {
         guard let _database = _database else { return nil }
         let _sql =
@@ -259,7 +259,7 @@ extension AllSetsActions
     }
 
     // finds or creates a folder row in the database
-    private static func nf_dbFindOrCreateFolder(userId: Int, parentId: Int?, name: String, database _database: Connection?) -> Int?
+    private static func findOrCreateFolderForNewFolder(userId: Int, parentId: Int?, name: String, database _database: Connection?) -> Int?
     {
         guard let _database = _database else { return nil }
         let _selectRootSQL =

@@ -301,9 +301,11 @@ struct TicTacToeView: SwiftUI.View //OBJECTIVE GM-5.3
     // Show the question popup with adaptive question selection
     private func displayQuestionPopup()
     {
-        let _tempPosition = _pendingMove
-        if !(_tempPosition == nil) {return}
-        let position = _tempPosition!
+        guard let position = _pendingMove
+        else
+        {
+            return
+        }
 
         // Load all flashcards
         let _allFlashcards = loadTicTacToeCardsFromSet(setName: set.name)
@@ -330,12 +332,16 @@ struct TicTacToeView: SwiftUI.View //OBJECTIVE GM-5.3
     // Check if user's answer is correct using ManualEvaluator
     private func checkAnswer()
     {
-        let _tempQuestion = _currentQuestion
-        if !(_tempQuestion == nil) {return}
-        let _question = _tempQuestion!
-        let _tempPosition2 = _pendingMove
-        if !(_tempPosition2 == nil) {return}
-        let _position = _tempPosition2!
+        guard let _question = _currentQuestion
+        else
+        {
+            return
+        }
+        guard let _position = _pendingMove
+        else
+        {
+            return
+        }
 
         // Calculate response time
         let _responseTime = _currentMoveStartTime.map { Date().timeIntervalSince($0) } ?? 0.0
@@ -389,9 +395,11 @@ struct TicTacToeView: SwiftUI.View //OBJECTIVE GM-5.3
     {
         print("[TicTacToe] Verify with AI: Starting verification")
 
-        let _tempQuestion2 = _currentQuestion
-        if !(_tempQuestion2 == nil) {return}
-        let _question = _tempQuestion2!
+        guard let _question = _currentQuestion
+        else
+        {
+            return
+        }
         if !(_isAnswerCorrect == false) {return}
 
         _isVerifyingWithAI = true
@@ -588,12 +596,16 @@ struct TicTacToeView: SwiftUI.View //OBJECTIVE GM-5.3
 
     /// Handle user accepting "Almost" answer
     private func acceptAlmostAnswer() {
-        let _tempQuestion3 = _currentQuestion
-        if !(_tempQuestion3 == nil) {return}
-        let _question = _tempQuestion3!
-        let _tempPosition3 = _pendingMove
-        if !(_tempPosition3 == nil) {return}
-        let _position = _tempPosition3!
+        guard let _question = _currentQuestion
+        else
+        {
+            return
+        }
+        guard let _position = _pendingMove
+        else
+        {
+            return
+        }
         if !(_almostModalProcessed == false) {return}
 
         _isAnswerCorrect = true
@@ -621,12 +633,16 @@ struct TicTacToeView: SwiftUI.View //OBJECTIVE GM-5.3
     /// Handle user rejecting "Almost" answer
     private func rejectAlmostAnswer()
     {
-        let _tempQuestion4 = _currentQuestion
-        if !(_tempQuestion4 == nil) {return}
-        let _question = _tempQuestion4!
-        let _tempPosition4 = _pendingMove
-        if !(_tempPosition4 == nil) {return}
-        let _position = _tempPosition4!
+        guard let _question = _currentQuestion
+        else
+        {
+            return
+        }
+        guard let _position = _pendingMove
+        else
+        {
+            return
+        }
         if !(_almostModalProcessed == false) {return}
 
         _isAnswerCorrect = false

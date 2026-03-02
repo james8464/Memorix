@@ -120,9 +120,9 @@ extension AllSetsActions
             switch item
             {
             case .folder(let _name):
-                try cp_pasteFolder(named: _name, to: _destination, underRoot: root, username: username)
+                try pasteFolderFromClipboard(named: _name, to: _destination, underRoot: root, username: username)
             case .set(let _name):
-                try cp_pasteSet(named: _name, to: _destination, underRoot: root, username: username)
+                try pasteSetFromClipboard(named: _name, to: _destination, underRoot: root, username: username)
             }
         }
         catch
@@ -137,7 +137,7 @@ extension AllSetsActions
 fileprivate extension AllSetsActions
 {
     // copies a set file and inserts it into the database
-    static func cp_pasteSet(named setName: String, to destinationFolder: URL, underRoot root: URL, username: String) throws
+    static func pasteSetFromClipboard(named setName: String, to destinationFolder: URL, underRoot root: URL, username: String) throws
     {
         let _fm = FileManager.default
         guard let _sourceUrl = findSetFileURL(named: setName, under: root) else
@@ -156,7 +156,7 @@ fileprivate extension AllSetsActions
     }
 
     // copies a folder and its contents, then inserts into the database
-    static func cp_pasteFolder(named folderName: String, to destinationFolder: URL, underRoot root: URL, username: String) throws
+    static func pasteFolderFromClipboard(named folderName: String, to destinationFolder: URL, underRoot root: URL, username: String) throws
     {
         let _fm = FileManager.default
         guard let _sourceUrl = findFolderURL(named: folderName, under: root) else
@@ -166,12 +166,12 @@ fileprivate extension AllSetsActions
         let _newName = nextAvailableName(for: _sourceUrl.lastPathComponent, in: destinationFolder, isDirectory: true, fileExtension: nil)
         let _destUrl = destinationFolder.appendingPathComponent(_newName, isDirectory: true)
         try _fm.copyItem(at: _sourceUrl, to: _destUrl)
-        cp_dbInsertFolder(at: _destUrl, underRoot: root, username: username)
-        cp_dbInsertSetsRecursively(under: _destUrl, underRoot: root, username: username)
+        insertFolderFromClipboardInDatabase(at: _destUrl, underRoot: root, username: username)
+        insertSetsRecursivelyFromClipboard(under: _destUrl, underRoot: root, username: username)
     }
 
     // recursively inserts sets and folders into the database
-    static func cp_dbInsertSetsRecursively(under folder: URL, underRoot root: URL, username: String)
+    static func insertSetsRecursivelyFromClipboard(under folder: URL, underRoot root: URL, username: String)
     {
         let _fm = FileManager.default
         guard let _enumerator = _fm.enumerator(at: folder, includingPropertiesForKeys: [.isDirectoryKey], options: [.skipsHiddenFiles]) else
@@ -194,7 +194,7 @@ fileprivate extension AllSetsActions
             }
             if _isDir
             {
-                cp_dbInsertFolder(at: _url, underRoot: root, username: username)
+                insertFolderFromClipboardInDatabase(at: _url, underRoot: root, username: username)
             }
             else
             {
@@ -212,14 +212,14 @@ fileprivate extension AllSetsActions
 fileprivate extension AllSetsActions
 {
     // inserts a set into the database and synchronises its flashcards
-    static func cp_dbInsertSet(fileURL: URL, underRoot root: URL, username: String)
+    static func insertSetFromClipboardInDatabase(fileURL: URL, underRoot root: URL, username: String)
     {
         SetPersistence.databaseInsertSetRecord(fileURL: fileURL, setName: fileURL.deletingPathExtension().lastPathComponent, username: username)
         SetPersistence.syncFlashcardsForSet(fileURL: fileURL, username: username)
     }
 
     // inserts a folder into the database, creating parent folders as needed
-    static func cp_dbInsertFolder(at url: URL, underRoot root: URL, username: String)
+    static func insertFolderFromClipboardInDatabase(at url: URL, underRoot root: URL, username: String)
     {
         do
         {

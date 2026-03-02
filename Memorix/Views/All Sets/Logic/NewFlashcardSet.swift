@@ -32,7 +32,7 @@ extension AllSetsActions
         switch node
         {
         case .folder(let _folder):
-            _parentUrl = AllSetsActions.nsf_findFolderURL(named: _folder.name, under: _root)
+            _parentUrl = AllSetsActions.newSetFindFolderURL(named: _folder.name, under: _root)
         default:
             _parentUrl = nil
         }
@@ -50,11 +50,11 @@ extension AllSetsActions
         let _response = _alert.runModal()
         if _response != NSApplication.ModalResponse.alertFirstButtonReturn {return}
         let _enteredName = _textField.stringValue.trimmingCharacters(in: CharacterSet.whitespacesAndNewlines)
-        if AllSetsActions.nsf_isValidSetName(_enteredName) == false
+        if AllSetsActions.newSetIsValidName(_enteredName) == false
         {
             Sound.error()
             let _invalidMessage = "Please enter a valid name Names cannot be empty, '.', '..', or contain '/' or ':'"
-            _ = AllSetsActions.nsf_showInfo(title: "Invalid Name", message: _invalidMessage)
+            _ = AllSetsActions.newSetShowInfo(title: "Invalid Name", message: _invalidMessage)
             return
         }
         let _destUrl = _parentUrl!.appendingPathComponent(_enteredName).appendingPathExtension("json")
@@ -62,7 +62,7 @@ extension AllSetsActions
         {
             Sound.error()
             let _takenMessage = "A flashcard set named '\(_enteredName)' already exists in this folder"
-            _ = AllSetsActions.nsf_showInfo(title: "Name Taken", message: _takenMessage)
+            _ = AllSetsActions.newSetShowInfo(title: "Name Taken", message: _takenMessage)
             return
         }
         let _payload: [String: Any] =
@@ -85,7 +85,7 @@ extension AllSetsActions
 fileprivate extension AllSetsActions
 {
     // builds nsf find folder url
-    static func nsf_findFolderURL(named name: String, under root: URL) -> URL?
+    static func newSetFindFolderURL(named name: String, under root: URL) -> URL?
     {
         if root.lastPathComponent == name {return root}
         let _fm = FileManager.default
@@ -116,7 +116,7 @@ fileprivate extension AllSetsActions
     }
 
     // finds the next available file name in a folder
-    static func nsf_nextAvailableFile(inParent parent: URL, base: String, ext: String) -> (url: URL, base: String)
+    static func newSetNextAvailableFile(inParent parent: URL, base: String, ext: String) -> (url: URL, base: String)
     {
         let _fm = FileManager.default
         var _candidateBase = base
@@ -136,7 +136,7 @@ fileprivate extension AllSetsActions
     }
 
     // checks if a set name is valid
-    static func nsf_isValidSetName(_ name: String) -> Bool
+    static func newSetIsValidName(_ name: String) -> Bool
     {
         let _trimmed = name
             .trimmingCharacters(in: CharacterSet.whitespacesAndNewlines)
@@ -149,7 +149,7 @@ fileprivate extension AllSetsActions
     }
 
     // shows an info alert to the user
-    static func nsf_showInfo(title: String, message: String) -> NSApplication.ModalResponse
+    static func newSetShowInfo(title: String, message: String) -> NSApplication.ModalResponse
     {
         let _alert = NSAlert()
         _alert.alertStyle = NSAlert.Style.informational
@@ -161,7 +161,7 @@ fileprivate extension AllSetsActions
     }
 
     // gets relative path components of a url under a root
-    static func nsf_relativeComponents(of url: URL, under root: URL) -> [String]
+    static func newSetRelativePathComponents(of url: URL, under root: URL) -> [String]
     {
         let _uComps = url.standardizedFileURL.pathComponents
         let _rComps = root.standardizedFileURL.pathComponents

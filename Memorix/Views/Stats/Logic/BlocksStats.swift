@@ -83,7 +83,10 @@ final class BlocksStatsViewModel: ObservableObject //OBJECTIVE ST-1.1
 
         guard let _ids = self.getUserIdAndSetId() else
         {
-            if self.isPrimingSession {return}
+            if UserSession.currentUsername == nil && self.isPrimingSession
+            {
+                return
+            }
 
             self.errorMessage = "No user logged in"
             self.isPrimingSession = false
@@ -172,19 +175,17 @@ final class BlocksStatsViewModel: ObservableObject //OBJECTIVE ST-1.1
             """
             SELECT id
             FROM users
-            WHERE _username = ?
+            WHERE username = ?
             LIMIT 1
             """
 
         let _userStatement = try? _database.prepare(_userSql, [_username])
         let _userRow = _userStatement?.makeIterator().next()
 
-        guard let _userIdValue = _userRow?.first as? Int64 else
+        guard let _userId = _userRow?.first as? Int64 else
         {
             return nil
         }
-
-        let _userId: Int64 = _userIdValue
 
         let _setSql: String =
             """
