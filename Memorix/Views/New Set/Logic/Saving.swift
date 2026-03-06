@@ -82,6 +82,36 @@ extension NewSetViewModel
         }
     }
 
+    // builds json payload for saving
+    private func buildSetPayloadData(setName: String) throws -> Data
+    {
+        var _cardsArray: [[String: Any]] = []
+        _cardsArray.reserveCapacity(cardsToPersist.count)
+
+        for _draft in cardsToPersist
+        {
+            // builds a card entry
+            let _termMarkdown = attributedStringToMarkdown(_draft.term)
+            let _definitionMarkdown = attributedStringToMarkdown(_draft.definition)
+            var _item: [String: Any] = ["term": _termMarkdown, "definition": _definitionMarkdown]
+
+            if let _path = _draft.termMediaPath
+            {
+                _item["termMediaPath"] = _path
+            }
+            if let _path = _draft.definitionMediaPath
+            {
+                _item["definitionMediaPath"] = _path
+            }
+
+            _cardsArray.append(_item)
+        }
+
+        let _payload: [String: Any] = ["name": setName, "cards": _cardsArray]
+        let _payloadData = try JSONSerialization.data(withJSONObject: _payload, options: [.prettyPrinted])
+        return _payloadData
+    }
+
     // saves the set with feedback
     func saveSet() //OBJECTIVE FS-5.1, FS-5.3
     {
@@ -98,58 +128,17 @@ extension NewSetViewModel
 
         do
         {
-            // ensures a draft file exists
-            initialiseDraftIfNeeded() //OBJECTIVE FC-1.8
-            guard let _draftURL = draftFileURL else
-            {
-                throw NSError(domain: "NewSetView", code: 1)
-            }
-
-            // builds the card payload
             let _desiredName = sanitizedSetName(setTitle)
-            var _cardsArray: [[String: Any]] = []
-            _cardsArray.reserveCapacity(cardsToPersist.count)
-
-            for _draft in cardsToPersist
-            {
-                // builds a card entry
-                let _termMarkdown = attributedStringToMarkdown(_draft.term)
-                let _definitionMarkdown = attributedStringToMarkdown(_draft.definition)
-                var _item: [String: Any] = ["term": _termMarkdown, "definition": _definitionMarkdown]
-
-                if let _path = _draft.termMediaPath
-                {
-                    _item["termMediaPath"] = _path
-                }
-                if let _path = _draft.definitionMediaPath
-                {
-                    _item["definitionMediaPath"] = _path
-                }
-
-                _cardsArray.append(_item)
-            }
-
-            let _payload: [String: Any] = ["name": _desiredName, "cards": _cardsArray]
-
-            // writes the draft file
-            let _draftData = try JSONSerialization.data(withJSONObject: _payload, options: [.prettyPrinted])
-            try _draftData.write(to: _draftURL)
+            let _payloadData = try buildSetPayloadData(setName: _desiredName)
 
             let _destinationFolder = chosenSaveFolder
-            let _message = try NewSetActions.saveSet(draftURL: _draftURL, desiredName: _desiredName, username: _username, savedFileURL: &savedFileURL, setTitle: &setTitle, destinationFolder: _destinationFolder)
+            let _message = try NewSetActions.saveSet(payloadData: _payloadData, desiredName: _desiredName, username: _username, savedFileURL: &savedFileURL, setTitle: &setTitle, destinationFolder: _destinationFolder)
 
             // updates save state
             saveMessage = _message
             showSaveSuccess = true
             isSaved = true
             chosenSaveFolder = nil
-
-            if let _draftURL = draftFileURL
-            {
-                // clears the temporary draft file
-                let _ = try? FileOperations.safeRemoveItem(at: _draftURL)
-                draftFileURL = nil
-            }
         }
         catch
         {
@@ -173,53 +162,13 @@ extension NewSetViewModel
 
         do
         {
-            // ensures a draft file exists
-            initialiseDraftIfNeeded()
-            guard let _draftURL = draftFileURL else
-            {
-                return false
-            }
-
-            // builds the card payload
             let _desiredName = sanitizedSetName(setTitle)
-            var _cardsArray: [[String: Any]] = []
-            _cardsArray.reserveCapacity(cardsToPersist.count)
-
-            for _draft in cardsToPersist
-            {
-                // builds a card entry
-                var _item: [String: Any] = ["term": attributedStringToMarkdown(_draft.term), "definition": attributedStringToMarkdown(_draft.definition)]
-
-                if let _path = _draft.termMediaPath
-                {
-                    _item["termMediaPath"] = _path
-                }
-                if let _path = _draft.definitionMediaPath
-                {
-                    _item["definitionMediaPath"] = _path
-                }
-
-                _cardsArray.append(_item)
-            }
-
-            let _payload: [String: Any] = ["name": _desiredName, "cards": _cardsArray]
-
-            // writes the draft file
-            let _draftData = try JSONSerialization.data(withJSONObject: _payload, options: [.prettyPrinted])
-            try _draftData.write(to: _draftURL)
-
-            let _ = try NewSetActions.saveSet(draftURL: _draftURL, desiredName: _desiredName, username: _username, savedFileURL: &savedFileURL, setTitle: &setTitle, destinationFolder: chosenSaveFolder)
+            let _payloadData = try buildSetPayloadData(setName: _desiredName)
+            let _ = try NewSetActions.saveSet(payloadData: _payloadData, desiredName: _desiredName, username: _username, savedFileURL: &savedFileURL, setTitle: &setTitle, destinationFolder: chosenSaveFolder)
 
             // updates save state
             isSaved = true
             chosenSaveFolder = nil
-
-            if let _draftURL = draftFileURL
-            {
-                // clears the temporary draft file
-                let _ = try? FileOperations.safeRemoveItem(at: _draftURL)
-                draftFileURL = nil
-            }
 
             return true
         }
@@ -229,49 +178,4 @@ extension NewSetViewModel
         }
     }
 
-    // creates a draft file on disk
-    func initialiseDraftIfNeeded()
-    {
-        // avoids rewriting an existing file
-        if draftFileURL != nil {return}
-
-        // ensures the base folder exists
-        let _baseFolder = try? DatabaseManager.checkIfBaseFolderExists()
-        if _baseFolder == nil {return}
-
-        // ensures the drafts folder exists
-        let _draftsFolder = DatabaseManager.baseAppSupportURL.appendingPathComponent("Drafts", isDirectory: true)
-        if !FileOperations.fileExists(at: _draftsFolder)
-        {
-            let _ = try? FileOperations.createDirectoryIfNeeded(at: _draftsFolder)
-        }
-
-        let _newURL = _draftsFolder.appendingPathComponent(UUID().uuidString).appendingPathExtension("json")
-        var _cardsArr: [[String: Any]] = []
-
-        // builds the draft payload
-        for _draft in cardsToPersist
-        {
-            var _item: [String: Any] = ["term": attributedStringToMarkdown(_draft.term), "definition": attributedStringToMarkdown(_draft.definition)]
-            if let _path = _draft.termMediaPath
-            {
-                _item["termMediaPath"] = _path
-            }
-            if let _path = _draft.definitionMediaPath
-            {
-                _item["definitionMediaPath"] = _path
-            }
-            _cardsArr.append(_item)
-        }
-
-        let _payload: [String: Any] = ["name": sanitizedSetName(setTitle), "cards": _cardsArr]
-
-        if let _data = try? JSONSerialization.data(withJSONObject: _payload, options: [.prettyPrinted])
-        {
-            let _ = try? _data.write(to: _newURL)
-            draftFileURL = _newURL
-        }
-    }
-
-    // loads a set by name
 }

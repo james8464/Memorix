@@ -356,20 +356,20 @@ All listed objectives are covered.
 
 - Objective ID: FC-1
 - Objective Title: Manual flashcard creation
-- Test Description: Edited flashcard content directly Reopened drafts and saved files to confirm continuity.
+- Test Description: Edited flashcard content directly Reopened saved files to confirm continuity.
 - Result: Manual authoring workflow behaved correctly Flashcard edits and ordering was persisted.
 - Timestamp (Video Evidence): __________
 
 - Objective ID: FC-1.1
 - Objective Title: Add flashcards manually
-- Test Description: Manually added new flashcards in the editor (New Set view) Checked draft count and preview updates
-- Result: New card was successfully appended to the draft The flashcard count and previews were updated.
+- Test Description: Manually added new flashcards in the editor (New Set view) Checked card count and preview updates
+- Result: New card was successfully appended The flashcard count and previews were updated.
 - Timestamp (Video Evidence): __________
 
 - Objective ID: FC-1.2
 - Objective Title: Edit flashcard terms
-- Test Description: Manually edited term fields across different flashcards. Observed saved draft content changes.
-- Result: The term edits were successfully saved in the draft state. The content was rendered and updated immediately.
+- Test Description: Manually edited term fields across different flashcards. Observed content changes before and after saving.
+- Result: The term edits were saved correctly. The content was rendered and updated immediately.
 - Timestamp (Video Evidence): __________
 
 - Objective ID: FC-2
@@ -380,8 +380,8 @@ All listed objectives are covered.
 
 - Objective ID: FC-2.1
 - Objective Title: Import flashcards from text input
-- Test Description: Pasted raw notes input Observed generated draft entries
-- Result: The raw text input was accepted. The parser populated draft flashcards
+- Test Description: Pasted raw notes input Observed generated card entries
+- Result: The raw text input was accepted. The parser populated flashcards
 - Timestamp (Video Evidence): __________
 
 - Objective ID: FC-2.2

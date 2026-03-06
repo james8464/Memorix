@@ -38,10 +38,6 @@ extension NewSetViewModel //OBJECTIVE FC-1.1
         {
             loadFromExistingSet(_set)
         }
-        else
-        {
-            initialiseDraftIfNeeded()
-        }
     }
 
     // resets drafts when leaving
@@ -75,9 +71,6 @@ extension NewSetViewModel //OBJECTIVE FC-1.1
     // clears state for a new set
     private func resetDraftsForNewSet()
     {
-        // clears any draft file
-        clearDraftFileIfNeeded()
-
         // resets visible state
         query = ""
         setTitle = "Untitled Set"
@@ -92,17 +85,5 @@ extension NewSetViewModel //OBJECTIVE FC-1.1
         chosenSaveFolder = nil
         pendingGameMode = nil
         isSaved = false
-    }
-
-    // removes any draft file
-    private func clearDraftFileIfNeeded()
-    {
-        if let _url = draftFileURL
-        {
-            // removes the on-disk draft
-            let _ = try? FileOperations.safeRemoveItem(at: _url)
-        }
-
-        draftFileURL = nil
     }
 }

@@ -75,20 +75,33 @@ struct QuizView: SwiftUI.View //OBJECTIVE GM-2.1, GM-2.8
     {
         ZStack
         {
-            Color.black.opacity(0.4)
+            Color.clear
                 .ignoresSafeArea()
+                .contentShape(Rectangle())
                 .onTapGesture { showQuitConfirmation = false }
 
-            VStack(spacing: 16)
+            VStack(spacing: 0)
             {
-                Text("Leave Quiz?")
-                    .font(.title3.weight(.semibold))
-                    .foregroundStyle(AppColours.primaryText)
+                VStack(spacing: 12)
+                {
+                    Image(systemName: "exclamationmark.triangle.fill")
+                        .font(.system(size: 24, weight: .semibold))
+                        .foregroundStyle(AppColours.tertiaryText)
+                        .padding(.top, 4)
 
-                Text("You'll lose all progress in this session.")
-                    .font(.body)
-                    .foregroundStyle(AppColours.secondaryText)
-                    .multilineTextAlignment(.center)
+                    Text("Leave Quiz?")
+                        .font(.title3.weight(.semibold))
+                        .foregroundStyle(AppColours.primaryText)
+
+                    Text("This session will end and unsaved progress will be lost.")
+                        .font(.body)
+                        .foregroundStyle(AppColours.secondaryText)
+                        .multilineTextAlignment(.center)
+                        .padding(.horizontal, 8)
+                }
+                .padding(.horizontal, 24)
+                .padding(.top, 24)
+                .padding(.bottom, 18)
 
                 HStack(spacing: 12)
                 {
@@ -98,31 +111,56 @@ struct QuizView: SwiftUI.View //OBJECTIVE GM-2.1, GM-2.8
                             .font(.body.weight(.medium))
                             .foregroundStyle(AppColours.primaryText)
                             .frame(maxWidth: .infinity)
-                            .padding(.vertical, 10)
+                            .padding(.vertical, 12)
                     }
                     .buttonStyle(.plain)
-                    .background(ConcentricRectangle(corners: .concentric(minimum: 10), isUniform: true) .fill(AppColours.buttonBackground))
+                    .background(
+                        ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)
+                            .fill(AppColours.cardBackgroundLight)
+                            .overlay(
+                                ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)
+                                    .stroke(AppColours.borderColor, lineWidth: 1)
+                            )
+                    )
+                    .keyboardShortcut(.escape)
 
-                    Button(action: {
+                    Button(action:
+                    {
                         showQuitConfirmation = false
-                        if let onBack { onBack() } else { dismiss() }
+                        if let onBack
+                        {
+                            onBack()
+                        }
+                        else
+                        {
+                            dismiss()
+                        }
                     })
                     {
                         Text("Leave")
                             .font(.body.weight(.medium))
                             .foregroundStyle(AppColours.primaryText)
                             .frame(maxWidth: .infinity)
-                            .padding(.vertical, 10)
+                            .padding(.vertical, 12)
                     }
                     .buttonStyle(.plain)
-                    .background(ConcentricRectangle(corners: .concentric(minimum: 10), isUniform: true) .fill(AppColours.errorBackground))
+                    .glassEffect(.regular.tint(AppColours.accentColor), in: .rect(cornerRadius: 14))
                 }
+                .padding(.horizontal, 24)
+                .padding(.bottom, 24)
             }
-            .padding(20)
-            .frame(width: 320)
-            .background(ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true) .fill(AppColours.popupBackground))
-            .overlay(ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true) .stroke(AppColours.borderColor, lineWidth: 1))
+            .frame(width: 420)
+            .background(
+                ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)
+                    .fill(AppColours.popupBackground)
+                    .shadow(color: AppColours.textShadowColor, radius: 24, x: 0, y: 16)
+            )
+            .overlay(
+                ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)
+                    .stroke(AppColours.borderColor, lineWidth: 1)
+            )
         }
+        .transition(.opacity.combined(with: .scale(scale: 0.98)))
     }
 
     // MARK: - Summary Sheet
@@ -281,25 +319,6 @@ struct QuizView: SwiftUI.View //OBJECTIVE GM-2.1, GM-2.8
     {
         VStack(spacing: 16)
         {
-            // temporary: show correct answer for testing
-            if let _question = viewModel.currentQuestion
-            {
-                VStack(alignment: .leading, spacing: 4)
-                {
-                    Text("Expected Answer (for testing):")
-                        .font(.caption)
-                        .foregroundStyle(AppColours.secondaryText)
-                    Text(_question.plainDefinition)
-                        .font(.system(size: 14, weight: .medium))
-                        .foregroundStyle(AppColours.accentColor)
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 8)
-                        .background(ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true)                                .fill(AppColours.accentColor.opacity(0.1)))
-                        .overlay(ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true)                                .stroke(AppColours.accentColor.opacity(0.3), lineWidth: 1))
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-            }
-
             TextField("Type the definition", text: $viewModel.typedAnswer)
                 .textFieldStyle(.plain)
                 .font(.system(size: 18, weight: .medium))

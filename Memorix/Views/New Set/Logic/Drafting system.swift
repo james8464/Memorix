@@ -122,11 +122,6 @@ extension NewSetViewModel
             }
         }
 
-        if let _url = draftFileURL
-        {
-            let _ = try? FileOperations.safeRemoveItem(at: _url)
-        }
-
         // resets state for a new set
         query = ""
         setTitle = "Untitled Set"
@@ -138,8 +133,6 @@ extension NewSetViewModel
         showSaveSuccess = false
         showSaveError = false
         savedFileURL = nil
-        draftFileURL = nil
-        initialiseDraftIfNeeded()
         isSaved = false
     }
 

@@ -64,7 +64,7 @@ Memorix is a comprehensive flashcard-based learning application designed to help
 ### 3.1 Manual Card Creation
     - Add, edit, delete and reorder flashcards manually
     - Preview flashcards before saving
-    - Auto-save drafts while editing (load drafts when editing existing sets, save to temporary files)
+    - Keep unsaved edits in memory while editing and commit changes only when user saves
 
 ### 3.2 Card Import
     - Import cards from text input (parse various formats, support tab/pipe-separated values, allow custom separators)

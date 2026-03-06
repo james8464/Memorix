@@ -2,8 +2,8 @@ import Foundation
 
 struct NewSetActions //OBJECTIVE FC-1.1
 {
-    // saves a draft into a set file
-    static func saveSet(draftURL: URL, desiredName: String, username: String, savedFileURL: inout URL?, setTitle: inout String, destinationFolder: URL?) throws -> String
+    // saves payload into a set file
+    static func saveSet(payloadData: Data, desiredName: String, username: String, savedFileURL: inout URL?, setTitle: inout String, destinationFolder: URL?) throws -> String
     {
         // resolves the base folder for the user
         let _userRootFolder: URL = try DatabaseManager.checkIfUserFolderExists(username: username)
@@ -14,7 +14,7 @@ struct NewSetActions //OBJECTIVE FC-1.1
         if let _existingSetFileURL = savedFileURL
         {
             // overwrites the file with updated contents
-            try SetPersistence.overwriteFile(at: _existingSetFileURL, withContentsOf: draftURL)
+            try payloadData.write(to: _existingSetFileURL, options: [.atomic])
 
             // tracks the final file details
             var _finalSetFileURL: URL = _existingSetFileURL
@@ -75,7 +75,7 @@ struct NewSetActions //OBJECTIVE FC-1.1
             let (_nextAvailableSetFileURL, _nextAvailableSetBaseName) = SetPersistence.nextAvailableSetURL(in: _destinationParentFolder, base: desiredName, ext: "json")
 
             // writes the new set file
-            try SetPersistence.copyFile(from: draftURL, to: _nextAvailableSetFileURL)
+            try payloadData.write(to: _nextAvailableSetFileURL, options: [.atomic])
             savedFileURL = _nextAvailableSetFileURL
 
             // keeps the database in sync

@@ -21,13 +21,11 @@ extension NewSetViewModel
         // reads the file data
         guard let _data = try? Data(contentsOf: setURL) else
         {
-            initialiseDraftIfNeeded()
             return
         }
         // parses the json payload
         guard let _json = try? JSONSerialization.jsonObject(with: _data) as? [String: Any] else
         {
-            initialiseDraftIfNeeded()
             return
         }
 

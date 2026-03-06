@@ -122,11 +122,5 @@ struct AppSidebar: SwiftUI.View //OBJECTIVE FS-2.1
         .listStyle(.sidebar)
         .navigationTitle("Memorix")
         .frame(minWidth: 220, maxWidth: 300)
-        .safeAreaInset(edge: .bottom)
-        {
-            TemporaryDataSeederFooterView()
-                .padding(.horizontal, 10)
-                .padding(.bottom, 10)
-        }
     }
 }

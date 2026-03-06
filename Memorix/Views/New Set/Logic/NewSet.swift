@@ -21,7 +21,6 @@ final class NewSetViewModel: ObservableObject
     @Published var saveMessage: String = ""
 
     // tracks file paths
-    @Published var draftFileURL: URL? = nil
     @Published var savedFileURL: URL? = nil
     @Published var isSaved: Bool = false
 

@@ -161,10 +161,10 @@ public final class SM2Scheduler
         if _existingRow == nil || _rowId == 0
         {
             // insert a new progress row when missing
-            var _nextProgId: Int64 = 1
+            var _nextProgressId: Int64 = 1
             if let _availableId = DatabaseManager.nextAvailableId(database: database, table: "flashcard_progress")
             {
-                _nextProgId = _availableId
+                _nextProgressId = _availableId
             }
             let _insertSQL =
                 """
@@ -173,11 +173,9 @@ public final class SM2Scheduler
                 """
 
             do {
-                _ = try database.run(_insertSQL, _nextProgId, userId, flashcardId, 0, 2.5, 0)
+                _ = try database.run(_insertSQL, _nextProgressId, userId, flashcardId, 0, 2.5, 0)
             }
-            catch { // error handling for the database actions
-                _ = error
-            }
+            catch {_ = error} // good error handling for database
 
             // refetch the new record
             _existingRow = (try? database.prepare(_selectQuery, userId, flashcardId))?.makeIterator().next()
@@ -192,7 +190,7 @@ public final class SM2Scheduler
         // taking existing values from the row in the database
         _rowId = int64(_row[0])
         _lastInterval = int(_row[1])
-        _lastEF = double(_row[2])
+        _lastEF = double(_row[2]) // ease factor
         _lastStreak = int(_row[3])
         _totalAttemptsBefore = int64(_row[4])
         _correctAttemptsBefore = int64(_row[5])

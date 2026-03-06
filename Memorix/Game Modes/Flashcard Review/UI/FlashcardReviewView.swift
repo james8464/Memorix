@@ -158,31 +158,21 @@ struct FlashcardReview: SwiftUI.View //OBJECTIVE GM-1.1
                 {
                     VStack(spacing: 12)
                     {
-                        // Media display - show term media on front, definition media on back
+                        // media display for current side
                         if let media = currentCardMedia //OBJECTIVE GM-1.2
                         {
-                            if showingFront, let termPath = media.termPath, !termPath.isEmpty
+                            if showingFront, let _termPath = media.termPath, !_termPath.isEmpty
                             {
-                                let _ = print("[FlashcardReview] Rendering MediaDisplayView for term, path: \(termPath), showingFront: \(showingFront)")
-                                MediaDisplayView(mediaPath: termPath, context: .term)
+                                MediaDisplayView(mediaPath: _termPath, context: .term)
                                     .padding(.horizontal, 20)
                                     .transition(.opacity.combined(with: .scale(scale: 0.95)))
                             }
-                            else if !showingFront, let defPath = media.defPath, !defPath.isEmpty
+                            else if !showingFront, let _defPath = media.defPath, !_defPath.isEmpty
                             {
-                                let _ = print("[FlashcardReview] Rendering MediaDisplayView for definition, path: \(defPath), showingFront: \(showingFront)")
-                                MediaDisplayView(mediaPath: defPath, context: .definition)
+                                MediaDisplayView(mediaPath: _defPath, context: .definition)
                                     .padding(.horizontal, 20)
                                     .transition(.opacity.combined(with: .scale(scale: 0.95)))
                             }
-                            else
-                            {
-                                let _ = print("[FlashcardReview] Media exists but path is empty or wrong side. termPath: \(media.termPath ?? "nil"), defPath: \(media.defPath ?? "nil"), showingFront: \(showingFront)")
-                            }
-                        }
-                        else
-                        {
-                            let _ = print("[FlashcardReview] No currentCardMedia available")
                         }
 
                         // Text content
@@ -509,7 +499,14 @@ struct FlashcardReview: SwiftUI.View //OBJECTIVE GM-1.1
             Button("Done")
             {
                 showSummary = false
-                if let onBack { onBack() } else { dismiss() }
+                if let onBack
+                {
+                    onBack()
+                }
+                else
+                {
+                    dismiss()
+                }
             }
             .buttonStyle(.plain)
             .padding(.top, 8)
@@ -531,20 +528,33 @@ struct FlashcardReview: SwiftUI.View //OBJECTIVE GM-1.1
     {
         ZStack
         {
-            Color.black.opacity(0.4)
+            Color.clear
                 .ignoresSafeArea()
+                .contentShape(Rectangle())
                 .onTapGesture { showQuitConfirmation = false }
 
-            VStack(spacing: 16)
+            VStack(spacing: 0)
             {
-                Text("Leave Review?")
-                    .font(.title3.weight(.semibold))
-                    .foregroundStyle(AppColours.primaryText)
+                VStack(spacing: 12)
+                {
+                    Image(systemName: "exclamationmark.triangle.fill")
+                        .font(.system(size: 24, weight: .semibold))
+                        .foregroundStyle(AppColours.tertiaryText)
+                        .padding(.top, 4)
 
-                Text("You'll lose all progress in this session.")
-                    .font(.body)
-                    .foregroundStyle(AppColours.secondaryText)
-                    .multilineTextAlignment(.center)
+                    Text("Leave Review?")
+                        .font(.title3.weight(.semibold))
+                        .foregroundStyle(AppColours.primaryText)
+
+                    Text("This session will end and unsaved progress will be lost.")
+                        .font(.body)
+                        .foregroundStyle(AppColours.secondaryText)
+                        .multilineTextAlignment(.center)
+                        .padding(.horizontal, 8)
+                }
+                .padding(.horizontal, 24)
+                .padding(.top, 24)
+                .padding(.bottom, 18)
 
                 HStack(spacing: 12)
                 {
@@ -554,43 +564,56 @@ struct FlashcardReview: SwiftUI.View //OBJECTIVE GM-1.1
                             .font(.body.weight(.medium))
                             .foregroundStyle(AppColours.primaryText)
                             .frame(maxWidth: .infinity)
-                            .padding(.vertical, 10)
+                            .padding(.vertical, 12)
                     }
                     .buttonStyle(.plain)
                     .background(
-                        ConcentricRectangle(corners: .concentric(minimum: 10), isUniform: true)
-                            .fill(AppColours.buttonBackground)
+                        ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)
+                            .fill(AppColours.cardBackgroundLight)
+                            .overlay(
+                                ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)
+                                    .stroke(AppColours.borderColor, lineWidth: 1)
+                            )
                     )
+                    .keyboardShortcut(.escape)
 
-                    Button(action: {
+                    Button(action:
+                    {
                         showQuitConfirmation = false
-                        if let onBack { onBack() } else { dismiss() }
+                        if let onBack
+                        {
+                            onBack()
+                        }
+                        else
+                        {
+                            dismiss()
+                        }
                     })
                     {
                         Text("Leave")
                             .font(.body.weight(.medium))
                             .foregroundStyle(AppColours.primaryText)
                             .frame(maxWidth: .infinity)
-                            .padding(.vertical, 10)
+                            .padding(.vertical, 12)
                     }
                     .buttonStyle(.plain)
-                    .background(
-                        ConcentricRectangle(corners: .concentric(minimum: 10), isUniform: true)
-                            .fill(AppColours.errorBackground)
-                    )
+                    .glassEffect(.regular.tint(AppColours.accentColor), in: .rect(cornerRadius: 14))
                 }
+                .padding(.horizontal, 24)
+                .padding(.bottom, 24)
             }
-            .padding(20)
-            .frame(width: 320)
+            .frame(width: 420)
             .background(
-                ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)
+                ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)
                     .fill(AppColours.popupBackground)
+                    .shadow(color: AppColours.textShadowColor, radius: 24, x: 0, y: 16)
             )
             .overlay(
-                ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)
+                ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)
                     .stroke(AppColours.borderColor, lineWidth: 1)
             )
         }
+        .transition(.opacity.combined(with: .scale(scale: 0.98)))
     }
 
     // MARK: - Actions

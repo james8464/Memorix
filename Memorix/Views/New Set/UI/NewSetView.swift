@@ -470,6 +470,7 @@ private struct CardDraftRow: SwiftUI.View
             {
                 DashedAttachmentBox(onTap: { openMediaPicker(for: "term") }, imagePath: termPreviewPath)
                     .frame(width: 92, height: 64)
+                    .id(termPreviewPath ?? "")
 
                 if termPreviewPath != nil
                 {
@@ -589,6 +590,7 @@ private struct CardDraftRow: SwiftUI.View
                 {
                     DashedAttachmentBox(onTap: { openMediaPicker(for: "definition") }, imagePath: defPreviewPath)
                         .frame(width: 96, height: 64)
+                        .id(defPreviewPath ?? "")
 
                     if defPreviewPath != nil
                     {
@@ -841,65 +843,70 @@ private struct DashedAttachmentBox: SwiftUI.View
 
     private var loadedImage: NSImage?
     {
-        guard let path = imagePath, !path.isEmpty else { return nil }
+        guard let _path = imagePath, !_path.isEmpty else { return nil }
 
-        let fileURL = URL(fileURLWithPath: path)
-        let fileExtension = fileURL.pathExtension.lowercased()
-        let imageExtensions = ["png", "jpg", "jpeg", "gif", "heic"]
+        let _fileURL = URL(fileURLWithPath: _path)
+        let _fileExtension = _fileURL.pathExtension.lowercased()
+        let _imageExtensions = ["png", "jpg", "jpeg", "gif", "heic", "heif"]
 
-        if imageExtensions.contains(fileExtension) {return NSImage(contentsOfFile: path)}
+        if _imageExtensions.contains(_fileExtension) {return NSImage(contentsOfFile: _path)}
 
         return nil
     }
 
     private var isVideoFile: Bool
     {
-        guard let path = imagePath, !path.isEmpty else { return false }
-        let fileURL = URL(fileURLWithPath: path)
-        let fileExtension = fileURL.pathExtension.lowercased()
-        let videoExtensions = ["mp4", "mov", "m4v"]
-        return videoExtensions.contains(fileExtension)
+        guard let _path = imagePath, !_path.isEmpty else { return false }
+        let _fileURL = URL(fileURLWithPath: _path)
+        let _fileExtension = _fileURL.pathExtension.lowercased()
+        let _videoExtensions = ["mp4", "mov", "m4v"]
+        return _videoExtensions.contains(_fileExtension)
+    }
+
+    private var isAudioFile: Bool
+    {
+        guard let _path = imagePath, !_path.isEmpty else { return false }
+        let _fileURL = URL(fileURLWithPath: _path)
+        let _fileExtension = _fileURL.pathExtension.lowercased()
+        let _audioExtensions = ["mp3", "m4a", "wav", "aiff"]
+        return _audioExtensions.contains(_fileExtension)
+    }
+
+    private var audioLabel: String
+    {
+        guard let _path = imagePath, !_path.isEmpty else { return "audio" }
+
+        let _fileURL = URL(fileURLWithPath: _path)
+        let _name = _fileURL.deletingPathExtension().lastPathComponent
+
+        if _name.isEmpty { return "audio" }
+        return _name
     }
 
     @ViewBuilder
     var body: some SwiftUI.View
     {
-        if isLoadingVideo
+        Group
         {
-            ProgressView()
-                .progressViewStyle(.circular)
-                .tint(AppColours.textOpacity60)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-        }
-        else if let img = loadedImage ?? videoThumbnail
-        {
-            ZStack
+            if isLoadingVideo
             {
-                Image(nsImage: img)
-                    .resizable()
-                    .scaledToFit()
+                ProgressView()
+                    .progressViewStyle(.circular)
+                    .tint(AppColours.textOpacity60)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .clipShape(ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true))
             }
-        }
-        else if isVideoFile
-        {
-            ZStack
+            else if let _path = imagePath, !_path.isEmpty, let _image = loadedImage ?? videoThumbnail
             {
-                Rectangle()
-                    .fill(AppColours.cardBackgroundLight)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .clipShape(ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true))
-
-                Image(systemName: "play.rectangle")
-                    .font(.system(size: 32, weight: .semibold))
-                    .foregroundStyle(AppColours.textOpacity60)
+                ZStack
+                {
+                    Image(nsImage: _image)
+                        .resizable()
+                        .scaledToFit()
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .clipShape(ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true))
+                }
             }
-            .onAppear { loadVideoThumbnailIfNeeded() }
-        }
-        else
-        {
-            Button(action: { onTap?() })
+            else if isVideoFile
             {
                 ZStack
                 {
@@ -908,12 +915,71 @@ private struct DashedAttachmentBox: SwiftUI.View
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                         .clipShape(ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true))
 
-                    Image(systemName: "plus")
-                        .font(.system(size: 24, weight: .semibold))
+                    Image(systemName: "play.rectangle")
+                        .font(.system(size: 32, weight: .semibold))
                         .foregroundStyle(AppColours.textOpacity60)
                 }
+                .onAppear { loadVideoThumbnailIfNeeded() }
             }
-            .buttonStyle(.plain)
+            else if isAudioFile
+            {
+                ZStack
+                {
+                    Rectangle()
+                        .fill(AppColours.cardBackgroundLight)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .clipShape(ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true))
+
+                    VStack(spacing: 6)
+                    {
+                        Image(systemName: "waveform")
+                            .font(.system(size: 22, weight: .semibold))
+                            .foregroundStyle(AppColours.textOpacity75)
+
+                        Text(audioLabel)
+                            .font(.caption2)
+                            .foregroundStyle(AppColours.textOpacity70)
+                            .lineLimit(1)
+                            .truncationMode(.tail)
+                            .frame(maxWidth: 80)
+                    }
+                }
+            }
+            else
+            {
+                Button(action: { onTap?() })
+                {
+                    ZStack
+                    {
+                        Rectangle()
+                            .fill(AppColours.cardBackgroundLight)
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                            .clipShape(ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true))
+
+                        Image(systemName: "plus")
+                            .font(.system(size: 24, weight: .semibold))
+                            .foregroundStyle(AppColours.textOpacity60)
+                    }
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .onChange(of: imagePath)
+        { _, newPath in
+            videoThumbnail = nil
+            isLoadingVideo = false
+
+            if let _path = newPath, !_path.isEmpty
+            {
+                let _url = URL(fileURLWithPath: _path)
+                let _extension = _url.pathExtension.lowercased()
+                let _videoExtensions = ["mp4", "mov", "m4v"]
+
+                if _videoExtensions.contains(_extension)
+                {
+                    loadVideoThumbnailIfNeeded()
+                }
+            }
         }
     }
 

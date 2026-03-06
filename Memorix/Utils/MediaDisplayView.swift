@@ -3,12 +3,22 @@ import AVFoundation
 import AVKit
 import AppKit
 
-struct MediaDisplayView: View { //OBJECTIVE FC-4.5
+struct MediaDisplayView: View //OBJECTIVE FC-4.5
+{
     let mediaPath: String?
     let context: MediaContext
 
-    enum MediaContext {
-        case term, definition
+    enum MediaContext
+    {
+        case term
+        case definition
+    }
+
+    enum MediaType
+    {
+        case image
+        case audio
+        case video
     }
 
     @State private var mediaType: MediaType? = nil
@@ -20,87 +30,156 @@ struct MediaDisplayView: View { //OBJECTIVE FC-4.5
     @State private var isPlaying: Bool = false
     @State private var videoPlayer: AVPlayer? = nil
     @State private var showVideoPlayer: Bool = false
-    @State private var currentLoadingPath: String? = nil
+    @State private var isVideoPlaying: Bool = false
 
-    enum MediaType {
-        case image, audio, video
-    }
-
-    // constructor
-    init(mediaPath: String?, context: MediaContext) {
-        self.mediaPath = mediaPath
-        self.context = context
-        print("[MediaDisplayView] Initialised with path: \(mediaPath ?? "nil"), context: \(context)")
-        if let path = mediaPath, !path.isEmpty {
-            _isLoading = State(initialValue: true)
+    private var mediaTypeFromPath: MediaType?
+    {
+        guard let _path = mediaPath, !_path.isEmpty
+        else
+        {
+            return nil
         }
+
+        let _url: URL = URL(fileURLWithPath: _path)
+        let _extension: String = _url.pathExtension.lowercased()
+        let _imageExtensions: [String] = ["png", "jpg", "jpeg", "gif", "heic"] //OBJECTIVE FC-4.4
+        let _audioExtensions: [String] = ["mp3", "m4a", "wav", "aiff"]
+        let _videoExtensions: [String] = ["mp4", "mov", "m4v"]
+
+        if _imageExtensions.contains(_extension)
+        {
+            return .image
+        }
+        else if _audioExtensions.contains(_extension)
+        {
+            return .audio
+        }
+        else if _videoExtensions.contains(_extension)
+        {
+            return .video
+        }
+
+        return nil
     }
 
-    var body: some View {
-        Group {
-            if let path = mediaPath, !path.isEmpty {
-                if isLoading {
-                    ProgressView()
-                        .progressViewStyle(.circular)
-                        .tint(AppColours.primaryText)
-                        .frame(maxWidth: .infinity)
-                        .frame(height: 100)
-                } else if loadError {
-                    Image(systemName: "photo")
-                        .font(.system(size: 32))
-                        .foregroundStyle(AppColours.tertiaryText)
-                        .frame(maxWidth: .infinity)
-                        .frame(height: 100)
-                        .background(
-                            ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true)
-                                .fill(AppColours.inputBackground)
-                        )
-                        .accessibilityLabel("Media unavailable")
-                } else {
-                    mediaContentView
-                }
-            } else {
+    private var preferredHeight: CGFloat
+    {
+        let _resolvedType: MediaType? = mediaType ?? mediaTypeFromPath
+        if _resolvedType == .audio
+        {
+            return 72
+        }
+        if _resolvedType == nil
+        {
+            return 0
+        }
+        return 200
+    }
+
+    var body: some View
+    {
+        Group
+        {
+            if preferredHeight == 0
+            {
                 Color.clear.frame(height: 0)
             }
-        }
-        .task(id: mediaPath) {
-            if currentLoadingPath != mediaPath {
-                resetMedia()
-                currentLoadingPath = mediaPath
-                loadFromCacheOrDetect()
+            else if isLoading
+            {
+                loadingView
+            }
+            else if loadError
+            {
+                unavailableView
+            }
+            else
+            {
+                mediaContentView
             }
         }
+        .frame(maxWidth: 300)
+        .frame(height: preferredHeight, alignment: .center)
+        .task(id: mediaPath)
+        {
+            loadMediaForPath()
+        }
+        .onDisappear
+        {
+            audioPlayer?.stop()
+            videoPlayer?.pause()
+            isPlaying = false
+            isVideoPlaying = false
+        }
+    }
+
+    private var loadingView: some View
+    {
+        ProgressView()
+            .progressViewStyle(.circular)
+            .tint(AppColours.primaryText)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(
+                ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true)
+                    .fill(AppColours.inputBackground)
+            )
+    }
+
+    private var unavailableView: some View
+    {
+        Image(systemName: "photo")
+            .font(.system(size: 32))
+            .foregroundStyle(AppColours.tertiaryText)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(
+                ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true)
+                    .fill(AppColours.inputBackground)
+            )
+            .accessibilityLabel("Media unavailable")
     }
 
     @ViewBuilder
-    private var mediaContentView: some View {
-        switch mediaType {
-        case .image: imageView
-        case .audio: audioView
-        case .video: videoView
-        case .none: EmptyView()
+    private var mediaContentView: some View
+    {
+        switch mediaType
+        {
+        case .image:
+            imageView
+        case .audio:
+            audioView
+        case .video:
+            videoView
+        case .none:
+            Color.clear.frame(height: 0)
         }
     }
 
-    private var imageView: some View {
-        Group {
-            if let img = image {
-                Image(nsImage: img)
+    private var imageView: some View
+    {
+        Group
+        {
+            if let _image = image
+            {
+                Image(nsImage: _image)
                     .resizable()
                     .scaledToFit()
-                    .frame(maxWidth: 300, minHeight: 100, maxHeight: 200)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .clipShape(ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true))
                     .shadow(color: AppColours.textShadowColor.opacity(0.3), radius: 8, x: 0, y: 4)
                     .accessibilityLabel(context == .term ? "Term image" : "Definition image")
-            } else {
-                Color.clear.frame(height: 100)
+            }
+            else
+            {
+                unavailableView
             }
         }
     }
 
-    private var audioView: some View {
-        HStack(spacing: 12) {
-            Button(action: toggleAudioPlayback) {
+    private var audioView: some View
+    {
+        HStack(spacing: 12)
+        {
+            Button(action: toggleAudioPlayback)
+            {
                 Image(systemName: isPlaying ? "pause.circle.fill" : "play.circle.fill")
                     .font(.system(size: 44))
                     .foregroundStyle(AppColours.primaryText)
@@ -110,12 +189,14 @@ struct MediaDisplayView: View { //OBJECTIVE FC-4.5
             .accessibilityLabel(isPlaying ? "Pause audio" : "Play audio")
             .accessibilityHint("Press to play or pause the audio")
 
-            VStack(alignment: .leading, spacing: 4) {
+            VStack(alignment: .leading, spacing: 4)
+            {
                 Text("Audio")
                     .font(.caption.weight(.medium))
                     .foregroundStyle(AppColours.secondaryText)
-                if let player = audioPlayer {
-                    Text(formatDuration(player.duration))
+                if let _player = audioPlayer
+                {
+                    Text(formatDuration(_player.duration))
                         .font(.caption2)
                         .foregroundStyle(AppColours.tertiaryText)
                 }
@@ -123,6 +204,7 @@ struct MediaDisplayView: View { //OBJECTIVE FC-4.5
             Spacer()
         }
         .padding(12)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(
             ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true)
                 .fill(AppColours.inputBackground)
@@ -131,272 +213,239 @@ struct MediaDisplayView: View { //OBJECTIVE FC-4.5
             ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true)
                 .stroke(AppColours.borderColor, lineWidth: 1)
         )
-        .frame(maxWidth: 300)
     }
 
+    private var videoView: some View
+    {
+        Group
+        {
+            if showVideoPlayer, let _player = videoPlayer
+            {
+                ZStack(alignment: .bottomTrailing)
+                {
+                    InlineVideoPlayerView(player: _player)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .clipShape(ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true))
 
-    private var videoView: some View {
-        VStack(spacing: 8) {
-            if showVideoPlayer, let player = videoPlayer {
-                VideoPlayer(player: player)
-                    .frame(maxWidth: 300)
-                    .frame(height: 200)
-                    .clipShape(ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true))
-                    .onAppear { player.play() }
-                    .onDisappear { player.pause() }
-            } else {
-                ZStack {
-                    ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true)
-                        .fill(AppColours.inputBackground)
-                        .frame(maxWidth: 300)
-                        .frame(height: 200)
-
-                    VStack(spacing: 8) {
-                        Image(systemName: "play.circle.fill")
-                            .font(.system(size: 56))
+                    Button(action: toggleVideoPlayback)
+                    {
+                        Image(systemName: isVideoPlaying ? "pause.fill" : "play.fill")
+                            .font(.system(size: 14, weight: .semibold))
                             .foregroundStyle(AppColours.primaryText)
-                        Text("Video")
-                            .font(.caption.weight(.medium))
-                            .foregroundStyle(AppColours.secondaryText)
+                            .frame(width: 28, height: 28)
+                            .background(
+                                Circle()
+                                    .fill(AppColours.cardBackgroundMedium.opacity(0.92))
+                            )
+                            .overlay(
+                                Circle()
+                                    .stroke(AppColours.borderColor, lineWidth: 1)
+                            )
                     }
-                    .accessibilityElement(children: .combine)
-                    .accessibilityLabel("Play video")
+                    .buttonStyle(.plain)
+                    .padding(10)
                 }
-                .contentShape(Rectangle())
-                .onTapGesture { showVideoPlayer = true }
+                .onAppear
+                {
+                    _player.play()
+                    isVideoPlaying = true
+                }
+                .onDisappear
+                {
+                    _player.pause()
+                    isVideoPlaying = false
+                }
+            }
+            else
+            {
+                Button
+                {
+                    showVideoPlayer = true
+                    if let _player = videoPlayer
+                    {
+                        _player.pause()
+                        _player.seek(to: .zero)
+                        _player.play()
+                        isVideoPlaying = true
+                    }
+                }
+                label:
+                {
+                    ZStack
+                    {
+                        ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true)
+                            .fill(AppColours.inputBackground)
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+
+                        VStack(spacing: 8)
+                        {
+                            Image(systemName: "play.circle.fill")
+                                .font(.system(size: 56))
+                                .foregroundStyle(AppColours.primaryText)
+                            Text("Video")
+                                .font(.caption.weight(.medium))
+                                .foregroundStyle(AppColours.secondaryText)
+                        }
+                        .accessibilityElement(children: .combine)
+                        .accessibilityLabel("Play video")
+                    }
+                }
+                .buttonStyle(.plain)
             }
         }
     }
 
+    private func loadMediaForPath()
+    {
+        resetMedia()
 
-    // loads from cache or detect
-    private func loadFromCacheOrDetect() {
         guard let _path = mediaPath, !_path.isEmpty
         else
         {
-            isLoading = false
-            loadError = false
-            return
-        }
-        let path = _path
-
-        if let cachedImage = MediaCache.shared.getImage(for: path) {
-            DispatchQueue.main.async {
-                self.mediaType = .image
-                self.image = cachedImage
-                self.isLoading = false
-                self.loadError = false
-            }
             return
         }
 
-        if let cachedAudio = MediaCache.shared.getAudioPlayer(for: path) {
-            DispatchQueue.main.async {
-                self.mediaType = .audio
-                self.audioPlayer = cachedAudio
-                self.isLoading = false
-                self.loadError = false
-            }
+        guard let _detectedType = mediaTypeFromPath
+        else
+        {
+            loadError = true
             return
         }
 
-        if let cachedVideo = MediaCache.shared.getVideoPlayer(for: path) {
-            DispatchQueue.main.async {
-                self.mediaType = .video
-                self.videoPlayer = cachedVideo
-                self.isLoading = false
-                self.loadError = false
-            }
+        guard FileManager.default.fileExists(atPath: _path)
+        else
+        {
+            loadError = true
             return
         }
-
-        if MediaCache.shared.isLoading(path: path) {
-            DispatchQueue.main.async {
-                self.isLoading = true
-                self.loadError = false
-            }
-
-            Task {
-                var attempts = 0
-                let maxAttempts = 10
-
-                while attempts < maxAttempts {
-                    if let cachedImage = MediaCache.shared.getImage(for: path) {
-                        await MainActor.run {
-                            self.mediaType = .image
-                            self.image = cachedImage
-                            self.isLoading = false
-                            self.loadError = false
-                        }
-                        return
-                    }
-
-                    if let cachedAudio = MediaCache.shared.getAudioPlayer(for: path) {
-                        await MainActor.run {
-                            self.mediaType = .audio
-                            self.audioPlayer = cachedAudio
-                            self.isLoading = false
-                            self.loadError = false
-                        }
-                        return
-                    }
-
-                    if let cachedVideo = MediaCache.shared.getVideoPlayer(for: path) {
-                        await MainActor.run {
-                            self.mediaType = .video
-                            self.videoPlayer = cachedVideo
-                            self.isLoading = false
-                            self.loadError = false
-                        }
-                        return
-                    }
-
-                    if !MediaCache.shared.isLoading(path: path) { break }
-
-                    attempts += 1
-                    do {
-                        try await Task.sleep(nanoseconds: 100_000_000)
-                    }
-                    catch {
-                    }
-                }
-
-                await MainActor.run { self.detectAndLoadMedia() }
-            }
-            return
-        }
-
-        detectAndLoadMedia()
-    }
-
-    // processes detect and load media
-    private func detectAndLoadMedia() {
-        guard let path = mediaPath, !path.isEmpty else {
-            print("[MediaDisplayView] No media path provided")
-            return
-        }
-
-        let fileURL = URL(fileURLWithPath: path)
-        let fileExists = FileManager.default.fileExists(atPath: path)
-        print("[MediaDisplayView] Checking file at path: \(path)")
-        print("[MediaDisplayView] File exists: \(fileExists)")
-
-        guard fileExists else {
-            print("[MediaDisplayView] File does not exist, showing error")
-            DispatchQueue.main.async {
-                self.mediaType = nil
-                self.isLoading = false
-                self.loadError = true
-            }
-            return
-        }
-
-        let fileExtension = fileURL.pathExtension.lowercased()
-        print("[MediaDisplayView] File extension: \(fileExtension)")
 
         isLoading = true
-        loadError = false
+        mediaType = _detectedType
+        let _url: URL = URL(fileURLWithPath: _path)
 
-        let imageExtensions = ["png", "jpg", "jpeg", "gif", "heic"] //OBJECTIVE FC-4.4
-        let audioExtensions = ["mp3", "m4a", "wav", "aiff"]
-        let videoExtensions = ["mp4", "mov", "m4v"]
-
-        DispatchQueue.global(qos: .userInitiated).async {
-            if imageExtensions.contains(fileExtension) {
-                print("[MediaDisplayView] Detected image type")
-                DispatchQueue.main.async {
-                    self.mediaType = .image
-                    self.loadImage(from: fileURL)
-                }
-            } else if audioExtensions.contains(fileExtension) {
-                print("[MediaDisplayView] Detected audio type")
-                DispatchQueue.main.async {
-                    self.mediaType = .audio
-                    self.loadAudio(from: fileURL)
-                }
-            } else if videoExtensions.contains(fileExtension) {
-                print("[MediaDisplayView] Detected video type")
-                DispatchQueue.main.async {
-                    self.mediaType = .video
-                    self.loadVideo(from: fileURL)
-                }
-            } else {
-                print("[MediaDisplayView] Unknown file type")
-                DispatchQueue.main.async {
-                    self.mediaType = nil
-                    self.isLoading = false
-                    self.loadError = true
-                }
-            }
+        switch _detectedType
+        {
+        case .image:
+            loadImage(from: _url)
+        case .audio:
+            loadAudio(from: _url)
+        case .video:
+            loadVideo(from: _url)
         }
     }
 
-    // loads image
-    private func loadImage(from url: URL) {
-        print("[MediaDisplayView] Loading image from: \(url.path)")
-        if let img = NSImage(contentsOf: url) {
-            print("[MediaDisplayView] Image loaded successfully, size: \(img.size)")
-            image = img
+    private func loadImage(from url: URL)
+    {
+        if let _image = MediaCache.shared.getImage(for: url.path)
+        {
+            image = _image
             isLoading = false
             loadError = false
-        } else {
-            print("[MediaDisplayView] Failed to load image")
-            isLoading = false
-            loadError = true
+            return
         }
+
+        if let _image = NSImage(contentsOf: url)
+        {
+            image = _image
+            isLoading = false
+            loadError = false
+            return
+        }
+
+        isLoading = false
+        loadError = true
     }
 
+    private func loadAudio(from url: URL)
+    {
+        if let _player = MediaCache.shared.getAudioPlayer(for: url.path)
+        {
+            audioPlayer = _player
+            isLoading = false
+            loadError = false
+            return
+        }
 
-    // loads audio
-    private func loadAudio(from url: URL) {
-        do {
+        do
+        {
             let _player = try AVAudioPlayer(contentsOf: url)
             _player.prepareToPlay()
             audioPlayer = _player
             isLoading = false
             loadError = false
         }
-        catch {
+        catch
+        {
             isLoading = false
             loadError = true
         }
     }
 
-    // loads video
-    private func loadVideo(from url: URL) {
-        let player = AVPlayer(url: url)
-        videoPlayer = player
+    private func loadVideo(from url: URL)
+    {
+        if let _player = MediaCache.shared.getVideoPlayer(for: url.path)
+        {
+            videoPlayer = _player
+            isLoading = false
+            loadError = false
+            return
+        }
+
+        videoPlayer = AVPlayer(url: url)
         isLoading = false
         loadError = false
     }
 
-
-    // processes toggle audio playback
-    private func toggleAudioPlayback() {
+    private func toggleAudioPlayback()
+    {
         guard let _player = audioPlayer
         else
         {
             return
         }
 
-        if isPlaying {
+        if isPlaying
+        {
             _player.pause()
             isPlaying = false
-        } else {
+        }
+        else
+        {
             _player.play()
             isPlaying = true
 
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
-                if !_player.isPlaying && self.isPlaying {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.1)
+            {
+                if !_player.isPlaying && self.isPlaying
+                {
                     self.isPlaying = false
                 }
             }
         }
     }
 
-    // resets media
-    private func resetMedia() {
-        print("[MediaDisplayView] Resetting media state")
+    private func toggleVideoPlayback()
+    {
+        guard let _player = videoPlayer
+        else
+        {
+            return
+        }
+
+        if isVideoPlaying
+        {
+            _player.pause()
+            isVideoPlaying = false
+        }
+        else
+        {
+            _player.play()
+            isVideoPlaying = true
+        }
+    }
+
+    private func resetMedia()
+    {
         audioPlayer?.stop()
         audioPlayer = nil
         videoPlayer?.pause()
@@ -405,13 +454,35 @@ struct MediaDisplayView: View { //OBJECTIVE FC-4.5
         mediaType = nil
         isPlaying = false
         showVideoPlayer = false
+        isVideoPlaying = false
+        isLoading = false
         loadError = false
     }
 
-    // processes format duration
-    private func formatDuration(_ duration: TimeInterval) -> String {
-        let _minutes = Int(duration) / 60
-        let _seconds = Int(duration) % 60
+    private func formatDuration(_ duration: TimeInterval) -> String
+    {
+        let _minutes: Int = Int(duration) / 60
+        let _seconds: Int = Int(duration) % 60
         return String(format: "%d:%02d", _minutes, _seconds)
+    }
+}
+
+private struct InlineVideoPlayerView: NSViewRepresentable
+{
+    let player: AVPlayer
+
+    func makeNSView(context: Context) -> AVPlayerView
+    {
+        let _view = AVPlayerView()
+        _view.controlsStyle = .none
+        _view.videoGravity = .resizeAspect
+        _view.showsFullScreenToggleButton = false
+        _view.player = player
+        return _view
+    }
+
+    func updateNSView(_ nsView: AVPlayerView, context: Context)
+    {
+        nsView.player = player
     }
 }
