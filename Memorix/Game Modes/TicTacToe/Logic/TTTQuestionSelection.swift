@@ -4,8 +4,10 @@ import SQLite
 
 // question selection logic
 
-func selectTicTacToeQuestion(position: TicTacToePosition, board: [[TicTacToeCellState]], currentPlayer: TicTacToePlayer, questionSelector: TTTQuestionSelector, flashcardIdMapping: [String: Int], flashcardSM2Progress: [Int: SM2Snapshot], userTheta: Double, allFlashcards: [Flashcard], onSelected: @escaping (Flashcard, Bool) -> Void) //OBJECTIVE GM-5.1
+func selectTicTacToeQuestion(position: TicTacToePosition, board: [[TicTacToeCellState]], currentPlayer: TicTacToePlayer, questionSelector: TTTQuestionSelector, flashcardIdMapping: [String: Int], flashcardSM2Progress: [Int: SM2Snapshot], userTheta: Double, allFlashcards: [Flashcard], excludedFlashcardIds: Set<Int> = [], onSelected: @escaping (Flashcard, Bool) -> Void) //OBJECTIVE GM-5.1
 {
+    _ = userTheta
+
     // calculate tactical score for this position
     let _tacticalScore = questionSelector.calculateTacticalScore(board: board, position: position, player: currentPlayer)
 
@@ -23,37 +25,65 @@ func selectTicTacToeQuestion(position: TicTacToePosition, board: [[TicTacToeCell
     // get remediation cards
     let _remediationCandidates = questionSelector.getRemediationCards(allCards: _allCandidates, sm2Data: flashcardSM2Progress)
 
-    // determine question selection strategy
-    let _selectedCandidate: (flashcard: Flashcard, flashcardId: Int)?
+    // choose candidate pool by board pressure
+    let _selectedPool: [(flashcard: Flashcard, flashcardId: Int)]
     let _wasRemediationRequired: Bool
 
     // high value squares require remediation first
     if _tacticalScore >= 2 && !_remediationCandidates.isEmpty
     {
-        // remediation mode select from struggle cards
-        _selectedCandidate = questionSelector.selectFlashcard(candidates: _remediationCandidates, sm2Data: flashcardSM2Progress, userTheta: userTheta, targetP: 0.55)
+        _selectedPool = _remediationCandidates
         _wasRemediationRequired = true
     }
     else
     {
-        // normal adaptive selection based on tactical score
-        let targetP = questionSelector.tacticalScoreToTargetP(tacticalScore: _tacticalScore)
-        _selectedCandidate = questionSelector.selectFlashcard(candidates: _allCandidates, sm2Data: flashcardSM2Progress, userTheta: userTheta, targetP: targetP)
+        _selectedPool = _allCandidates
         _wasRemediationRequired = false
     }
 
-    // fallback to random if adaptive selection fails
-    if let candidate = _selectedCandidate
+    // converts ttt snapshots into shared adaptive progress data
+    var _adaptiveSm2Data: [Int: AdaptiveCardSelector.SM2FlashcardData] = [:]
+    for (_flashcardId, _snapshot) in flashcardSM2Progress
     {
-        onSelected(candidate.flashcard, _wasRemediationRequired)
+        _adaptiveSm2Data[_flashcardId] = AdaptiveCardSelector.SM2FlashcardData(nextDueAt: _snapshot.nextDueAt, intervalDays: Double(_snapshot.intervalDays), easeFactor: _snapshot.easeFactor, streak: 0, avgDifficulty: _snapshot.avgDifficulty)
     }
-    else
+
+    // maps candidate tuples to flashcards for shared ordering
+    var _candidateFlashcards: [Flashcard] = []
+    for _candidate in _selectedPool
     {
-        // try to get a random flashcard from the loaded set
-        if !allFlashcards.isEmpty
+        _candidateFlashcards.append(_candidate.flashcard)
+    }
+
+    let _selectedFlashcard = AdaptiveCardSelector.selectNextCard(flashcards: _candidateFlashcards, flashcardIdMapping: flashcardIdMapping, flashcardSM2Progress: _adaptiveSm2Data, excludedFlashcardIds: excludedFlashcardIds, targetDifficulty: 0.7)
+
+    if let _flashcard = _selectedFlashcard
+    {
+        onSelected(_flashcard, _wasRemediationRequired)
+        return
+    }
+
+    // fallback to random if adaptive selection fails
+    var _fallbackCards: [Flashcard] = []
+    for _flashcard in allFlashcards
+    {
+        if let _flashcardId = questionSelector.getFlashcardId(flashcard: _flashcard, mapping: flashcardIdMapping)
         {
-            let _randomIndex = Int.random(in: 0..<allFlashcards.count)
-            onSelected(allFlashcards[_randomIndex], false)
+            if excludedFlashcardIds.contains(_flashcardId)
+            {
+                continue
+            }
         }
+        _fallbackCards.append(_flashcard)
+    }
+
+    if let _fallbackCard = _fallbackCards.randomElement()
+    {
+        onSelected(_fallbackCard, false)
+        return
+    }
+    if let _fallbackCard = allFlashcards.randomElement()
+    {
+        onSelected(_fallbackCard, false)
     }
 }

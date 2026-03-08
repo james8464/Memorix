@@ -663,7 +663,7 @@ struct QuizView: SwiftUI.View //OBJECTIVE GM-2.1, GM-2.8
     {
         ZStack
         {
-            Color.black.opacity(0.4)
+            Color.clear
                 .ignoresSafeArea()
                 .onTapGesture
                 {
@@ -747,11 +747,10 @@ struct QuizView: SwiftUI.View //OBJECTIVE GM-2.1, GM-2.8
                             Text("Accept as Correct")
                                 .font(.body.weight(.semibold))
                         }
-                        .foregroundStyle(AppColours.successColor)
+                        .foregroundStyle(AppColours.actionText)
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 14)
-                        .background(ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                                .fill(Color.clear) .glassEffect(.regular, in: .rect(cornerRadius: 20)))
-                        .overlay(ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                                .stroke(AppColours.successColor.opacity(0.4), lineWidth: 1))
+                        .background(ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                                .fill(AppColours.successColor))
                     }
                     .buttonStyle(.plain)
 
@@ -767,11 +766,10 @@ struct QuizView: SwiftUI.View //OBJECTIVE GM-2.1, GM-2.8
                             Text("This is Wrong")
                                 .font(.body.weight(.semibold))
                         }
-                        .foregroundStyle(AppColours.errorColor)
+                        .foregroundStyle(AppColours.actionText)
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 14)
-                        .background(ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                                .fill(Color.clear) .glassEffect(.regular, in: .rect(cornerRadius: 20)))
-                        .overlay(ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                                .stroke(AppColours.errorColor.opacity(0.4), lineWidth: 1))
+                        .background(ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)                                .fill(AppColours.errorColor))
                     }
                     .buttonStyle(.plain)
                 }

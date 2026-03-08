@@ -59,8 +59,8 @@ extension MemoryLadder //OBJECTIVE GM-4.1
         }
         currentBatch = _tempBatch
 
-        // arranges the batch into a more balanced order
-        orderedBatch = createOptimalSequence(from: currentBatch)
+        // keeps shared adaptive order for this batch
+        orderedBatch = currentBatch
 
         currentCardIndex = 0
         showingFront = true
@@ -206,11 +206,13 @@ extension MemoryLadder //OBJECTIVE GM-4.1
                 var _nextDueAt: Date? = nil
                 var _intervalDays: Int = 0
                 var _easeFactor: Double = 2.5
+                var _streak: Int = 0
+                var _avgDifficulty: Double = 2.5
                 var _lastReviewedAt: Date? = nil
 
                 let _getProgressSQL =
                     """
-                    SELECT next_due_at, interval_days, ease_factor, last_reviewed_at
+                    SELECT next_due_at, interval_days, ease_factor, streak, avg_difficulty, last_reviewed_at
                     FROM flashcard_progress
                     WHERE flashcard_id=? AND user_id=?
                     LIMIT 1;
@@ -253,7 +255,29 @@ extension MemoryLadder //OBJECTIVE GM-4.1
                         _easeFactor = Double(_ease)
                     }
 
-                    if let _reviewedStr = _progressRow[3] as? String
+                    if let _value = _progressRow[3] as? Int64
+                    {
+                        _streak = Int(_value)
+                    }
+                    else if let _value = _progressRow[3] as? Int
+                    {
+                        _streak = _value
+                    }
+
+                    if let _value = _progressRow[4] as? Double
+                    {
+                        _avgDifficulty = _value
+                    }
+                    else if let _value = _progressRow[4] as? Int64
+                    {
+                        _avgDifficulty = Double(_value)
+                    }
+                    else if let _value = _progressRow[4] as? Int
+                    {
+                        _avgDifficulty = Double(_value)
+                    }
+
+                    if let _reviewedStr = _progressRow[5] as? String
                     {
                         _lastReviewedAt = parseISO8601(_reviewedStr)
                     }
@@ -263,7 +287,7 @@ extension MemoryLadder //OBJECTIVE GM-4.1
                 let _cacheKey = "\(_term)|\(_definition)"
                 flashcardIds[_cacheKey] = _id
 
-                // stores just the values needed for urgency and novelty
+                // stores values needed to rank weaker cards first
                 let _nextDueAtTime: Double
                 if let _value = _nextDueAt?.timeIntervalSince1970
                 {
@@ -284,7 +308,7 @@ extension MemoryLadder //OBJECTIVE GM-4.1
                     _lastReviewedTime = 0
                 }
 
-                _flashcardSM2Progress[_id] = ["nextDueAt": _nextDueAtTime, "intervalDays": _intervalDays, "easeFactor": _easeFactor, "lastReviewed": _lastReviewedTime]
+                _flashcardSM2Progress[_id] = ["nextDueAt": _nextDueAtTime, "intervalDays": _intervalDays, "easeFactor": _easeFactor, "streak": _streak, "avgDifficulty": _avgDifficulty, "lastReviewed": _lastReviewedTime]
             }
         }
 
@@ -420,60 +444,109 @@ extension MemoryLadder //OBJECTIVE GM-4.1
         let flashcardId: Int?
     }
 
+    // converts cached sm2 snapshots to shared selector data
+    private func adaptiveSm2DataForSelection() -> [Int: AdaptiveCardSelector.SM2FlashcardData]
+    {
+        var _adaptiveSm2Data: [Int: AdaptiveCardSelector.SM2FlashcardData] = [:]
+
+        for (_flashcardId, _rawProgress) in flashcardSM2Progress
+        {
+            guard let _progress = _rawProgress as? [String: Any]
+            else
+            {
+                continue
+            }
+
+            var _nextDueAt: Date? = nil
+            if let _nextDueAtTime = _progress["nextDueAt"] as? Double, _nextDueAtTime > 0
+            {
+                _nextDueAt = Date(timeIntervalSince1970: _nextDueAtTime)
+            }
+
+            var _intervalDays: Double = 0.0
+            if let _value = _progress["intervalDays"] as? Double
+            {
+                _intervalDays = _value
+            }
+            else if let _value = _progress["intervalDays"] as? Int
+            {
+                _intervalDays = Double(_value)
+            }
+            else if let _value = _progress["intervalDays"] as? Int64
+            {
+                _intervalDays = Double(_value)
+            }
+
+            var _easeFactor: Double = 2.5
+            if let _value = _progress["easeFactor"] as? Double
+            {
+                _easeFactor = _value
+            }
+            else if let _value = _progress["easeFactor"] as? Int
+            {
+                _easeFactor = Double(_value)
+            }
+            else if let _value = _progress["easeFactor"] as? Int64
+            {
+                _easeFactor = Double(_value)
+            }
+
+            var _streak: Int = 0
+            if let _value = _progress["streak"] as? Int
+            {
+                _streak = _value
+            }
+            else if let _value = _progress["streak"] as? Int64
+            {
+                _streak = Int(_value)
+            }
+
+            var _avgDifficulty: Double = 2.5
+            if let _value = _progress["avgDifficulty"] as? Double
+            {
+                _avgDifficulty = _value
+            }
+            else if let _value = _progress["avgDifficulty"] as? Int
+            {
+                _avgDifficulty = Double(_value)
+            }
+            else if let _value = _progress["avgDifficulty"] as? Int64
+            {
+                _avgDifficulty = Double(_value)
+            }
+
+            let _adaptiveData = AdaptiveCardSelector.SM2FlashcardData(nextDueAt: _nextDueAt, intervalDays: _intervalDays, easeFactor: _easeFactor, streak: _streak, avgDifficulty: _avgDifficulty)
+            _adaptiveSm2Data[_flashcardId] = _adaptiveData
+        }
+
+        return _adaptiveSm2Data
+    }
+
 
     // processes score and select cards with fallback
     private func scoreAndSelectCardsWithFallback(requestedCount: Int) -> ([ScoredCard], Int) //OBJECTIVE GM-4.2
     {
-        // builds a scored list for every available card
-        var _scoredCards: [ScoredCard] = []
-        for _flashcard in availableCards
+        // rebuilds mapping from the current set for shared selector
+        var _flashcardIdMapping: [String: Int] = [:]
+        if let _setId = sessionSetId
+        {
+            _flashcardIdMapping = AdaptiveCardSelector.findFlashcardID(setId: _setId, flashcards: availableCards)
+        }
+
+        // orders cards by weakest sm2 progress first
+        let _adaptiveProgress = adaptiveSm2DataForSelection()
+        let _orderedCards = AdaptiveCardSelector.orderCards(flashcards: availableCards, flashcardIdMapping: _flashcardIdMapping, flashcardSM2Progress: _adaptiveProgress, targetDifficulty: 0.7)
+
+        var _selected: [ScoredCard] = []
+        let _limitedCards = Array(_orderedCards.prefix(requestedCount))
+        for _flashcard in _limitedCards
         {
             let _flashcardId = getCachedFlashcardId(for: _flashcard)
-            let _score = calculateCardScore(for: _flashcard, id: _flashcardId)
-            _scoredCards.append(_score)
+            let _scoredCard = calculateCardScore(for: _flashcard, id: _flashcardId)
+            _selected.append(_scoredCard)
         }
 
-
-        // sorts so the strongest cards are first
-        _scoredCards.sort
-        {
-            $0.score > $1.score
-        }
-
-        // picks the initial selection from the top of the list
-        var _selected = Array(_scoredCards.prefix(requestedCount))
         var _effectiveCount = _selected.count
-
-        if _selected.count < requestedCount
-        {
-            // widens the gap tolerance until enough cards qualify
-            let _gapTolerances: [Double] = [0.1, 0.2, 0.3, 0.5, 1.0]
-            var _tolIndex = 0
-            var _foundEnough = false
-
-            while _tolIndex < _gapTolerances.count && !_foundEnough
-            {
-                let _tol = _gapTolerances[_tolIndex]
-                var _qualified: [ScoredCard] = []
-                for _card in _scoredCards
-                {
-                    let _p = predictedSuccessProbability(for: _card.flashcard)
-                    let _gap = abs(_p - targetProbability)
-                    if _gap <= _tol
-                    {
-                        _qualified.append(_card)
-                    }
-                }
-                if _qualified.count >= requestedCount
-                {
-                    _selected = Array(_qualified.prefix(requestedCount))
-                    _effectiveCount = _selected.count
-                    _foundEnough = true
-                }
-
-                _tolIndex += 1
-            }
-        }
 
         // trims the selection if it cannot fit within the time budget
         let _estimatedMs = Double(_selected.count) * currentLevelData.timeLimit * 1000

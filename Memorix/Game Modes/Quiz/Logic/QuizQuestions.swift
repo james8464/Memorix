@@ -19,11 +19,24 @@ extension QuizViewModel
             return
         }
 
-        questionOrder = _availableCards
+        // uses shared adaptive ordering when session ids are ready
+        var _orderedCards = _availableCards
+        if let _userId = userId, setId > 0
+        {
+            let _setId = Int(setId)
+            let _flashcardIdMapping = AdaptiveCardSelector.findFlashcardID(setId: _setId, flashcards: _availableCards)
+            let _flashcardSM2Progress = AdaptiveCardSelector.getSM2FlashcardData(userId: _userId, setId: _setId)
+            let _adaptiveCards = AdaptiveCardSelector.orderCards(flashcards: _availableCards, flashcardIdMapping: _flashcardIdMapping, flashcardSM2Progress: _flashcardSM2Progress, targetDifficulty: 0.7)
+            if !_adaptiveCards.isEmpty
+            {
+                _orderedCards = _adaptiveCards
+            }
+        }
+        questionOrder = _orderedCards
 
         // preload all media for selected questions
         var _allMediaPaths: [String] = []
-        for _card in _availableCards
+        for _card in _orderedCards
         {
             if let _termPath = _card.termMediaPath, !_termPath.isEmpty
             {

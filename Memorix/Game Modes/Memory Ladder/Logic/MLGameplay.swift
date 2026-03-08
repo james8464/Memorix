@@ -53,12 +53,6 @@ extension MemoryLadder //OBJECTIVE GM-4.1
     }
 
 
-    // resumes the countdown timer
-    func resumeTimer()
-    {
-        scheduleRoundTimer()
-    }
-
     // schedules the round timer for the current card
     private func scheduleRoundTimer() //OBJECTIVE GM-4.4
     {
@@ -85,35 +79,6 @@ extension MemoryLadder //OBJECTIVE GM-4.1
         }
 
         isTimerRunning = true
-    }
-
-    // processes handle background
-    func handleBackground() //OBJECTIVE GM-4.8
-    {
-        if isTimerRunning
-        {
-            timer?.invalidate()
-            isTimerRunning = false
-            pauseTimestamp = Date()
-            isBackgrounded = true
-        }
-    }
-
-    // called when the app returns to foreground, resumes timer
-    func handleForeground()
-    {
-        if isBackgrounded
-        {
-            if let _pauseTime = pauseTimestamp
-            {
-                let _pauseDuration = Date().timeIntervalSince(_pauseTime)
-                currentCardStartTime = currentCardStartTime?.addingTimeInterval(_pauseDuration)
-            }
-
-            resumeTimer()
-            isBackgrounded = false
-            pauseTimestamp = nil
-        }
     }
 
     // processes an answer and moves to the next card

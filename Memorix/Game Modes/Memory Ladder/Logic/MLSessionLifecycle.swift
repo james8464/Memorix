@@ -162,7 +162,6 @@ extension MemoryLadder
         roundSummary = nil
         totalMsBudget = 0
         effectiveBatchSize = 0
-        isBackgrounded = false
         roundAborted = false
         timer?.invalidate()
     }
@@ -170,7 +169,6 @@ extension MemoryLadder
     // processes end session
     func endSession() //OBJECTIVE GM-4.7
     {
-
         guard let _userId = sessionUserId
         else
         {

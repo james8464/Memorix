@@ -53,6 +53,10 @@ struct TicTacToeView: SwiftUI.View //OBJECTIVE GM-5.3
     @State private var _userTheta: Double = 0.0
     @State private var _sm2Snapshots: [Int: SM2Snapshot] = [:]
     @State private var _flashcardIdMapping: [String: Int] = [:]
+    @State private var _allQuestionCards: [Flashcard] = []
+    @State private var _prioritisedQuestionCards: [Flashcard] = []
+    @State private var _prioritisedQuestionIndex: Int = 0
+    @State private var _recentQuestionFlashcardIds: [Int] = []
     @State private var _currentAIConfig: TTTAIConfig = TTTAIConfig(depth: 4, tau: 0.5)
 
 
@@ -129,6 +133,8 @@ struct TicTacToeView: SwiftUI.View //OBJECTIVE GM-5.3
             {
                 _gameEngine.resetGame()
                 _gameResetTrigger += 1
+                _prioritisedQuestionIndex = 0
+                _recentQuestionFlashcardIds.removeAll()
 
                 // Reset game tracking state
                 _gameStats = TTTGameStats()
@@ -301,31 +307,167 @@ struct TicTacToeView: SwiftUI.View //OBJECTIVE GM-5.3
     // Show the question popup with adaptive question selection
     private func displayQuestionPopup()
     {
-        guard let position = _pendingMove
+        guard _pendingMove != nil
         else
         {
             return
         }
 
-        // Load all flashcards
-        let _allFlashcards = loadTicTacToeCardsFromSet(setName: set.name)
+        // pulls next question from precomputed priority list
+        let _excludedFlashcardIds = Set(_recentQuestionFlashcardIds)
+        guard let _selectedFlashcard = nextPrioritisedQuestion(excluding: _excludedFlashcardIds)
+        else
+        {
+            return
+        }
 
-        selectTicTacToeQuestion(position: position, board: _gameEngine.board, currentPlayer: _gameEngine.currentPlayer, questionSelector: _questionSelector, flashcardIdMapping: _flashcardIdMapping, flashcardSM2Progress: _sm2Snapshots, userTheta: _userTheta, allFlashcards: _allFlashcards) { selectedFlashcard, wasRemediation in
-            self._currentQuestion = selectedFlashcard
-            self._userAnswer = ""
-            self._isAnswerCorrect = nil
-            self._isAnswerAlmost = false
-            self._isWaitingForDelay = false
-            self._isAnimatingOut = false
-            self._isAnimatingIn = false
-            self._showQuestionPopup = true
-            self._currentMoveStartTime = Date()
-            self._wasRemediationRequired = wasRemediation
+        _currentQuestion = _selectedFlashcard
+        _userAnswer = ""
+        _isAnswerCorrect = nil
+        _isAnswerAlmost = false
+        _isWaitingForDelay = false
+        _isAnimatingOut = false
+        _isAnimatingIn = false
+        withAnimation(.spring(response: 0.35, dampingFraction: 0.86))
+        {
+            _showQuestionPopup = true
+        }
+        _currentMoveStartTime = Date()
+        _wasRemediationRequired = isRemediationQuestion(_selectedFlashcard)
+        rememberQuestionFlashcard(_selectedFlashcard)
 
-            // Start entrance animation
-            withAnimation(.easeOut(duration: 0.3)) {
-                self._isAnimatingIn = true
+        // Start entrance animation
+        withAnimation(.easeOut(duration: 0.3))
+        {
+            _isAnimatingIn = true
+        }
+    }
+
+    // gets mapped id for a selected question
+    private func questionFlashcardId(for flashcard: Flashcard) -> Int?
+    {
+        return _questionSelector.getFlashcardId(flashcard: flashcard, mapping: _flashcardIdMapping)
+    }
+
+    // converts snapshots for shared priority ordering
+    private func adaptiveSm2DataForPriorityList() -> [Int: AdaptiveCardSelector.SM2FlashcardData]
+    {
+        var _adaptiveSm2Data: [Int: AdaptiveCardSelector.SM2FlashcardData] = [:]
+
+        for (_flashcardId, _snapshot) in _sm2Snapshots
+        {
+            let _adaptiveData = AdaptiveCardSelector.SM2FlashcardData(nextDueAt: _snapshot.nextDueAt, intervalDays: Double(_snapshot.intervalDays), easeFactor: _snapshot.easeFactor, streak: 0, avgDifficulty: _snapshot.avgDifficulty)
+            _adaptiveSm2Data[_flashcardId] = _adaptiveData
+        }
+
+        return _adaptiveSm2Data
+    }
+
+    // builds one priority list for the session
+    private func buildPrioritisedQuestionList()
+    {
+        if _allQuestionCards.isEmpty
+        {
+            _allQuestionCards = loadTicTacToeCardsFromSet(setName: set.name)
+        }
+        if _allQuestionCards.isEmpty
+        {
+            _prioritisedQuestionCards = []
+            _prioritisedQuestionIndex = 0
+            return
+        }
+
+        var _orderedCards = _allQuestionCards
+        if !_sm2Snapshots.isEmpty, !_flashcardIdMapping.isEmpty
+        {
+            let _adaptiveSm2Data = adaptiveSm2DataForPriorityList()
+            let _adaptiveCards = AdaptiveCardSelector.orderCards(flashcards: _allQuestionCards, flashcardIdMapping: _flashcardIdMapping, flashcardSM2Progress: _adaptiveSm2Data, targetDifficulty: 0.7)
+            if !_adaptiveCards.isEmpty
+            {
+                _orderedCards = _adaptiveCards
             }
+        }
+
+        _prioritisedQuestionCards = _orderedCards
+        _prioritisedQuestionIndex = 0
+    }
+
+    // reads next question from priority list without re-ranking
+    private func nextPrioritisedQuestion(excluding excludedFlashcardIds: Set<Int> = []) -> Flashcard?
+    {
+        if _prioritisedQuestionCards.isEmpty
+        {
+            buildPrioritisedQuestionList()
+        }
+        if _prioritisedQuestionCards.isEmpty
+        {
+            return nil
+        }
+
+        let _count = _prioritisedQuestionCards.count
+        var _attempt = 0
+        while _attempt < _count
+        {
+            let _index = _prioritisedQuestionIndex % _count
+            let _question = _prioritisedQuestionCards[_index]
+            _prioritisedQuestionIndex += 1
+            _attempt += 1
+
+            if excludedFlashcardIds.isEmpty
+            {
+                return _question
+            }
+
+            if let _questionId = questionFlashcardId(for: _question)
+            {
+                if excludedFlashcardIds.contains(_questionId)
+                {
+                    continue
+                }
+            }
+            return _question
+        }
+
+        return _prioritisedQuestionCards[0]
+    }
+
+    // checks if selected card should count as remediation
+    private func isRemediationQuestion(_ flashcard: Flashcard) -> Bool
+    {
+        guard let _flashcardId = questionFlashcardId(for: flashcard), let _snapshot = _sm2Snapshots[_flashcardId]
+        else
+        {
+            return false
+        }
+
+        if _snapshot.correctRate < 0.6
+        {
+            return true
+        }
+        if _snapshot.isDue
+        {
+            return true
+        }
+        if _snapshot.easeFactor < 2.0
+        {
+            return true
+        }
+        return false
+    }
+
+    // keeps short history to stop immediate repeats
+    private func rememberQuestionFlashcard(_ flashcard: Flashcard)
+    {
+        guard let _flashcardId = questionFlashcardId(for: flashcard)
+        else
+        {
+            return
+        }
+
+        _recentQuestionFlashcardIds.append(_flashcardId)
+        if _recentQuestionFlashcardIds.count > 3
+        {
+            _recentQuestionFlashcardIds.removeFirst()
         }
     }
 
@@ -480,7 +622,13 @@ struct TicTacToeView: SwiftUI.View //OBJECTIVE GM-5.3
     // Show a new question (for wrong answers)
     private func showNewQuestion()
     {
-        guard let _question = getRandomTicTacToeFlashcard(setName: set.name) else
+        var _excludedFlashcardIds = Set(_recentQuestionFlashcardIds)
+        if let _currentQuestion = _currentQuestion, let _currentQuestionId = questionFlashcardId(for: _currentQuestion)
+        {
+            _excludedFlashcardIds.insert(_currentQuestionId)
+        }
+        guard let _question = nextPrioritisedQuestion(excluding: _excludedFlashcardIds)
+        else
         {
             // No more questions available, close popup
             _showQuestionPopup = false
@@ -492,6 +640,9 @@ struct TicTacToeView: SwiftUI.View //OBJECTIVE GM-5.3
         _isAnswerCorrect = nil
         _isAnswerAlmost = false
         _isAnimatingIn = false
+        _currentMoveStartTime = Date()
+        _wasRemediationRequired = isRemediationQuestion(_question)
+        rememberQuestionFlashcard(_question)
 
         // Start entrance animation for new question
         withAnimation(.easeOut(duration: 0.3)) {
@@ -512,6 +663,9 @@ struct TicTacToeView: SwiftUI.View //OBJECTIVE GM-5.3
             self._sm2Snapshots = snapshots
             self._flashcardIdMapping = mapping
             self._currentAIConfig = config
+            self._allQuestionCards = loadTicTacToeCardsFromSet(setName: set.name)
+            self.buildPrioritisedQuestionList()
+            self._recentQuestionFlashcardIds.removeAll()
 
             // Clear AI transposition cache for the first game
             self._aiEngine.clearCache()
@@ -984,8 +1138,8 @@ struct TicTacToeView: SwiftUI.View //OBJECTIVE GM-5.3
     {
         ZStack
         {
-            // Dimmed background
-            Color.black.opacity(0.4)
+            // clear overlay blocks taps without darkening background
+            Color.clear
                 .ignoresSafeArea()
                 .onTapGesture { /* Prevent dismissal by tapping outside */ }
 
@@ -1108,7 +1262,7 @@ struct TicTacToeView: SwiftUI.View //OBJECTIVE GM-5.3
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 14)
                         .background(
-                            ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                                .fill(AppColours.errorColor)
+                            ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)                                .fill(AppColours.errorColor)
                         )
                     }
                     .buttonStyle(.plain)
@@ -1117,8 +1271,7 @@ struct TicTacToeView: SwiftUI.View //OBJECTIVE GM-5.3
                 .padding(.bottom, 24)
             }
             .background(
-                ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)                    .fill(Color.clear)
-                    .glassEffect(.regular, in: .rect(cornerRadius: 24))
+                ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)                    .fill(.ultraThinMaterial)
             )
             .overlay(
                 ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)                    .stroke(AppColours.strongBorderColor, lineWidth: 1)

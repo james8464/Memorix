@@ -12,7 +12,7 @@ extension QuizViewModel //OBJECTIVE GM-2.1
         {
             @MainActor in
             var _attempts = 0
-            while _attempts < 20 && self.session.cards.isEmpty
+            while _attempts < 20 && (self.session.cards.isEmpty || self.setId == 0)
             {
                 _attempts += 1
                 do {

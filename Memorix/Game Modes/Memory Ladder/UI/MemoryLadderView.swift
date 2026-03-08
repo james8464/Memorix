@@ -59,9 +59,6 @@ struct MemoryLadder: SwiftUI.View //OBJECTIVE GM-4.1
     @State var scoringWeights: (urgency: Double, gap: Double, stability: Double, novelty: Double) = (1.0, 1.0, 1.0, 1.0)
     @State var promotionWeights: (accuracy: Double, timing: Double, consistency: Double) = (1.0, 0.5, 0.3)
 
-    // MARK: - Background State
-    @State var isBackgrounded: Bool = false
-    @State var pauseTimestamp: Date? = nil
     @State var flashcardSM2Progress: [Int: Any] = [:]
     @State var flashcardIds: [String: Int] = [:]
     @State var totalMsBudget: Double = 0.0
@@ -170,24 +167,9 @@ struct MemoryLadder: SwiftUI.View //OBJECTIVE GM-4.1
                     }
                 }
             }
-
-            NotificationCenter.default.addObserver(forName: NSApplication.didResignActiveNotification, object: nil, queue: .main)
-            {
-                _ in
-                handleBackground()
-            }
-
-            NotificationCenter.default.addObserver(forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main)
-            {
-                _ in
-                handleForeground()
-            }
         }
         .onDisappear
         {
-            NotificationCenter.default.removeObserver(self, name: NSApplication.didResignActiveNotification, object: nil)
-            NotificationCenter.default.removeObserver(self, name: NSApplication.didBecomeActiveNotification, object: nil)
-
             if gameStarted && !gameEnded
             {
                 abortRound()

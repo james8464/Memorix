@@ -66,6 +66,9 @@ struct BlocksView : SwiftUI.View //OBJECTIVE GM-3.1, GM-3.3, GM-3.4
     @State private var allCards: [Flashcard] = []
     @State private var flashcardIdMapping: [String: Int] = [:]
     @State private var flashcardSM2Progress: [Int: AdaptiveCardSelector.SM2FlashcardData] = [:]
+    @State private var prioritisedQuestionCards: [Flashcard] = []
+    @State private var prioritisedQuestionIndex: Int = 0
+    @State private var recentQuestionFlashcardIds: [Int] = []
 
     // AI Verification functionality
     @State private var aiVerificationResult: AIVerificationResult?
@@ -603,32 +606,101 @@ struct BlockHolder: SwiftUI.View {
         return _cards
     }
 
-
-    // fetches a flashcard adaptively based on SM2 data
-    private func getRandomFlashcard( ) -> Flashcard?
+    // builds one priority list for session question flow
+    private func buildPrioritisedQuestionList( )
     {
         if allCards.isEmpty
         {
             allCards = loadCardsFromSet()
         }
+        if allCards.isEmpty
+        {
+            prioritisedQuestionCards = []
+            prioritisedQuestionIndex = 0
+            return
+        }
 
-	        // use adaptive selection if we have SM2 data
-	        if let _ = sessionUserId, let _ = sessionSetId, !flashcardSM2Progress.isEmpty, !flashcardIdMapping.isEmpty
-	        {
-	            let _selected = AdaptiveCardSelector.selectCards(flashcards: allCards, flashcardIdMapping: flashcardIdMapping, flashcardSM2Progress: flashcardSM2Progress,
-	                                                            count: 1, targetDifficulty: 0.7)
-	            return _selected.first
-	        }
+        var _orderedCards = allCards
+        if !flashcardSM2Progress.isEmpty, !flashcardIdMapping.isEmpty
+        {
+            let _adaptiveCards = AdaptiveCardSelector.orderCards(flashcards: allCards, flashcardIdMapping: flashcardIdMapping, flashcardSM2Progress: flashcardSM2Progress, targetDifficulty: 0.7)
+            if !_adaptiveCards.isEmpty
+            {
+                _orderedCards = _adaptiveCards
+            }
+        }
 
-        // fallback to random if no adaptive data
-        let randomIndex = Int.random( in : 0..<allCards.count )
-        return allCards[ randomIndex ]
+        prioritisedQuestionCards = _orderedCards
+        prioritisedQuestionIndex = 0
+    }
+
+    // gets next card from priority list without re-ranking
+    private func nextPrioritisedQuestion( excluding flashcardIds: Set<Int> = [] ) -> Flashcard?
+    {
+        if prioritisedQuestionCards.isEmpty
+        {
+            buildPrioritisedQuestionList()
+        }
+        if prioritisedQuestionCards.isEmpty
+        {
+            return nil
+        }
+
+        let _count = prioritisedQuestionCards.count
+        var _attempt = 0
+        while _attempt < _count
+        {
+            let _index = prioritisedQuestionIndex % _count
+            let _question = prioritisedQuestionCards[_index]
+            prioritisedQuestionIndex += 1
+            _attempt += 1
+
+            if flashcardIds.isEmpty
+            {
+                return _question
+            }
+
+            if let _questionId = AdaptiveCardSelector.getFlashcardId(flashcard: _question, mapping: flashcardIdMapping)
+            {
+                if flashcardIds.contains(_questionId)
+                {
+                    continue
+                }
+            }
+            return _question
+        }
+
+        return prioritisedQuestionCards[0]
+    }
+
+
+    // gets next question card with shared adaptive ordering
+    private func getRandomFlashcard( excluding flashcardIds: Set<Int> = [] ) -> Flashcard?
+    {
+        return nextPrioritisedQuestion(excluding: flashcardIds)
+    }
+
+    // keeps short history to avoid immediate repeats
+    private func rememberAskedQuestion( _question: Flashcard )
+    {
+        guard let _flashcardId = AdaptiveCardSelector.getFlashcardId(flashcard: _question, mapping: flashcardIdMapping)
+        else
+        {
+            return
+        }
+
+        recentQuestionFlashcardIds.append(_flashcardId)
+        if recentQuestionFlashcardIds.count > 3
+        {
+            recentQuestionFlashcardIds.removeFirst()
+        }
     }
 
     // shows the short popup quiz
     private func displayQuestionPopup( )
     {
-        let _tempQuestion = getRandomFlashcard( )
+        let _excludedIds = Set(recentQuestionFlashcardIds)
+        let _tempQuestion = getRandomFlashcard(excluding: _excludedIds)
         if _tempQuestion == nil {return}
         let _question = _tempQuestion!
         currentQuestion = _question
@@ -638,11 +710,15 @@ struct BlockHolder: SwiftUI.View {
         isWaitingForDelay = false
         isAnimatingOut = false
         isAnimatingIn = false
-        showQuestionPopup = true
+        withAnimation( .spring( response : 0.35, dampingFraction : 0.86 ) )
+        {
+            showQuestionPopup = true
+        }
         withAnimation( .easeOut( duration : 0.3 ) )
         {
             isAnimatingIn = true
         }
+        rememberAskedQuestion(_question: _question)
     }
 
 
@@ -871,7 +947,12 @@ struct BlockHolder: SwiftUI.View {
     // loads a fresh question for popup after incorrect answer
     private func showNewQuestion( )
     {
-        guard let question = getRandomFlashcard( )
+        var _excludedIds = Set(recentQuestionFlashcardIds)
+        if let _currentQuestion = currentQuestion, let _currentQuestionId = AdaptiveCardSelector.getFlashcardId(flashcard: _currentQuestion, mapping: flashcardIdMapping)
+        {
+            _excludedIds.insert(_currentQuestionId)
+        }
+        guard let question = getRandomFlashcard(excluding: _excludedIds)
         else
         {
             showQuestionPopup = false
@@ -890,6 +971,7 @@ struct BlockHolder: SwiftUI.View {
         {
             isAnimatingIn = true
         }
+        rememberAskedQuestion(_question: question)
     }
 
     // Handle user accepting "Almost" answer
@@ -1045,6 +1127,8 @@ struct BlockHolder: SwiftUI.View {
             {
                 // load cards
                 self.allCards = self.loadCardsFromSet()
+                self.buildPrioritisedQuestionList()
+                self.recentQuestionFlashcardIds.removeAll()
 
 	                GameSessionTracker.shared.startSession(userId: userId, setId: setId, mode: .blocks)
 	                self.sessionStarted = true
@@ -1378,7 +1462,7 @@ struct BlockHolder: SwiftUI.View {
 	                        .animation(.spring(response: 0.4, dampingFraction: 0.8), value: showAlmostModal)
 	                }
 
-	                if showQuestionPopup
+	                if showQuestionPopup && !showAlmostModal
 	                {
 	                    questionPopupView
 	                        .transition(.asymmetric(insertion: .scale(scale: 0.9).combined(with: .opacity), removal: .scale(scale: 0.95).combined(with: .opacity)))
@@ -1955,8 +2039,8 @@ struct BlockHolder: SwiftUI.View {
     {
         ZStack
         {
-            // Dimmed background
-            Color.black.opacity(0.4)
+            // clear overlay blocks taps without darkening background
+            Color.clear
                 .ignoresSafeArea()
                 .onTapGesture { /* Prevent dismissal by tapping outside */ }
 

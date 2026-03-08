@@ -268,6 +268,40 @@ struct AdaptiveCardSelector //OBJECTIVE GM-2.2, GM-3.2, GM-5.2
         return _selected
     }
 
+    // returns one shared adaptive order for any game mode
+    static func orderCards(flashcards: [Flashcard], flashcardIdMapping: [String: Int], flashcardSM2Progress: [Int: SM2FlashcardData], targetDifficulty: Double = 0.7) -> [Flashcard]
+    {
+        return selectCards(flashcards: flashcards, flashcardIdMapping: flashcardIdMapping, flashcardSM2Progress: flashcardSM2Progress, count: flashcards.count, targetDifficulty: targetDifficulty)
+    }
+
+    // picks next card while avoiding recent repeats
+    static func selectNextCard(flashcards: [Flashcard], flashcardIdMapping: [String: Int], flashcardSM2Progress: [Int: SM2FlashcardData], excludedFlashcardIds: Set<Int> = [], targetDifficulty: Double = 0.7) -> Flashcard?
+    {
+        let _orderedCards = orderCards(flashcards: flashcards, flashcardIdMapping: flashcardIdMapping, flashcardSM2Progress: flashcardSM2Progress, targetDifficulty: targetDifficulty)
+        if _orderedCards.isEmpty
+        {
+            return nil
+        }
+
+        for _flashcard in _orderedCards
+        {
+            let _optionalFlashcardId = getFlashcardId(flashcard: _flashcard, mapping: flashcardIdMapping)
+            if let _flashcardId = _optionalFlashcardId
+            {
+                if !excludedFlashcardIds.contains(_flashcardId)
+                {
+                    return _flashcard
+                }
+            }
+            else
+            {
+                return _flashcard
+            }
+        }
+
+        return _orderedCards[0]
+    }
+
 
     // calculates urgency from due date and interval
     private static func calculateUrgency(progress: SM2FlashcardData?) -> Double

@@ -738,7 +738,7 @@ final class LadderSessionDao
         var _answeredCards: [LadderCard] = []
         for _card in cards
         {
-            if _card.isCorrect != nil && _card.flashcardId != nil
+            if _card.isCorrect != nil
             {
                 _answeredCards.append(_card)
             }
@@ -748,6 +748,13 @@ final class LadderSessionDao
             """
             INSERT INTO ladder_round_items ( id, round_id, flashcard_id, response_time_seconds, is_correct, difficulty, sm2_quality_q )
             VALUES (?, ?, ?, ?, ?, ?, ?);
+            """
+        let _sqlFindFlashcardId =
+            """
+            SELECT id
+            FROM flashcards
+            WHERE set_id=? AND term=? AND definition=?
+            LIMIT 1;
             """
         do
         {
@@ -764,7 +771,55 @@ final class LadderSessionDao
         for _card in _answeredCards
         {
             // resolves the flashcard id
-            guard let _flashcardId = _card.flashcardId
+            var _resolvedFlashcardId = _card.flashcardId
+
+            if _resolvedFlashcardId == nil
+            {
+                let _findStatement = {
+                    do {
+                        return Optional(try _database.prepare(_sqlFindFlashcardId, setId, _card.flashcard.term, _card.flashcard.definition))
+                    }
+                    catch {
+                        return nil
+                    }
+                }()
+                if let _row = _findStatement?.makeIterator().next()
+                {
+                    if let _id = _row[0] as? Int64
+                    {
+                        _resolvedFlashcardId = Int(_id)
+                    }
+                    else if let _id = _row[0] as? Int
+                    {
+                        _resolvedFlashcardId = _id
+                    }
+                }
+            }
+
+            if _resolvedFlashcardId == nil
+            {
+                let _findStatement = {
+                    do {
+                        return Optional(try _database.prepare(_sqlFindFlashcardId, setId, _card.flashcard.plainTerm, _card.flashcard.plainDefinition))
+                    }
+                    catch {
+                        return nil
+                    }
+                }()
+                if let _row = _findStatement?.makeIterator().next()
+                {
+                    if let _id = _row[0] as? Int64
+                    {
+                        _resolvedFlashcardId = Int(_id)
+                    }
+                    else if let _id = _row[0] as? Int
+                    {
+                        _resolvedFlashcardId = _id
+                    }
+                }
+            }
+
+            guard let _flashcardId = _resolvedFlashcardId
             else
             {
                 continue
