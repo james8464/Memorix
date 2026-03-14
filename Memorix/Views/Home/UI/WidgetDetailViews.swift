@@ -24,6 +24,7 @@ struct StreakDetailView: SwiftUI.View //OBJECTIVE SK-1.3
 {
     let activeDays: Set<String>
     let streak: Int
+    let totalPlayTimeSeconds: Int
     
     @Environment(\.dismiss) private var dismiss
     
@@ -63,14 +64,16 @@ struct StreakDetailView: SwiftUI.View //OBJECTIVE SK-1.3
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                         
-                        // active days stat
+                        // total play time stat
                         VStack(alignment: .trailing, spacing: 8)
                         {
-                            Text("\(activeDays.count)")
+                            Text(formatPlayTime(totalPlayTimeSeconds))
                                 .font(.system(size: 64, weight: .bold, design: .rounded))
                                 .foregroundStyle(AppColours.accentColor)
+                                .minimumScaleFactor(0.55)
+                                .lineLimit(1)
                             
-                            Text("Total Active Days")
+                            Text("Total Time Played")
                                 .font(.title3)
                                 .fontWeight(.medium)
                                 .foregroundStyle(AppColours.textOpacity70)
@@ -118,6 +121,24 @@ struct StreakDetailView: SwiftUI.View //OBJECTIVE SK-1.3
             .padding(.trailing, 24)
         }
         .frame(width: 720, height: 640)
+    }
+
+    private func formatPlayTime(_ totalSeconds: Int) -> String
+    {
+        let _hours = totalSeconds / 3600
+        let _minutes = (totalSeconds % 3600) / 60
+
+        if _hours > 0
+        {
+            if _minutes > 0
+            {
+                return "\(_hours)h \(_minutes)m"
+            }
+
+            return "\(_hours)h"
+        }
+
+        return "\(_minutes)m"
     }
 }
 
@@ -314,7 +335,6 @@ private struct CalendarDayView: SwiftUI.View
 struct QuestionsDetailView: SwiftUI.View
 {
     let totalQuestions: Int
-    let totalMinutes: Int
     
     @State private var breakdown: QuestionBreakdown?
     @Environment(\.dismiss) private var dismiss
@@ -338,8 +358,8 @@ struct QuestionsDetailView: SwiftUI.View
             {
                 VStack(alignment: .leading, spacing: 32)
                 {
-                    // header stats with improved typography
-                    HStack(spacing: 48)
+                    // header stats
+                    HStack
                     {
                         VStack(alignment: .leading, spacing: 8)
                         {
@@ -353,21 +373,6 @@ struct QuestionsDetailView: SwiftUI.View
                                 .foregroundStyle(AppColours.textOpacity70)
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        
-                        Spacer()
-                        
-                        VStack(alignment: .trailing, spacing: 8)
-                        {
-                            Text(formatTime(totalMinutes))
-                                .font(.system(size: 64, weight: .bold, design: .rounded))
-                                .foregroundStyle(AppColours.accentColor)
-                            
-                            Text("Time Played")
-                                .font(.title3)
-                                .fontWeight(.medium)
-                                .foregroundStyle(AppColours.textOpacity70)
-                        }
-                        .frame(maxWidth: .infinity, alignment: .trailing)
                     }
                     .padding(.horizontal, 32)
                     .padding(.top, 32)
@@ -717,23 +722,6 @@ struct QuestionsDetailView: SwiftUI.View
         }
     }
     
-    private func formatTime(_ minutes: Int) -> String
-    {
-        if minutes >= 60
-        {
-            let _hours = minutes / 60
-            let _mins = minutes % 60
-            if _mins == 0 {return "\(_hours)h"}
-            else
-            {
-                return "\(_hours)h \(_mins)m"
-            }
-        }
-        else
-        {
-            return "\(minutes)m"
-        }
-    }
 }
 
 private struct QuestionBreakdown

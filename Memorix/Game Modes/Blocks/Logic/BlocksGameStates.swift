@@ -32,27 +32,17 @@ final class GameStateManager: ObservableObject //OBJECTIVE GM-3.1
         return linesCleared
     }
 
-    // adds points onto the running total
-    func addScore(_ points: Int)
-    {
-        score = score + points
-    }
-
-
     // scores based on block size
     func placePiece(_ block: BlockShape)
     {
-        let _cellCount = block.cells.count
-        addScore(_cellCount)
+        score += block.cells.count
     }
 
     // adds bonus for cleared lines
     func clearLines(_ count: Int)
     {
-        linesCleared = linesCleared + count
-        let _pointsPerLine = 10
-        let _totalPoints = count * _pointsPerLine
-        addScore(_totalPoints)
+        linesCleared += count
+        score += count * 10
     }
 
 

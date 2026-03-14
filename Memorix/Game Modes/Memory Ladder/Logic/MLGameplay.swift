@@ -84,8 +84,7 @@ extension MemoryLadder //OBJECTIVE GM-4.1
     // processes an answer and moves to the next card
     func submitAnswer(isCorrect: Bool? = nil)
     {
-        guard let _card = currentCard
-        else
+        if currentCard == nil
         {
             return
         }
@@ -133,11 +132,6 @@ extension MemoryLadder //OBJECTIVE GM-4.1
         else
         {
             Sound.memoryLadderWrong()
-        }
-
-        if !_correct
-        {
-            handleRehabilitation(for: _card)
         }
 
         updateRoundScore()
@@ -349,19 +343,6 @@ extension MemoryLadder //OBJECTIVE GM-4.1
         {
             _ = LadderSessionDao.shared.persistAbortedRound(userId: _userId, setId: _setId, level: self.currentLevel, cardsAnswered: _cardsAnswered, answeredCards: _answered)
         }
-    }
-
-    // processes handle rehabilitation
-    private func handleRehabilitation(for card: LadderCard)
-    {
-        var _rehabCard = card
-        _rehabCard.responseTime = nil
-        _rehabCard.isCorrect = nil
-        _rehabCard.sm2Quality = nil
-
-        let _insertIdx = min(currentCardIndex + 2, orderedBatch.count - 1)
-        orderedBatch.removeLast()
-        orderedBatch.insert(_rehabCard, at: _insertIdx)
     }
 
     // calculates round summary

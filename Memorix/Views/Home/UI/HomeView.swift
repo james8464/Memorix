@@ -430,7 +430,7 @@ struct HomeView: View //OBJECTIVE ST-4.1
                 }
                 label:
                 {
-                    statsWidget(questions: stats.totalQuestions, minutes: stats.totalMinutes)
+                    statsWidget(questions: stats.totalQuestions)
                 }
                 .buttonStyle(.plain)
 
@@ -453,11 +453,11 @@ struct HomeView: View //OBJECTIVE ST-4.1
         }
         .sheet(isPresented: $showStreakDetail)
         {
-            StreakDetailView(activeDays: vm.activeDays, streak: stats.streak)
+            StreakDetailView(activeDays: vm.activeDays, streak: stats.streak, totalPlayTimeSeconds: stats.totalPlayTimeSeconds)
         }
         .sheet(isPresented: $showQuestionsDetail)
         {
-            QuestionsDetailView(totalQuestions: stats.totalQuestions, totalMinutes: stats.totalMinutes)
+            QuestionsDetailView(totalQuestions: stats.totalQuestions)
         }
         .sheet(isPresented: $showDueCardsDetail)
         {
@@ -579,7 +579,7 @@ struct HomeView: View //OBJECTIVE ST-4.1
         }
     }
     
-    private func statsWidget(questions: Int, minutes: Int) -> some View
+    private func statsWidget(questions: Int) -> some View
     {
         VStack(spacing: 20)
         {
@@ -597,13 +597,6 @@ struct HomeView: View //OBJECTIVE ST-4.1
                 Text("Questions")
                     .font(.body)
                     .foregroundStyle(AppColours.textOpacity70)
-                
-                if minutes > 0
-                {
-                    Text("\(formatTime(minutes)) played")
-                        .font(.caption)
-                        .foregroundStyle(AppColours.textOpacity60)
-                }
             }
         }
         .frame(maxWidth: .infinity)
@@ -638,26 +631,6 @@ struct HomeView: View //OBJECTIVE ST-4.1
             return "\(number)"
         }
     }
-    
-    private func formatTime(_ minutes: Int) -> String
-    {
-        if minutes >= 60
-        {
-            let _hours = minutes / 60
-            let _mins = minutes % 60
-            if _mins == 0 {return "\(_hours)h"}
-            else
-            {
-                return "\(_hours)h \(_mins)m"
-            }
-        }
-        else
-        {
-            return "\(minutes)m"
-        }
-    }
-    
-
     
     private var quickActionsSection: some View
     {

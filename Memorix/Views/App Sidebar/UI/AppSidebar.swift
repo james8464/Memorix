@@ -95,6 +95,7 @@ extension SwiftUI.View
 struct AppSidebar: SwiftUI.View //OBJECTIVE FS-2.1
 {
     @Binding var selectedSection: HomeSection
+    @AppStorage("showTemporaryDataSeederButtons") private var _showTemporaryDataSeederButtons: Bool = true
     
     var body: some SwiftUI.View
     {
@@ -122,5 +123,14 @@ struct AppSidebar: SwiftUI.View //OBJECTIVE FS-2.1
         .listStyle(.sidebar)
         .navigationTitle("Memorix")
         .frame(minWidth: 220, maxWidth: 300)
+        .safeAreaInset(edge: .bottom)
+        {
+            if _showTemporaryDataSeederButtons
+            {
+                TemporaryDataSeederFooterView()
+                    .padding(.horizontal, 10)
+                    .padding(.bottom, 10)
+            }
+        }
     }
 }

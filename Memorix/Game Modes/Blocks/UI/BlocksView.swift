@@ -80,7 +80,19 @@ struct BlocksView : SwiftUI.View //OBJECTIVE GM-3.1, GM-3.3, GM-3.4
     private var backgroundColor : Color
     {
         AppColours.background
-}
+    }
+
+    // keeps high score display in step with current run
+    private var displayedHighScore: Int
+    {
+        let _currentScore = gameState.getScore()
+        if _currentScore > highScore
+        {
+            return _currentScore
+        }
+
+        return highScore
+    }
 
 struct BoardView: SwiftUI.View
 {
@@ -1030,13 +1042,101 @@ struct BlockHolder: SwiftUI.View {
         return (_questionsCorrect, _questionsTotal)
     }
 
-    // commits flashcard progress to Database
-	    private func commitAnsweredQuestions( )
-	    {
-	        commitBlocksAnsweredQuestions(answeredQuestions: answeredQuestions, database: database, userId: sessionUserId, setId: sessionSetId, scheduler: scheduler) {
-	            self.answeredQuestions.removeAll()
-	        }
-	    }
+    // resets local state for a new run
+    private func resetCurrentGame()
+    {
+        gameState.reset()
+        grid = makeEmptyGrid()
+        availableBlocks = makeEmptyBlocks()
+        shakeBlockHolder = false
+        clearingCells.removeAll()
+        showResults = false
+        gameOver = false
+        blocksPlaced = 0
+        linesCleared = 0
+        sessionStarted = false
+        sessionUserId = nil
+        sessionSetId = nil
+        sessionEnded = false
+        gameStartTime = Date()
+        summaryData = nil
+        highScore = 0
+        isNewHighScore = false
+        database = nil
+        answeredQuestions.removeAll()
+        answeredQuestionsHistory.removeAll()
+        showQuestionPopup = false
+        currentQuestion = nil
+        userAnswer = ""
+        isAnswerCorrect = nil
+        isAnswerAlmost = false
+        isWaitingForDelay = false
+        isAnimatingOut = false
+        isAnimatingIn = false
+        matchResult = nil
+        showAlmostModal = false
+        almostModalProcessed = false
+        hintsRemaining = 3
+        currentHint = nil
+        showHintAnimation = false
+        placementTracker.clear()
+        allCards = []
+        flashcardIdMapping = [:]
+        flashcardSM2Progress = [:]
+        prioritisedQuestionCards = []
+        prioritisedQuestionIndex = 0
+        recentQuestionFlashcardIds.removeAll()
+        aiVerificationResult = nil
+        isVerifyingWithAI = false
+        aiDownloadProgress = 0.0
+        isDownloadingAI = false
+    }
+
+    // makes an empty board
+    private func makeEmptyGrid() -> [[Color?]]
+    {
+        var _newGrid: [[Color?]] = []
+        for _ in 0..<10
+        {
+            var _row: [Color?] = []
+            for _ in 0..<10
+            {
+                _row.append(nil)
+            }
+            _newGrid.append(_row)
+        }
+
+        return _newGrid
+    }
+
+    // makes empty block slots
+    private func makeEmptyBlocks() -> [BlockShape?]
+    {
+        var _blocks: [BlockShape?] = []
+        for _ in 0..<3
+        {
+            _blocks.append(nil)
+        }
+
+        return _blocks
+    }
+
+    // checks if achievements should be checked
+    private func shouldCheckAchievements() -> Bool
+    {
+        if !gameOver
+        {
+            return false
+        }
+
+        let _questionStats = computeQuestionStats()
+        if _questionStats.questionsTotal == 0
+        {
+            return false
+        }
+
+        return true
+    }
 
     // detects if there is any way to place a block
     private func canPlaceAnyBlock( ) -> Bool
@@ -1140,8 +1240,6 @@ struct BlockHolder: SwiftUI.View {
     // wraps up session, saves results and shows summary
     private func finishGame( )
     {
-        commitAnsweredQuestions()
-
         guard sessionStarted, !sessionEnded, sessionUserId != nil, sessionSetId != nil else
         {
             loadAndPresentSummary()
@@ -1149,8 +1247,8 @@ struct BlockHolder: SwiftUI.View {
             return
         }
 
-        // reuse the same end-session flow as the explicit End Session button
-        endSession( )
+        saveCurrentSession(checkAchievements: shouldCheckAchievements())
+        loadAndPresentSummary()
         showResults = true
     }
 
@@ -1192,45 +1290,54 @@ struct BlockHolder: SwiftUI.View {
 
     private func endSession( )
     {
+        saveCurrentSession(checkAchievements: false)
+        loadAndPresentSummary( )
+    }
+
+    // saves the current session
+    private func saveCurrentSession(checkAchievements: Bool)
+    {
         guard let _userId = sessionUserId, let _setId = sessionSetId
         else
         {
             return
         }
 
-        // Complete the Blocks session with current stats
-	        let _currentScore = gameState.getScore()
-	        let _placementJSON = placementTracker.PlacementDatatoJSON()
-	        let _questionStats = computeQuestionStats()
-	        let _result = blocksDAO.completeSession(userId: _userId, setId: _setId, finalScore: _currentScore, blocksPlaced: blocksPlaced, linesCleared: linesCleared,
-	                                               hintsUsed: 3 - hintsRemaining, questionsCorrect: _questionStats.questionsCorrect, questionsTotal: _questionStats.questionsTotal,
-	                                               placementData: _placementJSON)
+        let _currentScore = gameState.getScore()
+        let _placementJSON = placementTracker.PlacementDatatoJSON()
+        let _questionStats = computeQuestionStats()
+        let _result = blocksDAO.completeSession(userId: _userId, setId: _setId, finalScore: _currentScore, blocksPlaced: blocksPlaced, linesCleared: linesCleared,
+                                               hintsUsed: 3 - hintsRemaining, questionsCorrect: _questionStats.questionsCorrect, questionsTotal: _questionStats.questionsTotal,
+                                               placementData: _placementJSON, startedAt: gameStartTime)
 
-        switch _result {
-        case .success(let _sessionId):
-            print("[Blocks] Session ended successfully: \(_sessionId)")
-            // Update high score if this is a new record
-            if _currentScore > highScore {
+        switch _result
+        {
+        case .success(_):
+            if _currentScore > highScore
+            {
                 highScore = _currentScore
                 isNewHighScore = true
             }
-        case .failure(let _error):
-            print("[Blocks] Failed to end session: \(_error.message)")
+        case .failure(_):
+            break
         }
 
-        // Mark session as ended immediately to prevent onDisappear from duplicating work
         sessionEnded = true
 
-        Task {
+        Task
+        {
             await commitAnsweredQuestionsInBackground()
-            await endSessionInBackground()
-        }
 
-        loadAndPresentSummary( )
+            if checkAchievements
+            {
+                await endSessionInBackground()
+            }
+        }
     }
 
-    // Helper method to commit questions in background
-    private func commitAnsweredQuestionsInBackground() async {
+    // commits answered questions in background
+    private func commitAnsweredQuestionsInBackground() async
+    {
         guard let _database = database, let _userId = sessionUserId, let _setId = sessionSetId
         else
         {
@@ -1240,19 +1347,16 @@ struct BlockHolder: SwiftUI.View {
         commitBlocksAnsweredQuestions(answeredQuestions: answeredQuestions, database: _database, userId: _userId, setId: _setId, scheduler: scheduler, onComplete: {})
     }
 
-    // Helper method to end session in background
-	    private func endSessionInBackground() async {
-	        guard let _userId = sessionUserId, let _setId = sessionSetId, let _database = database
-	        else
-	        {
-	            return
-	        }
-
-	        GameSessionTracker.shared.endSessionWithConnection(database: _database, userId: _userId, setId: _setId, mode: .blocks)
-
-        await MainActor.run {
-            sessionEnded = true
+    // finishes tracker work in background
+    private func endSessionInBackground() async
+    {
+        guard let _userId = sessionUserId, let _setId = sessionSetId, let _database = database
+        else
+        {
+            return
         }
+
+        GameSessionTracker.shared.endSessionWithConnection(database: _database, userId: _userId, setId: _setId, mode: .blocks)
     }
 
     // MARK: - UI Components
@@ -1303,10 +1407,10 @@ struct BlockHolder: SwiftUI.View {
                             Text( "High Score" )
                                 .font( .system( size : 12, weight : .medium ) )
                                 .foregroundStyle( AppColours.textOpacity70 )
-                            Text( "\( highScore )" )
+                            Text( "\( displayedHighScore )" )
                                 .font( .system( size : 18, weight : .semibold ) )
                                 .foregroundStyle({
-                                    if highScore > 0 {return AppColours.successColor}
+                                    if displayedHighScore > 0 {return AppColours.successColor}
                                     else
                                     {
                                         return AppColours.textOpacity60
@@ -1399,27 +1503,13 @@ struct BlockHolder: SwiftUI.View {
         .navigationTitle( "Blocks" )
         .onAppear
         {
+            resetCurrentGame()
             setupDatabaseAndSession( )
-            placementTracker.clear() // Reset placement tracking for new session
 
-            // Check if all blocks are empty
-            var allEmpty = true
-            for block in availableBlocks
+            let _initialBlocks = generateRandomBlocksWithUniqueColors( count : 3 )
+            for _index in 0..<_initialBlocks.count
             {
-                if block != nil
-                {
-                    allEmpty = false
-                    break
-                }
-            }
-
-            if allEmpty
-            {
-                let initialBlocks = generateRandomBlocksWithUniqueColors( count : 3 )
-                for index in 0..<initialBlocks.count
-                {
-                    availableBlocks[ index ] = initialBlocks[ index ]
-                }
+                availableBlocks[ _index ] = _initialBlocks[ _index ]
             }
         }
         .sheet( isPresented : $showResults )
@@ -1428,28 +1518,12 @@ struct BlockHolder: SwiftUI.View {
         }
         .onDisappear
         {
-             // when user quits, just end session without checking achievements. achievements should only be checked when game finishes properly.
+            // saves quit state without checking achievements
             if sessionStarted && !sessionEnded
             {
-                if let userId = sessionUserId, let setId = sessionSetId
-                {
-                    // complete session but don't check achievements (user quit, didn't finish)
-                    let currentScore = gameState.getScore()
-                    let placementJSON = placementTracker.PlacementDatatoJSON()
-                    let questionStats = computeQuestionStats()
-	                    let _ = blocksDAO.completeSession(userId: userId, setId: setId, finalScore: currentScore, blocksPlaced: blocksPlaced, linesCleared: linesCleared,
-	                                                     hintsUsed: 3 - hintsRemaining, questionsCorrect: questionStats.questionsCorrect, questionsTotal: questionStats.questionsTotal,
-	                                                     placementData: placementJSON)
-
-	                    // end session without checking achievements
-	                    if let database = database
-	                    {
-	                        GameSessionTracker.shared.endSessionWithConnection(database: database, userId: userId, setId: setId, mode: .blocks)
-	                    }
-                    sessionEnded = true
-                }
+                saveCurrentSession(checkAchievements: false)
             }
-            // SQLite.swift: Connection automatically closes when it goes out of scope (no need for sqlite3_close)
+
             self.database = nil
         }
         .overlay(

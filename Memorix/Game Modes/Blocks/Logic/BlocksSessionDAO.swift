@@ -21,10 +21,18 @@ final class BlocksSessionDAO
 {
     static let shared = BlocksSessionDAO()
 
-
     // constructor
     private init()
     {
+    }
+
+    // makes a timestamp string with milliseconds
+    private func makeTimestamp(from date: Date) -> String
+    {
+        let _formatter = ISO8601DateFormatter()
+        _formatter.timeZone = TimeZone(secondsFromGMT: 0)
+        _formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        return _formatter.string(from: date)
     }
 
 }
@@ -114,7 +122,7 @@ extension BlocksSessionDAO
 
         do
         {
-            let _now = ISO8601DateFormatter().string(from: Date())
+            let _now = makeTimestamp(from: Date())
             try _database.run(_insertSQL, _resolvedNextId, userId, setId, _now)
             return _resolvedNextId
         }
@@ -201,7 +209,7 @@ extension BlocksSessionDAO
                 WHERE id=?
                 """
 
-            let _now = ISO8601DateFormatter().string(from: Date())
+            let _now = self.makeTimestamp(from: Date())
             do
             {
                 try _database.run(_updateSQL, _now, _sessionId)
@@ -832,12 +840,12 @@ extension BlocksSessionDAO
 extension BlocksSessionDAO
 {
     // processes complete session with connection
-    func completeSessionWithConnection(database: Connection, userId: Int, setId: Int, finalScore: Int, blocksPlaced: Int, linesCleared: Int, hintsUsed: Int, questionsCorrect: Int, questionsTotal: Int, placementData: String) -> Swift.Result<Int64, BlocksPersistenceError> //OBJECTIVE GM-3.9, ST-2.1
+    func completeSessionWithConnection(database: Connection, userId: Int, setId: Int, finalScore: Int, blocksPlaced: Int, linesCleared: Int, hintsUsed: Int, questionsCorrect: Int, questionsTotal: Int, placementData: String, startedAt: Date? = nil) -> Swift.Result<Int64, BlocksPersistenceError> //OBJECTIVE GM-3.9, ST-2.1
     {
         // use the provided database connection
         let _database = database
         var _sessionId: Int64 = 0
-        let _now = ISO8601DateFormatter().string(from: Date())
+        let _endedAt = makeTimestamp(from: Date())
 
         do
         {
@@ -869,6 +877,16 @@ extension BlocksSessionDAO
                 // create session if none open with empty values
                 if _sessionId == 0
                 {
+                    let _startedAt: String
+                    if let _date = startedAt
+                    {
+                        _startedAt = makeTimestamp(from: _date)
+                    }
+                    else
+                    {
+                        _startedAt = _endedAt
+                    }
+
                     var _resolvedNextId: Int64 = 1
                     if let _nextId = DatabaseManager.nextAvailableId(database: _database, table: "blocks_sessions")
                     {
@@ -881,7 +899,7 @@ extension BlocksSessionDAO
                         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                         """
 
-                    let _insertArgs: [SQLite.Binding?] = [_resolvedNextId, userId, setId, _now, finalScore, blocksPlaced, linesCleared, hintsUsed, questionsCorrect, questionsTotal, placementData]
+                    let _insertArgs: [SQLite.Binding?] = [_resolvedNextId, userId, setId, _startedAt, finalScore, blocksPlaced, linesCleared, hintsUsed, questionsCorrect, questionsTotal, placementData]
                     try _database.run(_insertSessionSQL, _insertArgs)
                     _sessionId = _resolvedNextId
                 }
@@ -894,7 +912,7 @@ extension BlocksSessionDAO
                     WHERE id=?;
                     """
 
-                let _updateArgs: [SQLite.Binding?] = [finalScore, blocksPlaced, linesCleared, hintsUsed, questionsCorrect, questionsTotal, placementData, _now, _sessionId]
+                let _updateArgs: [SQLite.Binding?] = [finalScore, blocksPlaced, linesCleared, hintsUsed, questionsCorrect, questionsTotal, placementData, _endedAt, _sessionId]
                 try _database.run(_updateSessionSQL, _updateArgs)
 
                 // update set progress count
@@ -923,7 +941,7 @@ extension BlocksSessionDAO
                         WHERE user_id=? AND set_id=?
                         """
 
-                    try _database.run(_updateSQL, _now, userId, setId)
+                    try _database.run(_updateSQL, _endedAt, userId, setId)
                 }
                 else
                 {
@@ -933,7 +951,7 @@ extension BlocksSessionDAO
                         VALUES (?,?,?,1)
                         """
 
-                    try _database.run(_insertSQL, userId, setId, _now)
+                    try _database.run(_insertSQL, userId, setId, _endedAt)
                 }
             }
 
@@ -946,7 +964,7 @@ extension BlocksSessionDAO
     }
 
     // complete a session with final stats in a single transaction (opens its own Database connection)
-    func completeSession(userId: Int, setId: Int, finalScore: Int, blocksPlaced: Int, linesCleared: Int, hintsUsed: Int, questionsCorrect: Int, questionsTotal: Int, placementData: String) -> Swift.Result<Int64, BlocksPersistenceError>
+    func completeSession(userId: Int, setId: Int, finalScore: Int, blocksPlaced: Int, linesCleared: Int, hintsUsed: Int, questionsCorrect: Int, questionsTotal: Int, placementData: String, startedAt: Date? = nil) -> Swift.Result<Int64, BlocksPersistenceError>
     {
         // check database exists
         do {
@@ -963,7 +981,7 @@ extension BlocksSessionDAO
         catch {
             return .failure(.databaseError("Failed to open database"))
         }
-        return completeSessionWithConnection(database: _database, userId: userId, setId: setId, finalScore: finalScore, blocksPlaced: blocksPlaced, linesCleared: linesCleared, hintsUsed: hintsUsed, questionsCorrect: questionsCorrect, questionsTotal: questionsTotal, placementData: placementData)
+        return completeSessionWithConnection(database: _database, userId: userId, setId: setId, finalScore: finalScore, blocksPlaced: blocksPlaced, linesCleared: linesCleared, hintsUsed: hintsUsed, questionsCorrect: questionsCorrect, questionsTotal: questionsTotal, placementData: placementData, startedAt: startedAt)
     }
 
     // get aggregated placement heat map data for a user and set

@@ -112,7 +112,7 @@ struct TicTacToeView: SwiftUI.View //OBJECTIVE GM-5.3
                         .animation(.spring(response: 0.4, dampingFraction: 0.8), value: _showAlmostModal)
                 }
 
-                if _showQuestionPopup {
+                if _showQuestionPopup && !_showAlmostModal {
                     questionPopupView
                         .transition(.asymmetric(insertion: .scale(scale: 0.9).combined(with: .opacity), removal: .scale(scale: 0.95).combined(with: .opacity)))
                         .animation(.spring(response: 0.4, dampingFraction: 0.8), value: _showQuestionPopup)
@@ -1208,16 +1208,19 @@ struct TicTacToeView: SwiftUI.View //OBJECTIVE GM-5.3
                         }
 
                         // Show similarity score
-                        if let result = _matchResult
+                        if let _result = _matchResult
                         {
-                            VStack(spacing: 8) {
+                            VStack(spacing: 8)
+                            {
                                 // User-friendly similarity display
-                                let similarityPercent = Int(result.score * 100)
-                                let thresholdCrossed = result.score >= 0.72 ? "Correct" : result.score >= 0.62 ? "Almost" : "Incorrect"
-                                Text("Similarity: \(similarityPercent)% (\(thresholdCrossed))")
+                                let _similarityPercent = Int(_result.score * 100)
+
+                                // determine which threshold was crossed
+                                let _thresholdCrossed = _result.score >= 0.72 ? "Correct" : (_result.score >= 0.62 ? "Almost" : "Incorrect")
+
+                                Text("Similarity: \(_similarityPercent)% (\(_thresholdCrossed))")
                                     .font(.caption.weight(.medium))
                                     .foregroundStyle(AppColours.tertiaryText)
-
                             }
                         }
                     }
@@ -1232,14 +1235,14 @@ struct TicTacToeView: SwiftUI.View //OBJECTIVE GM-5.3
                     // Accept button
                     Button(action: { acceptAlmostAnswer() })
                     {
-                        HStack(spacing: 8)
-                        {
-                            Image(systemName: "checkmark.circle.fill")
-                                .font(.system(size: 16, weight: .semibold))
-                            Text("Accept as Correct")
-                                .font(.body.weight(.semibold))
-                        }
-                        .foregroundStyle(AppColours.actionText)
+                    HStack(spacing: 8)
+                    {
+                        Image(systemName: "checkmark.circle.fill")
+                            .font(.system(size: 16, weight: .semibold))
+                        Text("Accept as Correct")
+                            .font(.body.weight(.semibold))
+                    }
+                    .foregroundStyle(AppColours.actionText)
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 14)
                         .background(
@@ -1251,14 +1254,14 @@ struct TicTacToeView: SwiftUI.View //OBJECTIVE GM-5.3
                     // Reject button
                     Button(action: { rejectAlmostAnswer() })
                     {
-                        HStack(spacing: 8)
-                        {
-                            Image(systemName: "xmark.circle.fill")
-                                .font(.system(size: 16, weight: .semibold))
-                            Text("This is Wrong")
-                                .font(.body.weight(.semibold))
-                        }
-                        .foregroundStyle(AppColours.actionText)
+                    HStack(spacing: 8)
+                    {
+                        Image(systemName: "xmark.circle.fill")
+                            .font(.system(size: 16, weight: .semibold))
+                        Text("This is Wrong")
+                            .font(.body.weight(.semibold))
+                    }
+                    .foregroundStyle(AppColours.actionText)
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 14)
                         .background(

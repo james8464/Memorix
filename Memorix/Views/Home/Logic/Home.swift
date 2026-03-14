@@ -212,6 +212,8 @@ final class HomeViewModel: ObservableObject
                 return nil
             }
 
+            AchievementsService.shared.refreshAllAchievements(database: _database, userId: Int(_userId))
+
             // compute due counts using the same logic as the due-cards detail sheet
             let _dueStats = computeDueStats(database: _database, userId: _userId)
             let _dueToday: Int64 = Int64(_dueStats.dueToday)
@@ -323,38 +325,45 @@ final class HomeViewModel: ObservableObject
 
 	            let _blocksTotal = sumInt64(database: _database, sql: _blocksTotalSQL, args: [_userId])
 
-	            let _totalQuestions = _quizTotal + _frTotal + _blocksTotal
-
-	            // sums session duration where it exists
-	            let _quizDurationSQL =
+	            let _ladderTotalSQL =
 	                """
-	                SELECT SUM(duration_sec)
-	                FROM quiz_sessions
-	                WHERE user_id = ? AND ended_at IS NOT NULL;
-	                """
-
-	            let _quizDuration = sumDouble(database: _database, sql: _quizDurationSQL, args: [_userId])
-
-	            let _frDurationSQL =
-	                """
-	                SELECT SUM(duration_sec)
-	                FROM flashcard_review_sessions
-	                WHERE user_id = ? AND ended_at IS NOT NULL;
+	                SELECT COUNT(1)
+	                FROM ladder_round_items i
+	                JOIN ladder_rounds r ON r.id = i.round_id
+	                JOIN ladder_sessions s ON s.id = r.session_id
+	                WHERE s.user_id = ? AND s.ended_at IS NOT NULL;
 	                """
 
-	            let _frDuration = sumDouble(database: _database, sql: _frDurationSQL, args: [_userId])
+	            let _ladderTotal = sumInt64(database: _database, sql: _ladderTotalSQL, args: [_userId])
 
-	            let _totalSeconds = _quizDuration + _frDuration
-	            let _totalMinutes = _totalSeconds / 60.0
+	            let _tttTotalSQL =
+	                """
+	                SELECT SUM(g.remediation_count)
+	                FROM ttt_games g
+	                JOIN ttt_sessions s ON s.id = g.session_id
+	                WHERE s.user_id = ? AND s.ended_at IS NOT NULL;
+	                """
+
+	            let _tttTotal = sumInt64(database: _database, sql: _tttTotalSQL, args: [_userId])
+
+	            let _totalQuestions = _quizTotal + _frTotal + _blocksTotal + _ladderTotal + _tttTotal
+
+                let _quizPlayTime = sumSessionPlayTime(database: _database, userId: _userId, tableName: "quiz_sessions")
+                let _frPlayTime = sumSessionPlayTime(database: _database, userId: _userId, tableName: "flashcard_review_sessions")
+                let _blocksPlayTime = sumSessionPlayTime(database: _database, userId: _userId, tableName: "blocks_sessions")
+                let _ladderPlayTime = sumSessionPlayTime(database: _database, userId: _userId, tableName: "ladder_sessions")
+                let _tttPlayTime = sumSessionPlayTime(database: _database, userId: _userId, tableName: "ttt_sessions")
+
+                let _totalPlayTimeSeconds = _quizPlayTime + _frPlayTime + _blocksPlayTime + _ladderPlayTime + _tttPlayTime
 
             let _dueTodayInt = Int(_dueToday)
             let _newCardsInt = Int(_newCards)
             let _totalQuestionsInt = Int(_totalQuestions)
-            let _totalMinutesInt = Int(_totalMinutes)
+            let _totalPlayTimeSecondsInt = Int(_totalPlayTimeSeconds)
             let _activeDays = StreakTracker.shared.getActiveDays(userId: Int(_userId))
 
             // returns a single snapshot of dashboard stats
-            return DashboardStats(dueToday: _dueTodayInt, newCards: _newCardsInt, streak: _streak, totalQuestions: _totalQuestionsInt, totalMinutes: _totalMinutesInt, activeDays: _activeDays)
+            return DashboardStats(dueToday: _dueTodayInt, newCards: _newCardsInt, streak: _streak, totalQuestions: _totalQuestionsInt, totalPlayTimeSeconds: _totalPlayTimeSecondsInt, activeDays: _activeDays)
         }
         catch
         {
@@ -876,20 +885,6 @@ final class HomeViewModel: ObservableObject
         return 0
     }
 
-    // processes sum double
-    private func sumDouble(database _database: Connection, sql: String, args: [Binding?]) -> Double
-    {
-        // returns a summed double value or zero
-        if let _row = (try? _database.prepare(sql, args))?.makeIterator().next()
-        {
-            if let _v = _row[0] as? Double { return _v }
-            if let _v = _row[0] as? Int64 { return Double(_v) }
-            if let _v = _row[0] as? Int { return Double(_v) }
-        }
-
-        return 0.0
-    }
-
     // processes sum count
     private func sumCount(database _database: Connection, sql: String, args: [Binding?]) -> Int64
     {
@@ -902,6 +897,85 @@ final class HomeViewModel: ObservableObject
 
         return 0
     }
+
+    // totals session play time with simple sql
+    private func sumSessionPlayTime(database _database: Connection, userId: Int64, tableName: String) -> Double
+    {
+        let _sql: String =
+        """
+        SELECT started_at, ended_at
+        FROM \(tableName)
+        WHERE user_id = ? AND ended_at IS NOT NULL;
+        """
+
+        let _statement: Statement
+
+        do
+        {
+            _statement = try _database.prepare(_sql, [userId])
+        }
+        catch
+        {
+            return 0.0
+        }
+
+        var _totalSeconds = 0.0
+
+        for _row in _statement
+        {
+            let _rawStartedAt = _row[0]
+            let _rawEndedAt = _row[1]
+
+            var _startedAt = ""
+            var _endedAt = ""
+
+            if let _value = _rawStartedAt as? String
+            {
+                _startedAt = _value
+            }
+            if let _value = _rawEndedAt as? String
+            {
+                _endedAt = _value
+            }
+
+            if _startedAt.isEmpty || _endedAt.isEmpty
+            {
+                continue
+            }
+
+            let _startDate = parseISODate(_startedAt)
+            let _endDate = parseISODate(_endedAt)
+
+            if let _startDateValue = _startDate, let _endDateValue = _endDate
+            {
+                let _seconds = _endDateValue.timeIntervalSince(_startDateValue)
+                if _seconds > 0
+                {
+                    _totalSeconds += _seconds
+                }
+            }
+        }
+
+        return _totalSeconds
+    }
+
+    // reads one iso date string
+    private func parseISODate(_ text: String) -> Date?
+    {
+        let _fractionalFormatter = ISO8601DateFormatter()
+        _fractionalFormatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+
+        let _fractionalDate = _fractionalFormatter.date(from: text)
+        if _fractionalDate != nil
+        {
+            return _fractionalDate
+        }
+
+        let _plainFormatter = ISO8601DateFormatter()
+        _plainFormatter.formatOptions = [.withInternetDateTime]
+
+        return _plainFormatter.date(from: text)
+    }
 }
 
 struct DashboardStats
@@ -910,7 +984,7 @@ struct DashboardStats
     let newCards: Int
     let streak: Int
     let totalQuestions: Int
-    let totalMinutes: Int
+    let totalPlayTimeSeconds: Int
     let activeDays: Set<String>
 }
 

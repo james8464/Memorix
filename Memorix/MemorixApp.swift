@@ -6,6 +6,7 @@ import UserNotifications
 struct MemorixApp: App //OBJECTIVE UA-2.3
 {
     @ObservedObject private var settingsManager = UserSettingsManager.shared
+    @AppStorage("showTemporaryDataSeederButtons") private var _showTemporaryDataSeederButtons: Bool = true
 
     init()
     {
@@ -111,6 +112,11 @@ struct MemorixApp: App //OBJECTIVE UA-2.3
                     NotificationCenter.default.post(name: .navigateToAchievementsRequested, object: nil)
                 }
                 .keyboardShortcut("5", modifiers: .command)
+
+                Divider()
+
+                Toggle("Show Demo Tools", isOn: $_showTemporaryDataSeederButtons)
+                    .keyboardShortcut("9", modifiers: .command)
             }
 
             // help menu

@@ -153,7 +153,7 @@ func checkFirstLoginDirect(database: Connection?, userId: Int) -> String?
         WHERE user_id = ?
         UNION ALL SELECT 1
         FROM blocks_sessions
-        WHERE user_id = ?
+        WHERE user_id = ? AND questions_total > 0
         UNION ALL SELECT 1
         FROM ladder_sessions
         WHERE user_id = ?

@@ -19,3 +19,4 @@ public enum DifficultyLabeler //OBJECTIVE ST-3.1
         return "Hard"
     }
 }
+

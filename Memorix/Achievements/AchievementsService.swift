@@ -47,6 +47,23 @@ final class AchievementsService
         }
     }
 
+    // checks all achievements for an existing account
+    func refreshAllAchievements(database: Connection?, userId: Int)
+    {
+        guard database != nil
+        else
+        {
+            return
+        }
+
+        let _modes: [String] = ["flashcard", "quiz", "blocks", "memoryLadder", "ticTacToe"]
+
+        for _mode in _modes
+        {
+            checkAndUnlock(database: database, userId: userId, setId: 0, mode: _mode)
+        }
+    }
+
 
     // check rules after session ends
     func checkAndUnlock(database: Connection?, userId: Int, setId: Int, mode: String) //OBJECTIVE AC-5.1
@@ -272,7 +289,7 @@ final class AchievementsService
             """
             SELECT COUNT(1)
             FROM blocks_sessions
-            WHERE user_id=? AND ended_at IS NOT NULL;
+            WHERE user_id=? AND ended_at IS NOT NULL AND questions_total > 0;
             """, userId
         )
         let _mlTotal = scalarInt(
@@ -315,7 +332,7 @@ final class AchievementsService
             """
             SELECT MAX(score)
             FROM blocks_sessions
-            WHERE user_id=?;
+            WHERE user_id=? AND questions_total > 0;
             """, userId
         )
         let _blocksBest = _blocksBestValue > 0 ? _blocksBestValue : 0
@@ -339,7 +356,7 @@ final class AchievementsService
             WHERE user_id=? AND date(ended_at)=date('now')
             UNION ALL SELECT 'blocks'
             FROM blocks_sessions
-            WHERE user_id=? AND date(ended_at)=date('now')
+            WHERE user_id=? AND date(ended_at)=date('now') AND questions_total > 0
             UNION ALL SELECT 'ladder'
             FROM ladder_sessions
             WHERE user_id=? AND date(ended_at)=date('now')
@@ -353,41 +370,49 @@ final class AchievementsService
             """
             SELECT SUM(questions_total)
             FROM quiz_sessions
-            WHERE user_id=?;
+            WHERE user_id=? AND ended_at IS NOT NULL;
             """, userId
         )
         let _frCardsTotal = scalarInt(
             """
             SELECT SUM(cards_reviewed)
             FROM flashcard_review_sessions
-            WHERE user_id=?;
+            WHERE user_id=? AND ended_at IS NOT NULL;
             """, userId
         )
         let _blocksQuestionsTotal = scalarInt(
             """
             SELECT SUM(questions_total)
             FROM blocks_sessions
-            WHERE user_id=?;
+            WHERE user_id=? AND ended_at IS NOT NULL;
             """, userId
         )
-        let _totalQuestions = _quizQuestionsTotal + _frCardsTotal + _blocksQuestionsTotal
+        let _ladderQuestionsTotal = scalarInt(
+            """
+            SELECT COUNT(1)
+            FROM ladder_round_items i
+            JOIN ladder_rounds r ON r.id = i.round_id
+            JOIN ladder_sessions s ON s.id = r.session_id
+            WHERE s.user_id=? AND s.ended_at IS NOT NULL;
+            """, userId
+        )
+        let _tttQuestionsTotal = scalarInt(
+            """
+            SELECT SUM(g.remediation_count)
+            FROM ttt_games g
+            JOIN ttt_sessions s ON s.id = g.session_id
+            WHERE s.user_id=? AND s.ended_at IS NOT NULL;
+            """, userId
+        )
+        let _totalQuestions = _quizQuestionsTotal + _frCardsTotal + _blocksQuestionsTotal + _ladderQuestionsTotal + _tttQuestionsTotal
 
-        // minutes played (sum durations where available)
-        let _quizDuration = scalarDouble(
-            """
-            SELECT SUM(duration_sec)
-            FROM quiz_sessions
-            WHERE user_id=?;
-            """, userId
-        )
-        let _frDuration = scalarDouble(
-            """
-            SELECT SUM(duration_sec)
-            FROM flashcard_review_sessions
-            WHERE user_id=?;
-            """, userId
-        )
-        let _totalSeconds = _quizDuration + _frDuration
+        // totals play time using basic session queries
+        let _quizDuration = sumSessionPlayTime(database: database, userId: userId, tableName: "quiz_sessions")
+        let _frDuration = sumSessionPlayTime(database: database, userId: userId, tableName: "flashcard_review_sessions")
+        let _blocksDuration = sumSessionPlayTime(database: database, userId: userId, tableName: "blocks_sessions")
+        let _ladderDuration = sumSessionPlayTime(database: database, userId: userId, tableName: "ladder_sessions")
+        let _tttDuration = sumSessionPlayTime(database: database, userId: userId, tableName: "ttt_sessions")
+        let _totalSeconds = _quizDuration + _frDuration + _blocksDuration + _ladderDuration + _tttDuration
         let _minutesPlayed = _totalSeconds / 60.0
 
         // ended recently (guard against accidental unlocks on early exits)
@@ -411,7 +436,7 @@ final class AchievementsService
             """
             SELECT COUNT(1)
             FROM blocks_sessions
-            WHERE user_id=? AND ended_at >= datetime('now','-15 minutes');
+            WHERE user_id=? AND ended_at >= datetime('now','-15 minutes') AND questions_total > 0;
             """, userId
         )
         let _blocksEndedRecently = _blocksEndedRecentlyCount > 0
@@ -499,7 +524,7 @@ final class AchievementsService
                 """
                 SELECT questions_total
                 FROM blocks_sessions
-                WHERE user_id=? AND ended_at >= datetime('now','-15 minutes')
+                WHERE user_id=? AND ended_at >= datetime('now','-15 minutes') AND questions_total > 0
                 ORDER BY ended_at DESC
                 LIMIT 1;
                 """, userId
@@ -508,7 +533,7 @@ final class AchievementsService
                 """
                 SELECT questions_correct
                 FROM blocks_sessions
-                WHERE user_id=? AND ended_at >= datetime('now','-15 minutes')
+                WHERE user_id=? AND ended_at >= datetime('now','-15 minutes') AND questions_total > 0
                 ORDER BY ended_at DESC
                 LIMIT 1;
                 """, userId
@@ -549,6 +574,91 @@ final class AchievementsService
         )
     }
 
+    // totals session play time with simple sql
+    private func sumSessionPlayTime(database: Connection?, userId: Int, tableName: String) -> Double
+    {
+        guard let _database = database
+        else
+        {
+            return 0.0
+        }
+
+        let _sql =
+            """
+            SELECT started_at, ended_at
+            FROM \(tableName)
+            WHERE user_id=? AND ended_at IS NOT NULL;
+            """
+
+        let _statement: Statement
+
+        do
+        {
+            _statement = try _database.prepare(_sql, userId)
+        }
+        catch
+        {
+            return 0.0
+        }
+
+        var _totalSeconds = 0.0
+
+        for _row in _statement
+        {
+            let _rawStartedAt = _row[0]
+            let _rawEndedAt = _row[1]
+
+            var _startedAt = ""
+            var _endedAt = ""
+
+            if let _value = _rawStartedAt as? String
+            {
+                _startedAt = _value
+            }
+            if let _value = _rawEndedAt as? String
+            {
+                _endedAt = _value
+            }
+
+            if _startedAt.isEmpty || _endedAt.isEmpty
+            {
+                continue
+            }
+
+            let _startDate = parseISODate(_startedAt)
+            let _endDate = parseISODate(_endedAt)
+
+            if let _startDateValue = _startDate, let _endDateValue = _endDate
+            {
+                let _seconds = _endDateValue.timeIntervalSince(_startDateValue)
+                if _seconds > 0
+                {
+                    _totalSeconds += _seconds
+                }
+            }
+        }
+
+        return _totalSeconds
+    }
+
+    // reads one iso date string
+    private func parseISODate(_ text: String) -> Date?
+    {
+        let _fractionalFormatter = ISO8601DateFormatter()
+        _fractionalFormatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+
+        let _fractionalDate = _fractionalFormatter.date(from: text)
+        if _fractionalDate != nil
+        {
+            return _fractionalDate
+        }
+
+        let _plainFormatter = ISO8601DateFormatter()
+        _plainFormatter.formatOptions = [.withInternetDateTime]
+
+        return _plainFormatter.date(from: text)
+    }
+
     // computes streak
     private func computeStreak(database: Connection?, userId: Int) -> Int
     {
@@ -574,7 +684,7 @@ final class AchievementsService
             WHERE user_id=? AND ended_at IS NOT NULL
             UNION ALL SELECT ended_at
             FROM blocks_sessions
-            WHERE user_id=? AND ended_at IS NOT NULL
+            WHERE user_id=? AND ended_at IS NOT NULL AND questions_total > 0
             UNION ALL SELECT ended_at
             FROM ladder_sessions
             WHERE user_id=? AND ended_at IS NOT NULL
