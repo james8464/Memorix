@@ -1,7 +1,16 @@
+// humanised
 import Foundation
 import SQLite
 
-// tracks num of consecutive days across all game modes
+struct StreakStatus
+{
+    let visibleDays: Int
+    let daysWithToday: Int
+    let hasDoneToday: Bool
+    let activeDays: Set<String>
+}
+
+// tracks streak data across all game modes
 public final class StreakTracker
 {
     public static let shared = StreakTracker()
@@ -11,67 +20,82 @@ public final class StreakTracker
     {
     }
 
-    // get current streak for user
+    // gets the status used by the app
+    func getStatus(userId: Int) -> StreakStatus
+    {
+        guard let _database = openDatabase()
+        else
+        {
+            return StreakStatus(visibleDays: 0, daysWithToday: 0, hasDoneToday: false, activeDays: [])
+        }
+
+        return getStatus(userId: userId, database: _database)
+    }
+
+    // gets the status using an existing connection
+    func getStatus(userId: Int, database: Connection) -> StreakStatus
+    {
+        let _activeDays = getActiveDays(userId: userId, database: database)
+        return buildStatus(activeDays: _activeDays)
+    }
+
+    // gets the streak shown on the dashboard
     public func getStreak(userId: Int) -> Int //OBJECTIVE SK-1.1
     {
-        // open database
-        guard let _database = openDatabase()
-        else
-        {
-            return 0
-        }
-
-        // load the active days
-        let _activeDays = getActiveDays(userId: userId, database: _database)
-        return calculateConsecutiveDays(from: _activeDays)
+        let _status = getStatus(userId: userId)
+        return _status.visibleDays
     }
 
+    // gets active days for the calendar
     public func getActiveDays(userId: Int) -> Set<String>
     {
-        // open the database
-        guard let _database = openDatabase()
-        else
-        {
-            return []
-        }
-
-        return getActiveDays(userId: userId, database: _database)
+        let _status = getStatus(userId: userId)
+        return _status.activeDays
     }
 
-    // open database connection
+    // opens the database
     private func openDatabase() -> Connection?
     {
-        do {
+        do
+        {
             _ = try DatabaseManager.checkIfDatabaseExists()
         }
-        catch {
+        catch
+        {
             return nil
         }
+
         let _database: Connection
-        do {
+
+        do
+        {
             _database = try Connection(DatabaseManager.databaseURL.path)
         }
-        catch {
+        catch
+        {
             return nil
         }
-        do {
+
+        do
+        {
             try _database.run("PRAGMA foreign_keys = ON;")
         }
-        catch {
+        catch
+        {
             let _ = error
         }
+
         return _database
     }
 
-    // get days with completed sessions
+    // gets days with completed sessions
     private func getActiveDays(userId: Int, database: Connection) -> Set<String> //OBJECTIVE SK-1.2
     {
         var _activeDays = Set<String>()
 
         let _sql =
             """
-            SELECT DISTINCT date(ended_at) as session_date
-            FROM ( SELECT ended_at
+            SELECT ended_at
             FROM quiz_sessions
             WHERE user_id=? AND ended_at IS NOT NULL
             UNION ALL SELECT ended_at
@@ -85,106 +109,133 @@ public final class StreakTracker
             WHERE user_id=? AND ended_at IS NOT NULL
             UNION ALL SELECT ended_at
             FROM ttt_sessions
-            WHERE user_id=? AND ended_at IS NOT NULL )
-            ORDER BY session_date DESC;
+            WHERE user_id=? AND ended_at IS NOT NULL
+            ORDER BY ended_at DESC;
             """
 
-        // binds the user id for each session source
-        var _statement: Statement?
-        do {
+        let _statement: Statement
+
+        do
+        {
             _statement = try database.prepare(_sql, userId, userId, userId, userId, userId)
         }
-        catch {
-            _statement = nil
-        }
-        guard let _statement = _statement else
+        catch
         {
             return []
         }
 
+        let _calendar = Calendar.current
+        let _formatter = DateFormatter()
+        _formatter.timeZone = _calendar.timeZone
+        _formatter.dateFormat = "yyyy-MM-dd"
+
         for _row in _statement
         {
-            if let _day = _row[0] as? String
+            let _rawEndedAt = _row[0]
+
+            if let _endedAt = _rawEndedAt as? String
             {
-                _activeDays.insert(_day)
+                if let _date = parseISODate(_endedAt)
+                {
+                    let _day = _calendar.startOfDay(for: _date)
+                    let _dayKey = _formatter.string(from: _day)
+                    _activeDays.insert(_dayKey)
+                }
             }
         }
 
         return _activeDays
     }
 
-    // calculate consecutive day streak
-    private func calculateConsecutiveDays(from activeDays: Set<String>) -> Int //OBJECTIVE SK-1.1
+    // builds the final streak status
+    private func buildStatus(activeDays: Set<String>) -> StreakStatus
     {
-        if activeDays.isEmpty {return 0}
-
-        // prepares date parsing and calendar tools
-        let _formatter = DateFormatter()
-        _formatter.timeZone = TimeZone(secondsFromGMT: 0)
-        _formatter.dateFormat = "yyyy-MM-dd"
+        if activeDays.isEmpty
+        {
+            return StreakStatus(visibleDays: 0, daysWithToday: 0, hasDoneToday: false, activeDays: [])
+        }
 
         let _calendar = Calendar.current
+        let _formatter = DateFormatter()
+        _formatter.timeZone = _calendar.timeZone
+        _formatter.dateFormat = "yyyy-MM-dd"
+
         let _today = _calendar.startOfDay(for: Date())
-        var _expectedDate = _today
-        var _consecutiveDays = 0
-        var _isConsecutive = true
+        let _todayKey = _formatter.string(from: _today)
+        let _hasDoneToday = activeDays.contains(_todayKey)
 
-        // converts stored strings into dates
-        var _dates: [Date] = []
-        for _dayString in activeDays
+        var _daysWithToday = 0
+        if _hasDoneToday
         {
-            if let _date = _formatter.date(from: _dayString)
+            _daysWithToday = countDays(activeDays: activeDays, startDate: _today, formatter: _formatter, calendar: _calendar)
+        }
+
+        var _visibleDays = _daysWithToday
+
+        if !_hasDoneToday
+        {
+            if let _yesterday = _calendar.date(byAdding: .day, value: -1, to: _today)
             {
-                let _dayStart = _calendar.startOfDay(for: _date)
-                _dates.append(_dayStart)
+                let _yesterdayKey = _formatter.string(from: _yesterday)
+
+                if activeDays.contains(_yesterdayKey)
+                {
+                    _visibleDays = countDays(activeDays: activeDays, startDate: _yesterday, formatter: _formatter, calendar: _calendar)
+                }
             }
         }
 
-        // sorts dates from newest to oldest
-        if _dates.count > 1
-        {
-            var _outerIndex = 0
-            while _outerIndex < _dates.count
-            {
-                var _bestIndex = _outerIndex
-                var _innerIndex = _outerIndex + 1
-                while _innerIndex < _dates.count
-                {
-                    if _dates[_innerIndex] > _dates[_bestIndex]
-                    {
-                        _bestIndex = _innerIndex
-                    }
-                    _innerIndex += 1
-                }
-                if _bestIndex != _outerIndex
-                {
-                    let _swap = _dates[_outerIndex]
-                    _dates[_outerIndex] = _dates[_bestIndex]
-                    _dates[_bestIndex] = _swap
-                }
-                _outerIndex += 1
-            }
-        }
+        return StreakStatus(visibleDays: _visibleDays, daysWithToday: _daysWithToday, hasDoneToday: _hasDoneToday, activeDays: activeDays)
+    }
 
-        for _sessionDate in _dates where _isConsecutive
-        {
-            let _isSameDay = _calendar.isDate(_sessionDate, inSameDayAs: _expectedDate)
-            if _isSameDay
-            {
-                _consecutiveDays += 1
+    // counts consecutive days from a start day
+    private func countDays(activeDays: Set<String>, startDate: Date, formatter: DateFormatter, calendar: Calendar) -> Int
+    {
+        var _days = 0
+        var _currentDate = startDate
+        var _shouldKeepCounting = true
 
-                // steps back one day for the next comparison
-                if let _previousDay = _calendar.date(byAdding: .day, value: -1, to: _expectedDate)
+        while _shouldKeepCounting
+        {
+            let _dayKey = formatter.string(from: _currentDate)
+
+            if activeDays.contains(_dayKey)
+            {
+                _days += 1
+
+                if let _previousDay = calendar.date(byAdding: .day, value: -1, to: _currentDate)
                 {
-                    _expectedDate = _previousDay
+                    _currentDate = _previousDay
+                }
+                else
+                {
+                    _shouldKeepCounting = false
                 }
             }
             else
             {
-                _isConsecutive = false
+                _shouldKeepCounting = false
             }
         }
 
-        return _consecutiveDays
+        return _days
+    }
+
+    // reads one iso date string
+    private func parseISODate(_ text: String) -> Date?
+    {
+        let _fractionalFormatter = ISO8601DateFormatter()
+        _fractionalFormatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+
+        let _fractionalDate = _fractionalFormatter.date(from: text)
+        if _fractionalDate != nil
+        {
+            return _fractionalDate
+        }
+
+        let _plainFormatter = ISO8601DateFormatter()
+        _plainFormatter.formatOptions = [.withInternetDateTime]
+
+        return _plainFormatter.date(from: text)
     }
 }

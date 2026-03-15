@@ -80,14 +80,32 @@ final class TemporaryDataSeederService
         _runLock.unlock()
     }
 
-    // creates folders and sets using llm generated cards
+    // keeps old entrypoint working
     private func runCreateSetsAndFolders(progress: TemporarySeedProgressState) async
+    {
+        await runCreateSetsAndFolders(description: "general a-level revision", setCount: 4, progress: progress)
+    }
+
+    // creates one folder and custom sets from user input
+    func runCreateSetsAndFolders(description: String, setCount: Int, progress: TemporarySeedProgressState) async
     {
         await MainActor.run
         {
             progress.start(action: .createSetsAndFolders, totalSteps: 9)
             progress.update(phase: "checking logged-in user", completed: 0)
         }
+
+        let _trimmedDescription = description.trimmingCharacters(in: .whitespacesAndNewlines)
+        if _trimmedDescription.isEmpty
+        {
+            await MainActor.run
+            {
+                progress.fail(message: "enter a description first")
+            }
+            return
+        }
+
+        let _setCount = min(max(setCount, 1), 10)
 
         guard let _username = UserSession.currentUsername
         else
@@ -139,99 +157,66 @@ final class TemporaryDataSeederService
 
         await MainActor.run
         {
-            progress.update(phase: "planning folders and sets", completed: 1)
+            progress.update(phase: "planning folder and sets", completed: 1)
         }
 
         var _summary = TemporaryRunSummary()
         let _existingFolderNames = fetchAllFolderNames(database: _database)
-        let _selectedFolders = chooseUniqueFolderNames(existingNames: _existingFolderNames, targetCount: 4)
         let _existingSetNames = fetchSetNamesForUser(database: _database, userId: _userId)
-        let _targetSetCount = targetSetCountForUser(existingSetCount: _existingSetNames.count)
-
-        if _selectedFolders.isEmpty
+        let _folderPlan: FolderPlan
+        do
+        {
+            _folderPlan = try await buildFolderPlan(description: _trimmedDescription, setCount: _setCount, existingFolderNames: _existingFolderNames, existingSetNames: _existingSetNames)
+        }
+        catch
         {
             await MainActor.run
             {
-                progress.fail(message: "could not find free folder names")
-            }
-            return
-        }
-
-        var _folderDates: [String: Date] = [:]
-        var _folderUrls: [String: URL] = [:]
-
-        await MainActor.run
-        {
-            progress.update(phase: "creating folder structure", completed: 2)
-        }
-
-        for _folderName in _selectedFolders
-        {
-            let _folderUrl = _userRoot.appendingPathComponent(_folderName, isDirectory: true)
-            let _folderDate = randomDateInPast(daysBack: 30)
-
-            if !FileOperations.fileExists(at: _folderUrl)
-            {
-                do
-                {
-                    try FileOperations.createDirectoryIfNeeded(at: _folderUrl)
-                }
-                catch
-                {
-                    await MainActor.run
-                    {
-                        progress.addWarning("could not create folder: \(_folderName)")
-                    }
-                    _summary.warnings.append("could not create folder: \(_folderName)")
-                    continue
-                }
-            }
-
-            _folderUrls[_folderName] = _folderUrl
-            _folderDates[_folderName] = _folderDate
-            applyBackdatedFolderTimestamp(database: _database, userId: _userId, folderName: _folderName, date: _folderDate)
-        }
-
-        _summary.foldersCreated = _folderUrls.count
-        let _setPlan = buildSetPlan(folderNames: _selectedFolders, targetSetCount: _targetSetCount, existingSetNames: _existingSetNames)
-        if _setPlan.isEmpty
-        {
-            await MainActor.run
-            {
-                progress.fail(message: "could not create set plan")
+                progress.fail(message: "could not plan the folder and sets")
             }
             return
         }
 
         await MainActor.run
         {
-            progress.totalSteps = _setPlan.count + 6
+            progress.update(phase: "creating folder", completed: 2)
+            progress.totalSteps = _folderPlan.sets.count + 6
         }
 
-        for _index in _setPlan.indices
-        {
-            let _step = 3 + _index
-            let _planItem = _setPlan[_index]
-            await MainActor.run
-            {
-                progress.update(phase: "generating flashcards \(_index + 1) of \(_setPlan.count)", completed: _step)
-            }
+        let _folderDate = randomDateInPast(daysBack: 30)
+        let _folderUrl = _userRoot.appendingPathComponent(_folderPlan.folderName, isDirectory: true)
 
-            guard let _folderUrl = _folderUrls[_planItem.folderName]
-            else
+        if !FileOperations.fileExists(at: _folderUrl)
+        {
+            do
+            {
+                try FileOperations.createDirectoryIfNeeded(at: _folderUrl)
+            }
+            catch
             {
                 await MainActor.run
                 {
-                    progress.addWarning("missing folder for set: \(_planItem.setName)")
+                    progress.fail(message: "could not create folder")
                 }
-                _summary.warnings.append("missing folder for set: \(_planItem.setName)")
-                continue
+                return
+            }
+        }
+
+        _summary.foldersCreated = 1
+
+        for _index in _folderPlan.sets.indices
+        {
+            let _step = 3 + _index
+            let _planItem = _folderPlan.sets[_index]
+            await MainActor.run
+            {
+                progress.update(phase: "generating set \(_index + 1) of \(_folderPlan.sets.count)", completed: _step)
             }
 
             let _generatedCards: [FlashcardWithQuality]
             do
             {
-                _generatedCards = try await generateCardsForTopic(topic: _planItem.topic, setName: _planItem.setName, desiredCount: 14)
+                _generatedCards = try await generateCardsForSet(description: _trimmedDescription, folderName: _folderPlan.folderName, setName: _planItem.setName, topic: _planItem.topic, desiredCount: 14)
             }
             catch
             {
@@ -258,7 +243,6 @@ final class TemporaryDataSeederService
             do
             {
                 let _savedUrl = try saveGeneratedSet(username: _username, folderURL: _folderUrl, setName: _planItem.setName, cards: _cardsForSet)
-                let _folderDate = _folderDates[_planItem.folderName] ?? randomDateInPast(daysBack: 30)
                 let _setDate = randomDateBetween(start: _folderDate, end: Date())
                 applyBackdatedSetTimestamp(database: _database, userId: _userId, setFilePath: _savedUrl.path, date: _setDate)
 
@@ -277,7 +261,17 @@ final class TemporaryDataSeederService
 
         await MainActor.run
         {
-            progress.update(phase: "rebuilding search index", completed: _setPlan.count + 3)
+            progress.update(phase: "dating folder and sets", completed: _folderPlan.sets.count + 3)
+        }
+
+        if _summary.setsCreated > 0
+        {
+            applyBackdatedFolderTimestamp(database: _database, userId: _userId, folderName: _folderPlan.folderName, date: _folderDate)
+        }
+
+        await MainActor.run
+        {
+            progress.update(phase: "rebuilding search index", completed: _folderPlan.sets.count + 4)
         }
 
         do
@@ -306,7 +300,7 @@ final class TemporaryDataSeederService
         }
 
         let _warningCount = _summary.warnings.count
-        let _summaryText = "created \(_summary.setsCreated) sets and \(_summary.cardsCreated) cards in \(_summary.foldersCreated) folders (\(_warningCount) warnings)"
+        let _summaryText = "created \(_summary.setsCreated) sets and \(_summary.cardsCreated) cards in \(_folderPlan.folderName) (\(_warningCount) warnings)"
         await MainActor.run
         {
             progress.finish(summary: _summaryText)
@@ -659,122 +653,32 @@ final class TemporaryDataSeederService
         return _names
     }
 
-    // chooses how many sets to generate based on existing volume
-    private func targetSetCountForUser(existingSetCount: Int) -> Int
-    {
-        if existingSetCount >= 30
-        {
-            return 6
-        }
-
-        if existingSetCount >= 16
-        {
-            return 8
-        }
-
-        return 10
-    }
-
-    // chooses folder names not already used by any user
-    private func chooseUniqueFolderNames(existingNames: Set<String>, targetCount: Int) -> [String]
-    {
-        let _families =
-            [
-                ["cell biology", "human physiology", "ecology systems", "genetics and inheritance", "microbiology essentials", "plant responses", "biochemistry essentials", "immune system revision", "enzymes and rates", "homeostasis control"],
-                ["organic chemistry", "electrochemistry", "atomic structure", "equilibrium chemistry", "kinetics revision", "acids and bases", "transition metals", "spectroscopy practice", "redox methods", "chemical bonding"],
-                ["mechanics revision", "waves and optics", "electric fields", "magnetism", "nuclear physics", "thermal physics", "particle physics", "circular motion", "materials physics", "radiation and risk"],
-                ["calculus core", "trigonometry", "probability models", "statistics drills", "linear algebra", "integration methods", "sequences and series", "hypothesis testing", "normal distribution", "functions and graphs"],
-                ["macroeconomics", "market structures", "economic policy", "financial accounting", "business management", "marketing strategy", "supply side policy", "global trade", "labour markets", "public finance"],
-                ["cold war history", "tudor england", "law and justice", "political theory", "philosophy ethics", "sociology themes", "geography rivers", "coastal systems", "resource management", "urban planning"],
-                ["python programming", "swift programming", "database design", "algorithms practice", "network security", "web technologies", "computer architecture", "data structures", "systems design", "cyber security casework"],
-                ["spanish vocabulary", "french grammar", "german phrases", "language techniques", "poetry analysis", "drama quotations", "essay plans", "critical writing", "source analysis", "revision sprint"],
-                ["public health", "nutrition science", "sports science", "psychology studies", "memory techniques", "exam technique", "knowledge checks", "common mistakes", "formula bank", "case study bank"]
-            ]
-
-        var _results: [String] = []
-        var _taken = existingNames
-        var _familyOrder: [Int] = []
-        for _index in _families.indices
-        {
-            _familyOrder.append(_index)
-        }
-
-        _familyOrder.shuffle()
-        for _familyIndex in _familyOrder
-        {
-            if _results.count >= targetCount
-            {
-                break
-            }
-
-            var _pickedName = ""
-            let _candidateNames = _families[_familyIndex].shuffled()
-            for _candidateName in _candidateNames
-            {
-                let _key = _candidateName.lowercased()
-                if !_taken.contains(_key)
-                {
-                    _pickedName = _candidateName
-                    break
-                }
-            }
-
-            if _pickedName.isEmpty
-            {
-                continue
-            }
-
-            _results.append(_pickedName)
-            _taken.insert(_pickedName.lowercased())
-        }
-
-        var _flattenedPool: [String] = []
-        for _family in _families
-        {
-            for _name in _family
-            {
-                _flattenedPool.append(_name)
-            }
-        }
-
-        for _candidateName in _flattenedPool.shuffled()
-        {
-            if _results.count >= targetCount
-            {
-                break
-            }
-
-            let _key = _candidateName.lowercased()
-            if _taken.contains(_key)
-            {
-                continue
-            }
-
-            _results.append(_candidateName)
-            _taken.insert(_key)
-        }
-
-        var _counter = 1
-        while _results.count < targetCount
-        {
-            let _candidate = "study folder \(_counter)"
-            let _key = _candidate.lowercased()
-            if !_taken.contains(_key)
-            {
-                _results.append(_candidate)
-                _taken.insert(_key)
-            }
-            _counter += 1
-        }
-
-        return _results
-    }
-
     // set plan item used during generation
     private struct SetPlan
     {
         let folderName: String
         let setName: String
+        let topic: String
+    }
+
+    // folder plan used by custom creation
+    private struct FolderPlan
+    {
+        let folderName: String
+        let sets: [SetPlan]
+    }
+
+    // raw plan shape returned by the llm
+    private struct GeneratedFolderPlan: Decodable
+    {
+        let folderName: String
+        let sets: [GeneratedSetPlan]
+    }
+
+    // raw set item returned by the llm
+    private struct GeneratedSetPlan: Decodable
+    {
+        let name: String
         let topic: String
     }
 
@@ -796,46 +700,62 @@ final class TemporaryDataSeederService
         case ticTacToe
     }
 
-    // creates a shuffled plan of sets across folders
-    private func buildSetPlan(folderNames: [String], targetSetCount: Int, existingSetNames: Set<String>) -> [SetPlan]
+    // plans one folder and its sets from a user description
+    private func buildFolderPlan(description: String, setCount: Int, existingFolderNames: Set<String>, existingSetNames: Set<String>) async throws -> FolderPlan
     {
-        if folderNames.isEmpty || targetSetCount <= 0
+        let _generatedPlan = try await generateFolderPlan(description: description, setCount: setCount)
+        let _fallbackFolderName = makeFallbackFolderName(from: description)
+        let _folderBaseName = sanitisedGeneratedName(_generatedPlan.folderName, fallback: _fallbackFolderName)
+        let _folderName = nextUniqueFolderName(baseName: _folderBaseName, existingNames: existingFolderNames)
+
+        var _usedSetNames = existingSetNames
+        var _plans: [SetPlan] = []
+
+        for _generatedSet in _generatedPlan.sets
         {
-            return []
+            if _plans.count >= setCount
+            {
+                break
+            }
+
+            let _fallbackSetName = "\(_folderName) \(_plans.count + 1)"
+            let _setBaseName = sanitisedGeneratedName(_generatedSet.name, fallback: _fallbackSetName)
+            let _setName = nextUniqueSetName(baseName: _setBaseName, usedSetNames: &_usedSetNames)
+            let _topic = cleanCardText(_generatedSet.topic)
+            let _finalTopic: String
+            if _topic.isEmpty
+            {
+                _finalTopic = "a-level revision on \(description)"
+            }
+            else
+            {
+                _finalTopic = _topic
+            }
+
+            _plans.append(SetPlan(folderName: _folderName, setName: _setName, topic: _finalTopic))
         }
 
-        let _styles =
+        let _fallbackStyles =
             [
-                ("definitions", "clear definitions and key facts"),
-                ("applications", "application of ideas in short scenarios"),
-                ("exam questions", "exam-style questions and mark point language"),
-                ("mistakes", "common mistakes and correction"),
-                ("quick recall", "quick recall prompts for active memory"),
-                ("worked examples", "worked examples and method steps")
+                ("core ideas", "core ideas and key facts"),
+                ("exam practice", "short exam-style questions and mark points"),
+                ("mistakes", "common mistakes and how to correct them"),
+                ("applied examples", "applied examples and worked situations"),
+                ("quick recall", "quick recall prompts for active memory")
             ]
 
-        var _plans: [SetPlan] = []
-        var _usedSetNames = existingSetNames
-        var _folderCursor = 0
-        var _styleCursor = 0
-
-        while _plans.count < targetSetCount
+        var _styleIndex = 0
+        while _plans.count < setCount
         {
-            let _folderName = folderNames[_folderCursor % folderNames.count]
-            let _style = _styles[_styleCursor % _styles.count]
+            let _style = _fallbackStyles[_styleIndex % _fallbackStyles.count]
             let _rawSetName = "\(_folderName) - \(_style.0)"
             let _setName = nextUniqueSetName(baseName: _rawSetName, usedSetNames: &_usedSetNames)
-            let _topic = "A-level revision for \(_folderName) with focus on \(_style.1)"
+            let _topic = "a-level revision on \(description) with focus on \(_style.1)"
             _plans.append(SetPlan(folderName: _folderName, setName: _setName, topic: _topic))
-
-            _folderCursor += 1
-            if _folderCursor % folderNames.count == 0
-            {
-                _styleCursor += 1
-            }
+            _styleIndex += 1
         }
 
-        return _plans.shuffled()
+        return FolderPlan(folderName: _folderName, sets: _plans)
     }
 
     // makes sure each generated set name is unique for this user
@@ -854,16 +774,186 @@ final class TemporaryDataSeederService
         return _candidate
     }
 
+    // makes sure the folder name is unique across all users
+    private func nextUniqueFolderName(baseName: String, existingNames: Set<String>) -> String
+    {
+        let _trimmedBaseName = baseName.trimmingCharacters(in: .whitespacesAndNewlines)
+        var _candidate = _trimmedBaseName
+        var _counter = 2
+        while existingNames.contains(_candidate.lowercased())
+        {
+            _candidate = "\(_trimmedBaseName) \(_counter)"
+            _counter += 1
+        }
+
+        return _candidate
+    }
+
+    // asks the llm to plan one folder and several sets
+    private func generateFolderPlan(description: String, setCount: Int) async throws -> GeneratedFolderPlan
+    {
+        let _systemPrompt =
+            """
+            You plan flashcard content for a study app.
+            Return only one valid JSON object.
+            Use this exact shape:
+            {"folderName":"short folder name","sets":[{"name":"short set name","topic":"clear subtopic focus"}]}
+            Rules:
+            - make exactly \(setCount) sets
+            - folderName must be 2 to 5 words
+            - set names must be short and distinct
+            - topics must explain what each set should cover
+            - do not add markdown or any text outside the JSON object
+            """
+
+        let _userPrompt =
+            """
+            Study request:
+            \(description)
+
+            Make one folder for this request and exactly \(setCount) sets that all belong in that folder.
+            """
+
+        let _response = try await FlashcardLLMGenerator.shared.generateStructuredText(systemPrompt: _systemPrompt, userPrompt: _userPrompt)
+        return try parseGeneratedFolderPlan(from: _response)
+    }
+
+    // parses the llm folder plan json
+    private func parseGeneratedFolderPlan(from response: String) throws -> GeneratedFolderPlan
+    {
+        guard let _json = extractJSONObject(from: response)
+        else
+        {
+            throw NSError(domain: "TemporaryDataSeeder", code: 11, userInfo: [NSLocalizedDescriptionKey: "missing plan json"])
+        }
+
+        let _data = Data(_json.utf8)
+        return try JSONDecoder().decode(GeneratedFolderPlan.self, from: _data)
+    }
+
+    // pulls one json object out of a raw llm response
+    private func extractJSONObject(from response: String) -> String?
+    {
+        let _cleaned = response.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let _startIndex = _cleaned.firstIndex(of: "{")
+        else
+        {
+            return nil
+        }
+
+        let _slice = String(_cleaned[_startIndex...])
+        var _braceDepth = 0
+        var _isInsideString = false
+        var _shouldEscapeNext = false
+
+        for _index in _slice.indices
+        {
+            let _character = _slice[_index]
+
+            if _shouldEscapeNext
+            {
+                _shouldEscapeNext = false
+                continue
+            }
+
+            if _character == "\\"
+            {
+                _shouldEscapeNext = true
+                continue
+            }
+
+            if _character == "\""
+            {
+                _isInsideString.toggle()
+                continue
+            }
+
+            if _isInsideString
+            {
+                continue
+            }
+
+            if _character == "{"
+            {
+                _braceDepth += 1
+            }
+            else if _character == "}"
+            {
+                _braceDepth -= 1
+                if _braceDepth == 0
+                {
+                    return String(_slice[..._index])
+                }
+            }
+        }
+
+        return nil
+    }
+
+    // keeps generated names safe for files and folders
+    private func sanitisedGeneratedName(_ input: String, fallback: String) -> String
+    {
+        var _name = input.trimmingCharacters(in: .whitespacesAndNewlines)
+
+        _name = _name.replacingOccurrences(of: "\"", with: "")
+        _name = _name.replacingOccurrences(of: "/", with: "-")
+        _name = _name.replacingOccurrences(of: ":", with: "-")
+        _name = _name.replacingOccurrences(of: "\n", with: " ")
+        _name = _name.replacingOccurrences(of: "\t", with: " ")
+
+        let _parts = _name.split(separator: " ")
+        _name = _parts.joined(separator: " ")
+
+        if _name.isEmpty || _name == "." || _name == ".."
+        {
+            return fallback
+        }
+
+        return _name
+    }
+
+    // makes a simple fallback folder name from the request
+    private func makeFallbackFolderName(from description: String) -> String
+    {
+        let _cleaned = cleanCardText(description)
+        let _parts = _cleaned.split(separator: " ")
+
+        var _pickedWords: [String] = []
+        for _part in _parts
+        {
+            let _word = String(_part)
+            if _word.count < 3
+            {
+                continue
+            }
+
+            _pickedWords.append(_word.capitalized)
+            if _pickedWords.count == 4
+            {
+                break
+            }
+        }
+
+        if _pickedWords.isEmpty
+        {
+            return "Study Topic"
+        }
+
+        return _pickedWords.joined(separator: " ")
+    }
+
     // asks llm for cards and retries once if first attempt fails
-    private func generateCardsForTopic(topic: String, setName: String, desiredCount: Int) async throws -> [FlashcardWithQuality]
+    private func generateCardsForSet(description: String, folderName: String, setName: String, topic: String, desiredCount: Int) async throws -> [FlashcardWithQuality]
     {
         let _minimumCount = max(8, desiredCount - 2)
         let _maximumCount = desiredCount + 2
         let _promptPrimary =
             """
             make between \(_minimumCount) and \(_maximumCount) concise A-level flashcards
-            Topic: \(topic)
+            Overall request: \(description)
+            Folder name: \(folderName)
             Set title: \(setName)
+            Set focus: \(topic)
             each term must be short and easy to scan
             each definition must be unique and not repeated
             include definitions examples exam wording and formula use when relevant
@@ -882,6 +972,7 @@ final class TemporaryDataSeederService
             let _promptRetry =
                 """
                 make \(_minimumCount) to \(_maximumCount) short A-level flashcards for \(topic)
+                keep them linked to \(description)
                 keep terms short and avoid duplicate definitions
                 """
 

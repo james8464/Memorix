@@ -33,8 +33,6 @@ class FlashcardLLMGenerator //OBJECTIVE FC-3.5
 
         // check for empty input
 
-        let _modelContainer: ModelContainer = try await load()
-
         let _systemPrompt: String = """
         You are a flashcard extraction assistant.
 
@@ -106,34 +104,45 @@ class FlashcardLLMGenerator //OBJECTIVE FC-3.5
         Return ONLY the JSON array, nothing else.
         """
 
-        let chat: [Chat.Message] = [.system(_systemPrompt), .user(_userPrompt)]
+        let response: String = try await generateResponse(systemPrompt: _systemPrompt, userPrompt: _userPrompt)
+        return try parseFlashcardJSON(response)
+    }
 
-        let userInput: UserInput = UserInput(chat: chat)
+    // generates raw structured text from custom prompts
+    public func generateStructuredText(systemPrompt: String, userPrompt: String) async throws -> String
+    {
+        return try await generateResponse(systemPrompt: systemPrompt, userPrompt: userPrompt)
+    }
 
-        let response: String = try await _modelContainer.perform
+    // runs one prompt against the loaded model
+    private func generateResponse(systemPrompt: String, userPrompt: String) async throws -> String
+    {
+        let _modelContainer: ModelContainer = try await load()
+        let _chat: [Chat.Message] = [.system(systemPrompt), .user(userPrompt)]
+        let _userInput: UserInput = UserInput(chat: _chat)
+
+        let _response: String = try await _modelContainer.perform
         {
             (context: ModelContext) -> String in
             try Task.checkCancellation()
 
-            let lmInput: LMInput = try await context.processor.prepare(input: userInput)
+            let _lmInput: LMInput = try await context.processor.prepare(input: _userInput)
+            var _fullResponse: String = ""
 
-            var fullResponse: String = ""
-
-            _ = try MLXLMCommon.generate(input: lmInput, parameters: generateParameters, context: context)
+            _ = try MLXLMCommon.generate(input: _lmInput, parameters: generateParameters, context: context)
             {
-                tokens in
+                _tokens in
 
                 // decode the tokens into text
-                let _text: String = context.tokenizer.decode(tokens: tokens)
-                fullResponse = _text
-
+                let _text: String = context.tokenizer.decode(tokens: _tokens)
+                _fullResponse = _text
                 return .more
             }
 
-            return fullResponse
+            return _fullResponse
         }
 
-        return try parseFlashcardJSON(response)
+        return _response
     }
 
     // get loaded model or load if needed

@@ -1,183 +1,287 @@
+// humanised
 import Foundation
 import AppKit
 
-
-public enum Sound { //OBJECTIVE SP-2.1
-    // processes duplicate
-    public static func duplicate() {
-        playMacSound(name: "Glass")
+public enum Sound
+{
+    // plays a duplicate sound
+    public static func duplicate()
+    {
+        playSystemSound(name: "Glass")
     }
 
-    // processes move
-    public static func move() {
-        playMacSound(name: "Glass")
+    // plays a move sound
+    public static func move()
+    {
+        playSystemSound(name: "Glass")
     }
 
-
-    // deletes this section
-    public static func delete() {
-        playMacSound(name: "Submarine")
+    // plays a delete sound
+    public static func delete()
+    {
+        playSystemSound(name: "Submarine")
     }
 
-
-    // processes new folder
-    public static func newFolder() {
-        playMacSound(name: "Glass")
+    // plays a folder sound
+    public static func newFolder()
+    {
+        playSystemSound(name: "Glass")
     }
 
-    // processes new set
-    public static func newSet() {
-        playMacSound(name: "Ping")
+    // plays a set sound
+    public static func newSet()
+    {
+        playSystemSound(name: "Ping")
     }
 
-    // creates account
-    public static func createAccount() {
-        playMacSound(name: "Hero")
+    // plays an account sound
+    public static func createAccount()
+    {
+        playSystemSound(name: "Hero")
     }
 
-
-    // saves this section
-    public static func save() {
-        playMacSound(name: "Ping")
+    // plays a save sound
+    public static func save()
+    {
+        playSystemSound(name: "Ping")
     }
 
-    // processes success
-    public static func success() {
-        playMacSound(name: "Ping")
+    // plays a success sound
+    public static func success()
+    {
+        playSystemSound(name: "Ping")
     }
 
-    // processes warning
-    public static func warning() {
-        playMacSound(name: "Sosumi")
+    // plays a warning sound
+    public static func warning()
+    {
+        playSystemSound(name: "Sosumi")
     }
 
-
-    // processes error
-    public static func error() {
-        playMacSound(name: "Basso")
+    // plays an error sound
+    public static func error()
+    {
+        playSystemSound(name: "Basso")
     }
 
-
-    // processes block placed
-    public static func blockPlaced() {
-        playMacSound(name: "Purr")
+    // plays a blocks placement sound
+    public static func blockPlaced()
+    {
+        playBlocksSound(name: "Purr")
     }
 
-    // processes correct answer blocks
-    public static func correctAnswerBlocks() {
-        playMacSound(name: "Glass")
+    // plays a blocks answer sound
+    public static func correctAnswerBlocks()
+    {
+        playBlocksSound(name: "Glass")
     }
 
-    // processes hint activated
-    public static func hintActivated() {
-        playMacSound(name: "Ping")
+    // plays a blocks hint sound
+    public static func hintActivated()
+    {
+        playBlocksSound(name: "Ping")
     }
 
-
-    // processes tic tac toe move
-    public static func ticTacToeMove() {
-        playMacSound(name: "Bottle")
+    // plays a tic tac toe move sound
+    public static func ticTacToeMove()
+    {
+        playTicTacToeSound(name: "Bottle")
     }
 
-
-    // processes correct answer tic tac toe
-    public static func correctAnswerTicTacToe() {
-        playMacSound(name: "Glass")
+    // plays a tic tac toe answer sound
+    public static func correctAnswerTicTacToe()
+    {
+        playTicTacToeSound(name: "Glass")
     }
 
-
-    // processes correct answer quiz
-    public static func correctAnswerQuiz() {
-        playMacSound(name: "Frog")
+    // plays a quiz correct sound
+    public static func correctAnswerQuiz()
+    {
+        playQuizSound(name: "Frog")
     }
 
-    // processes wrong answer quiz
-    public static func wrongAnswerQuiz() {
-        playMacSound(name: "Morse")
+    // plays a quiz wrong sound
+    public static func wrongAnswerQuiz()
+    {
+        playQuizSound(name: "Morse")
     }
 
-    // processes flashcard review complete
-    public static func flashcardReviewComplete() {
-        playMacSound(name: "Hero")
+    // plays a quiz completion sound
+    public static func quizComplete()
+    {
+        playQuizSound(name: "Hero")
     }
 
-    // processes memory ladder correct
-    public static func memoryLadderCorrect() {
-        playMacSound(name: "Glass")
+    // plays a review completion sound
+    public static func flashcardReviewComplete()
+    {
+        playFlashcardReviewSound(name: "Hero")
     }
 
-
-    // processes memory ladder wrong
-    public static func memoryLadderWrong() {
-        playMacSound(name: "Morse")
+    // plays a memory ladder correct sound
+    public static func memoryLadderCorrect()
+    {
+        playMemoryLadderSound(name: "Glass")
     }
 
-    // processes memory ladder round complete
-    public static func memoryLadderRoundComplete() {
-        playMacSound(name: "Hero")
+    // plays a memory ladder wrong sound
+    public static func memoryLadderWrong()
+    {
+        playMemoryLadderSound(name: "Morse")
     }
 
+    // plays a memory ladder round sound
+    public static func memoryLadderRoundComplete()
+    {
+        playMemoryLadderSound(name: "Hero")
+    }
+
+    // routes system level sounds
+    private static func playSystemSound(name: String)
+    {
+        if shouldPlaySystemSound()
+        {
+            playMacSound(name: name)
+        }
+    }
+
+    // routes blocks sounds
+    private static func playBlocksSound(name: String)
+    {
+        if shouldPlayBlocksSound()
+        {
+            playMacSound(name: name)
+        }
+    }
+
+    // routes tic tac toe sounds
+    private static func playTicTacToeSound(name: String)
+    {
+        if shouldPlayTicTacToeSound()
+        {
+            playMacSound(name: name)
+        }
+    }
+
+    // routes quiz sounds
+    private static func playQuizSound(name: String)
+    {
+        if shouldPlayQuizSound()
+        {
+            playMacSound(name: name)
+        }
+    }
+
+    // routes review sounds
+    private static func playFlashcardReviewSound(name: String)
+    {
+        if shouldPlayFlashcardReviewSound()
+        {
+            playMacSound(name: name)
+        }
+    }
+
+    // routes memory ladder sounds
+    private static func playMemoryLadderSound(name: String)
+    {
+        if shouldPlayMemoryLadderSound()
+        {
+            playMacSound(name: name)
+        }
+    }
 
     // checks whether should play system sound
-    private static func shouldPlaySystemSound() -> Bool {
-        if UserSession.currentUsername == nil { return true }
+    private static func shouldPlaySystemSound() -> Bool
+    {
+        if UserSession.currentUsername == nil
+        {
+            return true
+        }
+
         let _masterEnabled = SoundSettings.soundEffectsEnabled
         let _systemEnabled = SoundSettings.systemSoundsEnabled
         return _masterEnabled && _systemEnabled
     }
 
-
     // checks whether should play blocks sound
-    private static func shouldPlayBlocksSound() -> Bool {
-        if UserSession.currentUsername == nil { return true }
+    private static func shouldPlayBlocksSound() -> Bool
+    {
+        if UserSession.currentUsername == nil
+        {
+            return true
+        }
+
         let _masterEnabled = SoundSettings.soundEffectsEnabled
         let _blocksEnabled = SoundSettings.blocksSoundsEnabled
         return _masterEnabled && _blocksEnabled
     }
 
     // checks whether should play tic tac toe sound
-    private static func shouldPlayTicTacToeSound() -> Bool {
-        if UserSession.currentUsername == nil { return true }
+    private static func shouldPlayTicTacToeSound() -> Bool
+    {
+        if UserSession.currentUsername == nil
+        {
+            return true
+        }
+
         let _masterEnabled = SoundSettings.soundEffectsEnabled
-        let _tttEnabled = SoundSettings.ticTacToeSoundsEnabled
-        return _masterEnabled && _tttEnabled
+        let _ticTacToeEnabled = SoundSettings.ticTacToeSoundsEnabled
+        return _masterEnabled && _ticTacToeEnabled
     }
 
     // checks whether should play quiz sound
-    private static func shouldPlayQuizSound() -> Bool {
-        if UserSession.currentUsername == nil { return true }
+    private static func shouldPlayQuizSound() -> Bool
+    {
+        if UserSession.currentUsername == nil
+        {
+            return true
+        }
+
         let _masterEnabled = SoundSettings.soundEffectsEnabled
         let _quizEnabled = SoundSettings.quizSoundsEnabled
         return _masterEnabled && _quizEnabled
     }
 
     // checks whether should play flashcard review sound
-    private static func shouldPlayFlashcardReviewSound() -> Bool {
-        if UserSession.currentUsername == nil { return true }
+    private static func shouldPlayFlashcardReviewSound() -> Bool
+    {
+        if UserSession.currentUsername == nil
+        {
+            return true
+        }
+
         let _masterEnabled = SoundSettings.soundEffectsEnabled
         let _reviewEnabled = SoundSettings.flashcardReviewSoundsEnabled
         return _masterEnabled && _reviewEnabled
     }
 
-
     // checks whether should play memory ladder sound
-    private static func shouldPlayMemoryLadderSound() -> Bool {
-        if UserSession.currentUsername == nil { return true }
+    private static func shouldPlayMemoryLadderSound() -> Bool
+    {
+        if UserSession.currentUsername == nil
+        {
+            return true
+        }
+
         let _masterEnabled = SoundSettings.soundEffectsEnabled
-        let _mlEnabled = SoundSettings.memoryLadderSoundsEnabled
-        return _masterEnabled && _mlEnabled
+        let _memoryLadderEnabled = SoundSettings.memoryLadderSoundsEnabled
+        return _masterEnabled && _memoryLadderEnabled
     }
 
-    // processes play mac sound
-    private static func playMacSound(name: String) {
-        let soundName = NSSound.Name(name)
-        if let sound = NSSound(named: soundName) {
-            sound.stop()
-            sound.play()
+    // plays a mac sound
+    private static func playMacSound(name: String)
+    {
+        let _soundName = NSSound.Name(name)
+
+        if let _sound = NSSound(named: _soundName)
+        {
+            _sound.stop()
+            _sound.play()
             return
         }
 
-        if name == "Basso" || name == "Sosumi" {
+        if name == "Basso" || name == "Sosumi"
+        {
             NSSound.beep()
         }
     }

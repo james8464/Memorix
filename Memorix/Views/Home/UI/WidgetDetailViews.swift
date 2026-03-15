@@ -1,4 +1,4 @@
-
+// humanised
 import SwiftUI
 import Foundation
 import SQLite
@@ -8,6 +8,12 @@ private struct CalendarDayInfo: Hashable
     let day: Int
     let isActive: Bool
     let isToday: Bool
+}
+
+private struct CalendarSegmentInfo: Hashable
+{
+    let startIndex: Int
+    let endIndex: Int
 }
 
 struct AchievementInfo
@@ -20,16 +26,19 @@ struct AchievementInfo
 }
 
 
-struct StreakDetailView: SwiftUI.View //OBJECTIVE SK-1.3
+struct StreakDetailView: SwiftUI.View
 {
     let activeDays: Set<String>
     let streak: Int
+    let hasDoneToday: Bool
     let totalPlayTimeSeconds: Int
     
     @Environment(\.dismiss) private var dismiss
     
     var body: some SwiftUI.View
     {
+        let _streakColour: SwiftUI.Color = streak > 0 && hasDoneToday ? .orange : AppColours.textOpacity60
+
         ZStack(alignment: .topTrailing)
         {
             AppColours.background
@@ -47,15 +56,14 @@ struct StreakDetailView: SwiftUI.View //OBJECTIVE SK-1.3
             {
                 VStack(alignment: .leading, spacing: 32)
                 {
-                    // header stats section with improved typography hierarchy
+                    // streak summary
                     HStack(spacing: 48)
                     {
-                        // streak stat
                         VStack(alignment: .leading, spacing: 8)
                         {
                             Text("\(streak)")
                                 .font(.system(size: 64, weight: .bold, design: .rounded))
-                                .foregroundStyle(streak > 0 ? .red : AppColours.textOpacity60)
+                                .foregroundStyle(_streakColour)
                             
                             Text(streak == 1 ? "Day Streak" : "Days Streak")
                                 .font(.title3)
@@ -64,7 +72,6 @@ struct StreakDetailView: SwiftUI.View //OBJECTIVE SK-1.3
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                         
-                        // total play time stat
                         VStack(alignment: .trailing, spacing: 8)
                         {
                             Text(formatPlayTime(totalPlayTimeSeconds))
@@ -82,9 +89,11 @@ struct StreakDetailView: SwiftUI.View //OBJECTIVE SK-1.3
                     }
                     .padding(.horizontal, 32)
                     .padding(.top, 32)
-                    .padding(.trailing, 60) // extra trailing padding to avoid close button overlap
+
+                    // keeps space clear for the close button
+                    .padding(.trailing, 60)
                     
-                    // calendar view section with improved spacing
+                    // activity calendar
                     VStack(alignment: .leading, spacing: 16)
                     {
                         Text("Activity Calendar")
@@ -99,7 +108,7 @@ struct StreakDetailView: SwiftUI.View //OBJECTIVE SK-1.3
                 }
             }
             
-            // Close button in top trailing corner
+            // close button
             Button(action: { dismiss() })
             {
                 Image(systemName: "xmark")
@@ -142,189 +151,424 @@ struct StreakDetailView: SwiftUI.View //OBJECTIVE SK-1.3
     }
 }
 
-// MARK: - Calendar View
+// calendar view
 
 private struct CalendarView: SwiftUI.View
 {
     let activeDays: Set<String>
-    
+
+    @State private var monthDate: Date
+    @State private var glowLevel = 0.0
+    @State private var chargeLevel = 0.0
+
+    private let _cellWidth: CGFloat = 42
+    private let _cellHeight: CGFloat = 40
+
+    init(activeDays: Set<String>)
+    {
+        self.activeDays = activeDays
+
+        let _calendar = Calendar.current
+        let _now = Date()
+        let _components = _calendar.dateComponents([.year, .month], from: _now)
+        let _startOfMonth = _calendar.date(from: _components) ?? _now
+
+        _monthDate = State(initialValue: _startOfMonth)
+    }
+
     private var dateFormatter: DateFormatter
     {
-        let _f = DateFormatter()
-        _f.dateFormat = "yyyy-MM-dd"
-        return _f
+        let _formatter = DateFormatter()
+        _formatter.dateFormat = "yyyy-MM-dd"
+        return _formatter
     }
-    
+
     var body: some SwiftUI.View
     {
-        let _months = getMonthsToShow()
-        if let _monthKey = _months.first
+        let _weeks = getWeeksForMonth()
+
+        return VStack(alignment: .leading, spacing: 14)
         {
-            let _days = getDaysForMonth(monthKey: _monthKey)
-            
-            VStack(alignment: .leading, spacing: 12)
+            HStack
             {
-                // month header - compact typography
-                HStack
+                monthButton(symbol: "chevron.left", isEnabled: canMoveBackward())
                 {
-                    Text(formatMonthHeader(_monthKey))
-                        .font(.system(size: 18, weight: .semibold))
-                        .foregroundStyle(AppColours.primaryText)
-                    
-                    Spacer()
+                    moveMonth(by: -1)
                 }
-                
-                // day headers - compact spacing (use indices to avoid duplicate IDs)
-                HStack(spacing: 0)
-                    {
-                    let dayHeaders = ["S", "M", "T", "W", "T", "F", "S"]
-                    ForEach(Array(dayHeaders.enumerated()), id: \.offset)
-                    { index, day in
-                            Text(day)
-                            .font(.system(size: 12, weight: .semibold))
-                            .foregroundStyle(AppColours.textOpacity80)
-                                .frame(maxWidth: .infinity)
-                            .padding(.vertical, 2)
-                    }
-                }
-                
-                // calendar grid - compact layout to fit without scrolling
-                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 7), spacing: 8)
+
+                Spacer()
+
+                Text(formatMonthHeader(monthDate))
+                    .font(.system(size: 18, weight: .semibold))
+                    .foregroundStyle(AppColours.primaryText)
+
+                Spacer()
+
+                monthButton(symbol: "chevron.right", isEnabled: canMoveForward())
                 {
-                    // calendar days (use index for unique IDs since empty cells have same day value)
-                    ForEach(Array(_days.enumerated()), id: \.offset)
-                    { index, dayInfo in
-                            CalendarDayView(day: dayInfo.day, isActive: dayInfo.isActive, isToday: dayInfo.isToday)
-                        }
-                    }
+                    moveMonth(by: 1)
                 }
-            .padding(18)
+            }
+
+            HStack(spacing: 0)
+            {
+                let _dayHeaders = ["S", "M", "T", "W", "T", "F", "S"]
+
+                ForEach(Array(_dayHeaders.enumerated()), id: \.offset)
+                { _, _day in
+                    Text(_day)
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(AppColours.textOpacity80)
+                        .frame(width: _cellWidth, height: 18)
+                }
+            }
+            .frame(maxWidth: .infinity)
+
+            VStack(spacing: 8)
+            {
+                ForEach(Array(_weeks.enumerated()), id: \.offset)
+                { _, _week in
+                    CalendarWeekView(days: _week, cellWidth: _cellWidth, cellHeight: _cellHeight, glowLevel: glowLevel, chargeLevel: chargeLevel)
+                }
+            }
+        }
+        .padding(18)
         .background(
-                ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                .fill(Color.clear)
-                    .glassEffect(.regular, in: .rect(cornerRadius: 20))
+            ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)
+                .fill(Color.clear)
+                .glassEffect(.regular, in: .rect(cornerRadius: 20))
                 .overlay(
-                        ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)                        .stroke(AppColours.borderColor, lineWidth: 1)
+                    ConcentricRectangle(corners: .concentric(minimum: 20), isUniform: true)
+                        .stroke(AppColours.borderColor, lineWidth: 1)
                 )
         )
-        }
-        else
+        .onAppear
         {
-            EmptyView()
+            glowLevel = 0.0
+            chargeLevel = 0.0
+
+            withAnimation(.easeInOut(duration: 2.2).repeatForever(autoreverses: true))
+            {
+                glowLevel = 1.0
+            }
+
+            withAnimation(.easeInOut(duration: 2.8).repeatForever(autoreverses: true))
+            {
+                chargeLevel = 1.0
+            }
         }
     }
-    
-    private func getMonthsToShow() -> [String]
+
+    private func monthButton(symbol: String, isEnabled: Bool, action: @escaping () -> Void) -> some SwiftUI.View
     {
-        // show only current month
-        let _now = Date()
-        let _monthKey = dateFormatter.string(from: _now).prefix(7) // yyyy-MM
-        return [String(_monthKey)]
+        return Button(action: action)
+        {
+            Image(systemName: symbol)
+                .foregroundStyle(isEnabled ? AppColours.primaryText : AppColours.textOpacity60)
+                .font(.system(size: 13, weight: .semibold))
+                .frame(width: 30, height: 30)
+                .background(
+                    Circle()
+                        .fill(AppColours.cardBackgroundLight)
+                        .glassEffect(.regular, in: .circle)
+                )
+                .overlay(
+                    Circle()
+                        .stroke(AppColours.borderColor, lineWidth: 1)
+                )
+        }
+        .buttonStyle(.plain)
+        .opacity(isEnabled ? 1.0 : 0.35)
+        .disabled(!isEnabled)
     }
-    
-    private func getDaysForMonth(monthKey: String) -> [CalendarDayInfo]
+
+    private func canMoveBackward() -> Bool
+    {
+        if let _firstMonth = getFirstMonthDate()
+        {
+            return monthDate > _firstMonth
+        }
+
+        return false
+    }
+
+    private func canMoveForward() -> Bool
+    {
+        let _calendar = Calendar.current
+        let _now = Date()
+        let _components = _calendar.dateComponents([.year, .month], from: _now)
+        let _currentMonth = _calendar.date(from: _components) ?? _now
+
+        return monthDate < _currentMonth
+    }
+
+    private func moveMonth(by value: Int)
+    {
+        if value < 0 && !canMoveBackward()
+        {
+            return
+        }
+
+        if value > 0 && !canMoveForward()
+        {
+            return
+        }
+
+        if let _newMonth = Calendar.current.date(byAdding: .month, value: value, to: monthDate)
+        {
+            withAnimation(.easeInOut(duration: 0.2))
+            {
+                monthDate = _newMonth
+            }
+        }
+    }
+
+    private func getWeeksForMonth() -> [[CalendarDayInfo]]
     {
         var _days: [CalendarDayInfo] = []
-        
-        guard let _monthDate = dateFormatter.date(from: "\(monthKey)-01") else { return [] }
-        
+
         let _calendar = Calendar.current
-        let _components = _calendar.dateComponents([.year, .month], from: _monthDate)
-        
-        guard let _year = _components.year, let _month = _components.month else { return [] }
-        
-        // get first day of month and weekday
-        guard let _firstDay = _calendar.date(from: DateComponents(year: _year, month: _month, day: 1)) else { return [] }
+        let _components = _calendar.dateComponents([.year, .month], from: monthDate)
+
+        guard let _year = _components.year, let _month = _components.month
+        else
+        {
+            return []
+        }
+
+        let _firstDayComponents = DateComponents(year: _year, month: _month, day: 1)
+
+        guard let _firstDay = _calendar.date(from: _firstDayComponents)
+        else
+        {
+            return []
+        }
+
         let _firstWeekday = _calendar.component(.weekday, from: _firstDay)
-        
-        // add empty cells for days before month starts
-        let _startOffset = (_firstWeekday + 5) % 7 // Sunday = 0, Monday = 1, etc.
+        let _startOffset = _firstWeekday - 1
+
         for _ in 0..<_startOffset
         {
-            _days.append(CalendarDayInfo(day: -1, isActive: false, isToday: false))
+            _days.append(CalendarDayInfo(day: 0, isActive: false, isToday: false))
         }
-        
-        // get num of days in month
-        guard let _range = _calendar.range(of: .day, in: .month, for: _monthDate) else { return [] }
-        let _daysInMonth = _range.count
-        
-        let _today = _calendar.startOfDay(for: Date())
-        
-        // add days of month
-        for _day in 1..._daysInMonth
+
+        guard let _range = _calendar.range(of: .day, in: .month, for: monthDate)
+        else
         {
-            let _dateKey = String(format: "%04d-%02d-%02d", _year, _month, _day)
-            let _isActive = activeDays.contains(_dateKey)
-            let _dayDate = _calendar.startOfDay(for: _calendar.date(from: DateComponents(year: _year, month: _month, day: _day)) ?? Date())
+            return []
+        }
+
+        let _today = _calendar.startOfDay(for: Date())
+
+        for _day in _range
+        {
+            let _dayComponents = DateComponents(year: _year, month: _month, day: _day)
+            let _dayDate = _calendar.date(from: _dayComponents) ?? monthDate
+            let _dayKey = dateFormatter.string(from: _dayDate)
+            let _isActive = activeDays.contains(_dayKey)
             let _isToday = _calendar.isDate(_dayDate, inSameDayAs: _today)
-            
+
             _days.append(CalendarDayInfo(day: _day, isActive: _isActive, isToday: _isToday))
         }
-        
-        return _days
+
+        while _days.count % 7 != 0
+        {
+            _days.append(CalendarDayInfo(day: 0, isActive: false, isToday: false))
+        }
+
+        var _weeks: [[CalendarDayInfo]] = []
+        var _index = 0
+
+        while _index < _days.count
+        {
+            let _week = Array(_days[_index..<(_index + 7)])
+            _weeks.append(_week)
+            _index += 7
+        }
+
+        return _weeks
     }
-    
-    private func formatMonthHeader(_ monthKey: String) -> String
+
+    private func getFirstMonthDate() -> Date?
     {
-        let _components = monthKey.split(separator: "-")
-        guard _components.count == 2 else { return monthKey }
-        
-        guard let _year = Int(_components[0]) else { return monthKey }
-        guard let _month = Int(_components[1]) else { return monthKey }
-        
-        let _dateComponents = DateComponents(year: _year, month: _month, day: 1)
-        let _date = Calendar.current.date(from: _dateComponents) ?? Date()
-        
+        let _calendar = Calendar.current
+        var _firstMonth: Date? = nil
+
+        for _dayKey in activeDays
+        {
+            if let _date = dateFormatter.date(from: _dayKey)
+            {
+                let _components = _calendar.dateComponents([.year, .month], from: _date)
+                let _monthDate = _calendar.date(from: _components) ?? _date
+
+                if let _currentFirstMonth = _firstMonth
+                {
+                    if _monthDate < _currentFirstMonth
+                    {
+                        _firstMonth = _monthDate
+                    }
+                }
+                else
+                {
+                    _firstMonth = _monthDate
+                }
+            }
+        }
+
+        return _firstMonth
+    }
+
+    private func formatMonthHeader(_ date: Date) -> String
+    {
         let _formatter = DateFormatter()
         _formatter.dateFormat = "MMMM yyyy"
-        return _formatter.string(from: _date)
+        return _formatter.string(from: date)
+    }
+}
+
+private struct CalendarWeekView: SwiftUI.View
+{
+    let days: [CalendarDayInfo]
+    let cellWidth: CGFloat
+    let cellHeight: CGFloat
+    let glowLevel: Double
+    let chargeLevel: Double
+
+    var body: some SwiftUI.View
+    {
+        let _segments = getSegments()
+
+        return ZStack
+        {
+            ForEach(0..<_segments.count, id: \.self)
+            { _segmentIndex in
+                let _segment = _segments[_segmentIndex]
+                let _width = CGFloat(_segment.endIndex - _segment.startIndex + 1) * cellWidth
+                let _xPosition = (CGFloat(_segment.startIndex) * cellWidth) + (_width / 2)
+                let _segmentWidth = _width - 4
+                let _shineWidth = min(max(26, _segmentWidth * 0.42), _segmentWidth - 6)
+                let _travel = max(0, _segmentWidth - _shineWidth)
+                let _chargeOffset = (-_travel / 2) + (CGFloat(chargeLevel) * _travel)
+
+                segmentView(segmentWidth: _segmentWidth, shineWidth: _shineWidth, chargeOffset: _chargeOffset)
+                    .position(x: _xPosition, y: cellHeight / 2)
+            }
+
+            HStack(spacing: 0)
+            {
+                ForEach(Array(days.enumerated()), id: \.offset)
+                { _, _dayInfo in
+                    CalendarDayView(dayInfo: _dayInfo, cellWidth: cellWidth, cellHeight: cellHeight)
+                }
+            }
+        }
+        .frame(width: cellWidth * 7, height: cellHeight)
+        .frame(maxWidth: .infinity)
+    }
+
+    private func getSegments() -> [CalendarSegmentInfo]
+    {
+        var _segments: [CalendarSegmentInfo] = []
+        var _segmentStart: Int? = nil
+        var _index = 0
+
+        while _index < days.count
+        {
+            let _dayInfo = days[_index]
+
+            if _dayInfo.day > 0 && _dayInfo.isActive
+            {
+                if _segmentStart == nil
+                {
+                    _segmentStart = _index
+                }
+            }
+            else if let _startIndex = _segmentStart
+            {
+                _segments.append(CalendarSegmentInfo(startIndex: _startIndex, endIndex: _index - 1))
+                _segmentStart = nil
+            }
+
+            _index += 1
+        }
+
+        if let _startIndex = _segmentStart
+        {
+            _segments.append(CalendarSegmentInfo(startIndex: _startIndex, endIndex: days.count - 1))
+        }
+
+        return _segments
+    }
+
+    private func segmentView(segmentWidth: CGFloat, shineWidth: CGFloat, chargeOffset: CGFloat) -> some SwiftUI.View
+    {
+        let _fillOpacity = 0.13 + (glowLevel * 0.05)
+        let _shadowOpacity = 0.06 + (glowLevel * 0.12)
+        let _shadowRadius = 9 + (glowLevel * 5)
+        let _shineOpacity = 0.16 + (glowLevel * 0.06)
+        let _shineColours:
+        [
+            SwiftUI.Color
+        ] =
+        [
+            AppColours.accentColor.opacity(0.02),
+            AppColours.accentColor.opacity(_shineOpacity),
+            AppColours.accentColor.opacity(0.02)
+        ]
+        let _shineGradient = LinearGradient(colors: _shineColours, startPoint: .leading, endPoint: .trailing)
+
+        return ZStack
+        {
+            Capsule()
+                .fill(AppColours.accentColor.opacity(_fillOpacity))
+                .frame(width: segmentWidth, height: 30)
+                .shadow(color: AppColours.accentColor.opacity(_shadowOpacity), radius: _shadowRadius, x: 0, y: 0)
+
+            Capsule()
+                .fill(_shineGradient)
+                .frame(width: shineWidth, height: 20)
+                .blur(radius: 4)
+                .offset(x: chargeOffset)
+        }
     }
 }
 
 private struct CalendarDayView: SwiftUI.View
 {
-    let day: Int
-    let isActive: Bool
-    let isToday: Bool
-    
+    let dayInfo: CalendarDayInfo
+    let cellWidth: CGFloat
+    let cellHeight: CGFloat
+
     @State private var isHovered = false
-    
+
     var body: some SwiftUI.View
     {
-        if day > 0
+        return ZStack
         {
-            ZStack
+            if dayInfo.day > 0
             {
-                // Background circle - improved styling with larger size per HIG
-                Circle()
-                    .fill(
-                        isToday
-                            ? AppColours.accentColor.opacity(0.25)
-                            : (isActive ? AppColours.accentColor.opacity(0.18) : Color.clear)
-                    )
-                    .overlay(Circle() .stroke( isToday ? AppColours.accentColor : (isActive ? AppColours.accentColor.opacity(0.5) : Color.clear), lineWidth: isToday ? 2.5 : 1.5)
-                    )
-                    .brightness(isHovered && !isToday ? 0.05 : 0.0)
-                
-                // day num - compact but readable typography
-                Text("\(day)")
-                    .font(.system(size: 14, weight: isToday ? .semibold : (isActive ? .medium : .regular)))
-                    .foregroundStyle(
-                        isToday
-                        ? AppColours.accentColor
-                        : (isActive ? AppColours.primaryText : AppColours.textOpacity80)
-                    )
-            }
-            .frame(width: 38, height: 38)
-            .scaleEffect(isHovered ? 1.08 : 1.0)
-            .animation(.easeInOut(duration: 0.15), value: isHovered)
-            .onHover { hovering in
-                isHovered = hovering
+                if dayInfo.isToday
+                {
+                    Circle()
+                        .fill(AppColours.cardBackgroundLight.opacity(dayInfo.isActive ? 0.18 : 0.08))
+                        .overlay(
+                            Circle()
+                                .stroke(AppColours.accentColor.opacity(dayInfo.isActive ? 0.95 : 0.55), lineWidth: dayInfo.isActive ? 2.0 : 1.5)
+                        )
+                        .frame(width: 30, height: 30)
+                }
+
+                Text("\(dayInfo.day)")
+                    .font(.system(size: 14, weight: dayInfo.isToday ? .semibold : (dayInfo.isActive ? .medium : .regular)))
+                    .foregroundStyle(dayInfo.isActive ? AppColours.primaryText : AppColours.textOpacity80)
             }
         }
-        else
-        {
-            Color.clear
-                .frame(width: 38, height: 38)
+        .frame(width: cellWidth, height: cellHeight)
+        .scaleEffect(isHovered && dayInfo.day > 0 ? 1.04 : 1.0)
+        .animation(.easeInOut(duration: 0.15), value: isHovered)
+        .onHover
+        { _hovering in
+            isHovered = _hovering
         }
     }
 }

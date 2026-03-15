@@ -1,3 +1,4 @@
+// humanised
 import Foundation
 import SQLite
 
@@ -545,8 +546,16 @@ final class AchievementsService
             }
         }
 
-        // simple streak: consecutive days with any ended session up to today
-        let _streakDays = computeStreak(database: database, userId: userId)
+        // reads the shared streak status
+        let _streakStatus: StreakStatus
+        if let _database = database
+        {
+            _streakStatus = StreakTracker.shared.getStatus(userId: userId, database: _database)
+        }
+        else
+        {
+            _streakStatus = StreakStatus(visibleDays: 0, daysWithToday: 0, hasDoneToday: false, activeDays: [])
+        }
 
         let _frTotalSessions = Int(_frTotal)
         let _quizTotalSessions = Int(_quizTotal)
@@ -558,7 +567,7 @@ final class AchievementsService
         let _modesPlayedTodayInt = Int(_modesToday)
         let _totalQuestionsInt = Int(_totalQuestions)
         let _minutesPlayedInt = Int(_minutesPlayed)
-        let _streakDaysInt = Int(_streakDays)
+        let _streakDaysInt = _streakStatus.daysWithToday
 
         return AchievementFacts(frTotalSessions: _frTotalSessions, quizTotalSessions: _quizTotalSessions,
             blocksTotalSessions: _blocksTotalSessions, mlTotalSessions: _mlTotalSessions,
@@ -658,73 +667,6 @@ final class AchievementsService
 
         return _plainFormatter.date(from: text)
     }
-
-    // computes streak
-    private func computeStreak(database: Connection?, userId: Int) -> Int
-    {
-        var _days = 0
-        let _fmt = DateFormatter()
-        _fmt.timeZone = TimeZone(secondsFromGMT: 0)
-        _fmt.dateFormat = "yyyy-MM-dd"
-
-        guard let _database = database
-        else
-        {
-            return 0
-        }
-
-        let _sql =
-            """
-            SELECT DISTINCT date(ended_at)
-            FROM ( SELECT ended_at
-            FROM quiz_sessions
-            WHERE user_id=? AND ended_at IS NOT NULL
-            UNION ALL SELECT ended_at
-            FROM flashcard_review_sessions
-            WHERE user_id=? AND ended_at IS NOT NULL
-            UNION ALL SELECT ended_at
-            FROM blocks_sessions
-            WHERE user_id=? AND ended_at IS NOT NULL AND questions_total > 0
-            UNION ALL SELECT ended_at
-            FROM ladder_sessions
-            WHERE user_id=? AND ended_at IS NOT NULL
-            UNION ALL SELECT ended_at
-            FROM ttt_sessions
-            WHERE user_id=? AND ended_at IS NOT NULL )
-            ORDER BY 1 DESC
-            """
-
-        guard let _statement = try? _database.prepare(_sql, userId, userId, userId, userId, userId)
-        else
-        {
-            return 0
-        }
-
-        let _cursor = Date()
-        var _shouldCount = true
-        for _row in _statement where _shouldCount
-        {
-            if let _txt = _row[0] as? String
-            {
-                let _dayStr = _txt
-                if let _d = _fmt.date(from: _dayStr)
-                {
-                    // if the day matches the current cursor day, increment and move cursor back a day
-                    let _today = Date()
-                    let _expectedDay = Calendar.current.date(byAdding: .day, value: -_days, to: _today)!
-                    if Calendar.current.isDate(_d, inSameDayAs: _cursor) ||
-                       Calendar.current.isDate(_d, inSameDayAs: _expectedDay)
-                    {
-                        _days += 1
-                        continue
-                    }
-                    _shouldCount = false
-                }
-            }
-        }
-        return _days
-    }
-
 
     // unlocks achievements
     func unlockAchievements(database: Connection?, userId: Int, keys: [String]) //OBJECTIVE AC-5.1

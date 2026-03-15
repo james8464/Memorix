@@ -1,3 +1,4 @@
+// humanised
 import Foundation
 import SQLite
 
@@ -67,7 +68,8 @@ final class HomeViewModel: ObservableObject
                 }
                 else if let _username = UserSession.currentUsername, let _userId = self.getUserID(username: _username)
                 {
-                    self.activeDays = StreakTracker.shared.getActiveDays(userId: _userId)
+                    let _streakStatus = StreakTracker.shared.getStatus(userId: _userId)
+                    self.activeDays = _streakStatus.activeDays
                 }
                 else
                 {
@@ -294,76 +296,76 @@ final class HomeViewModel: ObservableObject
                 }
             }
 
-	            // calculates the current streak
-	            let _streak = StreakTracker.shared.getStreak(userId: Int(_userId))
+            // reads the shared streak status
+            let _streakStatus = StreakTracker.shared.getStatus(userId: Int(_userId), database: _database)
 
-	            // sums questions across supported modes
-	            let _quizTotalSQL =
-	                """
-	                SELECT SUM(questions_total)
-	                FROM quiz_sessions
-	                WHERE user_id = ? AND ended_at IS NOT NULL;
-	                """
+            // sums questions across supported modes
+            let _quizTotalSQL =
+                """
+                SELECT SUM(questions_total)
+                FROM quiz_sessions
+                WHERE user_id = ? AND ended_at IS NOT NULL;
+                """
 
-	            let _quizTotal = sumInt64(database: _database, sql: _quizTotalSQL, args: [_userId])
+            let _quizTotal = sumInt64(database: _database, sql: _quizTotalSQL, args: [_userId])
 
-	            let _frTotalSQL =
-	                """
-	                SELECT SUM(cards_reviewed)
-	                FROM flashcard_review_sessions
-	                WHERE user_id = ? AND ended_at IS NOT NULL;
-	                """
+            let _frTotalSQL =
+                """
+                SELECT SUM(cards_reviewed)
+                FROM flashcard_review_sessions
+                WHERE user_id = ? AND ended_at IS NOT NULL;
+                """
 
-	            let _frTotal = sumInt64(database: _database, sql: _frTotalSQL, args: [_userId])
+            let _frTotal = sumInt64(database: _database, sql: _frTotalSQL, args: [_userId])
 
-	            let _blocksTotalSQL =
-	                """
-	                SELECT SUM(questions_total)
-	                FROM blocks_sessions
-	                WHERE user_id = ? AND ended_at IS NOT NULL;
-	                """
+            let _blocksTotalSQL =
+                """
+                SELECT SUM(questions_total)
+                FROM blocks_sessions
+                WHERE user_id = ? AND ended_at IS NOT NULL;
+                """
 
-	            let _blocksTotal = sumInt64(database: _database, sql: _blocksTotalSQL, args: [_userId])
+            let _blocksTotal = sumInt64(database: _database, sql: _blocksTotalSQL, args: [_userId])
 
-	            let _ladderTotalSQL =
-	                """
-	                SELECT COUNT(1)
-	                FROM ladder_round_items i
-	                JOIN ladder_rounds r ON r.id = i.round_id
-	                JOIN ladder_sessions s ON s.id = r.session_id
-	                WHERE s.user_id = ? AND s.ended_at IS NOT NULL;
-	                """
+            let _ladderTotalSQL =
+                """
+                SELECT COUNT(1)
+                FROM ladder_round_items i
+                JOIN ladder_rounds r ON r.id = i.round_id
+                JOIN ladder_sessions s ON s.id = r.session_id
+                WHERE s.user_id = ? AND s.ended_at IS NOT NULL;
+                """
 
-	            let _ladderTotal = sumInt64(database: _database, sql: _ladderTotalSQL, args: [_userId])
+            let _ladderTotal = sumInt64(database: _database, sql: _ladderTotalSQL, args: [_userId])
 
-	            let _tttTotalSQL =
-	                """
-	                SELECT SUM(g.remediation_count)
-	                FROM ttt_games g
-	                JOIN ttt_sessions s ON s.id = g.session_id
-	                WHERE s.user_id = ? AND s.ended_at IS NOT NULL;
-	                """
+            let _tttTotalSQL =
+                """
+                SELECT SUM(g.remediation_count)
+                FROM ttt_games g
+                JOIN ttt_sessions s ON s.id = g.session_id
+                WHERE s.user_id = ? AND s.ended_at IS NOT NULL;
+                """
 
-	            let _tttTotal = sumInt64(database: _database, sql: _tttTotalSQL, args: [_userId])
+            let _tttTotal = sumInt64(database: _database, sql: _tttTotalSQL, args: [_userId])
 
-	            let _totalQuestions = _quizTotal + _frTotal + _blocksTotal + _ladderTotal + _tttTotal
+            let _totalQuestions = _quizTotal + _frTotal + _blocksTotal + _ladderTotal + _tttTotal
 
-                let _quizPlayTime = sumSessionPlayTime(database: _database, userId: _userId, tableName: "quiz_sessions")
-                let _frPlayTime = sumSessionPlayTime(database: _database, userId: _userId, tableName: "flashcard_review_sessions")
-                let _blocksPlayTime = sumSessionPlayTime(database: _database, userId: _userId, tableName: "blocks_sessions")
-                let _ladderPlayTime = sumSessionPlayTime(database: _database, userId: _userId, tableName: "ladder_sessions")
-                let _tttPlayTime = sumSessionPlayTime(database: _database, userId: _userId, tableName: "ttt_sessions")
+            let _quizPlayTime = sumSessionPlayTime(database: _database, userId: _userId, tableName: "quiz_sessions")
+            let _frPlayTime = sumSessionPlayTime(database: _database, userId: _userId, tableName: "flashcard_review_sessions")
+            let _blocksPlayTime = sumSessionPlayTime(database: _database, userId: _userId, tableName: "blocks_sessions")
+            let _ladderPlayTime = sumSessionPlayTime(database: _database, userId: _userId, tableName: "ladder_sessions")
+            let _tttPlayTime = sumSessionPlayTime(database: _database, userId: _userId, tableName: "ttt_sessions")
 
-                let _totalPlayTimeSeconds = _quizPlayTime + _frPlayTime + _blocksPlayTime + _ladderPlayTime + _tttPlayTime
+            let _totalPlayTimeSeconds = _quizPlayTime + _frPlayTime + _blocksPlayTime + _ladderPlayTime + _tttPlayTime
 
             let _dueTodayInt = Int(_dueToday)
             let _newCardsInt = Int(_newCards)
             let _totalQuestionsInt = Int(_totalQuestions)
             let _totalPlayTimeSecondsInt = Int(_totalPlayTimeSeconds)
-            let _activeDays = StreakTracker.shared.getActiveDays(userId: Int(_userId))
+            let _activeDays = _streakStatus.activeDays
 
             // returns a single snapshot of dashboard stats
-            return DashboardStats(dueToday: _dueTodayInt, newCards: _newCardsInt, streak: _streak, totalQuestions: _totalQuestionsInt, totalPlayTimeSeconds: _totalPlayTimeSecondsInt, activeDays: _activeDays)
+            return DashboardStats(dueToday: _dueTodayInt, newCards: _newCardsInt, streak: _streakStatus.visibleDays, hasDoneToday: _streakStatus.hasDoneToday, totalQuestions: _totalQuestionsInt, totalPlayTimeSeconds: _totalPlayTimeSecondsInt, activeDays: _activeDays)
         }
         catch
         {
@@ -983,6 +985,7 @@ struct DashboardStats
     let dueToday: Int
     let newCards: Int
     let streak: Int
+    let hasDoneToday: Bool
     let totalQuestions: Int
     let totalPlayTimeSeconds: Int
     let activeDays: Set<String>

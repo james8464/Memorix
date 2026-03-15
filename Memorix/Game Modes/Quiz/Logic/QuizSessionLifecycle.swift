@@ -357,7 +357,7 @@ extension QuizViewModel //OBJECTIVE GM-2.1
         showSummary = true
         showBasicSummary()
 
-        Sound.flashcardReviewComplete()
+        Sound.quizComplete()
     }
 
     // summary management

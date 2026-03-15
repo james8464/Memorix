@@ -1,10 +1,19 @@
 import SwiftUI
 
+// sheet mode used by temporary footer
+private enum TemporarySeederSheetMode
+{
+    case createInput
+    case progress
+}
+
 // footer mounted in sidebar for temporary demo seeding
 struct TemporaryDataSeederFooterView: SwiftUI.View
 {
     @StateObject private var _progressState = TemporarySeedProgressState()
-    @State private var _showProgressPopup = false
+    @State private var _showSheet: Bool = false
+    @State private var _sheetMode: TemporarySeederSheetMode = .createInput
+    @State private var _createRequest = TemporaryCreateSetsRequest()
 
     var body: some SwiftUI.View
     {
@@ -14,14 +23,14 @@ struct TemporaryDataSeederFooterView: SwiftUI.View
                 .font(.system(size: 11, weight: .semibold))
                 .foregroundStyle(AppColours.textOpacity70)
 
-            TemporaryDataSeederActionButton(title: TemporarySeedAction.createSetsAndFolders.title, subtitle: TemporarySeedAction.createSetsAndFolders.subtitle, systemImage: "folder.badge.plus", isDisabled: _progressState.isRunning)
+            TemporaryDataSeederActionButton(title: TemporarySeedAction.createSetsAndFolders.title, subtitle: "plans one folder and ai-generated sets from a description", systemImage: "folder.badge.plus", isDisabled: _progressState.isRunning)
             {
-                startAction(.createSetsAndFolders)
+                openCreateInput()
             }
 
             TemporaryDataSeederActionButton(title: TemporarySeedAction.populateStatistics.title, subtitle: TemporarySeedAction.populateStatistics.subtitle, systemImage: "chart.bar.doc.horizontal", isDisabled: _progressState.isRunning)
             {
-                startAction(.populateStatistics)
+                startStatisticsAction()
             }
         }
         .padding(12)
@@ -33,25 +42,73 @@ struct TemporaryDataSeederFooterView: SwiftUI.View
             ConcentricRectangle(corners: .concentric(minimum: 16), isUniform: true)
                 .stroke(AppColours.borderColor, lineWidth: 1)
         )
-        .sheet(isPresented: $_showProgressPopup)
+        .sheet(isPresented: $_showSheet)
         {
-            TemporaryDataSeederProgressView(state: _progressState)
+            if _sheetMode == .createInput
+            {
+                TemporaryCreateSetsInputView(request: $_createRequest, isRunning: _progressState.isRunning, onCancel:
+                {
+                    _showSheet = false
+                }, onCreate:
+                {
+                    startCreateAction()
+                })
+            }
+            else
+            {
+                TemporaryDataSeederProgressView(state: _progressState)
+            }
         }
     }
 
-    // starts selected action in popup
-    private func startAction(_ action: TemporarySeedAction)
+    // opens the setup sheet for custom creation
+    private func openCreateInput()
     {
         if _progressState.isRunning
         {
             return
         }
 
-        _showProgressPopup = true
+        _sheetMode = .createInput
+        _showSheet = true
+    }
+
+    // starts the create action from sheet input
+    private func startCreateAction()
+    {
+        if _progressState.isRunning
+        {
+            return
+        }
+
+        let _description = _createRequest.descriptionText.trimmingCharacters(in: .whitespacesAndNewlines)
+        if _description.isEmpty
+        {
+            return
+        }
+
+        _sheetMode = .progress
 
         Task
         {
-            await TemporaryDataSeederService.shared.run(action: action, progress: _progressState)
+            await TemporaryDataSeederService.shared.runCreateSetsAndFolders(description: _description, setCount: _createRequest.setCount, progress: _progressState)
+        }
+    }
+
+    // starts statistics seeding in the progress sheet
+    private func startStatisticsAction()
+    {
+        if _progressState.isRunning
+        {
+            return
+        }
+
+        _sheetMode = .progress
+        _showSheet = true
+
+        Task
+        {
+            await TemporaryDataSeederService.shared.run(action: .populateStatistics, progress: _progressState)
         }
     }
 }
@@ -69,26 +126,26 @@ private struct TemporaryDataSeederActionButton: SwiftUI.View
     {
         Button(action: action)
         {
-            HStack(spacing: 8)
+            VStack(alignment: .leading, spacing: 2)
             {
-                Image(systemName: systemImage)
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(AppColours.textOpacity70)
+                HStack(spacing: 8)
+                {
+                    Image(systemName: systemImage)
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(AppColours.textOpacity70)
 
-                Text(title)
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(AppColours.primaryText)
+                    Text(title)
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(AppColours.primaryText)
 
-                Spacer()
-            }
-            VStack(alignment: .leading, spacing: 0)
-            {
+                    Spacer()
+                }
+
                 Text(subtitle)
                     .font(.system(size: 10, weight: .regular))
                     .foregroundStyle(AppColours.textOpacity70)
+                    .padding(.leading, 19)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.top, 2)
             .padding(.horizontal, 10)
             .padding(.vertical, 8)
             .background(
@@ -103,6 +160,167 @@ private struct TemporaryDataSeederActionButton: SwiftUI.View
         .buttonStyle(.plain)
         .disabled(isDisabled)
         .opacity(isDisabled ? 0.55 : 1.0)
+    }
+}
+
+// setup popup used before custom generation starts
+private struct TemporaryCreateSetsInputView: SwiftUI.View
+{
+    @Binding var request: TemporaryCreateSetsRequest
+    let isRunning: Bool
+    let onCancel: () -> Void
+    let onCreate: () -> Void
+
+    var body: some SwiftUI.View
+    {
+        VStack(alignment: .leading, spacing: 18)
+        {
+            HStack(alignment: .center)
+            {
+                VStack(alignment: .leading, spacing: 4)
+                {
+                    Text("Create sets + folders")
+                        .font(.title3.weight(.semibold))
+                        .foregroundStyle(AppColours.primaryText)
+
+                    Text("Describe one study topic and choose how many sets should be made inside one ai-named folder")
+                        .font(.footnote)
+                        .foregroundStyle(AppColours.textOpacity70)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+
+                Spacer()
+            }
+
+            VStack(alignment: .leading, spacing: 8)
+            {
+                Text("Description")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(AppColours.textOpacity70)
+
+                ZStack(alignment: .topLeading)
+                {
+                    if trimmedDescription.isEmpty
+                    {
+                        Text("eg a-level computer science on databases, sql, normalisation, and exam-style recall")
+                            .font(.system(size: 13))
+                            .foregroundStyle(AppColours.textOpacity70)
+                            .padding(.horizontal, 14)
+                            .padding(.vertical, 12)
+                    }
+
+                    TextEditor(text: $request.descriptionText)
+                        .font(.system(size: 13))
+                        .scrollContentBackground(.hidden)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 8)
+                        .background(Color.clear)
+                }
+                .frame(height: 140)
+                .background(
+                    ConcentricRectangle(corners: .concentric(minimum: 18), isUniform: true)
+                        .fill(AppColours.cardBackgroundLight)
+                )
+                .overlay(
+                    ConcentricRectangle(corners: .concentric(minimum: 18), isUniform: true)
+                        .stroke(AppColours.borderColor, lineWidth: 1)
+                )
+            }
+
+            VStack(alignment: .leading, spacing: 8)
+            {
+                Text("Number of sets")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(AppColours.textOpacity70)
+
+                HStack
+                {
+                    Stepper(value: $request.setCount, in: 1...10)
+                    {
+                        Text("\(request.setCount) set\(request.setCount == 1 ? "" : "s")")
+                            .font(.system(size: 14, weight: .semibold))
+                            .foregroundStyle(AppColours.primaryText)
+                    }
+
+                    Spacer()
+                }
+                .padding(.horizontal, 14)
+                .padding(.vertical, 12)
+                .background(
+                    ConcentricRectangle(corners: .concentric(minimum: 18), isUniform: true)
+                        .fill(AppColours.cardBackgroundLight)
+                )
+                .overlay(
+                    ConcentricRectangle(corners: .concentric(minimum: 18), isUniform: true)
+                        .stroke(AppColours.borderColor, lineWidth: 1)
+                )
+            }
+
+            Text("The ai will choose one folder name, then create only those sets in that folder")
+                .font(.footnote)
+                .foregroundStyle(AppColours.textOpacity70)
+
+            HStack(spacing: 12)
+            {
+                Button("Cancel")
+                {
+                    onCancel()
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(AppColours.textOpacity90)
+                .padding(.horizontal, 14)
+                .padding(.vertical, 10)
+                .background(
+                    ConcentricRectangle(corners: .concentric(minimum: 16), isUniform: true)
+                        .fill(AppColours.cardBackgroundLight)
+                )
+                .overlay(
+                    ConcentricRectangle(corners: .concentric(minimum: 16), isUniform: true)
+                        .stroke(AppColours.borderColor, lineWidth: 1)
+                )
+                .keyboardShortcut(.cancelAction)
+                .disabled(isRunning)
+
+                Spacer()
+
+                Button("Create")
+                {
+                    onCreate()
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(Color.white)
+                .padding(.horizontal, 16)
+                .padding(.vertical, 10)
+                .background(
+                    ConcentricRectangle(corners: .concentric(minimum: 16), isUniform: true)
+                        .fill(canCreate ? AppColours.accentColor : AppColours.cardBackgroundStrong)
+                )
+                .keyboardShortcut(.defaultAction)
+                .disabled(!canCreate || isRunning)
+            }
+        }
+        .padding(20)
+        .frame(width: 560)
+        .background(
+            ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)
+                .fill(AppColours.popupBackground)
+        )
+        .overlay(
+            ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)
+                .stroke(AppColours.borderColor, lineWidth: 1)
+        )
+    }
+
+    // checks if the description has useful input
+    private var canCreate: Bool
+    {
+        return !trimmedDescription.isEmpty
+    }
+
+    // trims the description for validation
+    private var trimmedDescription: String
+    {
+        return request.descriptionText.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 }
 

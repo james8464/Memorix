@@ -88,6 +88,13 @@ struct TemporaryRunSummary
     var warnings: [String] = []
 }
 
+// input used when creating one custom folder
+struct TemporaryCreateSetsRequest
+{
+    var descriptionText: String = ""
+    var setCount: Int = 4
+}
+
 @MainActor
 final class TemporarySeedProgressState: ObservableObject
 {

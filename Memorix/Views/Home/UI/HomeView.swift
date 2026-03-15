@@ -1,4 +1,4 @@
-
+// humanised
 import Foundation
 import SwiftUI
 
@@ -370,7 +370,8 @@ struct HomeView: View //OBJECTIVE ST-4.1
                 }
                 label:
                 {
-                    statPill(title: "Streak", value: stats.streak > 0 ? "\(stats.streak)d" : "0d", icon: "flame.fill", color: stats.streak > 0 ? .red : AppColours.textOpacity60)
+                    let _streakColour: Color = stats.streak > 0 && stats.hasDoneToday ? .orange : AppColours.textOpacity60
+                    statPill(title: "Streak", value: stats.streak > 0 ? "\(stats.streak)d" : "0d", icon: "flame.fill", color: _streakColour)
                 }
                 .buttonStyle(.plain)
             }
@@ -420,7 +421,7 @@ struct HomeView: View //OBJECTIVE ST-4.1
                 }
                 label:
                 {
-                    streakWidget(days: stats.streak)
+                    streakWidget(days: stats.streak, hasDoneToday: stats.hasDoneToday)
                 }
                 .buttonStyle(.plain)
 
@@ -453,7 +454,7 @@ struct HomeView: View //OBJECTIVE ST-4.1
         }
         .sheet(isPresented: $showStreakDetail)
         {
-            StreakDetailView(activeDays: vm.activeDays, streak: stats.streak, totalPlayTimeSeconds: stats.totalPlayTimeSeconds)
+            StreakDetailView(activeDays: vm.activeDays, streak: stats.streak, hasDoneToday: stats.hasDoneToday, totalPlayTimeSeconds: stats.totalPlayTimeSeconds)
         }
         .sheet(isPresented: $showQuestionsDetail)
         {
@@ -472,13 +473,15 @@ struct HomeView: View //OBJECTIVE ST-4.1
     }
     
     
-    private func streakWidget(days: Int) -> some View
+    private func streakWidget(days: Int, hasDoneToday: Bool) -> some View
     {
-        VStack(spacing: 20)
+        let _streakColour: Color = days > 0 && hasDoneToday ? .orange : AppColours.textOpacity60
+
+        return VStack(spacing: 20)
         {
             Image(systemName: "flame.fill")
                 .font(.system(size: 44, weight: .bold))
-                .foregroundStyle(days > 0 ? .red : AppColours.textOpacity60)
+                .foregroundStyle(_streakColour)
             
             VStack(spacing: 8)
             {
