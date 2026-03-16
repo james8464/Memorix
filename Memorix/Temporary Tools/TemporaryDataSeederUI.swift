@@ -1,19 +1,24 @@
 import SwiftUI
+import SQLite
 
 // sheet mode used by temporary footer
 private enum TemporarySeederSheetMode
 {
     case createInput
+    case streakReminderInput
     case progress
 }
 
 // footer mounted in sidebar for temporary demo seeding
 struct TemporaryDataSeederFooterView: SwiftUI.View
 {
+    @AppStorage("showTemporaryStreakReminderButton") private var _showTemporaryStreakReminderButton: Bool = false
+    @AppStorage("showTemporaryDataSeederButtons") private var _showTemporaryDataSeederButtons: Bool = true
     @StateObject private var _progressState = TemporarySeedProgressState()
     @State private var _showSheet: Bool = false
     @State private var _sheetMode: TemporarySeederSheetMode = .createInput
     @State private var _createRequest = TemporaryCreateSetsRequest()
+    @State private var _temporaryStreakReminderTime: Date = Date()
 
     var body: some SwiftUI.View
     {
@@ -23,14 +28,28 @@ struct TemporaryDataSeederFooterView: SwiftUI.View
                 .font(.system(size: 11, weight: .semibold))
                 .foregroundStyle(AppColours.textOpacity70)
 
-            TemporaryDataSeederActionButton(title: TemporarySeedAction.createSetsAndFolders.title, subtitle: "plans one folder and ai-generated sets from a description", systemImage: "folder.badge.plus", isDisabled: _progressState.isRunning)
+            if _showTemporaryDataSeederButtons
             {
-                openCreateInput()
+                TemporaryDataSeederActionButton(title: TemporarySeedAction.createSetsAndFolders.title, subtitle: "plans one folder and ai-generated sets from a description", systemImage: "folder.badge.plus", isDisabled: _progressState.isRunning)
+                {
+                    openCreateInput()
+                }
             }
 
-            TemporaryDataSeederActionButton(title: TemporarySeedAction.populateStatistics.title, subtitle: TemporarySeedAction.populateStatistics.subtitle, systemImage: "chart.bar.doc.horizontal", isDisabled: _progressState.isRunning)
+            if _showTemporaryDataSeederButtons
             {
-                startStatisticsAction()
+                TemporaryDataSeederActionButton(title: TemporarySeedAction.populateStatistics.title, subtitle: TemporarySeedAction.populateStatistics.subtitle, systemImage: "chart.bar.doc.horizontal", isDisabled: _progressState.isRunning)
+                {
+                    startStatisticsAction()
+                }
+            }
+
+            if _showTemporaryStreakReminderButton
+            {
+                TemporaryDataSeederActionButton(title: "Streak reminder time", subtitle: temporaryStreakReminderSubtitle, systemImage: "bell.badge", isDisabled: _progressState.isRunning)
+                {
+                    openStreakReminderInput()
+                }
             }
         }
         .padding(12)
@@ -54,6 +73,16 @@ struct TemporaryDataSeederFooterView: SwiftUI.View
                     startCreateAction()
                 })
             }
+            else if _sheetMode == .streakReminderInput
+            {
+                TemporaryStreakReminderInputView(selectedTime: $_temporaryStreakReminderTime, onCancel:
+                {
+                    _showSheet = false
+                }, onSave:
+                {
+                    saveTemporaryStreakReminderTime()
+                })
+            }
             else
             {
                 TemporaryDataSeederProgressView(state: _progressState)
@@ -70,6 +99,19 @@ struct TemporaryDataSeederFooterView: SwiftUI.View
         }
 
         _sheetMode = .createInput
+        _showSheet = true
+    }
+
+    // opens the temporary streak reminder editor
+    private func openStreakReminderInput()
+    {
+        if _progressState.isRunning
+        {
+            return
+        }
+
+        _temporaryStreakReminderTime = loadTemporaryStreakReminderTime()
+        _sheetMode = .streakReminderInput
         _showSheet = true
     }
 
@@ -110,6 +152,99 @@ struct TemporaryDataSeederFooterView: SwiftUI.View
         {
             await TemporaryDataSeederService.shared.run(action: .populateStatistics, progress: _progressState)
         }
+    }
+
+    // saves the temporary streak reminder time
+    private func saveTemporaryStreakReminderTime()
+    {
+        let _calendar = Calendar.current
+        let _components = _calendar.dateComponents([.hour, .minute], from: _temporaryStreakReminderTime)
+        let _hour = _components.hour ?? 20
+        let _minute = _components.minute ?? 0
+
+        UserDefaults.standard.set(_hour, forKey: "temporaryStreakReminderHour")
+        UserDefaults.standard.set(_minute, forKey: "temporaryStreakReminderMinute")
+
+        refreshNotificationSchedule()
+        _showSheet = false
+    }
+
+    // reads the stored temporary streak reminder time
+    private func loadTemporaryStreakReminderTime() -> Date
+    {
+        let _defaults = UserDefaults.standard
+        let _hour: Int
+        if _defaults.object(forKey: "temporaryStreakReminderHour") != nil
+        {
+            _hour = _defaults.integer(forKey: "temporaryStreakReminderHour")
+        }
+        else
+        {
+            _hour = 20
+        }
+
+        let _minute: Int
+        if _defaults.object(forKey: "temporaryStreakReminderMinute") != nil
+        {
+            _minute = _defaults.integer(forKey: "temporaryStreakReminderMinute")
+        }
+        else
+        {
+            _minute = 0
+        }
+
+        let _today = Date()
+        let _calendar = Calendar.current
+        let _baseComponents = _calendar.dateComponents([.year, .month, .day], from: _today)
+        let _timeComponents = DateComponents(year: _baseComponents.year, month: _baseComponents.month, day: _baseComponents.day, hour: _hour, minute: _minute)
+        if let _date = _calendar.date(from: _timeComponents)
+        {
+            return _date
+        }
+
+        return _today
+    }
+
+    // refreshes notification scheduling after a change
+    private func refreshNotificationSchedule()
+    {
+        guard let _username = UserSession.currentUsername
+        else
+        {
+            return
+        }
+
+        do
+        {
+            _ = try DatabaseManager.checkIfDatabaseExists()
+        }
+        catch
+        {
+            return
+        }
+
+        guard let _database = try? Connection(DatabaseManager.databaseURL.path)
+        else
+        {
+            return
+        }
+
+        guard let _userId = SetPersistence.databaseUserId(for: _username, database: _database)
+        else
+        {
+            return
+        }
+
+        let _settings = UserSettingsManager.shared.settings
+        NotificationScheduler.shared.updateScheduledNotifications(settings: _settings, userId: _userId)
+    }
+
+    // shows the current temporary streak reminder time
+    private var temporaryStreakReminderSubtitle: String
+    {
+        let _formatter = DateFormatter()
+        _formatter.dateFormat = "HH:mm"
+        return "temporary reminder time: \(_formatter.string(from: loadTemporaryStreakReminderTime()))"
     }
 }
 
@@ -166,7 +301,7 @@ private struct TemporaryDataSeederActionButton: SwiftUI.View
 // setup popup used before custom generation starts
 private struct TemporaryCreateSetsInputView: SwiftUI.View
 {
-    @Binding var request: TemporaryCreateSetsRequest
+    @SwiftUI.Binding var request: TemporaryCreateSetsRequest
     let isRunning: Bool
     let onCancel: () -> Void
     let onCreate: () -> Void
@@ -321,6 +456,113 @@ private struct TemporaryCreateSetsInputView: SwiftUI.View
     private var trimmedDescription: String
     {
         return request.descriptionText.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+}
+
+// popup used for the temporary streak reminder time
+private struct TemporaryStreakReminderInputView: SwiftUI.View
+{
+    @SwiftUI.Binding var selectedTime: Date
+    let onCancel: () -> Void
+    let onSave: () -> Void
+
+    var body: some SwiftUI.View
+    {
+        VStack(alignment: .leading, spacing: 18)
+        {
+            HStack(alignment: .center)
+            {
+                VStack(alignment: .leading, spacing: 4)
+                {
+                    Text("Streak reminder time")
+                        .font(.title3.weight(.semibold))
+                        .foregroundStyle(AppColours.primaryText)
+
+                    Text("Temporary test control for screen recording")
+                        .font(.footnote)
+                        .foregroundStyle(AppColours.textOpacity70)
+                }
+
+                Spacer()
+            }
+
+            VStack(alignment: .leading, spacing: 8)
+            {
+                Text("Reminder time")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(AppColours.textOpacity70)
+
+                HStack
+                {
+                    DatePicker("", selection: $selectedTime, displayedComponents: .hourAndMinute)
+                        .labelsHidden()
+                        .datePickerStyle(.field)
+
+                    Spacer()
+                }
+                .padding(.horizontal, 14)
+                .padding(.vertical, 12)
+                .background(
+                    ConcentricRectangle(corners: .concentric(minimum: 18), isUniform: true)
+                        .fill(AppColours.cardBackgroundLight)
+                )
+                .overlay(
+                    ConcentricRectangle(corners: .concentric(minimum: 18), isUniform: true)
+                        .stroke(AppColours.borderColor, lineWidth: 1)
+                )
+            }
+
+            Text("Streak reminders still need to be enabled in settings for this time to be used")
+                .font(.footnote)
+                .foregroundStyle(AppColours.textOpacity70)
+
+            HStack(spacing: 12)
+            {
+                Button("Cancel")
+                {
+                    onCancel()
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(AppColours.textOpacity90)
+                .padding(.horizontal, 14)
+                .padding(.vertical, 10)
+                .background(
+                    ConcentricRectangle(corners: .concentric(minimum: 16), isUniform: true)
+                        .fill(AppColours.cardBackgroundLight)
+                )
+                .overlay(
+                    ConcentricRectangle(corners: .concentric(minimum: 16), isUniform: true)
+                        .stroke(AppColours.borderColor, lineWidth: 1)
+                )
+                .keyboardShortcut(.cancelAction)
+
+                Spacer()
+
+                Button("Save")
+                {
+                    onSave()
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(Color.white)
+                .padding(.horizontal, 16)
+                .padding(.vertical, 10)
+                .background(
+                    ConcentricRectangle(corners: .concentric(minimum: 16), isUniform: true)
+                        .fill(AppColours.accentColor)
+                )
+                .keyboardShortcut(.defaultAction)
+            }
+        }
+        .padding(20)
+        .frame(width: 460)
+        .background(
+            ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)
+                .fill(AppColours.popupBackground)
+        )
+        .overlay(
+            ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)
+                .stroke(AppColours.borderColor, lineWidth: 1)
+        )
     }
 }
 

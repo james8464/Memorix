@@ -6,6 +6,7 @@ import UserNotifications
 struct MemorixApp: App //OBJECTIVE UA-2.3
 {
     @ObservedObject private var settingsManager = UserSettingsManager.shared
+    @AppStorage("showTemporaryStreakReminderButton") private var _showTemporaryStreakReminderButton: Bool = false
     @AppStorage("showTemporaryDataSeederButtons") private var _showTemporaryDataSeederButtons: Bool = true
 
     init()
@@ -114,6 +115,9 @@ struct MemorixApp: App //OBJECTIVE UA-2.3
                 .keyboardShortcut("5", modifiers: .command)
 
                 Divider()
+
+                Toggle("Show Streak Reminder Test", isOn: $_showTemporaryStreakReminderButton)
+                    .keyboardShortcut("8", modifiers: .command)
 
                 Toggle("Show Demo Tools", isOn: $_showTemporaryDataSeederButtons)
                     .keyboardShortcut("9", modifiers: .command)

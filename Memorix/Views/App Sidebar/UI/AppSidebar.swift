@@ -95,6 +95,7 @@ extension SwiftUI.View
 struct AppSidebar: SwiftUI.View //OBJECTIVE FS-2.1
 {
     @Binding var selectedSection: HomeSection
+    @AppStorage("showTemporaryStreakReminderButton") private var _showTemporaryStreakReminderButton: Bool = false
     @AppStorage("showTemporaryDataSeederButtons") private var _showTemporaryDataSeederButtons: Bool = true
     
     var body: some SwiftUI.View
@@ -125,7 +126,7 @@ struct AppSidebar: SwiftUI.View //OBJECTIVE FS-2.1
         .frame(minWidth: 220, maxWidth: 300)
         .safeAreaInset(edge: .bottom)
         {
-            if _showTemporaryDataSeederButtons
+            if _showTemporaryDataSeederButtons || _showTemporaryStreakReminderButton
             {
                 TemporaryDataSeederFooterView()
                     .padding(.horizontal, 10)

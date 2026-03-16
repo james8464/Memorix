@@ -145,6 +145,8 @@ final class NotificationScheduler {
 
 
     private let notificationCentre = UNUserNotificationCenter.current()
+    private let temporaryStreakReminderHourKey = "temporaryStreakReminderHour"
+    private let temporaryStreakReminderMinuteKey = "temporaryStreakReminderMinute"
     private var notificationCounts: [String: Int] = [:]
     private let countsKey = "com.memorix.notificationCounts"
     private var messageCache: [String: [String]] = [:]
@@ -372,6 +374,31 @@ final class NotificationScheduler {
         }
     }
 
+    // reads the temporary streak reminder time
+    private func streakReminderTimeComponents() -> DateComponents
+    {
+        let _defaults = UserDefaults.standard
+        let _storedHour = _defaults.integer(forKey: temporaryStreakReminderHourKey)
+        let _storedMinute = _defaults.integer(forKey: temporaryStreakReminderMinuteKey)
+
+        var _hour = 20
+        if _defaults.object(forKey: temporaryStreakReminderHourKey) != nil
+        {
+            _hour = min(max(_storedHour, 0), 23)
+        }
+
+        var _minute = 0
+        if _defaults.object(forKey: temporaryStreakReminderMinuteKey) != nil
+        {
+            _minute = min(max(_storedMinute, 0), 59)
+        }
+
+        var _dateComponents = DateComponents()
+        _dateComponents.hour = _hour
+        _dateComponents.minute = _minute
+        return _dateComponents
+    }
+
     // processes schedule streak reminders
     private func scheduleStreakReminders(userId: Int) { //OBJECTIVE SK-2.1, SK-2.2
         guard let rememberedUsername = LoginPersistence.shared.rememberedUsername,
@@ -384,9 +411,7 @@ final class NotificationScheduler {
         if !(currentUsername == rememberedUsername) {return}
         if !(StreakTracker.shared.getStreak(userId: userId) > 0) {return}
 
-        var dateComponents = DateComponents()
-        dateComponents.hour = 20
-        dateComponents.minute = 0
+        let dateComponents = streakReminderTimeComponents()
 
         let trigger = UNCalendarNotificationTrigger(dateMatching: dateComponents, repeats: true)
 
