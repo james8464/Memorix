@@ -41,29 +41,33 @@ final class ForgotPasswordViewModel: ObservableObject
             return
         }
 
-        guard let _userData = DatabaseOperations.getUserByUsername(_trimmedUser),
-              let _storedRecoveryCodeHash = _userData.recoveryCodeHash,
-              !_storedRecoveryCodeHash.isEmpty
-        else
+        let _userData = DatabaseOperations.getUserByUsername(_trimmedUser)
+        if let _userData = _userData
         {
-            errorMessage = "Invalid username or recovery code"
-            Sound.error()
-            showError = true
-            return
+            if let _storedRecoveryCodeHash = _userData.recoveryCodeHash
+            {
+                if !_storedRecoveryCodeHash.isEmpty
+                {
+                    if !PasswordHash.verify(password: _recoveryCodeDigits, stored: _storedRecoveryCodeHash)
+                    {
+                        errorMessage = "Invalid username or recovery code"
+                        Sound.error()
+                        showError = true
+                        return
+                    }
+
+                    username = _trimmedUser
+                    recoveryCode = formatRecoveryCode(codeDigits: _recoveryCodeDigits)
+                    usernameVerified = true
+                    Sound.success()
+                    return
+                }
+            }
         }
 
-        if !PasswordHash.verify(password: _recoveryCodeDigits, stored: _storedRecoveryCodeHash)
-        {
-            errorMessage = "Invalid username or recovery code"
-            Sound.error()
-            showError = true
-            return
-        }
-
-        username = _trimmedUser
-        recoveryCode = formatRecoveryCode(codeDigits: _recoveryCodeDigits)
-        usernameVerified = true
-        Sound.success()
+        errorMessage = "Invalid username or recovery code"
+        Sound.error()
+        showError = true
     }
 
     // updates password validation

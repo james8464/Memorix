@@ -356,17 +356,17 @@ public final class SearchIndex
         return _path
     }
 
-    // calculates node depths from the root
+    // calculates node depths from the root. uses breadth first search
     private func getDepths(userId: Int32) throws -> [Int64: Int]
     {
         // selects root folder nodes for the user
         let _rootsSQL =
             """
-            SELECT n.id
-            FROM search_nodes n
-            WHERE n.user_id=? AND n.type='folder' AND NOT EXISTS ( SELECT 1
-            FROM search_edges e
-            WHERE e.child_id = n.id );
+                SELECT n.id
+                FROM search_nodes n
+                WHERE n.user_id=? AND n.type='folder' AND NOT EXISTS ( SELECT 1
+                FROM search_edges e
+                WHERE e.child_id = n.id );
             """
 
         // prepares the query. means that invalid SQL is caught early

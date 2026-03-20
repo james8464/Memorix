@@ -212,6 +212,24 @@ class FlashcardLLMGenerator //OBJECTIVE FC-3.5
         }
     }
 
+    // gets the folder used for the downloaded llm
+    func downloadedModelFolderURL() -> URL
+    {
+        return modelConfiguration.modelDirectory(hub: defaultHubApi)
+    }
+
+    // deletes the downloaded llm files
+    func deleteDownloadedModelFiles() throws
+    {
+        unloadModel()
+
+        let _folderURL = downloadedModelFolderURL()
+        if FileManager.default.fileExists(atPath: _folderURL.path)
+        {
+            try FileManager.default.removeItem(at: _folderURL)
+        }
+    }
+
     // extract flashcards from json response
     private func parseFlashcardJSON(_ response: String) throws -> [(String, String)]
     {

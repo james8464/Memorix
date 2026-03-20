@@ -35,7 +35,7 @@ func commitBlocksAnsweredQuestions(answeredQuestions: [(question: Flashcard, isC
 
         let _evaluation = Evaluation(score: _score)
 
-        if let _flashcardId = ensureBlocksFlashcardId(question: _question, database: _database, setId: _setId)
+        if let _flashcardId = findOrCreateBlocksFlashcard(question: _question, setId: _setId, database: _database)
         {
             scheduler.updateProgress(database: _database, for: Int(_flashcardId), userId: _userId, evaluation: _evaluation)
         }

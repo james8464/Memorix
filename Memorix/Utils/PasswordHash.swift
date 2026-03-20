@@ -9,10 +9,10 @@ public struct PasswordHash
     // makes salted hash text
     public static func hash(password: String) -> String //OBJECTIVE UA-1.4, UA-3.4, FS-3.6
     {
-        // gets a new random salt
-        let _saltBytesData: Data = getSaltData()
+        
+        let _saltBytesData: Data = getSaltData() // gets random salt
 
-        // hashes password with that salt
+        // hashes password with the salt
         let _saltedPasswordHashHex: String = hashHex(password: password, saltData: _saltBytesData)
 
         // stores as base64Salt:hexHash
@@ -20,13 +20,13 @@ public struct PasswordHash
         return _saltBase64Text + String(separatorCharacter) + _saltedPasswordHashHex
     }
 
-    // checks if password matches salted hash thats stored
+    // does password match salted hash
     public static func verify(password: String, stored: String) -> Bool //OBJECTIVE UA-2.1, FS-3.5
     {
         // reads split parts from stored hash text
         let _storedParts: [Substring] = stored.split(separator: separatorCharacter, maxSplits: 1, omittingEmptySubsequences: false)
 
-        // extracts stored salt and hash text
+        // gets the stored salt and hash text
         let _storedSaltBase64Text: String
         if _storedParts.isEmpty
         {
@@ -58,9 +58,9 @@ public struct PasswordHash
             _storedSaltData = Data()
         }
 
-        // recalculates hash and compares to stored hash
-        let _recomputedHashHex: String = hashHex(password: password, saltData: _storedSaltData)
-        return _storedHashHex == _recomputedHashHex
+        // recalculates hash and compares to stored hash like asymmetric encryption kinda crazy
+        let hashHex2: String = hashHex(password: password, saltData: _storedSaltData)
+        return _storedHashHex == hashHex2
     }
 
     // generates random bytes for salt
@@ -71,18 +71,18 @@ public struct PasswordHash
         return Data(_randomSaltBytes)
     }
 
-    // makes lowercase hex hash from salt + password
+    // makes hex hash from salt et password
     private static func hashHex(password: String, saltData: Data) -> String
     {
-        var _saltedPasswordData: Data = Data()
-        _saltedPasswordData.append(saltData)
-        _saltedPasswordData.append(contentsOf: Array(password.utf8))
+        var _saltedPassword: Data = Data()
+        _saltedPassword.append(saltData)
+        _saltedPassword.append(contentsOf: Array(password.utf8))
 
-        let _hashDigest: SHA256.Digest = SHA256.hash(data: _saltedPasswordData)
+        let _hashDigest: SHA256.Digest = SHA256.hash(data: _saltedPassword)
         return digestToHexString(_hashDigest)
     }
 
-    // converts digest bytes into hex text
+    // converts digest bytes to hex text
     private static func digestToHexString(_ digest: SHA256.Digest) -> String
     {
         var _hexString: String = ""

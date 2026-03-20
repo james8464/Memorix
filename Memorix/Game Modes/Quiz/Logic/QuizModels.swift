@@ -50,6 +50,12 @@ class QuizSession: GameSession
     }
 }
 
+// quiz entry point
+func startQuiz(session: QuizSession, onBack: (() -> Void)? = nil, onDone: @escaping () -> Void) -> some SwiftUI.View
+{
+    QuizView(session: session, onBack: onBack, onDone: onDone)
+}
+
 
 // holds the quiz summary values for the results sheet at the end
 struct QuizSummary

@@ -6,6 +6,7 @@ import UserNotifications
 struct MemorixApp: App //OBJECTIVE UA-2.3
 {
     @ObservedObject private var settingsManager = UserSettingsManager.shared
+    @AppStorage("showTemporaryLLMDeleteButton") private var _showTemporaryLLMDeleteButton: Bool = false
     @AppStorage("showTemporaryStreakReminderButton") private var _showTemporaryStreakReminderButton: Bool = false
     @AppStorage("showTemporaryDataSeederButtons") private var _showTemporaryDataSeederButtons: Bool = true
 
@@ -115,6 +116,9 @@ struct MemorixApp: App //OBJECTIVE UA-2.3
                 .keyboardShortcut("5", modifiers: .command)
 
                 Divider()
+
+                Toggle("Show LLM Delete Test", isOn: $_showTemporaryLLMDeleteButton)
+                    .keyboardShortcut("7", modifiers: .command)
 
                 Toggle("Show Streak Reminder Test", isOn: $_showTemporaryStreakReminderButton)
                     .keyboardShortcut("8", modifiers: .command)

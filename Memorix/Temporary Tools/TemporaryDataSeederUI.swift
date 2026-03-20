@@ -5,6 +5,7 @@ import SQLite
 private enum TemporarySeederSheetMode
 {
     case createInput
+    case deleteLLMInput
     case streakReminderInput
     case progress
 }
@@ -12,6 +13,7 @@ private enum TemporarySeederSheetMode
 // footer mounted in sidebar for temporary demo seeding
 struct TemporaryDataSeederFooterView: SwiftUI.View
 {
+    @AppStorage("showTemporaryLLMDeleteButton") private var _showTemporaryLLMDeleteButton: Bool = false
     @AppStorage("showTemporaryStreakReminderButton") private var _showTemporaryStreakReminderButton: Bool = false
     @AppStorage("showTemporaryDataSeederButtons") private var _showTemporaryDataSeederButtons: Bool = true
     @StateObject private var _progressState = TemporarySeedProgressState()
@@ -19,6 +21,7 @@ struct TemporaryDataSeederFooterView: SwiftUI.View
     @State private var _sheetMode: TemporarySeederSheetMode = .createInput
     @State private var _createRequest = TemporaryCreateSetsRequest()
     @State private var _temporaryStreakReminderTime: Date = Date()
+    @State private var _llmDeleteStatusText: String = ""
 
     var body: some SwiftUI.View
     {
@@ -51,6 +54,14 @@ struct TemporaryDataSeederFooterView: SwiftUI.View
                     openStreakReminderInput()
                 }
             }
+
+            if _showTemporaryLLMDeleteButton
+            {
+                TemporaryDataSeederActionButton(title: "Delete local llm", subtitle: "removes the downloaded llm folder for testing", systemImage: "trash", isDisabled: _progressState.isRunning)
+                {
+                    openDeleteLLMInput()
+                }
+            }
         }
         .padding(12)
         .background(
@@ -71,6 +82,16 @@ struct TemporaryDataSeederFooterView: SwiftUI.View
                 }, onCreate:
                 {
                     startCreateAction()
+                })
+            }
+            else if _sheetMode == .deleteLLMInput
+            {
+                TemporaryDeleteLLMView(modelFolderPath: FlashcardLLMGenerator.shared.downloadedModelFolderURL().path, statusText: _llmDeleteStatusText, onCancel:
+                {
+                    _showSheet = false
+                }, onDelete:
+                {
+                    deleteDownloadedLLMFiles()
                 })
             }
             else if _sheetMode == .streakReminderInput
@@ -99,6 +120,19 @@ struct TemporaryDataSeederFooterView: SwiftUI.View
         }
 
         _sheetMode = .createInput
+        _showSheet = true
+    }
+
+    // opens the temporary llm delete sheet
+    private func openDeleteLLMInput()
+    {
+        if _progressState.isRunning
+        {
+            return
+        }
+
+        _llmDeleteStatusText = ""
+        _sheetMode = .deleteLLMInput
         _showSheet = true
     }
 
@@ -167,6 +201,27 @@ struct TemporaryDataSeederFooterView: SwiftUI.View
 
         refreshNotificationSchedule()
         _showSheet = false
+    }
+
+    // deletes the downloaded llm folder
+    private func deleteDownloadedLLMFiles()
+    {
+        let _folderURL = FlashcardLLMGenerator.shared.downloadedModelFolderURL()
+        if !FileManager.default.fileExists(atPath: _folderURL.path)
+        {
+            _llmDeleteStatusText = "folder not found"
+            return
+        }
+
+        do
+        {
+            try FlashcardLLMGenerator.shared.deleteDownloadedModelFiles()
+            _showSheet = false
+        }
+        catch
+        {
+            _llmDeleteStatusText = "could not delete folder"
+        }
     }
 
     // reads the stored temporary streak reminder time
@@ -456,6 +511,118 @@ private struct TemporaryCreateSetsInputView: SwiftUI.View
     private var trimmedDescription: String
     {
         return request.descriptionText.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+}
+
+// popup used for deleting downloaded llm files
+private struct TemporaryDeleteLLMView: SwiftUI.View
+{
+    let modelFolderPath: String
+    let statusText: String
+    let onCancel: () -> Void
+    let onDelete: () -> Void
+
+    var body: some SwiftUI.View
+    {
+        VStack(alignment: .leading, spacing: 18)
+        {
+            HStack(alignment: .center)
+            {
+                VStack(alignment: .leading, spacing: 4)
+                {
+                    Text("Delete local llm")
+                        .font(.title3.weight(.semibold))
+                        .foregroundStyle(AppColours.primaryText)
+
+                    Text("Temporary test control for downloading the model again")
+                        .font(.footnote)
+                        .foregroundStyle(AppColours.textOpacity70)
+                }
+
+                Spacer()
+            }
+
+            VStack(alignment: .leading, spacing: 8)
+            {
+                Text("Model folder")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(AppColours.textOpacity70)
+
+                Text(modelFolderPath)
+                    .font(.system(size: 12, weight: .regular, design: .monospaced))
+                    .foregroundStyle(AppColours.primaryText)
+                    .textSelection(.enabled)
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 12)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(
+                        ConcentricRectangle(corners: .concentric(minimum: 18), isUniform: true)
+                            .fill(AppColours.cardBackgroundLight)
+                    )
+                    .overlay(
+                        ConcentricRectangle(corners: .concentric(minimum: 18), isUniform: true)
+                            .stroke(AppColours.borderColor, lineWidth: 1)
+                    )
+            }
+
+            Text("This removes the downloaded folder only. The model will download again next time it is needed")
+                .font(.footnote)
+                .foregroundStyle(AppColours.textOpacity70)
+
+            if !statusText.isEmpty
+            {
+                Text(statusText)
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(AppColours.errorColor)
+            }
+
+            HStack(spacing: 12)
+            {
+                Button("Cancel")
+                {
+                    onCancel()
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(AppColours.textOpacity90)
+                .padding(.horizontal, 14)
+                .padding(.vertical, 10)
+                .background(
+                    ConcentricRectangle(corners: .concentric(minimum: 16), isUniform: true)
+                        .fill(AppColours.cardBackgroundLight)
+                )
+                .overlay(
+                    ConcentricRectangle(corners: .concentric(minimum: 16), isUniform: true)
+                        .stroke(AppColours.borderColor, lineWidth: 1)
+                )
+                .keyboardShortcut(.cancelAction)
+
+                Spacer()
+
+                Button("Delete folder")
+                {
+                    onDelete()
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(Color.white)
+                .padding(.horizontal, 16)
+                .padding(.vertical, 10)
+                .background(
+                    ConcentricRectangle(corners: .concentric(minimum: 16), isUniform: true)
+                        .fill(AppColours.errorColor)
+                )
+                .keyboardShortcut(.defaultAction)
+            }
+        }
+        .padding(20)
+        .frame(width: 560)
+        .background(
+            ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)
+                .fill(AppColours.popupBackground)
+        )
+        .overlay(
+            ConcentricRectangle(corners: .concentric(minimum: 24), isUniform: true)
+                .stroke(AppColours.borderColor, lineWidth: 1)
+        )
     }
 }
 

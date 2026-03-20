@@ -438,42 +438,42 @@ public final class ManualEvaluator
     // combines all the similarity metrics into an overall score (uses weights)
     private static func evaluateSingleLegacy(_userNormalised: String, _userTokens: [String], _userContent: Set<String>, stored: String, config: EvaluationConfig) -> EvaluationResult
     {
-        // normalises the stored/stored answer, then builds tokens and content
+        // normalises stored answer
         let _storedNormalised = cleanText(_text: stored)
-        let (_storedTokens, _storedContent) = tokensAndContentSet(_text: _storedNormalised)
+        let (_storedTokens, _storedContent) = tokensAndContentSet(_text: _storedNormalised) //tokens and content
 
-        // checks for antonym swaps
+        //  antonym swaps
         if hasAntonymSwapScoped(_canonTokens: _storedTokens, _userTokens: _userTokens) {return EvaluationResult(decision: .incorrect, score: 0.0, reasons: ["antonym:yes", "failedSafety"])}
 
-        // calculates the edit similarity
+        //   edit similarity
         let _editSimilarity = normalisedEditSimilarity(_firstText: _userNormalised, _secondText: _storedNormalised, config: config)
 
-        // calculates token similarity
+        // token similarity
         let _tokenSimilarityExact = tokenJaccardSimilarity(_firstSet: _userContent, _secondSet: _storedContent)
         let _tokenSimilarityFuzzy = tokenJaccardFuzzy(_firstSet: _userContent, _secondSet: _storedContent)
 
-        // picks the best token similarity
+        // picks best token similarity
         let _tokenSimilarity = max(_tokenSimilarityExact, _tokenSimilarityFuzzy)
 
-        // calculates character similarity
+        // character similarity
         let _charSimilarity = trigramCosineSimilarity(_firstText: _userNormalised, _secondText: _storedNormalised)
 
-        // calculates key coverage
+        // key coverage
         let _coverage = keyPhraseCoverage(_userSet: _userContent, _storedSet: _storedContent)
 
-        // checks for a negation trap
+        // negation trap?
         let _negationTrap = config.enableNegationTrap && hasNegationTrap(_userText: _userNormalised, _storedText: _storedNormalised)
 
-        // reads counts for weighting
+        //weighting using key counts
         let _keyCount = _storedContent.count
 
-        // puts base weights into local variables for ease
+        //  base weights assigned to local variables because its easier this way
         var _editWeight = config.editWeight
         var _tokenWeight = config.tokenWeight
         let _charWeight = config.charWeight
         var _coverageWeight = config.coverageWeight
 
-        // puts base thresholds into local variables for ease
+        // also easier for thresholds to be in local variables
         var _correctThreshold = config.correctThreshold
         var _softThreshold = config.softCorrectThreshold
         var _almostThreshold = config.almostThreshold
@@ -482,7 +482,7 @@ public final class ManualEvaluator
 
         if _keyCount <= 3
         {
-            // adjusts the weights/thresholds for short answers to avoid too harsh penalties
+            // adjusts the weights/thresholds for short answers
             _editWeight += 0.15
             _tokenWeight -= 0.10
             _coverageWeight -= 0.05
@@ -491,10 +491,10 @@ public final class ManualEvaluator
             _almostThreshold -= 0.05
             _minCoverageSoft -= 0.10
             _minCoverageAlmost -= 0.10
-        }
+        } // avoids too harsh penalties
 
-        // builds the final score
-        let _compositeScore = (_editWeight * _editSimilarity) + (_tokenWeight * _tokenSimilarity) + (_charWeight * _charSimilarity) + (_coverageWeight * _coverage)
+        // final score
+        let _finalScore = (_editWeight * _editSimilarity) + (_tokenWeight * _tokenSimilarity) + (_charWeight * _charSimilarity) + (_coverageWeight * _coverage)
 
         // builds the base reason list
         var _baseReasons: [String] = []
@@ -508,23 +508,23 @@ public final class ManualEvaluator
 
         if _negationTrap
         {
-            // blocks answers that look correct but flip meaning
+            // blocks answers that appaer so close to being correct but flip meaning
             _decision = .incorrect
             _reasons = _baseReasons + ["negTrap:yes"]
         }
-        else if _compositeScore >= _correctThreshold
+        else if _finalScore >= _correctThreshold
         {
             // accepts strong matches
             _decision = .correct
             _reasons = _baseReasons + ["negTrap:no"]
         }
-        else if _compositeScore >= _softThreshold && _coverage >= _minCoverageSoft
+        else if _finalScore >= _softThreshold && _coverage >= _minCoverageSoft
         {
             // accepts softer matches with enough coverage
             _decision = .correct
             _reasons = _baseReasons + ["negTrap:no", "soft:yes"]
         }
-        else if _compositeScore >= _almostThreshold && _coverage >= _minCoverageAlmost
+        else if _finalScore >= _almostThreshold && _coverage >= _minCoverageAlmost
         {
             // flags borderline answers
             _decision = .almost
@@ -537,7 +537,7 @@ public final class ManualEvaluator
             _reasons = _baseReasons + ["negTrap:no"]
         }
 
-        return EvaluationResult(decision: _decision, score: _compositeScore, reasons: _reasons)
+        return EvaluationResult(decision: _decision, score: _finalScore, reasons: _reasons)
     }
 
     // normalises text for comparison
@@ -717,7 +717,7 @@ public final class ManualEvaluator
         return 1.0 - (Double(_editDistance) / Double(_maxLength))
     }
 
-    // calculates the edit distance between two strings
+    // edit distance between two strings
     private static func levenshteinDistance(_firstText: String, _secondText: String) -> Int
     {
         // converts inputted string into array of characters
@@ -786,7 +786,7 @@ public final class ManualEvaluator
     }
 
 
-    // calculates cosine similarity using trigrams
+    //  cosine similarity
     private static func trigramCosineSimilarity(_firstText: String, _secondText: String) -> Double
     {
         // builds trigram frequencies

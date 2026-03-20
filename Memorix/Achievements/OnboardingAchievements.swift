@@ -1,218 +1,138 @@
 import Foundation
 import SQLite
 
-final class OnboardingAchievements: AchievementEvaluator //OBJECTIVE AC-5.1
+func checkOnboardingAchievements(database: Connection?, userId: Int, facts: AchievementFacts) -> [String]
 {
-    static let shared = OnboardingAchievements()
-    // constructor
-    private init() {}
+    var _keys: [String] = []
 
+    let _hasSessions = facts.frTotalSessions > 0 ||
+                       facts.quizTotalSessions > 0 ||
+                       facts.blocksTotalSessions > 0 ||
+                       facts.mlTotalSessions > 0 ||
+                       facts.tttTotalSessions > 0
 
-    // checks first login
-    public func checkFirstLogin(database: Connection?, userId: Int) -> [String]
+    addAchievementKey(&_keys, database: database, userId: userId, key: "onboarding.first_login", shouldUnlock: !_hasSessions)
+
+    return _keys
+}
+
+func checkFirstLoginDirect(database: Connection?, userId: Int) -> String?
+{
+    if achievementIsAlreadyUnlocked(database: database, userId: userId, key: "onboarding.first_login")
     {
-        var _keys: [String] = []
-
-        guard let _database = database
-        else
-        {
-            return []
-        }
-
-        var _achievementId: Int64 = 0
-        let _getAchievementSQL =
-            """
-            SELECT id
-            FROM achievements
-            WHERE key='onboarding.first_login'
-            LIMIT 1;
-            """
-
-        let _getAchievementStatement = {
-            do {
-                return Optional(try _database.prepare(_getAchievementSQL))
-            }
-            catch {
-                return nil
-            }
-        }()
-        if let _row = _getAchievementStatement?.makeIterator().next()
-        {
-            if let _id = _row[0] as? Int64
-            {
-                _achievementId = _id
-            }
-        }
-
-
-        if _achievementId == 0 {return _keys}
-
-        let _checkUserSQL =
-            """
-            SELECT COUNT(1)
-            FROM user_achievements
-            WHERE user_id=? AND achievement_id=?;
-            """
-
-        var _alreadyUnlocked = false
-
-        let _checkUserStatement = {
-            do {
-                return Optional(try _database.prepare(_checkUserSQL, userId, _achievementId))
-            }
-            catch {
-                return nil
-            }
-        }()
-        if let _row = _checkUserStatement?.makeIterator().next()
-        {
-            if let _count = _row[0] as? Int64
-            {
-                _alreadyUnlocked = _count > 0
-            }
-        }
-
-        if _alreadyUnlocked {return _keys}
-
-
-        // check if user has done anything yet
-        let _sql =
-            """
-            SELECT CASE WHEN EXISTS ( SELECT 1
-            FROM flashcard_review_sessions
-            WHERE user_id = ?
-            UNION ALL SELECT 1
-            FROM quiz_sessions
-            WHERE user_id = ?
-            UNION ALL SELECT 1
-            FROM blocks_sessions
-            WHERE user_id = ? AND questions_total > 0
-            UNION ALL SELECT 1
-            FROM ladder_sessions
-            WHERE user_id = ?
-            UNION ALL SELECT 1
-            FROM ttt_sessions
-            WHERE user_id = ? ) THEN 0 ELSE 1 END AS is_first_login;
-            """
-
-        let _statement = {
-            do {
-                return Optional(try _database.prepare(_sql, userId, userId, userId, userId, userId))
-            }
-            catch {
-                return nil
-            }
-        }()
-        if let _row = _statement?.makeIterator().next()
-        {
-            if let _isFirst = _row[0] as? Int64, _isFirst == 1
-            {
-                _keys.append("onboarding.first_login")
-            }
-        }
-
-        return _keys
+        return nil
     }
 
-
-    // first set created
-    public func checkFirstSetCreated(database: Connection?, userId: Int) -> [String]
+    guard let _database = database
+    else
     {
-        var _keys: [String] = []
-
-        // check if already unlocked
-        guard let _database = database
-        else
-        {
-            return _keys
-        }
-
-        var _achievementId: Int64 = 0
-        let _getAchievementSQL =
-            """
-            SELECT id
-            FROM achievements
-            WHERE key='set.first_created'
-            LIMIT 1;
-            """
-
-        let _getAchievementStatement = {
-            do {
-                return Optional(try _database.prepare(_getAchievementSQL))
-            }
-            catch {
-                return nil
-            }
-        }()
-        if let _row = _getAchievementStatement?.makeIterator().next()
-        {
-            if let _id = _row[0] as? Int64
-            {
-                _achievementId = _id
-            }
-        }
-
-        if _achievementId == 0 {return _keys}
-
-        let _checkUserSQL =
-            """
-            SELECT COUNT(1)
-            FROM user_achievements
-            WHERE user_id=? AND achievement_id=?;
-            """
-
-        var _alreadyUnlocked = false
-
-        let _checkUserStatement = {
-            do {
-                return Optional(try _database.prepare(_checkUserSQL, userId, _achievementId))
-            }
-            catch {
-                return nil
-            }
-        }()
-        if let _row = _checkUserStatement?.makeIterator().next()
-        {
-            if let _count = _row[0] as? Int64
-            {
-                _alreadyUnlocked = _count > 0
-            }
-        }
-
-        // already unlocked
-        if _alreadyUnlocked {return _keys}
-
-
-        let _sql =
-            """
-            SELECT COUNT(1)
-            FROM flashcard_sets
-            WHERE user_id = ?;
-            """
-
-        let _statement = {
-            do {
-                return Optional(try _database.prepare(_sql, userId))
-            }
-            catch {
-                return nil
-            }
-        }()
-        if let _row = _statement?.makeIterator().next()
-        {
-            if let _count = _row[0] as? Int64, _count == 1
-            {
-                _keys.append("set.first_created")
-            }
-        }
-
-        return _keys
+        return nil
     }
 
-    // evaluates this rule
-    func evaluate(database: Connection?, userId: Int, facts: AchievementFacts) -> [String]
+    let _sql =
+        """
+        SELECT CASE
+            WHEN EXISTS (
+                SELECT 1
+                FROM flashcard_review_sessions
+                WHERE user_id = ?
+                UNION ALL
+                SELECT 1
+                FROM quiz_sessions
+                WHERE user_id = ?
+                UNION ALL
+                SELECT 1
+                FROM blocks_sessions
+                WHERE user_id = ? AND questions_total > 0
+                UNION ALL
+                SELECT 1
+                FROM ladder_sessions
+                WHERE user_id = ?
+                UNION ALL
+                SELECT 1
+                FROM ttt_sessions
+                WHERE user_id = ?
+            ) THEN 0
+            ELSE 1
+        END AS is_first_login;
+        """
+
+    let _statement: Statement
+
+    do
     {
-        // handled elsewhere
-        return []
+        _statement = try _database.prepare(_sql, userId, userId, userId, userId, userId)
     }
+    catch
+    {
+        return nil
+    }
+
+    guard let _row = _statement.makeIterator().next()
+    else
+    {
+        return nil
+    }
+
+    if let _result = _row[0] as? Int64, _result == 1
+    {
+        return "onboarding.first_login"
+    }
+
+    if let _result = _row[0] as? Int, _result == 1
+    {
+        return "onboarding.first_login"
+    }
+
+    return nil
+}
+
+func checkFirstSetCreatedDirect(database: Connection?, userId: Int) -> String?
+{
+    if achievementIsAlreadyUnlocked(database: database, userId: userId, key: "set.first_created")
+    {
+        return nil
+    }
+
+    guard let _database = database
+    else
+    {
+        return nil
+    }
+
+    let _sql =
+        """
+        SELECT COUNT(1)
+        FROM flashcard_sets
+        WHERE user_id = ?;
+        """
+
+    let _statement: Statement
+
+    do
+    {
+        _statement = try _database.prepare(_sql, userId)
+    }
+    catch
+    {
+        return nil
+    }
+
+    guard let _row = _statement.makeIterator().next()
+    else
+    {
+        return nil
+    }
+
+    if let _count = _row[0] as? Int64, _count == 1
+    {
+        return "set.first_created"
+    }
+
+    if let _count = _row[0] as? Int, _count == 1
+    {
+        return "set.first_created"
+    }
+
+    return nil
 }

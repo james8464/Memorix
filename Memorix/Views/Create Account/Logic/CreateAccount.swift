@@ -195,7 +195,7 @@ final class CreateAccountVM: ObservableObject //OBJECTIVE UA-1.1
 
         if !_result.success
         {
-            // converts database failures into a thrown error
+            // database issues error handlign
             let _errorMessage: String
             if let _resolvedErrorMessage = _result.error
             {

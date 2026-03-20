@@ -95,6 +95,7 @@ extension SwiftUI.View
 struct AppSidebar: SwiftUI.View //OBJECTIVE FS-2.1
 {
     @Binding var selectedSection: HomeSection
+    @AppStorage("showTemporaryLLMDeleteButton") private var _showTemporaryLLMDeleteButton: Bool = false
     @AppStorage("showTemporaryStreakReminderButton") private var _showTemporaryStreakReminderButton: Bool = false
     @AppStorage("showTemporaryDataSeederButtons") private var _showTemporaryDataSeederButtons: Bool = true
     
@@ -126,7 +127,7 @@ struct AppSidebar: SwiftUI.View //OBJECTIVE FS-2.1
         .frame(minWidth: 220, maxWidth: 300)
         .safeAreaInset(edge: .bottom)
         {
-            if _showTemporaryDataSeederButtons || _showTemporaryStreakReminderButton
+            if _showTemporaryDataSeederButtons || _showTemporaryStreakReminderButton || _showTemporaryLLMDeleteButton
             {
                 TemporaryDataSeederFooterView()
                     .padding(.horizontal, 10)

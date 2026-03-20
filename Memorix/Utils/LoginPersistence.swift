@@ -11,11 +11,11 @@ final class LoginPersistence: ObservableObject
     // stores remembered username for quick access
     @Published var rememberedUsername: String? = nil
 
-    // stores login json file path on disk
+    //  login json file path
     private let loginStateFileURL: URL
 
-    // sets remembered login valid time
-    private static let tokenValidForSeconds: TimeInterval = 30 * 24 * 60 * 60
+    // how long a remember me file is good for. uses a constant
+    private static let tokenDuration: TimeInterval = 30 * 24 * 60 * 60
 
     // constructor
     private init()
@@ -172,13 +172,13 @@ final class LoginPersistence: ObservableObject
             let _savedToken = try JSONDecoder().decode(SimpleTokenData.self, from: _savedFileData)
 
             // gets current unix time for expiry check
-            let _currentUnixTime = Date().timeIntervalSince1970
+            let _currentTime = Date().timeIntervalSince1970
 
-            // calculates token age in seconds
-            let _tokenAge = _currentUnixTime - _savedToken.timestamp
+            // token age (seconds)
+            let _tokenAge = _currentTime - _savedToken.timestamp
 
-            // rejects expired token and clears stale data
-            if _tokenAge > Self.tokenValidForSeconds
+            // rejects expired token
+            if _tokenAge > Self.tokenDuration
             {
                 shouldRememberUser = false
                 rememberedUsername = nil
@@ -192,10 +192,10 @@ final class LoginPersistence: ObservableObject
                 return
             }
 
-            // gets host name for current device id
+            //  current device name
             let _hostName = ProcessInfo.processInfo.hostName
 
-            // gets app bundle id for current device id
+            // app bundle id (specific for the device)
             let _bundleId: String
             if let _bundleIdValue = Bundle.main.bundleIdentifier
             {
@@ -209,7 +209,7 @@ final class LoginPersistence: ObservableObject
             // makes current device id for comparison
             let _currentDeviceId = "\(_bundleId)_\(_hostName)"
 
-            // rejects token made on different device
+            // rejects token if it wasnt made on same device
             if _currentDeviceId != _savedToken.deviceId
             {
                 shouldRememberUser = false

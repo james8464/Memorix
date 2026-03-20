@@ -13,19 +13,18 @@ public class DatabaseOperations
         }
         catch
         {
-            return (success: false, error: "Database initialisation failed")
+            return (success: false, error: "Database initialisation failed") // database issue?
         }
 
         guard let _database = try? Connection(DatabaseManager.databaseURL.path)
         else
         {
-            return (success: false, error: "Cant connect to database")
+            return (success: false, error: "Cant connect to database") // database issue?
         }
 
-        // enables foreign key checks for this connection
         _ = try? _database.run("PRAGMA foreign_keys = ON;")
 
-        // inserts the new user with precomputed hashes
+        // inserts the new user with the hashes
         let _query =
             """
             INSERT INTO users (username, password, recovery_code_hash)
@@ -39,13 +38,13 @@ public class DatabaseOperations
         }
         catch let _error as SQLite.Result
         {
-            // maps sqlite unique constraint to a user friendly message
+            // error handling
             if case .error(_, let _code, _) = _error, _code == 19 {return (success: false, error: "Username already exists")} //OBJECTIVE UA-1.6
             return (success: false, error: "Failed to create user account")
         }
         catch
         {
-            return (success: false, error: "Failed to create user account")
+            return (success: false, error: "Failed to create user account") // database issue/interuption?
         }
     }
 
@@ -90,20 +89,21 @@ public class DatabaseOperations
             return nil
         }
 
-        guard let _id = _row[0] as? Int64
-        else
+        // reads the sqlite values
+        let _idValue = _row[0]
+        if let _id = _idValue as? Int64
         {
-            return nil
+            let _passwordValue = _row[1]
+            if let _passwordHash = _passwordValue as? String // changes the type to a swift supported type
+            {
+                // keeps optional recovery hash as optional text
+                let _recoveryCodeHash = _row[2] as? String
+                let _userId = Int(_id)
+                return (id: _userId, passwordHash: _passwordHash, recoveryCodeHash: _recoveryCodeHash)
+            }
         }
 
-        guard let _passwordHash = _row[1] as? String
-        else
-        {
-            return nil
-        }
-
-        let _recoveryCodeHash = _row[2] as? String
-        return (id: Int(_id), passwordHash: _passwordHash, recoveryCodeHash: _recoveryCodeHash)
+        return nil
     }
 
     // updates a user password
@@ -116,13 +116,13 @@ public class DatabaseOperations
         }
         catch
         {
-            return (success: false, error: "Database initialisation failed")
+            return (success: false, error: "Database initialisation failed") // error handling for database
         }
 
         guard let _database = try? Connection(DatabaseManager.databaseURL.path)
         else
         {
-            return (success: false, error: "Failed to update password")
+            return (success: false, error: "Failed to update password") // error handling general
         }
 
 
@@ -265,11 +265,11 @@ public class DatabaseOperations
         for _row in _statement
         {
             var _idValue: Int?
-            if let _id = _row[0] as? Int64
+            if var _id = _row[0] as? Int64
             {
                 _idValue = Int(_id)
             }
-            else if let _id = _row[0] as? Int
+            else if var _id = _row[0] as? Int
             {
                 _idValue = _id
             }

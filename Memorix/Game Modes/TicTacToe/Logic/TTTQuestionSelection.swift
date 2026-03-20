@@ -1,6 +1,50 @@
 import Foundation
 import SQLite
 
+// loads cards for tic tac toe
+func loadTicTacToeCardsFromSet(setName: String) -> [Flashcard] //OBJECTIVE GM-5.1
+{
+    guard let _setURL = UserSession.getSetURL(for: setName)
+    else
+    {
+        return []
+    }
+
+    let _cards = MarkupParser.loadFlashcardsFromJSON(fileURL: _setURL)
+    var _allMediaPaths: [String] = []
+
+    for _card in _cards
+    {
+        if let _termPath = _card.termMediaPath, !_termPath.isEmpty
+        {
+            _allMediaPaths.append(_termPath)
+        }
+
+        if let _definitionPath = _card.definitionMediaPath, !_definitionPath.isEmpty
+        {
+            _allMediaPaths.append(_definitionPath)
+        }
+    }
+
+    MediaCache.shared.preloadMedia(paths: _allMediaPaths)
+
+    return _cards
+}
+
+// gets one random flashcard
+func getRandomTicTacToeFlashcard(setName: String) -> Flashcard?
+{
+    let _cards = loadTicTacToeCardsFromSet(setName: setName)
+
+    if _cards.isEmpty
+    {
+        return nil
+    }
+
+    let _randomIndex = Int.random(in: 0..<_cards.count)
+    return _cards[_randomIndex]
+}
+
 
 // question selection logic
 

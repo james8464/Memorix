@@ -6,7 +6,7 @@ class TTTAIEngine
     private var _transpositionCache: [String: TranspositionEntry] = [:]
 
     // stores pruning count from the last search
-    private(set) var lastPrunedCount: Int = 0
+    private(set) var prunedCounter: Int = 0
 
 
     // stores cache hits from the last search
@@ -22,7 +22,7 @@ class TTTAIEngine
     func getBestMove(board: [[TicTacToeCellState]], depth: Int, tau: Double, player: TicTacToePlayer = .o) -> TicTacToePosition //OBJECTIVE GM-5.7
     {
         // resets counters for this search
-        lastPrunedCount = 0
+        prunedCounter = 0
         lastCacheHits = 0
         _nodesEvaluated = 0
 
@@ -145,7 +145,7 @@ class TTTAIEngine
         let _terminalCheck = terminalScore(board: board, player: player, depth: depth)
         if _terminalCheck.isTerminal {return _terminalCheck.score}
 
-        // uses a static evaluation at the depth limit
+        // evaluate at depth limit
         if depth == 0
         {
             let _heuristicScore = staticEvaluation(board: board, player: player)
@@ -163,34 +163,34 @@ class TTTAIEngine
         if maximising
         {
             // searches for highest score
-            var _bestScore = -Double.infinity
-            var _shouldPrune = false
-            for _position in _emptyPositions where !_shouldPrune
+            var _highestScore = -Double.infinity
+            var _toPrune = false
+            for _position in _emptyPositions where !_toPrune
             {
                 var _testBoard = board
                 _testBoard[_position.row][_position.column] = .occupied(player)
                 let _score = minimaxScore(board: _testBoard, depth: depth - 1, alpha: _alpha, beta: _beta, maximising: false, player: player)
-                if _score > _bestScore
+                if _score > _highestScore
                 {
-                    _bestScore = _score
+                    _highestScore = _score
                 }
                 _alpha = max(_alpha, _score)
                 if _beta <= _alpha
                 {
-                    lastPrunedCount += 1
-                    _shouldPrune = true
+                    prunedCounter += 1
+                    _toPrune = true
                 }
             }
             // stores result in cache
-            _transpositionCache[_boardHash] = TranspositionEntry(score: _bestScore, depth: depth)
-            return _bestScore
+            _transpositionCache[_boardHash] = TranspositionEntry(score: _highestScore, depth: depth)
+            return _highestScore
         }
 
         // searches for lowest score
         var _bestScore = Double.infinity
         let _opponent = opponent(for: player)
-        var _shouldPrune = false
-        for _position in _emptyPositions where !_shouldPrune
+        var _toPrune = false
+        for _position in _emptyPositions where !_toPrune
         {
             var _testBoard = board
             _testBoard[_position.row][_position.column] = .occupied(_opponent)
@@ -202,8 +202,8 @@ class TTTAIEngine
             _beta = min(_beta, _score)
             if _beta <= _alpha
             {
-                lastPrunedCount += 1
-                _shouldPrune = true
+                prunedCounter += 1
+                _toPrune = true
             }
         }
         // stores result in cache
@@ -226,10 +226,10 @@ class TTTAIEngine
             let _scaledScore = _move.score / tau
             let _expValue = exp(_scaledScore)
             _expScores.append(_expValue)
-            _sumExp += _expValue
+            _sumExp = _sumExp + _expValue
         }
 
-        // builds normalised probabilities
+        //  normalised probabilities
         var _probabilities: [Double] = []
         for _value in _expScores
         {
@@ -243,7 +243,7 @@ class TTTAIEngine
         var _index = 0
         while _index < _probabilities.count
         {
-            _cumulative += _probabilities[_index]
+            _cumulative = _cumulative + _probabilities[_index]
             if _randomValue < _cumulative {return moves[_index].position}
             _index += 1
         }
