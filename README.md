@@ -1,444 +1,212 @@
 # Memorix
 
-**The best place for all your flashcards, notes, and study progress.**
+A flashcard app for macOS built around one idea: if you review a card just before you're about to forget it, you remember it for good. Memorix handles the "just before you forget it" part for you.
 
-A native macOS flashcard learning app with five interactive game modes, an SM-2 spaced repetition engine, on-device AI flashcard generation and answer verification, detailed statistics, and an achievement system — all stored locally on your Mac.
+You get five different ways to study your cards, an AI that can turn your notes into flashcards, proper stats, and enough small rewards to keep you coming back. Everything lives on your own Mac. No server, no subscription, no ads.
 
----
+## Quick start
 
-## Table of Contents
+1. Launch Memorix and create an account. It takes about a minute and stays on your machine.
+2. Press Command+N, or click New Set in the sidebar.
+3. Type a few cards. A card is a term on the front and a definition on the back.
+4. Press Command+S to save.
+5. Go to Home, click your set, and start with Flashcard Review. That's the gentlest mode.
 
-- [What is Memorix?](#what-is-memorix)
-- [Requirements](#requirements)
-- [Getting Started](#getting-started)
-- [Accounts & Login](#accounts--login)
-- [The Home Screen](#the-home-screen)
-- [All Sets: Organising Your Flashcards](#all-sets-organising-your-flashcards)
-- [New Set: Creating Flashcards](#new-set-creating-flashcards)
-- [Game Modes](#game-modes)
-- [Spaced Repetition (SM-2)](#spaced-repetition-sm-2)
-- [Search](#search)
-- [Statistics](#statistics)
-- [Achievements](#achievements)
-- [Settings](#settings)
-- [Keyboard Shortcuts](#keyboard-shortcuts)
-- [Import / Export](#import--export)
-- [Data, Storage & Privacy](#data-storage--privacy)
-- [Frequently Asked Questions](#frequently-asked-questions)
-- [Project Structure](#project-structure)
-- [Technology](#technology)
+The rest of this page goes through everything in the order you'll meet it.
 
----
+## Accounts
 
-## What is Memorix?
+Your account exists only on your Mac, so there's no email address or anything to verify.
 
-Memorix is a flashcard study application designed to help you memorise and retain information. It goes beyond simple digital flashcards by combining:
+Usernames need at least 3 characters and can't contain spaces, tabs, or colons. They also have to be unique. Passwords need to be reasonably strong (decent length plus a mix of upper case, lower case, digits, and a special character or two), and Memorix shows a live strength meter while you type. Nothing is ever stored in plain text; passwords are salted and hashed before they're saved.
 
-- **Five game modes** — study the same cards in ways that keep your brain engaged.
-- **Spaced repetition** — an SM-2 scheduling algorithm that shows you cards *right before you are about to forget them*, so you study less and remember more.
-- **Adaptive learning** — every mode prioritises the cards that need your attention most (overdue cards, difficult cards, unstable cards).
-- **On-device AI** — generate flashcards from your notes or documents, and verify typed answers for meaning, all running locally on your Mac.
-- **Progress tracking** — detailed per-mode statistics, charts, and a system of achievements to keep you motivated.
+If you forget your password there's a recovery flow that doesn't need email: you confirm your username, enter the recovery code tied to your account, then set a new password.
 
-Everything you create is stored locally on your Mac — no accounts in the cloud, no subscription, and no internet required for day-to-day use.
+Tick Remember Me when you sign in and Memorix logs you in automatically next time. Log out whenever you want from Settings.
 
----
+A few other account bits live in Settings:
 
-## Requirements
+- A profile picture. Click it to replace it.
+- Changing your username.
+- Changing your password.
+- Deleting your account entirely. You have to type "delete" to confirm, and it wipes your sets, stats, media, everything. There's no undo.
 
-- **macOS 26** or later
-- **Apple Silicon (M1 or newer) recommended** — required for the on-device AI features (flashcard generation and AI answer verification). All other app features work on any supported Mac.
-- **Xcode 26** if you want to build the project from source.
-- **Internet connection only on first use of the AI features** — a one-time download of the on-device AI model (~4 GB) is required. Everything else works fully offline.
+## The home screen
 
-## Getting Started
+Your dashboard after signing in. It shows your current study streak, how many questions you've answered in total, which sets have cards due today, and a list of sets to pick from. You can also jump straight into any game mode from here.
 
-1. **Launch Memorix** — you are greeted by the welcome screen.
-2. **Create an account** (see [Accounts & Login](#accounts--login)) or sign in if you already have one.
-3. **Create your first set** — click **New Set** in the sidebar, add a few cards, and save.
-4. **Pick a game mode** — open the set in **All Sets** (or click it on the Home screen) and choose a mode to start studying.
+Click any widget for a more detailed view.
 
-> **Tip:** the fastest way to start is to hit **⌘N** (New Set), type a few term/definition pairs, and press **⌘S** to save.
+One option worth knowing about: the set list on the home screen can show recent sets, recommended sets (due cards first), or the oldest first. That's in Settings, under Home Content.
 
----
+## Sets and folders
 
-## Accounts & Login
+Sets are collections of flashcards. Folders contain sets, and folders can sit inside other folders as deep as you like. All Sets shows your whole tree in a Finder-style column browser, and the divider between columns can be dragged to resize them.
 
-All accounts are stored **locally** on your Mac — there is no server.
+Select any set or folder and the toolbar at the bottom offers: open, rename, duplicate, move, combine (merge two or more sets into one), copy and paste (Command+C / Command+V), delete, lock, and export.
 
-### Creating an account
+Locking is worth explaining. You can password-protect a single set or a whole folder. Locking a folder protects everything inside it, including nested folders, and you're asked for the password before anything locked opens. Only the hash of your password is stored.
 
-- Your username must be **at least 3 characters** long, and cannot contain spaces, tabs, newlines, or colons. Usernames must be unique.
-- Your password must pass a strength check: a minimum length, and a mix of upper-case letters, lower-case letters, digits, and special characters. Common or low-entropy passwords are rejected, and a live strength indicator shows you how strong your password is.
-- Passwords are stored as **salted, hashed values** (SHA-256 with a cryptographically secure salt) — they are never stored in plain text.
+## Making flashcards
 
-### Signing in
+The New Set screen is where cards are built, whether it's a brand new set or editing an existing one. Cards can be added, edited, deleted, and reordered by dragging. A preview shows what each card will look like when you're studying, and nothing actually saves until you hit Save, so feel free to experiment.
 
-- Enter your username and password.
-- Tick **Remember Me** to stay signed in between launches (auto-login next time you open the app).
-- Use **Log Out** in Settings to clear the remembered login.
+There are three ways to get cards in.
 
-### Forgot password
+### Writing them yourself
 
-- You can reset a forgotten password **without email**: you confirm your username and enter a **recovery code** set up with your account. Recovery codes work like passwords — they are stored only as a secure one-way hash.
-- Once verified, you can set a new password (which must still pass the strength check).
+The straightforward path. Add a card, type the term and definition, done. The preview keeps you honest about how it'll actually look.
 
-### Account management (Settings)
+### Pasting a list
 
-- **Profile picture** — click your profile image to upload a custom photo (stored in your user media folder).
-- **Change username** — pick a new unique username.
-- **Change password** — verify your current password and set a new one.
-- **Delete account** — permanently deletes your account, all sets, statistics, media, and files. You must type **"delete"** to confirm. This cannot be undone.
+The Import Cards sheet accepts a whole list at once. The term and definition are separated by a tab or a pipe, and each new line is a new card (a custom separator is available too). Like so:
 
----
+```
+Photosynthesis	Process by which plants convert light into chemical energy
+Mitochondria	Organelle that produces energy for the cell
+```
 
-## The Home Screen
+Anything blank or malformed is skipped, so you don't have to scrub your list first.
 
-The Home screen is your dashboard. It shows a set of interactive widgets:
+### AI generation
 
-- **Streak widget** — how many days in a row you've studied. Orange while your streak is alive, grey if you would break it by skipping today.
-- **Questions answered** — total questions answered across all game modes.
-- **Due cards** — sets with cards scheduled for review today per the SM-2 algorithm.
-- **Sets list** — which sets appear can be configured in Settings (**Home Content** option: recent sets, recommended sets prioritising due cards, or oldest sets first).
-- **Quick play** — launch any game mode directly from the Home screen.
+Open the Generate sheet and either paste your notes or drop in a PDF or DOCX (up to 50,000 characters). The app runs a language model on your machine (Qwen 2.5 7B, roughly 4 GB, downloaded once on first use) which reads the text and writes flashcards, phrasing each front as a question or prompt ("What is...?", "How does...?", "List...", "True or false:...") and keeping the backs short.
 
-Click any widget to open a detail view with more information.
+Generated cards are filtered for quality and shown to you as a preview, so you pick which ones to keep. Nothing gets added without your say-so, and once you're done the model is unloaded from memory so it stops hogging resources.
 
----
+Your notes never leave your Mac. All of it runs locally.
 
-## All Sets: Organising Your Flashcards
+### Media and formatting
 
-**All Sets** is a column browser for your sets and folders — similar to Finder's column view.
+Both sides of a card can carry an image (PNG, JPG, GIF, HEIC), audio (MP3, M4A, WAV, AIFF), or video (MP4, MOV, M4V), with size limits per type. Media plays back in the editor, the preview, and every game mode.
 
-### Structure
+Card text supports simple markup: bold, italic, underlined, strikethrough, headings, bullet and numbered lists, code, links, and highlight colours. Rather than typing the syntax by hand, use the formatting toolbar under the editor, which inserts it for you.
 
-- Sets live inside **folders**. You can create **nested folders** (folders inside folders) to any depth.
-- The **leftmost columns** navigate the hierarchy; the **detail pane** on the right shows the selected set.
-- Columns are **resizable** — drag the divider between columns to suit your content.
+## Game modes
 
-### Set & folder actions
+All five modes pick cards the same smart way: the most overdue cards, matching your difficulty level, come first. Beyond that each mode plays differently, so pick whichever keeps you engaged.
 
-Select a set or folder, then use the toolbar at the bottom of the window to:
+**Flashcard Review.** The classic. A card shows its term, you flip it (click or press Space), and rate how it went: Perfect, Good, Hard, Near Miss, or Blackout. The scheduler turns each rating into the card's next review date. You get a session summary at the end, and quitting early asks first (ratings you've already given are kept).
 
-- **Open** a set — shows its cards and gives access to every game mode.
-- **Rename** — change the name of a set or folder (names must be unique in their location).
-- **Duplicate** — make a copy of a set (or a folder and everything inside it).
-- **Move** — relocate a set or folder to a different folder.
-- **Combine** — merge two or more sets into one new set.
-- **Copy / Paste** — copy a set and paste it elsewhere with **⌘C / ⌘V**.
-- **Delete** — remove a set or folder (with confirmation where appropriate).
-- **Lock** — password-protect a set or folder.
-- **Export** — save a set as a JSON file you can share or back up.
+**Quiz.** Configurable before each run: shuffle or not, term-to-definition, definition-to-term, or both, how many questions, and typed versus multiple choice. Typed answers are judged on meaning rather than exact wording (a mix of edit distance, token overlap, character trigrams, and phrase coverage), and a close-but-not-perfect answer gets an accept/reject prompt. If the AI model is downloaded it can also double-check tricky answers. Wrong answers always show the correct one afterwards.
 
-### Password protection
+**Blocks.** Tetris with questions attached. Answer the popup correctly and you earn a block shape; three shapes are offered at a time and each can be rotated before you drop it. Fill a full row or column and it clears. A hint system analyses the board and points at sensible spots if you get stuck. The game ends when the grid fills, and the summary tracks score, blocks placed, lines cleared, and hint usage.
 
-- You can lock a **set** or an entire **folder** with a password.
-- Locking a folder protects **everything inside it**, including nested folders.
-- Locked items show a lock indicator; opening them asks for the password first.
+**Memory Ladder.** Eight levels from Beginner to Grandmaster. Each level is a batch of multiple choice questions with a countdown, and the timer gets harsher as you climb (20 seconds at the bottom, 5 at the top). Answer well and you're promoted; mess up and you're demoted. Behind the scenes the app estimates your ability as you play and tunes difficulty to match, so you keep getting pushed without being buried.
 
----
+**Tic-Tac-Toe.** Answer a question correctly to claim a square. Play another person on the same device, or the AI, which works through a minimax game tree with alpha-beta pruning and adjusts how hard it tries based on your performance. There's a little thinking indicator while it considers its move. Correct answers put your mark down; wrong ones hand the turn over. Games are saved move by move so you can replay them in Stats.
 
-## New Set: Creating Flashcards
+## How the scheduling works
 
-The **New Set** screen is where you build flashcard sets. You can also use it to edit an existing set (opened from All Sets / set details).
+You don't need to read this to use the app, but it explains why cards show up when they do.
 
-### Adding cards manually
+Every answer you give earns a quality score from 1 to 5 (the five Flashcard Review ratings map straight onto it). The app keeps two numbers per card: an ease factor and a review interval. Easy answers push the ease factor up and the interval out, so cards you know come back later. Struggles do the opposite and drag them back sooner. New cards are reviewed frequently at first, and the gap grows as you prove you know them.
 
-- Add as many cards as you like; each card has a **term** (front) and a **definition** (back).
-- **Edit** and **delete** cards at any time before saving, and **reorder** them by dragging.
-- A **live preview** shows exactly how your card will look when studying.
-- Unsaved edits are kept in memory — nothing is committed to disk until you **Save**.
-
-### Importing cards from text
-
-Paste multiple cards at once in the **Import Cards** sheet:
-
-- Separate **term and definition** with a separator (tab or pipe by default, with a custom separator option).
-- Separate **each card** with a new line (or a custom card separator such as `\n\n`).
-- Example (tab-separated):
-
-  ```
-  Photosynthesis	Process by which plants convert light into chemical energy
-  Mitochondria	Organelle that produces energy for the cell
-  ```
-
-- Blank or malformed cards are skipped automatically.
-
-### AI flashcard generation
-
-Turn a wall of text into study-ready flashcards:
-
-1. Open the **Generate** sheet.
-2. Paste your notes **or** upload a document (**PDF** or **DOCX**, up to **50,000 characters**).
-3. The app downloads and loads the **Qwen 2.5 7B** language model *on your device* (first use only; you can see the download progress).
-4. The AI extracts every key concept and creates separate, concise flashcards — terms are phrased as questions or statements ("What is…?", "How does…?", "Define…", "List…", "True or false:…"), and definitions are kept short.
-5. Generated cards pass through an automatic **quality filter** that removes weak or unanswerable cards.
-6. **Preview results** — keep the cards you want, or cancel generation. Nothing is added to your set without your approval.
-7. The model is **unloaded from memory** afterwards, so it does not keep consuming resources.
-
-> All AI processing happens **locally**. Your notes never leave your Mac.
-
-### Media attachments
-
-Attach media to the term and/or definition side of any card:
-
-- **Images:** PNG, JPG, GIF, HEIC
-- **Audio:** MP3, M4A, WAV, AIFF
-- **Video:** MP4, MOV, M4V
-- File size limits are enforced per media type.
-- Media is stored in your user cache folder and plays/displays inside the set editor, the card preview, and every game mode.
-
-### Rich text markup
-
-Both sides of a card support lightweight markup that renders as formatted text everywhere in the app:
-
-- `**bold**`, `*italic*`, `__underline__`, `~~strikethrough~~`
-- `# headings`, `-` bullet lists, numbered lists
-- `` `inline code` ``, code blocks
-- Highlight colours, links, and HTML entities
-
-Use the **formatting toolbar** below the card editor to insert markup, or type it yourself.
-
----
-
-## Game Modes
-
-Every game mode uses **adaptive card selection**: cards are chosen based on their SM-2 spaced repetition data, so you always review the cards that are most due and closest to your target difficulty. Sound effects can be toggled per mode in Settings.
-
-### Flashcard Review
-
-The classic study mode.
-
-- Cards appear one at a time: **term first**, **click the card (or press Space) to flip** to the definition. Media displays on either side.
-- Navigate with arrow keys or on-screen buttons.
-- Rate each card on a five-point scale:
-  - **Perfect** — remembered instantly (quality 5)
-  - **Good** — correct with a little hesitation (quality 4)
-  - **Hard** — correct but struggled (quality 3)
-  - **Near Miss** — almost got it (quality 2)
-  - **Blackout** — completely forgot (quality 1)
-- Your rating feeds the SM-2 scheduler, which calculates the next review date for that card.
-- When every card is rated, a **session summary** shows cards reviewed, accuracy percentage, average difficulty, and how many cards are scheduled for tomorrow.
-- Quitting mid-session asks for confirmation so your progress is not lost.
-
-### Quiz
-
-- Choose from the options sheet: **shuffle questions**, **question directions** (Term → Definition and/or Definition → Term), **question count**, and question style.
-- Two answer styles are supported: **typed answers** and **multiple choice**.
-- Typed answers are checked for *meaning* rather than exact wording — a similarity engine (edit distance, token overlap, character trigrams, key-phrase coverage) decides if your answer is "almost correct", and the app can also verify using the **on-device AI model**.
-- When an answer is close but not exact, you can **accept or reject** it.
-- You get immediate feedback, and after a wrong answer the correct one is shown.
-- An **AI verification** step gives a confidence score for tricky answers.
-- A session summary reports correct/incorrect counts, score percentage, and accuracy metrics.
-
-### Blocks
-
-A Tetris-style study game.
-
-- Answer **flashcard questions** to earn blocks; each question popup must be answered correctly to place a shape.
-- Three **block shapes** are offered at a time; shapes can be **rotated** before placement (or regenerated).
-- Place shapes on a 10×10 grid; **clear lines** by completing full rows or columns.
-- Typed answers are evaluated for similarity, with accept/reject for near misses (and optional AI verification).
-- The **hint system** analyses the board and suggests good placements, with visual indicators.
-- The game ends when the grid fills — you see a game-over screen and a summary with score, blocks placed, lines cleared, high scores, and hint usage.
-
-### Memory Ladder
-
-A fast-paced, adaptive-level game.
-
-- There are **8 levels** (Beginner → Grandmaster). Higher levels have harder target difficulty, more cards per round, and **shorter time limits** (20 s down to 5 s).
-- Each round you answer a batch of **multiple-choice questions** with a visible countdown; your response time is measured per card.
-- The level adapts to you: answer well and you are **promoted**, struggle and you are **demoted**, average performance keeps you in place.
-- Difficulty adaptation uses a **Rasch model** — the app estimates your ability (theta) and tunes question difficulty accordingly.
-- Speed and correctness both affect card difficulty in the SM-2 scheduling.
-- A summary shows the highest level reached and session data, and rounds are saved even if you exit early.
-
-### Tic-Tac-Toe
-
-Study while playing tic-tac-toe.
-
-- Choose **Player vs Player** (two players on one device) or **Player vs AI**.
-- Answer flashcard questions to claim your square; correct answers place your mark, wrong answers let the opponent play.
-- The AI uses **minimax with alpha-beta pruning** and **temperature-based randomness**, and adapts its difficulty to your performance (there is a visual "thinking" indicator while it decides).
-- Supports typed and multiple-choice answers, near-miss accept/reject, and AI verification.
-- Win and draw detection, game restart, and a full session summary (result, statistics).
-- Games are saved with all moves, so you can review them in Statistics.
-
----
-
-## Spaced Repetition (SM-2)
-
-Memorix implements the classic **SM-2** spaced repetition algorithm under the hood:
-
-- Every review in any mode assigns a **quality score** (1–5) based on how well you remembered the card (using the rating in Flashcard Review, or correctness + response time elsewhere).
-- A per-card **ease factor** is adjusted with a non-linear formula: cards you remember well are scheduled further away; cards you struggle with come back sooner.
-- **Intervals** grow over time: new cards are reviewed frequently (learning phase), then the gap grows exponentially once you demonstrate mastery.
-- Correct streaks are tracked and reset when you slip up; late reviews adjust the next interval accordingly.
-- The **adaptive card selector** scores every card by combining urgency (how overdue it is), difficulty gap (how close it is to your target difficulty), and stability — so the next card you see is always the one most worth seeing.
-
-Result: you study less in total, and remember more.
-
----
+That's the whole trick of SM-2, the classic algorithm under the hood. The result is you review less overall while actually remembering more.
 
 ## Search
 
-A unified search bar is available in the sidebar and on the All Sets screen:
+The search bar in the sidebar and on All Sets covers set names, folder names, terms, and definitions. Command+F opens it wherever you are. Results are ranked so exact and shallow matches sit on top, and choosing one navigates straight to the matching set or folder.
 
-- Searches across **set names, folder names, terms, and definitions**.
-- Results are ranked — exact matches score higher, and items closer to the root of your folder tree score higher than deeply nested ones.
-- Search hits are highlighted with context around the match. Selecting a result **navigates directly** to that set or folder.
-- Works from the **⌘F** find shortcut in your current view.
+## Stats and achievements
 
----
+Stats is split by mode:
 
-## Statistics
+- Flashcard Review: cards reviewed, accuracy, average difficulty, review history.
+- Quiz: sessions, perfect scores, average accuracy, score progression.
+- Blocks: high scores, lines cleared, blocks placed, score charts, and a heat map of where you tend to place pieces on the grid.
+- Memory Ladder: rounds, highest and average level reached, scores.
+- Tic-Tac-Toe: games played, win/loss ratio, saved move history.
 
-The **Stats** section gives you a complete picture of your progress for each game mode:
+There's also a unified view with the big cumulative numbers: questions answered, sessions completed, time spent studying. Every session is stored in detail, so click one to open it up and filter by set where it matters.
 
-- **Flashcard Review** — cards reviewed, accuracy, average difficulty, review history.
-- **Quiz** — sessions, perfect scores, average accuracy, score progression.
-- **Blocks** — high scores, lines cleared, blocks placed, score progression charts, and a unique **placement heat map** showing where you tend to place blocks on the grid.
-- **Memory Ladder** — sessions, total rounds, highest and average level reached, total/avg score.
-- **Tic-Tac-Toe** — games played, win/loss ratio, per-game move history.
-- **Unified view** — cumulative totals: questions answered, sessions completed, time spent studying.
-
-Every session is stored with granular detail. Click a session to open a **session detail** view. Filter statistics per set where available, and view trends as **line charts**.
-
----
-
-## Achievements
-
-Memorix unlocks achievements automatically as you study — you get a system notification and a success sound when each one lands. They are tracked persistently in the database, so each achievement can only be unlocked once.
-
-Achievements fall into four categories:
-
-- **Onboarding** — first login, first set created, first session in each game mode.
-- **Performance** — perfect scores, high accuracy thresholds (70%, 80%, 90%), Blocks scores of 500+, Memory Ladder level 5+.
-- **Volume** — total questions answered (100 → 5000), total sessions completed (per mode), total time studied (30 min → 2 hrs).
-- **Consistency** — streaks (3 and 7 days), variety (3 modes in one day), regular play.
-
-The **Achievements** screen shows every achievement with its description, icon, points, category, and your progress towards unlocking it.
-
----
+Achievements unlock themselves while you study, with a system notification and a sound when one lands. They fall into four groups: onboarding (first login, first set, first time in each mode), performance (perfect scores, accuracy thresholds, Blocks scores past 500, Ladder past level 5), volume (questions answered, sessions completed, hours studied), and consistency (streaks, playing three modes in a day). Each has a progress bar, so it's usually obvious what's one good session away from unlocking.
 
 ## Settings
 
-Settings lives under the **gearshape** item in the sidebar, and via **⌘,**.
+Four areas:
 
-### Notifications & streak reminders
+**Notifications.** A master switch, then streak reminders (including a custom reminder time), daily study reminders at a time you choose, and a toggle for whether weekends count. macOS asks for notification permission the first time.
 
-- **Enable Notifications** — master switch (the app asks macOS for notification permission on first use).
-- **Streak Reminders** — reminders to keep your streak alive. A custom reminder time can be configured (tested via the View menu toggle if enabled).
-- **Daily Study Reminders** — a daily nudge at a **reminder time** you choose.
-- **Weekend Reminders** — include weekends in the reminder schedule.
+**Sounds.** A global sound effects switch plus per-mode toggles for Quiz, Blocks, Tic-Tac-Toe, Memory Ladder, and Flashcard Review.
 
-### Sounds
+**Display.** Light, dark, or system theme (the app also reacts live when macOS switches), and the Home Content option mentioned earlier.
 
-- A global **sound effects** switch, plus per-mode toggles for Quiz, Blocks, Tic-Tac-Toe, Memory Ladder, Flashcard Review, and testing sounds.
+**Account.** Profile picture, username, password, log out. Account deletion lives here too, with the "delete" confirmation and all.
 
-### Display
+## Keyboard shortcuts
 
-- **Theme** — Light, Dark, or System; the app also reacts live to macOS appearance changes.
-- **Home Content** — choose what the Home screen shows: recent sets, recommended sets (due cards first), or oldest sets.
-
-### Account
-
-Profile picture, username change, password change, log out, and account deletion (all described in [Accounts & Login](#accounts--login)).
-
----
-
-## Keyboard Shortcuts
-
-| Shortcut | Action |
+| Shortcut | What it does |
 | --- | --- |
-| **⌘N** | New Set |
-| **⌘O** | Open Set (jump to All Sets) |
-| **⌘S** | Save current set |
-| **⌘I** | Import cards |
-| **⌘1** | Home |
-| **⌘2** | All Sets |
-| **⌘3** | New Set |
-| **⌘4** | Stats |
-| **⌘5** | Achievements |
-| **⌘,** | Settings |
-| **⌘F** | Search (in current view) |
-| **Space / click** | Flip card in Flashcard Review |
-| **← ↑ ↓ →** | Navigate cards in Flashcard Review |
+| Command+N | New set |
+| Command+O | Go to All Sets |
+| Command+S | Save the current set |
+| Command+I | Import cards |
+| Command+1 ... Command+5 | Home, All Sets, New Set, Stats, Achievements |
+| Command+, | Settings |
+| Command+F | Search |
+| Space | Flip the card in Flashcard Review |
+| Arrow keys | Move between cards in Flashcard Review |
 
-> The View menu also contains developer/testing toggles (e.g. "Show Demo Tools", ⌘7–⌘9). These are used during development/QA and can be hidden from the menu.
+The View menu has a few extra toggles labelled for testing and demos. They exist for development and can be ignored, or hidden from the menu.
 
----
+## Importing and exporting
 
-## Import / Export
+Export turns any set into a JSON file you can keep or send. Import reads those files back (both live in the File menu), which is also how you'd move sets from one Mac to another. Importing plain text lists of cards is a separate thing, described under Making flashcards above.
 
-- **Export** — any set can be exported as a **JSON file** using the system share sheet (File menu → Export).
-- **Import** — a set can be imported back from a JSON file (File menu → Import; the app validates the file structure).
-- **Import Cards (text)** — covered in [New Set: Creating Flashcards](#new-set-creating-flashcards).
-- **Share** — share an exported set using macOS sharing services.
+## Where your data lives
 
----
+Everything is on your Mac:
 
-## Data, Storage & Privacy
+- The database (accounts, set metadata, cards, progress, sessions, achievements, settings) is a SQLite file in ~/Library/Application Support/.
+- Sets are also kept as JSON files under Application Support/appData/<your username>, mirroring your folder tree.
+- Media attachments sit in your user folder, referenced by each card.
+- The AI model goes into the local MLX cache, once.
 
-- **Database** — a local SQLite database (`~/Library/Application Support/`) stores accounts, sets metadata, flashcards, progress, sessions, achievements, and settings. Foreign keys and transactions keep it consistent.
-- **Set files** — every set is also persisted as a **JSON file** in `Application Support/appData/<username>/`, organised exactly like your folder tree. A sync layer keeps files and database in step.
-- **Media** — attachments live in a per-user media/cache folder and are referenced by path.
-- **AI model** — the Qwen 2.5 7B model is downloaded to your local MLX cache on first AI use.
-- **Privacy** — nothing is uploaded anywhere. No analytics, no telemetry, no network requests for your data. Delete your account and *everything* (database, sets, media) is removed.
-- **Passwords & recovery codes** are stored only as salted SHA-256 hashes.
+Nothing is uploaded anywhere. No analytics, no telemetry. Delete your account and all of it goes with it.
 
----
+## Common questions
 
-## Frequently Asked Questions
+**Does Memorix need the internet?** Only once, to download the AI model for generation. Everything else works offline.
 
-**Do I need an internet connection to use Memorix?**
-No — only the first use of the AI features (flashcard generation / AI verification) downloads the model. Everything else is fully offline.
+**AI generation is stuck on "downloading".** It's a roughly 4 GB model, so the first download genuinely takes a while. The progress bar is real, and it won't be this slow again.
 
-**The AI button says "downloading" — is it stuck?**
-The Qwen 2.5 7B model is around 4 GB. The first download takes a while depending on your connection; progress is shown in the UI. Subsequent uses are instant.
+**I gave a nearly right answer and it was marked wrong.** Typed answers are judged on meaning, and close answers trigger an "almost correct" prompt where you accept or reject them. If the AI model is around it can also have a look, but the accept/reject prompt exists exactly for this situation.
 
-**I typed the answer slightly differently and it was marked wrong.**
-Typed answers are judged on meaning, not wording. When an answer is close, Memorix flags it as **almost correct** and asks you to accept or reject it. If the on-device AI model is available, it can also verify the semantics of your answer.
+**Why does a card keep coming back?** Because you rated it hard, near miss, or blackout. The scheduler wants to see it again before you lose it, and it'll space out as you prove you know it.
 
-**Where is my data stored?**
-Locally, on your Mac (see [Data, Storage & Privacy](#data-storage--privacy)). Everything is tied to your local account.
+**Where's my data?** On your Mac. See the section above.
 
-**Can I move my sets to another Mac?**
-Yes — export sets as JSON and import them on the other machine.
+**Can I move my sets to a new Mac?** Export them as JSON, import them over there.
 
-**Why does a card keep showing up in review?**
-SM-2 schedules cards based on your ratings. Cards rated "Blackout" or "Near Miss" come back sooner — that is the algorithm working as intended.
+## Building from source
 
----
+Needs macOS 26 or later and Xcode 26. Open Memorix.xcodeproj and hit run. The dependencies (MLX, SQLite.swift, and a few supporting Swift packages) resolve themselves via Swift Package Manager.
 
-## Project Structure
+Apple Silicon is recommended and effectively required for the AI features, since those run a local model. Everything else works on any supported Mac.
+
+## Project structure
 
 ```
 Memorix/
 ├── MemorixApp.swift            App entry point, menus, keyboard shortcuts
-├── Achievements/               Achievement definitions (onboarding, performance, volume, consistency)
+├── Achievements/               Achievement definitions, by category
 ├── Database/                   SQLite schema and database management
-├── Game Modes/                 Game modes + shared session tracking & adaptive card selection
-│   ├── Flashcard Review/       Review mode: logic + UI
-│   ├── Quiz/                   Quiz mode: logic + UI
-│   ├── Blocks/                 Blocks mode: logic + UI
-│   ├── Memory Ladder/          Memory Ladder: logic + UI
-│   └── TicTacToe/              Tic-Tac-Toe: logic (minimax AI) + UI
+├── Game Modes/                 The five game modes plus shared session tracking
+│   ├── Flashcard Review/       Logic and UI
+│   ├── Quiz/                   Logic and UI
+│   ├── Blocks/                 Logic and UI
+│   ├── Memory Ladder/          Logic and UI
+│   └── TicTacToe/              Logic (including the minimax AI) and UI
 ├── Search/                     Unified search index and search bar
-├── Spaced Repetition Algorithm/  SM-2 scheduler, difficulty labelling
-├── Utils/                      Shared utilities: session, settings, media, sounds,
-│   │                           markup parser, flashcard generation/AI, notifications
-│   └── FlashcardGenerator/     On-device AI generation pipeline
-├── Views/                      Feature screens (Home, All Sets, New Set, Stats, Settings, …)
+├── Spaced Repetition Algorithm/  SM-2 scheduler and difficulty labels
+├── Utils/                      Shared helpers: session, settings, media, sounds,
+│   │                           markup parser, notifications, AI generation
+│   └── FlashcardGenerator/     The on-device AI generation pipeline
+├── Views/                      Screens: Home, All Sets, New Set, Stats, Settings, and the rest
 └── Assets.xcassets/            App icon and asset catalog
 ```
 
-## Technology
+## Under the hood
 
-- **Swift + SwiftUI** (macOS native), with AppKit integrations where needed
-- **SQLite / SQLite.swift** for persistent storage with transactional writes
-- **MLX** (Apple) + **Qwen 2.5 7B** for fully on-device AI flashcard generation and answer verification
-- **SM-2** spaced repetition with adaptive card selection
-- **Minimax + alpha-beta pruning** with temperature-based move selection (AI tic-tac-toe opponent)
-- **Rasch model** for ability estimation and adaptive difficulty (Memory Ladder)
-- Multi-metric semantic similarity scoring (edit distance, Jaccard, trigram cosine, phrase coverage) for typed answers
+Swift and SwiftUI for the app itself, SQLite for storage, and MLX with Qwen 2.5 7B for the on-device AI. The scheduler is SM-2 with an adaptive card selector on top, the tic-tac-toe AI is minimax with alpha-beta pruning, Memory Ladder tunes difficulty with a Rasch model, and typed answers are scored with a mix of edit distance, Jaccard similarity, trigram cosine, and phrase coverage.
