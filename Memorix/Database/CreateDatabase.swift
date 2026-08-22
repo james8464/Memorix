@@ -12,6 +12,7 @@ public enum DatabaseManager
     // file name for the database itself
     private static let databaseFileName = "memorix.sqlite"
     private static var schemaSetupCompleted: Bool = false
+    private static var directoriesVerified: Bool = false
     private static let busyTimeoutSeconds: Double = 5.0
 
     public static var databaseURL: URL
@@ -46,13 +47,18 @@ public enum DatabaseManager
     {
         return try databaseQueue.sync
         {
-            // base folders on disk
-            _ = try checkIfBaseFolderExists()
-            _ = try checkIfAppDataFolderExists()
+            // base folders on disk, only checked once per launch
+            if !directoriesVerified
+            {
+                _ = try checkIfBaseFolderExists()
+                _ = try checkIfAppDataFolderExists()
 
-            // checks database folder path
-            let _dirURL = URL(fileURLWithPath: requiredDirectoryPath, isDirectory: true)
-            try createDirectoryIfNeeded(at: _dirURL)
+                // checks database folder path
+                let _dirURL = URL(fileURLWithPath: requiredDirectoryPath, isDirectory: true)
+                try createDirectoryIfNeeded(at: _dirURL)
+
+                directoriesVerified = true
+            }
 
             // file location of the database
             let _urlOfDatabase = databaseURL
@@ -198,7 +204,7 @@ public enum DatabaseManager
         let _database = try Connection(url.path)
         _database.busyTimeout = busyTimeoutSeconds
 
-        try runSQLQuery(database: _database, sql: "PRAGMA journal_mode = DELETE;")
+        try runSQLQuery(database: _database, sql: "PRAGMA journal_mode = WAL;")
         try runSQLQuery(database: _database, sql: "PRAGMA foreign_keys = ON;")
 
         // table: users
@@ -284,6 +290,10 @@ public enum DatabaseManager
             """
 
         try runSQLQuery(database: _database, sql: _createSearchEdgesSQL)
+
+        // indexes for search lookups
+        try runSQLQuery(database: _database, sql: "CREATE INDEX IF NOT EXISTS idx_search_nodes_user ON search_nodes(user_id);")
+        try runSQLQuery(database: _database, sql: "CREATE INDEX IF NOT EXISTS idx_search_edges_child ON search_edges(child_id);")
 
         // table: flashcards
         let _createFlashcardsSQL = //OBJECTIVE FC-1.1
@@ -419,6 +429,7 @@ public enum DatabaseManager
         // indexes for ladder lookups
         try runSQLQuery(database: _database, sql: "CREATE INDEX IF NOT EXISTS idx_ladder_sessions_user ON ladder_sessions(user_id);")
         try runSQLQuery(database: _database, sql: "CREATE INDEX IF NOT EXISTS idx_ladder_sessions_set ON ladder_sessions(set_id);")
+        try runSQLQuery(database: _database, sql: "CREATE INDEX IF NOT EXISTS idx_ladder_sessions_user_set ON ladder_sessions(user_id, set_id);")
         try runSQLQuery(database: _database, sql: "CREATE INDEX IF NOT EXISTS idx_ladder_rounds_session ON ladder_rounds(session_id);")
         try runSQLQuery(database: _database, sql: "CREATE INDEX IF NOT EXISTS idx_ladder_round_items_round ON ladder_round_items(round_id);")
         try runSQLQuery(database: _database, sql: "CREATE INDEX IF NOT EXISTS idx_ladder_round_items_flashcard ON ladder_round_items(flashcard_id);")
@@ -465,6 +476,7 @@ public enum DatabaseManager
         // indexes for tic tac toe lookups
         try runSQLQuery(database: _database, sql: "CREATE INDEX IF NOT EXISTS idx_ttt_sessions_user ON ttt_sessions(user_id);")
         try runSQLQuery(database: _database, sql: "CREATE INDEX IF NOT EXISTS idx_ttt_sessions_set ON ttt_sessions(set_id);")
+        try runSQLQuery(database: _database, sql: "CREATE INDEX IF NOT EXISTS idx_ttt_sessions_user_set ON ttt_sessions(user_id, set_id);")
         try runSQLQuery(database: _database, sql: "CREATE INDEX IF NOT EXISTS idx_ttt_games_session ON ttt_games(session_id);")
 
         // table: blocks_sessions
@@ -707,7 +719,7 @@ public enum DatabaseManager
     }
 
 
-    // find next available id for table
+    // finds the next id for a table using the primary key index
     public static func nextAvailableId(database: Connection?, table: String) -> Int64?
     {
         guard let _database = database
@@ -717,30 +729,20 @@ public enum DatabaseManager
         }
         let _sql =
             """
-            SELECT id
-            FROM \(table)
-            ORDER BY id ASC;
+            SELECT COALESCE(MAX(id), 0)
+            FROM \(table);
             """
 
         do
         {
-            var _expected: Int64 = 1
-            var _searchingGaps = true
-            for _row in try _database.prepare(_sql) where _searchingGaps
+            if let _row = try _database.prepare(_sql).makeIterator().next()
             {
-                if let _current = _row[0] as? Int64
+                if let _maxId = _row[0] as? Int64
                 {
-                    if _current > _expected
-                    {
-                        _searchingGaps = false
-                    }
-                    else if _current == _expected
-                    {
-                        _expected += 1
-                    }
+                    return _maxId + 1
                 }
             }
-            return _expected
+            return 1
         }
         catch
         {
