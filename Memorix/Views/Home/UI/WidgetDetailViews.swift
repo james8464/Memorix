@@ -761,7 +761,6 @@ struct QuestionsDetailView: SwiftUI.View
                     WHERE session_id=?;
                     """
 
-                // get user id
                 var _userId: Int64 = 0
                 if let _row = (try? _database.prepare(_sqlSelectUserId, [_username]))?.makeIterator().next()
                 {

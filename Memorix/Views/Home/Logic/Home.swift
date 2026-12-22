@@ -92,7 +92,6 @@ final class HomeViewModel: ObservableObject
         {
             do
             {
-                // opens a connection to the local database
                 let _database = try DatabaseManager.openConnection()
 
                 // resolve the user id once
@@ -204,7 +203,6 @@ final class HomeViewModel: ObservableObject
 
         do
         {
-            // opens a connection to the local database
             let _database = try DatabaseManager.openConnection()
 
             // resolve the user id once
@@ -495,7 +493,6 @@ final class HomeViewModel: ObservableObject
     {
         do
         {
-            // opens a connection to the local database
             let _database = try DatabaseManager.openConnection()
             if let _userId = resolveUserId(database: _database, username: username) {return Int(_userId)}
             return nil
@@ -517,7 +514,6 @@ final class HomeViewModel: ObservableObject
 
         do
         {
-            // opens a connection to the local database
             let _database = try DatabaseManager.openConnection()
 
             // finds the user id for the current username
@@ -755,7 +751,6 @@ final class HomeViewModel: ObservableObject
 
         do
         {
-            // opens a connection to the local database
             let _database = try DatabaseManager.openConnection()
 
             // finds the user id for the current username

@@ -240,7 +240,6 @@ extension AllSetsActions
         }
     }
 
-    // gets the user id from the database
     static func findUserId(for username: String, database _database: Connection?) -> Int?
     {
         guard let _database = _database else { return nil }

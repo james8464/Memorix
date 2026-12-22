@@ -17,7 +17,6 @@ final class FRSessionDAO //OBJECTIVE GM-1.5, ST-2.4
             return false
         }
 
-        // enable foreign keys
         do {
             try _database.run("PRAGMA foreign_keys = ON;")
         }
@@ -47,14 +46,12 @@ final class FRSessionDAO //OBJECTIVE GM-1.5, ST-2.4
     {
         DatabaseManager.databaseQueue.async
         {
-            // ensure the database exists
             do {
                 _ = try DatabaseManager.checkIfDatabaseExists()
             }
             catch {
                 return
             }
-            // open the database
             let _database: Connection
             do {
                 _database = try Connection(DatabaseManager.databaseURL.path)
@@ -62,7 +59,6 @@ final class FRSessionDAO //OBJECTIVE GM-1.5, ST-2.4
             catch {
                 return
             }
-            // enable foreign keys
             do {
                 try _database.run("PRAGMA foreign_keys = ON;")
             }
@@ -77,14 +73,12 @@ final class FRSessionDAO //OBJECTIVE GM-1.5, ST-2.4
     // gets analytics data
     func getAnalyticsData(userId: Int, setId: Int) -> FRAnalyticsData?
     {
-        // ensure the database exists
         do {
             _ = try DatabaseManager.checkIfDatabaseExists()
         }
         catch {
             return nil
         }
-        // open the database
         let _database: Connection
         do {
             _database = try Connection(DatabaseManager.databaseURL.path)
@@ -119,7 +113,6 @@ final class FRSessionDAO //OBJECTIVE GM-1.5, ST-2.4
         var _totalReviewed = 0
         var _totalCorrect = 0
 
-        // prepare the statement
         var _statement: Statement?
         do
         {
@@ -181,14 +174,12 @@ final class FRSessionDAO //OBJECTIVE GM-1.5, ST-2.4
     // gets all sessions
     func getAllSessions(userId: Int, setId: Int) -> [FRSessionSummary]
     {
-        // ensure the database exists
         do {
             _ = try DatabaseManager.checkIfDatabaseExists()
         }
         catch {
             return []
         }
-        // open the database
         let _database: Connection
         do {
             _database = try Connection(DatabaseManager.databaseURL.path)
@@ -223,7 +214,6 @@ final class FRSessionDAO //OBJECTIVE GM-1.5, ST-2.4
 
         var _sessions: [FRSessionSummary] = []
 
-        // prepare the statement
         var _statement: Statement?
         do
         {
@@ -307,14 +297,12 @@ final class FRSessionDAO //OBJECTIVE GM-1.5, ST-2.4
     // gets session detail
     func getSessionDetail(sessionId: Int64) -> FRSessionDetail?
     {
-        // ensure the database exists
         do {
             _ = try DatabaseManager.checkIfDatabaseExists()
         }
         catch {
             return nil
         }
-        // open the database
         let _database: Connection
         do {
             _database = try Connection(DatabaseManager.databaseURL.path)
@@ -330,7 +318,6 @@ final class FRSessionDAO //OBJECTIVE GM-1.5, ST-2.4
             WHERE id=?;
             """
 
-        // prepare the statement
         let _statement: Statement?
         do {
             _statement = try _database.prepare(_sql, sessionId)

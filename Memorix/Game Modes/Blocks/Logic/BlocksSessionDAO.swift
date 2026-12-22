@@ -42,10 +42,8 @@ final class BlocksSessionDAO
 
 extension BlocksSessionDAO
 {
-    // processes start session
     func startSession(userId: Int, setId: Int) -> Int64?
     {
-        // check database exists
         do
         {
             _ = try DatabaseManager.checkIfDatabaseExists()
@@ -56,7 +54,6 @@ extension BlocksSessionDAO
             return nil
         }
 
-        // open database
         let _database: Connection
         do
         {
@@ -69,7 +66,6 @@ extension BlocksSessionDAO
         }
 
 
-        // enable foreign keys
         do
         {
             try _database.run("PRAGMA foreign_keys = ON;")
@@ -92,7 +88,6 @@ extension BlocksSessionDAO
         if let _selectStatement = try? _database.prepare(_selectSQL, userId, setId),
         let _row = _selectStatement.makeIterator().next()
         {
-            // read session id
             if let _id = _row[0] as? Int64
             {
                 _existingId = _id
@@ -137,7 +132,6 @@ extension BlocksSessionDAO
     {
         DatabaseManager.databaseQueue.async
         {
-            // check database exists
             do
             {
                 _ = try DatabaseManager.checkIfDatabaseExists()
@@ -148,7 +142,6 @@ extension BlocksSessionDAO
                 return
             }
 
-            // open database
             let _database: Connection
             do
             {
@@ -160,7 +153,6 @@ extension BlocksSessionDAO
                 return
             }
 
-            // enable foreign keys
             do
             {
                 try _database.run("PRAGMA foreign_keys = ON;")
@@ -183,7 +175,6 @@ extension BlocksSessionDAO
             if let _selectStatement = try? _database.prepare(_selectSQL, userId, setId),
             let _row = _selectStatement.makeIterator().next()
             {
-                // read session id
                 if let _id = _row[0] as? Int64
                 {
                     _sessionId = _id
@@ -224,7 +215,6 @@ extension BlocksSessionDAO
     {
         DatabaseManager.databaseQueue.async
         {
-            // check database exists
             do
             {
                 _ = try DatabaseManager.checkIfDatabaseExists()
@@ -235,7 +225,6 @@ extension BlocksSessionDAO
                 return
             }
 
-            // open database
             let _database: Connection
             do
             {
@@ -247,7 +236,6 @@ extension BlocksSessionDAO
                 return
             }
 
-            // enable foreign keys
             do
             {
                 try _database.run("PRAGMA foreign_keys = ON;")
@@ -270,7 +258,6 @@ extension BlocksSessionDAO
             if let _selectStatement = try? _database.prepare(_selectSQL, userId, setId),
             let _row = _selectStatement.makeIterator().next()
             {
-                // read session id
                 if let _id = _row[0] as? Int64
                 {
                     _sessionId = _id
@@ -323,7 +310,6 @@ extension BlocksSessionDAO
             return []
         }
 
-        // open database connection
         let _database: Connection
         do
         {
@@ -337,7 +323,6 @@ extension BlocksSessionDAO
         }
 
 
-        // enable foreign keys
         do {
             try _database.run("PRAGMA foreign_keys = ON;")
         }
@@ -387,7 +372,6 @@ extension BlocksSessionDAO
             let _formatter: ISO8601DateFormatter = ISO8601DateFormatter()
             for _row in _statement
             {
-                // read session id
                 var _sessionId: Int64 = 0
                 if let _id = _row[0] as? Int64
                 {
@@ -513,7 +497,6 @@ extension BlocksSessionDAO
             return nil
         }
 
-        // open database connection
         let _database: Connection
         do
         {
@@ -526,7 +509,6 @@ extension BlocksSessionDAO
             return nil
         }
 
-        // enable foreign keys
         do {
             try _database.run("PRAGMA foreign_keys = ON;")
         }
@@ -684,7 +666,6 @@ extension BlocksSessionDAO
     // get the high score for a user and set
     func getHighScore(userId: Int, setId: Int) -> Int
     {
-        // check database exists
         do
         {
             _ = try DatabaseManager.checkIfDatabaseExists()
@@ -695,7 +676,6 @@ extension BlocksSessionDAO
             return 0
         }
 
-        // open database
         let _database: Connection
         do
         {
@@ -707,7 +687,6 @@ extension BlocksSessionDAO
             return 0
         }
 
-        // enable foreign keys
         do
         {
             try _database.run("PRAGMA foreign_keys = ON;")
@@ -746,7 +725,6 @@ extension BlocksSessionDAO
     // get session statistics for a user and set
     func getSessionStats(userId: Int, setId: Int) -> (totalSessions: Int, avgScore: Double, bestScore: Int)
     {
-        // check database exists
         do
         {
             _ = try DatabaseManager.checkIfDatabaseExists()
@@ -757,7 +735,6 @@ extension BlocksSessionDAO
             return (0, 0.0, 0)
         }
 
-        // open database
         let _database: Connection
         do
         {
@@ -770,7 +747,6 @@ extension BlocksSessionDAO
         }
 
 
-        // enable foreign keys
         do
         {
             try _database.run("PRAGMA foreign_keys = ON;")
@@ -965,14 +941,12 @@ extension BlocksSessionDAO
     // complete a session with final stats in a single transaction (opens its own Database connection)
     func completeSession(userId: Int, setId: Int, finalScore: Int, blocksPlaced: Int, linesCleared: Int, hintsUsed: Int, questionsCorrect: Int, questionsTotal: Int, placementData: String, startedAt: Date? = nil) -> Swift.Result<Int64, BlocksPersistenceError>
     {
-        // check database exists
         do {
             _ = try DatabaseManager.checkIfDatabaseExists()
         }
         catch {
             return .failure(.databaseError("Database initialisation failed: \(error.localizedDescription)"))
         }
-        // open database
         let _database: Connection
         do {
             _database = try Connection(DatabaseManager.databaseURL.path)
@@ -997,7 +971,6 @@ extension BlocksSessionDAO
         // prepare a default empty heat map
         let _emptyHeatMap = Array(repeating: Array(repeating: 0, count: 10), count: 10)
 
-        // check database exists
         do
         {
             _ = try DatabaseManager.checkIfDatabaseExists()
@@ -1008,7 +981,6 @@ extension BlocksSessionDAO
             return _emptyHeatMap
         }
 
-        // open database
         let _database: Connection
         do
         {
@@ -1107,7 +1079,6 @@ extension BlocksSessionDAO
             return nil
         }
 
-        // open database connection
         let _database: Connection
         do
         {
@@ -1120,7 +1091,6 @@ extension BlocksSessionDAO
             return nil
         }
 
-        // enable foreign keys
         do {
             try _database.run("PRAGMA foreign_keys = ON;")
         }
@@ -1369,7 +1339,6 @@ extension BlocksSessionDAO
             let _formatter: ISO8601DateFormatter = ISO8601DateFormatter()
             for _row in _statement
             {
-                // read session id
                 var _sessionId: Int64 = 0
                 if let _id = _row[0] as? Int64
                 {

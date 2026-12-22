@@ -346,7 +346,6 @@ extension AllSetsActions
 
 // mARK: - Private DB Helpers
 
-// gets the user id from the database
 fileprivate extension AllSetsActions
 {
     typealias DBRow = [SQLite.Binding?]

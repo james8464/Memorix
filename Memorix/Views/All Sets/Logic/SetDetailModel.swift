@@ -180,7 +180,6 @@ final class SetDetailModel: ObservableObject //OBJECTIVE FS-2.1
         }
     }
 
-    // gets the user id from the database
     private func dbUserId(for username: String, database _database: Connection?) -> Int?
     {
         guard let _database = _database else { return nil }

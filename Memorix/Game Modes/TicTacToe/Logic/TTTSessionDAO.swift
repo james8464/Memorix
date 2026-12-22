@@ -102,7 +102,6 @@ final class TTTSessionDAO //OBJECTIVE GM-5.8, ST-2.3
 
 extension TTTSessionDAO
 {
-    // processes start session
     func startSession(userId: Int, setId: Int) -> Int64?
     {
         guard let _database = openDatabase()

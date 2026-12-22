@@ -229,7 +229,6 @@ extension MemoryLadder
     }
 
 
-    // processes start session
     func startSession(for _: FlashcardSet)
     {
         resetGame()

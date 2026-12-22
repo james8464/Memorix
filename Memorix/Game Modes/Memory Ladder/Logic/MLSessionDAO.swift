@@ -26,7 +26,6 @@ final class LadderSessionDao
     {
         DatabaseManager.databaseQueue.async
         {
-            // open the database
             guard let _database = {
                 do {
                     return Optional(try Connection(DatabaseManager.databaseURL.path))
@@ -39,14 +38,12 @@ final class LadderSessionDao
             {
                 return
             }
-            // enable foreign keys
             do {
                 _ = try _database.run("PRAGMA foreign_keys = ON;")
             }
             catch {
                 _ = error
             }
-            // find an active session
             let _sqlSelect =
                 """
                 SELECT id
@@ -109,7 +106,6 @@ final class LadderSessionDao
     {
         DatabaseManager.databaseQueue.async
         {
-            // open the database
             guard let _database = {
                 do {
                     return Optional(try Connection(DatabaseManager.databaseURL.path))
@@ -122,14 +118,12 @@ final class LadderSessionDao
             {
                 return
             }
-            // enable foreign keys
             do {
                 _ = try _database.run("PRAGMA foreign_keys = ON;")
             }
             catch {
                 _ = error
             }
-            // find an active session
             let _sqlSelect =
                 """
                 SELECT id, total_rounds, highest_level_reached, total_score
@@ -220,7 +214,6 @@ final class LadderSessionDao
     {
         DatabaseManager.databaseQueue.async
         {
-            // open the database
             guard let _database = {
                 do {
                     return Optional(try Connection(DatabaseManager.databaseURL.path))
@@ -233,14 +226,12 @@ final class LadderSessionDao
             {
                 return
             }
-            // enable foreign keys
             do {
                 _ = try _database.run("PRAGMA foreign_keys = ON;")
             }
             catch {
                 _ = error
             }
-            // find an active session
             let _sqlSelect =
                 """
                 SELECT id
@@ -306,14 +297,12 @@ final class LadderSessionDao
         {
             return nil
         }
-        // enable foreign keys
         do {
             _ = try _database.run("PRAGMA foreign_keys = ON;")
         }
         catch {
             _ = error
         }
-        // find an active session
         let _sqlSelect =
             """
             SELECT id
@@ -376,7 +365,6 @@ final class LadderSessionDao
         {
             return false
         }
-        // enable foreign keys
         do {
             _ = try _database.run("PRAGMA foreign_keys = ON;")
         }
@@ -449,7 +437,6 @@ final class LadderSessionDao
     // processes end active session
     func endActiveSession(userId: Int, setId: Int) -> Int64?
     {
-        // open the database
         guard let _database = {
             do {
                 return Optional(try Connection(DatabaseManager.databaseURL.path))
@@ -462,14 +449,12 @@ final class LadderSessionDao
         {
             return nil
         }
-        // enable foreign keys
         do {
             _ = try _database.run("PRAGMA foreign_keys = ON;")
         }
         catch {
             _ = error
         }
-        // find an active session
         let _sqlSelect =
             """
             SELECT id
@@ -530,7 +515,6 @@ final class LadderSessionDao
     {
         DatabaseManager.databaseQueue.async
         {
-            // open the database
             guard let _database = {
                 do {
                     return Optional(try Connection(DatabaseManager.databaseURL.path))
@@ -543,14 +527,12 @@ final class LadderSessionDao
             {
                 return
             }
-            // enable foreign keys
             do {
                 _ = try _database.run("PRAGMA foreign_keys = ON;")
             }
             catch {
                 _ = error
             }
-            // find an active session
             let _sqlSelect =
                 """
                 SELECT id
@@ -637,7 +619,6 @@ final class LadderSessionDao
             return .failure(.databaseError(_message))
         }
 
-        // find an active session
         var _sessionId: Int64 = 0
         let _sqlSelect =
             """
@@ -1557,7 +1538,6 @@ final class LadderSessionDao
     func getAnalyticsData(userId: Int, setId: Int) -> MLAnalyticsData?
     {
 
-        // open the database
         guard let _database = {
             do {
                 return Optional(try Connection(DatabaseManager.databaseURL.path))
@@ -1571,7 +1551,6 @@ final class LadderSessionDao
             return nil
         }
 
-        // enable foreign keys
         do {
             _ = try _database.run("PRAGMA foreign_keys = ON;")
         }
@@ -1962,7 +1941,6 @@ final class LadderSessionDao
     func getAllSessions(userId: Int, setId: Int) -> [MLSessionSummary]
     {
 
-        // open the database
         guard let _database = {
             do {
                 return Optional(try Connection(DatabaseManager.databaseURL.path))
@@ -1976,7 +1954,6 @@ final class LadderSessionDao
             return []
         }
 
-        // enable foreign keys
         do {
             _ = try _database.run("PRAGMA foreign_keys = ON;")
         }
@@ -2165,7 +2142,6 @@ final class LadderSessionDao
     func getSessionDetail(sessionId: Int64) -> MLSessionDetail?
     {
 
-        // open the database
         guard let _database = {
             do {
                 return Optional(try Connection(DatabaseManager.databaseURL.path))
@@ -2179,7 +2155,6 @@ final class LadderSessionDao
             return nil
         }
 
-        // enable foreign keys
         do {
             _ = try _database.run("PRAGMA foreign_keys = ON;")
         }

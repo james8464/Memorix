@@ -14,7 +14,6 @@ func setupTicTacToeDatabaseAndSession(setName: String, onSetup: @escaping (Conne
         return
     }
 
-    // open database connection
     guard let _database = try? Connection(DatabaseManager.databaseURL.path)
     else
     {
@@ -22,7 +21,6 @@ func setupTicTacToeDatabaseAndSession(setName: String, onSetup: @escaping (Conne
         return
     }
 
-    // enable foreign keys
     do {
         _ = try _database.run("PRAGMA foreign_keys = ON;")
     }
@@ -173,14 +171,12 @@ func finishTicTacToeGame(gameState: TicTacToeGameState, gameStats: TTTGameStats,
                     return
                 }
 
-                // open database connection
                 guard let _database = try? Connection(DatabaseManager.databaseURL.path)
                 else
                 {
                     onComplete("success", nil)
                     return
                 }
-                // enable foreign keys
                 do {
                     _ = try _database.run("PRAGMA foreign_keys = ON;")
                 }

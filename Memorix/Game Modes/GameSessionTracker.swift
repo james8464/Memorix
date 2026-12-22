@@ -17,7 +17,6 @@ public final class GameSessionTracker
         return "\(userId)-\(setId)-\(mode.rawValue)"
     }
 
-    // processes start session
     public func startSession(userId: Int, setId: Int, mode: GameMode) //OBJECTIVE ST-1.1
     {
         let _k = key(userId: userId, setId: setId, mode: mode)

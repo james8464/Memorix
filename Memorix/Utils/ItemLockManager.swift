@@ -21,7 +21,6 @@ public struct ItemLockManager
     // checks whether is directly locked
     private static func isDirectlyLocked(itemType: String, itemName: String, username: String) -> Bool
     {
-        // get user id
         guard let _userId = getUserId(for: username)
         else
         {
@@ -164,7 +163,6 @@ public struct ItemLockManager
     // locks item
     public static func lockItem(itemType: String, itemName: String, password: String, username: String) -> Bool //OBJECTIVE FS-3.1
     {
-        // get user id
         guard let _userId = getUserId(for: username)
         else
         {
@@ -213,7 +211,6 @@ public struct ItemLockManager
         // hash password
         let _passwordHash = PasswordHash.hash(password: password)
 
-        // get user id
         guard let _userId = getUserId(for: username)
         else
         {
@@ -330,7 +327,6 @@ public struct ItemLockManager
     // unlocks item
     public static func unlockItem(itemType: String, itemName: String, password: String, username: String) -> Bool //OBJECTIVE FS-3.4
     {
-        // get user id
         guard let _userId = getUserId(for: username)
         else
         {
@@ -517,7 +513,6 @@ public struct ItemLockManager
             return false
         }
 
-        // get user id
         guard let _userId = getUserId(for: username)
         else
         {
@@ -568,7 +563,6 @@ public struct ItemLockManager
     // processes verify password
     public static func verifyPassword(itemType: String, itemName: String, password: String, username: String) -> Bool //OBJECTIVE FS-3.5
     {
-        // get user id
         guard let _userId = getUserId(for: username)
         else
         {

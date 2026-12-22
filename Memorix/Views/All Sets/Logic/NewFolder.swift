@@ -235,7 +235,6 @@ extension AllSetsActions
         }
     }
 
-    // gets the user id from the database
     private static func findUserIdForNewFolder(for username: String, database _database: Connection?) -> Int?
     {
         guard let _database = _database else { return nil }

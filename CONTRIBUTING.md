@@ -10,6 +10,8 @@ After changing the scheduler, review two cards with different ratings. Leave the
 
 ## Storage
 
+SQLite applies `PRAGMA foreign_keys` to one connection at a time. Enable it whenever you open a new connection, even if another screen already opened the same database.
+
 Use bound values for SQL parameters. Keep each query close to the code that reads its columns. Test changes with a temporary local account and a small set you can export and import again. Keep personal databases and generated study material out of commits.
 
 ## Swift changes

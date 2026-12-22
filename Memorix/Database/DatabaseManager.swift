@@ -153,7 +153,6 @@ public class DatabaseOperations
     // deletes a user record
     public static func deleteUser(_ userId: Int) -> Bool
     {
-        // checks that the database file is ready
         do
         {
             _ = try DatabaseManager.checkIfDatabaseExists()
@@ -193,7 +192,6 @@ public class DatabaseOperations
     // creates a flashcard set
     public static func createFlashcardSet(name: String, userId: Int, filePath: String) -> Bool //OBJECTIVE FS-1.7
     {
-        // checks that the database file is ready
         do
         {
             _ = try DatabaseManager.checkIfDatabaseExists()
@@ -230,7 +228,6 @@ public class DatabaseOperations
     // gets flashcard sets for one user
     public static func getFlashcardSets(for userId: Int) -> [(id: Int, name: String, filePath: String)]
     {
-        // checks that the database file is ready
         do
         {
             _ = try DatabaseManager.checkIfDatabaseExists()
@@ -288,7 +285,6 @@ public class DatabaseOperations
     // deletes a flashcard set
     public static func deleteFlashcardSet(_ setId: Int) -> Bool
     {
-        // checks that the database file is ready
         do
         {
             _ = try DatabaseManager.checkIfDatabaseExists()
@@ -328,7 +324,6 @@ public class DatabaseOperations
         // keeps the existing api shape while this flag is unused
         _ = useSM2Scheduler
 
-        // checks that the database file is ready
         do
         {
             _ = try DatabaseManager.checkIfDatabaseExists()

@@ -92,7 +92,6 @@ final class QuizSessionDAO
             return false
         }
 
-        // enable foreign keys
         do {
             try _database.run("PRAGMA foreign_keys = ON;")
         }
@@ -124,14 +123,12 @@ final class QuizSessionDAO
     {
         DatabaseManager.databaseQueue.async
         {
-            // ensure the database exists
             do {
                 _ = try DatabaseManager.checkIfDatabaseExists()
             }
             catch {
                 return
             }
-            // open the database
             let _database: Connection
             do {
                 _database = try Connection(DatabaseManager.databaseURL.path)
@@ -139,7 +136,6 @@ final class QuizSessionDAO
             catch {
                 return
             }
-            // enable foreign keys
             do {
                 try _database.run("PRAGMA foreign_keys = ON;")
             }
@@ -168,14 +164,12 @@ final class QuizSessionDAO
     // get analytics totals
     func getAnalyticsData(userId: Int, setId: Int) -> QuizAnalyticsData? //OBJECTIVE ST-2.2, ST-3.1
     {
-        // ensure the database exists
         do {
             _ = try DatabaseManager.checkIfDatabaseExists()
         }
         catch {
             return nil
         }
-        // open the database
         let _database: Connection
         do {
             _database = try Connection(DatabaseManager.databaseURL.path)
@@ -206,7 +200,6 @@ final class QuizSessionDAO
 
         }
 
-        // prepare the statement
         var _statement: Statement?
         do
         {
@@ -249,14 +242,12 @@ final class QuizSessionDAO
     // get sessions list
     func getAllSessions(userId: Int, setId: Int) -> [QuizSessionSummary]
     {
-        // ensure the database exists
         do {
             _ = try DatabaseManager.checkIfDatabaseExists()
         }
         catch {
             return []
         }
-        // open the database
         let _database: Connection
         do {
             _database = try Connection(DatabaseManager.databaseURL.path)
@@ -318,7 +309,6 @@ final class QuizSessionDAO
             return QuizSessionSummary(sessionId: _id, questionsTotal: _qTotal, questionsCorrect: _qCorrect, sessionDate: _startDate, duration: _duration, mode: _mode)
         }
 
-        // prepare the statement
         var _statement: Statement?
         do
         {
@@ -350,14 +340,12 @@ final class QuizSessionDAO
     // get session details
     func getSessionDetail(sessionId: Int64) -> QuizSessionDetail?
     {
-        // ensure the database exists
         do {
             _ = try DatabaseManager.checkIfDatabaseExists()
         }
         catch {
             return nil
         }
-        // open the database
         let _database: Connection
         do {
             _database = try Connection(DatabaseManager.databaseURL.path)
@@ -373,7 +361,6 @@ final class QuizSessionDAO
             WHERE id=?;
             """
 
-        // prepare the statement
         let _statement: Statement?
         do {
             _statement = try _database.prepare(_sql, sessionId)
