@@ -13,7 +13,6 @@ class RecordBlockPlacements
         var count: Int
         var blockTypes: [BlockShapeType: Int]
 
-        // constructor
         init()
         {
             count = 0
@@ -245,7 +244,6 @@ struct HeatMapVisualization
     let gridSize = 10
     let maxIntensity: Int
 
-    // constructor
     init(heatMapData: [[Int]])
     {
         var _maxValue = 0

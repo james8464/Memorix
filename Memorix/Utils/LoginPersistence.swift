@@ -17,7 +17,6 @@ final class LoginPersistence: ObservableObject
     // how long a remember me file is good for. uses a constant
     private static let tokenDuration: TimeInterval = 30 * 24 * 60 * 60
 
-    // constructor
     private init()
     {
         // gets system application support folder

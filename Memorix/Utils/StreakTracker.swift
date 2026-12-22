@@ -14,7 +14,6 @@ public final class StreakTracker
 {
     public static let shared = StreakTracker()
 
-    // constructor
     private init()
     {
     }

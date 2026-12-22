@@ -22,7 +22,6 @@ struct LadderCard
     var sm2Quality: Int?
     var difficulty: Double
 
-    // constructor
     init(flashcard: Flashcard, difficulty: Double, flashcardId: Int? = nil)
     {
         self.flashcard = flashcard
@@ -70,7 +69,6 @@ struct RoundSummary
     let cardsCorrect: Int
     let timeBudget: Double
 
-    // constructor
     init(accuracy: Double, averageResponseTime: Double, stdResponseTime: Double,
          compositeScore: Double, result: RoundResult, cardsAnswered: Int,
          cardsCorrect: Int, timeBudget: Double)
@@ -174,7 +172,6 @@ struct LadderSession: Codable
     let highestLevel: Int
     let totalScore: Double
 
-    // constructor
     init(userId: Int, setId: Int, startTime: Date = Date())
     {
         id = nil
@@ -203,7 +200,6 @@ struct LadderRound: Codable
     let cardsCorrect: Int
     let result: String
 
-    // constructor
     init(sessionId: Int?, level: Int, startTime: Date = Date())
     {
         id = nil
@@ -235,7 +231,6 @@ struct LadderRoundItem: Codable
     let term: String?
     let definition: String?
 
-    // constructor
     init(roundId: Int?, flashcardId: Int?, responseTime: Double, isCorrect: Bool,
          difficulty: Double, sm2Quality: Int, submittedAt: Date = Date(),
          term: String? = nil, definition: String? = nil)
@@ -260,7 +255,6 @@ struct DebugSnapshot: Codable
     let type: String
     let data: [String: AnyCodable]
 
-    // constructor
     init(type: String, data: [String: Any])
     {
         timestamp = Date()
@@ -277,13 +271,11 @@ struct AnyCodable: Codable
 {
     let value: Any
 
-    // constructor
     init(_ value: Any)
     {
         self.value = value
     }
 
-    // constructor
     init(from decoder: Decoder) throws
     {
         let _container = try decoder.singleValueContainer()

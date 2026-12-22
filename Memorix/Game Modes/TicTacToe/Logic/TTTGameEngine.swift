@@ -12,7 +12,6 @@ class TicTacToeGameEngine: ObservableObject //OBJECTIVE GM-5.3, GM-5.4
     private var _gameMode: TicTacToeGameMode
 
 
-    // constructor
     init(gameMode: TicTacToeGameMode = .playerVsPlayer)
     {
         _gameMode = gameMode

@@ -77,7 +77,6 @@ public struct Review
     // default review state
     public init()
     {
-        // constructor
         self.init(intervalDays: 0.0, correctStreak: 0, easeFactor: EaseFactors.default)
     }
 
@@ -114,7 +113,6 @@ public protocol SpacedRepetitionAlgorithm
 // sm2 algorithm
 public final class SM2: SpacedRepetitionAlgorithm
 {
-    // constructor
     public init() {}
 
     // combines ease factor interval and streak into a review

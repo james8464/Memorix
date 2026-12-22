@@ -7,7 +7,6 @@ public enum AppColours
     // processes rgb
     private static func rgb(_ r: Double, _ g: Double, _ b: Double) -> Color
     {
-        // constructor
         .init(red: r / 255.0, green: g / 255.0, blue: b / 255.0)
     }
     private static var isLightMode: Bool

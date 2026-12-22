@@ -7,7 +7,6 @@ final class GameStateManager: ObservableObject //OBJECTIVE GM-3.1
     // single shared instance
     static let shared = GameStateManager()
 
-    // constructor
     private init()
     {
     }

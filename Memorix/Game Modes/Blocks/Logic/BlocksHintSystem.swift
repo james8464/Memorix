@@ -84,7 +84,6 @@ class FutureMovesEvaluator: BaseEvaluator
 {
     private let availableBlocks: [BlockShape?]
 
-    // constructor
     init(availableBlocks: [BlockShape?])
     {
         // keeps original list so it can be copied per test
@@ -131,7 +130,6 @@ class HintEngine
     private let futureMovesWeight: Double = 0.2
 
 
-    // constructor
     init()
     {
         // base evaluators always used

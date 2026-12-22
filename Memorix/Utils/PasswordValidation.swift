@@ -31,7 +31,6 @@ public final class PasswordValidaton
     private let _specialSet: CharacterSet
     private let _commonPasswords: Set<String>
 
-    // constructor
     public init(minimumScore: Int = 10, requireAllRules: Bool = true)
     {
         self.minimumScore = minimumScore

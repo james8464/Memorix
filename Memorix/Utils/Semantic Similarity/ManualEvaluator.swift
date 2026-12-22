@@ -22,7 +22,6 @@ public struct EvaluationResult
     // stores the reason list
     public let reasons: [String]
 
-    // constructor
     public init(decision: Decision, score: Double, reasons: [String])
     {
         self.decision = decision
@@ -85,7 +84,6 @@ public struct EvaluationConfig
     // stores the fallback toggle
     public var enableFallback: Bool
 
-    // constructor
     public init(editWeight: Double = 0.30, tokenWeight: Double = 0.33, charWeight: Double = 0.17, coverageWeight: Double = 0.20, correctThreshold: Double = 0.82, softCorrectThreshold: Double = 0.72, almostThreshold: Double = 0.62,
         minCoverageSoft: Double = 0.55, minCoverageAlmost: Double = 0.45, enableNegationTrap: Bool = true, diceThreshold: Double = 0.60, diceBorderlineLow: Double = 0.55, jaccardBorderline: Double = 0.50,
         polarityWindow: Int = 4, negationWindow: Int = 3, enableFallback: Bool = true)

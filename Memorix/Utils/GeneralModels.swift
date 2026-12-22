@@ -8,7 +8,6 @@ public struct Flashcard //OBJECTIVE FC-1.1, FC-4.1, FC-5.1
     let termMediaPath: String?
     let definitionMediaPath: String?
 
-    // constructor
     init(term: String, definition: String, termMediaPath: String? = nil, definitionMediaPath: String? = nil)
     {
         self.term = term
@@ -51,7 +50,6 @@ struct Folder: Identifiable, Hashable
     var name: String
     var children: [Node]
 
-    // constructor
     init(id: UUID = UUID(), name: String, children: [Node] = [])
     {
         self.id = id
@@ -66,7 +64,6 @@ struct FlashcardSet: Identifiable, Hashable
     let id: UUID
     var name: String
 
-    // constructor
     init(id: UUID = UUID(), name: String)
     {
         self.id = id

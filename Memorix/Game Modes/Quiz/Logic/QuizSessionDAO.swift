@@ -41,7 +41,6 @@ struct QuizSessionDetail
 final class QuizSessionDAO
 {
     static let shared = QuizSessionDAO()
-    // constructor
     private init()
     {
     }

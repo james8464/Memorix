@@ -27,7 +27,6 @@ struct FlashcardSetInfo: Identifiable, Hashable //OBJECTIVE FS-2.1
 class FlashcardSetManager
 {
     static let shared = FlashcardSetManager()
-    // constructor
     private init() {}
 
     // retrieves all flashcard sets for the current user

@@ -5,7 +5,6 @@ struct UsernameValidationResult: Equatable
     let isValid: Bool
     let errorMessage: String?
     
-    // constructor
     init(username: String)
     {
         if username.isEmpty

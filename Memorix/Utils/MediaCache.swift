@@ -22,7 +22,6 @@ class MediaCache
 
     static let shared = MediaCache()
 
-    // constructor
     private init()
     {
     }

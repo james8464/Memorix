@@ -40,7 +40,6 @@ struct TicTacToePosition: Equatable
     let row: Int
     let column: Int
 
-    // constructor
     init(_ row: Int, _ column: Int)
     {
         self.row = row
@@ -74,7 +73,6 @@ struct TTTMove
     let targetP: Double
     let timestamp: Date
 
-    // constructor
     init(position: TicTacToePosition, flashcardId: Int? = nil, isCorrect: Bool? = nil, responseTime: TimeInterval? = nil, tacticalScore: Int = 0, predictedP: Double? = nil, targetP: Double = 0.7, timestamp: Date = Date()) {
         self.position = position
         self.flashcardId = flashcardId
@@ -105,7 +103,6 @@ struct TTTGameStats
     }
 
 
-    // constructor
     init(totalMoves: Int = 0, correctAnswers: Int = 0, totalQuestionTime: TimeInterval = 0.0, remediationRequiredCount: Int = 0) {
         self.totalMoves = totalMoves
         self.correctAnswers = correctAnswers
@@ -138,7 +135,6 @@ struct TTTAIConfig
     let tau: Double
     let useAlphaBeta: Bool
 
-    // constructor
     init(depth: Int, tau: Double, useAlphaBeta: Bool = true) {
         self.depth = depth
         self.tau = tau
@@ -246,7 +242,6 @@ struct TranspositionEntry
     let depth: Int
     let timestamp: Date
 
-    // constructor
     init(score: Double, depth: Int) {
         self.score = score
         self.depth = depth

@@ -3,7 +3,6 @@ import Foundation
 
 public enum DifficultyLabeler //OBJECTIVE ST-3.1
 {
-    // labels this section
     public static func label(forAverage avg: Double) -> String
     {
         let _rounded = Int(round(avg))

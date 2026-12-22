@@ -18,7 +18,6 @@ class GameSession
     let deckName: String
     let cards: [Flashcard]
 
-    // constructor
     init(deckName: String, cards: [Flashcard])
     {
         self.deckName = deckName
@@ -37,7 +36,6 @@ class QuizSession: GameSession
     let allowMultipleChoice: Bool
 
 
-    // constructor
     init(deckName: String, setName: String, userId: Int?, cards: [Flashcard], totalQuestions: Int, allowTypedAnswers: Bool = true, allowMultipleChoice: Bool = true)
     {
         self.setName = setName
@@ -45,7 +43,6 @@ class QuizSession: GameSession
         self.totalQuestions = totalQuestions
         self.allowTypedAnswers = allowTypedAnswers
         self.allowMultipleChoice = allowMultipleChoice
-        // constructor
         super.init(deckName: deckName, cards: cards)
     }
 }

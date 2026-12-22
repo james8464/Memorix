@@ -13,7 +13,6 @@ struct QualityScore
     let contentIssue: String?
     let primaryIssue: String?
 
-    // constructor
     init(overallScore: Double, isDuplicate: Bool, isVague: Bool, lengthAppropriate: Bool, issues: [String], structuralIssue: String? = nil, contentIssue: String? = nil, primaryIssue: String? = nil)
     {
         self.overallScore = overallScore
@@ -37,7 +36,6 @@ class FlashcardQualityAssessor
     static let shared = FlashcardQualityAssessor()
 
 
-    // constructor
     private init()
     {
         loadModels()

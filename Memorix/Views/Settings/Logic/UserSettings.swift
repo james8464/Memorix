@@ -30,7 +30,6 @@ struct UserSettings: Codable //OBJECTIVE SP-3.1
     // profile picture path (stored in Media folder like flashcard media)
     var profilePicPath: String?
     
-    // constructor
     init() {}
 }
 

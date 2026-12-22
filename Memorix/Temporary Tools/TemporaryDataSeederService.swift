@@ -13,7 +13,6 @@ final class TemporaryDataSeederService
     private let _isoFormatter: ISO8601DateFormatter
     private let _dayKeyFormatter: DateFormatter
 
-    // constructor
     private init()
     {
         let _newIsoFormatter = ISO8601DateFormatter()

@@ -31,7 +31,6 @@ final class SearchNavigationCoordinator
     static let shared = SearchNavigationCoordinator()
     var pendingHit: SearchHit?
 
-    // constructor
     private init() {}
 
     // processes handle selected

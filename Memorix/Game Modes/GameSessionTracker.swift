@@ -5,7 +5,6 @@ public final class GameSessionTracker
 {
     public static let shared = GameSessionTracker()
 
-    // constructor
     private init() {}
 
 

@@ -23,7 +23,6 @@ class FlashcardLLMGenerator //OBJECTIVE FC-3.5
     public var isDownloading: Bool = false
     public static let shared = FlashcardLLMGenerator()
 
-    // constructor
     private init() {}
 
     // create flashcards from text input

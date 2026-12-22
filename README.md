@@ -1,18 +1,15 @@
 # Memorix
 
-A flashcard app for macOS built around one idea: if you review a card just before you're about to forget it, you remember it for good. Memorix handles the "just before you forget it" part for you.
+Memorix schedules flashcard reviews on your Mac. Rate a card after you answer it and the SM-2 scheduler picks the next review date. You can type cards, import a list or use an optional on-device model to turn notes into a draft set.
 
-You get five different ways to study your cards, an AI that can turn your notes into flashcards, proper stats, and enough small rewards to keep you coming back. Everything lives on your own Mac. No server, no subscription, no ads.
+[Build from source](#building-from-source) · [Import and export](#importing-and-exporting) · [Keyboard shortcuts](#keyboard-shortcuts)
 
 ## Quick start
 
-1. Launch Memorix and create an account. It takes about a minute and stays on your machine.
-2. Press Command+N, or click New Set in the sidebar.
-3. Type a few cards. A card is a term on the front and a definition on the back.
-4. Press Command+S to save.
-5. Go to Home, click your set, and start with Flashcard Review. That's the gentlest mode.
-
-The rest of this page goes through everything in the order you'll meet it.
+1. Create a local account and press **Command–N** for a new set.
+2. Enter a term and definition for each card. Press **Command–S** to save.
+3. Open the set from Home and choose **Flashcard Review**.
+4. Press **Space** to reveal the answer and rate your recall.
 
 ## Accounts
 
@@ -66,7 +63,7 @@ Photosynthesis	Process by which plants convert light into chemical energy
 Mitochondria	Organelle that produces energy for the cell
 ```
 
-Anything blank or malformed is skipped, so you don't have to scrub your list first.
+The importer skips blank or malformed rows.
 
 ### AI generation
 
@@ -74,7 +71,7 @@ Open the Generate sheet and either paste your notes or drop in a PDF or DOCX (up
 
 Generated cards are filtered for quality and shown to you as a preview, so you pick which ones to keep. Nothing gets added without your say-so, and once you're done the model is unloaded from memory so it stops hogging resources.
 
-Your notes never leave your Mac. All of it runs locally.
+Generation runs locally on your Mac.
 
 ### Media and formatting
 
@@ -84,25 +81,17 @@ Card text supports simple markup: bold, italic, underlined, strikethrough, headi
 
 ## Game modes
 
-All five modes pick cards the same smart way: the most overdue cards, matching your difficulty level, come first. Beyond that each mode plays differently, so pick whichever keeps you engaged.
-
-**Flashcard Review.** The classic. A card shows its term, you flip it (click or press Space), and rate how it went: Perfect, Good, Hard, Near Miss, or Blackout. The scheduler turns each rating into the card's next review date. You get a session summary at the end, and quitting early asks first (ratings you've already given are kept).
-
-**Quiz.** Configurable before each run: shuffle or not, term-to-definition, definition-to-term, or both, how many questions, and typed versus multiple choice. Typed answers are judged on meaning rather than exact wording (a mix of edit distance, token overlap, character trigrams, and phrase coverage), and a close-but-not-perfect answer gets an accept/reject prompt. If the AI model is downloaded it can also double-check tricky answers. Wrong answers always show the correct one afterwards.
-
-**Blocks.** Tetris with questions attached. Answer the popup correctly and you earn a block shape; three shapes are offered at a time and each can be rotated before you drop it. Fill a full row or column and it clears. A hint system analyses the board and points at sensible spots if you get stuck. The game ends when the grid fills, and the summary tracks score, blocks placed, lines cleared, and hint usage.
-
-**Memory Ladder.** Eight levels from Beginner to Grandmaster. Each level is a batch of multiple choice questions with a countdown, and the timer gets harsher as you climb (20 seconds at the bottom, 5 at the top). Answer well and you're promoted; mess up and you're demoted. Behind the scenes the app estimates your ability as you play and tunes difficulty to match, so you keep getting pushed without being buried.
-
-**Tic-Tac-Toe.** Answer a question correctly to claim a square. Play another person on the same device, or the AI, which works through a minimax game tree with alpha-beta pruning and adjusts how hard it tries based on your performance. There's a little thinking indicator while it considers its move. Correct answers put your mark down; wrong ones hand the turn over. Games are saved move by move so you can replay them in Stats.
+| Mode | How it works |
+| --- | --- |
+| Flashcard Review | Flip a card and rate your recall from Blackout to Perfect. Ratings are saved even if you leave early. |
+| Quiz | Type an answer or choose from a list. You can review close matches and see the correct answer after a miss. |
+| Blocks | Earn a piece with a correct answer. Rotate it to clear a full row or column. |
+| Memory Ladder | Move through eight levels of timed questions. The limit drops from 20 seconds to five. |
+| Tic-Tac-Toe | Answer to claim a square against a friend or the computer. Replay the moves in Stats. |
 
 ## How the scheduling works
 
-You don't need to read this to use the app, but it explains why cards show up when they do.
-
 Every answer you give earns a quality score from 1 to 5 (the five Flashcard Review ratings map straight onto it). The app keeps two numbers per card: an ease factor and a review interval. Easy answers push the ease factor up and the interval out, so cards you know come back later. Struggles do the opposite and drag them back sooner. New cards are reviewed frequently at first, and the gap grows as you prove you know them.
-
-That's the whole trick of SM-2, the classic algorithm under the hood. The result is you review less overall while actually remembering more.
 
 ## Search
 
@@ -132,7 +121,7 @@ Four areas:
 
 **Display.** Light, dark, or system theme (the app also reacts live when macOS switches), and the Home Content option mentioned earlier.
 
-**Account.** Profile picture, username, password, log out. Account deletion lives here too, with the "delete" confirmation and all.
+**Account.** Profile picture, username, password, log out. To delete an account, type "delete" when prompted.
 
 ## Keyboard shortcuts
 
@@ -184,6 +173,8 @@ Nothing is uploaded anywhere. No analytics, no telemetry. Delete your account an
 Needs macOS 26 or later and Xcode 26. Open Memorix.xcodeproj and hit run. The dependencies (MLX, SQLite.swift, and a few supporting Swift packages) resolve themselves via Swift Package Manager.
 
 Apple Silicon is recommended and effectively required for the AI features, since those run a local model. Everything else works on any supported Mac.
+
+See the [Swift contribution notes](CONTRIBUTING.md) for changes to scheduling, storage and review screens.
 
 ## Project structure
 

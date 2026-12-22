@@ -1,0 +1,17 @@
+# Working on Memorix
+
+Start with the part of the app you want to change. The [project map](README.md#project-structure) lists the folders.
+
+## Reviewing cards
+
+The review screen records a rating. [SM2Scheduler.swift](Memorix/Spaced%20Repetition%20Algorithm/SM2Scheduler.swift) calculates when the card is due again. Keep that calculation in one place so each screen shows the same due date.
+
+After changing the scheduler, review two cards with different ratings. Leave the session, reopen the set and check the saved ratings and due dates. Also check a new card with no review history.
+
+## Storage
+
+Use bound values for SQL parameters. Keep each query close to the code that reads its columns. Test changes with a temporary local account and a small set you can export and import again. Keep personal databases and generated study material out of commits.
+
+## Swift changes
+
+Follow the surrounding file’s naming and indentation. Explain a surprising constraint in a comment, such as why a write must happen before the user leaves a session. Keep changes to formatting separate from changes to behaviour.

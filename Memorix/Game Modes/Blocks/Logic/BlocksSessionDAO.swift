@@ -21,7 +21,6 @@ final class BlocksSessionDAO
 {
     static let shared = BlocksSessionDAO()
 
-    // constructor
     private init()
     {
     }
