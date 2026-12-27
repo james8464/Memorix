@@ -2,7 +2,7 @@
 
 Memorix schedules flashcard reviews on your Mac. Rate a card after you answer it and the SM-2 scheduler picks the next review date. You can type cards, import a list or use an optional on-device model to turn notes into a draft set.
 
-[Build from source](#building-from-source) · [Import and export](#importing-and-exporting) · [Keyboard shortcuts](#keyboard-shortcuts)
+[Paste a list of cards](#pasting-a-list) · [Build from source](#building-from-source) · [Import and export](#importing-and-exporting) · [Keyboard shortcuts](#keyboard-shortcuts)
 
 ## Quick start
 
@@ -56,14 +56,29 @@ The straightforward path. Add a card, type the term and definition, done. The pr
 
 ### Pasting a list
 
-The Import Cards sheet accepts a whole list at once. The term and definition are separated by a tab or a pipe, and each new line is a new card (a custom separator is available too). Like so:
+If I paste 40 rows and get 39 cards, I want to know which one I missed.
 
-```
-Photosynthesis	Process by which plants convert light into chemical energy
-Mitochondria	Organelle that produces energy for the cell
+Open **Import Cards** and paste the list. The preview shows the term and definition next to the original row number. **Auto** looks for tabs, pipes or hyphens. If it guesses wrong, pick the separator yourself.
+
+Try this with **Pipe** selected.
+
+```text
+Photosynthesis|Process by which plants convert light into chemical energy
+Mitochondria|Organelle that produces energy for the cell
+Chlorophyll|
+Mitochondria|Organelle that produces energy for the cell
 ```
 
-The importer skips blank or malformed rows.
+Row 3 needs a definition. Row 4 repeats row 2. On an empty set, the import button offers three cards, or two if you tick **Skip exact repeats**. Toggle **Only show issues** to find the rows to fix. That switch just changes the preview.
+
+- **Duplicates** are checked against the current set and the rest of the pasted list. Both sides have to match, including capitalisation. Spaces at the ends are ignored. Two definitions for the same word can stay.
+- **Spreadsheet** users can paste two columns straight in with **Tab** selected. Tick **Skip header row** if the first non-empty row contains column headings.
+- **CSV** accepts two columns, including quoted commas, double quotes written twice, and quoted line breaks. Try `"x, y","A pair of coordinates"`.
+- **Custom** lets you choose both separators. Use `\t` for a tab and `\n` for a line break. Only the first term separator splits a card, so the rest of the definition stays together.
+
+Blank lines and incomplete rows are left out. Imported cards fill empty slots first and the rest go at the end. You can edit them before saving.
+
+[Parser](Memorix/Views/New%20Set/Logic/ImportCardsParser.swift) · [Import tests](MemorixTests/ImportCardsParserTests.swift)
 
 ### AI generation
 

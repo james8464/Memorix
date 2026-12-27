@@ -20,6 +20,13 @@ struct NewSetView: SwiftUI.View //OBJECTIVE FC-1.1
 
     @Environment(\.colorScheme) private var colorScheme
 
+    private var existingImportCards: Set<ImportCardsParser.Card>
+    {
+        Set(vm.drafts.map { draft in
+            ImportCardsParser.Card(String(draft.term.characters), String(draft.definition.characters))
+        })
+    }
+
     var body: some SwiftUI.View
     {
         ZStack(alignment: .topLeading)
@@ -76,7 +83,7 @@ struct NewSetView: SwiftUI.View //OBJECTIVE FC-1.1
         }
         .sheet(isPresented: $vm.showImportSheet)
         {
-            ImportCardsSheet(isPresented: $vm.showImportSheet)
+            ImportCardsSheet(isPresented: $vm.showImportSheet, existingCards: existingImportCards)
             { pairs in
                 vm.importPairs(pairs)
             }
