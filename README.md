@@ -1,8 +1,10 @@
 # Memorix
 
-Memorix schedules flashcard reviews on your Mac. Rate a card after you answer it and the SM-2 scheduler picks the next review date. You can type cards, import a list or use an optional on-device model to turn notes into a draft set.
+Memorix is a flashcard app for Mac. When you sit down to revise, it picks out the cards due for review. Reveal each answer and rate how well you remembered it. A card you struggled with comes back sooner.
 
-[Paste a list of cards](#pasting-a-list) · [Build from source](#building-from-source) · [Import and export](#importing-and-exporting) · [Keyboard shortcuts](#keyboard-shortcuts)
+If you already have a list of terms and definitions, [paste it into a set](#pasting-a-list). The preview points out missing answers and repeated cards before you save anything.
+
+[Study modes](#game-modes) · [Build from source](#building-from-source) · [Import and export](#importing-and-exporting) · [Keyboard shortcuts](#keyboard-shortcuts)
 
 ## Quick start
 
@@ -106,7 +108,7 @@ Card text supports simple markup: bold, italic, underlined, strikethrough, headi
 
 ## How the scheduling works
 
-Every answer you give earns a quality score from 1 to 5 (the five Flashcard Review ratings map straight onto it). The app keeps two numbers per card: an ease factor and a review interval. Easy answers push the ease factor up and the interval out, so cards you know come back later. Struggles do the opposite and drag them back sooner. New cards are reviewed frequently at first, and the gap grows as you prove you know them.
+Memorix uses SM-2 to work out when to show a card again. Your rating runs from 1 to 5. It changes both the number of days until the next review and how quickly that gap grows on later reviews. You can see the calculation in [SM2Scheduler.swift](Memorix/Spaced%20Repetition%20Algorithm/SM2Scheduler.swift).
 
 ## Search
 
@@ -191,6 +193,9 @@ Apple Silicon is recommended and effectively required for the AI features, since
 
 See the [Swift contribution notes](CONTRIBUTING.md) for changes to scheduling, storage and review screens.
 
+<details>
+<summary>Source files and implementation notes</summary>
+
 ## Project structure
 
 ```
@@ -216,3 +221,5 @@ Memorix/
 ## Under the hood
 
 Swift and SwiftUI for the app itself, SQLite for storage, and MLX with Qwen 2.5 7B for the on-device AI. The scheduler is SM-2 with an adaptive card selector on top, the tic-tac-toe AI is minimax with alpha-beta pruning, Memory Ladder tunes difficulty with a Rasch model, and typed answers are scored with a mix of edit distance, Jaccard similarity, trigram cosine, and phrase coverage.
+
+</details>
